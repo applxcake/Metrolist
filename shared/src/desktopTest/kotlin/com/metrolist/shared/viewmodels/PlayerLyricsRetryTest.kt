@@ -315,6 +315,7 @@ class PlayerLyricsRetryTest {
             val raw = vm.uiState.value.rawLyrics
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
             withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "SimpMusic" && it.mvLyricsRetimed } }
+            assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
             assertEquals(raw, vm.uiState.value.rawLyrics)
             assertFalse(vm.uiState.value.lyricsUserSelected)
             controller.state.value = controller.state.value.copy(isVideoModeActive = false)
@@ -326,6 +327,45 @@ class PlayerLyricsRetryTest {
                     .time,
             )
         }
+
+    @Test
+    fun lowerQualityAndLowerPriorityVideoSourcesKeepTheRetimedAudioSource() {
+        for (videoLyrics in listOf("Automatic video lyrics", "[00:20]Automatic video lyrics")) {
+            withLyricsPlayer(videoResponse = { LyricsWithProvider(videoLyrics, "SimpMusic") }) { vm, controller, _, _ ->
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
+                val raw = vm.uiState.value.rawLyrics
+                controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+                withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
+                assertEquals(raw, vm.uiState.value.rawLyrics)
+                assertEquals(
+                    "Automatic audio lyrics",
+                    vm.uiState.value.lyrics
+                        .single()
+                        .text,
+                )
+                assertEquals(
+                    6_000L,
+                    vm.uiState.value.lyrics
+                        .single()
+                        .time,
+                )
+                assertFalse(vm.uiState.value.lyricsUserSelected)
+                controller.state.value = controller.state.value.copy(isVideoModeActive = false)
+                withTimeout(5_000) { vm.uiState.first { !it.mvLyricsRetimed } }
+                assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
+                assertEquals(raw, vm.uiState.value.rawLyrics)
+                assertEquals(
+                    1_000L,
+                    vm.uiState.value.lyrics
+                        .single()
+                        .time,
+                )
+            }
+        }
+    }
 
     @Test
     fun localEditsAndIgnoreRetimingKeepTheirSourceInVideoMode() =
@@ -628,7 +668,15 @@ class PlayerLyricsRetryTest {
 
     private fun withLyricsPlayer(
         audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
-        videoResponse: suspend () -> LyricsWithProvider = { LyricsWithProvider("[00:20]Automatic video lyrics", "SimpMusic") },
+        videoResponse: suspend () -> LyricsWithProvider = {
+            // The video source must beat the cached audio's line timing to replace it.
+            val lyrics =
+                MlxBuilder()
+                    .meta("SimpMusic")
+                    .line(20_000, 21_000, words = listOf(MlxWord("Automatic video lyrics", 20_000, 21_000)))
+                    .build()
+            LyricsWithProvider(lyrics, "SimpMusic")
+        },
         block: suspend (PlayerViewModel, TestController, MusicDatabase, ConcurrentLinkedQueue<String>) -> Unit,
     ) = runBlocking {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -660,7 +708,7 @@ class PlayerLyricsRetryTest {
                 ): LyricsWithProvider? {
                     requests.add("$videoId:$provider")
                     if (videoId == "song" && audioResponse != null) return audioResponse(provider)
-                    return if (videoId == "video" && provider != LyricsProvider.UNISON) videoResponse() else null
+                    return if (videoId == "video" && provider == LyricsProvider.SIMPMUSIC) videoResponse() else null
                 }
             }
         try {

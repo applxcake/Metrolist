@@ -145,10 +145,11 @@ object LyricsState {
             LyricsProvider.preferredProvidersForFetch(
                 lyricsProviderOrder,
                 lyricsEnabledProviders,
-                preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
             )
         val isVideoContext = isMvActive(song)
-        val requestKey = listOf(song.id, song.title, song.artists, song.duration, song.album, preferred, isVideoContext)
+        val preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title)
+        val requestKey =
+            listOf(song.id, song.title, song.artists, song.duration, song.album, preferred, isVideoContext, preferVideoProviders)
         if (!skipCache && lyricsRequestKey == requestKey &&
             (
                 lyricsFetchJob?.isActive == true || !currentLyrics.isNullOrBlank() ||
@@ -198,6 +199,7 @@ object LyricsState {
                                 album = song.album?.name,
                                 preferredProviders = preferred,
                                 isVideoContext = isVideoContext,
+                                preferVideoProviders = preferVideoProviders,
                             )
                         }
                     val cachedMiss = if (skipCache) null else cachedMissExpiry()
@@ -239,6 +241,7 @@ object LyricsState {
                                 preferredProviders = preferred,
                                 skipCache = skipCache,
                                 isVideoContext = isVideoContext,
+                                preferVideoProviders = preferVideoProviders,
                                 onLyricsAvailable = { candidate ->
                                     withContext(publicationContext) { publishLyrics(candidate) }
                                 },

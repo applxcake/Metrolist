@@ -49,6 +49,8 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.localizedQueueSourceTitle
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.repository.prefersLyrics
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -1382,39 +1384,17 @@ class PlayerViewModel(
                     }
                     val result =
                         withContext(Dispatchers.Default) {
-                            if (currentSong?.id == songId && currentSong.isVideoSong) {
-                                lyricsRepository.getVideoSpecificLyrics(
-                                    videoId = songId,
-                                    title = title,
-                                    artist = artist,
-                                    duration = duration,
-                                    album = album,
-                                    skipCache = skipCache,
-                                    onLyricsAvailable = onLyricsAvailable,
-                                ) ?: lyricsRepository.getLyrics(
-                                    videoId = songId,
-                                    title = title,
-                                    artist = artist,
-                                    duration = duration,
-                                    album = album,
-                                    skipCache = skipCache,
-                                    onLyricsAvailable = onLyricsAvailable,
-                                    isVideoContext = true,
-                                    preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong.musicVideoType, title),
-                                )
-                            } else {
-                                lyricsRepository.getLyrics(
-                                    videoId = songId,
-                                    title = title,
-                                    artist = artist,
-                                    duration = duration,
-                                    album = album,
-                                    skipCache = skipCache,
-                                    onLyricsAvailable = onLyricsAvailable,
-                                    isVideoContext = isVideo,
-                                    preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
-                                )
-                            }
+                            lyricsRepository.getLyrics(
+                                videoId = songId,
+                                title = title,
+                                artist = artist,
+                                duration = duration,
+                                album = album,
+                                skipCache = skipCache,
+                                onLyricsAvailable = onLyricsAvailable,
+                                isVideoContext = isVideo,
+                                preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
+                            )
                         }
                     val lyricsDoc = publishLyrics(result)
                     val parsedLyrics = lyricsDoc?.lines.orEmpty()
@@ -1559,7 +1539,13 @@ class PlayerViewModel(
                     videoLyrics?.let { result ->
                         withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
                     }
-                if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true) {
+                if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true &&
+                    (
+                        videoLyrics.isUserSelected || isLocalLyricsProvider(videoLyrics.provider) ||
+                            (videoLyrics.lyrics == rawLyrics && videoLyrics.provider == _uiState.value.rawLyricsProvider) ||
+                            prefersLyrics(videoLyrics, LyricsWithProvider(rawLyrics, _uiState.value.rawLyricsProvider.orEmpty()))
+                    )
+                ) {
                     val enrichedVideoLyrics = enrichLyrics(songId, videoLyricsDoc.lines, requestId, forceAiTranslation)
                     currentCoroutineContext().ensureActive()
                     if (isCurrentLyricsRequest(songId, requestId)) {

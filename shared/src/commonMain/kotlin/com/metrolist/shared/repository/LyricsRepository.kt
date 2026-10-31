@@ -60,6 +60,36 @@ internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
 private val VIDEO_SPECIFIC_LYRICS_PROVIDERS =
     listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC, LyricsProvider.ZEMER)
 
+private fun configuredLyricsProviders(): List<LyricsProvider> =
+    LyricsProvider.preferredProvidersForFetch(
+        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+    )
+
+private fun providerPriority(
+    provider: String,
+    providers: List<LyricsProvider>,
+): Int =
+    providers
+        .indexOf(
+            if (provider == "YouTube Subtitle") {
+                LyricsProvider.YOUTUBESUBTITLE
+            } else {
+                LyricsProvider.parseTokenFromSettings(provider.substringBefore('/'))
+            },
+        ).takeIf { it >= 0 } ?: Int.MAX_VALUE
+
+internal fun prefersLyrics(
+    candidate: LyricsWithProviderModel,
+    current: LyricsWithProviderModel,
+    providers: List<LyricsProvider> = configuredLyricsProviders(),
+): Boolean {
+    val candidateTiming = lyricsTimingKind(LyricsUtils.parseLyrics(candidate.lyrics))
+    val currentTiming = lyricsTimingKind(LyricsUtils.parseLyrics(current.lyrics))
+    if (candidateTiming != currentTiming) return candidateTiming > currentTiming
+    return providerPriority(candidate.provider, providers) < providerPriority(current.provider, providers)
+}
+
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
 fun isLocalLyricsProvider(provider: String?): Boolean = provider == LOCAL_LYRICS_PROVIDER || provider == "Local"
@@ -265,8 +295,12 @@ class LyricsRepository(
         preferVideoProviders: Boolean = false,
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
+        val providers =
+            (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
+                .filter { it != LyricsProvider.AUTO }
+                .distinct()
         val lookupKey = lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders)
-        val providers = lookupKey.providers
+        val fetchOrder = lookupKey.providers
         val cachedLyrics =
             databaseDao?.cachedLyrics(videoId)?.let { cached ->
                 if (skipCache && cached.provider == LyricsEntity.LYRICS_NOT_FOUND) {
@@ -276,19 +310,30 @@ class LyricsRepository(
                 }
             }
         if (!skipCache && cachedMissExpiry(cachedLyrics, lookupKey) != null) return null
-        if (!skipCache) {
+        val cachedResult =
             cachedLyrics
                 ?.takeIf { entity ->
-                    entity.provider != LyricsEntity.LYRICS_NOT_FOUND &&
-                        entity.lyrics.isNotBlank() &&
+                    entity.provider != LyricsEntity.LYRICS_NOT_FOUND && entity.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
-                }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider, isUserSelected = entity.isUserSelected) }
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+        if (!skipCache && cachedResult != null &&
+            (
+                cachedResult.isUserSelected || isLocalLyricsProvider(cachedResult.provider) ||
+                    (
+                        lyricsTimingKind(LyricsUtils.parseLyrics(cachedResult.lyrics)) == LyricsTimingKind.WORD_SYNCED &&
+                            providerPriority(cachedResult.provider, providers) == 0
+                    )
+            )
+        ) {
+            return cachedResult
         }
 
-        var finalResult: LyricsWithProviderModel? = null
-        var bestTimingKind = LyricsTimingKind.UNSYNCED
-        var bestProviderIndex = Int.MAX_VALUE
+        // Keep offline lyrics as a candidate while providers get a chance to improve their timing.
+        var finalResult = cachedResult.takeUnless { skipCache }
+        var bestTimingKind = finalResult?.let { lyricsTimingKind(LyricsUtils.parseLyrics(it.lyrics)) } ?: LyricsTimingKind.UNSYNCED
+        var bestProviderIndex = finalResult?.let { providerPriority(it.provider, providers) } ?: Int.MAX_VALUE
         var hadProviderFailure = false
+        finalResult?.let { onLyricsAvailable(it) }
 
         suspend fun acceptFetch(
             fetch: ProviderLyricsFetch,
@@ -317,11 +362,13 @@ class LyricsRepository(
         coroutineScope {
             var pendingLyprio: Deferred<ProviderLyricsFetch>? = null
             try {
-                for ((index, provider) in providers.withIndex()) {
+                for ((fetchIndex, provider) in fetchOrder.withIndex()) {
+                    val index = providers.indexOf(provider).takeIf { it >= 0 } ?: Int.MAX_VALUE
                     currentCoroutineContext().ensureActive()
+                    if (bestTimingKind == LyricsTimingKind.WORD_SYNCED && index >= bestProviderIndex) continue
                     val fetch =
-                        if (provider == LyricsProvider.LYPRIO && index < providers.lastIndex) {
-                            // The grace timeout cancels only the wait, so Lyprio can still rescue a miss.
+                        if (provider == LyricsProvider.LYPRIO && fetchIndex < fetchOrder.lastIndex) {
+                            // The grace timeout starts fallbacks without discarding a pending higher-priority result.
                             val deferred =
                                 async {
                                     fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
@@ -333,32 +380,45 @@ class LyricsRepository(
                             fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
                         }
                     acceptFetch(fetch, index)
-                    if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
+                    if (bestTimingKind == LyricsTimingKind.WORD_SYNCED &&
+                        fetchOrder.drop(fetchIndex + 1).none { providerPriority(it.name, providers) < bestProviderIndex }
+                    ) {
+                        break
+                    }
                 }
-                if (finalResult == null || pendingLyprio?.isCompleted == true) {
-                    pendingLyprio?.await()?.let { acceptFetch(it, providers.indexOf(LyricsProvider.LYPRIO)) }
-                }
+                pendingLyprio?.await()?.let { acceptFetch(it, providers.indexOf(LyricsProvider.LYPRIO)) }
             } finally {
                 pendingLyprio?.cancel()
             }
         }
 
-        if (databaseDao != null && finalResult?.isComplete != false && (finalResult != null || !hadProviderFailure)) {
+        val selectedResult = finalResult
+        if (databaseDao != null && selectedResult?.isComplete != false && (selectedResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
-            val stored =
-                databaseDao
-                    .cacheLyricsIfUnchanged(
-                        LyricsEntity(
-                            id = videoId,
-                            lyrics = finalResult?.lyrics.orEmpty(),
-                            provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
-                            offsetMs = offsetMs,
-                            missLookupKey = if (finalResult == null) Json.encodeToString(lookupKey) else null,
-                            missExpiresAt = if (finalResult == null) nowMs() + NEGATIVE_CACHE_TTL_MS else null,
-                        ),
-                        expected = cachedLyrics,
+            var expected = cachedLyrics
+            var stored: LyricsEntity?
+            do {
+                stored =
+                    databaseDao.cacheLyricsIfUnchanged(
+                        cachedLyrics?.takeIf { !skipCache && cachedResult != null && selectedResult === cachedResult }
+                            ?: LyricsEntity(
+                                id = videoId,
+                                lyrics = selectedResult?.lyrics.orEmpty(),
+                                provider = selectedResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
+                                offsetMs = offsetMs,
+                                missLookupKey = if (selectedResult == null) Json.encodeToString(lookupKey) else null,
+                                missExpiresAt = if (selectedResult == null) nowMs() + NEGATIVE_CACHE_TTL_MS else null,
+                            ),
+                        expected = expected,
                     )
+                if (stored == null || stored.isUserSelected || isLocalLyricsProvider(stored.provider) || selectedResult == null ||
+                    !prefersLyrics(selectedResult, LyricsWithProviderModel(stored.lyrics, stored.provider), providers)
+                ) {
+                    break
+                }
+                expected = stored
+            } while (true)
             return stored
                 ?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
                 ?.takeIf {
@@ -367,7 +427,7 @@ class LyricsRepository(
                 }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         }
 
-        return finalResult
+        return selectedResult
     }
 
     fun getProviderResultsFlow(
@@ -493,9 +553,13 @@ class LyricsRepository(
         preferVideoProviders: Boolean,
     ): LyricsLookupKey {
         val providers =
-            preferredProviders.filter { it != LyricsProvider.AUTO }.distinct().let {
-                if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
-            }
+            (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
+                .filter {
+                    it != LyricsProvider.AUTO
+                }.distinct()
+                .let {
+                    if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
+                }
         return LyricsLookupKey(videoId, title, artist, duration, album, providers, isVideoContext)
     }
 
@@ -536,33 +600,34 @@ class LyricsRepository(
         skipCache: Boolean = false,
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
-        if (!skipCache) {
+        val providers = (configuredLyricsProviders() + LyricsProvider.SIMPMUSIC).filter { it in VIDEO_SPECIFIC_LYRICS_PROVIDERS }
+        val cached =
             databaseDao
                 ?.cachedLyrics(videoId)
                 ?.takeIf {
                     it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
-                }?.let { return LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
-        }
-        val enabled = LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders)
-        var bestResult: LyricsWithProviderModel? = null
-        var bestTimingKind = LyricsTimingKind.UNSYNCED
-        for (provider in VIDEO_SPECIFIC_LYRICS_PROVIDERS) {
-            if (provider in LyricsProvider.userConfigurable && provider !in enabled) continue
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+        if (!skipCache && cached != null && (cached.isUserSelected || isLocalLyricsProvider(cached.provider))) return cached
+        var bestResult = cached?.takeIf { !skipCache && providerPriority(it.provider, providers) != Int.MAX_VALUE }
+        bestResult?.let { onLyricsAvailable(it) }
+        for ((index, provider) in providers.withIndex()) {
             currentCoroutineContext().ensureActive()
             val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = true)
             for (result in results.lyrics) {
-                val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                if (!usableProviderLyrics(parsed)) continue
-                val timingKind = lyricsTimingKind(parsed)
-                if (bestResult == null || timingKind > bestTimingKind) {
+                if (!usableProviderLyrics(LyricsUtils.parseLyrics(result.lyrics))) continue
+                val current = bestResult
+                if (current == null || prefersLyrics(result, current, providers)) {
                     bestResult = result
-                    bestTimingKind = timingKind
                     currentCoroutineContext().ensureActive()
                     onLyricsAvailable(result)
                 }
-                if (provider == LyricsProvider.YOUTUBESUBTITLE) return result
-                if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) return bestResult
+            }
+            val best = bestResult
+            if (best != null && lyricsTimingKind(LyricsUtils.parseLyrics(best.lyrics)) == LyricsTimingKind.WORD_SYNCED &&
+                providerPriority(best.provider, providers) <= index
+            ) {
+                break
             }
         }
         return bestResult

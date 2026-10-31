@@ -1,5 +1,6 @@
 package com.metrolist.shared.repository
 
+import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -815,7 +816,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSearchStartsFallbackAfterLyprioGracePeriod() =
+    fun automaticSearchStartsFallbackAfterGraceButWaitsForLyprioTimeout() =
         runTest {
             val lyrics = MlxBuilder().meta("Alternate").line(1_000, "Alternate").build()
             val lyprioCancelled = CompletableDeferred<Unit>()
@@ -840,6 +841,7 @@ class LyricsRepositoryTest {
                             }
 
                             LyricsProvider.LYRICSPLUS -> {
+                                assertEquals(3_000L, testScheduler.currentTime)
                                 LyricsWithProvider(lyrics, "Alternate")
                             }
 
@@ -861,8 +863,59 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("Alternate", result?.provider)
-                assertEquals(3_000L, testScheduler.currentTime)
+                assertEquals(LyprioLyricsProvider.SEARCH_TIMEOUT_MS, testScheduler.currentTime)
                 assertTrue(lyprioCancelled.isCompleted)
+            }
+        }
+
+    @Test
+    fun pendingLyprioCanUpgradeFallbacksAndWinWordTimingTies() =
+        runTest {
+            val words = MlxBuilder().meta("Lyprio").line(1_000, 2_000, words = listOf(MlxWord("Words", 1_000, 2_000))).build()
+            val fallbacks =
+                listOf(
+                    MlxBuilder().meta("Fallback").unsyncedLine("Plain").build(),
+                    MlxBuilder().meta("Fallback").line(1_000, "Line").build(),
+                    MlxBuilder().meta("Fallback").line(1_000, 2_000, words = listOf(MlxWord("Fallback", 1_000, 2_000))).build(),
+                )
+            for (fallback in fallbacks) {
+                val startedAt = testScheduler.currentTime
+                val calls = mutableListOf<LyricsProvider>()
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                            isVideoContext: Boolean,
+                        ): LyricsWithProvider {
+                            calls += provider
+                            if (provider == LyricsProvider.LYPRIO) {
+                                delay(4_000.milliseconds)
+                                return LyricsWithProvider(words, "Lyprio")
+                            }
+                            assertEquals(startedAt + 3_000, testScheduler.currentTime)
+                            return LyricsWithProvider(fallback, "Fallback")
+                        }
+                    }
+                HttpClient(MockEngine { error("No network expected") }).use { client ->
+                    val providers = listOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS)
+                    val result =
+                        LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                            "video",
+                            "Song",
+                            "Artist",
+                            null,
+                            preferredProviders = providers,
+                        )
+                    assertEquals("Lyprio", result?.provider)
+                    assertEquals(words, result?.lyrics)
+                    assertEquals(providers, calls)
+                    assertEquals(startedAt + 4_000, testScheduler.currentTime)
+                }
             }
         }
 
@@ -1505,13 +1558,115 @@ class LyricsRepositoryTest {
                 assertNotNull(result)
                 assertEquals("YouTube Subtitle", result.provider)
                 assertEquals(
-                    listOf<Pair<String?, LyricsProvider>>("music-video-id" to LyricsProvider.YOUTUBESUBTITLE),
-                    calls,
+                    listOf(LyricsProvider.ZEMER, LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC),
+                    calls.map { it.second },
                 )
+                assertTrue(calls.all { it.first == "music-video-id" })
                 assertTrue(LyricsUtils.parseLyrics(result.lyrics).any { it.text == "video only dialogue" })
                 assertTrue(LyricsUtils.parseLyrics(result.lyrics).none { it.text == "song-only chorus" })
             }
         }
+
+    @Test
+    fun videoSpecificLyricsRankTimingBeforeConfiguredOrder() =
+        runTest {
+            val words = MlxBuilder().meta("SimpMusic").line(12_000, 13_000, words = listOf(MlxWord("Video words", 12_000, 13_000))).build()
+            val line = MlxBuilder().meta("YouTube Subtitle").line(12_000, "Video line").build()
+            val plain = MlxBuilder().meta("Zemer").unsyncedLine("Video text").build()
+            Settings.shared.lyricsProviderOrder = "ZEMER,LYPRIO"
+            for ((zemer, subtitle, simp, expected) in listOf(
+                listOf(plain, line, words, "SimpMusic"),
+                listOf(plain, line, plain, "YouTube Subtitle"),
+                listOf(line, line, line, "Zemer"),
+                listOf(words, line, words, "Zemer"),
+            )) {
+                val fetcher =
+                    object : LyricsFetcher {
+                        override suspend fun getLyrics(
+                            title: String,
+                            artist: String,
+                            duration: Long?,
+                            album: String?,
+                            videoId: String?,
+                            provider: LyricsProvider,
+                            isVideoContext: Boolean,
+                        ): LyricsWithProvider? {
+                            assertEquals("video-id", videoId)
+                            assertTrue(isVideoContext)
+                            return when (provider) {
+                                LyricsProvider.ZEMER -> LyricsWithProvider(zemer, "Zemer")
+                                LyricsProvider.YOUTUBESUBTITLE -> LyricsWithProvider(subtitle, "YouTube Subtitle")
+                                LyricsProvider.SIMPMUSIC -> LyricsWithProvider(simp, "SimpMusic")
+                                else -> null
+                            }
+                        }
+                    }
+                HttpClient(MockEngine { error("No network expected") }).use { client ->
+                    val result =
+                        LyricsRepository(fetcher, LyricsTranslationClient(client))
+                            .getVideoSpecificLyrics("video-id", "Song", "Artist", null)
+                    assertEquals(expected, result?.provider)
+                    if (expected == "SimpMusic") assertEquals(12_000L, LyricsUtils.parseLyrics(result!!.lyrics).first().time)
+                }
+            }
+        }
+
+    @Test
+    fun liveVideoSelectionWaitsForPreferredLyprioEvenWhenCaptionsHaveWords() =
+        runTest {
+            val words = MlxBuilder().meta("Provider").line(1_000, 2_000, words = listOf(MlxWord("Sung words", 1_000, 2_000))).build()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? =
+                        when (provider) {
+                            LyricsProvider.LYPRIO -> {
+                                delay(4_000.milliseconds)
+                                LyricsWithProvider(words, "Lyprio")
+                            }
+
+                            LyricsProvider.YOUTUBESUBTITLE -> {
+                                LyricsWithProvider(words, "YouTube Subtitle")
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                }
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val result =
+                    LyricsRepository(fetcher, LyricsTranslationClient(client)).getLyrics(
+                        "video",
+                        "Song",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.YOUTUBESUBTITLE),
+                        preferVideoProviders = true,
+                        isVideoContext = true,
+                    )
+                assertEquals("Lyprio", result?.provider)
+                assertEquals(4_000L, testScheduler.currentTime)
+            }
+        }
+
+    @Test
+    fun retimingSourceComparisonCannotDowngradeQualityAndUsesProviderOrderForTies() {
+        val words = MlxBuilder().meta("Provider").line(1_000, 2_000, words = listOf(MlxWord("Sung words", 1_000, 2_000))).build()
+        val line = MlxBuilder().meta("Provider").line(1_000, "Sung line").build()
+        val order = listOf(LyricsProvider.ZEMER, LyricsProvider.LYPRIO, LyricsProvider.YOUTUBESUBTITLE)
+        assertFalse(prefersLyrics(LyricsWithProvider(line, "Zemer"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
+        assertTrue(prefersLyrics(LyricsWithProvider(words, "YouTube Subtitle"), LyricsWithProvider(line, "Zemer"), order))
+        assertTrue(prefersLyrics(LyricsWithProvider(words, "Zemer"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
+        assertFalse(prefersLyrics(LyricsWithProvider(words, "YouTube Subtitle"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
+    }
 
     @Test
     fun videoSpecificLyricsFallBackToLyricsProvidersWhenCaptionsAreMissing() =
@@ -1548,10 +1703,10 @@ class LyricsRepositoryTest {
                 assertEquals("YouTube Music", result.provider)
                 assertEquals(
                     listOf(
+                        LyricsProvider.ZEMER,
                         LyricsProvider.YOUTUBESUBTITLE,
                         LyricsProvider.YOUTUBE,
                         LyricsProvider.SIMPMUSIC,
-                        LyricsProvider.ZEMER,
                     ),
                     calls,
                 )
@@ -1859,7 +2014,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun liveVideoLyricsPreferVideoProvidersAndFallBackToConfiguredProviders() =
+    fun liveVideoFetchOrderDoesNotOverrideConfiguredQualityTies() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
             val lyrics = MlxBuilder().meta("Provider").line(1_000, "Line").build()
@@ -1902,7 +2057,7 @@ class LyricsRepositoryTest {
                 assertEquals("LRCLIB", fetch(false)?.provider)
                 assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE), calls)
                 calls.clear()
-                assertEquals("YOUTUBE", fetch(true)?.provider)
+                assertEquals("LRCLIB", fetch(true)?.provider)
                 assertEquals(LyricsProvider.afterUserLyricsFallbacks + LyricsProvider.LRCLIB, calls)
                 calls.clear()
                 videoLyricsAvailable = false
