@@ -86,7 +86,20 @@ class PlaylistImportManager(
                                 track.isResolvedLocalReference || track.videoId == it.id || bestTrackMatch(track, listOf(it)) != null
                             }
                         val song = cachedSong ?: resolveTrack(track)
-                        results[index] = song?.let { track to it }
+                        results[index] =
+                            song?.let {
+                                val customTitle = track.customTitle?.takeIf(String::isNotBlank)
+                                track to
+                                    if (customTitle == null) {
+                                        it
+                                    } else {
+                                        it.copy(
+                                            title = customTitle,
+                                            customTitle = customTitle,
+                                            canonicalTitle = it.canonicalTitle ?: it.title,
+                                        )
+                                    }
+                            }
                         progressMutex.withLock {
                             completed++
                             onProgress(completed, importTracks.size, track)
@@ -209,6 +222,8 @@ class PlaylistImportManager(
                         onProgress(importedSongCount, importSongs.size, song)
                     }
 
+                    val pendingIds = songsToLike.mapTo(mutableSetOf(), SongItem::id)
+                    importSongs.filter { it.customTitle != null && it.id !in pendingIds }.forEach { persistLikedSong(it) }
                     val remoteSongs = songsToLike.filterNot(SongItem::isLocal)
                     val remoteById = remoteSongs.associateBy(SongItem::id)
                     val voteResult =
@@ -345,19 +360,19 @@ class PlaylistImportManager(
                             }
                             remoteCounts[song.id] = occurrence
                         }
-                        val persisted =
-                            database.useWriterConnection { connection ->
-                                connection.immediateTransaction {
-                                    persistSong(
-                                        playlist,
-                                        song,
-                                        database.dao().nextPlaylistPosition(playlist.id),
-                                        occurrence,
-                                    )
-                                }
-                            }
-                        if (persisted) importedSongCount++
                     }
+                    val persisted =
+                        database.useWriterConnection { connection ->
+                            connection.immediateTransaction {
+                                persistSong(
+                                    playlist,
+                                    song,
+                                    database.dao().nextPlaylistPosition(playlist.id),
+                                    occurrence,
+                                )
+                            }
+                        }
+                    if (persisted) importedSongCount++
                     onProgress(importedSongCount, importSongs.size, song)
                 }
                 if (failedSongCount > 0) {
@@ -473,8 +488,9 @@ class PlaylistImportManager(
         occurrence: Int,
     ): Boolean {
         val dao = database.dao()
+        val existing = persistImportedTitle(song)
         if (dao.checkInPlaylist(playlist.id, song.id) >= occurrence) return false
-        if (dao.getSongById(song.id) == null) {
+        if (existing == null) {
             dao.upsert(song.toEntity())
             song.artists.forEachIndexed { artistIndex, artist ->
                 val artistId = artist.id ?: ArtistEntity.generateArtistId()
@@ -491,16 +507,27 @@ class PlaylistImportManager(
         return true
     }
 
+    private suspend fun persistImportedTitle(song: SongItem): SongEntity? {
+        val dao = database.dao()
+        val existing = dao.getSongById(song.id)?.song ?: return null
+        val customTitle = song.customTitle?.takeIf(String::isNotBlank)
+        return if (existing.customTitle == null && customTitle != null) {
+            existing.copy(customTitle = customTitle).also { dao.upsert(it) }
+        } else {
+            existing
+        }
+    }
+
     private suspend fun persistSongToFavorites(
         song: SongItem,
         now: LocalDateTime,
     ): Boolean {
         val dao = database.dao()
-        val existing = dao.getSongById(song.id)?.song
+        val existing = persistImportedTitle(song)
         if (existing?.liked == true) return false
         val entity =
             existing?.copy(
-                title = song.title,
+                title = song.canonicalTitle ?: song.title,
                 duration = song.duration?.toInt() ?: existing.duration,
                 thumbnailUrl = song.thumbnail ?: existing.thumbnailUrl,
                 albumId = song.album?.id ?: existing.albumId,
@@ -567,6 +594,7 @@ class PlaylistImportManager(
         val isResolvedLocalReference: Boolean = false,
         val album: String = "",
         val durationSeconds: Long? = null,
+        val customTitle: String? = null,
     )
 
     companion object {
@@ -659,7 +687,8 @@ class PlaylistImportManager(
 private fun SongItem.toEntity() =
     SongEntity(
         id = id,
-        title = title,
+        title = canonicalTitle ?: title,
+        customTitle = customTitle,
         duration = duration?.toInt() ?: -1,
         thumbnailUrl = thumbnail,
         albumId = album?.id,

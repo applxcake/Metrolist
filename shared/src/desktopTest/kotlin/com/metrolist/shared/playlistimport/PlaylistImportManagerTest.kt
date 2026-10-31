@@ -33,6 +33,125 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class PlaylistImportManagerTest {
     @Test
+    fun fileTitlesSurviveResolutionPersistenceAndResumeWithoutReplacingLocalEdits() =
+        runBlocking {
+            val destinations =
+                listOf(
+                    PlaylistImportManager.Destination.NewLocal,
+                    PlaylistImportManager.Destination.NewSynced,
+                    PlaylistImportManager.Destination.Favorites,
+                )
+            for (destination in destinations) {
+                for (existingTitle in listOf(null, "Canonical title", "Local edit")) {
+                    val path = Files.createTempFile("import-custom-title", ".db")
+                    Files.delete(path)
+                    val database = getDatabaseBuilder(path.toFile()).build()
+                    var metadataRequests = 0
+                    val client =
+                        HttpClient(
+                            MockEngine { request ->
+                                val response =
+                                    when {
+                                        request.url.encodedPath.endsWith("/music/get_queue") -> {
+                                            metadataRequests++
+                                            """{"queueDatas":[{"content":{"playlistPanelVideoRenderer":{"videoId":"abcdefghijk","title":{"runs":[{"text":"Canonical title"}]}}}}]}"""
+                                        }
+
+                                        request.url.encodedPath.endsWith("/playlist/create") -> {
+                                            """{"playlistId":"PLcreated"}"""
+                                        }
+
+                                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                                            """{"status":"STATUS_SUCCEEDED"}"""
+                                        }
+
+                                        request.url.encodedPath.endsWith("/browse") -> {
+                                            "{}"
+                                        }
+
+                                        else -> {
+                                            error("Unexpected endpoint: ${request.url.encodedPath}")
+                                        }
+                                    }
+                                respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                            },
+                        ) { install(ContentNegotiation) { json() } }
+                    Settings.replaceSharedForTest(Settings(MapSettings()))
+                    try {
+                        val innerTube =
+                            InnerTube(client).apply {
+                                if (destination == PlaylistImportManager.Destination.NewSynced) cookie = "SAPISID=test"
+                            }
+                        val manager = PlaylistImportManager(database, YouTubeRepository(innerTube))
+                        val canonical = SongItem("abcdefghijk", "Canonical title", null, emptyList(), null)
+                        val prior =
+                            if (existingTitle != null) {
+                                manager
+                                    .importVerbose(
+                                        "Prior",
+                                        listOf(canonical.copy(customTitle = existingTitle.takeUnless { it == canonical.title })),
+                                        destination,
+                                    ).getOrThrow()
+                            } else {
+                                null
+                            }
+                        val target =
+                            if (prior != null && destination != PlaylistImportManager.Destination.Favorites) {
+                                PlaylistImportManager.Destination.EXISTING(prior.playlist)
+                            } else {
+                                destination
+                            }
+                        val tracks =
+                            UniversalPlaylistParser.parse(
+                                """[{"title":"Imported rename","videoId":"abcdefghijk"}]""",
+                            )
+                        val matches = manager.resolveImportTracks(tracks, target, ImportSourceType.FILE_OR_TEXT)
+                        assertEquals("Canonical title", matches.single().second.canonicalTitle)
+                        assertEquals("Imported rename", matches.single().second.title)
+                        val result = manager.importResolvedTracks("Import", matches, target, ImportSourceType.FILE_OR_TEXT).getOrThrow()
+                        val expectedTitle = if (existingTitle == "Local edit") existingTitle else "Imported rename"
+                        val stored = requireNotNull(database.dao().getSongById(canonical.id))
+                        assertEquals("Canonical title", stored.song.title)
+                        assertEquals(expectedTitle, stored.song.customTitle)
+                        assertEquals(expectedTitle, stored.toSongItem().title)
+                        assertEquals("Canonical title", stored.toSongItem().canonicalTitle)
+
+                        val resumeTarget =
+                            if (destination == PlaylistImportManager.Destination.Favorites) {
+                                target
+                            } else {
+                                PlaylistImportManager.Destination.EXISTING(result.playlist)
+                            }
+                        val resumed = manager.resolveImportTracks(tracks, resumeTarget, ImportSourceType.FILE_OR_TEXT)
+                        assertEquals("Canonical title", resumed.single().second.canonicalTitle)
+                        if (destination != PlaylistImportManager.Destination.Favorites) assertEquals(1, metadataRequests)
+                        assertEquals(
+                            0,
+                            manager
+                                .importResolvedTracks("Import", resumed, resumeTarget, ImportSourceType.FILE_OR_TEXT)
+                                .getOrThrow()
+                                .importedSongCount,
+                        )
+                        assertEquals(
+                            expectedTitle,
+                            database
+                                .dao()
+                                .getSongById(canonical.id)
+                                ?.toSongItem()
+                                ?.title,
+                        )
+                    } finally {
+                        SongLikeState.replaceLikesFromRemote(emptyList())
+                        Settings.replaceSharedForTest(null)
+                        client.close()
+                        database.close()
+                        Files.deleteIfExists(path)
+                    }
+                }
+            }
+        }
+
+    @Test
     fun oversizedBatchFailsBeforeAnyTrackCanBeSilentlyDropped() =
         runBlocking {
             val path = Files.createTempFile("import-track-limit", ".db")

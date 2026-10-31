@@ -148,6 +148,7 @@ object UniversalPlaylistParser {
             videoId,
             directReference?.first,
             directReference?.second == true,
+            customTitle = title,
         )
     }
 
@@ -179,7 +180,8 @@ object UniversalPlaylistParser {
             val videoId = extractVideoId(trimmed)
             val directReference = if (videoId == null) resolveDirectReference(trimmed, resolveLocalReference) else null
             val fallbackTitle = referenceTitle(trimmed)
-            val (artist, title) = pendingInfo?.let(::splitArtistAndTitle) ?: ("" to fallbackTitle)
+            val suppliedInfo = pendingInfo?.let(::splitArtistAndTitle)
+            val (artist, title) = suppliedInfo ?: ("" to fallbackTitle)
             pendingInfo = null
             if (title.isNotBlank() || videoId != null || directReference != null) {
                 results +=
@@ -189,6 +191,7 @@ object UniversalPlaylistParser {
                         videoId,
                         directReference?.first,
                         directReference?.second == true,
+                        customTitle = suppliedInfo?.second?.takeIf(String::isNotBlank),
                     )
             }
             if (results.size >= PlaylistImportManager.MAX_PLAYLIST_TRACKS) break
@@ -227,6 +230,7 @@ object UniversalPlaylistParser {
                     videoId,
                     directReference?.first,
                     directReference?.second == true,
+                    customTitle = title.takeIf { videoId == null && directReference == null && it.isNotBlank() },
                 )
             }.toList()
 

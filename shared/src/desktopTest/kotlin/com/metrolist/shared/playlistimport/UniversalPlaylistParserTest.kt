@@ -9,6 +9,24 @@ import java.io.ByteArrayInputStream
 
 class UniversalPlaylistParserTest {
     @Test
+    fun onlyExplicitFileTitlesBecomeCustomMetadata() {
+        val inputs =
+            listOf(
+                """[{"title":"Renamed song","videoId":"abcdefghijk"},{"videoId":"bcdefghijkl"}]""",
+                "title,url\nRenamed song,abcdefghijk\n,bcdefghijkl",
+                "#EXTM3U\n#EXTINF:-1,Artist - Renamed song\nhttps://youtu.be/abcdefghijk\nhttps://youtu.be/bcdefghijkl",
+            )
+        for (input in inputs) {
+            val tracks = UniversalPlaylistParser.parse(input)
+            assertEquals(listOf("Renamed song", null), tracks.map { it.customTitle })
+        }
+        val text = UniversalPlaylistParser.parse("Artist - Renamed song\nhttps://youtu.be/abcdefghijk\nbcdefghijkl")
+        assertEquals(listOf("Renamed song", null, null), text.map { it.customTitle })
+        val local = UniversalPlaylistParser.parse("#EXTM3U\nfile:///music/filename.mp3")
+        assertNull(local.single().customTitle)
+    }
+
+    @Test
     fun parsesJsonTrackList() {
         val jsonInput =
             """
