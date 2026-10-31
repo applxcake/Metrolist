@@ -54,6 +54,8 @@ class DesktopUrlHandlerTest {
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/browse/MPREb_1234567890"))
         assertTrue(DesktopUrlHandler.canHandle("https://music.youtube.com/channel/UC1234567890abcdef"))
         assertTrue(DesktopUrlHandler.canHandle("https://metrolist.cc/listen?code=ROOM1234"))
+        assertTrue(DesktopUrlHandler.canHandle("metrolist://listen?code=ROOM1234"))
+        assertTrue(DesktopUrlHandler.canHandle("metrolist://listen-together/ROOM1234"))
         assertTrue(DesktopUrlHandler.canHandle("https://metrolist.cc/watch?v=R93xV3v718s"))
         assertTrue(DesktopUrlHandler.canHandle("http://localhost:8080/watch?v=R93xV3v718s"))
         assertTrue(DesktopUrlHandler.canHandle("metrolist://watch?v=R93xV3v718s"))

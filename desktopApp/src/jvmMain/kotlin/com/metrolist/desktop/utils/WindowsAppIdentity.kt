@@ -22,8 +22,28 @@ internal object WindowsAppIdentity {
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "DisplayName", displayName)
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "IconUri", icon.absolutePath)
         }.onFailure { AppLogger.warning("WindowsAppIdentity", "Unable to register Windows app identity", it) }
+        runCatching {
+            registerWindowsUriHandler(System.getProperty("jpackage.app-path")?.let(::File), displayName) { key, name, value ->
+                Advapi32Util.registryCreateKey(WinReg.HKEY_CURRENT_USER, key)
+                Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, name, value)
+            }
+        }.onFailure { AppLogger.warning("WindowsAppIdentity", "Unable to register Windows URI handler", it) }
     }
 }
 
 internal fun resolveWindowsIdentityIcon(resources: File): File? =
     sequenceOf(File(resources, "windows/logo.png"), File(resources, "logo.png")).firstOrNull(File::isFile)
+
+internal fun registerWindowsUriHandler(
+    launcher: File?,
+    displayName: String,
+    writeString: (key: String, name: String, value: String) -> Unit,
+) {
+    // Only packaged launches provide a stable executable; Gradle's Java command is not an app launcher.
+    if (launcher == null || !launcher.isAbsolute || !launcher.isFile || !launcher.extension.equals("exe", ignoreCase = true)) return
+    val key = "Software\\Classes\\metrolist"
+    writeString(key, "", displayName)
+    writeString(key, "URL Protocol", "")
+    writeString("$key\\DefaultIcon", "", "\"${launcher.absolutePath}\",0")
+    writeString("$key\\shell\\open\\command", "", "\"${launcher.absolutePath}\" \"%1\"")
+}

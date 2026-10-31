@@ -35,6 +35,10 @@ On Android, reading guest-lock state must not construct the network manager. Roo
 
 ## Invitation links
 
+On Windows, launching the packaged desktop app registers `metrolist://` for the current user, with no administrator privileges. The registry command quotes the packaged executable and forwards the URL as one argument. Both `metrolist://listen?code=ABCDEFGH` and `metrolist://listen-together/ABCDEFGH` use the existing desktop invitation handler, including forwarding to a running instance. Development runs do not register a handler. Launch the app again after moving its portable directory to refresh the registered path.
+
+HTTPS invitations still need a website handoff: the invitation page must offer a link to `metrolist://listen?code=<encoded room code>`. Registering the custom scheme does not associate the HTTPS domain with Windows. The separate MetrolistManager installer does not yet register or remove this handler; installation without a first app launch and uninstall cleanup need companion changes there. Verify browser activation with the app closed and running on Windows, including an installation path containing spaces and non-ASCII characters.
+
 Invitations prefill the join form. Android and iOS use shared validation for eight-character room codes in HTTPS invitations and `metrolist://listen-together/<code>` links. Android also accepts invitations shared as plain text. If another room is active, the shared screen shows both room codes and asks whether to leave before opening the join form; dismissing the prompt keeps the current room. On iOS, `iosApp/Configuration/iosApp.entitlements` requests `applinks:metrolist.cc`, and URL/user-activity handlers forward to the shared parser.
 
 Direct delivery of `https://metrolist.cc/listen?code=...` still requires deployment work after the signed app identifier is known:

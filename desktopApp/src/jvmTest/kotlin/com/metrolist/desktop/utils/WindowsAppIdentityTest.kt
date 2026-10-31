@@ -5,14 +5,53 @@
 
 package com.metrolist.desktop.utils
 
+import java.io.File
 import java.nio.file.Files
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WindowsAppIdentityTest {
+    @Test
+    fun uriHandlerQuotesPackagedLauncherAndForwardsOneUrlArgument() {
+        val directory = Files.createTempDirectory("Metrolist żółć ")
+        try {
+            val launcher = directory.resolve("Metrolist.exe").also { it.writeBytes(byteArrayOf(1)) }.toFile()
+            val values = mutableMapOf<Pair<String, String>, String>()
+            registerWindowsUriHandler(launcher, "Metrolist") { key, name, value -> values[key to name] = value }
+
+            val key = "Software\\Classes\\metrolist"
+            assertEquals(
+                mapOf(
+                    (key to "") to "Metrolist",
+                    (key to "URL Protocol") to "",
+                    ("$key\\DefaultIcon" to "") to "\"${launcher.absolutePath}\",0",
+                    ("$key\\shell\\open\\command" to "") to "\"${launcher.absolutePath}\" \"%1\"",
+                ),
+                values,
+            )
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun uriHandlerDoesNotRegisterUnpackagedOrMissingLaunchers() {
+        val directory = Files.createTempDirectory("metrolist-uri")
+        try {
+            val java = directory.resolve("java").also { it.writeBytes(byteArrayOf(1)) }.toFile()
+            val candidates = listOf(null, File("Metrolist.exe"), directory.toFile(), directory.resolve("missing.exe").toFile(), java)
+            for (launcher in candidates) {
+                registerWindowsUriHandler(launcher, "Metrolist") { _, _, _ -> error("Unexpected registration for $launcher") }
+            }
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun identityIconSupportsBothPackagedResourceLayouts() {
         val resources = Files.createTempDirectory("metrolist-identity")
