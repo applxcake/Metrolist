@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +71,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.selection.rememberSelectionState
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -95,6 +98,8 @@ fun StoredPlaylistContent(
     onRemoveSongs: ((Set<String>) -> Unit)? = null,
     onClearCollection: (() -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
+    hasMoreSongs: Boolean = false,
+    loadCompleteSongs: (suspend () -> List<SongItem>?)? = null,
     onDownload: (List<SongItem>) -> Unit,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     trackContainer: @Composable (SongItem, Boolean, @Composable () -> Unit) -> Unit = { _, _, content -> content() },
@@ -159,6 +164,7 @@ fun StoredPlaylistContent(
             playlistSort,
             playlistSortDirection,
             reorderMode,
+            onReorderSongs != null,
         ) {
             when {
                 collectionMetadata != null -> {
@@ -193,6 +199,25 @@ fun StoredPlaylistContent(
     }
 
     val customCover = Settings.shared.collectionCovers[id.removePrefix("local:")]
+    val scope = rememberCoroutineScope()
+
+    fun playCollection(
+        song: SongItem? = null,
+        shuffle: Boolean = false,
+    ) {
+        scope.launch {
+            val complete =
+                if (hasMoreSongs && loadCompleteSongs != null) {
+                    loadCompleteSongs()?.sortedForLikedPlaylist(playlistSort, playlistSortDirection, SongLikeState.likedSongRecency)?.filterForPlaylistSearch(query)
+                        ?: return@launch
+                } else {
+                    displayedSongs
+                }
+            val queue = if (shuffle) complete.shuffled() else complete
+            (song ?: queue.firstOrNull())?.let { playback.play(it, queue) }
+        }
+    }
+
     PlaylistContent(
         onEditCover = onEditCover,
         isTrackSelected = { selection.isSelected(it.id) },
@@ -210,15 +235,14 @@ fun StoredPlaylistContent(
             ),
         songs = displayedSongs,
         text = playlistContentText(useTrackCount = id.removePrefix("local:") in setOf("podcasts", "SE")),
-        onPlayAll = { displayedSongs.firstOrNull()?.let { playback.play(it, displayedSongs) } },
-        onShuffle = {
-            displayedSongs.shuffled().let { shuffled -> shuffled.firstOrNull()?.let { playback.play(it, shuffled) } }
-        },
+        hasMoreSongs = hasMoreSongs,
+        onPlayAll = { playCollection() },
+        onShuffle = { playCollection(shuffle = true) },
         onTrackClick = { song, _ ->
             if (selection.active) {
                 selection.toggle(song.id)
             } else {
-                playback.play(song, displayedSongs)
+                playCollection(song)
             }
         },
         onTrackMenuClick = { song, _ -> onTrackMenu(song) },
@@ -279,6 +303,7 @@ fun StoredPlaylistContent(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (hasMoreSongs) ContainedLoadingIndicator(Modifier.padding(8.dp))
                 headerAction?.invoke()
                 IconButton(onClick = { onCollectionMenu(displayedSongs) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))

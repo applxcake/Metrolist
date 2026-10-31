@@ -126,26 +126,15 @@ fun LocalPlaylistScreen(type: String) {
 
 @Composable
 private fun LikedPlaylistScreen() {
-    var songs by remember { mutableStateOf(PlayerState.likedSongs) }
-    var isLoading by remember { mutableStateOf(false) }
-
-    LaunchedEffect(PlayerState.likedSongs) {
-        songs = PlayerState.likedSongs
-    }
+    val songs = SongLikeState.likedSongsForDisplay
 
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
-            isLoading = true
-            try {
-                SongLikeState.refreshLikesFromRemote()
-                songs = SongLikeState.likedSongs
-            } finally {
-                isLoading = false
-            }
+            SongLikeState.refreshLikesFromRemote()
         }
     }
 
-    if (isLoading) {
+    if (SongLikeState.isRefreshing && songs.isEmpty()) {
         LoadingScreen()
     } else {
         LocalPlaylistLayout(
@@ -157,10 +146,14 @@ private fun LikedPlaylistScreen() {
             emptyMessage = stringResource(Res.string.liked_songs_empty),
             emptyHint = stringResource(Res.string.liked_songs_empty_hint),
             onArtistClick = ArtistState::fetchArtistData,
-            onReorderSongs = { reordered ->
-                songs = reordered
-                SongLikeState.replaceLikesLocally(reordered, orderCustomized = true)
-            },
+            hasMoreSongs = SongLikeState.hasPartialLikes,
+            loadCompleteSongs = SongLikeState::awaitCompleteLikes,
+            onReorderSongs =
+                if (SongLikeState.hasPartialLikes) {
+                    null
+                } else {
+                    { reordered -> SongLikeState.replaceLikesLocally(reordered, orderCustomized = true) }
+                },
         )
     }
 }
@@ -360,6 +353,8 @@ private fun LocalPlaylistLayout(
     onRemoveSongs: (suspend (Set<String>) -> Unit)? = null,
     onClearCollection: (suspend () -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
+    hasMoreSongs: Boolean = false,
+    loadCompleteSongs: (suspend () -> List<SongItem>?)? = null,
 ) {
     val database = remember { GlobalContext.get().get<MusicDatabase>() }
     var countSort by remember(type) { mutableStateOf(false) }
@@ -421,13 +416,15 @@ private fun LocalPlaylistLayout(
             onRemoveSongs = onRemoveSongs?.let { action -> { ids -> launchCollectionMutation { action(ids) } } },
             onClearCollection = onClearCollection?.let { action -> { launchCollectionMutation(action) } },
             onReorderSongs = onReorderSongs,
+            hasMoreSongs = hasMoreSongs,
+            loadCompleteSongs = loadCompleteSongs,
             onDownload = { DownloadManager.downloadAll(it) },
             onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = it },
         )
 
         PlaylistContextMenu(
             playlist = PlaylistItem(id = "auto:$type", title = title, thumbnail = null, author = subtitle),
-            songs = songs,
+            songs = songs.takeUnless { hasMoreSongs }.orEmpty(),
             fallbackIcon = icon,
             expanded = collectionMenu.expanded,
             offset = collectionMenu.offset,

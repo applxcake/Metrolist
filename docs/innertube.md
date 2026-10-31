@@ -36,6 +36,8 @@ Podcast pages retain the episode subtitle and playback duration text supplied by
 
 Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: first-page demand makes one request without prefetch, duplicate demand cannot overlap requests, retry requests only the failed cursor, and a warm first-page cache makes no browse request. These are deterministic request-count and simulated-latency checks, not measurements of live YouTube or device rendering time.
 
+Desktop keeps cached liked songs visible during refresh. With no cached likes, it displays page previews while loading; only a complete successful refresh replaces saved membership. Full-collection actions wait for completion. Partial likes cannot be reordered, and local votes made during loading are preserved.
+
 Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
 
 Liked-song refreshes retain pending unlikes until a complete playlist response confirms absence; HTTP success or a neutral row vote alone does not confirm playlist removal. Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.

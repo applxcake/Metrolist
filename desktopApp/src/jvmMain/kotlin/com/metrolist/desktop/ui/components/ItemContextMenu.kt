@@ -868,7 +868,7 @@ private suspend fun loadMediaSongs(
             val dao = GlobalContext.get().get<MusicDatabase>().dao()
             when (item.id.removePrefix("auto:")) {
                 "liked" -> {
-                    SongLikeState.likedSongs
+                    SongLikeState.awaitCompleteLikes().orEmpty()
                 }
 
                 "downloaded" -> {

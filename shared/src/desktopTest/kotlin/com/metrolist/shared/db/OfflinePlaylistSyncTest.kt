@@ -7,6 +7,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.loadLikedSongPages
 import com.metrolist.shared.viewmodels.DownloadPlaylistFilter
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -196,11 +197,8 @@ class OfflinePlaylistSyncTest {
                     PlaybackNetworkStateStore.publish(previousNetwork.copy(connected = connected))
                     assertEquals(listOf(songs.first().id), repository.getPlaylist("VLLM").playlistSongs().map { it.id })
                     val refreshed =
-                        SongLikeState.refreshLikesFromRemote {
-                            repository
-                                .getPlaylist("VLLM", applyContentFilters = false, allowOfflineFallback = false)
-                                .takeIf { it.isNotEmpty() }
-                                ?.playlistSongs()
+                        SongLikeState.refreshLikesFromRemote { onProgress ->
+                            loadLikedSongPages(repository.getPlaylistPages("VLLM", applyContentFilters = false), onProgress)
                         }
 
                     assertFalse(refreshed)
@@ -233,11 +231,8 @@ class OfflinePlaylistSyncTest {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
 
                 val refreshed =
-                    SongLikeState.refreshLikesFromRemote {
-                        repository
-                            .getPlaylist("VLLM", applyContentFilters = false, allowOfflineFallback = false)
-                            .takeIf { it.isNotEmpty() }
-                            ?.playlistSongs()
+                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                        loadLikedSongPages(repository.getPlaylistPages("VLLM", applyContentFilters = false), onProgress)
                     }
 
                 assertTrue(refreshed)

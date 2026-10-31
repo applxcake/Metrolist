@@ -1,5 +1,7 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.ContinuationBranch
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
 import com.metrolist.shared.api.reconcileSongVotes
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
@@ -16,10 +18,13 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -80,7 +85,8 @@ class SongLikeStateTest {
             val response = CompletableDeferred<List<SongItem>>()
             val first =
                 async {
-                    SongLikeState.refreshLikesFromRemote {
+                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                        onProgress(listOf(testSong))
                         started.complete(Unit)
                         response.await()
                     }
@@ -88,7 +94,13 @@ class SongLikeStateTest {
             started.await()
             val second = async { SongLikeState.refreshLikesFromRemote { error("Duplicate request") } }
             runCurrent()
+            assertTrue(SongLikeState.hasPartialLikes)
+            val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
+            runCurrent()
             first.cancelAndJoin()
+            assertEquals(null, completeSongs.await())
+            assertFalse(SongLikeState.hasPartialLikes)
+            assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
             assertFalse(second.await())
             assertFalse(SongLikeState.isRefreshing)
             assertTrue(SongLikeState.refreshLikesFromRemote { listOf(testSong) })
@@ -102,6 +114,146 @@ class SongLikeStateTest {
             assertFalse(SongLikeState.isRefreshing)
             assertEquals(listOf(testSong), SongLikeState.likedSongs)
         }
+
+    @Test
+    fun uncachedLikesPublishPagesBeforeSavingCompleteMembership() =
+        runTest {
+            val remote = (1..1500).map { testSong.copy(id = "song-$it") }
+            val firstPageLoaded = CompletableDeferred<Unit>()
+            val continueLoading = CompletableDeferred<Unit>()
+            val refresh =
+                async {
+                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                        loadLikedSongPages(
+                            flow {
+                                emit(likesPage(remote.take(100), hasMore = true))
+                                firstPageLoaded.complete(Unit)
+                                continueLoading.await()
+                                emit(likesPage(remote.drop(99)))
+                            },
+                            onProgress,
+                        )
+                    }
+                }
+            firstPageLoaded.await()
+            assertTrue(SongLikeState.isRefreshing)
+            assertTrue(SongLikeState.hasPartialLikes)
+            assertEquals(remote.take(100), SongLikeState.likedSongsForDisplay)
+            assertTrue(SongLikeState.isLiked(remote.first().id))
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+            assertTrue(SongLikeState.likedSongsFlow.value.isEmpty())
+            assertTrue(SongLikeState.likedSongIds.isEmpty())
+            SongLikeState.awaitPersistence()
+            assertEquals("[]", Settings.shared.likedSongsJson)
+
+            val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
+            assertFalse(completeSongs.isCompleted)
+            continueLoading.complete(Unit)
+            assertTrue(refresh.await())
+            assertEquals(remote, completeSongs.await())
+            assertEquals(remote, SongLikeState.likedSongsForDisplay)
+            assertEquals(remote, SongLikeState.likedSongsFlow.value)
+            assertFalse(SongLikeState.hasPartialLikes)
+            SongLikeState.awaitPersistence()
+            assertEquals(remote, Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))
+        }
+
+    @Test
+    fun cachedLikesStayVisibleWhenAContinuationFails() =
+        runTest {
+            SongLikeState.replaceLikesLocally(listOf(testSong))
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(
+                        flow {
+                            emit(likesPage(listOf(testSong.copy(id = "remote")), hasMore = true))
+                            assertEquals(listOf(testSong), SongLikeState.likedSongsForDisplay)
+                            assertFalse(SongLikeState.hasPartialLikes)
+                            assertEquals(listOf(testSong), SongLikeState.awaitCompleteLikes())
+                            error("Continuation failed")
+                        },
+                        onProgress,
+                    )
+                },
+            )
+            assertEquals(listOf(testSong), SongLikeState.likedSongsForDisplay)
+            SongLikeState.awaitPersistence()
+            assertEquals(listOf(testSong), Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))
+        }
+
+    @Test
+    fun incompleteRefreshDiscardsPreviewWithoutSavingIt() =
+        runTest {
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(flowOf(likesPage(listOf(testSong), hasMore = true)), onProgress)
+                },
+            )
+            assertFalse(SongLikeState.hasPartialLikes)
+            assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+            SongLikeState.awaitPersistence()
+            assertEquals("[]", Settings.shared.likedSongsJson)
+            assertTrue(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(flowOf(likesPage(listOf(testSong))), onProgress)
+                },
+            )
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun votesDuringPreviewSurviveLaterPagesAndAcknowledgement() =
+        runTest {
+            val remote = (1..4).map { testSong.copy(id = "song-$it") }
+            val added = testSong.copy(id = "local-addition")
+            assertTrue(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    onProgress(remote)
+                    assertFalse(SongLikeState.toggleLike(remote[0]))
+                    assertEquals(1, SongLikeState.removeLikes(listOf(remote[1].id)))
+                    assertTrue(SongLikeState.dislike(remote[2]))
+                    assertFalse(SongLikeState.toggleLike(remote[3]))
+                    assertTrue(SongLikeState.toggleLike(remote[3]))
+                    SongLikeState.addLike(added)
+                    // Acknowledgement can arrive before the already-requested continuation.
+                    Settings.shared.pendingSongVotesJson = "{}"
+                    onProgress(remote)
+                    assertEquals(listOf(added, remote[3]), SongLikeState.likedSongsForDisplay)
+                    remote
+                },
+            )
+            assertEquals(listOf(added, remote[3]), SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun accountChangeRejectsFurtherPreviewPages() =
+        runTest {
+            Settings.shared.dataSyncId = "account-a"
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    onProgress(listOf(testSong))
+                    assertTrue(SongLikeState.hasPartialLikes)
+                    Settings.shared.dataSyncId = "account-b"
+                    SongLikeState.activateCurrentAccount()
+                    assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+                    onProgress(listOf(testSong, testSong.copy(id = "late-page")))
+                    assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+                    listOf(testSong)
+                },
+            )
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+            assertFalse(SongLikeState.hasPartialLikes)
+        }
+
+    private fun likesPage(
+        songs: List<SongItem>,
+        hasMore: Boolean = false,
+    ) = PlaylistPage(
+        sections = mapOf("songs" to songs),
+        pending = if (hasMore) listOf(ContinuationBranch("next")) else emptyList(),
+        seen = emptySet(),
+        session = GlobalInnerTube.instance.sessionSnapshot(),
+    )
 
     private lateinit var backing: MapSettings
     private val testSong =
