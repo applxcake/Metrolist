@@ -43,10 +43,14 @@ internal fun <T> personalizedSection(
 internal fun mergeSpeedDialItems(
     pinned: List<YTItem>,
     recommendations: List<YTItem>,
-): List<YTItem> =
-    (enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }) + recommendations)
+): List<YTItem> {
+    val pins = enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }).distinctBy(::canonicalHomeItemId)
+    // Reserve Surprise's tile when filling recommendations, without hiding stored pins.
+    val mediaItemLimit = maxOf(SPEED_DIAL_ITEM_LIMIT - 1, pins.size)
+    return (pins + recommendations)
         .distinctBy(::canonicalHomeItemId)
-        .take(SPEED_DIAL_ITEM_LIMIT)
+        .take(mediaItemLimit)
+}
 
 internal fun enrichSpeedDialPins(
     pinned: List<YTItem>,

@@ -11,20 +11,43 @@ import kotlin.test.assertEquals
 
 class SpeedDialPolicyTest {
     @Test
-    fun everyStoredPinIsVisible() {
+    fun fullPinCapacityPreservesEveryPinAndSurprise() {
         val pins = List(27) { song("pin-$it") }
-        assertEquals(pins, mergeSpeedDialItems(pins, listOf(song("extra"))))
+        val result = mergeSpeedDialItems(pins, listOf(song("extra")))
+
+        assertEquals(pins, result)
+        assertEquals(28, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
     }
 
     @Test
-    fun mergedSpeedDialKeepsAllSupportedPinsAndDeduplicatesRecommendations() {
+    fun mergedSpeedDialReservesSurpriseSlotAfterDeduplication() {
         val pins = listOf(song("pinned"), song("duplicate"))
         val recommendations = listOf(song("duplicate")) + List(30) { song("recommendation-$it") }
 
         val result = mergeSpeedDialItems(pins, recommendations)
 
-        assertEquals(pins + recommendations.drop(1).take(25), result)
-        assertEquals(28, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
+        assertEquals(pins + recommendations.drop(1).take(24), result)
+        assertEquals(27, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
+    }
+
+    @Test
+    fun recommendationsLeaveRoomForSurpriseAtEveryPinCountBelowCapacity() {
+        val recommendations = List(30) { song("recommendation-$it") }
+        for (pinCount in 0..26) {
+            val pins = List(pinCount) { song("pin-$it") }
+            val result = mergeSpeedDialItems(pins, recommendations)
+
+            assertEquals(pins + recommendations.take(26 - pinCount), result)
+            assertEquals(27, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
+        }
+    }
+
+    @Test
+    fun duplicatePinAliasesDoNotConsumeTheSurpriseSlot() {
+        val playlist = PlaylistItem("PLplaylist", "Playlist", null)
+        val pins = List(25) { song("pin-$it") } + playlist + playlist.copy(id = "VLPLplaylist")
+
+        assertEquals(pins.take(26), mergeSpeedDialItems(pins, listOf(song("extra"))))
     }
 
     @Test

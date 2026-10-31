@@ -24,6 +24,8 @@ Android media-session and Android Auto artwork use stable content URIs. Metadata
 
 Speed Dial titles on Android, desktop and iOS have a dark backing across the full label row, in addition to the artwork gradient. The backing follows the text height so white labels remain legible over bright artwork or embedded titles at larger font scales. Keep the title text and tile actions accessible.
 
+Speed Dial fills recommendations up to 26 media items, reserving the 27th tile for Randomize so a 3×3 layout fits three pages. Stored pins take priority: all 27 supported media pins remain visible, with Randomize as an additional tile when the pin capacity is full. This shared policy applies to Android, desktop and iOS.
+
 `ArtworkBackgroundShader.kt` supplies AGSL/SkSL for liquid, blurred and mirrored artwork and artist headers. Android uses `RuntimeShader` from API 33; desktop and iOS use Skia `RuntimeEffect`. On compilation or drawing failure, disable the renderer for that composition and use the CPU compositor or native blur fallback. On Android 7–11, player artwork backgrounds preblur a reduced-resolution texture off the UI thread because render-effect blur is unavailable.
 
 Renderers cache bounded, reduced-resolution, preblurred textures. Rotation must reuse them rather than blur or read pixels back on every frame. Preserve aspect ratio, edge treatment and separate shader sample temporaries. Keep artist video scrims outside the static artwork shader so video appearance does not change.
