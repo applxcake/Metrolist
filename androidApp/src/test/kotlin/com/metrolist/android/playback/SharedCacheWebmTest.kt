@@ -109,7 +109,7 @@ class SharedCacheWebmTest {
                 manager.migrateSharedCacheWebm { source, output, metadata ->
                     assertTrue(original.exists())
                     assertEquals(context.cacheDir, source.parentFile!!.parentFile)
-                    assertEquals(OpusMetadata("Title", "Artist", "Album"), metadata)
+                    assertEquals(AudioExportMetadata("Title", "Artist", "Album"), metadata)
                     output.writeBytes(converted)
                     true
                 }
