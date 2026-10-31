@@ -14,6 +14,7 @@ internal const val ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS = 10_000L
 internal data class AndroidAudioTrackSelection(
     val song: SongItem,
     val positionMs: Long,
+    val cachedAudio: PlaybackResource? = null,
 )
 
 internal suspend fun resolveIncomingPlaybackSong(
@@ -51,8 +52,11 @@ internal fun fallbackToOriginalAudioSelection(
     sourceSong: SongItem,
     selectedSong: SongItem,
     sourcePositionMs: Long,
+    cachedAudio: PlaybackResource? = null,
 ): AndroidAudioTrackSelection? =
-    sourceSong.takeIf { it.id != selectedSong.id }?.let { AndroidAudioTrackSelection(it, sourcePositionMs.coerceAtLeast(0L)) }
+    sourceSong.takeIf { it.id != selectedSong.id }?.let {
+        AndroidAudioTrackSelection(it, sourcePositionMs.coerceAtLeast(0L), cachedAudio?.takeIf { resource -> resource.videoId == it.id })
+    }
 
 internal fun canCommitAudioTrackSelection(
     sourceSongId: String,
@@ -126,8 +130,9 @@ internal suspend fun resolveAndroidAudioTrackSelection(
     lookupTimeoutMs: Long = ANDROID_MUSIC_TRACK_LOOKUP_TIMEOUT_MS,
     resolveMusicTrack: suspend (SongItem) -> MusicTrackResult,
 ): AndroidAudioTrackSelection {
-    if (wantVideo || cachedAudio != null || !allowCounterpartLookup || !sourceSong.canSwitchToAudioTrack) {
-        return AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L))
+    val sourceSelection = AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L), cachedAudio)
+    if (wantVideo || !allowCounterpartLookup || !sourceSong.canSwitchToAudioTrack) {
+        return sourceSelection
     }
 
     val counterpart =
@@ -137,8 +142,8 @@ internal suspend fun resolveAndroidAudioTrackSelection(
             throw error
         } catch (_: Exception) {
             null
-        } ?: return AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L))
-    if (!isCounterpartAllowed(counterpart.song)) return AndroidAudioTrackSelection(sourceSong, positionMs.coerceAtLeast(0L))
+        } ?: return sourceSelection
+    if (!isCounterpartAllowed(counterpart.song)) return sourceSelection
 
     val song =
         applyAudioTrackMetadata(
@@ -150,5 +155,5 @@ internal suspend fun resolveAndroidAudioTrackSelection(
     val mappedPositionMs = counterpart.positionMap?.mapPosition(positionMs) ?: positionMs.coerceAtLeast(0L)
     val targetDurationMs = song.duration?.takeIf { it > 0L }?.times(1_000L)
     val targetPositionMs = targetDurationMs?.let { mappedPositionMs.coerceIn(0L, it - 1L) } ?: mappedPositionMs
-    return AndroidAudioTrackSelection(song, targetPositionMs)
+    return AndroidAudioTrackSelection(song, targetPositionMs, cachedAudio?.takeIf { it.videoId == song.id })
 }

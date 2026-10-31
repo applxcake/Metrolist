@@ -2,6 +2,8 @@
 
 Direct-file capture is implemented by `HttpRangeInputStream` and `DirectPlaybackCache` in `shared/src/jvmSharedMain/kotlin/com/metrolist/shared/playback/ffmpeg/`. Android and desktop share this implementation.
 
+Online Android song-mode playback and next-track preparation resolve a music video's music counterpart even when the video's audio is cached or downloaded. A selected counterpart uses its own audio resource and mapped position. Offline playback, failed discovery and failed counterpart playback retain the original cached audio and source position; counterpart discovery remains bounded to ten seconds.
+
 ## Android audio buffering
 
 HTTP audio-only playback fills its encoded forward buffer toward 90 seconds or the existing 2 MiB allocation target, then waits until fewer than 20 seconds remain before refilling. Faster playback raises the refill threshold proportionally, up to 90 seconds. Startup, successor readiness and rebuffer thresholds remain 2 seconds, 500 ms and 5 seconds respectively. Local playback, selected video tracks and SABR retain their previous load-control limits; InnerTubeX owns SABR network scheduling.

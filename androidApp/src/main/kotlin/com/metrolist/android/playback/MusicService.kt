@@ -1294,7 +1294,7 @@ class MusicService :
                         failure = TimeoutException(resolveTimeoutMessage),
                     )
                 var result =
-                    cachedAudio?.let { PlaybackFetchResult(resource = it) }
+                    selection.cachedAudio?.let { PlaybackFetchResult(resource = it) }
                         ?: resolveWithinBudget()
                 while (
                     result.resource == null &&
@@ -1354,11 +1354,11 @@ class MusicService :
                         }
                 }
                 if (result.resource == null) {
-                    fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition)?.let { fallback ->
+                    fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition, cachedAudio)?.let { fallback ->
                         playbackSong = fallback.song
                         playbackPosition = fallback.positionMs
                         hints = playbackSong.toAndroidContentHints(wantVideo = false)
-                        result = resolveWithinBudget(video = false)
+                        result = fallback.cachedAudio?.let { PlaybackFetchResult(resource = it) } ?: resolveWithinBudget(video = false)
                     }
                 }
                 errorReason = result.errorReason
@@ -1394,12 +1394,13 @@ class MusicService :
                     if (!canCommitSelection()) return@withQueueLoading false
 
                     val currentFailure = prepareFailure ?: IllegalStateException("Prepared stream could not start")
-                    val fallback = fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition)
+                    val fallback = fallbackToOriginalAudioSelection(sourceSong, playbackSong, targetPosition, cachedAudio)
                     if (fallback != null) {
                         playbackSong = fallback.song
                         playbackPosition = fallback.positionMs
                         hints = playbackSong.toAndroidContentHints(wantVideo = false)
-                        val originalAudio = resolveWithinBudget(video = false)
+                        val originalAudio =
+                            fallback.cachedAudio?.let { PlaybackFetchResult(resource = it) } ?: resolveWithinBudget(video = false)
                         errorReason = originalAudio.errorReason
                         playbackFailure = originalAudio.failure ?: currentFailure
                         resource = originalAudio.resource ?: break

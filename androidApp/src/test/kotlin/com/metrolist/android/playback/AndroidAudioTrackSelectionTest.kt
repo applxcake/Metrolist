@@ -214,6 +214,7 @@ class AndroidAudioTrackSelectionTest {
     fun failedInitialCounterpartPreparationWaitsBeforeQueueCommitAndFallsBackToSource() {
         val source = videoSong()
         val counterpart = audioSong()
+        val cachedAudio = PlaybackResource(source.id, "file://cached-video", emptyMap(), null, null)
 
         assertTrue(shouldAwaitQueueReplacementReadiness(prepareInBackground = false, replaceCurrentQueueItem = true))
         assertFalse(shouldAwaitQueueReplacementReadiness(prepareInBackground = false, replaceCurrentQueueItem = false))
@@ -223,10 +224,51 @@ class AndroidAudioTrackSelectionTest {
             fallbackToOriginalAudioSelection(source, counterpart, 12_000L),
         )
         assertNull(fallbackToOriginalAudioSelection(source, source, 12_000L))
+        assertEquals(
+            AndroidAudioTrackSelection(source, 12_000L, cachedAudio),
+            fallbackToOriginalAudioSelection(source, counterpart, 12_000L, cachedAudio),
+        )
     }
 
     @Test
-    fun missingFailedTimedOutAndCachedLookupsKeepPlayableSource() =
+    fun cachedVideoStillSelectsCounterpartForInitialPlaybackAndPreload() =
+        runTest {
+            val source = videoSong()
+            val cachedAudio = PlaybackResource(source.id, "file://cached-video", emptyMap(), null, null)
+            val map = CounterpartPositionMap(listOf(CounterpartSegment(0L, 1_000L, 90_000L)))
+            for (positionMs in listOf(0L, 4_000L)) {
+                val selection =
+                    resolveAndroidAudioTrackSelection(source, positionMs, wantVideo = false, cachedAudio = cachedAudio) {
+                        MusicTrackResult.Found(audioSong(), map)
+                    }
+
+                assertEquals("track", selection.song.id)
+                assertEquals(positionMs + 1_000L, selection.positionMs)
+                assertNull(selection.cachedAudio)
+            }
+        }
+
+    @Test
+    fun offlineCachedVideoDoesNotAttemptCounterpartDiscovery() =
+        runTest {
+            val source = videoSong()
+            val cachedAudio = PlaybackResource(source.id, "file://cached-video", emptyMap(), null, null)
+            val selection =
+                resolveAndroidAudioTrackSelection(
+                    source,
+                    12_000L,
+                    wantVideo = false,
+                    cachedAudio = cachedAudio,
+                    allowCounterpartLookup = false,
+                ) {
+                    MusicTrackResult.Found(audioSong())
+                }
+
+            assertEquals(AndroidAudioTrackSelection(source, 12_000L, cachedAudio), selection)
+        }
+
+    @Test
+    fun missingFailedTimedOutAndBlockedLookupsKeepPlayableSource() =
         runTest {
             val source = videoSong()
             val cachedAudio =
@@ -238,25 +280,36 @@ class AndroidAudioTrackSelectionTest {
                     expiresAt = null,
                 )
 
-            assertEquals(source.id, resolveAndroidAudioTrackSelection(source, 500L, false) { MusicTrackResult.NotFound }.song.id)
-            assertEquals(source.id, resolveAndroidAudioTrackSelection(source, 500L, false) { MusicTrackResult.Error }.song.id)
-            assertEquals(
-                source.id,
-                resolveAndroidAudioTrackSelection(source, 500L, false) { throw IllegalStateException("lookup unavailable") }.song.id,
-            )
-            assertEquals(
-                source.id,
-                resolveAndroidAudioTrackSelection(source, 500L, false, lookupTimeoutMs = 1L) {
-                    delay(10L)
-                    MusicTrackResult.Found(audioSong())
-                }.song.id,
-            )
-            assertEquals(
-                source.id,
-                resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = cachedAudio) {
-                    error("cached audio must not trigger a lookup")
-                }.song.id,
-            )
+            for (resource in listOf(null, cachedAudio)) {
+                val expected = AndroidAudioTrackSelection(source, 500L, resource)
+                assertEquals(
+                    expected,
+                    resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = resource) { MusicTrackResult.NotFound },
+                )
+                assertEquals(
+                    expected,
+                    resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = resource) { MusicTrackResult.Error },
+                )
+                assertEquals(
+                    expected,
+                    resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = resource) {
+                        throw IllegalStateException("lookup unavailable")
+                    },
+                )
+                assertEquals(
+                    expected,
+                    resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = resource, lookupTimeoutMs = 1L) {
+                        delay(10L)
+                        MusicTrackResult.Found(audioSong())
+                    },
+                )
+                assertEquals(
+                    expected,
+                    resolveAndroidAudioTrackSelection(source, 500L, false, cachedAudio = resource, isCounterpartAllowed = { false }) {
+                        MusicTrackResult.Found(audioSong())
+                    },
+                )
+            }
         }
 
     @Test
@@ -271,6 +324,7 @@ class AndroidAudioTrackSelectionTest {
                     }
                 assertEquals(song.id, selection.song.id)
                 assertEquals(12_000L, selection.positionMs)
+                assertEquals(resource, selection.cachedAudio)
             }
         }
 
