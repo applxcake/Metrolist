@@ -7,6 +7,8 @@ Device Connect is available in Settings → Integrations and the player device p
 A failed listener start is shown beside the enable setting with a retry action. Discovery failures are shown beside Rescan, separately from an empty device list. The enable preference retains the user's intent after a network failure.
 Failed discovery registration or browsing is retried even before the first pairing, with exponential backoff from 30 seconds to 10 minutes. Disabling Device Connect stops retries.
 
+Desktop uses the system hostname when the Device Connect name is empty. Custom names take precedence, and clearing a custom name restores the default. Model metadata remains separate; if the OS hostname cannot be read, the existing model name is used.
+
 ## Trust and playback ownership
 
 Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval. Code-capable peers compare the same code and approve on both devices, including when signed in to the same account; the public account fingerprint is only a discovery filter. Pairing acceptance uses a monotonic five-minute deadline, independently of wall-clock corrections.
