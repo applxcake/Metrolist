@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,9 +28,11 @@ import coil3.BitmapImage
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.compose.asPainter
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.PlayerArtworkPreview
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -81,7 +84,7 @@ private val artworkThemeCacheMutex = Mutex()
 private val artworkThemeRequestMutexes = ConcurrentHashMap<String, Mutex>()
 
 @Composable
-fun AsyncImage(
+internal fun AsyncImage(
     url: String,
     modifier: Modifier = Modifier,
     extractColor: Boolean = false,
@@ -89,6 +92,7 @@ fun AsyncImage(
     contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     maxDecodeWidth: Int? = null, // if set, bitmap is downscaled to this width at decode time
+    artworkPreview: PlayerArtworkPreview? = null,
 ) {
     if (url.isBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape), contentAlignment = Alignment.Center) {
@@ -97,6 +101,8 @@ fun AsyncImage(
         return
     }
     val context = LocalPlatformContext.current
+    val previewImage = artworkPreview?.image
+    val previewPainter = remember(previewImage, context) { previewImage?.asPainter(context) }
     val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
     val model =
         remember(canonicalUrl, maxDecodeWidth, context) {
@@ -110,7 +116,7 @@ fun AsyncImage(
                     .build()
             }
         }
-    var hasError by remember(canonicalUrl) { mutableStateOf(false) }
+    var hasError by remember(canonicalUrl, artworkPreview) { mutableStateOf(false) }
     val artworkColorsEnabled = Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme
 
     LaunchedEffect(canonicalUrl, extractColor, artworkColorsEnabled) {
@@ -135,15 +141,21 @@ fun AsyncImage(
     }
 
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-        CoilAsyncImage(
-            model = model,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = contentScale,
-            alignment = alignment,
-            onSuccess = { hasError = false },
-            onError = { hasError = true },
-        )
+        key(canonicalUrl, artworkPreview) {
+            CoilAsyncImage(
+                model = model,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+                alignment = alignment,
+                placeholder = previewPainter,
+                onSuccess = {
+                    hasError = false
+                    artworkPreview?.retain(it.result.image)
+                },
+                onError = { hasError = true },
+            )
+        }
         if (hasError) {
             Icon(
                 MetrolistIcons.Default.BrokenImage,

@@ -280,6 +280,7 @@ fun LyricsDrawer(
                         ) {
                             AsyncImage(
                                 url = PlayerState.currentArtworkUrl ?: "",
+                                artworkPreview = PlayerState.artworkPreview,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )

@@ -654,6 +654,8 @@ object PlayerState {
     val animatedCoverSongId: String? get() = artwork.animatedCoverSongId
     val animatedCoverUrl: String? get() = artwork.animatedCoverUrl
     val currentArtworkUrl: String? get() = currentTrack?.previewThumbnailUrl
+    internal var artworkPreview by mutableStateOf(PlayerArtworkPreview())
+        private set
     var isPlaying by mutableStateOf(false)
         private set
     var isPlaybackLoading by mutableStateOf(false)
@@ -1085,6 +1087,7 @@ object PlayerState {
         startArtworkFetch: Boolean = true,
     ) {
         currentTrack = newTrack?.let(SongMetadataState::apply)
+        artworkPreview = artworkPreview.forTrack(currentTrack?.id, currentArtworkUrl)
         artwork.updateTrack(currentTrack, startArtworkFetch)
     }
 

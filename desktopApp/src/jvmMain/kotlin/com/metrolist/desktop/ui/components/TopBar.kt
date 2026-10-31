@@ -546,6 +546,7 @@ fun WindowScope.TopBarWithPlayer(
                                     ) {
                                         AsyncImage(
                                             url = PlayerState.currentArtworkUrl ?: "",
+                                            artworkPreview = PlayerState.artworkPreview,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }

@@ -167,6 +167,7 @@ fun PlayerCoreContent(
                 var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }
                 AsyncImage(
                     url = PlayerState.currentArtworkUrl ?: "",
+                    artworkPreview = PlayerState.artworkPreview,
                     modifier =
                         Modifier
                             .fillMaxSize()

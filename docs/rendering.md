@@ -10,6 +10,8 @@ Playlist covers preserve provider artwork, including 2×2 mosaics, without class
 
 Previous artwork previews are displayed only while replacement artwork is loading. Player artwork also retains the loaded image during replacement requests instead of returning to a loading spinner. A failed replacement clears the preview and its blurred backdrop.
 
+Desktop player surfaces share the current track's largest displayed static cover as a loading preview, so opening fullscreen retains the visible thumbnail while the larger request loads. Changing the track or artwork URL clears that association; failed requests keep the existing error display.
+
 Expanded player titles stay on one line and continuously marquee when they exceed the available width, including while playback is paused. Hidden players stop the marquee.
 
 Mobile player artwork follows horizontal swipes and springs back on release or cancellation.

@@ -167,6 +167,7 @@ fun FullscreenPlayerView(
                 Box(modifier = Modifier.fillMaxSize().scale(1.6f).blur(60.dp)) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
+                        artworkPreview = PlayerState.artworkPreview,
                         modifier = Modifier.fillMaxSize(),
                         extractColor = true,
                         contentScale = ContentScale.Crop,

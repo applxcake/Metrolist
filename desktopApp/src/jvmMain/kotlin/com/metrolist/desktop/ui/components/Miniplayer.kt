@@ -204,6 +204,7 @@ private fun StandardMiniplayer(
                 if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
+                        artworkPreview = PlayerState.artworkPreview,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(60.dp),
                         contentScale = ContentScale.Crop,
                     )
@@ -236,6 +237,7 @@ private fun StandardMiniplayer(
                     // Album Art
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
+                        artworkPreview = PlayerState.artworkPreview,
                         modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(4.dp)),
                         shape = RoundedCornerShape(4.dp),
                         contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -387,6 +389,7 @@ private fun FocusModeMiniplayer(
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
                 url = PlayerState.currentArtworkUrl ?: "",
+                artworkPreview = PlayerState.artworkPreview,
                 modifier =
                     Modifier.fillMaxSize().then(
                         if (!OsUtil.isLinux && showControls) Modifier.blur(16.dp) else Modifier,
