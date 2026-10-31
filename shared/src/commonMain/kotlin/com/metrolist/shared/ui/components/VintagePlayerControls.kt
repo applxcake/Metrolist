@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -38,11 +40,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.repeat
+import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,8 +61,7 @@ data class VintagePlayerControlsText(
 
 /**
  * Vintage player controls inspired by Navidrome/Navic player UI.
- * Features a centered row of 3 icon buttons: Previous, Play/Pause (large), Next.
- * Shuffle and repeat live in the connected bottom button group to match the modern player.
+ * Mobile layouts include shuffle and repeat around the primary playback controls.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -76,7 +81,12 @@ fun VintagePlayerControls(
     playIconSize: Dp = iconSize,
     spacing: Dp = 28.dp,
     showLoadingIndicator: Boolean = true,
+    isShuffled: Boolean = false,
+    onShuffleClick: (() -> Unit)? = null,
+    repeatMode: RepeatMode = RepeatMode.OFF,
+    onRepeatClick: (() -> Unit)? = null,
 ) {
+    val hasSecondaryControls = onShuffleClick != null || onRepeatClick != null
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -119,16 +129,39 @@ fun VintagePlayerControls(
         Row(
             modifier =
                 Modifier
+                    .then(if (hasSecondaryControls) Modifier.widthIn(max = 600.dp).fillMaxWidth() else Modifier)
                     .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
+            horizontalArrangement = if (hasSecondaryControls) Arrangement.SpaceBetween else Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val primaryButtonModifier = if (hasSecondaryControls) Modifier.weight(1f, fill = false) else Modifier
+
+            if (onShuffleClick != null) {
+                IconToggleButton(
+                    checked = isShuffled,
+                    onCheckedChange = { onShuffleClick() },
+                    enabled = enabled,
+                    colors =
+                        IconButtonDefaults.iconToggleButtonColors(
+                            contentColor = sideButtonColor.copy(alpha = 0.6f),
+                            checkedContentColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    shapes = IconButtonDefaults.toggleableShapes(),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Rounded.Shuffle,
+                        contentDescription = stringResource(Res.string.shuffle),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
             // Previous button
             IconButton(
                 onClick = { onSkipPrevious?.invoke() },
                 enabled = enabled && onSkipPrevious != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(buttonSize),
+                modifier = primaryButtonModifier.size(buttonSize),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -145,7 +178,7 @@ fun VintagePlayerControls(
                     onTogglePlay()
                 },
                 modifier =
-                    Modifier
+                    primaryButtonModifier
                         .size(playButtonSize)
                         .scale(scale.value),
                 enabled = enabled && !isLoading,
@@ -177,7 +210,7 @@ fun VintagePlayerControls(
                 onClick = { onSkipNext?.invoke() },
                 enabled = enabled && onSkipNext != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = Modifier.size(buttonSize),
+                modifier = primaryButtonModifier.size(buttonSize),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -185,6 +218,32 @@ fun VintagePlayerControls(
                     contentDescription = text.next,
                     modifier = Modifier.size(iconSize),
                 )
+            }
+
+            if (onRepeatClick != null) {
+                val repeatDescription = repeatContentDescription(repeatMode)
+                IconButton(
+                    onClick = onRepeatClick,
+                    enabled = enabled,
+                    colors =
+                        IconButtonDefaults.iconButtonColors(
+                            contentColor =
+                                if (repeatMode != RepeatMode.OFF) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    sideButtonColor.copy(alpha = 0.6f)
+                                },
+                        ),
+                    modifier = Modifier.semantics { stateDescription = repeatDescription },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        imageVector =
+                            if (repeatMode == RepeatMode.ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                        contentDescription = stringResource(Res.string.repeat),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
     }

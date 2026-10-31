@@ -986,14 +986,14 @@ private fun VintageMiniPlayerContent(
             modifier =
                 Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .clip(RoundedCornerShape(8.dp)),
         ) {
             if (showVideo) {
                 MusicVideoSurface(
                     player = videoPlayer,
                     artworkUrl = artworkUrl,
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 4.dp,
+                    cornerRadius = 8.dp,
                     fillContainer = true,
                 )
             } else {
@@ -1069,9 +1069,16 @@ private fun VintageMiniPlayerContent(
             }
         }
 
+        Spacer(modifier = Modifier.width(8.dp))
+
         IconButton(
             onClick = onSkipNext,
             enabled = canSkipNext,
+            colors =
+                IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
             modifier = Modifier.testTag("mini_player_skip_next").tvFocusHighlight(CircleShape, scale = 1f),
             shapes = IconButtonDefaults.shapes(),
         ) {
@@ -1079,7 +1086,6 @@ private fun VintageMiniPlayerContent(
                 imageVector = MetrolistIcons.Rounded.SkipNext,
                 contentDescription = stringResource(Res.string.next),
                 modifier = Modifier.size(28.dp),
-                tint = contentColor,
             )
         }
     }

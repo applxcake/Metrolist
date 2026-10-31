@@ -166,6 +166,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
@@ -1865,7 +1866,7 @@ fun PlayerScreen(
                                 Spacer(
                                     modifier =
                                         Modifier.height(
-                                            if (usesCanvasThumbnail || playerType != PlayerType.MODERN ||
+                                            if (usesCanvasThumbnail || playerType == PlayerType.CLASSIC ||
                                                 compactPortraitHeight
                                             ) {
                                                 12.dp
@@ -1899,7 +1900,7 @@ fun PlayerScreen(
                                             Spacer(
                                                 modifier =
                                                     Modifier.height(
-                                                        if (usesCanvasThumbnail || playerType != PlayerType.MODERN ||
+                                                        if (usesCanvasThumbnail || playerType == PlayerType.CLASSIC ||
                                                             compactPortraitHeight
                                                         ) {
                                                             8.dp
@@ -1965,6 +1966,23 @@ fun PlayerScreen(
                                                 PlayerType.VINTAGE -> {
                                                     VintagePlayerControls(
                                                         text = vintagePlayerControlsText(),
+                                                        isShuffled = isShuffleOn,
+                                                        onShuffleClick = {
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.toggleShuffle()
+                                                        },
+                                                        repeatMode =
+                                                            when (repeatMode) {
+                                                                1 -> RepeatMode.ONE
+                                                                2 -> RepeatMode.ALL
+                                                                else -> RepeatMode.OFF
+                                                            },
+                                                        onRepeatClick = {
+                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            viewModel.toggleRepeat()
+                                                        },
+                                                        buttonSize = 72.dp,
+                                                        iconSize = 54.dp,
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
                                                         showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
@@ -2122,6 +2140,7 @@ fun PlayerScreen(
                                     )
                                 } else {
                                     PlayerBottomControls(
+                                        showShuffleRepeat = playerType != PlayerType.VINTAGE || isListenTogetherGuest,
                                         sleepTimerState = sleepTimerState,
                                         onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                                         isShuffleOn = isShuffleOn,
