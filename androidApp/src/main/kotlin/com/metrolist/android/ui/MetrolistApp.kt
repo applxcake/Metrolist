@@ -147,6 +147,7 @@ import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlayerExpanded
+import com.metrolist.android.LocalPlayerExpandedOrExpanding
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
@@ -1238,7 +1239,8 @@ fun MetrolistApp(
                             }
                         CompositionLocalProvider(
                             LocalContentObscured provides (isInPipMode || contentObscured),
-                            LocalPlayerExpanded provides isPlayerExpandedOrExpanding,
+                            LocalPlayerExpanded provides isPlayerExpanded,
+                            LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                         ) {
                             MetrolistNavigationScaffold(
                                 navigator = navigator,

@@ -14,9 +14,14 @@ import com.metrolist.shared.model.SongItem
 val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
- * CompositionLocal indicating whether the player bottom sheet is expanded or expanding in fullscreen mode.
+ * Whether the player bottom sheet is actually expanded, excluding transient resize progress.
  */
 val LocalPlayerExpanded: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * Whether the player bottom sheet is expanded or expanding, for navigation focus handling.
+ */
+val LocalPlayerExpandedOrExpanding: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
 /**
  * CompositionLocal for ListenTogetherManager

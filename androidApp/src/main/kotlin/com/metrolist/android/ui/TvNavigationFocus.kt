@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import com.metrolist.android.LocalPlayerExpanded
+import com.metrolist.android.LocalPlayerExpandedOrExpanding
 import com.metrolist.shared.ui.LocalIsTv
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
@@ -43,7 +43,7 @@ internal fun TvNavigationFocus(
     val fallback = LocalTvNavigationFocusFallback.current
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val active = lifecycleState == Lifecycle.State.RESUMED && !LocalPlayerExpanded.current
+    val active = lifecycleState == Lifecycle.State.RESUMED && !LocalPlayerExpandedOrExpanding.current
     LaunchedEffect(active, requestInitialFocus, appHasFocus, windowFocused) {
         if (active && windowFocused && (!appHasFocus || (requestInitialFocus && !initialFocusRequested))) {
             val focused =

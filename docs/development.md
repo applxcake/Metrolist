@@ -90,6 +90,8 @@ Android 15+ desktop windows place search and the existing account menu in the tr
 
 Android requires a second completed Back gesture or button press within two seconds to exit from the start destination. In-app navigation and overlay dismissal still take one Back action. Leaving the start destination, expanding the player or pausing the activity clears a pending exit confirmation. Manually verify root exit, expired confirmation, cancelled predictive gestures, nested settings, search, library filters and player/menu dismissal.
 
+Player-driven keyboard suppression in Android search uses actual expansion; transient sheet progress during keyboard resizing must not dismiss it. TV navigation focus remains blocked while the player is expanding. Verify opening search and typing with a mini-player present, then expanding and collapsing the player.
+
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
 Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available.
