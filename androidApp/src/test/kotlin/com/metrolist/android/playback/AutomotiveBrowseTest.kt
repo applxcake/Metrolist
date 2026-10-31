@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.content.ContextWrapper
 import android.content.res.Resources
 import android.util.LruCache
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.MediaItem
 import androidx.room.Room
 import coil3.ImageLoader
@@ -46,10 +47,15 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -94,6 +100,7 @@ class AutomotiveBrowseTest {
     fun setUp() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
+            SongLikeState.refreshFromSettings()
             Settings.shared.hidePodcasts = false
             database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
             client =
@@ -136,6 +143,8 @@ class AutomotiveBrowseTest {
 
     @After
     fun tearDown() {
+        Settings.shared.likedSongsJson = "[]"
+        SongLikeState.refreshFromSettings()
         database.close()
         client.close()
         audio.delete()
@@ -907,6 +916,112 @@ class AutomotiveBrowseTest {
             assertEquals(3, selected.startIndex)
             assertEquals(211, selected.songs.size)
             assertEquals("track-209", selected.songs.last().id)
+        }
+
+    @Test
+    fun serviceOnlyRefreshPopulatesEmptyLikesAndNotifiesContentChanges() =
+        runBlocking {
+            withTimeout(10_000) {
+                Settings.shared.dataSyncId = "account-a"
+                SongLikeState.activateCurrentAccount()
+                val started = CompletableDeferred<Unit>()
+                val response = CompletableDeferred<List<SongItem>>()
+                val remote = SongItem("remote-like", "Remote like", null, emptyList(), null)
+                val library =
+                    AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true }, refreshLikes = {
+                        SongLikeState.refreshLikesFromRemote {
+                            started.complete(Unit)
+                            response.await()
+                        }
+                    })
+                val notifications = Channel<Int>(Channel.UNLIMITED)
+                val observer = launch { library.observeLikedSongs { notifications.trySend(it).getOrThrow() } }
+                try {
+                    assertEquals(0, notifications.receive())
+                    val refresh = async { library.refreshLikedSongs() }
+                    started.await()
+                    assertTrue(library.children(AutomotiveMediaIds.LIKED, 0, 20).isEmpty())
+                    response.complete(listOf(remote))
+                    refresh.await()
+                    assertEquals(1, notifications.receive())
+                    val selection = library.children(AutomotiveMediaIds.LIKED, 0, 20).single()
+                    assertEquals(remote.id, AutomotiveMediaIds.songId(selection.mediaId))
+                    assertEquals(listOf(remote), library.resolveSongQueue(selection)!!.songs)
+
+                    val replacement = remote.copy(id = "replacement")
+                    SongLikeState.replaceLikesLocally(listOf(replacement))
+                    assertEquals(1, notifications.receive())
+                    assertNull(library.resolveSongQueue(selection))
+                    assertEquals(
+                        replacement.id,
+                        AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId),
+                    )
+                    SongLikeState.replaceLikesLocally(emptyList())
+                    assertEquals(0, notifications.receive())
+
+                    Settings.shared.dataSyncId = ""
+                    SongLikeState.activateCurrentAccount()
+                    Snapshot.sendApplyNotifications()
+                    assertEquals(1, notifications.receive())
+                    assertEquals("song", AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+                } finally {
+                    observer.cancelAndJoin()
+                }
+            }
+        }
+
+    @Test
+    fun automotiveRefreshKeepsCachedLikesOnFailureAndSkipsOfflineOrSignedOutRequests() =
+        runBlocking {
+            Settings.shared.dataSyncId = "account-a"
+            val cached = SongItem("cached-like", "Cached like", null, emptyList(), null)
+            SongLikeState.replaceLikesLocally(listOf(cached))
+            var connected = false
+            var requests = 0
+            val library =
+                AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected }, refreshLikes = {
+                    SongLikeState.refreshLikesFromRemote {
+                        requests++
+                        throw IOException("Offline")
+                    }
+                })
+            library.refreshLikedSongs()
+            assertEquals(0, requests)
+            connected = true
+            library.refreshLikedSongs()
+            assertEquals(1, requests)
+            assertEquals(cached.id, AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+
+            Settings.shared.dataSyncId = ""
+            SongLikeState.activateCurrentAccount()
+            library.refreshLikedSongs()
+            assertEquals(1, requests)
+            assertEquals("song", AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+        }
+
+    @Test
+    fun automotiveRefreshDiscardsLikesFromAnAccountSwitchedDuringLoading() =
+        runBlocking {
+            withTimeout(10_000) {
+                Settings.shared.dataSyncId = "account-a"
+                SongLikeState.activateCurrentAccount()
+                val started = CompletableDeferred<Unit>()
+                val response = CompletableDeferred<List<SongItem>>()
+                val library =
+                    AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true }, refreshLikes = {
+                        SongLikeState.refreshLikesFromRemote {
+                            started.complete(Unit)
+                            response.await()
+                        }
+                    })
+                val refresh = async { library.refreshLikedSongs() }
+                started.await()
+                Settings.shared.dataSyncId = "account-b"
+                SongLikeState.activateCurrentAccount()
+                response.complete(listOf(SongItem("account-a-song", "Song", null, emptyList(), null)))
+                refresh.await()
+                assertTrue(library.children(AutomotiveMediaIds.LIKED, 0, 20).isEmpty())
+            }
         }
 
     @Test

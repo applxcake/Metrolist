@@ -747,6 +747,12 @@ class MusicService :
 
         serviceScope.launch {
             (application as App).startup.await()
+            automotiveLibrary.observeLikedSongs { count ->
+                mediaSession?.notifyChildrenChanged(AutomotiveMediaIds.LIKED, count, null)
+            }
+        }
+        serviceScope.launch {
+            (application as App).startup.await()
             val startRadioLabel = getString(SharedRes.string.sharedStartRadio)
             combine(player.currentSong, SongLikeState.likedSongsFlow, _repeatMode, _shuffleModeEnabled) { song, _, repeatMode, shuffle ->
                 listOf(song?.id, song?.id?.let(SongLikeState::isLiked), repeatMode, shuffle)
@@ -2395,6 +2401,10 @@ class MusicService :
             automotiveRootBrowsableOnly[browser] = browsableOnly
             automotiveRootChildrenLimit[browser] =
                 params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4)?.takeIf { it > 0 } ?: 4
+            serviceScope.launch {
+                (application as App).startup.await()
+                automotiveLibrary.refreshLikedSongs()
+            }
             Timber.tag(TAG).d("Automotive library root requested browsableOnly=%s", browsableOnly)
             return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
         }

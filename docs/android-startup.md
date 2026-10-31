@@ -26,6 +26,8 @@ Browsing creates `PlayerConnection` without creating `MusicService`. It restores
 
 Playback commands request one `BIND_AUTO_CREATE` connection and keep their order until queue restoration finishes. Android Auto, Media3, active room recovery and authenticated Device Connect peers can also require binding. A saved queue alone never starts playback. Preserve the selected position and the latest seek/play/pause intent while resolving media.
 
+Android Auto library-root requests refresh the active account's liked songs after startup, independently of the phone UI. Browsing keeps using the cached snapshot while the refresh runs; offline or failed refreshes preserve it. The service notifies Liked Songs subscribers when the displayed songs change, including signed-out legacy Room likes.
+
 Startup shuffle uses the remembered shuffle preference even when Persistent queue is disabled or no queue can be restored. Remember shuffle and repeat controls restoring this mode; Persistent shuffle across queues controls carrying it into a newly selected queue. Saving an empty queue does not erase the remembered shuffle preference.
 
 Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.

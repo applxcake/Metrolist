@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.content.Context
 import android.os.Bundle
 import android.util.LruCache
+import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
@@ -40,6 +41,8 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -281,6 +284,7 @@ internal class AutomotiveMediaLibrary(
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
     private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },
     private val nowMs: () -> Long = System::currentTimeMillis,
+    private val refreshLikes: suspend () -> Boolean = { SongLikeState.refreshLikesFromRemote() },
 ) {
     private data class RemotePlaylistState(
         val identity: List<String>,
@@ -320,6 +324,27 @@ internal class AutomotiveMediaLibrary(
             Settings.shared.likedSongsOrderAccount,
             signedOutLocalLibrary,
         )
+
+    suspend fun refreshLikedSongs() {
+        if (!signedOutLocalLibrary && isNetworkConnected()) refreshLikes()
+    }
+
+    suspend fun observeLikedSongs(onChanged: (Int) -> Unit) {
+        combine(
+            SongLikeState.likedSongsFlow,
+            snapshotFlow { Settings.shared.likedSongsOrderAccount to signedOutLocalLibrary },
+            database.dao().likedSongsByCreateDateAsc(),
+        ) { liked, identity, legacy ->
+            AutomotiveLikedQueueSource(
+                automotiveLikedSongs(liked, identity.second) { legacy.map { it.toSongItem() } }.let(::filterSongs),
+                identity.first,
+                identity.second,
+            )
+        }.distinctUntilChanged().collect { source ->
+            invalidateChangedLikeQueues()
+            onChanged(source.likes.size)
+        }
+    }
 
     private fun invalidateChangedLikeQueues() {
         val identity = currentHomeIdentity()
