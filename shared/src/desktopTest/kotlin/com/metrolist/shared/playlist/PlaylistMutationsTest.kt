@@ -40,6 +40,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -58,6 +59,96 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
+    @Test
+    fun chooserMembershipRequiresAllSelectedSongsAndUsesStoredIds() =
+        withDatabase { database ->
+            val local = PlaylistEntity(id = "local", name = "Local", isLocal = true, browseId = "ignored")
+            val cached = PlaylistEntity(id = "stored", name = "Cached", browseId = "VLremote")
+            val empty = PlaylistEntity(id = "empty", name = "Empty")
+            val playlists = listOf(local, cached, empty)
+            playlists.forEach { database.dao().insert(it) }
+            database.dao().insert(SongEntity("first", "First"))
+            database.dao().insert(SongEntity("second", "Second"))
+            database.dao().insert(PlaylistSongMap(playlistId = local.id, songId = "first", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = cached.id, songId = "first", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = cached.id, songId = "second", position = 1))
+            val engine = MockEngine { error("Cached membership must not use the network") }
+            val repository = authenticatedRepository(engine)
+
+            assertEquals(setOf("local", "stored"), storedPlaylistMembership(database, repository, playlists, setOf("first")).last())
+            assertEquals(setOf("stored"), storedPlaylistMembership(database, repository, playlists, setOf("first", "second")).last())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, emptySet()).last().isEmpty())
+            assertTrue(engine.requestHistory.isEmpty())
+        }
+
+    @Test
+    fun chooserMembershipFindsUncachedRemoteSongsWithoutMarkingPartialBatches() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "VLremote")
+            database.dao().insert(playlist)
+            val engine = MockEngine { respondJson(PLAYLIST_WITH_TARGET) }
+            val repository = authenticatedRepository(engine)
+            val playlists = listOf(playlist)
+
+            assertEquals(setOf("stored"), storedPlaylistMembership(database, repository, playlists, setOf("target")).last())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("target", "absent")).last().isEmpty())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("absent")).last().isEmpty())
+            assertEquals(3, engine.requestHistory.size)
+            engine.requestHistory.forEach { request ->
+                val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                assertEquals("VLremote", body["browseId"]?.jsonPrimitive?.content)
+            }
+        }
+
+    @Test
+    fun chooserMembershipPublishesLocalMatchesWhileRemoteLookupIsPendingOrFails() =
+        withDatabase { database ->
+            val local = PlaylistEntity(id = "local", name = "Local", isLocal = true)
+            val remote = PlaylistEntity(id = "stored", name = "Remote", browseId = "remote")
+            listOf(local, remote).forEach { database.dao().insert(it) }
+            database.dao().insert(SongEntity("target", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = local.id, songId = "target", position = 0))
+            val release = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    release.await()
+                    respondJson("{}", HttpStatusCode.Forbidden)
+                }
+            val repository = authenticatedRepository(engine)
+            val memberships = storedPlaylistMembership(database, repository, listOf(remote, local), setOf("target"))
+
+            assertEquals(setOf("local"), withTimeout(5_000) { memberships.first { it.isNotEmpty() } })
+            release.complete(Unit)
+            assertEquals(setOf("local"), memberships.last())
+        }
+
+    @Test
+    fun chooserMembershipCancellationDoesNotWaitForRemoteLookup() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "remote")
+            val started = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    started.complete(Unit)
+                    try {
+                        CompletableDeferred<Unit>().await()
+                        respondJson(PLAYLIST_WITH_TARGET)
+                    } finally {
+                        cancelled.complete(Unit)
+                    }
+                }
+            val repository = authenticatedRepository(engine)
+            coroutineScope {
+                val lookup = async { storedPlaylistMembership(database, repository, listOf(playlist), setOf("target")).last() }
+                withTimeout(5_000) { started.await() }
+                lookup.cancel()
+                withTimeout(5_000) { lookup.join() }
+                assertTrue(lookup.isCancelled)
+                withTimeout(5_000) { cancelled.await() }
+            }
+        }
+
     @Test
     fun replacementAndRemovalCleanUpOnlyOwnedImages() =
         runBlocking {

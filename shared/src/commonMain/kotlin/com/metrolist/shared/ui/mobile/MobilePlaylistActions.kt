@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -45,6 +47,7 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.storedPlaylistMembership
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -66,6 +69,16 @@ internal fun MobilePlaylistActions(
         remember(userPlaylists) {
             userPlaylists.selectablePlaylistDetails()
         }
+    val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
+    var membership by remember(songIds, editablePlaylists) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(database, songIds, editablePlaylists) {
+        storedPlaylistMembership(
+            database,
+            GlobalYouTubeRepository.instance,
+            editablePlaylists.map { it.playlist },
+            songIds,
+        ).collect { membership = it }
+    }
     LaunchedEffect(workflow.song != null) {
         if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
             try {
@@ -95,6 +108,7 @@ internal fun MobilePlaylistActions(
         ) {
             PlaylistChooser(
                 playlists = editablePlaylists,
+                membership = membership,
                 onDismiss = { workflow.dismissSong() },
                 onChoosePlaylist = { workflow.togglePlaylist(it.playlist) },
                 selectedIds = workflow.selectedPlaylists.mapTo(mutableSetOf()) { it.id },

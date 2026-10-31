@@ -142,6 +142,8 @@ Lyrics settings include a persistent global offset, added to each song or videoâ
 
 The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
 
+The Android/iOS Add-to-playlist chooser shades and labels playlists containing all selected songs. It checks stored membership first, then remote membership when the cache is incomplete. Lookup failures leave the playlist selectable, and tapping a marked playlist still uses the duplicate-confirmation flow.
+
 ## Troubleshooting
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.

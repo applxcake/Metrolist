@@ -43,6 +43,7 @@ import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.done
@@ -59,6 +60,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PlaylistChooser(
     playlists: List<Playlist>,
+    membership: Set<String>,
     onDismiss: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
     selectedIds: Set<String>,
@@ -164,6 +166,7 @@ internal fun PlaylistChooser(
             }
 
             itemsIndexed(sortedPlaylists, key = { _, playlist -> playlist.id }) { index, playlist ->
+                val containsSongs = playlist.id in membership
                 Material3MenuGroupItem(
                     item =
                         Material3MenuItemData(
@@ -185,7 +188,19 @@ internal fun PlaylistChooser(
                                         else -> pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount)
                                     },
                                 )
+                                if (containsSongs) {
+                                    Text(stringResource(Res.string.already_in_playlist_name, playlist.title))
+                                }
                             },
+                            cardColors =
+                                if (containsSongs) {
+                                    CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                } else {
+                                    null
+                                },
                             onClick =
                                 if (busy || playlist.id in completedIds) {
                                     null
