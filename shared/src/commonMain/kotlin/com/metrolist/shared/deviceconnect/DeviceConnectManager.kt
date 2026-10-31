@@ -97,6 +97,7 @@ class DeviceConnectManager
             HANDSHAKING,
             CONNECTED,
             ACCOUNT_MISMATCH,
+            ACCOUNT_UNRESOLVED,
             DISCONNECTED,
             ERROR,
         }
@@ -736,6 +737,7 @@ class DeviceConnectManager
                             PeerState.CONNECTING,
                             PeerState.HANDSHAKING,
                             PeerState.ACCOUNT_MISMATCH,
+                            PeerState.ACCOUNT_UNRESOLVED,
                             -> existing.state
 
                             else -> PeerState.DISCOVERED
@@ -1570,12 +1572,6 @@ class DeviceConnectManager
                 }
                 if (!isIncoming && expectedPeerId == null && !notifyPeerState(hello.deviceId, device.name, PeerState.HANDSHAKING)) return
                 logInfo("$logTag HELLO received; v$DEVICE_CONNECT_PROTOCOL_VERSION directional session keys derived.")
-                if (!identity.resolved) {
-                    logWarn("$logTag account identity is unresolved; pairing was rejected.")
-                    notifyPeerState(hello.deviceId, device.name, PeerState.ACCOUNT_MISMATCH)
-                    rejectAndClose(REJECT_ACCOUNT_UNRESOLVED)
-                    return
-                }
                 sendIdentity()
             }
 
@@ -1609,10 +1605,6 @@ class DeviceConnectManager
             }
 
             private suspend fun sendIdentity() {
-                if (!identity.resolved) {
-                    protocolViolation("attempted identity for unresolved account")
-                    return
-                }
                 val info = localInfo ?: return
                 val peer = peerHello ?: return
                 val transcript = transcriptHash ?: return
@@ -1623,7 +1615,7 @@ class DeviceConnectManager
                     IdentityPayload(
                         fingerprint = identity.fingerprint,
                         accountProof =
-                            if (identity.anonymous) {
+                            if (identity.anonymous || !identity.resolved) {
                                 ""
                             } else {
                                 deviceConnectProof(
@@ -1658,6 +1650,13 @@ class DeviceConnectManager
                         return
                     }
                 val transcript = transcriptHash ?: return
+                // Exchange identity status before closing so neither peer loses the rejection while sending its identity.
+                if (!identity.resolved || !payload.resolved) {
+                    logWarn("$logTag account identity is unresolved; pairing was rejected.")
+                    notifyPeerState(peer.deviceId, device.name, PeerState.ACCOUNT_UNRESOLVED)
+                    rejectAndClose(REJECT_ACCOUNT_UNRESOLVED)
+                    return
+                }
                 val sameMode = payload.anonymous == identity.anonymous
                 val sameFingerprint = payload.fingerprint == identity.fingerprint
                 val codePairing = local.supportsCodePairing && payload.supportsCodePairing
@@ -2042,10 +2041,10 @@ class DeviceConnectManager
                 val peer = peerHello ?: return
                 val knownReason = payload.reason.takeIf(::isKnownAuthRejectionReason)
                 val state =
-                    if (knownReason == REJECT_ACCOUNT_MISMATCH || knownReason == REJECT_ACCOUNT_UNRESOLVED) {
-                        PeerState.ACCOUNT_MISMATCH
-                    } else {
-                        PeerState.ERROR
+                    when (knownReason) {
+                        REJECT_ACCOUNT_MISMATCH -> PeerState.ACCOUNT_MISMATCH
+                        REJECT_ACCOUNT_UNRESOLVED -> PeerState.ACCOUNT_UNRESOLVED
+                        else -> PeerState.ERROR
                     }
                 notifyPeerState(peer.deviceId, device.name, state)
                 if (knownReason == null) {
@@ -2389,6 +2388,7 @@ class DeviceConnectManager
                                 available.copy(
                                     state =
                                         when {
+                                            current?.state == PeerState.ACCOUNT_UNRESOLVED -> PeerState.ACCOUNT_UNRESOLVED
                                             current?.state == PeerState.ACCOUNT_MISMATCH && !paired -> PeerState.ACCOUNT_MISMATCH
                                             intentionalClosure -> PeerState.DISCOVERED
                                             else -> PeerState.DISCONNECTED
@@ -2612,7 +2612,7 @@ class DeviceConnectManager
                     playbackPeers.clear()
 
                     peerById.entries
-                        .filter { it.value.state == PeerState.ACCOUNT_MISMATCH }
+                        .filter { it.value.state == PeerState.ACCOUNT_MISMATCH || it.value.state == PeerState.ACCOUNT_UNRESOLVED }
                         .forEach { (id, peer) -> peerById[id] = peer.copy(state = PeerState.DISCOVERED) }
                     rebuildPeers()
                     connections.values.toList()

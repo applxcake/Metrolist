@@ -757,7 +757,6 @@ internal data class AuthData(
 )
 
 internal fun AuthData.forAccount(account: AccountsListResponse.Account): AuthData? {
-    if (account.isSelected) return this
     val selectedDataSyncId = account.selectionDataSyncId(dataSyncId) ?: return null
     return copy(dataSyncId = selectedDataSyncId)
 }

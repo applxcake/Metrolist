@@ -38,6 +38,40 @@ class WebViewAccountSelectionTest {
         }
 
     @Test
+    fun selectedAccountWithMissingIdentityUsesReturnedIdentityOrReauthenticates() =
+        runTest {
+            val missing = session.copy(dataSyncId = "")
+            val validated = mutableListOf<AuthData>()
+            val urls = mutableListOf<String>()
+            assertTrue(
+                selectWebViewAccount(
+                    missing,
+                    account(selected = true).copy(dataSyncId = "||personal-account"),
+                    { validated += it },
+                    { error("Unexpected navigation") },
+                ),
+            )
+            assertEquals(listOf(missing.copy(dataSyncId = "personal-account")), validated)
+            assertTrue(
+                selectWebViewAccount(
+                    missing,
+                    account(selected = true, signinUrl = "/signin?authuser=2"),
+                    { error("Unresolved account must not be saved") },
+                    urls::add,
+                ),
+            )
+            assertEquals(listOf("https://music.youtube.com/signin?authuser=2"), urls)
+            assertFalse(
+                selectWebViewAccount(
+                    missing,
+                    account(selected = true),
+                    { error("Unresolved account must not be saved") },
+                    { error("Unexpected navigation") },
+                ),
+            )
+        }
+
+    @Test
     fun urlOnlyAccountNavigatesBeforeAnyCredentialValidation() =
         runTest {
             val urls = mutableListOf<String>()

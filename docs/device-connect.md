@@ -49,6 +49,8 @@ Each peer has a bounded outgoing queue. Replace only adjacent redundant clock sa
 
 Personal data-sync IDs such as `||account-id` normalize to `account-id`; channel IDs such as `channel-id||account-id` normalize to `channel-id`. Use the same helper for web/token login and pairing. Cached account identity must be keyed by the exact cookie and data-sync ID and invalidated by logout, credential rotation or account changes.
 
+Existing signed-in sessions without a usable account ID cannot pair. Peers exchange the existing `resolved` identity flag, without an account proof for an unresolved session, before rejecting the connection. This lets both updated devices show an account-identity recovery message instead of **Different account**, and retain the peer for retry. Sign in again and select the same YouTube channel on both devices. Explicitly reselecting the current account uses its returned data-sync or page ID when the saved ID is missing; if neither is available, the login flow must obtain fresh credentials. Recovery never guesses a channel or allows unresolved accounts to pair. Genuine account mismatches remain blocked.
+
 ## Verification
 
 ```bash

@@ -335,6 +335,7 @@ private fun DeviceConnectPeerRow(
     val offline = peer.state == DeviceConnectManager.PeerState.DISCONNECTED
     val error =
         peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED ||
             peer.state == DeviceConnectManager.PeerState.ERROR
     val connected = peer.state == DeviceConnectManager.PeerState.CONNECTED && !transient
     val stateText =

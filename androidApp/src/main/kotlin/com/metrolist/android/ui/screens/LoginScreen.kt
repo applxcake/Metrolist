@@ -696,7 +696,14 @@ fun LoginScreen(
                                                     return@launch
                                                 }
                                             val identity = account.selectionDataSyncId(authData.dataSyncId)
-                                            if (identity != null) finalizeLogin(authData.copy(dataSyncId = identity))
+                                            if (identity != null) {
+                                                finalizeLogin(authData.copy(dataSyncId = identity))
+                                            } else if (!account.signinUrl.isNullOrBlank()) {
+                                                navigateToSignInUrl(account.signinUrl)
+                                            } else {
+                                                errorMessage = loginError
+                                                loginStage = LoginStage.Authenticating
+                                            }
                                         }
                                     } else if (!account.signinUrl.isNullOrBlank()) {
                                         navigateToSignInUrl(account.signinUrl)

@@ -1198,6 +1198,75 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
+    fun unresolvedAccountsRemainVisibleAndCanPairAfterIdentityRecovery() =
+        runBlocking {
+            val resolved = signedIdentity("same-account")
+            val unresolved = AccountIdentitySnapshot("unresolved", "", anonymous = false, resolved = false)
+            for ((initialLeft, initialRight) in listOf(unresolved to resolved, resolved to unresolved, unresolved to unresolved)) {
+                var leftIdentity = initialLeft
+                var rightIdentity = initialRight
+                val leftSettings = Settings(MapSettings())
+                val rightSettings = Settings(MapSettings())
+                val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
+                val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
+                try {
+                    val link = MemoryLink(leftRemoteHost = "192.168.1.10", rightRemoteHost = "192.168.1.11")
+                    val discoveryReady = CompletableDeferred<Unit>()
+                    val rightChannel =
+                        object : DeviceChannel by link.right {
+                            override suspend fun send(text: String) {
+                                discoveryReady.await()
+                                link.right.send(text)
+                            }
+                        }
+                    left.attachChannelForTest(link.left, isIncoming = false, expectedPeerId = RIGHT_ID)
+                    right.attachChannelForTest(rightChannel, isIncoming = true)
+                    val rightDevice = DiscoveredDevice("right-service", RIGHT_ID, "Right", "192.168.1.10", 40_000)
+                    left.reportDiscoveredDeviceForTest(rightDevice)
+                    right.reportDiscoveredDeviceForTest(DiscoveredDevice("left-service", LEFT_ID, "Left", "192.168.1.11", 40_001))
+                    discoveryReady.complete(Unit)
+                    link.awaitClosed()
+                    withTimeout(TEST_TIMEOUT_MS.milliseconds) {
+                        while (left.hasSessionForTest(RIGHT_ID) || right.hasSessionForTest(LEFT_ID)) delay(10.milliseconds)
+                    }
+                    assertEquals(
+                        DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED,
+                        right.state.value.peers
+                            .single { it.id == LEFT_ID }
+                            .state,
+                        right.state.value.log
+                            .toString(),
+                    )
+                    left.reportDiscoveredDeviceForTest(rightDevice)
+                    assertEquals(
+                        DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED,
+                        left.state.value.peers
+                            .single { it.id == RIGHT_ID }
+                            .state,
+                    )
+                    assertTrue(
+                        left.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(
+                        right.state.value.pairingRequests
+                            .isEmpty(),
+                    )
+                    assertTrue(DevicePairStore(leftSettings).pairsFor(resolved).isEmpty())
+                    assertTrue(DevicePairStore(rightSettings).pairsFor(resolved).isEmpty())
+
+                    leftIdentity = resolved
+                    rightIdentity = resolved
+                    left.refreshPairingState()
+                    right.refreshPairingState()
+                    pairAndAwaitPlaybackLink(left, right)
+                } finally {
+                    release(left, right)
+                }
+            }
+        }
+
+    @Test
     fun newPairingRejectsDifferentAndMixedAccountStates() =
         runBlocking {
             val cases =
@@ -1228,6 +1297,13 @@ class DeviceConnectManagerIntegrationTest {
                 val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
                 try {
                     connect(left, right).awaitClosed()
+                    val expected =
+                        if (!leftIdentity.resolved || !rightIdentity.resolved) {
+                            DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED
+                        } else {
+                            DeviceConnectManager.PeerState.ACCOUNT_MISMATCH
+                        }
+                    left.awaitState { state -> state.peers.any { it.id == RIGHT_ID && it.state == expected } }
                     assertTrue(DevicePairStore(leftSettings).pairsFor(leftIdentity).isEmpty())
                     assertTrue(DevicePairStore(rightSettings).pairsFor(rightIdentity).isEmpty())
                     assertTrue(

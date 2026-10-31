@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.approve
 import com.metrolist.shared.generated.resources.device_connect_account_mismatch
+import com.metrolist.shared.generated.resources.device_connect_account_unresolved
 import com.metrolist.shared.generated.resources.device_connect_available
 import com.metrolist.shared.generated.resources.device_connect_discovered
 import com.metrolist.shared.generated.resources.device_connect_pair_code_accessibility
@@ -83,6 +84,10 @@ fun deviceConnectPeerStatus(
 
             peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
                 Res.string.device_connect_account_mismatch
+            }
+
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED -> {
+                Res.string.device_connect_account_unresolved
             }
 
             peer.state == DeviceConnectManager.PeerState.ERROR -> {

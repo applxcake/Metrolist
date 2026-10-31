@@ -1721,6 +1721,7 @@
     <string name="device_connect_rescan">Rescan</string>
     <!-- Translators: Label for account mismatch in the Device Connect. -->
     <string name="device_connect_account_mismatch">Different account</string>
+    <string name="device_connect_account_unresolved">Account identity unavailable. Sign in again on both devices and select the same YouTube channel.</string>
     <!-- Translators: Message explaining permission needed in the Device Connect. -->
     <string name="device_connect_permission_needed">Local network permission is required to find and connect to devices.</string>
     <!-- Translators: Label for grant permission in the Device Connect. -->
