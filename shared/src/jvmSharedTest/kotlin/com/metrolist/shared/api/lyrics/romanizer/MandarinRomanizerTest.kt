@@ -1,9 +1,36 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
+import com.metrolist.shared.model.WordTimestamp
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class MandarinRomanizerTest {
+    @Test
+    fun romanizesChineseLyricsWithBundledDictionary() =
+        runTest {
+            val line = "音乐，重庆！Hello世界"
+            assertEquals(
+                "yīn yuè，chóng qìng！Hello shì jiè",
+                LyricsRomanizer.romanize(line, line, setOf("Chinese"), false),
+            )
+            assertNull(LyricsRomanizer.romanize(line, line, emptySet(), false))
+        }
+
+    @Test
+    fun romanizesChineseWordsWithoutChangingTimestamps() =
+        runTest {
+            val words = listOf(WordTimestamp("你好", 1.0, 2.0), WordTimestamp("世界", 2.0, 3.0))
+            val result =
+                assertNotNull(
+                    LyricsRomanizer.romanizeWords("你好世界", "你好世界", words, setOf("Chinese"), false),
+                )
+
+            assertEquals(listOf(words[0].copy(text = "nǐ hǎo "), words[1].copy(text = "shì jiè")), result.second)
+        }
+
     @Test
     fun preservesDesktopPinyin040Output() {
         // Captured from the original PinyinHelper wrapper before replacing the dependency.

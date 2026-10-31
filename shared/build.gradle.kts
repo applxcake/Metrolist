@@ -15,7 +15,6 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.File
@@ -347,7 +346,12 @@ kotlin {
                 implementation(libs.multiplatform.settings.test)
             }
         }
+        val jvmSharedTest =
+            create("jvmSharedTest") {
+                dependsOn(getByName("commonTest"))
+            }
         getByName("androidHostTest") {
+            dependsOn(jvmSharedTest)
             dependencies {
                 implementation("org.robolectric:robolectric:4.17")
             }
@@ -408,6 +412,7 @@ kotlin {
             }
         }
         getByName("desktopTest") {
+            dependsOn(jvmSharedTest)
             dependencies {
                 implementation(libs.junit4)
                 implementation(libs.ktor.client.cio)
@@ -434,12 +439,6 @@ kotlin {
                 }
             }
         }
-    }
-}
-
-tasks.named<ProcessResources>("desktopProcessResources") {
-    from(rootProject.layout.projectDirectory.dir("desktopApp/src/desktopMain/resources")) {
-        include("romanization/**")
     }
 }
 

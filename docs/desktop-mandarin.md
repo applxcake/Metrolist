@@ -1,12 +1,12 @@
-# Desktop Mandarin data
+# Android and desktop Mandarin data
 
-Regenerate `desktopApp/src/desktopMain/resources/romanization/mandarin.bin` with:
+Regenerate `shared/src/jvmSharedMain/resources/romanization/mandarin.bin` with:
 
 ```bash
 python3 scripts/generate_mandarin_table.py
 ```
 
-The generator pins downloads by SHA-256 and caches them under `build/desktop-slim`. Runtime needs neither network access nor a third-party romanization library. Keep the licenses and attribution notice packaged with the table.
+The generator pins downloads by SHA-256 and caches them under `build/desktop-slim`. Android and desktop share the converter in `jvmSharedMain` and bundle the table as a Java resource. Runtime needs neither network access nor a third-party romanization library; Android can romanize Chinese on first use while offline. iOS continues to use Foundation transliteration. Keep the licenses and attribution notice packaged with the table.
 
 ## Sources and compatibility
 
@@ -24,4 +24,4 @@ The remaining bits are MSB-first with zero padding only at EOF. Character runs s
 
 ## Verification
 
-The generator validates downloads, produces identical hashes on repeated runs and asserts a size below 300,000 bytes. Run `./gradlew :shared:desktopTest --tests '*MandarinRomanizerTest'` after changes. Treat output differences as behavior changes, including after shrinking. `:desktopApp:verifyReleaseDistributableJars` requires the table and rejects old pinyin, nlp-common and heaven JARs.
+The generator validates downloads, produces identical hashes on repeated runs and asserts a size below 300,000 bytes. Run `./gradlew :shared:desktopTest --tests '*MandarinRomanizerTest' :shared:testAndroidHostTest --tests '*MandarinRomanizerTest'` after changes. The shared JVM suite covers the compatibility corpus and lyrics integration on both platforms. Treat output differences as behavior changes, including after shrinking. `:desktopApp:verifyReleaseDistributableJars` requires the table and rejects old pinyin, nlp-common and heaven JARs.

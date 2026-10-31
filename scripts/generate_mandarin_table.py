@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the desktop Mandarin table; downloads are pinned and cached under build/.
+"""Generate the Android and desktop Mandarin table; downloads are pinned and cached under build/.
 
 Unihan supplies kMandarin readings. The old library's defaults and complete greedy
 phrase dictionary preserve compatibility, including its historical reading choices.
@@ -14,7 +14,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "build/desktop-slim"
-DEST = ROOT / "desktopApp/src/desktopMain/resources/romanization"
+DEST = ROOT / "shared/src/jvmSharedMain/resources/romanization"
 
 
 def download(name, url, digest):

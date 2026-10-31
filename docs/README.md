@@ -26,7 +26,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 - [Releasing](releasing.md) covers version changes, tester builds and stable releases.
 - [Running without kotlin-reflect](kotlin-reflect.md) lists restrictions on the embedded server.
 - [Test fixtures](test-fixtures.md) records provenance and regeneration commands.
-- [Japanese romanization](japanese-romanization.md) and [desktop Mandarin data](desktop-mandarin.md) cover dictionary sources, packaging and compatibility.
+- [Japanese romanization](japanese-romanization.md) and [Android and desktop Mandarin data](desktop-mandarin.md) cover dictionary sources, packaging and compatibility.
 - [Translation attribution](translation-attribution.md) records imported translation credits and revisions.
 
 Stable release history is in [changelog.md](changelog.md).
