@@ -144,9 +144,11 @@ fun StoredPlaylistContent(
     var pendingRemoval by remember(id) { mutableStateOf<Set<String>?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     val metadataRevision by SongMetadataState.revision.collectAsState()
+    val likedSongRecency = SongLikeState.likedSongRecency
     val displayedSongs =
         remember(
             songs,
+            likedSongRecency,
             downloadFilterState,
             metadataRevision,
             collectionMetadata,
@@ -170,6 +172,7 @@ fun StoredPlaylistContent(
                         .sortedForLikedPlaylist(
                             playlistSort,
                             playlistSortDirection,
+                            likedSongRecency,
                         ).filterForPlaylistSearch(query)
                 }
 

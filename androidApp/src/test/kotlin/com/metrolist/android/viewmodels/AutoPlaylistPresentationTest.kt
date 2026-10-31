@@ -61,6 +61,20 @@ class AutoPlaylistPresentationTest {
         }
 
     @Test
+    fun likedDateSortUsesRecencyWhileReorderingUsesPlaylistOrder() =
+        runTest {
+            val recent =
+                input.copy(
+                    playlistSort = PlaylistSongSort.DATE_ADDED,
+                    playlistDirection = SortDirection.DESCENDING,
+                    likedSongRecency = listOf("a", "z"),
+                )
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            assertEquals(listOf(songs[1], songs[2], songs[0]), prepareAutoPlaylistSongs(recent, dispatcher))
+            assertEquals(songs, prepareAutoPlaylistSongs(recent.copy(reorder = true), dispatcher))
+        }
+
+    @Test
     fun storedCollectionsKeepMetadataSortingAndSearch() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)

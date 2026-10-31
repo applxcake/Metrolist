@@ -621,6 +621,7 @@ internal fun MobileSongCollectionScreen(
         isLoading = false
     }
 
+    val likedSongRecency = SongLikeState.likedSongRecency
     val playlistEntries = remember(playlistReorder.entries, blocked) { playlistReorder.entries.filterNot { blocked.isBlocked(it.first) } }
     val baseSongs =
         remember(localPlaylistId, playlistEntries, loadedSongs, blocked) {
@@ -629,6 +630,7 @@ internal fun MobileSongCollectionScreen(
     val songs =
         remember(
             baseSongs,
+            likedSongRecency,
             isLikedCollection,
             playlistSort,
             playlistSortDirection,
@@ -644,7 +646,7 @@ internal fun MobileSongCollectionScreen(
             } else if (localPlaylistId != null && !playlistReorderMode) {
                 baseSongs.sortedForPlaylist(playlistSort, playlistSortDirection)
             } else if (isLikedCollection && !playlistReorderMode) {
-                baseSongs.sortedForLikedPlaylist(playlistSort, playlistSortDirection)
+                baseSongs.sortedForLikedPlaylist(playlistSort, playlistSortDirection, likedSongRecency)
             } else {
                 baseSongs
             }

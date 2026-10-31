@@ -403,6 +403,7 @@ fun AutoPlaylistScreen(
             playlistDirection = playlistSortDirection,
             topDirection = topDirection,
             reorder = likedReorderMode,
+            likedSongRecency = if (isLikedCollection) SongLikeState.likedSongRecency else emptyList(),
             downloadFilter = downloadFilterState,
         )
 

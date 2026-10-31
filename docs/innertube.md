@@ -37,6 +37,8 @@ Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: fir
 
 Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
 
+Liked-song refreshes retain pending unlikes until a complete playlist response confirms absence; HTTP success or a neutral row vote alone does not confirm playlist removal. Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.
+
 Playlist renames, reorders and song removals require `STATUS_SUCCEEDED` as well as HTTP success. A rejected removal must leave cached membership and counts unchanged.
 
 `addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.

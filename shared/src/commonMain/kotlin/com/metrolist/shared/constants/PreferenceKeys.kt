@@ -80,6 +80,7 @@ val PendingSongVotesJsonKey = "pendingSongVotesJson"
 val LikedSongsOrderCustomizedKey = "likedSongsOrderCustomized"
 val LikedSongsOrderAccountKey = "likedSongsOrderAccount"
 val LikedSongsCustomOrdersJsonKey = "likedSongsCustomOrdersJson"
+val LikedSongsRecencyJsonKey = "likedSongsRecencyJson"
 
 // YouTube / network settings
 val GitHubNTransformEnabledKey = "githubNTransformEnabled"

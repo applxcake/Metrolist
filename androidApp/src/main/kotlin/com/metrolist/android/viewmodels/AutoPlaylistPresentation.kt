@@ -28,6 +28,7 @@ internal data class AutoPlaylistPresentationInput(
     val playlistDirection: SortDirection,
     val topDirection: SortDirection,
     val reorder: Boolean,
+    val likedSongRecency: List<String> = emptyList(),
     val downloadFilter: DownloadPlaylistFilterState = DownloadPlaylistFilterState(),
 )
 
@@ -58,7 +59,7 @@ internal suspend fun prepareAutoPlaylistSongs(
                 }
 
                 "liked" -> {
-                    val ordered = if (reorder) songs else songs.sortedForLikedPlaylist(playlistSort, playlistDirection)
+                    val ordered = if (reorder) songs else songs.sortedForLikedPlaylist(playlistSort, playlistDirection, likedSongRecency)
                     ordered.filterForPlaylistSearch(query)
                 }
 

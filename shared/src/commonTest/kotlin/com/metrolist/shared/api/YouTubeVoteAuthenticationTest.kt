@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
@@ -69,6 +70,47 @@ class YouTubeVoteAuthenticationTest {
                 innerTube.useLoginForBrowse = true
                 repository.getMusicVideoCounterpart("vote-song")
                 assertFalse(SongLikeState.isDisliked("vote-song"))
+            }
+        }
+
+    @Test
+    fun successfulUnlikeSurvivesStaleMembershipUntilRemovalIsConfirmed() =
+        runBlocking {
+            SongLikeState.refreshFromSettings()
+            val song = SongItem("unliked-song", "Song", null, emptyList(), null)
+            SongLikeState.replaceLikesFromRemote(listOf(song))
+            SongLikeState.removeLike(song.id)
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    respond("{}", HttpStatusCode.OK, JSON_HEADERS)
+                },
+            ) {
+                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            }.use { client ->
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=test" })
+                SongLikeState.syncPendingVotes(repository)
+                assertEquals(1, requests)
+                assertEquals(
+                    mapOf(song.id to SongVote.INDIFFERENT),
+                    Json.decodeFromString<Map<String, SongVote>>(Settings.shared.pendingSongVotesJson),
+                )
+                SongLikeState.reconcileRemoteVotes(mapOf(song.id to SongVote.INDIFFERENT), SongLikeState.voteObservationRevision())
+                SongLikeState.awaitPersistence()
+                SongLikeState.refreshFromSettings()
+                repeat(2) {
+                    SongLikeState.replaceLikesFromRemote(listOf(song))
+                    assertFalse(SongLikeState.isLiked(song.id))
+                }
+                SongLikeState.replaceLikesFromRemote(emptyList())
+                assertEquals("{}", Settings.shared.pendingSongVotesJson)
+                SongLikeState.syncPendingVotes(repository)
+                assertEquals(1, requests)
+                // A later like from another client is accepted after removal was confirmed.
+                SongLikeState.replaceLikesFromRemote(listOf(song))
+                assertTrue(SongLikeState.isLiked(song.id))
+                SongLikeState.awaitPersistence()
             }
         }
 

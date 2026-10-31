@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.SongVote
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import com.metrolist.shared.deviceconnect.DeviceCrypto
@@ -50,6 +51,8 @@ object SongLikeState {
         )
     private val _newLikes = MutableSharedFlow<SongItem>(extraBufferCapacity = 16)
     private val _likedSongsFlow = MutableStateFlow(loadLikedSongs())
+    var likedSongRecency by mutableStateOf(loadLikedSongRecency())
+        private set
     private val remoteSyncMutex = Mutex()
 
     private data class RemoteRefresh(
@@ -97,6 +100,7 @@ object SongLikeState {
                 customOrdersSettings = null
                 customOrdersCache = null
                 customOrderUpdates = emptyMap()
+                likedSongRecency = loadLikedSongRecency()
                 updateLikedSongs(loadLikedSongs())
                 dislikedSongIds = loadDislikedSongIds()
             }
@@ -109,6 +113,18 @@ object SongLikeState {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    private fun loadLikedSongRecency(): List<String> =
+        runCatching { Json.decodeFromString<List<String>>(Settings.shared.likedSongsRecencyJson) }
+            .getOrDefault(emptyList())
+            .ifEmpty { loadLikedSongs().map(SongItem::id) }
+
+    private fun updateLikedSongRecency(songs: List<SongItem>) {
+        val ids = songs.mapTo(linkedSetOf(), SongItem::id)
+        val retained = likedSongRecency.filter { it in ids }
+        val retainedIds = retained.toHashSet()
+        likedSongRecency = ids.filterNot { it in retainedIds } + retained
     }
 
     private fun loadCustomOrders(): Map<String, List<String>> {
@@ -172,6 +188,7 @@ object SongLikeState {
             Settings.shared.likedSongsOrderAccount = current
             Settings.shared.likedSongsOrderCustomized = savedOrder != null
             Settings.shared.likedSongsJson = "[]"
+            Settings.shared.likedSongsRecencyJson = "[]"
             Settings.shared.likedSongIds = ""
         }
         enqueueSnapshot()
@@ -195,6 +212,7 @@ object SongLikeState {
                     _likedSongsFlow.value,
                     orders,
                     customOrderUpdates,
+                    likedSongRecency,
                 ),
             )
     }
@@ -203,6 +221,7 @@ object SongLikeState {
         try {
             if (persistenceRevision.value != snapshot.revision) return
             val songsJson = Json.encodeToString(snapshot.songs)
+            val recencyJson = Json.encodeToString(snapshot.recency)
             val songIds = snapshot.songs.joinToString(",", transform = SongItem::id)
             val orders = snapshot.customOrders.toMutableMap()
             snapshot.customOrderUpdates.forEach { (account, songs) ->
@@ -217,6 +236,7 @@ object SongLikeState {
                     return
                 }
                 snapshot.settings.likedSongsJson = songsJson
+                snapshot.settings.likedSongsRecencyJson = recencyJson
                 snapshot.settings.likedSongIds = songIds
                 snapshot.settings.likedSongsCustomOrdersJson = ordersJson
             }
@@ -236,6 +256,7 @@ object SongLikeState {
         songs: List<SongItem>,
         ids: Set<String> = songs.mapTo(hashSetOf(), SongItem::id),
     ) {
+        updateLikedSongRecency(songs)
         _likedSongsFlow.value = songs
         likedSongs = songs
         likedSongIds = ids
@@ -272,6 +293,21 @@ object SongLikeState {
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
         val pendingLikes = _likedSongsFlow.value.filter { pending[it.id] == SongVote.LIKE }
         val reconciledRemote = (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id)
+        val snapshotIds = localSnapshot.mapTo(hashSetOf(), SongItem::id)
+        val concurrentLikes = likedSongRecency.filterNot { it in snapshotIds }.takeUnless { accountChanged }.orEmpty()
+        updateLikedSongRecency(
+            if (accountChanged) {
+                reconciledRemote
+            } else {
+                reconcileLikedSongsAfterRefresh(
+                    localSnapshot,
+                    _likedSongsFlow.value,
+                    reconciledRemote,
+                )
+            },
+        )
+        val concurrentIds = concurrentLikes.toHashSet()
+        likedSongRecency = concurrentLikes + likedSongRecency.filterNot { it in concurrentIds }
         if (reconciledRemote.isEmpty()) Settings.shared.likedSongsOrderCustomized = false
         updateLikedSongs(
             when {
@@ -513,7 +549,8 @@ object SongLikeState {
         val pending = pendingVotes().toMutableMap()
         votes.forEach { (id, vote) ->
             if (pending[id] != null && pending[id] != vote) return@forEach
-            pending.remove(id)
+            // A neutral vote can arrive before the liked playlist drops the song.
+            if (pending[id] != SongVote.INDIFFERENT) pending.remove(id)
             when (vote) {
                 SongVote.DISLIKE -> {
                     dislikedSongIds = dislikedSongIds + id
@@ -570,11 +607,11 @@ object SongLikeState {
         scope.launch { syncPendingVotes() }
     }
 
-    private suspend fun syncPendingVotes() =
+    internal suspend fun syncPendingVotes(repository: YouTubeRepository = GlobalYouTubeRepository.instance) =
         voteSyncMutex.withLock {
             val account = Settings.shared.likedSongsOrderAccount
             val pending = synchronized(remoteSyncGate) { pendingVotes() }
-            if (pending.isEmpty() || !runCatching { GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() }.getOrDefault(false)) {
+            if (pending.isEmpty() || !runCatching { repository.isYouTubeHistoryAvailable() }.getOrDefault(false)) {
                 return@withLock
             }
             pending.forEach { (id, vote) ->
@@ -583,11 +620,12 @@ object SongLikeState {
                 try {
                     val succeeded =
                         when (vote) {
-                            SongVote.LIKE -> GlobalYouTubeRepository.instance.likeVideo(id)
-                            SongVote.DISLIKE -> GlobalYouTubeRepository.instance.dislikeVideo(id)
-                            SongVote.INDIFFERENT -> GlobalYouTubeRepository.instance.unlikeVideo(id)
+                            SongVote.LIKE -> repository.likeVideo(id)
+                            SongVote.DISLIKE -> repository.dislikeVideo(id)
+                            SongVote.INDIFFERENT -> repository.unlikeVideo(id)
                         }
-                    if (succeeded) {
+                    // HTTP success does not confirm removal from the liked playlist.
+                    if (succeeded && vote != SongVote.INDIFFERENT) {
                         synchronized(remoteSyncGate) {
                             if (Settings.shared.likedSongsOrderAccount == account && pendingVotes()[id] == vote) {
                                 savePendingVotes(pendingVotes() - id)
@@ -610,6 +648,7 @@ internal data class SongLikeSnapshot(
     val songs: List<SongItem>,
     val customOrders: Map<String, List<String>>,
     val customOrderUpdates: Map<String, List<SongItem>?>,
+    val recency: List<String> = songs.map(SongItem::id),
 )
 
 internal class SongLikeSnapshotWriter(

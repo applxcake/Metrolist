@@ -92,6 +92,7 @@ import com.metrolist.shared.constants.LikedSongSortKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
@@ -664,6 +665,7 @@ class Settings(
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
     var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
     var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
+    var likedSongsRecencyJson by preference(LikedSongsRecencyJsonKey, "[]")
 
     var pendingSongVotesJson by preference(PendingSongVotesJsonKey, "{}")
 

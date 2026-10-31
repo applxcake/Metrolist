@@ -56,11 +56,21 @@ private fun <T : Comparable<T>> List<SongItem>.sortedForPlaylistBy(
                 ?: left.first.compareTo(right.first)
         }.map { it.second }
 
-// YouTube likes and the persisted local snapshot put newly liked songs first.
+// Recency is independent of refreshed server order and manual playlist reordering.
 fun List<SongItem>.sortedForLikedPlaylist(
     sort: PlaylistSongSort,
     direction: SortDirection,
-): List<SongItem> = sortedForPlaylist(sort, direction, dateAddedOrder = SortDirection.DESCENDING)
+    recency: List<String> = emptyList(),
+): List<SongItem> {
+    val songs =
+        if (sort == PlaylistSongSort.DATE_ADDED && recency.isNotEmpty()) {
+            val positions = recency.withIndex().associate { it.value to it.index }
+            sortedBy { positions[it.id] ?: Int.MAX_VALUE }
+        } else {
+            this
+        }
+    return songs.sortedForPlaylist(sort, direction, dateAddedOrder = SortDirection.DESCENDING)
+}
 
 private fun <T : Comparable<T>> compareNullable(
     left: T?,

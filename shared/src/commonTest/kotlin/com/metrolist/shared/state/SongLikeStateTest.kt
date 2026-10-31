@@ -169,6 +169,67 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun recencySurvivesStaleRefreshManualOrderRestartAndReliking() =
+        runTest {
+            val older = testSong.copy(id = "older")
+            val newest = testSong.copy(id = "newest")
+            SongLikeState.replaceLikesFromRemote(listOf(testSong, older))
+            SongLikeState.addLike(newest)
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong, newest))
+            SongLikeState.moveLike(newest.id, older.id)
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong, newest))
+
+            val manualOrder = SongLikeState.likedSongs
+            val expected = listOf(newest, testSong, older)
+            assertEquals(
+                expected,
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING, SongLikeState.likedSongRecency),
+            )
+            assertEquals(
+                expected.reversed(),
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING, SongLikeState.likedSongRecency),
+            )
+            assertEquals(
+                manualOrder,
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.ORIGINAL, SortDirection.DESCENDING, SongLikeState.likedSongRecency),
+            )
+            SongLikeState.removeLike(older.id)
+            SongLikeState.addLike(older)
+            assertEquals(listOf(older.id, newest.id, testSong.id), SongLikeState.likedSongRecency)
+        }
+
+    @Test
+    fun likeDuringRefreshPrecedesNewlyDiscoveredRemoteRows() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        val (generation, snapshot) = SongLikeState.beginRemoteRefresh()
+        val newest = testSong.copy(id = "newest")
+        val discovered = testSong.copy(id = "discovered")
+        SongLikeState.addLike(newest)
+        assertTrue(SongLikeState.applyRemoteRefresh(generation, listOf(discovered, testSong, newest), snapshot))
+        assertEquals(listOf(newest.id, discovered.id, testSong.id), SongLikeState.likedSongRecency)
+    }
+
+    @Test
+    fun recencySeedsLegacySnapshotsAndResetsForAnotherAccount() =
+        runTest {
+            SongLikeState.awaitPersistence()
+            val older = testSong.copy(id = "older")
+            Settings.shared.likedSongsJson = Json.encodeToString(listOf(testSong, older))
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong))
+            assertEquals(listOf(testSong.id, older.id), SongLikeState.likedSongRecency)
+            Settings.shared.dataSyncId = "other-account"
+            SongLikeState.activateCurrentAccount()
+            assertTrue(SongLikeState.likedSongRecency.isEmpty())
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong))
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            assertEquals(listOf(older.id, testSong.id), SongLikeState.likedSongRecency)
+        }
+
+    @Test
     fun dateSortPreservesRemoteRecencyAfterRestartAndNewLocalLike() =
         runTest {
             val newestRemote = testSong.copy(id = "newest-remote")
@@ -468,6 +529,7 @@ class SongLikeStateTest {
             Settings.shared.dataSyncId = "account-a"
             SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
             assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+            assertEquals(listOf("added", "first", "second"), SongLikeState.likedSongRecency)
             assertTrue(Settings.shared.likedSongsOrderCustomized)
             SongLikeState.awaitPersistence()
             assertEquals(listOf(added, second, first), Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))

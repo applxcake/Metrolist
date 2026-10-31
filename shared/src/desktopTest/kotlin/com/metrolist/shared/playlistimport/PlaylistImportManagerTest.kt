@@ -3,6 +3,7 @@ package com.metrolist.shared.playlistimport
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.ArtistTiny
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.file.Files
@@ -545,6 +547,7 @@ Song Two,"Artist Two",
             val backing = CountingSettings()
             Settings.replaceSharedForTest(Settings(backing))
             SongLikeState.replaceLikesFromRemote(emptyList())
+            SongLikeState.awaitPersistence()
             backing.stringWrites = 0
             val songs =
                 (1..3).map { index ->
@@ -564,7 +567,12 @@ Song Two,"Artist Two",
 
                 SongLikeState.awaitPersistence()
                 assertEquals(listOf("song-1", "song-2"), SongLikeState.likedSongsFlow.value.map(SongItem::id))
-                assertEquals(2, backing.stringWrites)
+                // One snapshot writes song metadata, Date Added recency, and membership IDs.
+                assertEquals(3, backing.stringWrites)
+                assertEquals(
+                    listOf("song-1", "song-2"),
+                    Json.decodeFromString<List<String>>(backing.getString(LikedSongsRecencyJsonKey, "[]")),
+                )
                 assertEquals(
                     true,
                     database
