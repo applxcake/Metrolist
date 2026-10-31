@@ -158,6 +158,8 @@ Lyrics settings include a persistent global offset, added to each song or videoâ
 
 The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
 
+Android Auto's YouTube playlists folder reads saved remote playlists without a network request while offline. If an online listing fails before returning any playlists, it falls back to those stored playlists; a successful empty listing stays empty. Stored entries keep their remote browse IDs so opening them uses saved song membership offline.
+
 The Android/iOS Add-to-playlist chooser shades and labels playlists containing all selected songs. It checks stored membership first, then remote membership when the cache is incomplete. Lookup failures leave the playlist selectable, and tapping a marked playlist still uses the duplicate-confirmation flow.
 
 Android and desktop **Add to queue** and **Play next** respect **Prevent duplicate tracks in queue** when starting an empty or dismissed queue. With prevention enabled, the first occurrence of each track is retained in batch order; otherwise repeated tracks are preserved. The first track is prepared paused.

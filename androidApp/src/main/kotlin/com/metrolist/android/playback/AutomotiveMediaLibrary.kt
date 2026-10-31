@@ -620,17 +620,7 @@ internal class AutomotiveMediaLibrary(
                 }
 
                 AutomotiveMediaIds.YOUTUBE_PLAYLISTS -> {
-                    repository
-                        .getUserPlaylists()
-                        .map { playlist ->
-                            folder(
-                                mediaId = AutomotiveMediaIds.youtubePlaylist(playlist.id),
-                                title = playlist.title,
-                                mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                                artwork = playlist.thumbnail,
-                                subtitle = playlist.author,
-                            )
-                        }
+                    youtubePlaylistFolders()
                 }
 
                 AutomotiveMediaIds.PODCASTS -> {
@@ -651,6 +641,36 @@ internal class AutomotiveMediaLibrary(
             }
         val contextualItems = cacheSongQueue(items, parentId, liked = parentId == AutomotiveMediaIds.LIKED)
         return AutomotivePaging.page(contextualItems, page, pageSize)
+    }
+
+    private suspend fun youtubePlaylistFolders(): List<MediaItem> {
+        if (isNetworkConnected()) {
+            val result = repository.getUserPlaylistsResult()
+            if (result.complete || result.items.isNotEmpty()) {
+                return result.items.filterIsInstance<PlaylistItem>().map { playlist ->
+                    folder(
+                        mediaId = AutomotiveMediaIds.youtubePlaylist(playlist.id),
+                        title = playlist.title,
+                        mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                        artwork = playlist.thumbnail,
+                        subtitle = playlist.author,
+                    )
+                }
+            }
+        }
+        return database
+            .dao()
+            .playlistsByNameAsc()
+            .first()
+            .filter { !it.playlist.isLocal && !it.playlist.browseId.isNullOrBlank() }
+            .map { playlist ->
+                folder(
+                    mediaId = automotiveStoredPlaylistMediaId(playlist.playlist),
+                    title = playlist.title,
+                    mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
+                    artwork = playlist.thumbnailUrl,
+                )
+            }
     }
 
     private val libraryPager =

@@ -378,6 +378,99 @@ class AutomotiveBrowseTest {
         }
 
     @Test
+    fun youtubePlaylistFolderUsesOnlySavedRemotePlaylistsOfflineWithPaging() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        throw IOException("offline")
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            val dao = database.dao()
+            dao.insert(PlaylistEntity("another", "Another", browseId = "PLanother"))
+            dao.insert(PlaylistEntity("local-copy", "Local copy", browseId = "PLcopy", isLocal = true))
+            dao.insert(PlaylistEntity("missing-id", "Missing ID"))
+            dao.insert(PlaylistEntity("blank-id", "Blank ID", browseId = ""))
+            dao.insert(PlaylistEntity("unsaved", "Unsaved", browseId = "PLunsaved", bookmarkedAt = null))
+            dao.insert(PlaylistSongMap(playlistId = "stored", songId = "song", position = 0))
+            dao.insert(PlaylistSongMap(playlistId = "stored", songId = "episode", position = 1))
+            val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { false })
+
+            val first = library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 1).single()
+            val second = library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 1, 1).single()
+            assertEquals(AutomotiveMediaIds.youtubePlaylist("PLanother"), first.mediaId)
+            assertEquals(AutomotiveMediaIds.youtubePlaylist("VLPLremote"), second.mediaId)
+            assertEquals("Remote", second.mediaMetadata.title.toString())
+            assertTrue(second.mediaMetadata.isBrowsable == true)
+            assertTrue(library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 2, 1).isEmpty())
+            assertEquals(
+                listOf("song", "episode"),
+                library.children(second.mediaId, 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+            )
+            assertEquals(0, requests)
+        }
+
+    @Test
+    fun youtubePlaylistFolderFallsBackOnRequestFailureButPropagatesCancellation() =
+        runBlocking {
+            client.close()
+            var requests = 0
+            var failure: Exception = IOException("offline")
+            client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        throw failure
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true })
+
+            assertEquals(
+                listOf(AutomotiveMediaIds.youtubePlaylist("VLPLremote")),
+                library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 100).map { it.mediaId },
+            )
+            assertTrue(requests > 0)
+            failure = CancellationException("browse cancelled")
+            try {
+                library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 100)
+                error("Cancellation must propagate")
+            } catch (_: CancellationException) {
+                // Cancellation must not be converted into stored results.
+            }
+        }
+
+    @Test
+    fun youtubePlaylistFolderKeepsOnlineResultsAndSwitchesToStoredPlaylistsAfterDisconnecting() =
+        runBlocking {
+            client.close()
+            var response = browseResponse.replace("VLPLremote", "VLPLonline")
+            client =
+                HttpClient(MockEngine { respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+            var connected = true
+            val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
+
+            assertEquals(
+                listOf(AutomotiveMediaIds.youtubePlaylist("VLPLonline")),
+                library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 100).map { it.mediaId },
+            )
+            response = "{}"
+            assertTrue(library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 100).isEmpty())
+            connected = false
+            assertEquals(
+                listOf(AutomotiveMediaIds.youtubePlaylist("VLPLremote")),
+                library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 0, 100).map { it.mediaId },
+            )
+        }
+
+    @Test
     fun remoteBrowseIdsUseStoredMembershipOfflineWithPaging() =
         runBlocking {
             client.close()
