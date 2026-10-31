@@ -3,6 +3,8 @@ package com.metrolist.desktop.storage
 import com.metrolist.desktop.ui.screens.downloadedCollectionSnapshot
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.MlxBuilder
+import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.upsertHistorySong
@@ -65,6 +67,7 @@ class DownloadStorageTest {
             val release = CompletableDeferred<Unit>()
             var fail = true
             var calls = 0
+            var fetchedLyrics = LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -80,7 +83,7 @@ class DownloadStorageTest {
                         if (fail) throw IOException("Offline")
                         entered.complete(Unit)
                         release.await()
-                        return LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
+                        return fetchedLyrics
                     }
                 }
             try {
@@ -95,12 +98,28 @@ class DownloadStorageTest {
                 assertFalse(pending.isCompleted)
                 assertNull(database.dao().cachedLyrics(song.id))
                 release.complete(Unit)
-                assertNotNull(pending.await())
-                assertNotNull(database.dao().cachedLyrics(song.id))
+                assertEquals(fetchedLyrics, pending.await())
+                val saved = assertNotNull(database.dao().cachedLyrics(song.id))
+                assertEquals(fetchedLyrics.lyrics, saved.lyrics)
                 assertEquals(listOf(song.id), database.dao().cachedLyricsIds(listOf(song.id, "missing")))
-                fail = true
-                assertNotNull(repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
                 assertEquals(2, calls)
+                fail = true
+                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertEquals(saved, database.dao().cachedLyrics(song.id))
+                assertEquals(3, calls)
+
+                fail = false
+                fetchedLyrics =
+                    LyricsWithProvider(
+                        MlxBuilder().meta("LrcLib").line(1_000, 2_000, words = listOf(MlxWord("Saved words", 1_000, 2_000))).build(),
+                        "LrcLib",
+                    )
+                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertEquals(fetchedLyrics.lyrics, database.dao().cachedLyrics(song.id)?.lyrics)
+                assertEquals(4, calls)
+                fail = true
+                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertEquals(4, calls)
             } finally {
                 client.close()
                 database.close()
