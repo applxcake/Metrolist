@@ -93,6 +93,7 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.menuAnchorSemantics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.launch
@@ -500,7 +501,7 @@ private fun DownloadSortHeader(
                         DownloadSort.ARTIST -> stringResource(Res.string.artist)
                     },
                 style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.clickable { expanded = true }.padding(8.dp),
+                modifier = Modifier.menuAnchorSemantics(expanded).clickable { expanded = true }.padding(8.dp),
             )
             DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {

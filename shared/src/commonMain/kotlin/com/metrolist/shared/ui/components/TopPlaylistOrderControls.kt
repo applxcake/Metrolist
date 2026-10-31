@@ -103,7 +103,11 @@ fun TopPlaylistOrderControls(
                             if (!leadingFocusRequester.requestFocus()) focusManager.clearFocus()
                             menuExpanded = true
                         },
-                        modifier = Modifier.focusRequester(leadingFocusRequester).semantics { contentDescription = text.sortOptions },
+                        modifier =
+                            Modifier
+                                .focusRequester(leadingFocusRequester)
+                                .menuAnchorSemantics(menuExpanded)
+                                .semantics { contentDescription = text.sortOptions },
                     ) {
                         Text(text.periodLabels.getValue(period), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
