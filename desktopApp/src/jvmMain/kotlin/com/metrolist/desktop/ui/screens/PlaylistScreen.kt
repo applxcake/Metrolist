@@ -146,26 +146,14 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val currentSongs = PlaylistAlbumState.playlistData.playlistSongs()
     val songs = remember(currentSongs) { currentSongs }
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
-    var sortMode by remember(playlistInfo?.id) {
-        mutableStateOf(
-            Settings.shared
-                .playlistSongSorting(
-                    "playlist:${playlistInfo?.id.orEmpty()}",
-                    Settings.shared.playlistSongSort,
-                    Settings.shared.playlistSongSortDirection,
-                ).sort,
+    val sorting =
+        Settings.shared.playlistSongSorting(
+            "playlist:${playlistInfo?.id.orEmpty()}",
+            Settings.shared.playlistSongSort,
+            Settings.shared.playlistSongSortDirection,
         )
-    }
-    var sortDirection by remember(playlistInfo?.id) {
-        mutableStateOf(
-            Settings.shared
-                .playlistSongSorting(
-                    "playlist:${playlistInfo?.id.orEmpty()}",
-                    Settings.shared.playlistSongSort,
-                    Settings.shared.playlistSongSortDirection,
-                ).direction,
-        )
-    }
+    val sortMode = sorting.sort
+    val sortDirection = sorting.direction
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     val selection = rememberSelectionState(playlistInfo?.id)
@@ -495,15 +483,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     onSortChange = {
                         val selected = it
                         PlaylistAlbumState.withCompletePlaylist {
-                            sortMode = selected
                             Settings.shared.setPlaylistSongSorting(
                                 "playlist:${playlistInfo?.id.orEmpty()}",
-                                SavedPlaylistSongSorting(selected, sortDirection),
+                                SavedPlaylistSongSorting(selected, Settings.shared.playlistSongSortDirection),
                             )
                         }
                     },
                     onSortDirectionChange = {
-                        sortDirection = it
                         Settings.shared.setPlaylistSongSorting(
                             "playlist:${playlistInfo?.id.orEmpty()}",
                             SavedPlaylistSongSorting(sortMode, it),

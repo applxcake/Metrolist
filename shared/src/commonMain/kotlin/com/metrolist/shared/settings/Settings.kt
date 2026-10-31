@@ -691,13 +691,24 @@ class Settings(
         playlistKey: String,
         defaultSort: PlaylistSongSort,
         defaultDirection: SortDirection,
-    ): SavedPlaylistSongSorting = playlistSongSortings()[playlistKey] ?: SavedPlaylistSongSorting(defaultSort, defaultDirection)
+    ): SavedPlaylistSongSorting =
+        if (playlistKey.startsWith("playlist:") || playlistKey.startsWith("local:")) {
+            // Ordinary playlists share sorting; ignore the former per-playlist overrides.
+            SavedPlaylistSongSorting(playlistSongSort, playlistSongSortDirection)
+        } else {
+            playlistSongSortings()[playlistKey] ?: SavedPlaylistSongSorting(defaultSort, defaultDirection)
+        }
 
     fun setPlaylistSongSorting(
         playlistKey: String,
         sorting: SavedPlaylistSongSorting,
     ) {
-        playlistSongSortingsJson = Json.encodeToString(playlistSongSortings() + (playlistKey to sorting))
+        if (playlistKey.startsWith("playlist:") || playlistKey.startsWith("local:")) {
+            playlistSongSort = sorting.sort
+            playlistSongSortDirection = sorting.direction
+        } else {
+            playlistSongSortingsJson = Json.encodeToString(playlistSongSortings() + (playlistKey to sorting))
+        }
     }
 
     fun playlistCollectionSorting(

@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.PlaylistSortType
+import com.metrolist.shared.constants.PlaylistSongSortingsKey
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.model.CollectionSort
@@ -51,25 +52,37 @@ class SettingsTest {
     }
 
     @Test
-    fun playlistSortingPersistsIndependentlyForEachPlaylist() {
+    fun ordinaryPlaylistsShareSortingWhileSpecialCollectionsPersistIndependently() {
         val backing = MapSettings()
         val settings = Settings(backing)
         val playlistA = "local:playlist-a"
-        val playlistB = "local:playlist-b"
+        val playlistB = "playlist:remote-b"
+        val liked = "special:liked"
         val downloaded = "special:downloaded"
         val cached = "special:cached"
 
         settings.setPlaylistSongSorting(playlistA, SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.ASCENDING))
         settings.setPlaylistSongSorting(playlistB, SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING))
+        settings.setPlaylistSongSorting(liked, SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING))
         settings.setPlaylistSongSorting(downloaded, SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING))
         settings.setPlaylistCollectionSorting(downloaded, SavedPlaylistCollectionSorting(CollectionSort.SIZE, SortDirection.ASCENDING))
         settings.setPlaylistCollectionSorting(cached, SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING))
 
+        val fromBackup = Settings(MapSettings())
+        fromBackup.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(settings, Settings(backing), fromBackup)) {
+            for (key in listOf(playlistA, playlistB, "playlist:unopened", "local:unopened")) {
+                assertEquals(
+                    SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING),
+                    loaded.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+                )
+            }
+            assertEquals(
+                SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING),
+                loaded.playlistSongSorting(liked, PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+            )
+        }
         val restored = Settings(backing)
-        assertEquals(
-            SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.ASCENDING),
-            restored.playlistSongSorting(playlistA, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
-        )
         assertEquals(
             SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING),
             restored.playlistSongSorting(playlistB, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
@@ -86,6 +99,65 @@ class SettingsTest {
             SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING),
             restored.playlistCollectionSorting(cached, CollectionSort.SIZE, SortDirection.ASCENDING),
         )
+    }
+
+    @Test
+    fun ordinaryPlaylistOverridesAreIgnoredWithoutLosingSavedLikedSorting() {
+        val backing =
+            MapSettings(
+                PlaylistSongSortingsKey to
+                    """{"playlist:remote":{"sort":"TITLE","direction":"DESCENDING"},
+                    "local:local":{"sort":"ARTIST","direction":"ASCENDING"},
+                    "special:liked":{"sort":"DURATION","direction":"ASCENDING"}}""",
+            )
+        val settings = Settings(backing)
+        val ordinaryKeys = listOf("playlist:remote", "local:local")
+        val original = SavedPlaylistSongSorting(PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING)
+        for (key in ordinaryKeys) {
+            assertEquals(original, settings.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        settings.playlistSongSort = PlaylistSongSort.ALBUM
+        settings.playlistSongSortDirection = SortDirection.DESCENDING
+        val legacyGlobal = SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING)
+        for (key in ordinaryKeys) {
+            assertEquals(legacyGlobal, settings.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        val shared = SavedPlaylistSongSorting(PlaylistSongSort.YEAR, SortDirection.ASCENDING)
+        settings.setPlaylistSongSorting("local:local", shared)
+        val restored = Settings(backing)
+        for (key in ordinaryKeys) {
+            assertEquals(shared, restored.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING),
+            restored.playlistSongSorting("special:liked", restored.likedSongSort, restored.likedSongSortDirection),
+        )
+    }
+
+    @Test
+    fun changingAnOrdinaryPlaylistInvalidatesOtherPlaylistObserversButKeepsLikedDefaults() {
+        val settings = Settings(MapSettings())
+        val observer = SnapshotStateObserver { it() }
+        var invalidations = 0
+        observer.start()
+        try {
+            Snapshot.sendApplyNotifications()
+            observer.observeReads(settings, { invalidations++ }) {
+                settings.playlistSongSorting("playlist:observed", PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING)
+            }
+            val sorting = SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.DESCENDING)
+            settings.setPlaylistSongSorting("local:changed", sorting)
+            Snapshot.sendApplyNotifications()
+            assertEquals(1, invalidations)
+            assertEquals(sorting, settings.playlistSongSorting("playlist:observed", PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+            assertEquals(
+                SavedPlaylistSongSorting(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+                settings.playlistSongSorting("special:liked", settings.likedSongSort, settings.likedSongSortDirection),
+            )
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
     }
 
     @Test

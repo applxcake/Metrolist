@@ -240,26 +240,14 @@ fun PlaylistScreen(
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
     var searchOpen by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var sortType by remember(playlistId) {
-        mutableStateOf(
-            Settings.shared
-                .playlistSongSorting(
-                    "playlist:$playlistId",
-                    Settings.shared.playlistSongSort,
-                    Settings.shared.playlistSongSortDirection,
-                ).sort,
+    val sorting =
+        Settings.shared.playlistSongSorting(
+            "playlist:$playlistId",
+            Settings.shared.playlistSongSort,
+            Settings.shared.playlistSongSortDirection,
         )
-    }
-    var sortDirection by remember(playlistId) {
-        mutableStateOf(
-            Settings.shared
-                .playlistSongSorting(
-                    "playlist:$playlistId",
-                    Settings.shared.playlistSongSort,
-                    Settings.shared.playlistSongSortDirection,
-                ).direction,
-        )
-    }
+    val sortType = sorting.sort
+    val sortDirection = sorting.direction
     val listState = rememberLazyListState()
     val selection = rememberSelectionState(playlistInfo?.id)
     val isEditablePlaylist =
@@ -743,14 +731,12 @@ fun PlaylistScreen(
                             reorderMode = reorderMode,
                             canReorder = isEditablePlaylist,
                             onSortChange = {
-                                sortType = it
                                 Settings.shared.setPlaylistSongSorting(
                                     "playlist:$playlistId",
                                     SavedPlaylistSongSorting(it, sortDirection),
                                 )
                             },
                             onSortDirectionChange = {
-                                sortDirection = it
                                 Settings.shared.setPlaylistSongSorting(
                                     "playlist:$playlistId",
                                     SavedPlaylistSongSorting(sortType, it),
