@@ -2,7 +2,7 @@
 
 Device Connect uses its own authenticated, encrypted JSON protocol under `shared/.../deviceconnect/`. It does not use `metroproto` or Listen Together codecs. The audible device owns playback; controllers send commands and display its state.
 
-Device Connect is currently experimental and off by default on Android and desktop. Unlock Devtools, turn on **Device Connect** there, then enable it in Integrations (or the player device picker). The old `deviceConnectEnabled` preference alone does not grant access. Turning the Devtools switch off, or disabling Devtools, closes discovery, listeners, sessions and remote control without deleting paired devices or changing the normal enable preference. Re-enabling the experimental switch restores the prior normal enable preference when local-network permission is available. iOS does not expose Device Connect; its cryptography is not implemented.
+Device Connect is available in Settings → Integrations and the player device picker on Android and desktop, without unlocking Devtools. It is off by default; the normal enable preference is restored on startup when local-network permission is available. Disabling Device Connect closes discovery, listeners, sessions and remote control without deleting paired devices. iOS does not expose Device Connect; its cryptography is not implemented.
 
 A failed listener start is shown beside the enable setting with a retry action. Discovery failures are shown beside Rescan, separately from an empty device list. The enable preference retains the user's intent after a network failure.
 Failed discovery registration or browsing is retried even before the first pairing, with exponential backoff from 30 seconds to 10 minutes. Disabling Device Connect stops retries.

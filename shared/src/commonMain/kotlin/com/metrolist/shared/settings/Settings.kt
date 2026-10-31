@@ -148,7 +148,6 @@ import com.russhwolf.settings.get
 import com.russhwolf.settings.set
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -546,15 +545,6 @@ class Settings(
 
     // --- Device Connect (Spotify Connect-like remote control over the LAN) ---
     var deviceConnectEnabled by preference(false)
-    private var storedDeviceConnectExperimentalEnabled by preference(DeviceConnectExperimentalEnabledKey, false)
-    var deviceConnectExperimentalEnabled: Boolean
-        get() = storedDeviceConnectExperimentalEnabled
-        set(value) {
-            storedDeviceConnectExperimentalEnabled = value
-            deviceConnectAvailability.value = deviceConnectAvailable
-        }
-    val deviceConnectAvailable get() = devtoolsUnlocked && deviceConnectExperimentalEnabled
-    val deviceConnectAvailability by lazy { MutableStateFlow(deviceConnectAvailable) }
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
@@ -573,13 +563,7 @@ class Settings(
     var playerConfigRemoteFetchedAt by preference(0L)
     var playerConfigRemoteSourceUrl by preference(PlayerConfigRemoteSourceUrlKey, "")
     var playerConfigRemoteEtag by preference(PlayerConfigRemoteEtagKey, "")
-    private var storedDevtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
-    var devtoolsUnlocked: Boolean
-        get() = storedDevtoolsUnlocked
-        set(value) {
-            storedDevtoolsUnlocked = value
-            deviceConnectAvailability.value = deviceConnectAvailable
-        }
+    var devtoolsUnlocked by preference(DevtoolsUnlockedKey, false)
     var devtoolsPlaybackClient by preference(DevtoolsPlaybackClientKey, "AUTO")
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
 
@@ -592,7 +576,6 @@ class Settings(
         if (!enabled) {
             devtoolsPlaybackClient = "AUTO"
             devtoolsBenchmarkClients = ""
-            deviceConnectExperimentalEnabled = false
         }
     }
 

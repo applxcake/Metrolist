@@ -25,35 +25,31 @@ import kotlin.time.measureTime
 
 class DeviceConnectManagerShutdownTest {
     @Test
-    fun oldEnabledInstallationRequiresDevtoolsOptInAndRevocationClosesTheServer() =
+    fun previouslyEnabledInstallationRestoresWithoutDevtoolsAndNormalDisableStopsIt() =
         runBlocking {
-            val settings = Settings(MapSettings()).apply { deviceConnectEnabled = true }
+            val backing =
+                MapSettings().apply {
+                    putBoolean("deviceConnectEnabled", true)
+                    putBoolean("deviceConnectExperimentalEnabled", false)
+                }
+            val settings = Settings(backing)
             val manager = testManager(settings)
             try {
+                assertFalse(settings.devtoolsUnlocked)
                 manager.restoreIfEnabled(Unit)
-                manager.enable(Unit)
-                assertFalse(manager.state.value.serverRunning)
-                assertTrue(settings.deviceConnectEnabled)
-                assertFalse(manager.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
-
-                settings.setDevtoolsEnabled(true)
-                assertFalse(manager.state.value.serverRunning)
-                settings.deviceConnectExperimentalEnabled = true
-                assertTrue(settings.deviceConnectAvailable)
-                withTimeout(5.seconds) { manager.state.first { it.serverRunning } }
+                assertTrue(manager.state.value.serverRunning)
                 val playback = ShutdownPlaybackPort()
                 manager.remote.attach(playback)
-                settings.deviceConnectExperimentalEnabled = false
-                withTimeout(5.seconds) { manager.state.first { !it.serverRunning } }
-                assertTrue(playback.state.playing)
+
+                settings.setDevtoolsEnabled(true)
+                settings.setDevtoolsEnabled(false)
+                assertTrue(manager.state.value.serverRunning)
                 assertTrue(settings.deviceConnectEnabled)
 
-                settings.deviceConnectExperimentalEnabled = true
-                withTimeout(5.seconds) { manager.state.first { it.serverRunning } }
-                settings.setDevtoolsEnabled(false)
+                manager.disable()
                 withTimeout(5.seconds) { manager.state.first { !it.serverRunning } }
-                assertFalse(settings.deviceConnectExperimentalEnabled)
-                assertTrue(settings.deviceConnectEnabled)
+                assertTrue(playback.state.playing)
+                assertFalse(settings.deviceConnectEnabled)
                 assertFalse(manager.remote.isActive)
                 assertFalse(manager.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
                 assertTrue(
@@ -71,7 +67,7 @@ class DeviceConnectManagerShutdownTest {
             val addresses = AtomicInteger()
             val manager =
                 DeviceConnectManager(
-                    settings = optedInSettings(),
+                    settings = Settings(MapSettings()),
                     identityProvider = ::testIdentity,
                     localInfoProvider = { DeviceInfoPayload("idle-device", "Idle", "Test") },
                     localAddressProvider = {
@@ -96,7 +92,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun releasesEnabledDesktopManagerPromptly() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager = testManager(settings)
             var released = false
             val elapsed =
@@ -117,7 +113,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun disablingDeviceConnectPreservesLocalPlaybackAndReleasesControls() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager = testManager(settings)
             val playback = ShutdownPlaybackPort()
             try {
@@ -138,7 +134,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun renamingEnabledDeviceRestartsDiscoveryWithTheLatestName() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager =
                 DeviceConnectManager(
                     settings = settings,
@@ -176,7 +172,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun renamingDuringStartupRestartsDiscoveryWithLatestName() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val startupCaptured = CountDownLatch(1)
             val resumeStartup = CountDownLatch(1)
             val manager =
@@ -221,7 +217,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun networkAddressChangeRebindsDiscovery() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val addresses = AtomicReference(setOf("192.168.1.20"))
             val manager =
                 DeviceConnectManager(
@@ -251,7 +247,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun desiredSettingControlsPermissionRestoreAndReleasePreservesIt() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager = testManager(settings)
             var released = false
             try {
@@ -278,7 +274,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun restoreStartsOnlyWhenSaved() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager = testManager(settings)
             try {
                 manager.restoreIfEnabled(Unit)
@@ -296,7 +292,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun discoveryFailureIsVisibleAndClearedOnShutdown() =
         runBlocking {
-            val manager = testManager(optedInSettings())
+            val manager = testManager(Settings(MapSettings()))
             try {
                 manager.enable(null)
                 assertTrue(manager.state.value.serverRunning)
@@ -312,7 +308,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun bindFailureDoesNotPublishRunningState() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             ServerSocket(0).use { occupied ->
                 val manager =
                     DeviceConnectManager(
@@ -340,7 +336,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun startupFailureKeepsEnabledIntent() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val manager =
                 DeviceConnectManager(
                     settings = settings,
@@ -360,12 +356,6 @@ class DeviceConnectManagerShutdownTest {
             }
         }
 }
-
-private fun optedInSettings() =
-    Settings(MapSettings()).apply {
-        setDevtoolsEnabled(true)
-        deviceConnectExperimentalEnabled = true
-    }
 
 private fun testManager(settings: Settings) =
     DeviceConnectManager(

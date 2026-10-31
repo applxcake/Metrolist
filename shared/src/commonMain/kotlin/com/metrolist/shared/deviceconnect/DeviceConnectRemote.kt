@@ -38,7 +38,6 @@ class DeviceConnectRemote(
             val readClock: () -> Long = { origin.elapsedNow().inWholeMilliseconds + 1L }
             readClock
         },
-    private val enabled: () -> Boolean = { true },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val events = Channel<suspend () -> Unit>(128)
@@ -128,7 +127,6 @@ class DeviceConnectRemote(
         expectedSessionId: String? = null,
         expectedQueue: MusicQueueSnapshot? = null,
     ): Boolean {
-        if (!enabled()) return false
         val expectedSession = state.value.sessionId
         if (expectedSessionId != null && expectedSessionId != expectedSession) return true
         if (expectedSession == null) return false
@@ -159,9 +157,7 @@ class DeviceConnectRemote(
 
     /** Moves playback to [deviceId]; the local device is the target of a pull. */
     fun transferTo(deviceId: String) {
-        if (!enabled()) return
         enqueue {
-            if (!enabled()) return@enqueue
             if (deviceId == localDeviceId()) pullBack() else startTransfer(deviceId)
         }
     }
@@ -171,7 +167,6 @@ class DeviceConnectRemote(
      * Peers with nothing playing stay silent; the first reply wins.
      */
     fun discoverPlayback() {
-        if (!enabled()) return
         enqueue {
             if (isActive || peers.isEmpty() || transferBlocked()) return@enqueue
             if (port?.snapshot()?.playing != false) return@enqueue

@@ -39,8 +39,8 @@ class DeviceConnectManagerIntegrationTest {
     @Test
     fun discoveryCannotReplaceALiveAuthenticatedEndpoint() =
         runBlocking {
-            val left = manager(optedInSettings(), ::anonymousIdentity, LEFT_INFO)
-            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
             val link = MemoryLink(leftRemoteHost = "192.168.1.2", rightRemoteHost = "192.168.1.3")
             try {
                 connect(left, right, link)
@@ -81,8 +81,8 @@ class DeviceConnectManagerIntegrationTest {
     fun pairingApprovalUsesElapsedTimeRatherThanDisplayedEpochDeadline() =
         runBlocking {
             val clock = TestTimeSource()
-            val left = DeviceConnectManager(optedInSettings(), ::anonymousIdentity, { LEFT_INFO }, pairingTimeSource = clock)
-            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            val left = DeviceConnectManager(Settings(MapSettings()), ::anonymousIdentity, { LEFT_INFO }, pairingTimeSource = clock)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
             try {
                 val link = connect(left, right)
                 val request = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
@@ -101,17 +101,23 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun revokingOptInDisconnectsPairedPeersWithoutForgettingThem() =
+    fun disablingDeviceConnectDisconnectsPairedPeersWithoutForgettingThem() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val left = manager(settings, ::anonymousIdentity, LEFT_INFO)
-            val right = manager(optedInSettings(), ::anonymousIdentity, RIGHT_INFO)
+            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
             try {
                 val link = pairAndAwaitPlaybackLink(left, right)
                 val pairs = settings.deviceConnectPairedDevices
                 assertTrue(pairs.isNotBlank())
 
-                settings.deviceConnectExperimentalEnabled = false
+                assertFalse(settings.devtoolsUnlocked)
+                settings.setDevtoolsEnabled(true)
+                settings.setDevtoolsEnabled(false)
+                assertTrue(left.isConnectedTo(RIGHT_ID))
+                assertTrue(left.sendPlayback(RIGHT_ID, DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE)))
+
+                left.disable()
                 link.awaitClosed()
                 assertEquals(pairs, settings.deviceConnectPairedDevices)
                 assertFalse(left.sendPlayback(RIGHT_ID, DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE)))
@@ -174,7 +180,7 @@ class DeviceConnectManagerIntegrationTest {
             var leftInfo = LEFT_INFO
             val left =
                 DeviceConnectManager(
-                    settings = optedInSettings(),
+                    settings = Settings(MapSettings()),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { leftInfo },
                 )
@@ -268,7 +274,7 @@ class DeviceConnectManagerIntegrationTest {
             val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
             val right =
                 DeviceConnectManager(
-                    settings = optedInSettings(),
+                    settings = Settings(MapSettings()),
                     identityProvider = ::anonymousIdentity,
                     localInfoProvider = { RIGHT_INFO },
                     advertisedPlaybackVersion = 1,
@@ -546,7 +552,7 @@ class DeviceConnectManagerIntegrationTest {
     @Test
     fun discoveryRestartDropsMissingPeerWithoutDisconnectingLivePeer() =
         runBlocking {
-            val settings = optedInSettings()
+            val settings = Settings(MapSettings())
             val left =
                 DeviceConnectManager(
                     settings = settings,
@@ -1444,12 +1450,6 @@ class DeviceConnectManagerIntegrationTest {
         }
 }
 
-private fun optedInSettings() =
-    Settings(MapSettings()).apply {
-        setDevtoolsEnabled(true)
-        deviceConnectExperimentalEnabled = true
-    }
-
 private fun manager(
     settings: Settings,
     identityProvider: () -> AccountIdentitySnapshot,
@@ -1458,11 +1458,7 @@ private fun manager(
     supportsPlaybackClock: Boolean = true,
 ): DeviceConnectManager =
     DeviceConnectManager(
-        settings =
-            settings.apply {
-                setDevtoolsEnabled(true)
-                deviceConnectExperimentalEnabled = true
-            },
+        settings = settings,
         identityProvider = identityProvider,
         localInfoProvider = { info },
         supportsCodePairing = supportsCodePairing,

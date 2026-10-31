@@ -105,7 +105,6 @@ object UiState {
     var restartRequested by mutableStateOf(false)
 
     fun toggleDeviceConnectPanel() {
-        if (!Settings.shared.deviceConnectAvailable) return
         showDeviceConnectPanel = !showDeviceConnectPanel
         if (showDeviceConnectPanel) {
             PlayerState.exitExpanded()

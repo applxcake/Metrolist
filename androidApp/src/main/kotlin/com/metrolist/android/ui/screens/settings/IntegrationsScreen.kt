@@ -26,7 +26,6 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -96,7 +95,7 @@ fun IntegrationsScreen(
             ),
     )
 
-    if (showDeviceConnect && Settings.shared.deviceConnectAvailable) DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
+    if (showDeviceConnect) DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
 }
 
 private fun Context.copyToClipboard(

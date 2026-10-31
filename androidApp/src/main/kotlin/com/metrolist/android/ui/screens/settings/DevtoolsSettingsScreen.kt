@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,8 +44,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.generated.resources.crash_logs
-import com.metrolist.shared.generated.resources.device_connect_summary
-import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.devtools_disable_message
 import com.metrolist.shared.generated.resources.devtools_disable_title
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
@@ -133,22 +130,6 @@ fun DevtoolsSettingsScreen(
         }
         DevtoolsMasterCard(
             onTurnOff = { showDisableConfirmation = true },
-        )
-        Material3SettingsGroup(
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        title = { Text(stringResource(Res.string.device_connect_title)) },
-                        description = { Text(stringResource(Res.string.device_connect_summary)) },
-                        trailingContent = {
-                            Switch(checked = Settings.shared.deviceConnectExperimentalEnabled, onCheckedChange = null)
-                        },
-                        checked = Settings.shared.deviceConnectExperimentalEnabled,
-                        onClick = {
-                            Settings.shared.deviceConnectExperimentalEnabled = !Settings.shared.deviceConnectExperimentalEnabled
-                        },
-                    ),
-                ),
         )
         PlaybackEventLogSection()
         PlaybackBenchmarkEntry(onOpen = onNavigateToPlaybackBenchmark)
