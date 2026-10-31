@@ -375,6 +375,8 @@ internal class AndroidQueueCoordinator(
         ) {
             return
         }
+        // Explicit radio must allow recommendations before the seed starts playing.
+        _repeatMode.value = Player.REPEAT_MODE_OFF
         playQueue(
             songs = listOf(seed),
             queueTitle = context.getString(R.string.song_mix_title, seed.title),
