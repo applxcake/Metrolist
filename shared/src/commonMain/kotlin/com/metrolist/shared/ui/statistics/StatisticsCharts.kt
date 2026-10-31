@@ -86,11 +86,12 @@ import kotlin.time.Clock
 internal fun ActivityHeatmap(
     dailyStats: Map<String, Int>,
     period: StatisticsPeriod,
+    dateRange: StatisticsDateRange? = null,
 ) {
     val formatter = remember(LocalLocale.current) { StatisticsFormatter() }
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val today = dateRange?.end ?: Clock.System.todayIn(TimeZone.currentSystemDefault())
     val firstDate =
-        when (period) {
+        dateRange?.start ?: when (period) {
             StatisticsPeriod.WEEK -> today.minus(1, DateTimeUnit.WEEK)
             StatisticsPeriod.MONTH -> today.minus(1, DateTimeUnit.MONTH)
             StatisticsPeriod.THREE_MONTHS -> today.minus(3, DateTimeUnit.MONTH)
@@ -98,7 +99,10 @@ internal fun ActivityHeatmap(
             StatisticsPeriod.YEAR -> today.minus(1, DateTimeUnit.YEAR)
             StatisticsPeriod.ALL -> null
         }
-    val weeks = remember(today, dailyStats, firstDate) { listeningActivityWeeks(today, dailyStats, firstDate) }
+    val weeks =
+        remember(today, dailyStats, firstDate, dateRange) {
+            listeningActivityWeeks(today, dailyStats, firstDate, showFullRange = dateRange != null)
+        }
     val days = remember(weeks) { weeks.flatten().filterNotNull() }
     val buckets = remember(days) { listeningCountBuckets(days.maxOf { it.count }) }
     var selectedDate by remember(today, dailyStats, firstDate) { mutableStateOf(today) }

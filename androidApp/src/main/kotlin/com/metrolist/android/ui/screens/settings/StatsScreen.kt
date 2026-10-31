@@ -30,9 +30,9 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
 import com.metrolist.shared.ui.screens.StatisticsItem
-import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -43,7 +43,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun StatsScreen(
     onNavigateBack: () -> Unit,
-    onOpenDetail: (detail: String, period: String) -> Unit,
+    onOpenDetail: (detail: String, period: String, dateRange: StatisticsDateRange?) -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -56,7 +56,8 @@ fun StatsScreen(
         onExport = { shareImage(context, it, shareLabel) },
         state =
             StatisticsUiState(
-                period = StatisticsPeriod.valueOf(uiState.period.name),
+                period = uiState.period,
+                dateRange = uiState.dateRange,
                 totalTracks = uiState.totalScrobbles,
                 totalTimeMs = uiState.totalTimeMs,
                 artistCount = uiState.artistCount,
@@ -70,7 +71,8 @@ fun StatsScreen(
                 hasLoaded = uiState.hasLoaded,
                 errorMessage = if (uiState.loadFailed) stringResource(Res.string.statistics_load_failed) else null,
             ),
-        onPeriodSelected = { viewModel.setPeriod(StatsPeriod.valueOf(it.name)) },
+        onPeriodSelected = { viewModel.setPeriod(it) },
+        onDateRangeSelected = { viewModel.setPeriod(uiState.period, it) },
         onRefresh = viewModel::refreshStats,
         onItemClick = { item ->
             val detail =
@@ -79,7 +81,7 @@ fun StatsScreen(
                     item.id.startsWith("album:") -> StatisticsDetail.ALBUMS
                     else -> StatisticsDetail.ARTISTS
                 }
-            onOpenDetail(detail.name, uiState.period.name)
+            onOpenDetail(detail.name, uiState.period.name, uiState.dateRange)
         },
         onPlayItem = playItem,
         onSongMenu = openSongMenu,
@@ -92,6 +94,7 @@ fun StatsScreen(
 fun StatsDetailScreen(
     detail: String,
     period: String,
+    dateRange: StatisticsDateRange?,
     onNavigateBack: () -> Unit,
     viewModel: StatsViewModel = koinViewModel(),
 ) {
@@ -101,8 +104,8 @@ fun StatsDetailScreen(
     val playItem = rememberStatisticsPlaybackAction()
     val openSongMenu = rememberStatisticsSongMenu(uiState.songItems)
 
-    LaunchedEffect(selectedPeriod) {
-        if (uiState.period != selectedPeriod) viewModel.setPeriod(selectedPeriod)
+    LaunchedEffect(selectedPeriod, dateRange) {
+        if (uiState.period != selectedPeriod || uiState.dateRange != dateRange) viewModel.setPeriod(selectedPeriod, dateRange)
     }
 
     val items =

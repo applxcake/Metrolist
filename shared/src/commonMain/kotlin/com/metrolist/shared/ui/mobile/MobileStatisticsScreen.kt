@@ -25,11 +25,10 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.epochRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.minus
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
@@ -47,16 +46,17 @@ internal fun MobileStatisticsScreen(
     modifier: Modifier = Modifier,
 ) {
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
+    var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var snapshot by remember(database) { mutableStateOf<HistoryStatisticsSnapshot?>(null) }
     var isLoading by remember(database) { mutableStateOf(true) }
     var loadFailed by remember(database) { mutableStateOf(false) }
-    LaunchedEffect(database, period, refreshKey) {
+    LaunchedEffect(database, period, dateRange, refreshKey) {
         database.historyChanges().collectLatest {
             isLoading = true
             loadFailed = false
             try {
-                snapshot = database.loadMobileStatistics(period)
+                snapshot = database.loadMobileStatistics(period, dateRange = dateRange)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -76,6 +76,7 @@ internal fun MobileStatisticsScreen(
         state =
             StatisticsUiState(
                 period = period,
+                dateRange = dateRange,
                 isLoading = isLoading,
                 hasLoaded = snapshot != null,
                 errorMessage = if (loadFailed) stringResource(Res.string.statistics_load_failed) else null,
@@ -124,9 +125,16 @@ internal fun MobileStatisticsScreen(
                     },
             ),
         onPeriodSelected = {
-            if (period != it) {
+            if (period != it || dateRange != null) {
                 isLoading = true
                 period = it
+                dateRange = null
+            }
+        },
+        onDateRangeSelected = {
+            if (dateRange != it) {
+                isLoading = true
+                dateRange = it
             }
         },
         onRefresh = { refreshKey++ },
@@ -170,22 +178,8 @@ internal fun MobileStatisticsScreen(
 internal suspend fun MusicDatabase.loadMobileStatistics(
     period: StatisticsPeriod,
     clock: Clock = Clock.System,
+    dateRange: StatisticsDateRange? = null,
 ): HistoryStatisticsSnapshot {
-    val range = period.epochRange(clock)
-    return mobileHistoryStatisticsSnapshot(range.first + 1, range.second)
-}
-
-private fun StatisticsPeriod.epochRange(clock: Clock): Pair<Long, Long> {
-    val now = clock.now()
-    val zone = TimeZone.currentSystemDefault()
-    val start =
-        when (this) {
-            StatisticsPeriod.WEEK -> now.minus(1, DateTimeUnit.WEEK, zone)
-            StatisticsPeriod.MONTH -> now.minus(1, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.THREE_MONTHS -> now.minus(3, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.SIX_MONTHS -> now.minus(6, DateTimeUnit.MONTH, zone)
-            StatisticsPeriod.YEAR -> now.minus(1, DateTimeUnit.YEAR, zone)
-            StatisticsPeriod.ALL -> null
-        }
-    return (start?.toEpochMilliseconds() ?: 0L) to now.toEpochMilliseconds()
+    val range = period.epochRange(dateRange, clock)
+    return mobileHistoryStatisticsSnapshot(range.first, range.second)
 }

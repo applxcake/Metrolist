@@ -8,6 +8,9 @@ import com.metrolist.android.data.HistorySongStat
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.screens.StatisticsPeriod
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.epochRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -17,33 +20,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.time.ZonedDateTime
 import com.metrolist.android.data.HistoryEntry as PlayHistoryEntry
 
-enum class StatsPeriod {
-    WEEK,
-    MONTH,
-    THREE_MONTHS,
-    SIX_MONTHS,
-    YEAR,
-    ALL,
-    ;
-
-    fun getRange(): Pair<Long, Long> {
-        val now = ZonedDateTime.now()
-        return when (this) {
-            WEEK -> now.minusWeeks(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            MONTH -> now.minusMonths(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            THREE_MONTHS -> now.minusMonths(3).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            SIX_MONTHS -> now.minusMonths(6).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            YEAR -> now.minusYears(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            ALL -> 0L to now.toInstant().toEpochMilli()
-        }
-    }
-}
+typealias StatsPeriod = StatisticsPeriod
 
 data class StatsUiState(
     val period: StatsPeriod = StatsPeriod.WEEK,
+    val dateRange: StatisticsDateRange? = null,
     val topSongs: List<HistorySongStat> = emptyList(),
     val songItems: Map<String, SongItem> = emptyMap(),
     val topArtists: List<HistoryArtistStat> = emptyList(),
@@ -75,22 +58,28 @@ class StatsViewModel internal constructor(
         loadStats(StatsPeriod.WEEK)
     }
 
-    fun setPeriod(period: StatsPeriod) {
-        _uiState.value = _uiState.value.copy(period = period, isLoading = true)
-        loadStats(period)
+    fun setPeriod(
+        period: StatsPeriod,
+        dateRange: StatisticsDateRange? = null,
+    ) {
+        _uiState.value = _uiState.value.copy(period = period, dateRange = dateRange, isLoading = true)
+        loadStats(period, dateRange)
     }
 
     fun refreshStats() {
-        loadStats(_uiState.value.period)
+        loadStats(_uiState.value.period, _uiState.value.dateRange)
     }
 
-    private fun loadStats(period: StatsPeriod) {
+    private fun loadStats(
+        period: StatsPeriod,
+        dateRange: StatisticsDateRange? = null,
+    ) {
         statsJob?.cancel()
         statsJob =
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isLoading = true, loadFailed = false)
                 try {
-                    val (sinceMs, untilMs) = period.getRange()
+                    val (sinceMs, untilMs) = period.epochRange(dateRange)
 
                     val snapshot = loadSnapshot(sinceMs, untilMs)
                     val songs =
@@ -117,6 +106,7 @@ class StatsViewModel internal constructor(
                     _uiState.value =
                         StatsUiState(
                             period = period,
+                            dateRange = dateRange,
                             topSongs = songs,
                             songItems = snapshot.songItems.associateBy { it.id },
                             topArtists = artists.take(500),

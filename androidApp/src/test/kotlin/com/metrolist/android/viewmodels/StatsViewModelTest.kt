@@ -2,6 +2,7 @@ package com.metrolist.android.viewmodels
 
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.HistoryTotals
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +12,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,6 +20,35 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModelTest {
+    @Test
+    fun dateSelectionAndRefreshKeepBoundsUntilAPresetIsSelected() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var bounds: Pair<Long, Long>? = null
+                val model =
+                    StatsViewModel({ start, end ->
+                        bounds = start to end
+                        snapshot(2)
+                    }, { emptyList() })
+                advanceUntilIdle()
+                val dates = StatisticsDateRange(LocalDate(2024, 2, 1), LocalDate(2024, 2, 29))
+                model.setPeriod(StatsPeriod.WEEK, dates)
+                advanceUntilIdle()
+                assertEquals(dates.epochRange(), bounds)
+                assertEquals(dates, model.uiState.value.dateRange)
+                model.refreshStats()
+                advanceUntilIdle()
+                assertEquals(dates.epochRange(), bounds)
+                model.setPeriod(StatsPeriod.ALL)
+                advanceUntilIdle()
+                assertEquals(null, model.uiState.value.dateRange)
+                assertEquals(0L, bounds?.first)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun refreshKeepsTheSnapshotOnFailureAndCanRecover() =
         runTest {

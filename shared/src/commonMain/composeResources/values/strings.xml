@@ -5284,4 +5284,12 @@
     <string name="listen_together_suggestion_auto_approved">Song suggestion auto-approved</string>
     <string name="album_save_to_account">Save to YouTube Music</string>
     <string name="album_saved_to_account">Album saved to the selected YouTube Music account.</string>
+    <string name="statistics_choose_dates">Choose dates</string>
+    <string name="statistics_custom_dates">Custom range</string>
+    <string name="statistics_monday_week">Week (Monday–Sunday)</string>
+    <string name="statistics_friday_week">Week (Friday–Thursday)</string>
+    <string name="statistics_calendar_month">Calendar month</string>
+    <string name="statistics_calendar_year">Calendar year</string>
+    <string name="statistics_calendar_hint">Select any day in the week, month or year.</string>
+    <string name="statistics_date_range">%1$s – %2$s</string>
 </resources>

@@ -2453,7 +2453,7 @@ fun getEntryProvider(
         entry<Screen.Statistics>(metadata = navTabMetadata) {
             StatsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onOpenDetail = { detail, period -> navigator.navigate(Screen.StatisticsDetail(detail, period)) },
+                onOpenDetail = { detail, period, dateRange -> navigator.navigate(Screen.StatisticsDetail(detail, period, dateRange)) },
             )
         }
 
@@ -2461,6 +2461,7 @@ fun getEntryProvider(
             StatsDetailScreen(
                 detail = detail.detail,
                 period = detail.period,
+                dateRange = detail.dateRange,
                 onNavigateBack = { navigator.goBack() },
             )
         }

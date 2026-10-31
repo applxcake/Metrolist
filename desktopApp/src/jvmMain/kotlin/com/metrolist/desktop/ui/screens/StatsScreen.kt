@@ -38,13 +38,14 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.epochRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import java.time.ZonedDateTime
 
 @Composable
 fun StatsScreen() {
@@ -52,6 +53,7 @@ fun StatsScreen() {
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
+    var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
     var songItems by remember { mutableStateOf<Map<String, SongItem>>(emptyMap()) }
     var topSongs by remember { mutableStateOf<List<HistoryStat>>(emptyList()) }
@@ -70,11 +72,11 @@ fun StatsScreen() {
     val artistIds = remember { mutableStateMapOf<String, String>() }
     var artistFallbacks by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
 
-    LaunchedEffect(period, refreshKey) {
+    LaunchedEffect(period, dateRange, refreshKey) {
         isLoading = true
         loadFailed = false
         try {
-            val (sinceMs, untilMs) = period.range()
+            val (sinceMs, untilMs) = period.epochRange(dateRange)
             val snapshot = withContext(Dispatchers.IO) { HistoryRepository.getStatisticsSnapshot(sinceMs, untilMs) }
             val songs =
                 snapshot.songs.take(500).map {
@@ -121,6 +123,7 @@ fun StatsScreen() {
         state =
             StatisticsUiState(
                 period = period,
+                dateRange = dateRange,
                 totalTracks = totalScrobbles,
                 totalTimeMs = totalTimeMs,
                 artistCount = artistCount,
@@ -191,9 +194,16 @@ fun StatsScreen() {
             }
         },
         onPeriodSelected = {
-            if (period != it) {
+            if (period != it || dateRange != null) {
                 isLoading = true
                 period = it
+                dateRange = null
+            }
+        },
+        onDateRangeSelected = {
+            if (dateRange != it) {
+                isLoading = true
+                dateRange = it
             }
         },
         onRefresh = { refreshKey++ },
@@ -270,18 +280,4 @@ fun StatsScreen() {
             }
         },
     )
-}
-
-private fun StatisticsPeriod.range(): Pair<Long, Long> {
-    val now = ZonedDateTime.now()
-    val start =
-        when (this) {
-            StatisticsPeriod.WEEK -> now.minusWeeks(1)
-            StatisticsPeriod.MONTH -> now.minusMonths(1)
-            StatisticsPeriod.THREE_MONTHS -> now.minusMonths(3)
-            StatisticsPeriod.SIX_MONTHS -> now.minusMonths(6)
-            StatisticsPeriod.YEAR -> now.minusYears(1)
-            StatisticsPeriod.ALL -> null
-        }
-    return (start?.toInstant()?.toEpochMilli() ?: 0L) to now.toInstant().toEpochMilli()
 }

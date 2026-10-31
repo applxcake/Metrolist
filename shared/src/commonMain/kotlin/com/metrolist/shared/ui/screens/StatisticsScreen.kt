@@ -113,8 +113,11 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.StatisticsDateRangePicker
 import com.metrolist.shared.ui.statistics.StatisticsShareDialog
 import com.metrolist.shared.ui.statistics.canExportStatistics
+import com.metrolist.shared.ui.statistics.statisticsDateRangeLabel
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.DragScrollableGrid
@@ -151,6 +154,7 @@ data class StatisticsItem(
 
 data class StatisticsUiState(
     val period: StatisticsPeriod = StatisticsPeriod.WEEK,
+    val dateRange: StatisticsDateRange? = null,
     val totalTracks: Int = 0,
     val totalTimeMs: Long = 0L,
     val artistCount: Int = 0,
@@ -169,6 +173,7 @@ data class StatisticsUiState(
 fun StatisticsScreen(
     state: StatisticsUiState,
     onPeriodSelected: (StatisticsPeriod) -> Unit,
+    onDateRangeSelected: (StatisticsDateRange) -> Unit,
     onRefresh: (() -> Unit)?,
     exportLabel: String,
     onExport: suspend (ImageBitmap) -> Boolean,
@@ -189,13 +194,14 @@ fun StatisticsScreen(
     )
     var shareSnapshot by remember { mutableStateOf<StatisticsUiState?>(null) }
     shareSnapshot?.let { snapshot ->
+        val snapshotPeriod = snapshot.dateRange?.let { statisticsDateRangeLabel(it) } ?: periodLabel(snapshot.period)
         StatisticsShareDialog(
             state = snapshot,
-            period = periodLabel(snapshot.period),
+            period = snapshotPeriod,
             summary =
                 stringResource(
                     Res.string.statistics_period_summary,
-                    periodLabel(snapshot.period),
+                    snapshotPeriod,
                     playCount(snapshot.totalTracks),
                     statisticsDuration(snapshot.totalTimeMs),
                 ),
@@ -264,6 +270,8 @@ fun StatisticsScreen(
                     )
                 }
             }
+            PeriodChips(state.period.takeIf { state.dateRange == null }, onPeriodSelected)
+            StatisticsDateRangePicker(state.dateRange, onDateRangeSelected)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val useSplitLayout = maxWidth >= 900.dp
                 if (state.isLoading && !state.hasLoaded) {
@@ -274,7 +282,6 @@ fun StatisticsScreen(
                         VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                         DetailedPane(
                             state = state,
-                            onPeriodSelected = onPeriodSelected,
                             onItemClick = onItemClick,
                             onPlayItem = onPlayItem,
                             onSongMenu = onSongMenu,
@@ -304,7 +311,6 @@ fun StatisticsScreen(
                         } else {
                             DetailedPane(
                                 state = state,
-                                onPeriodSelected = onPeriodSelected,
                                 onItemClick = onItemClick,
                                 onPlayItem = onPlayItem,
                                 onSongMenu = onSongMenu,
@@ -340,7 +346,7 @@ private fun OverviewPane(
         }
         item {
             StatisticsCard(stringResource(Res.string.statistics_activity)) {
-                ActivityHeatmap(state.dailyStats, state.period)
+                ActivityHeatmap(state.dailyStats, state.period, state.dateRange)
             }
         }
         item {
@@ -354,7 +360,6 @@ private fun OverviewPane(
 @Composable
 private fun DetailedPane(
     state: StatisticsUiState,
-    onPeriodSelected: (StatisticsPeriod) -> Unit,
     onItemClick: (StatisticsItem) -> Unit,
     onPlayItem: ((StatisticsItem) -> Unit)? = null,
     onSongMenu: ((StatisticsItem) -> Unit)? = null,
@@ -370,13 +375,10 @@ private fun DetailedPane(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            PeriodChips(state.period, onPeriodSelected)
-        }
-        item {
             Text(
                 stringResource(
                     Res.string.statistics_period_summary,
-                    periodLabel(state.period),
+                    state.dateRange?.let { statisticsDateRangeLabel(it) } ?: periodLabel(state.period),
                     playCount(state.totalTracks),
                     statisticsDuration(state.totalTimeMs),
                 ),
@@ -399,7 +401,7 @@ private fun DetailedPane(
 
 @Composable
 private fun PeriodChips(
-    selected: StatisticsPeriod,
+    selected: StatisticsPeriod?,
     onSelected: (StatisticsPeriod) -> Unit,
 ) {
     ChipShelf(

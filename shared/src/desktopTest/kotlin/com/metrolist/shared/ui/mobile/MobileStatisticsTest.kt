@@ -3,16 +3,19 @@ package com.metrolist.shared.ui.mobile
 import com.metrolist.shared.db.HistoryStatisticsSnapshot
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.historyChanges
+import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.StatisticsPeriod
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +23,36 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 class MobileStatisticsTest {
+    @Test
+    fun selectedDatesIncludeBothEndpointsAcrossAllSnapshotQueries() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val path = Files.createTempFile("statistics-dates", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dates = StatisticsDateRange(LocalDate(2024, 2, 1), LocalDate(2024, 2, 29))
+                val (start, end) = dates.epochRange()
+                val song = SongItem("song", "Song", null, emptyList(), null)
+                for (timestamp in listOf(start - 1, start, end, end + 1)) {
+                    database.recordHistoryPlay(song, timestamp, playTimeMs = 1000)
+                }
+                val mobile = database.loadMobileStatistics(StatisticsPeriod.WEEK, dateRange = dates)
+                val jvm = database.historyStatisticsSnapshot(start, end)
+                for (snapshot in listOf(mobile, jvm)) {
+                    assertEquals(2, snapshot.totals.playCount)
+                    assertEquals(2000L, snapshot.totals.playTimeMs)
+                    assertEquals(2, snapshot.songs.single().playCount)
+                    assertEquals(listOf("2024-02-01", "2024-02-29"), snapshot.daily.map { it.bucket })
+                    assertEquals(2, snapshot.hourly.sumOf { it.playCount })
+                }
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun historyChangeIncludesPlaysAfterTheInitialQuery() =
         runBlocking {
