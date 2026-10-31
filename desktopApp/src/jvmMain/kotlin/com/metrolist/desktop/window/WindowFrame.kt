@@ -46,28 +46,20 @@ fun FrameWindowScope.WindowFrame(
     }
 
     fun toggleFullscreen() {
-        if (PlayerState.isFullscreen) {
-            PlayerState.isFullscreen = false
-            if (state.placement == WindowPlacement.Fullscreen) {
-                val restorePlacement = playerFullscreenPlacement.exit(lastNormalPlacement)
-                if (restorePlacement == WindowPlacement.Maximized) {
-                    // Compose's Maximized setter does not clear native fullscreen first.
-                    window.placement = WindowPlacement.Floating
-                }
-                state.placement = restorePlacement
-            } else {
-                playerFullscreenPlacement.cancel()
-            }
-            return
+        val placement =
+            playerFullscreenPlacement.toggle(
+                from = state.placement,
+                playerFullscreen = PlayerState.isFullscreen,
+                hasTrack = PlayerState.currentTrack != null,
+                fallback = lastNormalPlacement,
+            )
+        PlayerState.isFullscreen = placement == WindowPlacement.Fullscreen
+        if (PlayerState.isFullscreen) PlayerState.enterExpanded()
+        if (state.placement == WindowPlacement.Fullscreen && placement == WindowPlacement.Maximized) {
+            // Compose's Maximized setter does not clear native fullscreen first.
+            window.placement = WindowPlacement.Floating
         }
-        if (PlayerState.currentTrack == null) {
-            if (state.placement == WindowPlacement.Fullscreen) state.placement = lastNormalPlacement
-            return
-        }
-        playerFullscreenPlacement.enter(state.placement)
-        PlayerState.isFullscreen = true
-        PlayerState.enterExpanded()
-        state.placement = WindowPlacement.Fullscreen
+        state.placement = placement
     }
 
     when {
