@@ -36,7 +36,7 @@ import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
 import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
 import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
 import com.metrolist.shared.generated.resources.token_login_hide_token
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_generic
 import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
 import com.metrolist.shared.generated.resources.token_login_show_token
 import com.metrolist.shared.generated.resources.token_login_title
@@ -204,7 +204,7 @@ private fun desktopTokenLoginText(): TokenLoginText =
         missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
         loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
         sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
-        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
+        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning_generic),
         description = stringResource(Res.string.token_adv_login_description),
         showToken = stringResource(Res.string.token_login_show_token),
         hideToken = stringResource(Res.string.token_login_hide_token),

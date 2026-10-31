@@ -14,6 +14,8 @@ Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hind
 
 Onboarding notification copy describes playback and downloads. The Android and desktop Playback step describes the TV and speaker playback switch. Global search's empty-state copy names YouTube Music; it is separate from library search. Search section headings use plural category labels, including the localized episode filter label; individual episode labels remain singular.
 
+The token privacy warning promises screenshot blocking only on Android. Desktop and iOS use the generic warning to keep the token private, since they cannot prevent ordinary screenshots.
+
 ## Escapes
 
 Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` checks the full catalog in CI. The pre-commit hook uses its `--staged` mode to check changed XML from the Git index, including malformed XML, without reading unstaged changes. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.

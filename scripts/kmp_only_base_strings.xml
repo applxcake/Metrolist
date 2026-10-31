@@ -49,4 +49,5 @@
     <string name="crash_imminent_title">Metrolist is about to crash</string>
     <string name="crash_imminent_message">What would you like to do?</string>
     <string name="crash_let_it_crash">Let it crash</string>
+    <string name="token_login_sensitive_warning_generic">This token can grant access to your YouTube account. Keep it private.</string>
 </resources>

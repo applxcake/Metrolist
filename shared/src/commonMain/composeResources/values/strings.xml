@@ -2836,8 +2836,10 @@
     <string name="token_login_hide_token">Hide token</string>
     <!-- Translators: Heading for sensitive warning in the advanced YouTube sign-in. -->
     <string name="token_login_sensitive_warning_title">Sensitive data</string>
-    <!-- Translators: Message explaining sensitive warning in the advanced YouTube sign-in. -->
+    <!-- Translators: Android warning in advanced YouTube sign-in, where screenshots are blocked. -->
     <string name="token_login_sensitive_warning">This token can grant access to your YouTube account. Keep it private. Screenshots are blocked while the token is visible.</string>
+    <!-- Translators: Desktop and iOS warning; these platforms cannot prevent ordinary screenshots. -->
+    <string name="token_login_sensitive_warning_generic">This token can grant access to your YouTube account. Keep it private.</string>
     <!-- Translators: Supporting text beneath the token adv login option in the sign-in flow and app-wide dialogs. -->
     <string name="token_adv_login_description">Use this only if standard YouTube sign-in does not work. Paste a complete InnerTube token to sign in or replace the token saved on this device.</string>
     <!-- Translators: Field or option label for token in the advanced YouTube sign-in. -->
