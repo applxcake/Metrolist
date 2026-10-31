@@ -47,6 +47,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.remove
+import com.metrolist.shared.generated.resources.remove_all_downloads
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_library
@@ -568,6 +569,8 @@ fun playlistMediaMenuModel(
         onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
         hideFromLibraryLabel = hideFromLibraryLabel ?: stringResource(Res.string.hide_from_library_local),
+        removeDownloadLabel =
+            if (playlist.id == "auto:downloaded") stringResource(Res.string.remove_all_downloads) else null,
         downloadIsPodcast = false,
         trailingGroups =
             listOf(
@@ -680,6 +683,7 @@ private fun collectionMediaMenuModel(
     onHideFromLibrary: (() -> Unit)?,
     hideFromLibraryLabel: String? = null,
     downloadIsPodcast: Boolean,
+    removeDownloadLabel: String? = null,
     extraLibraryAction: PlayerMenuAction? = null,
     trailingGroups: List<List<PlayerMenuAction>>,
 ): MediaMenuModel {
@@ -717,7 +721,7 @@ private fun collectionMediaMenuModel(
                     pinAction(isPinned, onDismiss, onTogglePin),
                     extraLibraryAction,
                     hideAction(onDismiss, onHideFromLibrary, hideFromLibraryLabel),
-                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload),
+                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload, removeDownloadLabel),
                 ),
             ) + trailingGroups,
     )
@@ -819,6 +823,7 @@ internal fun downloadAction(
     isPodcast: Boolean,
     onDismiss: () -> Unit,
     onDownload: (() -> Unit)?,
+    removeDownloadLabel: String? = null,
 ): PlayerMenuAction? {
     val downloadActionLabel = stringResource(Res.string.action_download)
     val downloadDescLabel = stringResource(Res.string.download_desc)
@@ -828,7 +833,7 @@ internal fun downloadAction(
             progress.coerceIn(0, 100),
             stringResource(Res.string.percent_symbol),
         )
-    val removeDownloadLabel = stringResource(Res.string.remove_download)
+    val removeLabel = removeDownloadLabel ?: stringResource(Res.string.remove_download)
     val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
 
     return onDownload?.let {
@@ -854,7 +859,7 @@ internal fun downloadAction(
             MediaDownloadState.DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.OfflinePin,
-                    removeDownloadLabel,
+                    removeLabel,
                     onDismiss,
                     it,
                     if (isPodcast) deleteEpisodesLabel else null,

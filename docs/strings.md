@@ -16,6 +16,8 @@ Onboarding notification copy describes playback and downloads. The Android and d
 
 The token privacy warning promises screenshot blocking only on Android. Desktop and iOS use the generic warning to keep the token private, since they cannot prevent ordinary screenshots.
 
+The Downloaded collection's menu uses `remove_all_downloads` to make the scope explicit. Individual songs and other collections retain `remove_download`.
+
 ## Escapes
 
 Compose desktop renders Android-only escapes literally. Use a plain `'` instead of `\'`, and a single `%` where Android would want `%%`. `scripts/check_compose_resource_escapes.py` checks the full catalog in CI. The pre-commit hook uses its `--staged` mode to check changed XML from the Git index, including malformed XML, without reading unstaged changes. The import script handles a small set of percent-format keys through `CROSS_PLATFORM_PERCENT_RESOURCES`.

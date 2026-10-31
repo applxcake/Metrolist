@@ -64,4 +64,5 @@
     <string name="download_filter_in_playlist">In playlist</string>
     <string name="download_filter_not_in_playlist">Not in playlist</string>
     <string name="download_filter_unavailable">Could not load the complete playlist. Connect to the internet and retry before filtering downloads.</string>
+    <string name="remove_all_downloads">Remove all downloads</string>
 </resources>

@@ -50,6 +50,8 @@ Desktop remembers approved download directories when the destination changes or 
 
 Desktop downloaded and cached collection removals run off the UI thread and persist one catalog update per batch. Failed file deletions retain their entries for retry and report an error. Downloaded collection song metadata and file sizes are prepared on the I/O dispatcher when the catalog changes.
 
+The desktop Downloaded collection menu asks for confirmation before removing all downloads, from both the Library tile and the Downloaded screen. Canceling or dismissing the dialog preserves downloads; confirming removes only the downloads counted when the dialog opened.
+
 Desktop cache eviction uses the last successful cached playback lookup, retaining creation time for legacy entries. Access times update in memory immediately and persist in batches after one minute, on cache catalog changes, and at shutdown, without rescanning or republishing unchanged files on playback. Startup removes unindexed managed audio, artwork and temporary files from the cache directory to recover interrupted publication.
 
 Desktop playlist actions cache the complete song membership before downloading, so collection badges and menus can use the shared database download query without opening the playlist.

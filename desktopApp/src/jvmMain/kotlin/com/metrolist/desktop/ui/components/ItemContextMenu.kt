@@ -123,6 +123,7 @@ import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
+import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_playlist
@@ -136,6 +137,8 @@ import com.metrolist.shared.generated.resources.select_songs
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.start_radio
+import com.metrolist.shared.generated.resources.stored_remove_selected_message
+import com.metrolist.shared.generated.resources.stored_remove_selected_title
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.unlike
@@ -190,6 +193,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import java.awt.EventQueue
@@ -406,13 +410,16 @@ fun PlaylistContextMenu(
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ) {
     var showExportDialog by remember(playlist.id) { mutableStateOf(false) }
-    val actionSongs = songs
+    val removal = remember(playlist.id) { DownloadRemovalState() }
+    val isDownloadedCollection = playlist.id == "auto:downloaded"
+    val actionSongs =
+        if (isDownloadedCollection && songs.isEmpty()) LibraryState.downloadedFiles.map { it.toSongItem() } else songs
     MediaContextMenu(expanded = expanded, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
         val isPinned = playlist.id in HomeState.uiState.speedDialPinnedIds
         val isAuto = playlist.id.startsWith("auto:")
         val isLocal = playlist.isLocal || isAuto
-        val loadedSongs = songs.takeIf { it.isNotEmpty() }
+        val loadedSongs = actionSongs.takeIf { it.isNotEmpty() }
         val loadedDownloadState = loadedSongs?.let { playlistDownloadState(it, LibraryState.downloadStates) }
         val downloadKey = "playlist:${playlist.id.removePrefix("VL")}"
         val downloadedKeys =
@@ -471,7 +478,11 @@ fun PlaylistContextMenu(
             onDownload = {
                 withMediaSongs(playlist, actionSongs) { playlistSongs ->
                     if (downloadState == MediaDownloadState.DOWNLOADED) {
-                        DownloadManager.deleteDownloads(playlistSongs.map(SongItem::id))
+                        if (isDownloadedCollection) {
+                            removal.request(playlistSongs.map(SongItem::id))
+                        } else {
+                            DownloadManager.deleteDownloads(playlistSongs.map(SongItem::id))
+                        }
                     } else {
                         DownloadManager.downloadAll(playlistSongs)
                     }
@@ -484,6 +495,24 @@ fun PlaylistContextMenu(
             onRename = onRename,
             onDelete = onDelete,
             additionalActions = additionalActions,
+        )
+    }
+    removal.pendingIds?.let { ids ->
+        AlertDialog(
+            onDismissRequest = removal::dismiss,
+            title = { Text(pluralStringResource(Res.plurals.stored_remove_selected_title, ids.size, ids.size)) },
+            text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = { removal.confirm(DownloadManager::deleteDownloads) },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.remove)) }
+            },
+            dismissButton = {
+                TextButton(onClick = removal::dismiss, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
         )
     }
     if (showExportDialog) {
