@@ -26,7 +26,6 @@ import com.metrolist.shared.generated.resources.add_to_queue_desc
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
 import com.metrolist.shared.generated.resources.dislike_song
@@ -831,7 +830,6 @@ internal fun downloadAction(
         )
     val removeDownloadLabel = stringResource(Res.string.remove_download)
     val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
-    val deleteAudioLabel = stringResource(Res.string.delete_downloaded_audio)
 
     return onDownload?.let {
         when (state) {
@@ -859,7 +857,7 @@ internal fun downloadAction(
                     removeDownloadLabel,
                     onDismiss,
                     it,
-                    if (isPodcast) deleteEpisodesLabel else deleteAudioLabel,
+                    if (isPodcast) deleteEpisodesLabel else null,
                 )
             }
         }
