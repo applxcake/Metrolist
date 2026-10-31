@@ -45,6 +45,11 @@ object LyricsUtils {
 
     // Playback
 
+    fun combinedLyricsOffsetMs(
+        songOffsetMs: Int,
+        globalOffsetMs: Int,
+    ): Int = (songOffsetMs.toLong() + globalOffsetMs).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+
     // Positive offsets advance lyrics, matching legacy backups.
     fun lyricsPositionForOffset(
         playbackPositionMs: Long,

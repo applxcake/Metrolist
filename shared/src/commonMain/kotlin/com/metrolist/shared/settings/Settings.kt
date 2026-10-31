@@ -64,6 +64,7 @@ import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
 import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
@@ -341,6 +342,7 @@ class Settings(
     )
 
     // --- Lyrics ---
+    var globalLyricsOffsetMs by preference(GlobalLyricsOffsetMsKey, 0)
     var lyricsAnimationStyle by preference("Apple")
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)

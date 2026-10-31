@@ -5249,4 +5249,6 @@
     <string name="crash_imminent_title">Metrolist is about to crash</string>
     <string name="crash_imminent_message">What would you like to do?</string>
     <string name="crash_let_it_crash">Let it crash</string>
+    <string name="global_lyrics_offset">Global lyrics offset</string>
+    <string name="global_lyrics_offset_description">Applies to all songs in addition to each song’s adjustment. Positive values show lyrics earlier; negative values show them later.</string>
 </resources>

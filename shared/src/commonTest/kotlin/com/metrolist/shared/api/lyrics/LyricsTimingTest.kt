@@ -71,6 +71,29 @@ class LyricsTimingTest {
     }
 
     @Test
+    fun globalOffsetCombinesWithSongAdjustmentsForHighlightingAndSeeking() {
+        for (globalOffset in listOf(-500, 0, 500)) {
+            for (songOffset in listOf(-250, 0, 250)) {
+                val offset = LyricsUtils.combinedLyricsOffsetMs(songOffset, globalOffset)
+                val seekPosition = lyricsSeekPositionForOffset(lines[1].time, offset)
+                assertEquals(2_000L - songOffset - globalOffset, seekPosition)
+                assertEquals(lines[1].time, lyricsPositionForOffset(seekPosition, offset))
+                assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(seekPosition, offset)))
+            }
+        }
+        assertEquals(0L, lyricsSeekPositionForOffset(lines[0].time, LyricsUtils.combinedLyricsOffsetMs(500, 1_000)))
+    }
+
+    @Test
+    fun combinedOffsetsDoNotWrapAtIntegerLimits() {
+        assertEquals(Int.MAX_VALUE, LyricsUtils.combinedLyricsOffsetMs(Int.MAX_VALUE, 50))
+        assertEquals(Int.MIN_VALUE, LyricsUtils.combinedLyricsOffsetMs(Int.MIN_VALUE, -50))
+        assertEquals(-1, LyricsUtils.combinedLyricsOffsetMs(Int.MAX_VALUE, Int.MIN_VALUE))
+        assertEquals(250, LyricsUtils.combinedLyricsOffsetMs(250, 0))
+        assertEquals(-500, LyricsUtils.combinedLyricsOffsetMs(0, -500))
+    }
+
+    @Test
     fun seekingAnAdvancedLineBeforeTrackStartClampsToZero() {
         assertEquals(0L, lyricsSeekPositionForOffset(lines[0].time, 1_500))
         assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(0, 1_500)))

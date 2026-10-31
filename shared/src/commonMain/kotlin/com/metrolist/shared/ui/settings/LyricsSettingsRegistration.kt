@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -72,6 +73,28 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
             ) { settings.respectAgentPositioning = it }
         }
         group("behavior", stringResource(Res.string.lyrics_behavior)) {
+            custom(
+                id = "globalLyricsOffset",
+                title = stringResource(Res.string.global_lyrics_offset),
+                description = stringResource(Res.string.global_lyrics_offset_description),
+            ) { onSettingValueChanged ->
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    LyricsOffsetEditor(
+                        offsetMs = settings.globalLyricsOffsetMs,
+                        onOffsetChange = {
+                            settings.globalLyricsOffsetMs = it
+                            onSettingValueChanged()
+                        },
+                        onDone = null,
+                        title = stringResource(Res.string.global_lyrics_offset),
+                    )
+                    Text(
+                        text = stringResource(Res.string.global_lyrics_offset_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             switch(
                 id = "lyricsClickToSeek",
                 title = stringResource(Res.string.lyrics_change_on_tap),

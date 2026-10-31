@@ -116,6 +116,8 @@ Custom settings pages register localized action labels in `SettingsPageRegistrat
 
 Discord initialization on Android and desktop waits until the integration is enabled or integration settings are opened. Android OAuth callbacks also initialize it after process recreation. Clearing playback presence starts a 30-second gateway idle grace period; resuming playback cancels the timer, and integration settings keep an enabled connection available. After the grace period, the shared manager closes the socket and heartbeat while retaining credentials. Playback reconnects and publishes the latest activity. Known offline state suspends gateway and token-refresh retries until the existing playback network monitor reports connectivity; coming online after the idle deadline does not reopen an unused gateway. iOS retains its additional background lifecycle shutdown.
 
+Lyrics settings include a persistent global offset, added to each song or video’s saved adjustment on every playback surface. Positive values advance lyrics and negative values delay them. Highlighting, scrolling, captions and lyric-tap seeking use the combined offset; the player’s offset editor still changes only the current song or video. Resetting either offset leaves the other intact.
+
 ## Troubleshooting
 
 - For missing desktop resources, check the source directory and filename case.

@@ -17,6 +17,20 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun globalLyricsOffsetSurvivesRestartAndBackupAndCanBeReset() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(0, settings.globalLyricsOffsetMs)
+        for (offset in listOf(-500, 750, 0)) {
+            settings.globalLyricsOffsetMs = offset
+            assertEquals(offset, Settings(backing).globalLyricsOffsetMs)
+            val restored = Settings(MapSettings())
+            restored.importBackupSettings(settings.exportBackupSettings())
+            assertEquals(offset, restored.globalLyricsOffsetMs)
+        }
+    }
+
+    @Test
     fun playlistSortingPersistsIndependentlyForEachPlaylist() {
         val backing = MapSettings()
         val settings = Settings(backing)

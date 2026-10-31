@@ -215,6 +215,7 @@ fun LyricsView(
     isCasting: Boolean = false,
     isVisible: Boolean = true,
 ) {
+    val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val isLiquidBackground = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
     val selectedIndices = selection.selectedIndices
@@ -227,7 +228,7 @@ fun LyricsView(
     val isLrcSynced = remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }
     var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
     var pendingSeekLineIndex by remember(currentSongKey, lyrics) { mutableStateOf<Int?>(null) }
-    var isFirstPass by remember(songId, lyrics, timingOffsetMs) { mutableStateOf(true) }
+    var isFirstPass by remember(songId, lyrics, effectiveOffsetMs) { mutableStateOf(true) }
     val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced && !isSelectionMode
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
@@ -324,7 +325,7 @@ fun LyricsView(
                 deadlines = deadlines,
                 isPlaying = isPlaying,
                 songId = currentSongKey,
-                timingOffsetMs = timingOffsetMs,
+                timingOffsetMs = effectiveOffsetMs,
                 isCasting = isCasting,
                 enabled = clockEnabled,
             )
@@ -333,8 +334,8 @@ fun LyricsView(
         }
     val lyricsPositionState =
         if (deadlinePosition != null) {
-            remember(deadlinePosition, timingOffsetMs) {
-                derivedStateOf { lyricsPositionForOffset(deadlinePosition.value.positionMs, timingOffsetMs) }
+            remember(deadlinePosition, effectiveOffsetMs) {
+                derivedStateOf { lyricsPositionForOffset(deadlinePosition.value.positionMs, effectiveOffsetMs) }
             }
         } else {
             val smoothPosition =
@@ -346,13 +347,13 @@ fun LyricsView(
                     enabled = clockEnabled,
                 )
             // Read the live clock only in derived states and the lines that animate with it.
-            remember(smoothPosition, timingOffsetMs) {
-                derivedStateOf { lyricsPositionForOffset(smoothPosition.longValue, timingOffsetMs) }
+            remember(smoothPosition, effectiveOffsetMs) {
+                derivedStateOf { lyricsPositionForOffset(smoothPosition.longValue, effectiveOffsetMs) }
             }
         }
 
     val syncEngine =
-        remember(timelineItems, lyricsItemIndex.firstLineListIndex, songId, timingOffsetMs) {
+        remember(timelineItems, lyricsItemIndex.firstLineListIndex, songId, effectiveOffsetMs) {
             LyricsSyncEngine(timelineItems, lyricsItemIndex.firstLineListIndex)
         }
 
@@ -430,7 +431,7 @@ fun LyricsView(
     val activeIndicesList = syncSnapshot.activeLineIndices
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
-    var lastActiveLineIndex by remember(songId, lyrics, timingOffsetMs) {
+    var lastActiveLineIndex by remember(songId, lyrics, effectiveOffsetMs) {
         val currentLyricsPos = Snapshot.withoutReadObservation { lyricsPositionState.value }
         val initialIdx =
             if (!isLrcSynced || timelineItems.isEmpty()) {
@@ -486,7 +487,7 @@ fun LyricsView(
         }
 
     val initialPlaybackListIndex =
-        remember(songId, lyrics, timingOffsetMs, shouldFollowPlayback) {
+        remember(songId, lyrics, effectiveOffsetMs, shouldFollowPlayback) {
             val currentLyricsPos = Snapshot.withoutReadObservation { lyricsPositionState.value }
             if (!isLrcSynced || timelineItems.isEmpty()) {
                 0
@@ -574,7 +575,7 @@ fun LyricsView(
         LaunchedEffect(
             songId,
             lyrics,
-            timingOffsetMs,
+            effectiveOffsetMs,
             isAutoScrollEnabled,
             isSelectionMode,
         ) {
@@ -1106,9 +1107,9 @@ fun LyricsView(
                                                                 isCasting = isCasting,
                                                                 enabled = clockEnabled,
                                                             )
-                                                        remember(smoothGapPosition, timingOffsetMs) {
+                                                        remember(smoothGapPosition, effectiveOffsetMs) {
                                                             derivedStateOf {
-                                                                lyricsPositionForOffset(smoothGapPosition.longValue, timingOffsetMs)
+                                                                lyricsPositionForOffset(smoothGapPosition.longValue, effectiveOffsetMs)
                                                             }
                                                         }
                                                     } else {
@@ -1173,7 +1174,7 @@ fun LyricsView(
                                                         idx,
                                                         entry.time,
                                                         entry.text,
-                                                        timingOffsetMs,
+                                                        effectiveOffsetMs,
                                                         onSeek,
                                                         onToggleSelection,
                                                         onShareSelection,
@@ -1190,7 +1191,7 @@ fun LyricsView(
                                                                 onSeek(
                                                                     lyricsSeekPositionForOffset(
                                                                         entry.time,
-                                                                        timingOffsetMs,
+                                                                        effectiveOffsetMs,
                                                                     ),
                                                                 )
                                                             } else if (onShareSelection != null) {

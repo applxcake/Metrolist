@@ -46,9 +46,10 @@ import org.jetbrains.compose.resources.stringResource
 fun LyricsOffsetEditor(
     offsetMs: Int,
     onOffsetChange: (Int) -> Unit,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    title: String = stringResource(Res.string.lyrics_offset),
 ) {
     var input by remember(offsetMs) { mutableStateOf(offsetMs.toString()) }
     val focusManager = LocalFocusManager.current
@@ -70,7 +71,7 @@ fun LyricsOffsetEditor(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(Res.string.lyrics_offset),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = contentColor,
                 modifier = Modifier.weight(1f),
@@ -78,14 +79,16 @@ fun LyricsOffsetEditor(
             TextButton(onClick = { setOffset(0) }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.reset))
             }
-            TextButton(
-                onClick = {
-                    focusManager.clearFocus()
-                    onDone()
-                },
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(stringResource(Res.string.done))
+            if (onDone != null) {
+                TextButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onDone()
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(Res.string.done))
+                }
             }
         }
         Row(

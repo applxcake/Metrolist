@@ -183,6 +183,7 @@ fun rememberCaptionLyricsPositionState(
     enabled: Boolean = true,
     finalLineDurationMs: Long? = null,
 ): State<Long> {
+    val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val positionFlow =
         currentPositionFlow ?: remember(songId) { MutableStateFlow(currentPosition) }.also {
             LaunchedEffect(currentPosition) { it.value = currentPosition }
@@ -202,8 +203,8 @@ fun rememberCaptionLyricsPositionState(
                 isCasting = isCasting,
                 enabled = clockEnabled,
             )
-        return remember(position, timingOffsetMs) {
-            derivedStateOf { LyricsUtils.lyricsPositionForOffset(position.longValue, timingOffsetMs) }
+        return remember(position, effectiveOffsetMs) {
+            derivedStateOf { LyricsUtils.lyricsPositionForOffset(position.longValue, effectiveOffsetMs) }
         }
     }
     val deadlines = remember(lyrics, finalLineDurationMs) { buildCaptionLyricsDeadlines(lyrics, finalLineDurationMs) }
@@ -213,11 +214,11 @@ fun rememberCaptionLyricsPositionState(
             deadlines = deadlines,
             isPlaying = isPlaying,
             songId = songId,
-            timingOffsetMs = timingOffsetMs,
+            timingOffsetMs = effectiveOffsetMs,
             isCasting = isCasting,
             enabled = clockEnabled,
         )
-    return remember(position, timingOffsetMs) {
-        derivedStateOf { LyricsUtils.lyricsPositionForOffset(position.value.positionMs, timingOffsetMs) }
+    return remember(position, effectiveOffsetMs) {
+        derivedStateOf { LyricsUtils.lyricsPositionForOffset(position.value.positionMs, effectiveOffsetMs) }
     }
 }
