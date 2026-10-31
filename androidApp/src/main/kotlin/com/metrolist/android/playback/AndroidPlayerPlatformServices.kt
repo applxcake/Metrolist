@@ -139,7 +139,8 @@ class AndroidPlayerPlatformServices(
             } else {
                 cacheKey
             }
-        if ((mode != YouTubeCanvasMode.SHORT_CLIPS && !preload) || Settings.shared.animatedArtworkCacheSize == 0) {
+        // The renderer starts streaming immediately and prepares its local loop in the background.
+        if (!preload || Settings.shared.animatedArtworkCacheSize == 0) {
             return canvas.copy(cacheKey = streamingKey)
         }
         val resource = canvas.resource
