@@ -1625,7 +1625,14 @@ fun PlayerScreen(
                                                             textBackgroundColor
                                                         },
                                                     isCasting = castState.isConnected,
-                                                    modifier = Modifier.fillMaxWidth(),
+                                                    modifier =
+                                                        Modifier.fillMaxWidth().then(
+                                                            if (usesFullscreenThumbnail) {
+                                                                Modifier.background(Color.Black.copy(alpha = 0.65f))
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        ),
                                                 )
                                             }
                                         }
