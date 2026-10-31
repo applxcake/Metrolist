@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.api.lyrics.romanizer.containsJapaneseKanji
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
@@ -98,7 +99,7 @@ object MlxParser {
     fun parse(text: String): MlxDocument {
         if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
         if (text.trimStart().startsWith('{')) {
-            return MlxJsonParser.parse(text) ?: emptyDocument()
+            return MlxJsonParser.parse(text)?.withValidatedRomanization() ?: emptyDocument()
         }
         if (!isWithinBudget(text)) return emptyDocument()
         val cleanedText = text.replace("&#x27;", "'")
@@ -217,6 +218,23 @@ object MlxParser {
             lines = finalLines,
             songParts = resolvedSongParts,
             colors = parseColors(sections["colors"] ?: emptyList()),
+        ).withValidatedRomanization()
+    }
+
+    private fun MlxDocument.withValidatedRomanization(): MlxDocument {
+        if (!meta.provider.equals("LYPRIO", ignoreCase = true) || !meta.subprovider.equals("KUGOU", ignoreCase = true)) return this
+        // Older Lyprio KRC payloads put Chinese translations in romanization; never swap fields in corrected payloads.
+        return copy(
+            lines =
+                lines.map { line ->
+                    if (containsJapaneseKanji(line.romanizedText.orEmpty()) ||
+                        line.romanizedWords.orEmpty().any { containsJapaneseKanji(it.text) }
+                    ) {
+                        line.copy(romanizedText = null, romanizedWords = null)
+                    } else {
+                        line
+                    }
+                },
         )
     }
 

@@ -3,6 +3,7 @@ package com.metrolist.shared.db
 import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.db.daos.DatabaseDao
@@ -36,6 +37,49 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
+    @Test
+    fun cachedKugouLyricsAreValidatedBeforeLocalRomanizationOffline() =
+        runBlocking {
+            val path = Files.createTempFile("kugou-lyrics-cache", ".db")
+            Files.deleteIfExists(path)
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("No network expected") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsAiTranslationEnabled = false
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Korean:true"
+                val payloads =
+                    listOf(
+                        """{"version":2,"provider":"LYPRIO","subprovider":"KUGOU","lines":[{"text":"안녕","romanizedText":"你好"}]}""",
+                        "[meta]\nprovider=LYPRIO\nsubprovider=KUGOU\n[lyrics]\n안녕\n[romanLyrics]\n你好",
+                    )
+                payloads.forEachIndexed { index, payload ->
+                    database.dao().saveLyrics(LyricsEntity("song$index", payload, "Lyprio/KUGOU"))
+                }
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                payloads.forEachIndexed { index, payload ->
+                    val videoId = "song$index"
+                    val cached = requireNotNull(repository.getLyrics(videoId, "Song", "Artist", null, preferredProviders = emptyList()))
+                    assertEquals(payload, cached.lyrics)
+                    assertEquals(cached, repository.getVideoSpecificLyrics(videoId, "Song", "Artist", null))
+                    val parsed = requireNotNull(LyricsUtils.parseMlxDocument(cached.lyrics)).lines
+                    assertNull(parsed.single().romanizedText)
+                    assertNull(parsed.single().romanizedWords)
+                    val enriched = repository.enrichLyricsEntries(videoId, parsed).single()
+                    assertEquals("안녕", enriched.text)
+                    assertEquals("annyeong", enriched.romanizedText)
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun videoLyricsUseSavedEditsAndOfflineCacheUntilExplicitRefresh() =
         runBlocking {
