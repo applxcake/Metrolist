@@ -58,7 +58,7 @@ fun TempoPitchControls(
     speed: Float,
     pitch: Float,
     onSpeedChange: (Float) -> Unit,
-    onPitchChange: (Float) -> Unit,
+    onPitchChange: ((Float) -> Unit)?,
     speedEnabled: Boolean = true,
     varispeed: Boolean = false,
     onDone: () -> Unit,
@@ -66,7 +66,7 @@ fun TempoPitchControls(
     val speedLabel = stringResource(Res.string.playback_speed)
     val pitchLabel = stringResource(Res.string.playback_pitch)
     val semitones = playbackPitchToSemitones(pitch)
-    val linkPitchToSpeed = varispeed && speedEnabled
+    val linkPitchToSpeed = varispeed && speedEnabled && onPitchChange != null
     val applySpeed: (Float) -> Unit = { value ->
         val rounded = (value * 20).roundToInt() / 20f
         onSpeedChange(rounded)
@@ -132,7 +132,7 @@ fun TempoPitchControls(
             enabled = speedEnabled,
             modifier = Modifier.fillMaxWidth().semantics { contentDescription = speedLabel },
         )
-        if (!varispeed) {
+        if (!varispeed && onPitchChange != null) {
             Spacer(Modifier.height(16.dp))
             Text(pitchLabel)
             Text(formatPlaybackPitch(semitones))
@@ -169,7 +169,7 @@ fun TempoPitchControls(
             TextButton(
                 onClick = {
                     if (speedEnabled) applySpeed(1f)
-                    if (!varispeed) onPitchChange(1f)
+                    if (!varispeed) onPitchChange?.invoke(1f)
                 },
                 shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.reset)) }

@@ -8,6 +8,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -38,7 +39,12 @@ data class PlaybackUiState(
     val castDevices: List<CastDevice> = emptyList(),
     val bufferedPositionMs: Long = 0L,
     val isAudioProcessingAvailable: Boolean = true,
+    val playbackSpeed: Float = 1f,
+    val playbackResource: PlaybackResource? = null,
 ) {
+    val currentPlaybackResource: PlaybackResource?
+        get() = playbackResource?.takeIf { it.videoId == currentSong?.id }
+
     fun canSkipNext(allowSuggestions: Boolean = true): Boolean =
         currentQueueIndex in queue.indices &&
             (currentQueueIndex < queue.lastIndex || repeatMode == RepeatMode.ALL || (allowSuggestions && suggestedTracks.isNotEmpty()))

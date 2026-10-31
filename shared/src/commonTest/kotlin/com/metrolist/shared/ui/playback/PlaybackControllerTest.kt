@@ -6,6 +6,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IndexedQueueItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
@@ -27,6 +28,48 @@ class PlaybackControllerTest {
             artists = emptyList(),
             album = null,
         )
+
+    @Test
+    fun playerSessionFollowsRuntimeSpeedAndOnlyExposesTheCurrentSongsResource() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            val resource =
+                PlaybackResource(
+                    videoId = song.id,
+                    url = "https://example.com/audio",
+                    headers = emptyMap(),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    itag = 140,
+                )
+            controller.state.value = PlaybackUiState(currentSong = song, playbackResource = resource, playbackSpeed = 1.5f)
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            assertSame(resource, session.currentPlaybackResource.value)
+            assertEquals(1.5f, session.playbackSpeedFlow.value)
+
+            session.setPlaybackSpeed(1.25f)
+            assertEquals(1.25f, controller.requestedSpeed)
+            // The backend is authoritative, including when a room rejects speed changes.
+            assertEquals(1.5f, session.playbackSpeedFlow.value)
+            controller.state.value = controller.state.value.copy(playbackSpeed = 1f)
+            runCurrent()
+            assertEquals(1f, session.playbackSpeedFlow.value)
+
+            controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "next"))
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+            val nextResource = resource.copy(videoId = "next", itag = 251)
+            controller.state.value = controller.state.value.copy(playbackResource = nextResource)
+            runCurrent()
+            assertSame(nextResource, session.currentPlaybackResource.value)
+            controller.state.value = controller.state.value.copy(playbackResource = null)
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+            controller.state.value = controller.state.value.copy(currentSong = null, playbackResource = nextResource)
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+        }
 
     @Test
     fun positionTicksPreserveQueueEntriesAndExposeActualBuffering() =
@@ -248,6 +291,7 @@ class PlaybackControllerTest {
 
 private class RecordingPlaybackController : PlaybackController {
     override val state = MutableStateFlow(PlaybackUiState())
+    var requestedSpeed: Float? = null
     var playedSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()
     var queuedSongs = emptyList<SongItem>()
@@ -273,7 +317,9 @@ private class RecordingPlaybackController : PlaybackController {
 
     override fun skipToPrevious() = Unit
 
-    override fun setPlaybackSpeed(speed: Float) = Unit
+    override fun setPlaybackSpeed(speed: Float) {
+        requestedSpeed = speed
+    }
 
     override fun setPlaybackPitch(pitch: Float) = Unit
 

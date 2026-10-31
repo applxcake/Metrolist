@@ -199,7 +199,12 @@ internal class IosPlaybackController(
         }.combine(player.bufferedPosition) { state, buffered ->
             state.copy(bufferedPositionMs = buffered)
         }.combine(player.currentPlaybackResource) { state, resource ->
-            state.copy(isAudioProcessingAvailable = canUseIosAudioProcessingTap(resource, resource?.url.orEmpty()))
+            state.copy(
+                isAudioProcessingAvailable = canUseIosAudioProcessingTap(resource, resource?.url.orEmpty()),
+                playbackResource = resource,
+            )
+        }.combine(player.playbackSpeed) { state, speed ->
+            state.copy(playbackSpeed = speed)
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
     private val activeSong: SongItem?

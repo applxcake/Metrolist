@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,22 +24,30 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.SleepTimerDialog
+import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -144,6 +153,39 @@ internal class MobilePlayerPlatform(
         val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
         val isGuest = isListenTogetherGuest()
+        val controller = LocalPlaybackController.current
+        val playbackState by controller.state.collectAsState()
+        val inRoom by listenTogether.isInRoom.collectAsState()
+        var showEqualizer by remember { mutableStateOf(false) }
+        var showPlaybackSpeed by remember { mutableStateOf(false) }
+        if (showEqualizer) {
+            MetroEqDialog(
+                onDismiss = onDismiss,
+                isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
+            )
+            return
+        }
+        if (showPlaybackSpeed) {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(Res.string.playback_speed)) },
+                text = {
+                    TempoPitchControls(
+                        speed = playbackState.playbackSpeed,
+                        pitch = 1f,
+                        onSpeedChange = {
+                            Settings.shared.playbackSpeed = it
+                            controller.setPlaybackSpeed(it)
+                        },
+                        onPitchChange = null,
+                        speedEnabled = !inRoom,
+                        onDone = onDismiss,
+                    )
+                },
+                confirmButton = {},
+            )
+            return
+        }
         var showSleepTimer by remember { mutableStateOf(false) }
         if (showSleepTimer && playerSession != null) {
             val timerState by playerSession.sleepTimerState.collectAsState()
@@ -181,6 +223,21 @@ internal class MobilePlayerPlatform(
                     onAltShare = { viewModel.copySongLink(true) },
                     additionalActions =
                         listOfNotNull(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.BarChart,
+                                title = stringResource(Res.string.equalizer),
+                                onClick = { showEqualizer = true },
+                            ),
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Tune,
+                                title = stringResource(Res.string.playback_speed),
+                                onClick = { showPlaybackSpeed = true },
+                            ),
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Info,
+                                title = stringResource(Res.string.details),
+                                onClick = onShowSongDetails,
+                            ),
                             playerSession?.takeUnless { isGuest }?.let {
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Bedtime,
@@ -207,7 +264,9 @@ internal class MobilePlayerPlatform(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
     ) {
-        LaunchedEffect(Unit) { onDismiss() }
+        val controller = LocalPlaybackController.current
+        val state by controller.state.collectAsState()
+        MobileSongDetailsSheet(state = state, database = database, onDismiss = onDismiss)
     }
 
     @Composable

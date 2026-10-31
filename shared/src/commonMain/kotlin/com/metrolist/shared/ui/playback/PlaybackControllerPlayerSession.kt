@@ -12,7 +12,6 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.MusicVideoQuality
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +35,6 @@ class PlaybackControllerPlayerSession(
         return flow.asStateFlow()
     }
 
-    private val playbackSpeed = MutableStateFlow(1f)
     private var pendingRemovals = emptyList<QueueRemoval>()
     private var nextQueueKey = 0L
     private var queuedSongs = emptyList<SongItem>()
@@ -73,7 +71,7 @@ class PlaybackControllerPlayerSession(
     override val isPlaying = derive { it.isPlaying }
     override val isPlaybackLoading = derive { it.isLoading }
     override val volume: StateFlow<Float> = MutableStateFlow(1f).asStateFlow()
-    override val playbackSpeedFlow: StateFlow<Float> = playbackSpeed.asStateFlow()
+    override val playbackSpeedFlow = derive { it.playbackSpeed }
     override val currentPosition = derive { it.positionMs }
     override val bufferedPosition = derive { it.bufferedPositionMs }
     override val duration = derive { it.durationMs }
@@ -109,7 +107,7 @@ class PlaybackControllerPlayerSession(
     override val isVideoModeActive = derive { it.isVideoModeActive }
     override val isVideoModeResolving = derive { it.isVideoResolving }
     override val isVideoViewerVisible: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
-    override val currentPlaybackResource: StateFlow<PlaybackResource?> = MutableStateFlow(null)
+    override val currentPlaybackResource = derive { it.currentPlaybackResource }
     override val sleepTimerState: StateFlow<SleepTimerState> = derive { it.sleepTimerState }
     override val castDevices: StateFlow<List<CastDevice>> = derive { it.castDevices }
     override val castState: StateFlow<CastState> = derive { it.castState }
@@ -138,10 +136,7 @@ class PlaybackControllerPlayerSession(
     // PlaybackController has no volume control; the system volume applies.
     override fun setVolume(volume: Float) = Unit
 
-    override fun setPlaybackSpeed(speed: Float) {
-        playbackSpeed.value = speed
-        controller.setPlaybackSpeed(speed)
-    }
+    override fun setPlaybackSpeed(speed: Float) = controller.setPlaybackSpeed(speed)
 
     override fun skipToNext() = controller.skipToNext()
 
