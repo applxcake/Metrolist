@@ -68,6 +68,7 @@ import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
 import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
+import com.metrolist.shared.constants.HideRecentSearchesKey
 import com.metrolist.shared.constants.HideShortSongsKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
@@ -453,6 +454,7 @@ class Settings(
     // --- Library & History ---
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
+    var hideRecentSearches by preference(HideRecentSearchesKey, false)
     var searchHistory by preference("")
     var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
     var historyDuration by preference(30f)

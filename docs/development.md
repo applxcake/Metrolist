@@ -112,6 +112,8 @@ Sentry reports keep exception messages, request methods, URL hosts and paths, br
 
 Android account imports from Deezer, Tidal and Amazon Music select one playlist or liked-songs collection at a time, preserving its destination. Import batches exceeding `PlaylistImportManager.MAX_PLAYLIST_TRACKS` fail explicitly instead of silently truncating resolution; Spotify preparation applies the same limit and reports skipped playlists.
 
+Privacy settings can hide the **From recent searches** section on Android, desktop and iOS. This preference hides existing and newly played search results without deleting saved entries; query history still has its separate pause and clear controls.
+
 Custom settings pages register localized action labels in `SettingsPageRegistration.searchTerms`, so search can route those actions to their containing page.
 
 Discord initialization on Android and desktop waits until the integration is enabled or integration settings are opened. Android OAuth callbacks also initialize it after process recreation. Clearing playback presence starts a 30-second gateway idle grace period; resuming playback cancels the timer, and integration settings keep an enabled connection available. After the grace period, the shared manager closes the socket and heartbeat while retaining credentials. Playback reconnects and publishes the latest activity. Known offline state suspends gateway and token-refresh retries until the existing playback network monitor reports connectivity; coming online after the idle deadline does not reopen an unused gateway. iOS retains its additional background lifecycle shutdown.

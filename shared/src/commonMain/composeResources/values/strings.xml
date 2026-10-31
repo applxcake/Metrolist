@@ -626,6 +626,8 @@
     <string name="queue_youtube_history_when_offline_desc">Save listening reports on this device and retry after reconnecting while the app is running. Paused history is not recorded.</string>
     <!-- Translators: Imperative action label for history in the search. -->
     <string name="search_history">Search history</string>
+    <!-- Translators: Privacy switch that hides songs played from search without deleting them. -->
+    <string name="hide_recent_searches">Hide “From recent searches”</string>
     <!-- Translators: Imperative action label for pause search history in the settings. -->
     <string name="pause_search_history">Pause search history</string>
     <!-- Translators: Imperative action label for clear search history in the Home and browse screens and settings. -->

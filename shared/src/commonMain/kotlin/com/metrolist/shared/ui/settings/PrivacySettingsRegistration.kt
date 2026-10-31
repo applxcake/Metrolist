@@ -90,6 +90,11 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             switch("pauseSearchHistory", stringResource(Res.string.pause_search_history), checked = settings.pauseSearchHistory) {
                 settings.pauseSearchHistory = it
             }
+            switch(
+                id = "hideRecentSearches",
+                title = stringResource(Res.string.hide_recent_searches),
+                checked = settings.hideRecentSearches,
+            ) { settings.hideRecentSearches = it }
             host.onClearSearchHistory?.let { clearSearchHistory ->
                 action(
                     id = "clearSearchHistory",

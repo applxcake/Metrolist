@@ -290,7 +290,7 @@ fun SearchContent(
 
                     SearchPresentation.IDLE -> {
                         SearchEmptyState(
-                            recentSearchItems = uiState.recentSearchItems,
+                            recentSearchItems = if (Settings.shared.hideRecentSearches) emptyList() else uiState.recentSearchItems,
                             searchHistory = uiState.searchHistory,
                             onRecentItemClick = onItemClick,
                             onHistoryItemClick = onHistoryItemClick,
