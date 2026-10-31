@@ -214,6 +214,7 @@ fun SearchContent(
     text: SearchContentText,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSongSave: (SongItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
     onHistoryItemInsert: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -312,6 +313,7 @@ fun SearchContent(
                             onFilterSelected = onFilterSelected,
                             onItemClick = onItemClick,
                             onItemLongClick = onItemLongClick,
+                            onSongSave = onSongSave,
                             onLoadMore = onLoadMore,
                             onRetryLoadMore = onRetryLoadMore,
                             currentSongId = currentSongId,
@@ -933,6 +935,7 @@ private fun SearchResultsList(
     onFilterSelected: (SearchFilter?) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSongSave: (SongItem) -> Unit,
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
     currentSongId: String?,
@@ -1076,6 +1079,7 @@ private fun SearchResultsList(
                                 items = listOf(item),
                                 onItemClick = onItemClick,
                                 onItemLongClick = onItemLongClick,
+                                onSongSave = onSongSave,
                                 currentSongId = currentSongId,
                                 isPlaying = isPlaying,
                                 text = text,
@@ -1124,6 +1128,7 @@ private fun SearchResultsList(
                                         items = summary.items,
                                         onItemClick = onItemClick,
                                         onItemLongClick = onItemLongClick,
+                                        onSongSave = onSongSave,
                                         currentSongId = currentSongId,
                                         isPlaying = isPlaying,
                                         text = text,
@@ -1157,6 +1162,7 @@ private fun TopResultCard(
     text: SearchContentText,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSongSave: (SongItem) -> Unit,
     currentSongId: String?,
     isPlaying: Boolean,
     onArtistClick: ((String) -> Unit)? = null,
@@ -1169,7 +1175,14 @@ private fun TopResultCard(
 ) {
     val podcastActions = if (mainItem is PodcastItem) rememberPodcastSearchActions(mainItem) else null
     val onPlay = podcastActions?.play ?: { onItemClick(mainItem) }
-    val onSave = podcastActions?.save ?: { onItemLongClick(mainItem) }
+    val onSave =
+        podcastActions?.save ?: {
+            if (mainItem is SongItem) {
+                onSongSave(mainItem)
+            } else {
+                onItemLongClick(mainItem)
+            }
+        }
     val saveLabel = if (podcastActions?.isSaved == true) stringResource(Res.string.saved) else text.save
     val canSave = podcastActions?.let { !it.isSaving && !it.isSaved } ?: true
 
@@ -1822,6 +1835,7 @@ private fun SearchResultGroup(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSongSave: (SongItem) -> Unit,
     currentSongId: String?,
     isPlaying: Boolean,
     text: SearchContentText,
@@ -1853,6 +1867,7 @@ private fun SearchResultGroup(
                 text = text,
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
+                onSongSave = onSongSave,
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
                 onArtistClick = onArtistClick,

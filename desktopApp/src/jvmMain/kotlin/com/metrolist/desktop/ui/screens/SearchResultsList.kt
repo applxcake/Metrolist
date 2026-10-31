@@ -94,6 +94,7 @@ fun SearchResultsList(
             onItemLongClick = { item ->
                 selectedItemForMenu = item
             },
+            onSongSave = { PlayerState.showAddToPlaylistSong = it },
             onHistoryItemClick = { query ->
                 SearchState.search(query)
             },

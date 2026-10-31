@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlayerExpanded
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -209,6 +210,7 @@ fun SearchScreen(
         if (searchUiState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
     }
 
+    val addToPlaylist = LocalPlaylistAdder.current
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
@@ -506,6 +508,7 @@ fun SearchScreen(
                                 else -> Unit
                             }
                         },
+                        onSongSave = { addToPlaylist(listOf(it)) },
                         onHistoryItemClick = { historyItem ->
                             dismissKeyboardAndFocus()
                             searchViewModel.shared.searchFromHistory(historyItem)
@@ -610,6 +613,7 @@ fun SearchScreen(
                             else -> Unit
                         }
                     },
+                    onSongSave = { addToPlaylist(listOf(it)) },
                     onHistoryItemClick = submitSearch,
                     onHistoryItemInsert = { historyItem ->
                         searchViewModel.shared.onQueryChange(historyItem)

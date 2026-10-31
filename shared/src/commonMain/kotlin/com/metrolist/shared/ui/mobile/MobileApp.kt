@@ -1110,6 +1110,7 @@ fun MobileApp(
                                         openItem(item)
                                     },
                                     onItemLongClick = { menuItem = it to null },
+                                    onSongSave = { playlistWorkflow.select(it) },
                                     onHistoryItemClick = { query ->
                                         cancelVideoLookup()
                                         searchViewModel.searchFromHistory(query)

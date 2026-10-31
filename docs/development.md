@@ -102,6 +102,8 @@ Android and iOS share the add-to-playlist sheet. Select destination playlists, t
 
 The shared mobile player shows only the song/video toggle spinner during a visible video-mode transition; the play button remains disabled while playback loads. When the toggle is hidden, loading stays on the playback controls or the existing overlay. Verify portrait, landscape and tablet layouts with each player style.
 
+The song Save action in search's top result opens the existing playlist picker on Android, desktop and iOS. The three-dot action opens the song menu. Verify both actions in compact and wide layouts.
+
 ## Make and check a change
 
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.

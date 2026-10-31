@@ -78,6 +78,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.remove_recent_search_action
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -107,6 +108,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onItemClick: (YTItem) -> Unit,
     onItemLongClick: (YTItem) -> Unit,
+    onSongSave: (SongItem) -> Unit,
     onHistoryItemClick: (String) -> Unit,
     onHistoryItemInsert: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -185,6 +187,7 @@ fun SearchScreen(
                         onItemClick(it)
                     },
                     onItemLongClick = onItemLongClick,
+                    onSongSave = onSongSave,
                     onHistoryItemClick = {
                         dismissKeyboard()
                         onHistoryItemClick(it)
