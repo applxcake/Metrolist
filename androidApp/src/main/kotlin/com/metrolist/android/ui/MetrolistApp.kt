@@ -248,6 +248,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_tit
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.generated.resources.login_failed_with_error
+import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
@@ -1327,6 +1328,24 @@ fun MetrolistApp(
                                                         }
                                                     },
                                                     actions = {
+                                                        if (navigationState.topLevelRoute == Screen.Home) {
+                                                            IconButton(
+                                                                onClick = { navigator.navigate(Screen.History) },
+                                                                modifier =
+                                                                    Modifier.tvFocusHighlight(
+                                                                        CircleShape,
+                                                                        scale = 1.08f,
+                                                                        bringIntoView = false,
+                                                                    ),
+                                                                shapes = IconButtonDefaults.shapes(),
+                                                            ) {
+                                                                Icon(
+                                                                    MetrolistIcons.Outlined.MusicHistory,
+                                                                    contentDescription = stringResource(Res.string.menu_history),
+                                                                    modifier = Modifier.size(24.dp),
+                                                                )
+                                                            }
+                                                        }
                                                         if (navigationState.topLevelRoute == Screen.Library &&
                                                             downloadRequests.any { it.state.isRunnable }
                                                         ) {

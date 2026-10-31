@@ -74,6 +74,8 @@ See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable 
 
 For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewModel`, which wraps the shared `HomeViewModel`. The shared class loads API data through `YouTubeRepository` and reads local state through `MusicDatabase`. Follow a screen's imports rather than assuming every platform uses the same wrapper. Koin registrations are in the platform `di/` directories and shared `youtube/di/SharedModule.kt`.
 
+Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
+
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.
