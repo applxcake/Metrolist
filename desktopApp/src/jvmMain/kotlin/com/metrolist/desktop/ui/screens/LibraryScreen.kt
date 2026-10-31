@@ -106,6 +106,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -129,7 +130,7 @@ fun LibraryScreen(
     var selectedFilter by
         remember {
             mutableStateOf(
-                when (Settings.shared.libraryFilter) {
+                when (Settings.shared.initialLibraryFilter()) {
                     LibraryFilterType.DEFAULT,
                     LibraryFilterType.ALL,
                     -> null

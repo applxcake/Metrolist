@@ -171,6 +171,7 @@ import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.desktopDefaultOpenTab
 import com.metrolist.shared.settings.flushDesktopSettings
 import com.metrolist.shared.settings.recoverDesktopCredentials
 import com.metrolist.shared.settings.refreshRecoveredDesktopCredentials
@@ -1047,7 +1048,7 @@ private fun runDesktopApp(args: Array<String>) {
 
         val startRoute =
             remember {
-                when (defaultOpenTabRoot(Settings.shared.defaultOpenTab)) {
+                when (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab())) {
                     "SEARCH" -> Screen.Search
                     "LIBRARY" -> Screen.Library
                     else -> Screen.Home

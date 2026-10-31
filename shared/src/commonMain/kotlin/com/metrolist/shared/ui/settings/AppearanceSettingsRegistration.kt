@@ -31,6 +31,8 @@ import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.settings.YouTubeCanvasMode
+import com.metrolist.shared.settings.desktopDefaultOpenTab
+import com.metrolist.shared.settings.desktopDefaultOpenTabs
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.settings.updateDefaultOpenTab
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -240,6 +242,31 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
             group("tabs", stringResource(Res.string.appearance_navigation_tabs)) {
+                val tabChoices =
+                    settings.desktopDefaultOpenTabs().map { tab ->
+                        SettingsChoice(
+                            tab,
+                            stringResource(
+                                when (tab) {
+                                    "HOME" -> Res.string.home
+                                    "SEARCH" -> Res.string.search
+                                    "ARTISTS" -> Res.string.artists
+                                    "ALBUMS" -> Res.string.albums
+                                    "PLAYLISTS" -> Res.string.playlists
+                                    else -> Res.string.songs
+                                },
+                            ),
+                        )
+                    }
+                val selectedTab = settings.desktopDefaultOpenTab()
+                choice(
+                    id = "defaultOpenTab",
+                    title = stringResource(Res.string.appearance_default_open_tab),
+                    valueLabel = tabChoices.first { it.id == selectedTab }.label,
+                    choices = tabChoices,
+                    selectedChoiceId = selectedTab,
+                ) { settings.updateDefaultOpenTab(it) }
+
                 switch(
                     id = "forceBottomNavBar",
                     title = stringResource(Res.string.force_bottom_navbar),

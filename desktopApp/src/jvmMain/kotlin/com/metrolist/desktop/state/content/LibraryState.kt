@@ -14,8 +14,10 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.NavItem
-import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.desktopDefaultOpenTab
+import com.metrolist.shared.settings.desktopSidebarNavItems
+import com.metrolist.shared.settings.updateDefaultOpenTab
 import com.metrolist.shared.ui.navigation.Screen
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -75,30 +77,7 @@ object LibraryState {
     }
 
     // Sidebar Navigation items
-    var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
-
-    private fun loadSidebarNavItems(): List<NavItem> {
-        val saved = Settings.shared.sidebarNavItems
-        val defaultItems =
-            listOf(
-                NavItem(NavigationId.HOME),
-                NavItem(NavigationId.LIBRARY),
-                NavItem(NavigationId.HISTORY),
-                NavItem(NavigationId.STATISTICS),
-                NavItem(NavigationId.LISTEN_TOGETHER),
-            )
-
-        return try {
-            saved.split(",").map { item: String ->
-                val parts = item.split(":")
-                val id = parts[0]
-                val visible = parts[1].toBoolean()
-                NavItem(id, visible)
-            }
-        } catch (_: Exception) {
-            defaultItems
-        }
-    }
+    var sidebarNavItems by mutableStateOf(Settings.shared.desktopSidebarNavItems())
 
     var isEditingSidebar by mutableStateOf(false)
 
@@ -106,6 +85,7 @@ object LibraryState {
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
         Settings.shared.sidebarNavItems = stringValue
+        Settings.shared.updateDefaultOpenTab(Settings.shared.desktopDefaultOpenTab())
     }
 
     fun navigateToAutoPlaylist(type: String) {

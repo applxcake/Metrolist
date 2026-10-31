@@ -74,6 +74,7 @@ import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.desktopDefaultOpenTab
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
@@ -100,7 +101,7 @@ private var searchText by mutableStateOf("")
 private var isSearchFocused by mutableStateOf(false)
 private var selectedNavId by
     mutableStateOf(
-        if (defaultOpenTabRoot(Settings.shared.defaultOpenTab) == "LIBRARY") NavigationId.LIBRARY else NavigationId.HOME,
+        if (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab()) == "LIBRARY") NavigationId.LIBRARY else NavigationId.HOME,
     )
 
 private fun currentSelectedNavIndex(
