@@ -6,6 +6,7 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
 import com.metrolist.shared.db.refreshHistoryPlaylists
+import com.metrolist.shared.db.repairRemotePlaylistMembership
 import com.metrolist.shared.db.syncRemoteLibraryItems
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.db.withDatabaseTransaction
@@ -423,6 +424,20 @@ class LibraryViewModel(
                             throw e
                         } catch (_: Exception) {
                             // Counts are optional enrichment; the published library remains usable.
+                        }
+                        database?.let { db ->
+                            val hasDownloads =
+                                downloadedSongIds?.first()?.isNotEmpty()
+                                    ?: db
+                                        .dao()
+                                        .cachedAudioIdsByKind("DOWNLOAD")
+                                        .first()
+                                        .isNotEmpty()
+                            if (hasDownloads) {
+                                db.repairRemotePlaylistMembership(repository, musicItems.filterIsInstance<PlaylistItem>()) {
+                                    generation == refreshGeneration && currentLibraryAccountKey() == accountKey
+                                }
+                            }
                         }
                     }
             } catch (e: Exception) {

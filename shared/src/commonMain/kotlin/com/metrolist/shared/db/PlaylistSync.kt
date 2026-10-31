@@ -10,6 +10,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -94,6 +95,40 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
     songs.forEachIndexed { index, song ->
         dao.upsertHistorySong(song)
         dao.insert(PlaylistSongMap(playlistId = entity.id, songId = song.id, position = index, setVideoId = song.playlistSetVideoId))
+    }
+}
+
+internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
+    repository: YouTubeRepository,
+    playlists: List<PlaylistItem>,
+    isCurrent: () -> Boolean,
+) {
+    val dao = dao()
+    for (playlist in playlists.distinctBy { it.id.removePrefix("VL") }) {
+        if (!isCurrent()) return
+        if (playlist.isLocal || LibraryDeletionTracker.isDeleted(playlist)) continue
+        val entity = dao.findPlaylistEntity(playlist.id) ?: continue
+        if (entity.isLocal || entity.browseId == null) continue
+        val count = dao.localPlaylistSongCount(entity.id)
+        val expectedCount = entity.remoteSongCount
+        if (expectedCount != null && expectedCount > 0 && count >= expectedCount) continue
+        if (expectedCount == 0 && count == 0 && entity.isAutoSync) continue
+        try {
+            val firstPage = repository.getPlaylistPageData(entity.browseId, applyContentFilters = false)
+            val page = repository.completePlaylistPage(firstPage, applyContentFilters = false)
+            if (!isCurrent()) return
+            if (page.isOffline) continue
+            val header = page.sections["header"]?.firstOrNull() as? PlaylistItem ?: continue
+            withDatabaseTransaction {
+                if (isCurrent() && dao.findPlaylistEntity(entity.id) != null) {
+                    cacheRemotePlaylist(entity.id, header, page.songs)
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep existing membership and retry on the next library refresh.
+        }
     }
 }
 

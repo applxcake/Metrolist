@@ -56,6 +56,8 @@ Desktop cache eviction uses the last successful cached playback lookup, retainin
 
 Desktop playlist actions cache the complete song membership before downloading, so collection badges and menus can use the shared database download query without opening the playlist.
 
+When downloads exist, shared library refresh also repairs missing or incomplete remote playlist membership in the background. It fetches every page before replacing cached songs, so older downloads gain collection badges and removal actions without opening each playlist. Failed or offline fetches preserve the cache and retry on a later refresh; complete and local playlists are left alone.
+
 Downloading a whole remote or local playlist, or the liked-songs collection, remembers that collection across restarts on Android, desktop and iOS. Stored membership changes and liked-song refreshes enqueue missing songs; remote playlist edits also trigger reconciliation. Startup retries tracked collections (Android retains its network and interval gate). Downloading selected songs does not enable collection tracking. Removing a collection's downloads stops tracking it; removing a song does not remove it from its playlist. Automatic reconciliation preserves Android/iOS paused and cancelled queue entries and skips local device files.
 
 Album download badges and menus use the stored album track list once it covers the album's song count. Other songs carrying the same album ID, such as music-video versions encountered during playback, do not require extra downloads. Partial track lists still include known songs from their album metadata and require the full song count before showing a downloaded badge.
