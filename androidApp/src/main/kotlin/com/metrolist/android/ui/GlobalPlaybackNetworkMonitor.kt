@@ -36,7 +36,6 @@ class GlobalPlaybackNetworkMonitor(
                 if (state.capabilities(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
                     )
                 ) {
@@ -130,7 +129,6 @@ class GlobalPlaybackNetworkMonitor(
                     state.capabilities(
                         network,
                         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
                     )
                 }
@@ -178,11 +176,11 @@ internal class DefaultPlaybackNetworkState<T> {
     fun capabilities(
         value: T,
         hasInternet: Boolean,
-        isValidated: Boolean,
         isCellular: Boolean = false,
     ): Boolean {
         if (network != value) return false
-        internet = hasInternet && isValidated
+        // Android validation probes can fail even when YouTube is reachable.
+        internet = hasInternet
         this.isCellular = isCellular
         return true
     }

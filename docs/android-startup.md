@@ -20,6 +20,8 @@ Preference writes update the in-memory snapshot immediately and persist on one o
 
 Last.fm API credentials are initialized by `App` before settings can open, independently of playback service creation. Only Last.fm authentication error 4 is reported as invalid credentials; transport and service/API failures have separate messages.
 
+The default-network monitor allows online requests when Android reports an internet-capable network that is not blocked. It does not require successful system validation probes, which can fail while YouTube remains reachable. Network loss, missing internet capability and blocked access still mark the app offline; individual requests handle unreachable services and captive portals.
+
 ## Service binding
 
 Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.
