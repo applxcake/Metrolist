@@ -154,6 +154,7 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.Logger
@@ -210,6 +211,7 @@ internal fun TabletPlayerContent(
     isVideoModeActive: Boolean,
     isVideoModeResolving: Boolean,
 ) {
+    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberHapticManager()
     val platform = LocalPlayerPlatform.current
@@ -437,12 +439,8 @@ internal fun TabletPlayerContent(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
                                         .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
-                                            currentSong
-                                                ?.artists
-                                                ?.firstOrNull()
-                                                ?.id
-                                                ?.let(onNavigateToArtist)
+                                        .clickable(enabled = artistAction != null) {
+                                            artistAction?.onClick?.invoke()
                                         }.basicMarquee(
                                             iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                             initialDelayMillis = 3000,
@@ -841,6 +839,7 @@ internal fun LandscapePlayerContent(
     isVideoModeActive: Boolean = false,
     isVideoModeResolving: Boolean = false,
 ) {
+    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
     val hapticManager = rememberHapticManager()
     val platform = LocalPlayerPlatform.current
@@ -1173,12 +1172,8 @@ internal fun LandscapePlayerContent(
                                     Modifier
                                         .clip(RoundedCornerShape(10.dp))
                                         .focusedPlayerBorder(RoundedCornerShape(10.dp))
-                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
-                                            currentSong
-                                                ?.artists
-                                                ?.firstOrNull()
-                                                ?.id
-                                                ?.let(onNavigateToArtist)
+                                        .clickable(enabled = artistAction != null) {
+                                            artistAction?.onClick?.invoke()
                                         }.basicMarquee(
                                             iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                             initialDelayMillis = 3000,

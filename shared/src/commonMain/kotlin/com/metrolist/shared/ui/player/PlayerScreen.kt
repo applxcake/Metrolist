@@ -202,6 +202,7 @@ import com.metrolist.shared.ui.components.vintageOnButtonColor
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -458,6 +459,7 @@ fun PlayerScreen(
         remember(viewModel) { viewModel.uiState.map { it.currentSong }.distinctUntilChanged() }
             .collectAsState(viewModel.uiState.value.currentSong)
     val currentSong = liveCurrentSong.value
+    val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isPlaying = uiState.isPlaying
     val duration = uiState.duration
     val repeatMode = uiState.repeatMode
@@ -1774,12 +1776,8 @@ fun PlayerScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier =
                                                     Modifier
-                                                        .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
-                                                            currentSong
-                                                                ?.artists
-                                                                ?.firstOrNull()
-                                                                ?.id
-                                                                ?.let { onNavigateToArtist(it) }
+                                                        .clickable(enabled = artistAction != null) {
+                                                            artistAction?.onClick?.invoke()
                                                         }.basicMarquee(
                                                             iterations = if (LocalPlayerContentActive.current) 1 else 0,
                                                             initialDelayMillis = 3000,

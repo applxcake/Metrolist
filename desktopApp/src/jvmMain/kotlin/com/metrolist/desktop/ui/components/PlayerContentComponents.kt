@@ -4,6 +4,7 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -79,6 +81,7 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -129,6 +132,12 @@ fun PlayerCoreContent(
     toggleWindowFullscreen: () -> Unit,
 ) {
     val playerMenu = rememberCursorContextMenuState()
+    val artistAction =
+        artistNavigationMenuAction(
+            currentTrack?.artists.orEmpty(),
+            onGoToArtist = ArtistState::fetchArtistData,
+            onDismiss = {},
+        )
     val castState by PlayerState.castManager.state.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     var showCastDialog by remember { mutableStateOf(false) }
@@ -226,11 +235,15 @@ fun PlayerCoreContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
-                            Modifier.fillMaxWidth().basicMarquee(
-                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
-                                initialDelayMillis = 2000,
-                                velocity = 30.dp,
-                            ),
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = artistAction != null) {
+                                    artistAction?.onClick?.invoke()
+                                }.basicMarquee(
+                                    iterations = if (isPlaying) Int.MAX_VALUE else 1,
+                                    initialDelayMillis = 2000,
+                                    velocity = 30.dp,
+                                ),
                     )
                 }
 

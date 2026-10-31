@@ -76,6 +76,8 @@ See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable 
 
 For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewModel`, which wraps the shared `HomeViewModel`. The shared class loads API data through `YouTubeRepository` and reads local state through `MusicDatabase`. Follow a screen's imports rather than assuming every platform uses the same wrapper. Koin registrations are in the platform `di/` directories and shared `youtube/di/SharedModule.kt`.
 
+The shared Now Playing artist field opens the existing artist picker when multiple distinct artists have navigable IDs, and opens the artist directly when only one is available. This applies to portrait, landscape and tablet layouts and the expanded desktop player at both narrow and wide widths; entries without a usable artist ID are excluded. Desktop artist selection closes the expanded player and opens the selected artist page.
+
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
 
 Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
