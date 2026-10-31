@@ -208,7 +208,12 @@ fun StoredPlaylistContent(
         scope.launch {
             val complete =
                 if (hasMoreSongs && loadCompleteSongs != null) {
-                    loadCompleteSongs()?.sortedForLikedPlaylist(playlistSort, playlistSortDirection, SongLikeState.likedSongRecency)?.filterForPlaylistSearch(query)
+                    loadCompleteSongs()
+                        ?.sortedForLikedPlaylist(
+                            playlistSort,
+                            playlistSortDirection,
+                            SongLikeState.likedSongRecency,
+                        )?.filterForPlaylistSearch(query)
                         ?: return@launch
                 } else {
                     displayedSongs
