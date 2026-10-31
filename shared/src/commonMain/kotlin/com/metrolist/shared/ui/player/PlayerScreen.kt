@@ -941,6 +941,7 @@ fun PlayerScreen(
                                             transitionBounds = transitionBounds,
                                             isLandscape = useLandscapeLayout,
                                             canvasReady = animatedCoverReady,
+                                            canvasKey = currentCanvasLayer?.key,
                                             artworkCrossfade = artworkCrossfade,
                                             canvasContent =
                                                 if (currentCanvasLayer != null && renderAnimatedCover && !uiState.isLyricsVisible) {

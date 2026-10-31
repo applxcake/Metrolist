@@ -142,9 +142,13 @@ internal class CanvasLayers {
                                 .orEmpty(),
                         playing = playing,
                         onFrame = if (layer.key == current?.key) onFrame else null,
-                        onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
+                        onReadyChanged = {
+                            ready = if (it) ready + layer.key else ready - layer.key
+                            if (!it && layer.key == current?.key) onFrame?.invoke(null)
+                        },
                         onError = {
                             failed = failed + layer.key
+                            if (layer.key == current?.key) onFrame?.invoke(null)
                             onError(layer)
                         },
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },

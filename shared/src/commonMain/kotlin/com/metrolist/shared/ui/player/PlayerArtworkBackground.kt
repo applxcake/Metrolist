@@ -256,6 +256,7 @@ internal fun FullscreenThumbnailBackground(
     onAnimatedCoverError: (String) -> Unit = {},
     canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
     canvasReady: Boolean = false,
+    canvasKey: Pair<String, String>? = null,
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     if (isLandscape) {
@@ -271,6 +272,7 @@ internal fun FullscreenThumbnailBackground(
     }
 
     var coverReady by remember(animatedCoverUrl) { mutableStateOf(false) }
+    var canvasFrame by remember(thumbnailUrl, animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
     val videoVisible by animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     val hasVideo = animatedCoverUrl != null || canvasContent != null
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
@@ -333,15 +335,15 @@ internal fun FullscreenThumbnailBackground(
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
             val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
-            val backdropBitmap = artworkBitmap
-            if (artworkBitmap != null) {
-                if (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                    FullscreenBlurredBackdropCanvas(
-                        artwork = backdropBitmap,
-                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
-                    )
-                }
+            val backdropBitmap = canvasFrame ?: artworkBitmap
+            if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
+                FullscreenBlurredBackdropCanvas(
+                    artwork = backdropBitmap,
+                    scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                )
+            }
 
+            if (artworkBitmap != null) {
                 Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = 1f - videoVisible }) {
                     FullscreenSharpArtworkCanvas(
                         artwork = artworkBitmap,
@@ -379,7 +381,7 @@ internal fun FullscreenThumbnailBackground(
                     )
                 ) {
                     FullscreenMirroredBlurCanvas(
-                        artwork = backdropBitmap,
+                        artwork = artworkBitmap,
                         mirrorSeamFraction = mirrorSeam,
                         mirrorFadeStart = fadeStart,
                         scrimAlpha =
@@ -419,7 +421,7 @@ internal fun FullscreenThumbnailBackground(
                         drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
                     }
             if (canvasContent != null) {
-                canvasContent(videoModifier, null)
+                canvasContent(videoModifier) { canvasFrame = it }
             } else if (animatedCoverUrl != null) {
                 AnimatedCoverVideo(
                     url = animatedCoverUrl,
@@ -430,9 +432,14 @@ internal fun FullscreenThumbnailBackground(
                     clips = animatedCoverClips,
                     onError = {
                         coverReady = false
+                        canvasFrame = null
                         onAnimatedCoverError(animatedCoverUrl)
                     },
-                    onReadyChanged = { coverReady = it },
+                    onReadyChanged = {
+                        coverReady = it
+                        if (!it) canvasFrame = null
+                    },
+                    onFrame = { canvasFrame = it },
                     modifier = videoModifier,
                 )
             }

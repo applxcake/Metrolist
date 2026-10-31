@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -143,6 +144,7 @@ fun AnimatedCoverVideo(
     // Release (not just pause) when backgrounded so the loader stops fetching.
     val active = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val session = remember(url, headers, playbackResource, cacheKey, dataSourceFactory, clips, active) { ArtworkVideoSession() }
+    val frameSampler = remember(session) { CanvasFrameSampler() }
     var hasRenderedFrame by remember(session) { mutableStateOf(false) }
     var videoAspectRatio by remember(session) { mutableFloatStateOf(1f) }
 
@@ -167,6 +169,7 @@ fun AnimatedCoverVideo(
             onAspectRatio = { videoAspectRatio = it },
             onError = {
                 hasRenderedFrame = false
+                currentOnFrame.value?.invoke(null)
                 currentOnReadyChanged.value?.invoke(false)
                 currentOnError.value?.invoke()
             },
@@ -217,6 +220,8 @@ fun AnimatedCoverVideo(
             if (prepareShortClips) {
                 session.usePreparedClips(temporaryFile) {
                     hasRenderedFrame = false
+                    frameSampler.reset()
+                    currentOnFrame.value?.invoke(null)
                     currentOnReadyChanged.value?.invoke(false)
                 }
                 temporaryFile = null
@@ -227,6 +232,7 @@ fun AnimatedCoverVideo(
     }
     DisposableEffect(session) {
         onDispose {
+            hasRenderedFrame = false
             currentOnReadyChanged.value?.invoke(false)
             currentOnFrame.value?.invoke(null)
             session.release()
@@ -259,9 +265,17 @@ fun AnimatedCoverVideo(
 
                                     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
                                         session.onFrameRendered()
+                                        val callback = currentOnFrame.value ?: return
+                                        if (!active || !hasRenderedFrame) return
+                                        val (sampleWidth, sampleHeight) =
+                                            frameSampler.sampleSize(SystemClock.elapsedRealtime(), width, height) ?: return
+                                        // Read only a small, throttled copy from the existing decoder for the backdrop.
+                                        callback(runCatching { getBitmap(sampleWidth, sampleHeight)?.asImageBitmap() }.getOrNull())
                                     }
 
                                     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                        frameSampler.reset()
+                                        currentOnFrame.value?.invoke(null)
                                         // Keep the texture alive until the decoder has detached on its own looper.
                                         session.detachSurface(texture)
                                         return false
