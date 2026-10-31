@@ -122,6 +122,10 @@ The shared Library screen offers a Tracks category for saved local and synced li
 
 Desktop artist subscription changes update the label immediately and roll back on failure. Artist browse requests that overlap a subscription change cannot replace that state; refreshes started after the change completes can reconcile it with the server.
 
+In shared playlist reorder mode, dragging the handle moves a song without a long press, while holding the song row starts a drag. Tapping the handle opens movement commands, also available on TV. Verify these gestures on an editable playlist and Liked Songs, including dragging across several positions and checking the saved order after reopening.
+
+Keep playlist scrolling enabled throughout a reorder gesture: the reorder handler consumes movement. On desktop, disabling scrolling when a drag starts removes the mouse-scroll pointer node and cancels the child drag before it can move a song. Verify both the wide two-panel and narrow single-column layouts, including a short playlist that does not scroll, dragging in both directions, and wheel scrolling between drags.
+
 ## Make and check a change
 
 Lyprio fetches remove a leading title-and-artist header only when the entire line matches the requested metadata, separated by a spaced hyphen, en dash or em dash (in either order). Matching ignores case and repeated whitespace, preserves punctuation, and requires another nonblank lyric line. Word-timed or background vocals and ambiguous legacy translation alignment are retained. Cleanup applies to both Lyprio protocols and all returned formats; other providers and previously saved lyrics are unchanged until refreshed.

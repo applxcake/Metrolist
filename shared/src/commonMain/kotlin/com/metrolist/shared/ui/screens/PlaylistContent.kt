@@ -329,7 +329,7 @@ fun PlaylistContent(
                                 ) {
                                     DragScrollableColumn(
                                         state = listState,
-                                        userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
+                                        // Keep scroll input nodes attached during reorder; the drag handle consumes movement.
                                         modifier =
                                             Modifier
                                                 .fillMaxSize()
@@ -415,7 +415,7 @@ fun PlaylistContent(
                 Box(modifier = Modifier.fillMaxSize()) {
                     DragScrollableColumn(
                         state = listState,
-                        userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
+                        // Detaching a desktop scroll handler also cancels its child reorder gesture.
                         modifier =
                             Modifier
                                 .fillMaxSize()
@@ -661,7 +661,7 @@ private fun LazyItemScope.PlaylistSongItem(
         ) {
             val dragHandleModifier =
                 Modifier
-                    .longPressDraggableHandle(
+                    .draggableHandle(
                         onDragStarted = { _ -> onReorderDragStarted() },
                     )
             container {
@@ -676,7 +676,11 @@ private fun LazyItemScope.PlaylistSongItem(
                     onLongClick = onLongClick,
                     onArtistClick = onArtistClick,
                     trailingContent = trailingContent,
-                    modifier = modifier,
+                    modifier =
+                        modifier.longPressDraggableHandle(
+                            enabled = !LocalIsTv.current,
+                            onDragStarted = { _ -> onReorderDragStarted() },
+                        ),
                     showThumbnail = true,
                     clickableMetadata = isDesktop,
                     longClickEnabled = false,
