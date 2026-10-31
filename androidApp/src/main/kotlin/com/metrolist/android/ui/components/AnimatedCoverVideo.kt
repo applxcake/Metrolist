@@ -211,11 +211,11 @@ fun AnimatedCoverVideo(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    YtLogger.e(TAG, "Canvas clip preparation failed; using source stream", error)
+                    YtLogger.e(TAG, "Canvas clip preparation failed", error)
                 }
             }
-            temporaryFile?.let { file ->
-                session.usePreparedClips(file) {
+            if (prepareShortClips) {
+                session.usePreparedClips(temporaryFile) {
                     hasRenderedFrame = false
                     currentOnReadyChanged.value?.invoke(false)
                 }
@@ -296,13 +296,12 @@ private class ArtworkVideoSession {
     private val openSources = CopyOnWriteArrayList<SeekableMediaSource>()
     private val renderedFrames = AtomicLong()
     private val watchdog = CanvasPlaybackWatchdog()
-    private var failed = false
     private var player: ExoPlayer? = null
     private var surface: Surface? = null
     private var playing = false
     private var released = false
     private var temporaryFile: File? = null
-    private var replaceSource: ((String) -> Unit)? = null
+    private var recovery: CanvasPlaybackRecovery? = null
 
     // Main-thread callbacks must not revive a disposed composition.
     @Volatile
@@ -386,17 +385,9 @@ private class ArtworkVideoSession {
                         cachedAvailable = !CanvasCache.isCachedUrl(url) || CanvasCache.get(context).find(url) != null,
                         preparingClips = preparingClips,
                     )
-                var fallback = sources.second
                 val clockPlaying = MutableStateFlow(videoPlayer.playWhenReady)
                 var clockJob: Job? = null
                 var watchdogJob: Job? = null
-
-                fun fail() {
-                    if (failed) return
-                    failed = true
-                    releasePlayer()
-                    notify(onError)
-                }
 
                 fun prepareSource(source: CanvasPlaybackSource) {
                     clockJob?.cancel()
@@ -413,7 +404,7 @@ private class ArtworkVideoSession {
                             while (true) {
                                 if (watchdog.isStalled(SystemClock.elapsedRealtime(), renderedFrames.get(), playing && surface != null)) {
                                     YtLogger.w(TAG, "Artwork video stopped rendering frames; falling back")
-                                    fail()
+                                    recovery?.onPlaybackError()
                                     break
                                 }
                                 delay(1_000L)
@@ -436,16 +427,34 @@ private class ArtworkVideoSession {
                             }
                     }
                 }
-                replaceSource = { preparedUrl ->
-                    fallback = sources.first
-                    try {
-                        val prepared = canvasPlaybackSources(preparedUrl, playbackResource, null, clips, cachedAvailable = true).first
-                        prepareSource(prepared)
-                    } catch (error: Exception) {
-                        YtLogger.e(TAG, "Prepared Canvas handoff failed", error)
-                        fail()
-                    }
-                }
+                val playbackRecovery =
+                    CanvasPlaybackRecovery(
+                        initialSource = sources.first,
+                        fallback = sources.second,
+                        preparingClips = preparingClips,
+                        prepareSource = { source ->
+                            try {
+                                prepareSource(source)
+                                true
+                            } catch (error: Exception) {
+                                YtLogger.e(TAG, "Artwork video source preparation failed", error)
+                                false
+                            }
+                        },
+                        stopPlayback = {
+                            clockJob?.cancel()
+                            watchdogJob?.cancel()
+                            videoPlayer.stop()
+                            videoPlayer.clearMediaItems()
+                            openSources.forEach(SeekableMediaSource::close)
+                            openSources.clear()
+                        },
+                        onError = {
+                            releasePlayer()
+                            notify(onError)
+                        },
+                    )
+                recovery = playbackRecovery
                 videoPlayer.addListener(
                     object : Player.Listener {
                         override fun onPlayWhenReadyChanged(
@@ -456,7 +465,7 @@ private class ArtworkVideoSession {
                         }
 
                         override fun onRenderedFirstFrame() {
-                            if (!failed) notify(onReady)
+                            if (playbackRecovery.isPlaybackActive) notify(onReady)
                         }
 
                         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -468,20 +477,8 @@ private class ArtworkVideoSession {
                         }
 
                         override fun onPlayerError(error: PlaybackException) {
-                            val recovery = fallback
-                            fallback = null
-                            if (recovery != null) {
-                                // Prepared clips may be evicted after preloading or even after opening the player.
-                                try {
-                                    prepareSource(recovery)
-                                } catch (error: Exception) {
-                                    YtLogger.e(TAG, "Artwork video recovery failed", error)
-                                    fail()
-                                }
-                            } else {
-                                YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
-                                fail()
-                            }
+                            YtLogger.e(TAG, "Artwork video playback failed: ${error.errorCodeName}", error)
+                            playbackRecovery.onPlaybackError()
                         }
                     },
                 )
@@ -489,7 +486,7 @@ private class ArtworkVideoSession {
                 videoPlayer.repeatMode = Player.REPEAT_MODE_ALL
                 videoPlayer.setVideoSurface(surface)
                 videoPlayer.playWhenReady = playing
-                prepareSource(sources.first)
+                playbackRecovery.start()
             } catch (error: Exception) {
                 YtLogger.e(TAG, "Artwork video preparation failed", error)
                 releasePlayer()
@@ -499,18 +496,22 @@ private class ArtworkVideoSession {
     }
 
     fun usePreparedClips(
-        file: File,
+        file: File?,
         onPreparing: () -> Unit,
     ) {
         handler.post {
-            val replace = replaceSource
-            if (disposed || released || failed || replace == null) {
-                file.delete()
+            val playbackRecovery = recovery
+            if (disposed || released || playbackRecovery == null || playbackRecovery.failed) {
+                file?.delete()
                 return@post
             }
             temporaryFile = file
-            mainHandler.post { if (!disposed) onPreparing() }
-            replace(Uri.fromFile(file).toString())
+            val prepared =
+                file?.let {
+                    mainHandler.post { if (!disposed) onPreparing() }
+                    CanvasPlaybackSource(Uri.fromFile(it).toString(), null, emptyList())
+                }
+            playbackRecovery.onPreparationFinished(prepared)
         }
     }
 
@@ -560,7 +561,7 @@ private class ArtworkVideoSession {
     }
 
     private fun releasePlayer() {
-        replaceSource = null
+        recovery = null
         scope.cancel()
         player?.release()
         player = null
