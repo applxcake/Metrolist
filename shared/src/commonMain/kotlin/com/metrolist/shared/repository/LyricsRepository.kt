@@ -1012,7 +1012,7 @@ class LyricsRepository(
     ): CachedLyricsTranslation? {
         val configMatches =
             entity.translationConfigKey == configKey ||
-                (!entity.translationNotNeeded && entity.translationConfigKey == legacyTranslationConfigKey(configKey))
+                (!entity.translationNotNeeded && entity.translationConfigKey in legacyTranslationConfigKeys(configKey))
         val valid =
             entity.translationLanguage == targetLanguage &&
                 entity.translationMode == translationStyle &&
@@ -1128,11 +1128,10 @@ class LyricsRepository(
         )
     }
 
-    private fun legacyTranslationConfigKey(configKey: String): String =
-        configKey.replaceFirst(
-            "$AI_TRANSLATION_CACHE_VERSION|",
-            "$LEGACY_AI_TRANSLATION_CACHE_VERSION|",
-        )
+    private fun legacyTranslationConfigKeys(configKey: String): List<String> =
+        LEGACY_AI_TRANSLATION_CACHE_VERSIONS.map { version ->
+            configKey.replaceFirst("$AI_TRANSLATION_CACHE_VERSION|", "$version|")
+        }
 
     internal fun buildTranslationConfigKey(): String =
         listOf(
@@ -1233,8 +1232,8 @@ class LyricsRepository(
     }
 
     private companion object {
-        const val AI_TRANSLATION_CACHE_VERSION = "v3"
-        const val LEGACY_AI_TRANSLATION_CACHE_VERSION = "v2"
+        const val AI_TRANSLATION_CACHE_VERSION = "v4"
+        val LEGACY_AI_TRANSLATION_CACHE_VERSIONS = listOf("v2", "v3")
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
         const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L

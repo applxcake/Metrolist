@@ -180,6 +180,8 @@ Automatic lyrics searches let fallback providers start after Lyprio's three-seco
 
 Lyrics editors on Android, desktop and iOS include generated translations alongside the original lyrics. Text MLX uses `[translatedLyrics]`; JSON MLX uses each line's `translatedText`. Editing preserves source timing and metadata, and embedded translations take precedence over subsequent AI enrichment. Unsaved generated translations remain in the separate translation cache.
 
+Automatic AI lyric language detection checks all lyric text in sequential batches of at most 8,000 characters, stopping when a batch needs translation. A negative decision requires every batch to succeed. Cached negative decisions from the older sampled detector are rechecked; completed translations remain reusable when their source and settings match. Long lyrics can require multiple detector requests.
+
 ## Troubleshooting
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.

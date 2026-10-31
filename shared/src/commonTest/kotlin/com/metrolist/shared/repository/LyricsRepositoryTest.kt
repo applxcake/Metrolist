@@ -1771,25 +1771,27 @@ class LyricsRepositoryTest {
                     translationLanguage = "fr",
                     translationMode = "Literal",
                     translationSourceHash = "source",
-                    translationConfigKey = "v3|config",
+                    translationConfigKey = "v4|config",
                     translationNotNeeded = true,
                 )
 
-            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "v3|config")
+            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "v4|config")
 
             assertNotNull(cached)
             assertNull(cached.result)
-            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v3|config"))
-            assertNull(repository.readCachedTranslation(entity, "fr", "Literal", "source", "v3|config", allowNotNeeded = false))
-            assertNull(
-                repository.readCachedTranslation(
-                    entity.copy(translationConfigKey = "v2|config"),
-                    "fr",
-                    "Literal",
-                    "source",
-                    "v3|config",
-                ),
-            )
+            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v4|config"))
+            assertNull(repository.readCachedTranslation(entity, "fr", "Literal", "source", "v4|config", allowNotNeeded = false))
+            for (version in listOf("v2", "v3")) {
+                assertNull(
+                    repository.readCachedTranslation(
+                        entity.copy(translationConfigKey = "$version|config"),
+                        "fr",
+                        "Literal",
+                        "source",
+                        "v4|config",
+                    ),
+                )
+            }
         }
     }
 
@@ -1809,17 +1811,21 @@ class LyricsRepositoryTest {
                     translationConfigKey = "v2|config",
                 )
 
-            val cached =
-                repository.readCachedTranslation(
-                    entity,
-                    "fr",
-                    "Literal",
-                    "source",
-                    "v3|config",
-                    sourceLines = listOf("lyrics"),
-                )
+            for (version in listOf("v2", "v3")) {
+                val legacy = entity.copy(translationConfigKey = "$version|config")
+                val cached =
+                    repository.readCachedTranslation(
+                        legacy,
+                        "fr",
+                        "Literal",
+                        "source",
+                        "v4|config",
+                        sourceLines = listOf("lyrics"),
+                    )
 
-            assertEquals(listOf("one"), assertNotNull(cached).result?.translatedLines)
+                assertEquals(listOf("one"), assertNotNull(cached).result?.translatedLines)
+                assertNull(repository.readCachedTranslation(legacy, "fr", "Literal", "source", "v4|other-config"))
+            }
         }
     }
 

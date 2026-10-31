@@ -13,11 +13,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -305,36 +308,131 @@ class LyricsTranslationClientTest {
         }
 
     @Test
-    fun languageDetectionIncludesMixedLanguageLinesBeyondTheOldSample() =
+    fun languageDetectionFindsForeignInteriorLinesAndSuffixes() =
         runBlocking {
-            var capturedBody = ""
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        capturedBody = (request.body as io.ktor.http.content.TextContent).text
-                        respond(
-                            """{"choices":[{"message":{"content":"{\"needs_translation\":true}"}}]}""",
-                            HttpStatusCode.OK,
-                            JSON_HEADERS,
-                        )
-                    },
+            val foreign = "Je ne veux pas oublier cette chanson"
+            val englishLines = List(120) { index -> "English line $index ${"a".repeat(60)}" }
+            val scenarios =
+                listOf(
+                    englishLines.toMutableList().apply { this[2] = foreign },
+                    englishLines + foreign,
+                    englishLines.toMutableList().apply { this[110] = foreign },
+                    englishLines.toMutableList().apply { this[1] += " ${"a".repeat(150)} $foreign" },
+                    listOf("English words ".repeat(700) + foreign),
                 )
+            for (lines in scenarios) {
+                val batches = mutableListOf<String>()
+                val result =
+                    detectLyrics(lines) { prompt ->
+                        assertTrue(prompt.contains("any lyric line"))
+                        assertTrue(prompt.contains("majority or dominant"))
+                        val batch = prompt.substringAfter("\n\n")
+                        batches += batch
+                        """{"needs_translation":${foreign in batch}}"""
+                    }
 
-            LyricsTranslationClient(client)
-                .shouldTranslateLyrics(
-                    lines =
-                        List(100) { index -> "English line $index ${"a".repeat(100)}" } +
-                            "日本語の歌詞",
-                    provider = "OpenAI",
-                    targetLanguage = "en",
-                    apiKey = "test-key",
-                    baseUrl = "https://example.test/chat/completions",
-                    model = "test-model",
-                ).getOrThrow()
+                assertEquals(true, result.getOrThrow())
+                assertTrue(batches.all { it.length <= 8_000 })
+                assertTrue(foreign in batches.last())
+            }
+        }
 
-            assertTrue(capturedBody.contains("日本語の歌詞"))
-            assertTrue(capturedBody.contains("any lyric line"))
-            assertTrue(capturedBody.contains("majority or dominant"))
+    @Test
+    fun negativeLanguageDetectionChecksEveryCharacterInBoundedBatches() =
+        runBlocking {
+            val lines =
+                listOf(" ", " English intro ") +
+                    List(120) { index -> "English line $index ${"a".repeat(60)}" } +
+                    ("a".repeat(7_999) + "🎵" + "b".repeat(8_001)) +
+                    "English outro"
+            val batches = mutableListOf<String>()
+            val result =
+                detectLyrics(lines) { prompt ->
+                    batches += prompt.substringAfter("\n\n")
+                    """{"needs_translation":false}"""
+                }
+
+            assertEquals(false, result.getOrThrow())
+            assertTrue(batches.size > 1)
+            assertTrue(batches.all { it.length in 1..8_000 && !it.last().isHighSurrogate() && !it.first().isLowSurrogate() })
+            assertEquals(lines.map { it.trim() }.filter { it.isNotBlank() }.joinToString("\n"), batches.joinToString(""))
+        }
+
+    @Test
+    fun languageDetectionStopsAfterFirstPositiveBatch() =
+        runBlocking {
+            var requests = 0
+            val result =
+                detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
+                    requests++
+                    """{"needs_translation":true}"""
+                }
+
+            assertEquals(true, result.getOrThrow())
+            assertEquals(1, requests)
+        }
+
+    @Test
+    fun languageDetectionDoesNotReturnNegativeWhenLaterBatchFails() =
+        runBlocking {
+            for (response in listOf(null, "not JSON", """{"error":"unavailable"}""")) {
+                var requests = 0
+                val result =
+                    detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
+                        requests++
+                        if (requests == 1) """{"needs_translation":false}""" else response ?: error("Request failed")
+                    }
+
+                assertEquals(2, requests)
+                if (response == null || response == "not JSON") {
+                    assertTrue(result.isFailure)
+                } else {
+                    assertEquals(true, result.getOrThrow())
+                }
+            }
+        }
+
+    @Test
+    fun languageDetectionPropagatesLaterBatchCancellation() =
+        runBlocking {
+            var requests = 0
+            assertFailsWith<CancellationException> {
+                detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
+                    requests++
+                    if (requests == 2) throw CancellationException("cancel detection")
+                    """{"needs_translation":false}"""
+                }
+            }
+            assertEquals(2, requests)
+        }
+
+    private suspend fun detectLyrics(
+        lines: List<String>,
+        response: (String) -> String,
+    ): Result<Boolean> =
+        HttpClient(
+            MockEngine { request ->
+                val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                val prompt =
+                    body
+                        .getValue("messages")
+                        .jsonArray
+                        .last()
+                        .jsonObject
+                        .getValue("content")
+                        .jsonPrimitive.content
+                val content = Json.encodeToString(response(prompt))
+                respond("""{"choices":[{"message":{"content":$content}}]}""", HttpStatusCode.OK, JSON_HEADERS)
+            },
+        ).use { client ->
+            LyricsTranslationClient(client).shouldTranslateLyrics(
+                lines = lines,
+                provider = "OpenAI",
+                targetLanguage = "en",
+                apiKey = "test-key",
+                baseUrl = "https://example.test/chat/completions",
+                model = "test-model",
+            )
         }
 
     @Test

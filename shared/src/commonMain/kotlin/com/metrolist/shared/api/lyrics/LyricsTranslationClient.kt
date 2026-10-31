@@ -136,35 +136,39 @@ class LyricsTranslationClient(
         val nonBlank = lines.map { it.trim() }.filter { it.isNotBlank() }
         if (nonBlank.isEmpty()) return Result.success(false)
         return try {
-            val sample = detectionSample(nonBlank)
             val target = languageName(targetLanguage)
-            val prompt =
-                "Determine whether any lyric line needs translation to $target. " +
-                    "Return true when at least one line contains meaningful text in a language other than $target. " +
-                    "Do not use the majority or dominant language to decide: songs may mix languages. " +
-                    "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$sample"
             val schema = detectionSchema()
-            val content =
-                requestStructuredAi(
-                    provider = provider,
-                    apiKey = apiKey,
-                    baseUrl = baseUrl,
-                    model = model,
-                    systemPrompt =
-                        systemPrompt.takeIf { it.isNotBlank() }
-                            ?: "You are a fast language detector. Return only the requested JSON object.",
-                    userPrompt = prompt,
-                    schemaName = "lyrics_language_detection",
-                    schema = schema,
-                    maxTokens = 256,
-                    temperature = 0.0,
-                ).getOrThrow()
-            val json = parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
-            Result.success(
-                json["needs_translation"]?.jsonPrimitive?.booleanOrNull
-                    ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
-                    ?: true,
-            )
+            for (batch in detectionBatches(nonBlank)) {
+                currentCoroutineContext().ensureActive()
+                val prompt =
+                    "Determine whether any lyric line needs translation to $target. " +
+                        "Return true when at least one line contains meaningful text in a language other than $target. " +
+                        "Do not use the majority or dominant language to decide: songs may mix languages. " +
+                        "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$batch"
+                val content =
+                    requestStructuredAi(
+                        provider = provider,
+                        apiKey = apiKey,
+                        baseUrl = baseUrl,
+                        model = model,
+                        systemPrompt =
+                            systemPrompt.takeIf { it.isNotBlank() }
+                                ?: "You are a fast language detector. Return only the requested JSON object.",
+                        userPrompt = prompt,
+                        schemaName = "lyrics_language_detection",
+                        schema = schema,
+                        maxTokens = 256,
+                        temperature = 0.0,
+                    ).getOrThrow()
+                val json =
+                    parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
+                val needsTranslation =
+                    json["needs_translation"]?.jsonPrimitive?.booleanOrNull
+                        ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
+                        ?: true
+                if (needsTranslation) return Result.success(true)
+            }
+            Result.success(false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1281,23 +1285,27 @@ class LyricsTranslationClient(
             Result.failure(e)
         }
 
-    private fun detectionSample(lines: List<String>): String {
-        val fullSample = lines.joinToString("\n")
-        if (fullSample.length <= MAX_DETECTION_SAMPLE_CHARS) return fullSample
-
-        val sampleLineCount = minOf(MAX_DETECTION_SAMPLE_LINES, lines.size)
-        val sampledLines =
-            if (sampleLineCount == lines.size) {
-                lines
-            } else {
-                List(sampleLineCount) { index ->
-                    lines[index * lines.lastIndex / (sampleLineCount - 1)]
+    private fun detectionBatches(lines: List<String>): Sequence<String> =
+        sequence {
+            val text = lines.joinToString("\n")
+            var start = 0
+            while (start < text.length) {
+                var end = minOf(start + MAX_DETECTION_BATCH_CHARS, text.length)
+                if (end < text.length) {
+                    // Keep lines intact when possible, and split oversized lines without dropping their suffixes.
+                    val boundary =
+                        (end - 1 downTo start).firstOrNull { text[it] == '\n' }
+                            ?: (end - 1 downTo start).firstOrNull { text[it].isWhitespace() }
+                    if (boundary != null) {
+                        end = boundary + 1
+                    } else if (text[end - 1].isHighSurrogate() && text[end].isLowSurrogate()) {
+                        end--
+                    }
                 }
+                yield(text.substring(start, end))
+                start = end
             }
-        val lineLimit =
-            ((MAX_DETECTION_SAMPLE_CHARS - sampledLines.size + 1) / sampledLines.size).coerceAtLeast(1)
-        return sampledLines.joinToString("\n") { it.take(lineLimit) }
-    }
+        }
 
     private fun deepLTargetLanguage(code: String): String =
         if (code.equals("en", ignoreCase = true) || code.equals("pt", ignoreCase = true)) {
@@ -1312,8 +1320,7 @@ class LyricsTranslationClient(
     private companion object {
         // AI inference can spend the first 30 seconds reasoning before returning any content.
         const val AI_REQUEST_TIMEOUT_MS = 120_000L
-        const val MAX_DETECTION_SAMPLE_CHARS = 8_000
-        const val MAX_DETECTION_SAMPLE_LINES = 64
+        const val MAX_DETECTION_BATCH_CHARS = 8_000
     }
 
     private fun languageName(code: String): String =
