@@ -1285,6 +1285,20 @@ fun LyricsView(
             }
         }
 
+        if (translationErrorText != null && lyrics.isNotEmpty() && !isLoading) {
+            Text(
+                text = translationErrorText,
+                color = secondaryTextColor,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 16.dp, vertical = 24.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+
         if (isSelectionMode) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
