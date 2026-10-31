@@ -29,6 +29,8 @@ App callers use `YouTubeRepository` under `shared/src/commonMain/kotlin/com/metr
 
 Podcast rows and browse cards show Played from existing episode history or a positive saved playback position. A saved position and known duration add a progress bar; history alone does not imply completion. The shared database projection is observed only while episode indicators are visible. Android and desktop show a podcast skeleton before the first page, a bottom loading indicator during pagination, and a retry row on errors.
 
+Podcast pages retain the episode subtitle and playback duration text supplied by YouTube, including localized dates and units in either `runs` or `simpleText`. Display does not depend on recognizing English metadata; numeric durations remain separate for playback and progress indicators.
+
 Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: first-page demand makes one request without prefetch, duplicate demand cannot overlap requests, retry requests only the failed cursor, and a warm first-page cache makes no browse request. These are deterministic request-count and simulated-latency checks, not measurements of live YouTube or device rendering time.
 
 Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.

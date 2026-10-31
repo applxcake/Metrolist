@@ -175,6 +175,8 @@ data class EpisodeItem(
     val playlistSetVideoId: String? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val subtitle: String? = null,
+    val durationText: String? = null,
 ) : YTItem()
 
 fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =

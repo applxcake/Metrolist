@@ -60,7 +60,7 @@ internal object YouTubeItemParser {
                     ?.get("durationText"),
             )
         sources.forEach { source ->
-            source.runs()?.joinToString("") { it.jsonObject.string("text").orEmpty() }?.split(" • ")?.forEach { raw ->
+            source.textContent()?.split('•', '·')?.forEach { raw ->
                 val text = raw.trim()
                 when {
                     text.contains("views", true) || text.contains("plays", true) -> views = views ?: text
@@ -153,9 +153,13 @@ internal object YouTubeItemParser {
                 ?.get("musicPlaybackProgressRenderer")
                 ?.jsonObject
                 ?.get("durationText")
+        val durationDisplayText =
+            durationText.textContent()?.trim { it.isWhitespace() || it == '•' || it == '·' }?.takeIf(
+                String::isNotBlank,
+            )
         val duration =
             durationText.runs()?.firstNotNullOfOrNull { parseDurationSeconds(it.jsonObject.string("text")) }
-                ?: parseDurationSeconds(durationText.textContent())
+                ?: parseDurationSeconds(durationDisplayText)
                 ?: item.fixedColumnDuration()
         val metadataRuns =
             item["secondSubtitle"].runs()?.takeIf { it.isNotEmpty() }
@@ -177,6 +181,8 @@ internal object YouTubeItemParser {
                 viewCountText = views,
                 description = item["description"]?.jsonObject.runText()?.trim(),
                 playlistSetVideoId = playlistSetVideoId,
+                subtitle = item["subtitle"].textContent()?.trim()?.takeIf(String::isNotBlank),
+                durationText = durationDisplayText,
             )
         } else {
             val isExplicit = flags.explicit
