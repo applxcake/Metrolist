@@ -114,6 +114,8 @@ The shared Library screen offers a Tracks category for saved local and synced li
 
 ## Make and check a change
 
+Lyprio fetches remove a leading title-and-artist header only when the entire line matches the requested metadata, separated by a spaced hyphen, en dash or em dash (in either order). Matching ignores case and repeated whitespace, preserves punctuation, and requires another nonblank lyric line. Word-timed or background vocals and ambiguous legacy translation alignment are retained. Cleanup applies to both Lyprio protocols and all returned formats; other providers and previously saved lyrics are unchanged until refreshed.
+
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
 - Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.
 - Update tests for changed backend behavior. Shared tests live under `shared/src/commonTest/` and `shared/src/desktopTest/`; Android and desktop app tests are under their respective `src/test/` and `src/jvmTest/` directories. Do not add UI tests.

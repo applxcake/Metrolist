@@ -38,6 +38,46 @@ class LyprioLyricsProviderTest {
         )
 
     @Test
+    fun cleansIntroHeadersAcrossProtocolsFormatsAndResultSelection() =
+        runBlocking {
+            val payloads =
+                listOf(
+                    "mlx" to """{"version":2,"lines":[{"text":"Song - Artist","startMs":0},{"text":"Next","startMs":4000}]}""",
+                    "mlx" to MlxBuilder().line(0, "Song - Artist").line(4_000, "Next").build(),
+                    "plain" to "Song - Artist\nNext",
+                    "lrc" to "[00:00.00]Song - Artist\n[00:04.00]Next",
+                    "ttml" to
+                        """<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="0s" end="2s">Song - Artist</p><p begin="4s" end="5s">Next</p></div></body></tt>""",
+                )
+            for (legacy in listOf(false, true)) {
+                for ((format, lyrics) in payloads) {
+                    val result = """{"subprovider":"TEST","format":"$format","syncType":"line","lyrics":${Json.encodeToString(lyrics)}}"""
+                    HttpClient(
+                        MockEngine { request ->
+                            if (legacy && request.url.encodedPath.startsWith("/v2/")) {
+                                respond("", HttpStatusCode.NotFound)
+                            } else if (legacy) {
+                                respond("""{"results":[$result]}""", HttpStatusCode.OK)
+                            } else {
+                                respond(v2Response("ready", true, result = result), HttpStatusCode.OK, headersOf("X-Lyprio-Protocol", "2"))
+                            }
+                        },
+                    ).use { client ->
+                        val provider = provider(client)
+                        val best = assertNotNull(provider.getLyrics("Song", "Artist", null))
+                        val all = provider.getLyricsResults("Song", "Artist", null)
+                        for (mlx in listOf(best.lyrics) + all) {
+                            val lines = MlxParser.parse(mlx).lines
+                            assertEquals(listOf("Next"), lines.map { it.text }, "$format legacy=$legacy")
+                            assertEquals(if (format == "plain") 0L else 4_000L, lines.single().time)
+                        }
+                        assertEquals(1, all.size)
+                    }
+                }
+            }
+        }
+
+    @Test
     fun signsV2SearchAndAccumulatesPartialLyricsUntilCompletion() =
         runBlocking {
             val mlx = """{"version":2,"subprovider":"TEST","song":{},"lines":[{"startMs":1000,"text":"Ready now"}]}"""

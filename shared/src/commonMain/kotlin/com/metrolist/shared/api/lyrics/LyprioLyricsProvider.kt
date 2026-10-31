@@ -324,35 +324,37 @@ class LyprioLyricsProvider internal constructor(
         artist: String,
     ): String? {
         val content = lyrics.takeIf { it.isNotBlank() } ?: return null
-        return when (format.lowercase()) {
-            "mlx" -> {
-                content.takeIf(isMlxFormat)
-            }
+        val mlx =
+            when (format.lowercase()) {
+                "mlx" -> {
+                    content.takeIf(isMlxFormat)
+                }
 
-            "ttml" -> {
-                parseTtmlToMlx(content, title, artist, "Lyprio").takeIf { it.isNotBlank() }
-            }
+                "ttml" -> {
+                    parseTtmlToMlx(content, title, artist, "Lyprio").takeIf { it.isNotBlank() }
+                }
 
-            "lrc" -> {
-                if (syncQuality() == 2) {
-                    enhancedLrcToMlx(content, title, artist, "Lyprio") ?: lrcToMlx(content, title, artist)
-                } else {
-                    lrcToMlx(content, title, artist)
+                "lrc" -> {
+                    if (syncQuality() == 2) {
+                        enhancedLrcToMlx(content, title, artist, "Lyprio") ?: lrcToMlx(content, title, artist)
+                    } else {
+                        lrcToMlx(content, title, artist)
+                    }
+                }
+
+                "plain" -> {
+                    MlxBuilder()
+                        .meta("Lyprio")
+                        .song(title = title, artist = artist)
+                        .apply { content.lineSequence().filter { it.isNotBlank() }.forEach { unsyncedLine(it.trimEnd()) } }
+                        .build()
+                }
+
+                else -> {
+                    null
                 }
             }
-
-            "plain" -> {
-                MlxBuilder()
-                    .meta("Lyprio")
-                    .song(title = title, artist = artist)
-                    .apply { content.lineSequence().filter { it.isNotBlank() }.forEach { unsyncedLine(it.trimEnd()) } }
-                    .build()
-            }
-
-            else -> {
-                null
-            }
-        }
+        return mlx?.let { removeLyprioIntroHeader(it, title, artist) }
     }
 
     private data class ConvertedLyrics(
