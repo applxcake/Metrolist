@@ -594,11 +594,33 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun missingLyricsExpireAndExplicitRefreshBypassesTheCache() =
+    fun staleMissCannotOverwriteAChangedLookupOrItsOffset() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-miss-race", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val dao = database.dao()
+                val original = LyricsEntity("song", "", LyricsEntity.LYRICS_NOT_FOUND, missLookupKey = "original", missExpiresAt = 300_000)
+                dao.saveLyrics(original)
+                val corrected = original.copy(missLookupKey = "corrected", missExpiresAt = 310_000)
+                dao.cacheLyricsIfUnchanged(corrected, original)
+                dao.setLyricsOffset("song", 425)
+                val expected = corrected.copy(offsetMs = 425)
+                assertEquals(expected, dao.cacheLyricsIfUnchanged(original.copy(missExpiresAt = 320_000), original))
+                assertEquals(expected, dao.cachedLyrics("song"))
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun missingLyricsSurviveRestartExpireAndExplicitRefreshBypassesTheCache() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-missing", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
             var calls = 0
             var nowMs = 0L
@@ -618,7 +640,7 @@ class LyricsPersistenceTest {
                     }
                 }
             try {
-                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), nowMs = { nowMs })
+                var repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), nowMs = { nowMs })
                 repeat(2) {
                     repository.getLyrics(
                         videoId = "video",
@@ -629,10 +651,32 @@ class LyricsPersistenceTest {
                     )
                 }
                 assertEquals(1, calls)
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), nowMs = { nowMs })
+                assertEquals(
+                    5 * 60_000L,
+                    repository.getCachedLyricsMissExpiry(
+                        "video",
+                        "Song",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    ),
+                )
                 nowMs = 5 * 60_000L - 1
                 assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
                 assertEquals(1, calls)
                 nowMs++
+                assertNull(
+                    repository.getCachedLyricsMissExpiry(
+                        "video",
+                        "Song",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    ),
+                )
                 assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
                 assertEquals(2, calls)
                 assertEquals(
@@ -653,6 +697,18 @@ class LyricsPersistenceTest {
                     skipCache = true,
                 )
                 assertEquals(3, calls)
+                nowMs = 0
+                assertNull(
+                    repository.getCachedLyricsMissExpiry(
+                        "video",
+                        "Song",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    ),
+                )
+                assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
+                assertEquals(4, calls)
             } finally {
                 client.close()
                 database.close()
@@ -720,6 +776,18 @@ class LyricsPersistenceTest {
                 }
                 val restarted = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
                 assertNull(restarted.getLyrics("video", "Corrected title", "Corrected artist", 180_000L, "Album", providers))
+                assertEquals(listOf(LyricsProvider.YOUTUBE) + List(metadata.size) { providers }.flatten(), calls)
+                assertNull(
+                    restarted.getLyrics(
+                        "video",
+                        "Corrected title",
+                        "Corrected artist",
+                        180_000L,
+                        "Album",
+                        providers,
+                        isVideoContext = true,
+                    ),
+                )
                 assertEquals(listOf(LyricsProvider.YOUTUBE) + List(metadata.size + 1) { providers }.flatten(), calls)
             } finally {
                 client.close()
@@ -753,27 +821,30 @@ class LyricsPersistenceTest {
                     }
                 }
             try {
-                database.dao().saveLyrics(
-                    LyricsEntity(
-                        id = "video",
-                        lyrics = "",
-                        provider = "LYRICS_NOT_FOUND",
-                    ),
-                )
-                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
-
-                val result =
-                    repository.getLyrics(
-                        videoId = "video",
-                        title = "Song",
-                        artist = "Artist",
-                        duration = null,
-                        preferredProviders = listOf(LyricsProvider.LRCLIB),
+                for (marker in listOf("LYRICS_NOT_FOUND", LyricsEntity.LYRICS_NOT_FOUND)) {
+                    database.dao().saveLyrics(
+                        LyricsEntity(
+                            id = "video",
+                            lyrics = "",
+                            provider = marker,
+                        ),
                     )
+                    val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
 
-                assertEquals(lyrics, result?.lyrics)
-                assertEquals(1, calls)
-                assertEquals("LrcLib", database.dao().cachedLyrics("video")?.provider)
+                    val result =
+                        repository.getLyrics(
+                            videoId = "video",
+                            title = "Song",
+                            artist = "Artist",
+                            duration = null,
+                            preferredProviders = listOf(LyricsProvider.LRCLIB),
+                        )
+
+                    assertEquals(lyrics, result?.lyrics)
+                    assertEquals(1, calls)
+                    calls = 0
+                    assertEquals("LrcLib", database.dao().cachedLyrics("video")?.provider)
+                }
             } finally {
                 client.close()
                 database.close()
@@ -788,6 +859,8 @@ class LyricsPersistenceTest {
             Files.deleteIfExists(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
             val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            var fail = false
+            var calls = 0
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -798,19 +871,45 @@ class LyricsPersistenceTest {
                         videoId: String?,
                         provider: LyricsProvider,
                         isVideoContext: Boolean,
-                    ): LyricsWithProvider = error("Temporary provider failure")
+                    ): LyricsWithProvider? {
+                        calls++
+                        if (fail) error("Temporary provider failure")
+                        return null
+                    }
                 }
             try {
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
-                repository.getLyrics(
-                    videoId = "video",
-                    title = "Song",
-                    artist = "Artist",
-                    duration = null,
-                    preferredProviders = listOf(LyricsProvider.YOUTUBE),
-                )
 
-                assertEquals(null, database.dao().lyrics("video").first())
+                suspend fun fetch(skipCache: Boolean = false) =
+                    repository.getLyrics(
+                        videoId = "video",
+                        title = "Song",
+                        artist = "Artist",
+                        duration = null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                        skipCache = skipCache,
+                    )
+
+                suspend fun cachedMissExpiry() =
+                    repository.getCachedLyricsMissExpiry(
+                        "video",
+                        "Song",
+                        "Artist",
+                        null,
+                        preferredProviders = listOf(LyricsProvider.YOUTUBE),
+                    )
+                fail = true
+                assertNull(fetch())
+                assertNull(database.dao().cachedLyrics("video"))
+                assertNull(cachedMissExpiry())
+                fail = false
+                assertNull(fetch())
+                assertTrue(cachedMissExpiry() != null)
+                fail = true
+                assertNull(fetch(skipCache = true))
+                assertNull(cachedMissExpiry())
+                assertNull(fetch())
+                assertEquals(4, calls)
             } finally {
                 client.close()
                 database.close()

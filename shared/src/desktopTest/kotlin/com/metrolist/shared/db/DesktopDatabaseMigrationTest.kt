@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopDatabaseMigrationTest {
@@ -24,7 +25,7 @@ class DesktopDatabaseMigrationTest {
         runBlocking {
             val directory = createTempDirectory("database-migration").toFile()
             try {
-                listOf(47, 52, 55, 56, 57, 58).forEach { version ->
+                listOf(47, 52, 55, 56, 57, 58, 59).forEach { version ->
                     val file = File(directory, "library-$version.db")
                     createLibrary(file, version)
                     val database = getDesktopDatabaseBuilder(file).build()
@@ -54,6 +55,8 @@ class DesktopDatabaseMigrationTest {
                         assertEquals(425, cached.offsetMs)
                         assertEquals("Saved translation", cached.translatedLyrics)
                         assertFalse(cached.isUserSelected)
+                        assertNull(cached.missLookupKey)
+                        assertNull(cached.missExpiresAt)
                         assertTrue(requireNotNull(database.dao().cachedLyrics("local")).isUserSelected)
                     } finally {
                         database.close()

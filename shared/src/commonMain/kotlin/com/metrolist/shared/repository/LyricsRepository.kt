@@ -41,6 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -199,8 +200,6 @@ class LyricsRepository(
     private val translationLocks = linkedMapOf<String, Mutex>()
     private val songwritersCacheGuard = Mutex()
     private val songwritersCache = linkedMapOf<String, List<String>>()
-    private val negativeCacheGuard = Mutex()
-    private val negativeCache = linkedMapOf<LyricsLookupKey, Long>()
 
     private val previewLyricsMutex = Mutex()
     private var previewLyrics: LyricsProviderResult? = null
@@ -265,22 +264,17 @@ class LyricsRepository(
         isVideoContext: Boolean = false,
         preferVideoProviders: Boolean = false,
     ): LyricsWithProviderModel? {
-        val providers =
-            preferredProviders.filter { it != LyricsProvider.AUTO }.distinct().let {
-                if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
+        val lookupKey = lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders)
+        val providers = lookupKey.providers
+        val cachedLyrics =
+            databaseDao?.cachedLyrics(videoId)?.let { cached ->
+                if (skipCache && cached.provider == LyricsEntity.LYRICS_NOT_FOUND) {
+                    databaseDao.cacheLyricsIfUnchanged(cached.copy(missLookupKey = null, missExpiresAt = null), cached)
+                } else {
+                    cached
+                }
             }
-        val lookupKey = LyricsLookupKey(videoId, title, artist, duration, album, providers)
-        val cachedLyrics = databaseDao?.cachedLyrics(videoId)
-        // Persisted misses require this session's matching, unexpired lookup.
-        negativeCacheGuard.withLock {
-            val cachedAt = negativeCache[lookupKey]
-            if (!skipCache && cachedLyrics?.provider == LyricsEntity.LYRICS_NOT_FOUND &&
-                cachedAt != null && nowMs() - cachedAt in 0 until NEGATIVE_CACHE_TTL_MS
-            ) {
-                return null
-            }
-            negativeCache.keys.removeAll { it.videoId == videoId }
-        }
+        if (!skipCache && cachedMissExpiry(cachedLyrics, lookupKey) != null) return null
         if (!skipCache) {
             cachedLyrics
                 ?.takeIf { entity ->
@@ -357,15 +351,11 @@ class LyricsRepository(
                             lyrics = finalResult?.lyrics.orEmpty(),
                             provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
                             offsetMs = offsetMs,
+                            missLookupKey = if (finalResult == null) Json.encodeToString(lookupKey) else null,
+                            missExpiresAt = if (finalResult == null) nowMs() + NEGATIVE_CACHE_TTL_MS else null,
                         ),
                         expected = cachedLyrics,
                     )
-            if (stored?.provider == LyricsEntity.LYRICS_NOT_FOUND && finalResult == null) {
-                negativeCacheGuard.withLock {
-                    if (negativeCache.size >= 100) negativeCache.remove(negativeCache.keys.first())
-                    negativeCache[lookupKey] = nowMs()
-                }
-            }
             return stored
                 ?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
                 ?.takeIf {
@@ -465,6 +455,48 @@ class LyricsRepository(
         val failed: Boolean = false,
     )
 
+    suspend fun getCachedLyricsMissExpiry(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        preferredProviders: List<LyricsProvider>,
+        isVideoContext: Boolean = false,
+        preferVideoProviders: Boolean = false,
+    ): Long? =
+        cachedMissExpiry(
+            databaseDao?.cachedLyrics(videoId),
+            lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders),
+        )
+
+    private fun cachedMissExpiry(
+        entity: LyricsEntity?,
+        lookupKey: LyricsLookupKey,
+    ): Long? {
+        if (entity?.provider != LyricsEntity.LYRICS_NOT_FOUND || entity.missLookupKey != Json.encodeToString(lookupKey)) return null
+        val expiresAt = entity.missExpiresAt ?: return null
+        return expiresAt.takeIf { nowMs() in (it - NEGATIVE_CACHE_TTL_MS) until it }
+    }
+
+    private fun lyricsLookupKey(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        preferredProviders: List<LyricsProvider>,
+        isVideoContext: Boolean,
+        preferVideoProviders: Boolean,
+    ): LyricsLookupKey {
+        val providers =
+            preferredProviders.filter { it != LyricsProvider.AUTO }.distinct().let {
+                if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
+            }
+        return LyricsLookupKey(videoId, title, artist, duration, album, providers, isVideoContext)
+    }
+
+    @Serializable
     private data class LyricsLookupKey(
         val videoId: String,
         val title: String,
@@ -472,6 +504,7 @@ class LyricsRepository(
         val duration: Long?,
         val album: String?,
         val providers: List<LyricsProvider>,
+        val isVideoContext: Boolean,
     )
 
     suspend fun selectProviderResult(

@@ -53,7 +53,8 @@ interface CacheDao {
         if (current != expected &&
             (
                 current?.lyrics != previous.lyrics || current.provider != previous.provider ||
-                    current.isUserSelected != previous.isUserSelected
+                    current.isUserSelected != previous.isUserSelected ||
+                    current.missLookupKey != previous.missLookupKey || current.missExpiresAt != previous.missExpiresAt
             )
         ) {
             return current

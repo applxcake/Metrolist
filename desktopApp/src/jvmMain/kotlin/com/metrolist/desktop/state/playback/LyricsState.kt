@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 object LyricsState {
@@ -60,7 +61,8 @@ object LyricsState {
     private var lyricsOffsetSaveJob: Job? = null
     private var lyricsRequestId = 0L
     private var providerResultsRequestId = 0L
-    private var lyricsRequestKey: String? = null
+    private var lyricsRequestKey: List<Any?>? = null
+    private var lyricsMissExpiresAt: Long? = null
 
     private val defaultLyricsOrder = LyricsProvider.userConfigurable
 
@@ -103,6 +105,7 @@ object LyricsState {
         ++lyricsRequestId
         ++providerResultsRequestId
         lyricsRequestKey = null
+        lyricsMissExpiresAt = null
         lyricsFetchJob?.cancel()
         providerResultsJob?.cancel()
         lyricsRetimingJob?.cancel()
@@ -135,9 +138,24 @@ object LyricsState {
         song: SongItem,
         skipCache: Boolean = false,
     ) {
-        val requestKey = "${song.id}\u0000$lyricsProviderOrder\u0000$lyricsEnabledProviders"
-        if (!skipCache && lyricsRequestKey == requestKey) return
+        val preferred =
+            LyricsProvider.preferredProvidersForFetch(
+                lyricsProviderOrder,
+                lyricsEnabledProviders,
+                preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
+            )
+        val isVideoContext = isMvActive(song)
+        val requestKey = listOf(song.id, song.title, song.artists, song.duration, song.album, preferred, isVideoContext)
+        if (!skipCache && lyricsRequestKey == requestKey &&
+            (
+                lyricsFetchJob?.isActive == true || !currentLyrics.isNullOrBlank() ||
+                    lyricsMissExpiresAt?.let { Clock.System.now().toEpochMilliseconds() < it } == true
+            )
+        ) {
+            return
+        }
         lyricsRequestKey = requestKey
+        lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob
@@ -158,7 +176,7 @@ object LyricsState {
         providerResults = emptyList()
         isProviderResultsLoading = false
         mvLyricsRetimed = false
-        isLyricsLoading = true
+        isLyricsLoading = false
         lyricsFetchJob =
             AppState.scope.launch {
                 withContext(Dispatchers.IO) {
@@ -167,19 +185,25 @@ object LyricsState {
                 }
                 if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
                 try {
-                    val preferred =
-                        LyricsProvider.preferredProvidersForFetch(
-                            lyricsProviderOrder,
-                            lyricsEnabledProviders,
-                            preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
-                        )
+                    suspend fun cachedMissExpiry(): Long? =
+                        withContext(Dispatchers.IO) {
+                            lyricsRepository.getCachedLyricsMissExpiry(
+                                videoId = song.id,
+                                title = song.title,
+                                artist = song.artists.joinToString { it.name },
+                                duration = (song.duration ?: 0) * 1000,
+                                album = song.album?.name,
+                                preferredProviders = preferred,
+                                isVideoContext = isVideoContext,
+                            )
+                        }
+                    val cachedMiss = if (skipCache) null else cachedMissExpiry()
                     val offsetMs = withContext(Dispatchers.IO) { lyricsRepository.getLyricsOffset(activeLyricsVideoId(song)) }
-                    // MV lyrics context: true when video player is actively enabled/open, or if the played item is a music video
-                    val isVideoContext =
-                        song.isVideoSong ||
-                            PlayerState.isVideoActive ||
-                            UiState.showVideoViewer ||
-                            UiState.showVideoFullscreen
+                    if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
+                    lyricsMissExpiresAt = cachedMiss
+                    currentLyricsOffsetMs = offsetMs
+                    if (cachedMiss != null) return@launch
+                    isLyricsLoading = true
                     val result =
                         withContext(Dispatchers.IO) {
                             lyricsRepository.getLyrics(
@@ -196,17 +220,24 @@ object LyricsState {
 
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
 
-                    val document = withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseMlxDocument) }
+                    if (result == null) {
+                        val expiresAt = cachedMissExpiry()
+                        if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
+                        lyricsMissExpiresAt = expiresAt
+                        return@launch
+                    }
+
+                    val document = withContext(Dispatchers.Default) { result.lyrics.let(LyricsUtils::parseMlxDocument) }
                     val parsed =
                         document?.lines
-                            ?: withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty() }
+                            ?: withContext(Dispatchers.Default) { result.lyrics.let(LyricsUtils::parseLyrics) }
                     if (PlayerState.currentTrack?.id != song.id || requestId != lyricsRequestId) return@launch
-                    currentLyrics = result?.lyrics
+                    currentLyrics = result.lyrics
                     currentLyricsAgents = document?.agents ?: emptyMap()
                     val mlxSongwriters = document?.song?.songwriters.orEmpty()
                     currentLyricsSongwriters = mlxSongwriters
                     currentLyricsEntries = parsed
-                    currentLyricsProvider = result?.provider
+                    currentLyricsProvider = result.provider
                     currentLyricsOffsetMs = offsetMs
                     mvLyricsRetimed = false
 
@@ -284,7 +315,7 @@ object LyricsState {
                     }
                 } finally {
                     if (PlayerState.currentTrack?.id == song.id && requestId == lyricsRequestId) {
-                        if (currentLyrics.isNullOrBlank()) lyricsRequestKey = null
+                        if (currentLyrics.isNullOrBlank() && lyricsMissExpiresAt == null) lyricsRequestKey = null
                         isLyricsLoading = false
                     }
                 }
@@ -339,6 +370,7 @@ object LyricsState {
         song: SongItem,
         result: LyricsProviderResult,
     ) {
+        lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         ++providerResultsRequestId
         val previousFetchJob = lyricsFetchJob
@@ -410,6 +442,7 @@ object LyricsState {
         song: SongItem,
         lyricsText: String,
     ) {
+        lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = lyricsRetimingJob

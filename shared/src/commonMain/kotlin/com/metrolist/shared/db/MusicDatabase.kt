@@ -43,7 +43,13 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 59
+const val DATABASE_VERSION = 60
+
+internal val MIGRATION_59_60_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN missLookupKey TEXT",
+        "ALTER TABLE lyrics ADD COLUMN missExpiresAt INTEGER",
+    )
 
 internal val MIGRATION_57_58_SQL =
     listOf(

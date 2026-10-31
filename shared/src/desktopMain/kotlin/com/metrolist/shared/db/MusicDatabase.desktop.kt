@@ -9,6 +9,13 @@ import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
+val MIGRATION_59_60 =
+    object : Migration(59, 60) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_59_60_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
 val MIGRATION_58_59 =
     object : Migration(58, 59) {
         override fun migrate(connection: SQLiteConnection) {
@@ -225,5 +232,6 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             MIGRATION_56_57,
             MIGRATION_57_58,
             MIGRATION_58_59,
+            MIGRATION_59_60,
         )
 }
