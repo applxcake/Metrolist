@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -124,6 +124,7 @@ import org.jetbrains.compose.resources.stringResource
 fun LibraryScreen(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme,
+    libraryGridState: LazyGridState,
 ) {
     var selectedFilter by
         remember {
@@ -164,7 +165,6 @@ fun LibraryScreen(
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
     var playlistDeleteFailed by remember { mutableStateOf(false) }
     var showHiddenItems by remember { mutableStateOf(false) }
-    val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
     val autoPlaylists = libraryAutoPlaylists()

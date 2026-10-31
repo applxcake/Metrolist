@@ -6,6 +6,8 @@ Inline search history supports arrow-key selection, Enter to submit and Delete t
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
+Library retains its scroll position when navigating away and returning through Back or the Library navigation item, in both grid and list views. The desktop content host owns this state for the current session; it is not saved across app restarts.
+
 The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. The compact and medium layouts, swapped controls, and action order are preserved. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
 
 ## Linux login and window integration
