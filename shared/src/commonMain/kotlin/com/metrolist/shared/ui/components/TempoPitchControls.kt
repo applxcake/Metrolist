@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,18 +23,29 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.playback_pitch
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.playback_speed_value
 import com.metrolist.shared.generated.resources.reset
+import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.tempo_pitch_delete_preset
+import com.metrolist.shared.generated.resources.tempo_pitch_preset_name
+import com.metrolist.shared.generated.resources.tempo_pitch_presets
+import com.metrolist.shared.generated.resources.tempo_pitch_save_preset
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.utils.playbackPitchToSemitones
@@ -62,7 +76,52 @@ fun TempoPitchControls(
     LaunchedEffect(linkPitchToSpeed) {
         if (linkPitchToSpeed) onPitchChange(currentSpeed)
     }
-    Column {
+    val presets = Settings.shared.tempoPitchPresets
+    var savingPreset by rememberSaveable { mutableStateOf(false) }
+    var presetName by rememberSaveable { mutableStateOf("") }
+    var deletingPresetId by rememberSaveable { mutableStateOf<String?>(null) }
+    if (savingPreset) {
+        AlertDialog(
+            onDismissRequest = { savingPreset = false },
+            title = { Text(stringResource(Res.string.tempo_pitch_save_preset)) },
+            text = {
+                OutlinedTextField(
+                    value = presetName,
+                    onValueChange = { presetName = it },
+                    label = { Text(stringResource(Res.string.tempo_pitch_preset_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = presetName.isNotBlank(),
+                    onClick = {
+                        Settings.shared.saveTempoPitchPreset(presetName, speed, pitch)
+                        savingPreset = false
+                    },
+                ) { Text(stringResource(Res.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { savingPreset = false }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+    presets.firstOrNull { it.id == deletingPresetId }?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { deletingPresetId = null },
+            text = { Text(stringResource(Res.string.tempo_pitch_delete_preset, preset.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.shared.deleteTempoPitchPreset(preset.id)
+                    deletingPresetId = null
+                }) { Text(stringResource(Res.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingPresetId = null }) { Text(stringResource(Res.string.cancel)) }
+            },
+        )
+    }
+    Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(speedLabel)
         Text(stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(speed)))
         val speedState = rememberSliderState(value = speed.coerceIn(0.5f, 2f), trackRange = 0.5f..2f, steps = 29)
@@ -84,6 +143,23 @@ fun TempoPitchControls(
                 onValueChange = { onPitchChange(semitonesToPlaybackPitch(it.roundToInt())) },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = pitchLabel },
             )
+        }
+        TextButton(onClick = {
+            presetName = ""
+            savingPreset = true
+        }) { Text(stringResource(Res.string.tempo_pitch_save_preset)) }
+        if (presets.isNotEmpty()) {
+            Text(stringResource(Res.string.tempo_pitch_presets))
+            presets.forEach { preset ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { preset.apply(speedEnabled, varispeed, onSpeedChange, onPitchChange) },
+                        enabled = preset.canApply(speedEnabled, varispeed),
+                        modifier = Modifier.weight(1f),
+                    ) { Text(preset.name) }
+                    TextButton(onClick = { deletingPresetId = preset.id }) { Text(stringResource(Res.string.delete)) }
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

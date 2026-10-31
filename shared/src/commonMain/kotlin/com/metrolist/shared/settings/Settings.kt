@@ -134,6 +134,7 @@ import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
 import com.metrolist.shared.constants.SponsorBlockEnabledKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
+import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
 import com.metrolist.shared.constants.VarispeedKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -160,6 +161,7 @@ import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import kotlin.uuid.Uuid
 import com.russhwolf.settings.Settings as KmpSettings
 
 /**
@@ -283,6 +285,24 @@ class Settings(
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey, 1f)
     var playbackPitch by preference(PlaybackPitchKey, 1f)
+    private var tempoPitchPresetsJson by preference(TempoPitchPresetsJsonKey, "[]")
+
+    val tempoPitchPresets: List<TempoPitchPreset> by derivedStateOf { TempoPitchPreset.decode(tempoPitchPresetsJson) }
+
+    fun saveTempoPitchPreset(
+        name: String,
+        speed: Float,
+        pitch: Float,
+    ) {
+        val preset = TempoPitchPreset(id = Uuid.random().toString(), name = name.trim(), speed = speed, pitch = pitch)
+        if (!preset.isValid) return
+        tempoPitchPresetsJson = Json.encodeToString(tempoPitchPresets + preset)
+    }
+
+    fun deleteTempoPitchPreset(id: String) {
+        tempoPitchPresetsJson = Json.encodeToString(tempoPitchPresets.filterNot { it.id == id })
+    }
+
     var varispeed by preference(VarispeedKey, false)
     var audioTrackPlaybackParams by preference(AudioTrackPlaybackParamsKey, false)
     var equalizerProfilesJson by preference(EqualizerProfilesJsonKey, "")
