@@ -80,6 +80,8 @@ The shared artist screen provides previous/next buttons and a draggable horizont
 
 The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
+Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.
+
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.

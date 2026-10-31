@@ -97,6 +97,7 @@ import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -412,7 +413,7 @@ fun SpeedDialGridItem(
                 ExplicitBadge()
             }
             Text(
-                text = item.title,
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 color = Color.White,
