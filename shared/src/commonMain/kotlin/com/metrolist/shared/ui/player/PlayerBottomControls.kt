@@ -75,10 +75,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun Modifier.focusedPlayerBorder(shape: Shape): Modifier {
+internal fun Modifier.focusedPlayerBorder(
+    shape: Shape,
+    color: Color = MaterialTheme.colorScheme.primary,
+    borderWidth: Dp = 2.dp,
+): Modifier {
     var isFocused by remember { mutableStateOf(false) }
     return onFocusChanged { isFocused = it.isFocused }
-        .then(if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+        .then(if (isFocused) Modifier.border(borderWidth, color, shape) else Modifier)
 }
 
 @Composable

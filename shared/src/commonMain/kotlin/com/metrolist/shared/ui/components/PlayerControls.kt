@@ -232,7 +232,7 @@ fun PlayerPrimaryControls(
                     .height(buttonHeight)
                     .widthIn(min = minPlayWidth)
                     .weight(playPauseWeight)
-                    .tvFocusHighlight(playShape, scale = 1f)
+                    .tvFocusHighlight(playShape, scale = 1f, color = centerButtonContentColor)
                     .then(
                         if (playPauseFocusRequester != null) {
                             Modifier.focusRequester(playPauseFocusRequester)
@@ -476,8 +476,11 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
-                                .tvFocusHighlight(ButtonGroupDefaults.connectedTrailingButtonShape, scale = 1f)
-                                .semantics { contentDescription = likeDesc },
+                                .tvFocusHighlight(
+                                    ButtonGroupDefaults.connectedTrailingButtonShape,
+                                    scale = 1f,
+                                    color = if (isLiked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                ).semantics { contentDescription = likeDesc },
                     ) {
                         Icon(
                             if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,

@@ -1588,7 +1588,7 @@ private fun FocusedPlayerActionIconButton(
         modifier =
             Modifier
                 .size(48.dp)
-                .focusedPlayerBorder(shape),
+                .focusedPlayerBorder(shape, color = MaterialTheme.colorScheme.onPrimary, borderWidth = 3.dp),
         content = content,
     )
 }
