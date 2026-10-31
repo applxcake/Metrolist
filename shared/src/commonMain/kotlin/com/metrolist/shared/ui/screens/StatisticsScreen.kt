@@ -4,6 +4,7 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -55,8 +57,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -80,6 +84,7 @@ import com.metrolist.shared.generated.resources.n_month
 import com.metrolist.shared.generated.resources.n_week
 import com.metrolist.shared.generated.resources.n_year
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.statistics_activity
 import com.metrolist.shared.generated.resources.statistics_detailed
@@ -168,6 +173,11 @@ fun StatisticsScreen(
     onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val isRefreshing = state.isLoading && state.hasLoaded
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (isRefreshing) 0.7f else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+    )
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -208,12 +218,25 @@ fun StatisticsScreen(
             state.errorMessage?.let { message ->
                 Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
             }
+            // Reserve the indicator's space so refreshing never moves the content or scroll position.
+            Box(Modifier.fillMaxWidth().height(10.dp)) {
+                if (isRefreshing) {
+                    val refreshing = stringResource(Res.string.refreshing)
+                    LinearWavyProgressIndicator(
+                        modifier =
+                            Modifier.fillMaxWidth().semantics {
+                                contentDescription = refreshing
+                                liveRegion = LiveRegionMode.Polite
+                            },
+                    )
+                }
+            }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val useSplitLayout = maxWidth >= 900.dp
                 if (state.isLoading && !state.hasLoaded) {
                     LoadingScreen(Modifier.background(MaterialTheme.colorScheme.surface))
                 } else if (useSplitLayout) {
-                    Row(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
                         OverviewPane(state, Modifier.weight(1f).fillMaxHeight(), bottomContentPadding)
                         VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 16.dp))
                         DetailedPane(
@@ -228,7 +251,7 @@ fun StatisticsScreen(
                         )
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
                         Box(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
                             contentAlignment = Alignment.Center,
