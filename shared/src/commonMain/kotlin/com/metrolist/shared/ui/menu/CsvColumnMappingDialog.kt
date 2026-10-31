@@ -53,8 +53,9 @@ fun CsvColumnMappingDialog(
     csv: CsvPlaylist,
     onDismiss: () -> Unit,
     onConfirm: (CsvColumnMapping) -> Unit,
+    initialMapping: CsvColumnMapping = csv.guessMapping(),
 ) {
-    var mapping by remember(csv) { mutableStateOf(csv.guessMapping()) }
+    var mapping by remember(csv) { mutableStateOf(initialMapping) }
     var submitting by remember(csv) { mutableStateOf(false) }
     val previewScroll = rememberScrollState()
     AlertDialog(

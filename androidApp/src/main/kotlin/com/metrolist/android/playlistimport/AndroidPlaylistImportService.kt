@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.R
+import com.metrolist.shared.playlistimport.CsvColumnMapping
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -45,7 +46,17 @@ internal data class PlaylistImportPreparationResult(
     val requestId: String,
     val type: PlaylistImportPreparationType,
     val result: Result<Any?>,
-)
+    val previous: PlaylistImportPreparationResult? = null,
+    val csvMapping: CsvColumnMapping? = null,
+) {
+    fun close() {
+        try {
+            (result.getOrNull() as? AutoCloseable)?.close()
+        } finally {
+            previous?.close()
+        }
+    }
+}
 
 internal class PlaylistImportPreparationStore {
     private val _result = MutableStateFlow<PlaylistImportPreparationResult?>(null)
@@ -61,13 +72,32 @@ internal class PlaylistImportPreparationStore {
 
     @Synchronized
     fun clear(requestId: String? = null) {
-        if (requestId == null || _result.value?.requestId == requestId) _result.value = null
+        if (requestId == null || _result.value?.requestId == requestId) take()?.close()
     }
 
     @Synchronized
-    fun replaceImportData(data: ImportedPlaylistData) {
+    fun take(): PlaylistImportPreparationResult? = _result.value.also { _result.value = null }
+
+    @Synchronized
+    fun restorePrevious(): Boolean {
+        val previous = _result.value?.previous ?: return false
+        _result.value = previous
+        return true
+    }
+
+    @Synchronized
+    fun replaceImportData(
+        data: ImportedPlaylistData,
+        csvMapping: CsvColumnMapping? = null,
+    ) {
         val current = checkNotNull(_result.value) { "No playlist import result is waiting" }
-        _result.value = current.copy(type = PlaylistImportPreparationType.IMPORT_DATA, result = Result.success(data))
+        _result.value =
+            current.copy(
+                type = PlaylistImportPreparationType.IMPORT_DATA,
+                result = Result.success(data),
+                previous = if (csvMapping == null) current else current.copy(csvMapping = csvMapping),
+                csvMapping = null,
+            )
     }
 
     fun hasResult(): Boolean = _result.value != null
@@ -167,7 +197,7 @@ object AndroidPlaylistImportTransfer {
             ) {
                 return@synchronized Result.failure(IllegalStateException(context.getString(R.string.backup_restore_busy)))
             }
-            if (replaceRetainedResult) preparationStore.clear()
+            val previous = if (replaceRetainedResult) preparationStore.take() else null
             val statusId = PlaylistImportStatusManager.startImport(playlistTitle, source)
             Result.success(
                 PendingRequest(
@@ -176,6 +206,7 @@ object AndroidPlaylistImportTransfer {
                     playlistTitle = playlistTitle,
                     source = source,
                     preparationType = preparationType,
+                    previousPreparation = previous,
                     result = CompletableDeferred(),
                     work = { update ->
                         val value = block(update)
@@ -228,7 +259,9 @@ object AndroidPlaylistImportTransfer {
         val type = request.preparationType
         val result = request.preparationResult
         if (type != null && result != null) {
-            preparationStore.publish(PlaylistImportPreparationResult(request.requestId, type, result))
+            preparationStore.publish(PlaylistImportPreparationResult(request.requestId, type, result, request.previousPreparation))
+        } else {
+            request.previousPreparation?.close()
         }
     }
 
@@ -236,7 +269,12 @@ object AndroidPlaylistImportTransfer {
 
     internal fun clearPreparationResult(requestId: String) = preparationStore.clear(requestId)
 
-    internal fun replacePreparationResult(data: ImportedPlaylistData) = preparationStore.replaceImportData(data)
+    internal fun replacePreparationResult(
+        data: ImportedPlaylistData,
+        csvMapping: CsvColumnMapping? = null,
+    ) = preparationStore.replaceImportData(data, csvMapping)
+
+    internal fun restorePreviousPreparation(): Boolean = preparationStore.restorePrevious()
 
     @Synchronized
     internal fun cancel(requestId: String): Boolean {
@@ -244,6 +282,7 @@ object AndroidPlaylistImportTransfer {
         pending = null
         PlaylistImportStatusManager.cancel(request.statusId)
         complete(request, Result.failure(CancellationException()), replayPreparation = false)
+        request.previousPreparation?.close()
         return true
     }
 
@@ -257,7 +296,7 @@ object AndroidPlaylistImportTransfer {
         PlaylistImportStatusManager.fail(request.statusId, ImportProgressState.Failed(error.message.orEmpty(), error))
         request.result.complete(Result.failure(error))
         request.preparationType?.let { type ->
-            preparationStore.publish(PlaylistImportPreparationResult(requestId, type, Result.failure(error)))
+            preparationStore.publish(PlaylistImportPreparationResult(requestId, type, Result.failure(error), request.previousPreparation))
         }
     }
 
@@ -270,6 +309,7 @@ object AndroidPlaylistImportTransfer {
         val result: CompletableDeferred<Result<Any?>>,
         val work: suspend ((ImportProgressState) -> Unit) -> TaskOutcome,
         var preparationResult: Result<Any?>? = null,
+        val previousPreparation: PlaylistImportPreparationResult? = null,
     )
 
     internal data class TaskOutcome(
