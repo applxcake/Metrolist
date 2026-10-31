@@ -725,12 +725,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                             settings.playerType.name
                         },
                 ) { settings.playerType = PlayerType.valueOf(it) }
-                switch(
-                    id = "immersivePlayer",
-                    title = stringResource(Res.string.immersive_player),
-                    description = stringResource(Res.string.immersive_player_description),
-                    checked = settings.immersivePlayer,
-                ) { settings.immersivePlayer = it }
+                if (host.platform != SettingsPlatform.DESKTOP) {
+                    switch(
+                        id = "immersivePlayer",
+                        title = stringResource(Res.string.immersive_player),
+                        description = stringResource(Res.string.immersive_player_description),
+                        checked = settings.immersivePlayer,
+                    ) { settings.immersivePlayer = it }
+                }
                 switch(
                     id = "roundedPlayButton",
                     title = stringResource(Res.string.use_rounded_rect_play_button),
