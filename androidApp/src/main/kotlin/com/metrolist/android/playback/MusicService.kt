@@ -1812,6 +1812,7 @@ class MusicService :
         if (playbackPersistenceLifecycle.restoring) null else queueCoordinator.buildPersistPlayerState()
 
     private fun savePlaybackState() {
+        if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         if (!playbackPersistenceLifecycle.canSave(Settings.shared.persistentQueue)) return
         val state = buildPersistPlayerState()
         if (!shouldPersistPlaybackState(lastPersistenceState, state)) return
@@ -1820,6 +1821,7 @@ class MusicService :
     }
 
     private fun saveFinalPlaybackState(): Job? {
+        if (!playbackPersistenceLifecycle.restoring) queueCoordinator.saveShuffleMode()
         if (!playbackPersistenceLifecycle.canSave(Settings.shared.persistentQueue)) return finalPlaybackPersistence
         val request = playbackPersistenceWriter.request(buildPersistPlayerState())
         // The final checkpoint must outlive serviceScope cancellation, but must not serialize or fsync on main.
@@ -1834,6 +1836,7 @@ class MusicService :
     internal suspend fun awaitPlaybackRestore() = playbackRestoreJob.join()
 
     private suspend fun restorePersistedPlayback() {
+        queueCoordinator.restoreShuffleMode()
         if (!Settings.shared.persistentQueue) {
             Settings.shared.pendingContinuePlayback = false
             return

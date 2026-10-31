@@ -100,6 +100,16 @@ internal class AndroidQueueCoordinator(
     private var pendingRestorePositionMs: Long? = null
     private var restoredSongId: String? = null
 
+    fun saveShuffleMode() {
+        val queue = player.queueSnapshots.value
+        if (queue.displayedItems.isNotEmpty()) Settings.shared.shuffleEnabled = queue.isShuffled
+    }
+
+    fun restoreShuffleMode() {
+        _shuffleModeEnabled.value =
+            restoredShuffleMode(Settings.shared.shuffleEnabled, Settings.shared.rememberShuffleAndRepeat)
+    }
+
     fun buildPersistPlayerState(): PersistPlayerState? {
         if (!Settings.shared.persistentQueue) return null
         val queue = player.queueSnapshots.value
@@ -286,7 +296,7 @@ internal class AndroidQueueCoordinator(
         val shuffleEnabled =
             newQueueShuffleEnabled(
                 requestedShuffle = shuffleModeEnabled,
-                currentShuffle = player.isShuffleEnabled,
+                currentShuffle = if (player.songQueue.value.isEmpty()) _shuffleModeEnabled.value else player.isShuffleEnabled,
                 persistentShuffle = Settings.shared.persistentShuffleAcrossQueues,
             )
         if (!fromRemote &&
