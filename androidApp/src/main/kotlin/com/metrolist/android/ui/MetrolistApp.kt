@@ -311,7 +311,7 @@ import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.listentogether.ListenTogetherHostChangeEvents
+import com.metrolist.shared.ui.listentogether.ListenTogetherGlobalEvents
 import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
 import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
@@ -653,7 +653,7 @@ fun MetrolistApp(
             }.collectAsStateWithLifecycle(initialValue = emptySet())
         val snackbarHostState = remember { SnackbarHostState() }
         listenTogetherManager?.let { manager ->
-            ListenTogetherHostChangeEvents(manager) { snackbarHostState.showSnackbar(it) }
+            ListenTogetherGlobalEvents(manager) { snackbarHostState.showSnackbar(it) }
         }
         val addToPlaylist =
             rememberSongsPlaylistAdder(database) { completion ->

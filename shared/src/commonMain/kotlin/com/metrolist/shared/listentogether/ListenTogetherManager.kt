@@ -206,6 +206,7 @@ class ListenTogetherManager(
     val submittedSuggestions: StateFlow<Map<String, TrackInfo>> = _submittedSuggestions.asStateFlow()
     private val _pendingJoinRequests = MutableStateFlow<List<ListenTogetherJoinRequest>>(emptyList())
     val pendingJoinRequests: StateFlow<List<ListenTogetherJoinRequest>> = _pendingJoinRequests.asStateFlow()
+    private val autoApprovingSuggestions = mutableMapOf<String, ListenTogetherSuggestion>()
     private val _pendingSuggestions = MutableStateFlow<List<ListenTogetherSuggestion>>(emptyList())
     val pendingSuggestions: StateFlow<List<ListenTogetherSuggestion>> = _pendingSuggestions.asStateFlow()
     private val _pendingQueueImport = MutableStateFlow<PendingListenTogetherQueue?>(null)
@@ -530,6 +531,11 @@ class ListenTogetherManager(
     ) = launchSend(MessageTypes.KICK_USER, KickUserPayload(userId, reason))
 
     fun approveSuggestion(suggestionId: String) {
+        synchronized(participationLock) { autoApprovingSuggestions.remove(suggestionId) }
+        sendSuggestionApproval(suggestionId)
+    }
+
+    private fun sendSuggestionApproval(suggestionId: String) {
         launchSend(MessageTypes.APPROVE_SUGGESTION, ApproveSuggestionPayload(suggestionId)) {
             _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == suggestionId }
         }
@@ -539,6 +545,7 @@ class ListenTogetherManager(
         suggestionId: String,
         reason: String? = null,
     ) {
+        synchronized(participationLock) { autoApprovingSuggestions.remove(suggestionId) }
         launchSend(MessageTypes.REJECT_SUGGESTION, RejectSuggestionPayload(suggestionId, reason)) {
             _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == suggestionId }
         }
@@ -1161,6 +1168,10 @@ class ListenTogetherManager(
 
             MessageTypes.SUGGESTION_APPROVED -> {
                 if (payload is SuggestionApprovedPayload) {
+                    val autoApproved = synchronized(participationLock) { autoApprovingSuggestions.remove(payload.suggestionId) }
+                    if (autoApproved != null && _role.value == ListenTogetherRoomRole.HOST && _isInRoom.value) {
+                        _events.emit(ListenTogetherEvent.SuggestionAutoApproved(autoApproved))
+                    }
                     if (payload.suggestionId in _submittedSuggestions.value) {
                         _submittedSuggestions.value -= payload.suggestionId
                         emitNotice(ListenTogetherText.SUGGESTION_APPROVED)
@@ -1171,6 +1182,7 @@ class ListenTogetherManager(
 
             MessageTypes.SUGGESTION_REJECTED -> {
                 if (payload is SuggestionRejectedPayload) {
+                    synchronized(participationLock) { autoApprovingSuggestions.remove(payload.suggestionId) }
                     if (payload.suggestionId in _submittedSuggestions.value) {
                         _submittedSuggestions.value -= payload.suggestionId
                         emitNotice(ListenTogetherText.SUGGESTION_REJECTED)
@@ -1334,6 +1346,7 @@ class ListenTogetherManager(
                     users = state.users.map { it.copy(isHost = it.userId == payload.newHostId) },
                 )
             }
+        if (!becameHost) synchronized(participationLock) { autoApprovingSuggestions.clear() }
         _role.value = if (becameHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
         if (becameHost) {
             resetHostObservation()
@@ -1516,6 +1529,7 @@ class ListenTogetherManager(
         cancelRemotePlayback()
         synchronized(participationLock) {
             if (closed) return
+            if (!payload.isHost || _roomState.value?.roomCode != payload.roomCode) autoApprovingSuggestions.clear()
             restoredRoomCode = payload.roomCode
             _userId.value = payload.userId
             _role.value = if (payload.isHost) ListenTogetherRoomRole.HOST else ListenTogetherRoomRole.GUEST
@@ -1604,7 +1618,8 @@ class ListenTogetherManager(
             )
         _pendingSuggestions.value = _pendingSuggestions.value.filterNot { it.id == payload.suggestionId } + suggestion
         if (_autoApproveSongSuggestions.value) {
-            approveSuggestion(payload.suggestionId)
+            synchronized(participationLock) { autoApprovingSuggestions[payload.suggestionId] = suggestion }
+            sendSuggestionApproval(payload.suggestionId)
         }
         log(ListenTogetherLogLevel.INFO, presentationText.text(ListenTogetherText.SUGGESTION_RECEIVED))
     }
@@ -2023,6 +2038,7 @@ class ListenTogetherManager(
         _joinRequestPending.value = false
         _joinRequestSubmitted.value = false
         _pendingJoinRequests.value = emptyList()
+        synchronized(participationLock) { autoApprovingSuggestions.clear() }
         _pendingSuggestions.value = emptyList()
         _submittedSuggestions.value = emptyMap()
         _failedRoomTrack.value = null

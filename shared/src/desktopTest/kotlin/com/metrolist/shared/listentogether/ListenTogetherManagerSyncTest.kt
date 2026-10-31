@@ -1104,6 +1104,79 @@ class ListenTogetherManagerSyncTest {
             }
         }
 
+    @Test
+    fun automaticApprovalFeedbackRequiresConfirmationAndIsEmittedOnce() =
+        runBlocking {
+            val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
+            Settings.shared.listenTogetherAutoApproveSongSuggestions = true
+            val test = newManager(FakePlayback())
+            val events = mutableListOf<ListenTogetherEvent.SuggestionAutoApproved>()
+            val collector =
+                launch(start = CoroutineStart.UNDISPATCHED) {
+                    test.manager.events.collect { if (it is ListenTogetherEvent.SuggestionAutoApproved) events += it }
+                }
+            try {
+                val current = song("current")
+                test.manager.handleReconnected(hostReconnected(current, emptyList()))
+                val suggestion = track(song("suggested"))
+
+                suspend fun message(
+                    type: String,
+                    payload: Any,
+                ) = test.manager.handleBinary(MessageCodec().encode(type, payload))
+
+                suspend fun receive(id: String) =
+                    message(
+                        MessageTypes.SUGGESTION_RECEIVED,
+                        SuggestionReceivedPayload(id, "guest", "Guest", suggestion),
+                    )
+
+                suspend fun approve(id: String) = message(MessageTypes.SUGGESTION_APPROVED, SuggestionApprovedPayload(id, suggestion))
+
+                receive("auto")
+                message(MessageTypes.ERROR, ErrorPayload("server_error", "Failed"))
+                yield()
+                assertTrue(events.isEmpty())
+                test.manager.setAutoApproveSongSuggestions(false)
+                approve("auto")
+                approve("auto")
+                approve("unknown")
+                yield()
+                assertEquals(listOf(ListenTogetherSuggestion("auto", "guest", "Guest", suggestion)), events.map { it.suggestion })
+
+                receive("manual")
+                test.manager.approveSuggestion("manual")
+                approve("manual")
+                test.manager.setAutoApproveSongSuggestions(true)
+                receive("rejected")
+                message(MessageTypes.SUGGESTION_REJECTED, SuggestionRejectedPayload("rejected", null))
+                approve("rejected")
+                receive("manually-rejected")
+                test.manager.rejectSuggestion("manually-rejected")
+                approve("manually-rejected")
+                receive("manually-approved")
+                test.manager.approveSuggestion("manually-approved")
+                approve("manually-approved")
+                yield()
+                assertEquals(1, events.size)
+
+                receive("old-host")
+                message(MessageTypes.HOST_CHANGED, HostChangedPayload("guest", "Guest"))
+                message(MessageTypes.HOST_CHANGED, HostChangedPayload("host", "Host"))
+                approve("old-host")
+                receive("old-room")
+                test.manager.leaveRoom()
+                test.manager.handleReconnected(hostReconnected(current, emptyList()))
+                approve("old-room")
+                yield()
+                assertEquals(1, events.size)
+            } finally {
+                collector.cancel()
+                test.close()
+                Settings.shared.listenTogetherAutoApproveSongSuggestions = previous
+            }
+        }
+
     private fun canonicalQueueAdd(
         suggestion: TrackInfo,
         playlistNext: SongItem,

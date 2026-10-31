@@ -17,8 +17,10 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.shared.listentogether.ListenTogetherApprovalNotification
+import com.metrolist.shared.listentogether.ListenTogetherEvent
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.listentogether.ListenTogetherSuggestion
 import com.metrolist.shared.listentogether.listenTogetherApprovalNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +48,13 @@ internal class ListenTogetherNotifications(
         // Notifications may survive process death, but approval actions require the live room session.
         notifications.activeNotifications.filter { it.tag?.startsWith("metrolist-approval://") == true }.forEach {
             notifications.cancel(it.tag, it.id)
+        }
+        scope.launch {
+            manager.events.collect { event ->
+                if (event is ListenTogetherEvent.SuggestionAutoApproved && !screenVisible.value) {
+                    postAutoApproved(event.suggestion)
+                }
+            }
         }
         scope.launch {
             combine(
@@ -115,6 +124,32 @@ internal class ListenTogetherNotifications(
         notifications.cancel(request.notificationUri().toString(), 0)
     }
 
+    private fun postAutoApproved(suggestion: ListenTogetherSuggestion) {
+        val text = listOf(suggestion.fromUsername, suggestion.trackInfo.title).joinToString("\n")
+        val notification =
+            NotificationCompat
+                .Builder(application, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setSubText(application.getString(R.string.listen_together))
+                .setContentTitle(application.getString(R.string.listen_together_suggestion_auto_approved))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        application,
+                        0,
+                        Intent(application, MainActivity::class.java).setAction(MainActivity.ACTION_LISTEN_TOGETHER),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                ).setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .build()
+        try {
+            notifications.notify(AUTO_APPROVED_TAG, 0, notification)
+        } catch (_: SecurityException) {
+        }
+    }
+
     private fun post(
         tag: String,
         request: ListenTogetherApprovalNotification,
@@ -180,6 +215,7 @@ internal class ListenTogetherNotifications(
             .build()
 
     companion object {
+        private const val AUTO_APPROVED_TAG = "listen_together_auto_approved"
         private const val GROUP_KEY = "listen_together_approvals"
         private const val SUMMARY_TAG = "metrolist-approval://summary"
         private const val CHANNEL_ID = "listen_together_approvals"

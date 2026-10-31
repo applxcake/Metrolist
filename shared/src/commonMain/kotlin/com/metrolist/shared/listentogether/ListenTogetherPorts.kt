@@ -135,6 +135,10 @@ data class PendingListenTogetherQueue(
 )
 
 sealed interface ListenTogetherEvent {
+    data class SuggestionAutoApproved(
+        val suggestion: ListenTogetherSuggestion,
+    ) : ListenTogetherEvent
+
     data class Notice(
         val key: ListenTogetherText,
     ) : ListenTogetherEvent

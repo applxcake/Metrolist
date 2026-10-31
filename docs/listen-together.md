@@ -27,6 +27,8 @@ Keep the previously committed queue and station metadata until room-track resolu
 
 Pending joins can be cancelled and are resubmitted after a transport reconnect. Approval decisions stay visible until delivery. After reconnect attempts are exhausted, Retry resumes the connection while Leave Room unlocks local playback. Failed guest track loads show the affected track and a retry action.
 
+Auto-approved song suggestions notify the host only after server confirmation. Android keeps the confirmation notification separate from pending approval actions; all platforms also show an app-wide message. Rejections, manual decisions and leaving or losing the host role discard pending automatic-approval feedback.
+
 Leaving a room unlocks local playback. Reconnecting a host on the same track resumes publication without a new track barrier. Reconcile disconnected queue/volume edits against the server snapshot before publishing them again.
 
 Changing servers replaces an active or reconnecting connection immediately. It cancels pending room requests and clears the previous server's room and saved session; rooms are not transferred between servers. Selecting a server while disconnected only saves the selection.

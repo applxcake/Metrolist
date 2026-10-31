@@ -68,7 +68,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.listentogether.ListenTogetherHostChangeEvents
+import com.metrolist.shared.ui.listentogether.ListenTogetherGlobalEvents
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
@@ -87,7 +87,7 @@ fun AppContentHost(
 ) {
     val navigator = LocalNavigator.current
     val libraryGridState = rememberLazyGridState()
-    ListenTogetherHostChangeEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
+    ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     DeviceConnectPairingHost(
         state = deviceConnectState,

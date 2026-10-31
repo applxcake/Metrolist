@@ -202,6 +202,7 @@ import com.metrolist.shared.generated.resources.listen_together_share_logs
 import com.metrolist.shared.generated.resources.listen_together_submitting_join
 import com.metrolist.shared.generated.resources.listen_together_suggest_tracks_to_host
 import com.metrolist.shared.generated.resources.listen_together_suggestion_approved
+import com.metrolist.shared.generated.resources.listen_together_suggestion_auto_approved
 import com.metrolist.shared.generated.resources.listen_together_suggestion_rejected
 import com.metrolist.shared.generated.resources.listen_together_suggestion_submitted
 import com.metrolist.shared.generated.resources.listen_together_suggestion_waiting
@@ -2297,16 +2298,19 @@ internal fun listenTogetherPresentationMessages(): Map<ListenTogetherText, Strin
     )
 
 @Composable
-fun ListenTogetherHostChangeEvents(
+fun ListenTogetherGlobalEvents(
     manager: ListenTogetherManager,
     onMessage: suspend (String) -> Unit,
 ) {
+    val autoApproved by rememberUpdatedState(stringResource(Res.string.listen_together_suggestion_auto_approved))
     val hostChanged by rememberUpdatedState(stringResource(Res.string.listen_together_log_host_changed))
     val becameHost by rememberUpdatedState(stringResource(Res.string.listen_together_became_host))
     val currentOnMessage by rememberUpdatedState(onMessage)
     LaunchedEffect(manager) {
         manager.events.collect { event ->
-            if (event is ListenTogetherEvent.Notice) {
+            if (event is ListenTogetherEvent.SuggestionAutoApproved) {
+                currentOnMessage(autoApproved)
+            } else if (event is ListenTogetherEvent.Notice) {
                 when (event.key) {
                     ListenTogetherText.HOST_CHANGED -> currentOnMessage(hostChanged)
                     ListenTogetherText.BECAME_HOST -> currentOnMessage(becameHost)
@@ -2362,7 +2366,9 @@ private fun ListenTogetherEvents(
                     currentOnMessage(message, true)
                 }
 
-                is ListenTogetherEvent.Reconnecting -> {
+                is ListenTogetherEvent.SuggestionAutoApproved,
+                is ListenTogetherEvent.Reconnecting,
+                -> {
                     return@collect
                 }
             }

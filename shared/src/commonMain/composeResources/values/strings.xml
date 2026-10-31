@@ -5280,4 +5280,5 @@
     <string name="device_connect_direct_failed">Could not connect or complete pairing. Check the address, listening port, VPN access and pairing approval, then try again.</string>
     <string name="device_connect_default_device">Default playback device</string>
     <string name="device_connect_default_device_description">Start playback on this paired device when it is connected. Choose None to clear the default.</string>
+    <string name="listen_together_suggestion_auto_approved">Song suggestion auto-approved</string>
 </resources>
