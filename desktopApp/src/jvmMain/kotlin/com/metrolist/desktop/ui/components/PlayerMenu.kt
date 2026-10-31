@@ -736,7 +736,10 @@ fun PlayerMenuPanel(
                     ) {
                         showEqualizer = true
                     },
-                    PlayerMenuAction(MetrolistIcons.Outlined.Tune, stringResource(Res.string.tempo_and_pitch)) {
+                    PlayerMenuAction(
+                        MetrolistIcons.Outlined.Tune,
+                        stringResource(if (varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch),
+                    ) {
                         showTempoPitch = true
                     },
                     onShowDetailsDialog?.let { action ->

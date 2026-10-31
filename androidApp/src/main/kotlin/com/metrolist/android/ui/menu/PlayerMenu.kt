@@ -555,7 +555,10 @@ fun PlayerMenu(
                                 ),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Tune,
-                                    title = stringResource(Res.string.tempo_and_pitch),
+                                    title =
+                                        stringResource(
+                                            if (Settings.shared.varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch,
+                                        ),
                                     onClick = { showPlaybackSpeed = true },
                                 ),
                             ),
