@@ -1732,6 +1732,47 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun browseQueueActionPreservesPlaybackAndAppendsDuplicateOccurrences() =
+        runBlocking {
+            for (playing in listOf(false, true)) {
+                val current = song("current")
+                val selected = song("selected")
+                val backend = RecordingPlaybackPlayer(listOf(current, selected))
+                val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+                try {
+                    backend.currentPosition.value = 12_345L
+                    backend.isPlaying.value = playing
+                    val adapter =
+                        MediaSessionPlayer(
+                            musicPlayer = backend.player,
+                            repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                            isPlaybackLockedProvider = { false },
+                            isPlaybackLockedFlow = MutableStateFlow(false),
+                            mediaItemResolver = { selected },
+                            scope = scope,
+                        )
+                    val requestId = AutomotiveMediaIds.browseSong(AutomotiveMediaIds.SONGS, 1, selected.id)
+                    val result =
+                        addAutomotiveSongToQueue(
+                            requestId,
+                            { false },
+                            { listOf(mediaItem(selected.id)) },
+                            { adapter.addMediaItems(it.toMutableList()) },
+                        )
+                    assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
+                    assertEquals(listOf("current", "selected", "selected"), backend.songQueue.value.map { it.id })
+                    assertEquals(current.id, backend.currentSong.value?.id)
+                    assertEquals(0, backend.currentMediaItemIndex.value)
+                    assertEquals(12_345L, backend.currentPosition.value)
+                    assertEquals(playing, backend.isPlaying.value)
+                    assertEquals(0, backend.resumeCalls)
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+    @Test
     fun `adding after dismissal replaces retained queue and autoplays`() {
         val songs = listOf("old", "added", "next").associateWith(::song)
         val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old"), songs.getValue("added")))

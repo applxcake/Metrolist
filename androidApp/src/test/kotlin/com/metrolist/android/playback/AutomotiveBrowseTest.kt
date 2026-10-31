@@ -11,6 +11,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
 import com.metrolist.android.R
+import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.YouTubeRepository
@@ -152,6 +153,30 @@ class AutomotiveBrowseTest {
     }
 
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
+
+    @Test
+    fun browseSongsAdvertiseQueueActionAndResolveOnlyTheSelectedSong() =
+        runBlocking {
+            val library = library()
+            for (parent in listOf(
+                AutomotiveMediaIds.HOME,
+                AutomotiveMediaIds.HISTORY,
+                AutomotiveMediaIds.SONGS,
+                AutomotiveMediaIds.LIKED,
+                AutomotiveMediaIds.localPlaylist("local"),
+                AutomotiveMediaIds.youtubePlaylist("VLPLremote"),
+            )) {
+                val children = library.children(parent, 0, 100)
+                val songs = children.filter { it.mediaMetadata.isPlayable == true }
+                assertTrue(parent, songs.isNotEmpty())
+                for (song in songs) {
+                    assertEquals(listOf(MediaSessionConstants.ACTION_ADD_TO_QUEUE), song.mediaMetadata.supportedCommands)
+                    val request = MediaItem.Builder().setMediaId(song.mediaId).build()
+                    assertEquals(listOf(AutomotiveMediaIds.songId(song.mediaId)), library.resolveAddition(request).map { it.id })
+                }
+                assertTrue(children.filter { it.mediaMetadata.isBrowsable == true }.all { it.mediaMetadata.supportedCommands.isEmpty() })
+            }
+        }
 
     @Test
     fun evictedMediaDropsSongAndQueueAliasesAndRebuildsSelection() =

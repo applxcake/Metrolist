@@ -153,6 +153,7 @@ import java.util.concurrent.TimeoutException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import android.provider.Settings as AndroidSettings
+import androidx.media3.session.R as MediaSessionRes
 import com.metrolist.shared.generated.resources.Res as SharedRes
 import com.metrolist.shared.generated.resources.shuffle as sharedShuffle
 import com.metrolist.shared.generated.resources.start_radio as sharedStartRadio
@@ -741,7 +742,16 @@ class MusicService :
         mediaSession =
             MediaLibrarySession
                 .Builder(this, media3Player!!, AutomotiveSessionCallback())
-                .setSessionActivity(sessionActivityPendingIntent)
+                .setCommandButtonsForMediaItems(
+                    listOf(
+                        CommandButton
+                            .Builder(CommandButton.ICON_QUEUE_ADD)
+                            .setDisplayName(getString(R.string.add_to_queue))
+                            .setSessionCommand(MediaSessionConstants.CommandAddToQueue)
+                            .setIconUri(Uri.parse("android.resource://$packageName/${MediaSessionRes.drawable.media3_icon_queue_add}"))
+                            .build(),
+                    ),
+                ).setSessionActivity(sessionActivityPendingIntent)
                 .setMediaButtonPreferences(
                     ImmutableList.of(createPreviousButton(), createLikeButton(), createShuffleButton(), createRepeatButton()),
                 ).build()
@@ -2296,6 +2306,7 @@ class MusicService :
                     .add(MediaSessionConstants.CommandToggleRepeat)
                     .add(MediaSessionConstants.CommandToggleShuffle)
                     .add(MediaSessionConstants.CommandToggleStartRadio)
+                    .add(MediaSessionConstants.CommandAddToQueue)
                     .build()
             MediaArtworkProvider.allowedPackages += controller.packageName
             return MediaSession.ConnectionResult.accept(
@@ -2362,6 +2373,21 @@ class MusicService :
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
+                MediaSessionConstants.ACTION_ADD_TO_QUEUE -> {
+                    return serviceScope.future {
+                        addAutomotiveSongToQueue(
+                            mediaId = args.getString(MediaConstants.EXTRA_KEY_MEDIA_ID),
+                            isPlaybackLocked = { AndroidListenTogetherManager.isGuestPlaybackLocked },
+                            resolve = { item ->
+                                (application as App).startup.await()
+                                playbackRestoreJob.join()
+                                resolveMediaAdditions(listOf(item))
+                            },
+                            append = { items -> session.player.addMediaItems(items) },
+                        )
+                    }
+                }
+
                 MediaSessionConstants.ACTION_TOGGLE_LIKE -> {
                     toggleFavorite()
                 }
@@ -2523,27 +2549,32 @@ class MusicService :
             serviceScope.future {
                 (application as App).startup.await()
                 if (AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
-                val resolved =
-                    mediaItems.flatMap { item ->
-                        val query = item.requestMetadata.searchQuery
-                        if (query != null) {
-                            val queue = resolveVoiceSongs(voiceSearchRequest(query, item.requestMetadata.extras))
-                            queue.playlistPage?.let { page ->
-                                GlobalYouTubeRepository.instance.completePlaylistPage(page, applyContentFilters = false).songs
-                            } ?: queue.songs
-                        } else {
-                            automotiveLibrary.resolveAddition(item)
-                        }
-                    }
-                val playable =
-                    offlineAutomotiveQueue(
-                        AutomotiveSongResolution(BlockedContent.filterSongs(resolved), 0),
-                        PlaybackNetworkStateStore.current.connected,
-                        offlineAvailability(),
-                    )?.songs.orEmpty()
+                val playable = resolveMediaAdditions(mediaItems)
                 if (playable.isEmpty() || AndroidListenTogetherManager.isGuestPlaybackLocked) throw CancellationException()
-                playable.map(automotiveLibrary::playableItem)
+                playable
             }
+
+        private suspend fun resolveMediaAdditions(mediaItems: List<MediaItem>): List<MediaItem> {
+            val resolved =
+                mediaItems.flatMap { item ->
+                    val query = item.requestMetadata.searchQuery
+                    if (query != null) {
+                        val queue = resolveVoiceSongs(voiceSearchRequest(query, item.requestMetadata.extras))
+                        queue.playlistPage?.let { page ->
+                            GlobalYouTubeRepository.instance.completePlaylistPage(page, applyContentFilters = false).songs
+                        } ?: queue.songs
+                    } else {
+                        automotiveLibrary.resolveAddition(item)
+                    }
+                }
+            val playable =
+                offlineAutomotiveQueue(
+                    AutomotiveSongResolution(BlockedContent.filterSongs(resolved), 0),
+                    PlaybackNetworkStateStore.current.connected,
+                    offlineAvailability(),
+                )?.songs.orEmpty()
+            return playable.map(automotiveLibrary::playableItem)
+        }
 
         override fun onPlaybackResumption(
             mediaSession: MediaSession,

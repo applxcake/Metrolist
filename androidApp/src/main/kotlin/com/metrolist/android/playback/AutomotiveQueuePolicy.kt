@@ -1,11 +1,16 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 
 internal fun nextMediaSessionRepeatMode(mode: Int): Int =
     when (mode) {
@@ -50,5 +55,39 @@ internal fun automotivePlaybackErrorCode(error: Throwable?): Int {
         PlaybackFailureCategory.DECODER -> PlaybackException.ERROR_CODE_DECODING_FAILED
         PlaybackFailureCategory.UNAVAILABLE -> PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
         else -> PlaybackException.ERROR_CODE_UNSPECIFIED
+    }
+}
+
+internal suspend fun addAutomotiveSongToQueue(
+    mediaId: String?,
+    isPlaybackLocked: () -> Boolean,
+    resolve: suspend (MediaItem) -> List<MediaItem>,
+    append: (List<MediaItem>) -> Unit,
+): SessionResult {
+    if (isPlaybackLocked()) return SessionResult(SessionError.ERROR_PERMISSION_DENIED)
+    if (mediaId == null || AutomotiveMediaIds.songId(mediaId).isNullOrBlank()) {
+        return SessionResult(SessionError.ERROR_BAD_VALUE)
+    }
+    return try {
+        val items = resolve(MediaItem.Builder().setMediaId(mediaId).build())
+        when {
+            isPlaybackLocked() -> {
+                SessionResult(SessionError.ERROR_PERMISSION_DENIED)
+            }
+
+            items.isEmpty() -> {
+                SessionResult(SessionError.ERROR_BAD_VALUE)
+            }
+
+            else -> {
+                append(items)
+                SessionResult(SessionResult.RESULT_SUCCESS)
+            }
+        }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Timber.e(error, "Automotive queue addition failed")
+        SessionResult(SessionError.ERROR_IO)
     }
 }

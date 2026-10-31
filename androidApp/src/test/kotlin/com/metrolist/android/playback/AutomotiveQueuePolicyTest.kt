@@ -1,7 +1,10 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamResolveException
@@ -10,9 +13,12 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -20,6 +26,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,6 +41,88 @@ class AutomotiveQueuePolicyTest {
     private val songs =
         listOf("missing", "download", "missing2", "cache", "download").map {
             SongItem(id = it, title = it, artists = emptyList(), album = null, thumbnail = null)
+        }
+
+    @Test
+    fun queueActionRejectsMissingMalformedAndCollectionIdsWithoutResolving() =
+        runBlocking {
+            for (id in listOf(null, "", "unknown", "auto:song:!", AutomotiveMediaIds.song(""), AutomotiveMediaIds.localPlaylist("local"))) {
+                val result = addAutomotiveSongToQueue(id, { false }, { error("Must not resolve") }, { error("Must not append") })
+                assertEquals(SessionError.ERROR_BAD_VALUE, result.resultCode)
+            }
+            val locked =
+                addAutomotiveSongToQueue(
+                    AutomotiveMediaIds.song("song"),
+                    { true },
+                    { error("Must not resolve") },
+                    { error("Must not append") },
+                )
+            assertEquals(SessionError.ERROR_PERMISSION_DENIED, locked.resultCode)
+        }
+
+    @Test
+    fun queueActionRechecksPlaybackLockAfterSuspendedResolution() =
+        runBlocking {
+            var locked = false
+            val started = CompletableDeferred<Unit>()
+            val resolved = CompletableDeferred<List<MediaItem>>()
+            val result =
+                async {
+                    addAutomotiveSongToQueue(
+                        AutomotiveMediaIds.song("song"),
+                        { locked },
+                        {
+                            started.complete(Unit)
+                            resolved.await()
+                        },
+                        { error("Must not append while locked") },
+                    )
+                }
+            started.await()
+            locked = true
+            resolved.complete(listOf(MediaItem.Builder().setMediaId("song").build()))
+            assertEquals(SessionError.ERROR_PERMISSION_DENIED, result.await().resultCode)
+        }
+
+    @Test
+    fun queueActionHandlesUnavailableSongsErrorsAndCancellationWithoutAppending() =
+        runBlocking {
+            val id = AutomotiveMediaIds.song("song")
+            val unavailable = addAutomotiveSongToQueue(id, { false }, { emptyList() }, { error("Must not append") })
+            assertEquals(SessionError.ERROR_BAD_VALUE, unavailable.resultCode)
+            val failure = addAutomotiveSongToQueue(id, { false }, { throw ConnectException() }, { error("Must not append") })
+            assertEquals(SessionError.ERROR_IO, failure.resultCode)
+            val cancellation = CancellationException("Cancelled request")
+            try {
+                addAutomotiveSongToQueue(id, { false }, { throw cancellation }, { error("Must not append") })
+                error("Cancellation must propagate")
+            } catch (actual: CancellationException) {
+                assertSame(cancellation, actual)
+            }
+        }
+
+    @Test
+    fun queueActionPassesTheSelectedBrowseIdAndAppendsResolvedItemsOnce() =
+        runBlocking {
+            val id = AutomotiveMediaIds.browseSong(AutomotiveMediaIds.HISTORY, 2, "song")
+            val resolved = listOf(MediaItem.Builder().setMediaId("song").build())
+            var appends = 0
+            val result =
+                addAutomotiveSongToQueue(
+                    id,
+                    { false },
+                    {
+                        assertEquals(id, it.mediaId)
+                        assertTrue(it.requestMetadata.searchQuery == null)
+                        resolved
+                    },
+                    {
+                        assertSame(resolved, it)
+                        appends++
+                    },
+                )
+            assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
+            assertEquals(1, appends)
         }
 
     @Test

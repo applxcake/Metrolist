@@ -80,6 +80,8 @@ Android Home's top app bar includes a listening-history shortcut to the existing
 
 The shared artist screen provides previous/next buttons and a draggable horizontal scrollbar for overflowing song and artwork carousels. The controls follow the layout direction and scroll boundaries; Shift+wheel and direct dragging remain available. Verify mouse dragging, scrollbar seeking, page snapping and RTL on Android desktop and desktop builds.
 
+Android Auto exposes **Add to queue** on songs in Home, History, Library and playlists when the host supports browse actions. It appends the selected song through the existing queue handler, preserves active playback, filters unavailable offline content and respects Listen Together guest playback locks. Verify the button and queue behavior on an Android Auto head unit or Desktop Head Unit.
+
 The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
 Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.

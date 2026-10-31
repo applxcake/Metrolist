@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
 import com.metrolist.android.R
+import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
@@ -1363,6 +1364,7 @@ internal class AutomotiveMediaLibrary(
                     .setAlbumTitle(song.album?.name)
                     .setArtworkUri(mediaArtworkUri(context, song.thumbnail))
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setSupportedCommands(listOf(MediaSessionConstants.ACTION_ADD_TO_QUEUE))
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .build(),
