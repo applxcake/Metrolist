@@ -16,6 +16,7 @@ import com.metrolist.shared.auth.supportedYouTubeAuthCredential
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.deviceconnect.toBase64
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -354,9 +355,10 @@ object SongLikeState {
     fun moveLike(
         songId: String,
         targetSongId: String,
+        selectedSongIds: Set<String> = emptySet(),
     ) = synchronized(remoteSyncGate) {
         activateOrderAccount()
-        val reordered = moveLikedSong(_likedSongsFlow.value, songId, targetSongId)
+        val reordered = moveLikedSong(_likedSongsFlow.value, songId, targetSongId, selectedSongIds)
         if (reordered != _likedSongsFlow.value) {
             Settings.shared.likedSongsOrderCustomized = true
             updateLikedSongs(reordered, likedSongIds)
@@ -801,11 +803,10 @@ fun moveLikedSong(
     songs: List<SongItem>,
     songId: String,
     targetSongId: String,
+    selectedSongIds: Set<String> = emptySet(),
 ): List<SongItem> {
     val fromIndex = songs.indexOfFirst { it.id == songId }
     val toIndex = songs.indexOfFirst { it.id == targetSongId }
     if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return songs
-    return songs.toMutableList().apply {
-        add(toIndex, removeAt(fromIndex))
-    }
+    return songs.moveSelection(fromIndex, toIndex, songs.indices.filterTo(mutableSetOf()) { songs[it].id in selectedSongIds })
 }

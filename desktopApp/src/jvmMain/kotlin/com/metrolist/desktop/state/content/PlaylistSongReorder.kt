@@ -5,6 +5,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.selectionReorderMoves
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -47,6 +48,19 @@ internal fun Map<String, List<YTItem>>.reorderPlaylistSong(
         successorLocalMappingId = songs.getOrNull(insertionIndex + 1)?.playlistLocalMappingId,
         successorSetVideoId = songs.getOrNull(insertionIndex + 1)?.playlistSetVideoId,
     )
+}
+
+internal fun Map<String, List<YTItem>>.reorderPlaylistSongs(
+    reordered: List<SongItem>,
+    moving: Set<SongItem>,
+): List<PlaylistSongReorder>? {
+    var preview = this
+    return selectionReorderMoves(playlistSongs(), reordered, moving).map { (from, to) ->
+        val items = preview.playlistSongs()
+        val move = preview.reorderPlaylistSong(items[from], items[to], afterTarget = from < to) ?: return null
+        preview = move.sections
+        move
+    }
 }
 
 internal suspend fun commitRemotePlaylistReorder(

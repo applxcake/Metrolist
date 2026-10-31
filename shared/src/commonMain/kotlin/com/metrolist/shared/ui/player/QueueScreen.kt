@@ -139,8 +139,8 @@ import com.metrolist.shared.generated.resources.undo
 import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.model.RadioQueueChip
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.playback.QueueRemoval
-import com.metrolist.shared.playback.pendingQueueReorder
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
@@ -295,6 +295,13 @@ internal fun QueueTrack.durationText(
     currentDuration: Long?,
 ): String = formatQueueDuration(duration ?: currentDuration?.takeIf { isActive && it > 0L })
 
+internal fun QueueTrack.isReorderTarget(
+    draggingEntryKey: Long?,
+    selectedEntryKeys: Set<Long>,
+): Boolean =
+    canRemove && entryKey != draggingEntryKey &&
+        (draggingEntryKey !in selectedEntryKeys || entryKey !in selectedEntryKeys)
+
 internal fun reconcileReorderedTracks(
     current: List<QueueTrack>,
     incoming: List<QueueTrack>,
@@ -346,6 +353,7 @@ fun QueueScreen(
     val lazyListState = session?.listState ?: rememberLazyListState()
     val hapticManager = rememberHapticManager()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
+    var draggingEntryKey by remember { mutableStateOf<Long?>(null) }
     // Locked: taps play and swipes only scroll. Unlocked: taps select, handles reorder and swipes remove.
     val isUnlocked = !Settings.shared.isQueueLocked
     val isTv = LocalIsTv.current
@@ -586,6 +594,8 @@ fun QueueScreen(
                             ReorderableItem(
                                 state = reorderableState,
                                 key = track.uniqueKey,
+                                // A no-op drop inside the selection leaves the drag library waiting for a move.
+                                enabled = track.isReorderTarget(draggingEntryKey, state.selectedEntryKeys),
                                 modifier = Modifier.padding(horizontal = 8.dp),
                             ) {
                                 // The handle stays composed while a committed move awaits the player;
@@ -596,8 +606,10 @@ fun QueueScreen(
                                             .draggableHandle(
                                                 enabled = reorderEnabled,
                                                 onDragStarted = {
+                                                    draggingEntryKey = track.entryKey
                                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 },
+                                                onDragStopped = { draggingEntryKey = null },
                                             )
                                     } else {
                                         Modifier
@@ -1524,7 +1536,7 @@ class QueueSession internal constructor(
     internal var selectedEntryKeys by mutableStateOf(setOf<Long>())
     internal var reorderableTracks by mutableStateOf(listOf<QueueTrack>())
     internal var trackMenuEntryKey by mutableStateOf<Long?>(null)
-    internal var pendingReorder by mutableStateOf<Pair<Long, Long>?>(null)
+    internal var pendingReorder by mutableStateOf<List<Long>?>(null)
     internal var awaitingReorder by mutableStateOf(false)
     internal var pendingRemovals by mutableStateOf(emptyList<QueueRemoval>())
 }
@@ -1757,27 +1769,29 @@ fun QueueScreen(
                 }
 
                 is QueueEvent.ReorderTrack -> {
-                    if (awaitingReorder) return@QueueScreen
+                    if (awaitingReorder || event.fromEntryKey < 0 || event.toEntryKey < 0) return@QueueScreen
                     val from = reorderableTracks.indexOfFirst { it.entryKey == event.fromEntryKey }
                     val to = reorderableTracks.indexOfFirst { it.entryKey == event.toEntryKey }
                     if (from in reorderableTracks.indices && to in reorderableTracks.indices) {
-                        val mutable = reorderableTracks.toMutableList()
-                        val item = mutable.removeAt(from)
-                        mutable.add(to, item)
-                        reorderableTracks = mutable.mapIndexed { index, track -> track.copy(queueIndex = index) }
-                        awaitingReorder = false
+                        val selected =
+                            reorderableTracks.indices.filterTo(mutableSetOf()) {
+                                reorderableTracks[it].entryKey in
+                                    selectedEntryKeys
+                            }
+                        reorderableTracks =
+                            reorderableTracks
+                                .moveSelection(from, to, selected)
+                                .mapIndexed { index, track -> track.copy(queueIndex = index) }
                         pendingReorder =
-                            pendingQueueReorder(
-                                tracks.map(QueueTrack::entryKey),
-                                reorderableTracks.map(QueueTrack::entryKey),
-                                event.fromEntryKey,
-                            )
+                            reorderableTracks
+                                .map(QueueTrack::entryKey)
+                                .takeUnless { it == tracks.map(QueueTrack::entryKey) }
                     }
                 }
 
                 QueueEvent.CommitReorder -> {
-                    pendingReorder?.let { (fromEntryKey, toEntryKey) ->
-                        if (viewModel.moveQueueEntry(fromEntryKey, toEntryKey)) {
+                    pendingReorder?.let { entryKeys ->
+                        if (viewModel.reorderQueueEntries(entryKeys.filter { it >= 0 })) {
                             awaitingReorder = true
                         } else {
                             reorderableTracks = tracks

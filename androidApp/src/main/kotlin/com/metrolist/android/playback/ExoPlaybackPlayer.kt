@@ -935,6 +935,11 @@ class ExoPlaybackPlayer(
         cancelNextIfQueueTargetChanged()
     }
 
+    override fun reorderQueue(order: List<Int>) {
+        queue.reorder(order)
+        cancelNextIfQueueTargetChanged()
+    }
+
     override fun updateQueueItems(updates: Map<Int, SongItem>) {
         queue.updateItems(updates)
         cancelNextIfQueueTargetChanged()

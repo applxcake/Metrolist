@@ -156,6 +156,91 @@ class PlaylistReorderTest {
             }
         }
 
+    @Test
+    fun selectedDuplicateOccurrencesPersistLocallyAndRemotelyWithPartialFailureRecovery() =
+        runBlocking {
+            for (mode in listOf("local", "remote", "failure")) {
+                Settings.replaceSharedForTest(Settings(MapSettings()))
+                Dispatchers.setMain(Dispatchers.Unconfined)
+                val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+                val store = ViewModelStore()
+                try {
+                    val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)
+                    db.dao().insert(playlist)
+                    db.dao().insert(SongEntity(id = "duplicate", title = "Song"))
+                    for (id in 1..5) {
+                        db.dao().insert(
+                            PlaylistSongMap(
+                                id = id,
+                                playlistId = playlist.id,
+                                songId = "duplicate",
+                                position = id - 1,
+                                setVideoId = "set-$id",
+                            ),
+                        )
+                    }
+                    val calls = mutableListOf<Pair<String, String?>>()
+                    val model =
+                        PlaylistViewModel(
+                            playlistId = playlist.id,
+                            database = db,
+                            findLocalPlaylist = { id -> db.dao().playlist(id).first() },
+                            moveRemoteSong = { _, song, successor ->
+                                calls += song to successor
+                                if (mode == "failure" &&
+                                    calls.size == 2
+                                ) {
+                                    Result.failure(IllegalStateException("offline"))
+                                } else {
+                                    Result.success(Unit)
+                                }
+                            },
+                        )
+                    store.put("playlist", model)
+                    awaitCondition { model.songs.value.size == 5 }
+                    if (mode == "local") {
+                        model.moveSong(0, 4, setOf(0, 2))
+                        model.loadPlaylist()
+                        awaitCondition { model.songs.value.map { it.playlistSetVideoId } == (1..5).map { "set-$it" } }
+                        model.commitPendingReorder()
+                        assertEquals(
+                            (1..5).toList(),
+                            db
+                                .dao()
+                                .playlistSongs(playlist.id)
+                                .first()
+                                .map { it.map.id },
+                        )
+                    }
+                    if (mode != "local") db.dao().update(playlist.copy(browseId = "remote"))
+                    model.moveSong(1, 4, setOf(1, 3))
+                    assertEquals(
+                        listOf("set-1", "set-3", "set-5", "set-2", "set-4"),
+                        model.songs.value.map { it.playlistSetVideoId },
+                    )
+                    assertTrue(calls.isEmpty())
+                    model.commitPendingReorder()
+                    val expected = if (mode == "failure") listOf(1, 2, 3, 5, 4) else listOf(1, 3, 5, 2, 4)
+                    if (mode == "failure") awaitCondition { model.operationState.value.message != null }
+                    val saved =
+                        withTimeout(10_000) {
+                            db.dao().playlistSongs(playlist.id).first {
+                                it.map { row ->
+                                    row.map.id
+                                } == expected
+                            }
+                        }
+                    assertEquals(listOf(0, 1, 2, 3, 4), saved.map { it.map.position })
+                    assertEquals(if (mode == "local") emptyList() else listOf("set-4" to null, "set-2" to "set-4"), calls)
+                } finally {
+                    store.clear()
+                    db.close()
+                    Dispatchers.resetMain()
+                    Settings.replaceSharedForTest(null)
+                }
+            }
+        }
+
     private suspend fun awaitCondition(condition: () -> Boolean) {
         withTimeout(10_000) {
             while (!condition()) delay(10)

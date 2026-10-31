@@ -572,6 +572,19 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun selectedLikedSongsKeepTheirOrderAfterPersistenceAndRemoteRefresh() =
+        runTest {
+            val songs = (0..4).map { testSong.copy(id = "batch-$it") }
+            SongLikeState.replaceLikesFromRemote(songs)
+            SongLikeState.moveLike(songs[1].id, songs[4].id, setOf(songs[1].id, songs[3].id))
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(songs)
+            assertEquals(listOf(0, 2, 4, 1, 3).map(songs::get), SongLikeState.likedSongs)
+            assertTrue(Settings.shared.likedSongsOrderCustomized)
+        }
+
+    @Test
     fun draggingAcrossMultiplePositionsPersistsTheFinalLikedOrder() =
         runTest {
             val songs = (0..7).map { testSong.copy(id = "song-$it") }

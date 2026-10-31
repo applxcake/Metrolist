@@ -824,7 +824,7 @@ fun AutoPlaylistScreen(
                         val from = displayedSongs.getOrNull(fromIndex)
                         val to = displayedSongs.getOrNull(toIndex)
                         if (from != null && to != null) {
-                            SongLikeState.moveLike(from.id, to.id)
+                            SongLikeState.moveLike(from.id, to.id, selectedSongs.mapTo(mutableSetOf()) { it.id })
                             songs = BlockedContent.filterSongs(SongLikeState.likedSongs)
                         }
                     },
@@ -922,7 +922,6 @@ fun AutoPlaylistScreen(
                                     },
                                     onReorderModeChange = {
                                         likedReorderMode = it
-                                        selection.exit()
                                     },
                                     modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
                                 )

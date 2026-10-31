@@ -31,13 +31,15 @@ Volume commands accept finite values from 0 to 1 and change the audible target's
 
 ## Compatibility and queues
 
-Peers require exact playback version 4 (including volume commands and feedback). The authenticated optional `supportsPlaybackClock` capability defaults to false when absent. Never infer support from unauthenticated state.
+Peers require exact playback version 4 (including batch reordering, volume commands and feedback). The authenticated optional `supportsPlaybackClock` capability defaults to false when absent. Never infer support from unauthenticated state.
 
 Capable peers may use scalar `UPDATE` messages referencing an accepted `queueRevision` and nonempty `queueStateId`. Validate indices and scalar values. A cache miss requests full `STATE`; new queues still need song, occurrence, shareability and transport-size validation. Preserve duplicate occurrences and revision checks for indexed commands.
 
 Legacy peers receive full state on track or scrobble-session changes and one-second progress updates. Capable peers use immediate changes and less frequent clock corrections. Clocks honor speed, stop while paused/buffering and stay within track duration. Keep the scrobble session available for transfer.
 
-Android media-session bulk move, remove and replace requests are rejected while following another device because the protocol cannot apply those edits atomically; single-item move and remove commands remain available.
+Android media-session bulk move, remove and replace requests remain rejected while following another device; that adapter still exposes only single-item move and remove commands.
+
+Selected queue reordering sends one revision-checked `REORDER` command containing a permutation of queue indices. The target validates that every occurrence appears exactly once and retains its current occurrence, playback position and shuffle identity, even if playback advanced while the command was in transit. Both peers need playback version 4; version 3 peers cannot join these playback sessions.
 
 Queue replacement still requires a complete snapshot. First-page-only replacement needs negotiated continuation ownership, cancellation and acknowledgement support before it can be introduced.
 

@@ -78,6 +78,7 @@ internal fun DcPlaybackCommand.isQueueIndexed(): Boolean =
             DcPlaybackAction.SELECT,
             DcPlaybackAction.REMOVE,
             DcPlaybackAction.MOVE,
+            DcPlaybackAction.REORDER,
             DcPlaybackAction.RESTORE_QUEUE,
             DcPlaybackAction.REPLACE_CURRENT,
         )
@@ -238,6 +239,16 @@ internal fun reduceDcPlayback(
                 return null
             }
             queue.move(command.index, command.toIndex, updatedItem)
+        }
+
+        DcPlaybackAction.REORDER -> {
+            if (command.order.size != queue.items.value.size || command.order.toSet() !=
+                queue.items.value.indices
+                    .toSet()
+            ) {
+                return null
+            }
+            queue.reorder(command.order)
         }
 
         DcPlaybackAction.CLEAR -> {

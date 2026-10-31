@@ -222,7 +222,7 @@ internal fun DesktopQueueContent(
                         // The local desktop queue applies moves synchronously, so each drag step is committed directly.
                         is QueueEvent.ReorderTrack -> {
                             if (event.fromEntryKey >= 0 && event.toEntryKey >= 0) {
-                                PlayerState.moveQueueItem(event.fromEntryKey, event.toEntryKey)
+                                PlayerState.moveQueueItem(event.fromEntryKey, event.toEntryKey, selectedEntryKeys)
                             }
                         }
 

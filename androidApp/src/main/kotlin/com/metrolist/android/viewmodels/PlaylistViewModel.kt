@@ -40,7 +40,9 @@ import com.metrolist.shared.model.PlaylistPresentation
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.model.preparePlaylistPresentation
+import com.metrolist.shared.model.selectionReorderMoves
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.playlist.deleteStoredPlaylist
@@ -134,6 +136,7 @@ class PlaylistViewModel(
 
     private val localSongMapIds = IdentityHashMap<SongItem, Int>()
     private var reorderOriginalSongs: List<SongItem>? = null
+    private var reorderMovingIndices = emptySet<Int>()
     private var preparedSongs: List<SongItem>? = null
     private var preparedMetadataRevision = -1L
     private var preparedOptions: PlaylistPresentationOptions? = null
@@ -152,6 +155,10 @@ class PlaylistViewModel(
             }
         Snapshot.withMutableSnapshot {
             metadata()
+            // A refresh replaces occurrence objects, invalidating any uncommitted drag preview.
+            pendingReorder = null
+            reorderOriginalSongs = null
+            reorderMovingIndices = emptySet()
             _songs.value = loaded.songs
             _suggestions.value = loaded.suggestions
             if (presentationOptions.value == options) {
@@ -627,66 +634,54 @@ class PlaylistViewModel(
     fun moveDisplayedSong(
         fromIndex: Int,
         toIndex: Int,
+        selectedSongs: List<SongItem> = emptyList(),
     ) {
         val displayed = presentation.value.songs
         val moving = displayed.getOrNull(fromIndex) ?: return
         val target = displayed.getOrNull(toIndex) ?: return
         // Preparation may still be catching up with the previous drag move.
         val source = _songs.value
-        moveSong(source.indexOfFirst { it === moving }, source.indexOfFirst { it === target })
+        val selected = IdentityHashMap<SongItem, Boolean>().apply { selectedSongs.forEach { put(it, true) } }
+        moveSong(
+            source.indexOfFirst { it === moving },
+            source.indexOfFirst { it === target },
+            source.indices.filterTo(mutableSetOf()) { index -> selected.containsKey(source[index]) },
+        )
     }
 
     fun moveSong(
         fromIndex: Int,
         toIndex: Int,
+        selectedIndices: Set<Int> = emptySet(),
     ) {
         val playlistId = _playlistId.value ?: return
         val currentSongs = _songs.value
         if (fromIndex !in currentSongs.indices || toIndex !in currentSongs.indices || fromIndex == toIndex) return
-        val reorderedSongs = currentSongs.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        val order = currentSongs.indices.toList().moveSelection(fromIndex, toIndex, selectedIndices)
+        if (order == currentSongs.indices.toList()) return
+        val reorderedSongs = order.map(currentSongs::get)
         if (reorderOriginalSongs == null) reorderOriginalSongs = currentSongs
-        applyMoveToPresentation(currentSongs, reorderedSongs, fromIndex, toIndex)
+        applyMoveToPresentation(currentSongs, reorderedSongs, order)
         val preparationGeneration = ++remoteMovePreparationGeneration
 
-        val movingSetVideoId = currentSongs[fromIndex].playlistSetVideoId
-        val directRemoteId = playlistId.takeUnless { it.startsWith("LP") }
-
         val originalSongs = reorderOriginalSongs ?: currentSongs
-        val movingMapId = localSongMapIds[currentSongs[fromIndex]]
-        val targetMapId = localSongMapIds[currentSongs[toIndex]]
+        val originalIndices = IdentityHashMap<SongItem, Int>().apply { originalSongs.forEachIndexed { index, song -> put(song, index) } }
+        val moving = if (fromIndex in selectedIndices) selectedIndices.intersect(currentSongs.indices.toSet()) else setOf(fromIndex)
+        reorderMovingIndices = reorderMovingIndices + moving.map { index -> originalIndices.getValue(currentSongs[index]) }
+        val finalOrder = reorderedSongs.map(originalIndices::getValue)
+        val moves = selectionReorderMoves(originalSongs.indices.toList(), finalOrder, reorderMovingIndices)
+        val preparedMoves = mutableListOf<suspend () -> Unit>()
+        val preview = originalSongs.toMutableList()
+        for ((from, to) in moves) {
+            val movingSong = preview[from]
+            val targetSong = preview[to]
+            preview.add(to, preview.removeAt(from))
+            preparedMoves += prepareSongMove(playlistId, movingSong, targetSong, from < to, preview.getOrNull(to + 1))
+        }
         pendingReorder = {
             reorderMutex.withLock {
                 try {
-                    val playlist = localPlaylistFor(playlistId)
-                    val playlistSongs = playlist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
-                    val movingSong = currentSongs[fromIndex]
-                    val targetSong = currentSongs[toIndex]
-                    val maps = playlistSongs.map { it.map }
-                    val moving = findPlaylistSongMap(movingSong, movingMapId, maps)
-                    val target = findPlaylistSongMap(targetSong, targetMapId, maps)
-                    var successor = reorderedSongs.getOrNull(toIndex + 1)?.playlistSetVideoId
-                    if (moving != null && target != null) {
-                        val rawOrder = playlistSongs.map { it.map }.toMutableList()
-                        val rawMovingIndex = rawOrder.indexOfFirst { it.id == moving.id }
-                        if (rawMovingIndex >= 0) {
-                            val rawMoving = rawOrder.removeAt(rawMovingIndex)
-                            val adjustedTarget = rawOrder.indexOfFirst { it.id == target.id }
-                            if (adjustedTarget >= 0) {
-                                val insertionIndex = if (fromIndex > toIndex) adjustedTarget else adjustedTarget + 1
-                                rawOrder.add(insertionIndex.coerceIn(0, rawOrder.size), rawMoving)
-                                successor = rawOrder.getOrNull(rawOrder.indexOf(rawMoving) + 1)?.setVideoId
-                            }
-                        }
-                    }
-                    val remoteId = playlist?.playlist?.browseId ?: directRemoteId
-                    val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
-                    if (remoteId != null) {
-                        checkNotNull(localMovingSetVideoId)
-                        moveRemoteSong(remoteId, localMovingSetVideoId, successor).getOrThrow()
-                    }
-                    if (playlist != null && moving != null && target != null) {
-                        database.dao().move(playlist.id, moving.position, target.position)
-                    }
+                    preparedMoves.forEach { it() }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -703,6 +698,49 @@ class PlaylistViewModel(
         }
     }
 
+    private fun prepareSongMove(
+        playlistId: String,
+        movingSong: SongItem,
+        targetSong: SongItem,
+        afterTarget: Boolean,
+        successorSong: SongItem?,
+    ): suspend () -> Unit {
+        val movingMapId = localSongMapIds[movingSong]
+        val targetMapId = localSongMapIds[targetSong]
+        val movingSetVideoId = movingSong.playlistSetVideoId
+        val directRemoteId = playlistId.takeUnless { it.startsWith("LP") }
+        return {
+            val playlist = localPlaylistFor(playlistId)
+            val playlistSongs = playlist?.let { database.dao().playlistSongs(it.id).first() }.orEmpty()
+            val maps = playlistSongs.map { it.map }
+            val moving = findPlaylistSongMap(movingSong, movingMapId, maps)
+            val target = findPlaylistSongMap(targetSong, targetMapId, maps)
+            var successor = successorSong?.playlistSetVideoId
+            if (moving != null && target != null) {
+                val rawOrder = playlistSongs.map { it.map }.toMutableList()
+                val rawMovingIndex = rawOrder.indexOfFirst { it.id == moving.id }
+                if (rawMovingIndex >= 0) {
+                    val rawMoving = rawOrder.removeAt(rawMovingIndex)
+                    val adjustedTarget = rawOrder.indexOfFirst { it.id == target.id }
+                    if (adjustedTarget >= 0) {
+                        val insertionIndex = if (!afterTarget) adjustedTarget else adjustedTarget + 1
+                        rawOrder.add(insertionIndex.coerceIn(0, rawOrder.size), rawMoving)
+                        successor = rawOrder.getOrNull(rawOrder.indexOf(rawMoving) + 1)?.setVideoId
+                    }
+                }
+            }
+            val remoteId = playlist?.playlist?.browseId ?: directRemoteId
+            val localMovingSetVideoId = moving?.setVideoId ?: movingSetVideoId
+            if (remoteId != null) {
+                checkNotNull(localMovingSetVideoId)
+                moveRemoteSong(remoteId, localMovingSetVideoId, successor).getOrThrow()
+            }
+            if (playlist != null && moving != null && target != null) {
+                database.dao().move(playlist.id, moving.position, target.position)
+            }
+        }
+    }
+
     /**
      * While reordering, the dragged list must reflect each move on the very next frame. Waiting for the
      * background presentation rebuild lets the list lag behind the gesture and makes the rows jitter, so the
@@ -711,8 +749,7 @@ class PlaylistViewModel(
     private fun applyMoveToPresentation(
         previousSongs: List<SongItem>,
         reorderedSongs: List<SongItem>,
-        fromIndex: Int,
-        toIndex: Int,
+        order: List<Int>,
     ) {
         val options = presentationOptions.value
         val current = _presentation.value
@@ -725,7 +762,7 @@ class PlaylistViewModel(
             _songs.value = reorderedSongs
             return
         }
-        val keys = current.keys.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+        val keys = order.map(current.keys::get)
         val indices = IdentityHashMap<SongItem, Int>().apply { reorderedSongs.forEachIndexed { index, song -> put(song, index) } }
         Snapshot.withMutableSnapshot {
             _songs.value = reorderedSongs
@@ -740,6 +777,7 @@ class PlaylistViewModel(
         val reorder = pendingReorder ?: return
         pendingReorder = null
         reorderOriginalSongs = null
+        reorderMovingIndices = emptySet()
         viewModelScope.launch { reorder() }
     }
 

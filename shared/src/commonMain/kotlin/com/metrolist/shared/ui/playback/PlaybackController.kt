@@ -116,6 +116,8 @@ interface PlaybackController {
         to: Int,
     ) = Unit
 
+    fun reorderQueue(order: List<Int>): Boolean = false
+
     fun selectQueueChip(chipId: String) = Unit
 
     fun toggleShuffle() = Unit

@@ -122,6 +122,31 @@ class DeviceConnectPlaybackReducerTest {
     }
 
     @Test
+    fun batchOrderKeepsCurrentPlaybackAndDuplicateShuffleIdentity() {
+        val duplicate = SongItem("same", "Same", null, emptyList(), null)
+        val queue =
+            MusicQueue().apply {
+                setQueue(List(4) { duplicate }, 2)
+                toggleShuffle()
+            }
+        val state = DcLocalPlaybackState(queue = queue.snapshot(), playing = true, positionMs = 1234, ready = true)
+        val command = DcPlaybackCommand(DcPlaybackAction.REORDER, order = listOf(3, 0, 2, 1))
+        assertEquals(command, DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command)))
+        queue.reorder(command.order)
+        val change = requireNotNull(reduceDcPlayback(state, command))
+        assertTrue(command.isQueueIndexed())
+        assertFalse(change.trackChanged)
+        assertEquals(state.copy(queue = queue.snapshot()), change.playback)
+        assertNull(reduceDcPlayback(state, command.copy(order = listOf(0, 0, 2, 3))))
+        assertNull(reduceDcPlayback(state, command.copy(order = listOf(0, 1, 2))))
+        val advanced = state.copy(queue = state.queue.copy(currentIndex = 3), positionMs = 5678)
+        val afterAdvance = requireNotNull(reduceDcPlayback(advanced, command))
+        assertEquals(0, afterAdvance.playback.queue.currentIndex)
+        assertEquals(5678L, afterAdvance.playback.positionMs)
+        assertFalse(afterAdvance.trackChanged)
+    }
+
+    @Test
     fun movingAnOccurrenceCanUpdateItsMetadata() {
         val song = SongItem("song", "Song", null, emptyList(), null)
         val other = song.copy(id = "other")

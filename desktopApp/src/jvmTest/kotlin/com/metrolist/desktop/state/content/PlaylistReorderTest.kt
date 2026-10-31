@@ -9,6 +9,7 @@ import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.moveSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelChildren
@@ -157,6 +158,30 @@ class PlaylistReorderTest {
             AppState.scope.coroutineContext.cancelChildren()
             Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun batchPlanPreservesDuplicateOccurrencesAndHiddenRows() {
+        val songs = listOf("first", "hidden", "second", "third", "fourth").map(::song)
+        val sections: Map<String, List<YTItem>> = mapOf("songs" to songs)
+        val reordered = songs.moveSelection(0, 4, setOf(0, 3))
+        val moves = requireNotNull(sections.reorderPlaylistSongs(reordered, setOf(songs[0], songs[3])))
+        assertEquals(
+            listOf<Pair<String?, String?>>("third" to null, "first" to "third"),
+            moves.map {
+                it.setVideoId to
+                    it.successorSetVideoId
+            },
+        )
+        assertEquals(
+            listOf("hidden", "second", "fourth", "first", "third"),
+            moves
+                .last()
+                .sections
+                .playlistSongs()
+                .map { it.playlistSetVideoId },
+        )
+        assertTrue(sections.reorderPlaylistSongs(songs, setOf(songs[0], songs[3]))!!.isEmpty())
     }
 
     private fun song(occurrence: String) = SongItem("duplicate", "Title", null, emptyList(), null, playlistSetVideoId = occurrence)

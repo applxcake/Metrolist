@@ -218,6 +218,14 @@ class MusicQueue {
         publishItems(displayedEntries.indexOf(current))
     }
 
+    fun reorder(order: List<Int>) {
+        if (order.size != displayedEntries.size || order.toSet() != displayedEntries.indices.toSet()) return
+        val current = displayedEntries.getOrNull(_currentIndex.value)
+        displayedEntries = order.map(displayedEntries::get)
+        if (!isShuffled) originalEntries = displayedEntries
+        publishItems(displayedEntries.indexOf(current))
+    }
+
     fun updateItems(updates: Map<Int, SongItem>) {
         if (updates.isEmpty()) return
         updates.forEach { (index, song) -> displayedEntries.getOrNull(index)?.song = song }

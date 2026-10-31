@@ -151,6 +151,8 @@ interface AndroidPlaybackPlayer {
         updatedItem: SongItem? = null,
     )
 
+    fun reorderQueue(order: List<Int>)
+
     fun updateQueueItems(updates: Map<Int, SongItem>)
 
     fun replaceUpcomingQueue(songs: List<SongItem>)

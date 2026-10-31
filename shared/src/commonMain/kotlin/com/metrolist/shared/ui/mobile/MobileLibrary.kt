@@ -719,12 +719,22 @@ internal fun MobileSongCollectionScreen(
             val metadataRevision by SongMetadataState.revision.collectAsState()
             val displayedSongs = remember(songs, selectionQuery, metadataRevision) { songs.filterForPlaylistSearch(selectionQuery) }
 
-            fun key(song: SongItem) = song.playlistOccurrenceKey(songs.indexOfFirst { it === song }.coerceAtLeast(0))
+            fun key(song: SongItem) =
+                if (isLikedCollection) {
+                    song.id
+                } else {
+                    song.playlistOccurrenceKey(
+                        songs
+                            .indexOfFirst {
+                                it === song
+                            }.coerceAtLeast(0),
+                    )
+                }
             val displayedRows =
-                remember(songs, displayedSongs) {
+                remember(songs, displayedSongs, isLikedCollection) {
                     val visible = displayedSongs.toSet()
                     songs.mapIndexedNotNull { index, song ->
-                        if (song in visible) song to song.playlistOccurrenceKey(index) else null
+                        if (song in visible) song to (if (isLikedCollection) song.id else song.playlistOccurrenceKey(index)) else null
                     }
                 }
             val selectedSongs =
@@ -865,10 +875,14 @@ internal fun MobileSongCollectionScreen(
                             val fromMappingId = playlistEntries.firstOrNull { it.first === from }?.second?.id
                             val toMappingId = playlistEntries.firstOrNull { it.first === to }?.second?.id
                             if (fromMappingId != null && toMappingId != null) {
-                                playlistReorder.move(fromMappingId, toMappingId)
+                                playlistReorder.move(
+                                    fromMappingId,
+                                    toMappingId,
+                                    selectedSongs.mapNotNullTo(mutableSetOf()) { it.playlistLocalMappingId },
+                                )
                             }
                         } else if (isLikedCollection) {
-                            SongLikeState.moveLike(from.id, to.id)
+                            SongLikeState.moveLike(from.id, to.id, selectedSongs.mapTo(mutableSetOf()) { it.id })
                         }
                     }
                 },
@@ -919,7 +933,6 @@ internal fun MobileSongCollectionScreen(
                                 },
                                 onReorderModeChange = {
                                     playlistReorderMode = it
-                                    selection.exit()
                                 },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             )

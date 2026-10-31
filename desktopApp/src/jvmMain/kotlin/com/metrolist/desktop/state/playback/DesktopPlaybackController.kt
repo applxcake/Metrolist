@@ -81,6 +81,8 @@ class DesktopPlaybackController(
 
     override fun addToQueue(songs: List<SongItem>) = PlayerState.addToQueue(songs)
 
+    override fun reorderQueue(order: List<Int>) = PlayerState.reorderQueue(order)
+
     override fun toggleVideoMode() = PlayerState.requestVideoMode()
 
     override fun setVideoMode(wantVideo: Boolean) {

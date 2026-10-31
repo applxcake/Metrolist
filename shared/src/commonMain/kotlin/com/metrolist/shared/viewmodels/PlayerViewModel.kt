@@ -1250,6 +1250,8 @@ class PlayerViewModel(
         toEntryKey: Long,
     ): Boolean = playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
 
+    fun reorderQueueEntries(entryKeys: List<Long>): Boolean = playerConnection.reorderQueueEntries(entryKeys)
+
     fun playNextQueueEntry(entryKey: Long) {
         playerConnection.playNextQueueEntry(entryKey)
     }

@@ -65,6 +65,7 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.model.varyRadioRecommendations
 import com.metrolist.shared.playback.DESKTOP_PRELOAD_MIN_POSITION_MS
@@ -3040,13 +3041,39 @@ object PlayerState {
     fun moveQueueItem(
         fromKey: Long,
         toKey: Long,
+        selectedEntryKeys: Set<Long> = emptySet(),
     ) {
         if (isListenTogetherGuest() || Settings.shared.isQueueLocked) return
         val state = queue.state.value
         val from = state.entries.indexOfFirst { it.key == fromKey }
         val to = state.entries.indexOfFirst { it.key == toKey }
         if (from <= state.currentIndex || to <= state.currentIndex || from == to) return
-        moveQueueItem(from, to, queue.snapshots.value)
+        val selected =
+            state.entries.indices.filterTo(mutableSetOf()) {
+                it > state.currentIndex &&
+                    state.entries[it].key in selectedEntryKeys
+            }
+        reorderQueue(
+            state.entries.indices
+                .toList()
+                .moveSelection(from, to, selected),
+        )
+    }
+
+    fun reorderQueue(order: List<Int>): Boolean {
+        if (isListenTogetherGuest() || Settings.shared.isQueueLocked) return false
+        val expectedQueue = queue.snapshots.value
+        if (order.size != expectedQueue.displayedItems.size || order.toSet() != expectedQueue.displayedItems.indices.toSet()) return false
+        if (deviceConnect.intercept(
+                DcPlaybackCommand(DcPlaybackAction.REORDER, order = order),
+                expectedQueue = expectedQueue,
+            )
+        ) {
+            return true
+        }
+        queue.reorder(order)
+        queueChanged()
+        return true
     }
 
     fun restoreQueueItems(removal: QueueRemoval) {

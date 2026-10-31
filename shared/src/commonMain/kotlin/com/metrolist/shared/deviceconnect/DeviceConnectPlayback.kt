@@ -20,6 +20,7 @@ enum class DcPlaybackAction {
     PLAY_NEXT,
     REMOVE,
     MOVE,
+    REORDER,
     CLEAR,
     SHUFFLE,
     REPEAT,
@@ -44,6 +45,7 @@ data class DcPlaybackCommand(
     val indices: Set<Int> = emptySet(),
     val queue: MusicQueueSnapshot? = null,
     val expectedTrackRevision: Long? = null,
+    val order: List<Int> = emptyList(),
     val volume: Float? = null,
 )
 

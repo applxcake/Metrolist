@@ -994,6 +994,12 @@ internal class IosPlaybackController(
         if (!guestLocked) editQueue { move(from, to) }
     }
 
+    override fun reorderQueue(order: List<Int>): Boolean {
+        if (guestLocked) return false
+        editQueue { reorder(order) }
+        return true
+    }
+
     override fun toggleShuffle() {
         if (!guestLocked) editQueue { toggleShuffle() }
     }

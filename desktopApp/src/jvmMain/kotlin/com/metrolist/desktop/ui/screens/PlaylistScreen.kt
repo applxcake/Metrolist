@@ -379,7 +379,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             artworkSongs = songs,
             hasMoreSongs = PlaylistAlbumState.playlistHasMore,
             reorderMode = reorderMode && !PlaylistAlbumState.isPlaylistReordering,
-            onReorder = PlaylistAlbumState::moveDisplayedSong,
+            onReorder = { from, to -> PlaylistAlbumState.moveDisplayedSong(from, to, selectedSongs) },
             onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
                 if (PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistHasMore) {
@@ -497,7 +497,6 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         )
                     },
                     onReorderModeChange = {
-                        selection.exit()
                         searchQuery = ""
                         reorderMode = it
                     },

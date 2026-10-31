@@ -1323,6 +1323,24 @@ class PlayerConnection(
         return true
     }
 
+    override fun reorderQueueEntries(entryKeys: List<Long>): Boolean {
+        if (AndroidListenTogetherManager.isGuestPlaybackLocked) return false
+        val player = musicService?.player ?: return false
+        val entries = player.queueState.value.entries
+        if (entryKeys.size != entries.size || entryKeys.toSet() != entries.map { it.key }.toSet()) return false
+        val indices = entries.withIndex().associate { it.value.key to it.index }
+        val order = entryKeys.map(indices::getValue)
+        val expectedQueue = player.queueSnapshot()
+        if (!AndroidDeviceConnect.intercept(
+                DcPlaybackCommand(DcPlaybackAction.REORDER, order = order),
+                expectedQueue = expectedQueue,
+            )
+        ) {
+            player.reorderQueue(order)
+        }
+        return true
+    }
+
     override fun onSongDisliked(songId: String) {
     }
 

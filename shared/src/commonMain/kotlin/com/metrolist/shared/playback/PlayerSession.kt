@@ -96,6 +96,8 @@ interface PlayerSession {
         updatedItem: SongItem? = null,
     ): Boolean
 
+    fun reorderQueueEntries(entryKeys: List<Long>): Boolean
+
     fun onSongDisliked(songId: String)
 
     fun blockArtist(artistId: String)

@@ -183,6 +183,52 @@ class PlaybackControllerTest {
         }
 
     @Test
+    fun batchOrderUsesOccurrenceKeysAndRejectsStaleOrInvalidQueues() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            controller.state.value = PlaybackUiState(queue = listOf(song, song.copy(id = "other"), song), currentQueueIndex = 2)
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val keys =
+                session.queueState.value.entries
+                    .map { it.key }
+            assertFalse(session.reorderQueueEntries(listOf(keys[0], keys[0], keys[2])))
+            assertFalse(session.reorderQueueEntries(keys + 99L))
+            val reordered = listOf(keys[2], keys[0], keys[1])
+            assertTrue(session.reorderQueueEntries(reordered))
+            runCurrent()
+            assertEquals(
+                reordered,
+                session.queueState.value.entries
+                    .map { it.key },
+            )
+            assertEquals(0, controller.state.value.currentQueueIndex)
+            controller.state.value = controller.state.value.copy(queue = emptyList(), currentQueueIndex = -1)
+            assertFalse(session.reorderQueueEntries(keys))
+        }
+
+    @Test
+    fun reorderingEqualSongsStillPublishesDistinctOccurrenceKeys() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            controller.state.value =
+                PlaybackUiState(queue = List(3) { song }, currentQueueIndex = 1, suggestedTracks = listOf(song.copy(id = "suggestion")))
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val keys =
+                session.queueState.value.entries
+                    .map { it.key }
+            assertTrue(session.reorderQueueEntries(keys.filter { it >= 0 }.reversed()))
+            runCurrent()
+            assertEquals(
+                keys.filter { it >= 0 }.reversed() + keys.filter { it < 0 },
+                session.queueState.value.entries
+                    .map { it.key },
+            )
+            assertEquals(1, session.queueState.value.currentIndex)
+        }
+
+    @Test
     fun playerSessionForwardsQueueEditsAndUndoUsingOnlyValidQueueIndices() =
         runTest {
             val controller = RecordingPlaybackController()
@@ -351,6 +397,12 @@ private class RecordingPlaybackController : PlaybackController {
         to: Int,
     ) {
         moves += from to to
+    }
+
+    override fun reorderQueue(order: List<Int>): Boolean {
+        state.value =
+            state.value.copy(queue = order.map(state.value.queue::get), currentQueueIndex = order.indexOf(state.value.currentQueueIndex))
+        return true
     }
 
     override fun toggleVideoMode() = Unit

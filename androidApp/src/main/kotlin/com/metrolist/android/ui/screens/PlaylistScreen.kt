@@ -708,7 +708,7 @@ fun PlaylistScreen(
                     onSearchOpenChange = { searchOpen = it },
                     reorderMode = reorderMode,
                     onArtistClick = onArtistClick,
-                    onReorder = viewModel::moveDisplayedSong,
+                    onReorder = { from, to -> viewModel.moveDisplayedSong(from, to, selectedSongs) },
                     onReorderDragStarted = {
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                     },
@@ -740,7 +740,6 @@ fun PlaylistScreen(
                                 )
                             },
                             onReorderModeChange = {
-                                selection.exit()
                                 searchQuery = ""
                                 val enabled = it
                                 if (enabled && page?.hasMore == true) {

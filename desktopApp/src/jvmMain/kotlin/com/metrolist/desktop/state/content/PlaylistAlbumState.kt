@@ -21,6 +21,7 @@ import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
@@ -59,7 +60,8 @@ object PlaylistAlbumState {
 
     private data class PendingPlaylistReorder(
         val playlistId: String,
-        val move: PlaylistSongReorder,
+        val moves: List<PlaylistSongReorder>,
+        val movingSongs: Set<SongItem>,
         val previousData: Map<String, List<YTItem>>,
     )
 
@@ -505,6 +507,7 @@ object PlaylistAlbumState {
     fun moveDisplayedSong(
         from: Int,
         to: Int,
+        selectedSongs: List<SongItem> = emptyList(),
     ) {
         val playlistId = selectedPlaylistId ?: return
         if (playlistHasMore || isPlaylistReordering) return
@@ -512,10 +515,17 @@ object PlaylistAlbumState {
         if (from == to) return
         val song = songs.getOrNull(from) ?: return
         val target = songs.getOrNull(to) ?: return
-        val move = unfilteredPlaylistData.reorderPlaylistSong(song, target, afterTarget = from < to) ?: return
-        val previousData = pendingPlaylistReorder?.takeIf { it.playlistId == playlistId }?.previousData ?: unfilteredPlaylistData
-        pendingPlaylistReorder = PendingPlaylistReorder(playlistId, move, previousData)
-        unfilteredPlaylistData = move.sections
+        val source = unfilteredPlaylistData.playlistSongs()
+        val selected = source.indices.filterTo(mutableSetOf()) { source[it] in selectedSongs }
+        val reordered = source.moveSelection(source.indexOf(song), source.indexOf(target), selected)
+        if (reordered == source) return
+        val previous = pendingPlaylistReorder?.takeIf { it.playlistId == playlistId }
+        val previousData = previous?.previousData ?: unfilteredPlaylistData
+        val moving = previous?.movingSongs.orEmpty() + if (song in selectedSongs) selectedSongs else listOf(song)
+        val moves = previousData.reorderPlaylistSongs(reordered, moving) ?: return
+        val preview = moves.lastOrNull()?.sections ?: previousData
+        pendingPlaylistReorder = PendingPlaylistReorder(playlistId, moves, moving, previousData)
+        unfilteredPlaylistData = preview
         playlistData = unfilteredPlaylistData.withoutBlockedContent()
     }
 
@@ -528,29 +538,39 @@ object PlaylistAlbumState {
             try {
                 val result =
                     withContext(Dispatchers.IO) {
-                        if (pending.move.localMappingId != null) {
-                            moveSongInLocalPlaylist(
-                                database,
-                                pending.playlistId,
-                                pending.move.localMappingId,
-                                pending.move.successorLocalMappingId,
-                            )
-                        } else {
-                            commitRemotePlaylistReorder(database, pending.playlistId, pending.move) {
-                                GlobalYouTubeRepository.instance.movePlaylistSong(
-                                    pending.playlistId,
-                                    checkNotNull(pending.move.setVideoId),
-                                    pending.move.successorSetVideoId,
-                                )
+                        try {
+                            for (move in pending.moves) {
+                                if (move.localMappingId != null) {
+                                    moveSongInLocalPlaylist(
+                                        database,
+                                        pending.playlistId,
+                                        move.localMappingId,
+                                        move.successorLocalMappingId,
+                                    )
+                                } else {
+                                    commitRemotePlaylistReorder(database, pending.playlistId, move) {
+                                        GlobalYouTubeRepository.instance.movePlaylistSong(
+                                            pending.playlistId,
+                                            checkNotNull(move.setVideoId),
+                                            move.successorSetVideoId,
+                                        )
+                                    }
+                                }.getOrThrow()
                             }
+                            Result.success(Unit)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Result.failure(error)
                         }
                     }
                 if (selectedPlaylistId != pending.playlistId) return@launch
                 if (result.isFailure) {
-                    if (unfilteredPlaylistData === pending.move.sections) {
+                    if (unfilteredPlaylistData === pending.moves.lastOrNull()?.sections) {
                         unfilteredPlaylistData = pending.previousData
                         playlistData = unfilteredPlaylistData.withoutBlockedContent()
                     }
+                    if (pending.moves.size > 1) fetchPlaylistData(pending.playlistId, addToHistory = false)
                     playlistLoadError = result.exceptionOrNull() as? Exception
                 }
             } finally {

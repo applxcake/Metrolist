@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.moveSelection
+import com.metrolist.shared.model.selectionReorderMoves
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -19,7 +21,9 @@ internal class MobilePlaylistReorder(
     var entries by mutableStateOf<List<Pair<SongItem, PlaylistSongMap>>>(emptyList())
         private set
     private var sourceEntries = entries
-    private var pendingMove: Pair<Int, Int?>? = null
+    private var pendingMove: List<Pair<Int, Int?>>? = null
+    private var originalEntries = entries
+    private var movingIds = emptySet<Int>()
     private var saving = 0
     private val saveMutex = Mutex()
 
@@ -31,29 +35,51 @@ internal class MobilePlaylistReorder(
     fun move(
         fromMappingId: Int,
         toMappingId: Int,
+        selectedMappingIds: Set<Int> = emptySet(),
     ) {
         val from = entries.indexOfFirst { it.second.id == fromMappingId }
         val to = entries.indexOfFirst { it.second.id == toMappingId }
         if (from < 0 || to < 0 || from == to) return
-        val reordered = entries.toMutableList().apply { add(to, removeAt(from)) }
-        pendingMove = fromMappingId to reordered.getOrNull(to + 1)?.second?.id
+        val selected = entries.indices.filterTo(mutableSetOf()) { entries[it].second.id in selectedMappingIds }
+        val reordered = entries.moveSelection(from, to, selected)
+        if (reordered == entries) return
+        if (pendingMove == null) originalEntries = entries
+        movingIds = movingIds + if (fromMappingId in selectedMappingIds) selectedMappingIds else setOf(fromMappingId)
+        val originalIds = originalEntries.map { it.second.id }
+        val moves = selectionReorderMoves(originalIds, reordered.map { it.second.id }, movingIds)
+        val preview = originalIds.toMutableList()
+        pendingMove =
+            moves.map { (source, destination) ->
+                val id = preview.removeAt(source)
+                preview.add(destination, id)
+                id to preview.getOrNull(destination + 1)
+            }
         entries = reordered
     }
 
     fun commit(onFailure: () -> Unit) {
         val move = pendingMove ?: return
         pendingMove = null
+        movingIds = emptySet()
         saving++
         scope.launch {
             try {
                 saveMutex.withLock {
-                    persist(move.first, move.second).getOrThrow()
+                    move.forEach { (id, successor) -> persist(id, successor).getOrThrow() }
                     // Read the committed order even if the database flow has not emitted it yet.
                     sourceEntries = reload()
                 }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
+                if (move.size > 1) {
+                    try {
+                        sourceEntries = reload()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                    }
+                }
                 onFailure()
             } finally {
                 saving--

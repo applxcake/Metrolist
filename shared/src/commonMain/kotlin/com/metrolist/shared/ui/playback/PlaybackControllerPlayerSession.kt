@@ -232,6 +232,28 @@ class PlaybackControllerPlayerSession(
         return true
     }
 
+    override fun reorderQueueEntries(entryKeys: List<Long>): Boolean {
+        val entries = controller.state.value.queuedEntries()
+        if (entryKeys.size != entries.size || entryKeys.toSet() != entries.map { it.key }.toSet()) return false
+        val indices = entries.withIndex().associate { it.value.key to it.index }
+        val order = entryKeys.map(indices::getValue)
+        val currentIndex = controller.state.value.currentQueueIndex
+        val suggestions =
+            controller.state.value
+                .queueEntries()
+                .filter { it.key < 0 }
+        // Preserve duplicate occurrence identities when the controller publishes the committed order.
+        queuedEntries = entryKeys.map { entries[indices.getValue(it)] }
+        queuedSongs = queuedEntries.map { it.song }
+        if (!controller.reorderQueue(order)) {
+            queuedEntries = entries
+            queuedSongs = entries.map { it.song }
+            return false
+        }
+        mutableQueueState.value = MusicQueueState(queuedEntries + suggestions, order.indexOf(currentIndex))
+        return true
+    }
+
     override fun onSongDisliked(songId: String) = Unit
 
     override fun blockArtist(artistId: String) = Unit

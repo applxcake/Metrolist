@@ -130,6 +130,46 @@ class MobilePlaylistReorderTest {
             assertEquals(listOf(1, 2), reorder.ids())
         }
 
+    @Test
+    fun selectedOccurrencesPersistOnlyTheFinalBatchAndReloadAfterPartialFailure() =
+        runTest {
+            for (fail in listOf(false, true)) {
+                var stored = entries(1, 2, 3, 4, 5)
+                val calls = mutableListOf<Pair<Int, Int?>>()
+                var failures = 0
+                val reorder =
+                    MobilePlaylistReorder(backgroundScope, { id, successor ->
+                        calls += id to successor
+                        if (fail && calls.size == 2) {
+                            Result.failure(IllegalStateException())
+                        } else {
+                            val mutable = stored.toMutableList()
+                            val item = mutable.removeAt(mutable.indexOfFirst { it.second.id == id })
+                            val to = successor?.let { next -> mutable.indexOfFirst { it.second.id == next } } ?: mutable.size
+                            mutable.add(to, item)
+                            stored = mutable
+                            Result.success(Unit)
+                        }
+                    }, { stored })
+                reorder.update(stored)
+                reorder.move(2, 5, setOf(2, 4))
+                reorder.move(2, 3, setOf(2, 4))
+                assertEquals(listOf(1, 2, 4, 3, 5), reorder.ids())
+                reorder.commit { failures++ }
+                runCurrent()
+                assertEquals(listOf<Pair<Int, Int?>>(4 to 3), calls)
+                assertEquals(stored, reorder.entries)
+                // A second drag requires two moves, so a rejected second edit must keep the first saved edit.
+                calls.clear()
+                reorder.move(2, 5, setOf(2, 4))
+                reorder.commit { failures++ }
+                runCurrent()
+                assertEquals(2, calls.size)
+                assertEquals(if (fail) 1 else 0, failures)
+                assertEquals(stored, reorder.entries)
+            }
+        }
+
     private fun MobilePlaylistReorder.ids() = entries.map { it.second.id }
 
     private fun entries(vararg ids: Int): List<Pair<SongItem, PlaylistSongMap>> =
