@@ -862,7 +862,7 @@ class LyricsRepository(
                                     }
                                 mutable[entryIndex] =
                                     entry.copy(
-                                        translatedText = translated ?: entry.translatedText,
+                                        translatedText = entry.translatedText?.takeIf { it.isNotBlank() } ?: translated,
                                         romanizedText =
                                             if (!entry.romanizedText.isNullOrBlank()) {
                                                 entry.romanizedText

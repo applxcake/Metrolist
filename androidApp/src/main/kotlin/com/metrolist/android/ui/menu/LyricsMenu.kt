@@ -298,7 +298,7 @@ fun LyricsMenu(
                                     icon = MetrolistIcons.Outlined.Edit,
                                     title = stringResource(Res.string.edit),
                                     onClick = {
-                                        editText = TextFieldValue(rawLyrics.orEmpty())
+                                        editText = TextFieldValue(LyricsUtils.lyricsForEditing(rawLyrics, lyrics))
                                         showEditDialog = true
                                     },
                                 )

@@ -347,7 +347,7 @@ fun LyricsActionsMenuCard(
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
-                            editText = LyricsState.currentLyrics.orEmpty()
+                            editText = LyricsUtils.lyricsForEditing(LyricsState.currentLyrics, LyricsState.currentLyricsEntries)
                             showEditDialog = true
                         }
                         LyricsActionChip(

@@ -16,6 +16,11 @@ import com.metrolist.shared.model.MlxSongPart
 import com.metrolist.shared.model.WordTimestamp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 internal object MlxJsonParser {
     private val json = Json { ignoreUnknownKeys = true }
@@ -120,6 +125,20 @@ internal object MlxJsonParser {
                 colors = source.colors,
             )
         }.getOrNull()
+
+    internal fun withTranslations(
+        text: String,
+        translations: List<String?>,
+    ): String {
+        val document = json.parseToJsonElement(text).jsonObject
+        val lines =
+            document.getValue("lines").jsonArray.mapIndexed { index, line ->
+                translations[index]?.let { translation ->
+                    JsonObject(line.jsonObject + ("translatedText" to JsonPrimitive(translation)))
+                } ?: line
+            }
+        return Json { prettyPrint = true }.encodeToString(JsonObject(document + ("lines" to JsonArray(lines))))
+    }
 
     private fun JsonWord.timestamp(background: Boolean = false): WordTimestamp =
         WordTimestamp(

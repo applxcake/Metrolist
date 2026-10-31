@@ -238,6 +238,35 @@ object MlxParser {
         )
     }
 
+    internal fun withTranslations(
+        text: String,
+        lines: List<LyricsEntry>,
+        translations: List<String?>,
+    ): String =
+        buildString {
+            var inTranslation = false
+            for (line in text.lineSequence()) {
+                val section =
+                    SECTION_HEADER
+                        .matchEntire(line.trim())
+                        ?.groupValues
+                        ?.get(1)
+                        ?.lowercase()
+                if (section in SECTION_NAMES) {
+                    inTranslation = section == "translatedlyrics" || section == "translated_lyrics"
+                }
+                if (!inTranslation) appendLine(line)
+            }
+            appendLine()
+            appendLine("[translatedLyrics]")
+            lines.forEachIndexed { index, line ->
+                append('[')
+                append(MlxBuilder.formatMs(line.time))
+                append(']')
+                appendLine(translations[index].orEmpty())
+            }
+        }
+
     private fun parseMeta(lines: List<String>): MlxMeta {
         val kv = parseKeyValue(lines)
         return MlxMeta(

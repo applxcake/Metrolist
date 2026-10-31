@@ -38,6 +38,69 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
     @Test
+    fun editedTranslationsSurviveSavingReopeningAndAiEnrichment() =
+        runBlocking {
+            val path = Files.createTempFile("edited-translations", ".db")
+            Files.delete(path)
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Bonjour\",\"Monde\"]}"}}]}""")
+                    },
+                )
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                Settings.shared.lyricsAiTranslationEnabled = true
+                Settings.shared.lyricsAiActivationMode = "Manual"
+                Settings.shared.lyricsAiProvider = "OpenRouter"
+                Settings.shared.lyricsAiTargetLanguage = "fr"
+                Settings.shared.lyricsAiApiKey = "test-key"
+                Settings.shared.lyricsRomanizationEnabled = false
+                val raw =
+                    MlxBuilder()
+                        .meta("Provider")
+                        .line(1000, "Hello")
+                        .line(2000, "World")
+                        .build()
+                database.dao().saveLyrics(LyricsEntity("song", raw, "Provider", offsetMs = 250))
+                val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                val generated = repository.enrichLyricsEntries("song", LyricsUtils.parseLyrics(raw), forceAiTranslation = true)
+                assertEquals(listOf("Bonjour", "Monde"), generated.map { it.translatedText })
+                assertTrue(
+                    database
+                        .dao()
+                        .cachedLyrics("song")!!
+                        .translatedLyrics
+                        .isNotBlank(),
+                )
+                val edited = LyricsUtils.lyricsForEditing(raw, generated).replace("Bonjour", "Salut")
+                repository.saveCustomLyrics("song", edited)
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                val reopened = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                val saved = database.dao().cachedLyrics("song")!!
+                assertEquals(edited, saved.lyrics)
+                assertEquals(250, saved.offsetMs)
+                assertEquals(LOCAL_LYRICS_PROVIDER, saved.provider)
+                assertEquals("", saved.translatedLyrics)
+                val parsed = LyricsUtils.parseLyrics(saved.lyrics)
+                assertEquals(listOf("Salut", "Monde"), parsed.map { it.translatedText })
+                assertEquals(parsed, reopened.enrichLyricsEntries("song", parsed, forceAiTranslation = true))
+                assertEquals(2, requests)
+                assertEquals(parsed, reopened.enrichLyricsEntries("song", parsed))
+                assertEquals(2, requests)
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun cachedKugouLyricsAreValidatedBeforeLocalRomanizationOffline() =
         runBlocking {
             val path = Files.createTempFile("kugou-lyrics-cache", ".db")

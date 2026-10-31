@@ -38,6 +38,26 @@ object LyricsUtils {
         }
     }
 
+    fun lyricsForEditing(
+        rawLyrics: String?,
+        entries: List<LyricsEntry>,
+    ): String {
+        val raw = rawLyrics.orEmpty()
+        val original = parseLyrics(raw)
+        // Displayed entries may be retimed for a music video; retain the source timing.
+        if (original.size != entries.size || original.indices.any { original[it].text != entries[it].text }) return raw
+        val translations =
+            original.mapIndexed { index, line ->
+                line.translatedText?.takeIf { it.isNotBlank() } ?: entries[index].translatedText?.takeIf { it.isNotBlank() }
+            }
+        if (original.indices.none { translations[it] != original[it].translatedText && translations[it] != null }) return raw
+        return if (raw.trimStart().startsWith('{')) {
+            MlxJsonParser.withTranslations(raw, translations)
+        } else {
+            MlxParser.withTranslations(raw, original, translations)
+        }
+    }
+
     fun toPlainText(lines: List<LyricsEntry>): String =
         lines.joinToString("\n") { line ->
             listOfNotNull(line.text, line.backgroundText?.takeIf { it.isNotBlank() }).joinToString("\n")
