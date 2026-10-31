@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -112,6 +111,7 @@ import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import kotlinx.coroutines.delay
@@ -562,7 +562,7 @@ private fun SettingsNavigationPane(
         Spacer(Modifier.height(16.dp))
         if (query.isBlank()) {
             val navigationListState = rememberLazyListState()
-            LazyColumn(
+            DragScrollableColumn(
                 state = navigationListState,
                 modifier = Modifier.fillMaxSize().desktopArrowScroll(navigationListState),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -612,7 +612,7 @@ private fun SettingsHomeList(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val searchResults = rememberSettingsSearchResults(registry, query)
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
         contentPadding = contentPadding,
@@ -705,7 +705,7 @@ private fun SettingsPageList(
             if (fixedPreview) {
                 LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
             }
-            LazyColumn(
+            DragScrollableColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth().desktopArrowScroll(listState),
                 contentPadding =

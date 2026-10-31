@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,6 +50,7 @@ import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.parseToken
 import com.metrolist.shared.ui.resolveCredentials
 import com.metrolist.shared.ui.sanitizeCookie
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -114,7 +114,7 @@ fun TokenLoginDialog(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(top = 8.dp),
             ) {
                 TokenLoginBody(

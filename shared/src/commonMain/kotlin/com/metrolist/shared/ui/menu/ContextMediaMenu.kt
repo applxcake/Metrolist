@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -92,6 +91,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 
 @Stable
 class CursorContextMenuState {
@@ -256,7 +256,7 @@ fun CursorDropdownMenu(
                         modifier
                             .widthIn(min = 200.dp, max = 400.dp)
                             .heightIn(max = 720.dp)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScrollWithDrag(rememberScrollState())
                             .padding(vertical = 8.dp),
                     content = content,
                 )

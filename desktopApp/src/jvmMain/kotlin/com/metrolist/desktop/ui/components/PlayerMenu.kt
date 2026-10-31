@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -131,6 +130,7 @@ import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -227,7 +227,7 @@ fun LyricsActionsMenuCard(
 
                     else -> {
                         Column(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScrollWithDrag(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (LyricsState.isProviderResultsLoading) {
@@ -334,7 +334,7 @@ fun LyricsActionsMenuCard(
                     modifier =
                         Modifier
                             .padding(vertical = 8.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScrollWithDrag(rememberScrollState()),
                 ) {
                     // Action grid: Edit, Refetch, Search, Copy
                     Row(

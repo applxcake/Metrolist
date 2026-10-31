@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
@@ -81,6 +80,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.drag_to_reorder_x
 import com.metrolist.shared.generated.resources.expand_sidebar
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -481,7 +481,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                     if (itemOrder != itemKeys) onReorderFinished(itemOrder)
                                 }
                             }
-                            LazyColumn(
+                            DragScrollableColumn(
                                 state = lazyListState,
                                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),
                             ) {

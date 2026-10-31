@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +30,7 @@ import com.metrolist.shared.generated.resources.copy_logs
 import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_share_logs
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
@@ -59,10 +59,10 @@ fun CrashLogsScreen(
                 TextButton(onClick = { clipboard.setText(AnnotatedString(report.text)) }) { Text(stringResource(Res.string.copy_logs)) }
                 TextButton(onClick = { onShare(report.text) }) { Text(stringResource(Res.string.crash_share_logs)) }
             }
-            LazyColumn { item { SelectionContainer { Text(report.text) } } }
+            DragScrollableColumn { item { SelectionContainer { Text(report.text) } } }
         } else {
             if (reports.isEmpty()) Text(stringResource(Res.string.crash_no_log))
-            LazyColumn {
+            DragScrollableColumn {
                 items(reports, key = { it.id }) { entry ->
                     TextButton(onClick = { selected = entry }) {
                         Text("${Instant.fromEpochMilliseconds(entry.timestamp)} · ${entry.version}")

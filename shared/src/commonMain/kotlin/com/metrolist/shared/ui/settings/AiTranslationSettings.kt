@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +55,7 @@ import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.pow
@@ -217,7 +217,7 @@ internal fun AiModelPicker(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            DragScrollableColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                 if (allowBlank && query.isBlank()) {
                     item(key = "blank") {
                         AiChoiceRow(model.isBlank(), { pick("") }) { Text(blankLabel, style = MaterialTheme.typography.bodyLarge) }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -97,6 +96,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -322,7 +322,7 @@ internal fun AccountMenuContent(
     val statisticsVisible = showStatistics && onNavigateToStatistics != null
 
     Column(
-        modifier = Modifier.verticalScroll(rememberScrollState()).then(modifier),
+        modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         AccountMenuHero(

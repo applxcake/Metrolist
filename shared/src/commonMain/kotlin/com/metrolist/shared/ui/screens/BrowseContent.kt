@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +69,7 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import org.jetbrains.compose.resources.stringResource
 
@@ -152,7 +152,7 @@ fun BrowseContent(
             isLoading && page.sections.isEmpty() -> {
                 val loadingLabel = stringResource(Res.string.loading)
                 val isSongList = browseId?.startsWith("VLOL") == true
-                LazyVerticalGrid(
+                DragScrollableGrid(
                     columns = currentGridCells(),
                     modifier = Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
                     contentPadding =
@@ -216,7 +216,7 @@ fun BrowseContent(
 
             else -> {
                 val gridState = rememberLazyGridState()
-                LazyVerticalGrid(
+                DragScrollableGrid(
                     state = gridState,
                     columns = currentGridCells(),
                     modifier =

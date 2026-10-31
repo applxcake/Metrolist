@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import com.metrolist.shared.generated.resources.updates_retry
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import org.jetbrains.compose.resources.stringResource
 
@@ -47,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
     val uriHandler = LocalUriHandler.current
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 28.dp),
+        modifier = Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(vertical = 28.dp),
     ) {
         Text(
             stringResource(Res.string.updates),

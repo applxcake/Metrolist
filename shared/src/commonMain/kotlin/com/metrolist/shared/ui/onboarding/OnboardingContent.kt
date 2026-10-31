@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -94,6 +93,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
@@ -189,7 +189,7 @@ fun OnboardingContent(
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .verticalScroll(scrollState)
+                                    .verticalScrollWithDrag(scrollState)
                                     .heightIn(min = viewportHeight)
                                     .padding(horizontal = gutter, vertical = if (availableHeight < 500.dp) 16.dp else 32.dp),
                                 verticalArrangement = if (pageWelcome) Arrangement.Bottom else Arrangement.Top,
@@ -284,7 +284,7 @@ fun OnboardingContent(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = availableHeight * 0.45f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(horizontal = gutter, vertical = 16.dp),
                 )
             }

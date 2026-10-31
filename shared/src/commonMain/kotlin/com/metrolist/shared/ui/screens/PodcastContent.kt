@@ -23,12 +23,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -110,8 +108,10 @@ import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
@@ -210,7 +210,7 @@ fun PodcastContent(
             }
 
             else -> {
-                LazyColumn(
+                DragScrollableColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
                     contentPadding =
@@ -600,7 +600,7 @@ private fun EpisodeDetailsBody(
         }
         HorizontalDivider()
         val description = episode.description?.let(::cleanDescription)?.takeIf(String::isNotBlank)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f, fill = false).verticalScrollWithDrag(rememberScrollState())) {
             if (description != null) {
                 // ExpandableText only for its clickable links; collapsed lines are unlimited so the toggle never shows.
                 ExpandableText(

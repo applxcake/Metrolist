@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,7 +57,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -176,6 +174,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -1091,7 +1091,7 @@ fun M3ExpressiveSearchBar(
                 modifier =
                     Modifier
                         .heightIn(max = 200.dp)
-                        .verticalScroll(dropdownScrollState),
+                        .verticalScrollWithDrag(dropdownScrollState),
             ) {
                 Column {
                     Text(
@@ -1316,7 +1316,7 @@ fun ExpressiveDownloadIndicatorPill(
                         }
                     }
 
-                    LazyColumn(
+                    DragScrollableColumn(
                         // DropdownMenu queries intrinsic height while measuring width; lazy lists require an explicit height.
                         modifier = Modifier.fillMaxWidth().height(200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),

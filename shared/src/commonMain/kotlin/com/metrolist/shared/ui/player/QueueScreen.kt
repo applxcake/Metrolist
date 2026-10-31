@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -151,6 +150,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatQueueDuration
@@ -466,7 +466,7 @@ fun QueueScreen(
                             Modifier.fillMaxSize()
                         }
 
-                    LazyColumn(
+                    DragScrollableColumn(
                         state = lazyListState,
                         modifier =
                             listModifier

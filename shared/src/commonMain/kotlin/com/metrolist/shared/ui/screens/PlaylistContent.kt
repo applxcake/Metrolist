@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,6 +58,7 @@ import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.DrawableResource
@@ -327,7 +327,7 @@ fun PlaylistContent(
                                 Box(
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                 ) {
-                                    LazyColumn(
+                                    DragScrollableColumn(
                                         state = listState,
                                         userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
                                         modifier =
@@ -413,7 +413,7 @@ fun PlaylistContent(
             } else {
                 // Mobile Layout: Single Column
                 Box(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         state = listState,
                         userScrollEnabled = !(reorderableState?.isAnyItemDragging == true),
                         modifier =

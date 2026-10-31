@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -117,6 +116,7 @@ import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.CancellationException
@@ -913,7 +913,7 @@ fun LyricsView(
                                     lastHandledUnsyncedKey = currentSongKey
                                 }
                             }
-                            LazyColumn(
+                            DragScrollableColumn(
                                 state = plainScrollState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(top = fadeTop, bottom = fadeBottom),
@@ -979,7 +979,7 @@ fun LyricsView(
                                 }
                             }
                         } else {
-                            LazyColumn(
+                            DragScrollableColumn(
                                 state = lazyListState,
                                 modifier =
                                     Modifier

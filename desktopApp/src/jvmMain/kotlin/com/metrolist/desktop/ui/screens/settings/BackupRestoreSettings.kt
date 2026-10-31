@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -182,6 +180,8 @@ import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.XdgUtils
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
@@ -250,7 +250,7 @@ private fun ProviderImportDialog(
         title = { Text(stringResource(title)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Card(
@@ -600,7 +600,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithDrag(rememberScrollState())
                     .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -1178,7 +1178,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                         )
-                        LazyColumn(modifier = Modifier.heightIn(max = 140.dp)) {
+                        DragScrollableColumn(modifier = Modifier.heightIn(max = 140.dp)) {
                             items(editablePlaylists) { playlist ->
                                 Row(
                                     modifier =
@@ -1250,7 +1250,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     Text(summary, style = MaterialTheme.typography.bodyMedium)
                     if (failedTracks.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        LazyColumn(modifier = Modifier.heightIn(max = 200.dp)) {
+                        DragScrollableColumn(modifier = Modifier.heightIn(max = 200.dp)) {
                             items(failedTracks) { track ->
                                 Text(
                                     "• ${track.title} - ${track.artist}",

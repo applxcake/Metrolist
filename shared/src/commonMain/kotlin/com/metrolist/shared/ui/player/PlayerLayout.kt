@@ -51,7 +51,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -155,6 +154,7 @@ import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -330,7 +330,7 @@ internal fun TabletPlayerContent(
                             .fillMaxHeight()
                             .then(
                                 if (compactHeight) {
-                                    Modifier.verticalScroll(rememberScrollState())
+                                    Modifier.verticalScrollWithDrag(rememberScrollState())
                                 } else {
                                     Modifier
                                 },
@@ -1096,7 +1096,7 @@ internal fun LandscapePlayerContent(
                                 end = LandscapeRightPaneEndGap,
                                 top = verticalPadding + topButtonSize + 4.dp,
                             ).offset(y = if (isClassic) (-4).dp else 0.dp)
-                            .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                            .then(if (compactHeight) Modifier.verticalScrollWithDrag(rememberScrollState()) else Modifier)
                             .focusGroup(),
                     verticalArrangement = Arrangement.Center,
                 ) {

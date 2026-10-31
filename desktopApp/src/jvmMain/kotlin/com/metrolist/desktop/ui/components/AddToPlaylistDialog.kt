@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -67,6 +66,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
@@ -179,7 +179,7 @@ fun AddToPlaylistDialog() {
 
                     else -> {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LazyColumn(
+                            DragScrollableColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {

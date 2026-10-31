@@ -1,7 +1,6 @@
 package com.metrolist.shared.amazonmusicimport
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -12,6 +11,7 @@ import com.metrolist.shared.generated.resources.amazon_music_marketplace
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.playlistimport.AmazonMusicPlaylistImporter
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -23,7 +23,7 @@ fun AmazonMusicMarketplacePicker(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.amazon_music_marketplace)) },
         text = {
-            LazyColumn {
+            DragScrollableColumn {
                 items(AmazonMusicPlaylistImporter.marketplaceHosts.toList()) { host ->
                     TextButton(onClick = { onSelect(host) }, modifier = Modifier.fillMaxWidth()) { Text(host) }
                 }

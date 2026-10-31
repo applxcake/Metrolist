@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +29,7 @@ import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.song_artists
 import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import io.ktor.http.URLBuilder
 import org.jetbrains.compose.resources.stringResource
 
@@ -49,7 +49,7 @@ fun LyricsSearchDialog(
         title = { Text(stringResource(Res.string.search_lyrics)) },
         text = {
             Column(
-                modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 360.dp).verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(

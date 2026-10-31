@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -79,6 +78,7 @@ import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.hasAuthCookie
 import com.metrolist.shared.ui.sanitizeDataSyncId
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
@@ -303,7 +303,7 @@ private fun WindowsAccountContent(
         Text(stringResource(Res.string.account_picker_subtitle))
         if (busy) ContainedLoadingIndicator()
         if (failed) Text(stringResource(Res.string.channel_switch_unavailable))
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScrollWithDrag(rememberScrollState())) {
             AccountPickerList(accounts, selectedAccount, onAccountSelected = { if (!busy) selectedAccount = it })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -664,7 +664,7 @@ private fun WebViewContent(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(Res.string.account_picker_subtitle))
-                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScrollWithDrag(rememberScrollState())) {
                             AccountPickerList(accounts, selectedAccount, onAccountSelected = { selectedAccount = it })
                         }
                     }

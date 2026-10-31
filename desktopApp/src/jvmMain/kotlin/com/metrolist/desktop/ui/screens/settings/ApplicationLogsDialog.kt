@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +50,7 @@ import com.metrolist.shared.generated.resources.failed_to_load_logs
 import com.metrolist.shared.generated.resources.logs_exported_to
 import com.metrolist.shared.generated.resources.no_logs_available
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -122,8 +122,8 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                                     .heightIn(max = 400.dp)
                                     .padding(8.dp),
                         ) {
-                            LazyColumn {
-                                val lines = logContent?.lines() ?: return@LazyColumn
+                            DragScrollableColumn {
+                                val lines = logContent?.lines() ?: return@DragScrollableColumn
                                 items(lines) { line ->
                                     Text(
                                         line,

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
@@ -71,6 +70,7 @@ import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.generated.resources.spotify_preview_summary
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import meow.nyx.spotlib.PlaylistMeta
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -144,7 +144,7 @@ internal fun SpotifyPlaylistPickerDialog(
                     }
                 }
                 HorizontalDivider()
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,7 +273,7 @@ internal fun SpotifyPlaylistPreviewDialog(
                 }
                 HorizontalDivider()
                 Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.width(290.dp).fillMaxHeight(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -349,7 +349,7 @@ internal fun SpotifyPlaylistPreviewDialog(
                         }
                         HorizontalDivider()
                         key(selectedPlaylist.uri) {
-                            LazyColumn(
+                            DragScrollableColumn(
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                             ) {
@@ -473,7 +473,7 @@ internal fun SpotifyDestinationDialog(
                         )
                     }
                 }
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,6 +63,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -453,7 +453,7 @@ fun TokenLoginScreen(
                             .widthIn(max = 680.dp)
                             .fillMaxWidth()
                             .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 24.dp + bottomContentPadding)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScrollWithDrag(rememberScrollState()),
                 ) {
                     TokenLoginBody(
                         text = text,

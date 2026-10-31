@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -143,6 +142,7 @@ import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -428,7 +428,7 @@ private fun SearchEmptyState(
     }
 
     val listState = rememberLazyListState()
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier = modifier.fillMaxWidth().desktopArrowScroll(listState),
         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
@@ -672,7 +672,7 @@ private fun SearchSuggestionsList(
     val recommendedItems = suggestions.recommendedItems.take(6)
 
     val listState = rememberLazyListState()
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier =
             modifier
@@ -989,7 +989,7 @@ private fun SearchResultsList(
         }
     }
 
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier =
             modifier
@@ -1044,7 +1044,7 @@ private fun SearchResultsList(
                     }
                 }
             }
-            return@LazyColumn
+            return@DragScrollableColumn
         }
 
         if (uiState.searchFailed) {
@@ -1064,7 +1064,7 @@ private fun SearchResultsList(
                     NoResultsFound(text = text, modifier = Modifier.fillParentMaxSize())
                 }
             }
-            return@LazyColumn
+            return@DragScrollableColumn
         }
 
         if (showingFilteredResults) {

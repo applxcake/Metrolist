@@ -20,12 +20,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,6 +141,8 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -272,7 +272,7 @@ private fun ProfilesPage(
         )
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -949,7 +949,7 @@ private fun AutoEqPage(
                 }
 
                 shownModel != null -> {
-                    LazyColumn(Modifier.padding(top = 8.dp)) {
+                    DragScrollableColumn(Modifier.padding(top = 8.dp)) {
                         items(shownModel.entries, key = { it.path }) { entry ->
                             // The header already names the model, so lead with who measured it.
                             val variant =
@@ -977,7 +977,7 @@ private fun AutoEqPage(
                 }
 
                 else -> {
-                    LazyColumn {
+                    DragScrollableColumn {
                         items(results, key = { it.name }) { item ->
                             val single = item.entries.singleOrNull()
                             AutoEqRow(

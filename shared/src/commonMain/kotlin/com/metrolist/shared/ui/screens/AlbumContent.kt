@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -63,7 +61,9 @@ import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.stringResource
 
@@ -184,7 +184,7 @@ fun AlbumContent(
                     ) {
                         // Left Panel: Header
                         Column(
-                            modifier = Modifier.width(360.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.width(360.dp).verticalScrollWithDrag(rememberScrollState()),
                             horizontalAlignment = Alignment.Start,
                         ) {
                             if (onBackClick != null) {
@@ -273,7 +273,7 @@ fun AlbumContent(
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                             ) {
-                                LazyColumn(
+                                DragScrollableColumn(
                                     state = listState,
                                     modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -366,7 +366,7 @@ fun AlbumContent(
             } else {
                 // Mobile Layout: Single Column
                 Box(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = contentPadding,

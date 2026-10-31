@@ -27,9 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
@@ -118,6 +116,8 @@ import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.statistics.StatisticsShareDialog
 import com.metrolist.shared.ui.statistics.canExportStatistics
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -327,7 +327,7 @@ private fun OverviewPane(
     bottomContentPadding: Dp = 0.dp,
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier = modifier.desktopArrowScroll(listState),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomContentPadding),
@@ -363,7 +363,7 @@ private fun DetailedPane(
     onArtistVisible: (suspend (StatisticsItem) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
-    LazyColumn(
+    DragScrollableColumn(
         state = listState,
         modifier = modifier.desktopArrowScroll(listState),
         contentPadding = PaddingValues(start = 0.dp, top = 12.dp, end = 0.dp, bottom = 12.dp + bottomContentPadding),
@@ -518,7 +518,7 @@ fun StatisticsDetailScreen(
         },
     ) { scaffoldPadding ->
         val gridState = rememberLazyGridState()
-        LazyVerticalGrid(
+        DragScrollableGrid(
             state = gridState,
             columns = currentGridCells(),
             modifier = Modifier.fillMaxSize().desktopArrowScroll(gridState),

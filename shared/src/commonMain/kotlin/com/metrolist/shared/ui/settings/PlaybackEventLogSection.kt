@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -41,6 +40,7 @@ import com.metrolist.shared.generated.resources.playback_event_log_raw_descripti
 import com.metrolist.shared.generated.resources.playback_event_log_raw_empty
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.youtube.playback.PlaybackEvent
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import org.jetbrains.compose.resources.stringResource
@@ -140,7 +140,7 @@ fun PlaybackEventLogSection(
                     Modifier
                         .fillMaxWidth()
                         .height(380.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(12.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

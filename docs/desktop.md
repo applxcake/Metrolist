@@ -20,6 +20,8 @@ In the wide Settings layout, Escape returns from a submenu to its parent tab bef
 
 Library retains its scroll position when navigating away and returning through Back or the Library navigation item, in both grid and list views. The desktop content host owns this state for the current session; it is not saved across app restarts.
 
+Touchscreen input reported as primary mouse input supports vertical dragging in lists, grids and scrolling columns, including settings and dialogs. Drags wait for touch slop and lock to the initial dominant direction, so taps remain clickable and vertical swipes over horizontal shelves scroll the page. Native Android and iOS scrolling is unchanged. On touchscreen hardware, verify Home shelves, both Statistics layouts, library grids, settings, dialogs and queue reordering; also check mouse clicks, text selection, sliders, wheel scrolling and horizontal dragging.
+
 In sidebar edit mode, drag an item's handle to reorder it without holding first. The handle highlights on hover, and the row highlights while dragging. The order is saved when dragging ends.
 
 The forward mouse side button restores the next route in navigation history once per press. Desktop input maps X11/XWayland's AWT button 7 (button 5 on other toolkits) before Compose receives the event, leaving X11's horizontal scrolling buttons available for scrolling.

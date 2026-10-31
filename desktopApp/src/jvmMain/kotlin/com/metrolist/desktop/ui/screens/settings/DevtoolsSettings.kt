@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -41,6 +40,7 @@ import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
 import com.metrolist.shared.ui.settings.ClientAccessLabel
 import com.metrolist.shared.ui.settings.ClientCapabilityChips
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -93,7 +93,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
                 }
         }
 
-    LazyColumn(
+    DragScrollableColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 28.dp),
     ) {
@@ -126,7 +126,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
         item {
             TextButton(onClick = { showCrashLogs = true }) { Text(stringResource(Res.string.crash_logs)) }
         }
-        if (!devtoolsEnabled) return@LazyColumn
+        if (!devtoolsEnabled) return@DragScrollableColumn
         item {
             PlaybackEventLogSection()
         }

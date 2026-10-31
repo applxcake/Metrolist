@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -50,7 +49,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
@@ -246,6 +244,8 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -745,7 +745,7 @@ fun ListenTogetherLogsScreen(
                     Modifier
                         .fillMaxSize()
                         .padding(20.dp)
-                        .verticalScroll(logScrollState),
+                        .verticalScrollWithDrag(logScrollState),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -901,19 +901,19 @@ private fun ListenTogetherCreateJoinScreen(
 
             if (twoPane) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) { headerItems() }
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight().imePadding(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) { formItems() }
                 }
             } else {
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxSize().imePadding(),
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1572,7 +1572,7 @@ private fun ListenTogetherRoomScreen(
             if (twoPane) {
                 // Landscape / tablet: room code + player on the left, people + settings on the right.
                 Row(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1580,7 +1580,7 @@ private fun ListenTogetherRoomScreen(
                         codeItems()
                         playerItems()
                     }
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1590,7 +1590,7 @@ private fun ListenTogetherRoomScreen(
                     }
                 }
             } else {
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -2211,7 +2211,7 @@ private fun ListenTogetherTextDialog(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(28.dp),
+                modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
