@@ -59,7 +59,10 @@ import com.metrolist.shared.generated.resources.playlist_add_uncertain
 import com.metrolist.shared.generated.resources.playlist_create_action
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
+import com.metrolist.shared.model.sortedForPlaylistPicker
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -67,6 +70,20 @@ import org.jetbrains.compose.resources.stringResource
 fun AddToPlaylistDialog() {
     val songs = PlayerState.showAddToPlaylistSongs
     if (songs.isEmpty()) return
+    val playlists = PlayerState.userPlaylists
+    val sort = Settings.shared.playlistPickerSort
+    val direction = Settings.shared.playlistPickerSortDirection
+    val sortedPlaylists =
+        remember(playlists, sort, direction) {
+            playlists.sortedForPlaylistPicker(
+                sort,
+                direction,
+                name = { it.title },
+                addedAt = { it.libraryAddedAt },
+                lastUpdated = { it.libraryUpdatedAt },
+                songCount = { it.songCount?.toIntOrNull() },
+            )
+        }
     var addErrorPlaylist by remember(songs) { mutableStateOf<String?>(null) }
     var additionStopped by remember(songs) { mutableStateOf<PlaylistAdditionStopped?>(null) }
     var addInProgress by remember(songs) { mutableStateOf(false) }
@@ -88,6 +105,7 @@ fun AddToPlaylistDialog() {
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             Column {
+                PlaylistPickerOrderControls(Modifier.padding(bottom = 8.dp))
                 if (addInProgress && PlayerState.playlistAddTotal > 0) {
                     Text(stringResource(Res.string.playlist_add_progress, PlayerState.playlistAddCompleted, PlayerState.playlistAddTotal))
                 }
@@ -150,7 +168,7 @@ fun AddToPlaylistDialog() {
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                items(PlayerState.userPlaylists, key = { it.id }) { playlist ->
+                                items(sortedPlaylists, key = { it.id }) { playlist ->
                                     val normalizedId = playlist.id.removePrefix("VL")
                                     val containsSong = normalizedId in PlayerState.userPlaylistMembership
                                     Surface(

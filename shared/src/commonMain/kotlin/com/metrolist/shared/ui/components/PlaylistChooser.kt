@@ -27,6 +27,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,8 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.song_count
+import com.metrolist.shared.model.sortedForPlaylistPicker
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.pluralStringResource
@@ -57,6 +60,19 @@ internal fun PlaylistChooser(
     busy: Boolean = false,
     failed: Boolean = false,
 ) {
+    val sort = Settings.shared.playlistPickerSort
+    val direction = Settings.shared.playlistPickerSortDirection
+    val sortedPlaylists =
+        remember(playlists, sort, direction) {
+            playlists.sortedForPlaylistPicker(
+                sort,
+                direction,
+                name = { it.title },
+                addedAt = { it.playlist.bookmarkedAt ?: it.playlist.createdAt },
+                lastUpdated = { it.playlist.lastUpdateTime },
+                songCount = { it.songCount },
+            )
+        }
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -105,6 +121,8 @@ internal fun PlaylistChooser(
             )
         }
 
+        PlaylistPickerOrderControls(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
@@ -135,7 +153,7 @@ internal fun PlaylistChooser(
                 }
             }
 
-            itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
+            itemsIndexed(sortedPlaylists, key = { _, playlist -> playlist.id }) { index, playlist ->
                 Material3MenuGroupItem(
                     item =
                         Material3MenuItemData(

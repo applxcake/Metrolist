@@ -3,6 +3,7 @@ package com.metrolist.shared.settings
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import com.metrolist.shared.constants.LibraryGridColumnsKey
+import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.model.CollectionSort
@@ -28,6 +29,25 @@ class SettingsTest {
             restored.importBackupSettings(settings.exportBackupSettings())
             assertEquals(offset, restored.globalLyricsOffsetMs)
         }
+    }
+
+    @Test
+    fun playlistPickerSortingPersistsIndependentlyOfLibraryAndSurvivesBackup() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val librarySorting = settings.librarySorting(LibraryFilterType.PLAYLISTS)
+        settings.playlistPickerSort = PlaylistSortType.SONG_COUNT
+        settings.playlistPickerSortDirection = SortDirection.DESCENDING
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(Settings(backing), restored)) {
+            assertEquals(PlaylistSortType.SONG_COUNT, loaded.playlistPickerSort)
+            assertEquals(SortDirection.DESCENDING, loaded.playlistPickerSortDirection)
+            assertEquals(librarySorting, loaded.librarySorting(LibraryFilterType.PLAYLISTS))
+        }
+        settings.setLibrarySorting(LibraryFilterType.PLAYLISTS, LibrarySorting(LibraryContentSort.LAST_UPDATED, SortDirection.ASCENDING))
+        assertEquals(PlaylistSortType.SONG_COUNT, settings.playlistPickerSort)
+        assertEquals(SortDirection.DESCENDING, settings.playlistPickerSortDirection)
     }
 
     @Test

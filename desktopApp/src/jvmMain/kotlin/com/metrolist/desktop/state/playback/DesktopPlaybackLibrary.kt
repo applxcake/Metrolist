@@ -42,7 +42,7 @@ internal class DesktopPlaybackLibrary(
             withContext(Dispatchers.IO) {
                 database()
                     .dao()
-                    .allPlaylists()
+                    .editablePlaylistsByCreateDateAsc()
                     .first()
                     .selectablePlaylistItems(signedIn)
                     .filterNot { LibraryDeletionTracker.isDeleted(it) }

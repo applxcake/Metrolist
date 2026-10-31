@@ -118,6 +118,8 @@ Discord initialization on Android and desktop waits until the integration is ena
 
 Lyrics settings include a persistent global offset, added to each song or video’s saved adjustment on every playback surface. Positive values advance lyrics and negative values delay them. Highlighting, scrolling, captions and lyric-tap seeking use the combined offset; the player’s offset editor still changes only the current song or video. Resetting either offset leaves the other intact.
 
+The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
+
 ## Troubleshooting
 
 - For missing desktop resources, check the source directory and filename case.
