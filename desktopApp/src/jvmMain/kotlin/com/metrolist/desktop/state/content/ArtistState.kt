@@ -85,7 +85,8 @@ object ArtistState {
     private var unfilteredArtistData: Map<String, List<YTItem>> = emptyMap()
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
     var isArtistLoading by mutableStateOf(false)
-    var artistIsSubscribed by mutableStateOf(false)
+    private var artistSubscription by mutableStateOf(ArtistSubscriptionState())
+    val artistIsSubscribed get() = artistSubscription.isSubscribed
     var topBarScrollOffset by mutableStateOf(Int.MAX_VALUE)
 
     var artistGenres by mutableStateOf<List<String>>(emptyList())
@@ -151,7 +152,9 @@ object ArtistState {
             appleMusicVideoUrl = null
             isAppleMusicImageLookupComplete = false
         }
-        if (artistChanged) artistIsSubscribed = false
+        if (artistChanged) artistSubscription = ArtistSubscriptionState()
+        val subscription = artistSubscription
+        val subscriptionRevision = subscription.revision
         artistGenres = emptyList()
         artistLastFmListeners = null
         lastFmImageUrl = null
@@ -200,7 +203,7 @@ object ArtistState {
                         }
                     }
                     val header = (artistData["header"]?.firstOrNull() as? ArtistItem)
-                    artistIsSubscribed = header?.isSubscribed ?: false
+                    subscription.applyBrowse(header?.isSubscribed ?: false, subscriptionRevision)
 
                     header?.title?.let { name ->
                         loadArtistLastFmMetadata(name, header.id)
@@ -346,14 +349,17 @@ object ArtistState {
     }
 
     fun toggleArtistSubscription() {
-        if (artistSubscriptionJob?.isActive == true) return
         val artistInfo = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
-        val newState = !artistIsSubscribed
-        artistIsSubscribed = newState
+        val subscription = artistSubscription
+        val newState = subscription.beginToggle() ?: return
         artistSubscriptionJob =
             AppState.scope.launch {
-                val succeeded = GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, newState)
-                if (selectedArtistId == artistInfo.id && !succeeded) artistIsSubscribed = !newState
+                var succeeded = false
+                try {
+                    succeeded = GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, newState)
+                } finally {
+                    subscription.finishToggle(newState, succeeded)
+                }
             }
     }
 

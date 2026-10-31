@@ -112,6 +112,8 @@ The song Save action in search's top result opens the existing playlist picker o
 
 The shared Library screen offers a Tracks category for saved local and synced library songs. It excludes podcast episodes and collection shortcuts, remembers its selection and sorting, and uses the existing song playback and menu actions. The unfiltered library continues to show collections; library search can also return matching songs.
 
+Desktop artist subscription changes update the label immediately and roll back on failure. Artist browse requests that overlap a subscription change cannot replace that state; refreshes started after the change completes can reconcile it with the server.
+
 ## Make and check a change
 
 Lyprio fetches remove a leading title-and-artist header only when the entire line matches the requested metadata, separated by a spaced hyphen, en dash or em dash (in either order). Matching ignores case and repeated whitespace, preserves punctuation, and requires another nonblank lyric line. Word-timed or background vocals and ambiguous legacy translation alignment are retained. Cleanup applies to both Lyprio protocols and all returned formats; other providers and previously saved lyrics are unchanged until refreshed.
