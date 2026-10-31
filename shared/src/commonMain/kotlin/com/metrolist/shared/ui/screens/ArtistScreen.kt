@@ -926,17 +926,20 @@ private fun ArtistSectionContent(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                if (onPlayItem != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onPlayItem != null) {
                         Button(onClick = { onPlayItem(release) }, shapes = ButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(Res.string.play))
                         }
+                    }
+                    IconButton(onClick = { onItemLongClick(release) }, shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                     }
                 }
             }
@@ -1044,6 +1047,7 @@ private fun ArtistSectionContent(
                             item = item,
                             onClick = { onItemClick(item) },
                             onLongClick = { onItemLongClick(item) },
+                            onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                             imageSize = imageSize,
                             contentPadding = 0.dp,
                             isCurrent = item is SongItem && item.id == currentSongId,

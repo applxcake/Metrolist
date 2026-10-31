@@ -54,6 +54,7 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
@@ -296,12 +297,14 @@ fun BrowseContent(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem }?.let { callback -> { callback(item) } },
                                     )
                                 } else {
                                     YTGridItem(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem },
                                         modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
                                     )

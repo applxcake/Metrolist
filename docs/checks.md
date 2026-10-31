@@ -25,6 +25,8 @@ Android lint uses `androidApp/lint-baseline.xml`. Translation and resource check
 
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
+For artist release menus, manually check the latest release, album/single/EP cards and expanded Albums / Singles & EPs pages in list and grid layouts. The overflow button must open the same release menu as long-press or desktop right-click, without navigating to the release. Check the shared iOS latest-release menu even when no Play button is supplied.
+
 `.editorconfig` changes run Android and desktop ktlint checks. Flatpak manifest and Makefile changes run manifest parsing and packaging-target dry runs in repository checks.
 
 `make ios-test` parses all Swift host sources with the iOS Simulator SDK on macOS; it requires Xcode command-line tools.
