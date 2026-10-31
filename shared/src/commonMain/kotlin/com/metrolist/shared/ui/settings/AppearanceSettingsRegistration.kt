@@ -262,7 +262,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                                     "ARTISTS" -> Res.string.artists
                                     "ALBUMS" -> Res.string.albums
                                     "PLAYLISTS" -> Res.string.playlists
-                                    else -> Res.string.songs
+                                    else -> Res.string.library
                                 },
                             ),
                         )
@@ -417,7 +417,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         if (settings.showBottomNavHome) add(SettingsChoice("HOME", stringResource(Res.string.home)))
                         if (settings.showBottomNavSearch) add(SettingsChoice("SEARCH", stringResource(Res.string.search)))
                         if (settings.showBottomNavLibrary) {
-                            add(SettingsChoice("SONGS", stringResource(Res.string.songs)))
+                            add(SettingsChoice("SONGS", stringResource(Res.string.library)))
                             add(SettingsChoice("ARTISTS", stringResource(Res.string.artists)))
                             add(SettingsChoice("ALBUMS", stringResource(Res.string.albums)))
                             add(SettingsChoice("PLAYLISTS", stringResource(Res.string.playlists)))

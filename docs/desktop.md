@@ -48,6 +48,12 @@ Desktop playback decodes audio with bundled FFmpeg libraries and sends it throug
 
 If playback progresses but no sound is heard, check that ALSA's default output routes to your active audio server. On affected PipeWire installations, install your distribution's ALSA integration package and restart Metrolist. Arch Linux provides this as [`pipewire-alsa`](https://archlinux.org/packages/extra/x86_64/pipewire-alsa/); installing it resolved the silence reported in [issue #682](https://github.com/MetrolistGroup/metrolist-kmp-issues/issues/682#issuecomment-6138875398). Package names and setup differ by distribution. For PulseAudio installations, use your distribution's ALSA-to-PulseAudio integration instead.
 
+## Navigation defaults
+
+Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.
+
+Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
+
 ## Linux login and window integration
 
 Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
