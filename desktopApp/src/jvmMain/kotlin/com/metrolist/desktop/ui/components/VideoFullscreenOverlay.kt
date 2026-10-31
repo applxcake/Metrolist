@@ -154,6 +154,9 @@ fun VideoFullscreenOverlay(
                 }
 
             val drawerWidth = minOf(preferredWidth, (availableWidth - 260.dp).coerceAtLeast(260.dp))
+            SideEffect {
+                UiState.videoFullscreenPanels.canShowBoth = availableWidth - drawerWidth * 2 >= 480.dp
+            }
 
             val animatedQueueWidth by animateDpAsState(
                 targetValue = drawerWidth,

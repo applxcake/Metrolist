@@ -49,40 +49,34 @@ object UiState {
     var showPlayerBackgroundStyleDialog by mutableStateOf(false)
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
-    private val persistentPlayerDrawerState = mutableStateOf(false)
+    internal val playerPanels = PlayerPanelState()
     var showPersistentPlayerDrawer: Boolean
-        get() = persistentPlayerDrawerState.value
+        get() = playerPanels.showQueue
         set(value) {
-            persistentPlayerDrawerState.value = value
-            if (value) showLyricsDrawer = false
+            playerPanels.showQueue = value
         }
     var isSearchFocused by mutableStateOf(false)
     var isTextInputFocused by mutableStateOf(false)
-    private val lyricsDrawerState = mutableStateOf(false)
     var showLyricsDrawer: Boolean
-        get() = lyricsDrawerState.value
+        get() = playerPanels.showLyrics
         set(value) {
-            lyricsDrawerState.value = value
-            if (value) persistentPlayerDrawerState.value = false
+            playerPanels.showLyrics = value
         }
     var showDeviceConnectPanel by mutableStateOf(false)
     var isDeviceConnectPanelModal by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
     var videoFullscreenObscuresPlayer by mutableStateOf(false)
-    private val videoFullscreenQueueState = mutableStateOf(false)
+    internal val videoFullscreenPanels = PlayerPanelState()
     var showVideoFullscreenQueue: Boolean
-        get() = videoFullscreenQueueState.value
+        get() = videoFullscreenPanels.showQueue
         set(value) {
-            videoFullscreenQueueState.value = value
-            if (value) videoFullscreenLyricsState.value = false
+            videoFullscreenPanels.showQueue = value
         }
-    private val videoFullscreenLyricsState = mutableStateOf(false)
     var showVideoFullscreenLyrics: Boolean
-        get() = videoFullscreenLyricsState.value
+        get() = videoFullscreenPanels.showLyrics
         set(value) {
-            videoFullscreenLyricsState.value = value
-            if (value) videoFullscreenQueueState.value = false
+            videoFullscreenPanels.showLyrics = value
         }
     var showVideoStatsForNerds by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)

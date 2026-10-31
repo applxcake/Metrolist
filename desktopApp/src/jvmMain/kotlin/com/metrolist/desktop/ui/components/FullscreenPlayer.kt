@@ -49,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -200,6 +201,11 @@ fun FullscreenPlayerView(
                     420.dp
                 }
             val queueDrawerOpen = UiState.showPersistentPlayerDrawer
+            SideEffect {
+                if (PlayerState.isExpanded) {
+                    UiState.playerPanels.canShowBoth = availableWidth - preferredWidth > 900.dp
+                }
+            }
             val dockQueue = availableWidth >= 760.dp
             val queueDrawerWidth =
                 if (queueDrawerOpen) {

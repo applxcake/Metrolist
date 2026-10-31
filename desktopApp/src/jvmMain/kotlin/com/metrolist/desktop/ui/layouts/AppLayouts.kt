@@ -372,11 +372,22 @@ private fun ColumnScope.MainLayoutContent(
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
+        val availablePlayerDrawerWidth =
+            if (UiState.showPersistentPlayerDrawer && UiState.showLyricsDrawer) {
+                availableSupportingWidth / 2
+            } else {
+                availableSupportingWidth
+            }
         val playerDrawersOverlayContent = availableSupportingWidth < 280.dp
         val overlayWidth = maxWidth
         val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
         val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
-        SideEffect { UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent }
+        SideEffect {
+            if (!PlayerState.isExpanded) {
+                UiState.playerPanels.canShowBoth = availableSupportingWidth >= 560.dp
+            }
+            UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent
+        }
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier =
@@ -394,13 +405,13 @@ private fun ColumnScope.MainLayoutContent(
                 if (!playerDrawersOverlayContent) {
                     PersistentPlayerDrawer(
                         colorScheme = colorScheme,
-                        availableWidth = availableSupportingWidth,
+                        availableWidth = availablePlayerDrawerWidth,
                         modifier = Modifier.fillMaxHeight(),
                     )
 
                     LyricsDrawer(
                         colorScheme = colorScheme,
-                        availableWidth = availableSupportingWidth,
+                        availableWidth = availablePlayerDrawerWidth,
                         modifier = Modifier.fillMaxHeight(),
                     )
                 }
