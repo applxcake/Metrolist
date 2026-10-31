@@ -204,6 +204,8 @@ fun ModalBottomSheet(
                                     val expanded = sheetState.anchorsState.settledValue == SheetValue.Expanded
                                     Box(
                                         Modifier.fillMaxWidth().clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
                                             onClickLabel = if (expanded) dismissLabel else expandLabel,
                                         ) {
                                             if (expanded) dismiss() else scope.launch { sheetState.expand() }

@@ -15,6 +15,7 @@ The source review covered theme entry points and overrides, font selection, navi
 - Supply the selected font through Material's `Typography(fontFamily = ...)` constructor on Android, desktop and shared UI. Previously only the regular roles were customized, leaving Expressive emphasized roles with the default font.
 - Let `Switch` provide thumb-icon colors for checked, unchecked and disabled states instead of overriding its state-aware colors.
 - Label previously unnamed back, close, clear-search, overflow, menu-header, sort-direction and guest mute controls using existing localized resources or the action's existing label.
+- Keep shared modal-sheet drag handles free of hover and press indication while retaining click actions, dragging and accessibility semantics. This includes the contributor sheet in About.
 - Give the account close and search-history removal buttons explicit 48 dp targets instead of 36 dp and 24 dp bounds.
 - Use “Play” and “Not now” for the Android/iOS continue-playback prompt instead of “Yes” and “No”. Existing translated resources supply these labels; no locale catalog is rewritten.
 - Reuse the shared Expressive `ContainedLoadingIndicator` for desktop sign-in, iOS playlist pagination, the Android auto-playlist loading state and the lyrics share preview, matching their existing counterparts.
@@ -67,6 +68,7 @@ Before calling the application fully conformant, manually check:
 - Light, dark, pure-black, wallpaper and artwork palettes, including disabled switches and Samsung accessibility contrast.
 - Large font/display scales, long translations and RTL layouts, especially collection action rows and connected buttons.
 - TalkBack/VoiceOver names, focus order, selected states and keyboard/D-pad access to menus, search-history removal and player controls.
+- About contributor-sheet handle: no hover highlight or tooltip; dragging, click-to-expand/dismiss and accessibility actions still work.
 - Compact and expanded layouts, iOS safe areas, reduced-motion settings, and loading/error/empty states.
 - Desktop sign-in windows on Linux, Windows and macOS, plus native iOS rendering on a Mac/device.
 
