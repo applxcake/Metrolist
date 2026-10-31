@@ -36,7 +36,7 @@ Liquid rotation follows playback and visibility. Pause must preserve its angle; 
 
 Desktop lyrics-drawer gradients and liquid backgrounds follow actual playback, retaining their animation phase while paused. Each desktop window independently suspends artwork video, background and wave clocks, and progress interpolation when hidden or minimized, including Hyprland workspace hiding. Showing a window resumes its retained cover decoder and refreshes progress from the current playback sample; keyboard focus does not determine visibility.
 
-Shared player canvas layers follow playback pause and the uncovered player activity state. Expanding the queue pauses all retained and fading cover layers; collapsing it resumes them when playback is active. Pausing retains the cover frame and presentation state.
+Shared player canvas backdrops loop independently of audio playback, including when the player opens with audio paused. They still follow the uncovered player activity state: expanding the queue pauses all retained and fading cover layers, and collapsing it resumes them even while audio is paused. Hidden or covered players retain the cover frame and presentation state. Apple Music covers inside the artwork square continue to follow audio playback.
 
 ## Playback progress
 
