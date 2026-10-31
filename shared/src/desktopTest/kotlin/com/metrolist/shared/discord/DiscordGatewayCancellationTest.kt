@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -30,11 +32,11 @@ class DiscordGatewayCancellationTest {
             val client = delayedHandshakeClient(handshakeStarted, handshakeCancelled)
             val gateway = DiscordGateway("test-app", { "test-token" }, connectionScope, client)
             try {
-                val connect = launch { gateway.connect() }
+                val connect = async { gateway.connect() }
                 handshakeStarted.await()
                 advanceTimeBy(15_000)
                 runCurrent()
-                assertTrue(connect.isCancelled)
+                assertFalse(connect.await())
                 assertTrue(handshakeCancelled.isCompleted, "A timed-out handshake must not open a late connection")
             } finally {
                 connectionScope.cancel()

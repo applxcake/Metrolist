@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,7 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -97,7 +98,7 @@ class DiscordGateway(
     private val connectionGeneration = DiscordConnectionGeneration()
     private val sendMutex = Mutex()
 
-    suspend fun connect() {
+    suspend fun connect(): Boolean {
         if (!connectionAllowed()) throw CancellationException("Discord gateway is disabled")
         val generation = connectionGeneration.next()
         val url = gatewayUrl
@@ -159,10 +160,13 @@ class DiscordGateway(
         }
         this.connectionJob = connectionJob
 
-        try {
-            withTimeout(15000.milliseconds) {
-                connectedDeferred.await()
+        return try {
+            val connected = withTimeoutOrNull(15000.milliseconds) { connectedDeferred.await() } != null
+            if (!connected) {
+                connectionJob.cancelAndJoin()
+                externalScope.launch { handleClose(4000, generation = generation, force = true) }
             }
+            connected
         } catch (e: CancellationException) {
             connectionJob.cancel()
             throw e
@@ -414,7 +418,7 @@ class DiscordGateway(
 
     private suspend fun performReconnect(action: ReconnectAction) {
         try {
-            connect()
+            if (!connect()) return
             val token = tokenProvider()
             when (action) {
                 is ReconnectAction.Resume -> {

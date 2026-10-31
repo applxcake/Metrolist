@@ -257,7 +257,7 @@ object DiscordRpcManager {
         authorized = false
         try {
             gateway?.close(4000, "re-authorizing")
-            gateway?.connect()
+            if (gateway?.connect() != true) return
             if (!current()) return
             gateway?.identify("Bearer $token")
             authorized = true

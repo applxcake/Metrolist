@@ -11,6 +11,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -28,6 +29,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -51,6 +53,43 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscordReconnectTest {
+    @Test
+    fun timedOutHandshakesRetryAndReplayPresenceWithoutLifecycleChanges() =
+        runTest {
+            withManager(refreshAvailable = true, settingsVisible = false, stalledHandshakes = 2) { server, _ ->
+                DiscordRpcManager.setActivity(activity("Track"), "song")
+                runCurrent()
+                assertEquals(DiscordRpcManager.Status.Authorizing, DiscordRpcManager.connectionStatus.value)
+                assertEquals(1, server.handshakes)
+
+                advanceTimeBy(15_000)
+                runCurrent()
+                assertEquals(1, server.cancelledHandshakes)
+                assertEquals(DiscordRpcManager.Status.Disconnected, DiscordRpcManager.connectionStatus.value)
+                advanceTimeBy(999)
+                runCurrent()
+                assertEquals(1, server.handshakes)
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(2, server.handshakes)
+
+                advanceTimeBy(15_000)
+                runCurrent()
+                assertEquals(2, server.cancelledHandshakes)
+                advanceTimeBy(1_999)
+                runCurrent()
+                assertEquals(2, server.handshakes)
+                advanceTimeBy(1)
+                runCurrent()
+                assertEquals(3, server.handshakes)
+                assertEquals(1, server.connections)
+                assertEquals(DiscordRpcManager.Status.Connected, DiscordRpcManager.connectionStatus.value)
+                assertEquals("Track", server.lastDetails)
+                assertEquals(listOf("saved-refresh"), server.refreshTokens)
+                assertNull(DiscordRpcManager.lastError.value)
+            }
+        }
+
     @Test
     fun cancelledRefreshPropagatesCancellation() =
         runTest {
@@ -473,6 +512,7 @@ class DiscordReconnectTest {
         refreshAvailable: Boolean = false,
         settingsVisible: Boolean = true,
         online: Boolean = true,
+        stalledHandshakes: Int = 0,
         test: suspend (TestServer, Settings) -> Unit,
     ) {
         val settings =
@@ -488,6 +528,7 @@ class DiscordReconnectTest {
         PlaybackNetworkStateStore.publish(PlaybackNetworkState("test", connected = online))
         DiscordRpcManager.clearLastError()
         val server = TestServer(this, invalidGrant, refreshAvailable)
+        server.stalledHandshakes = stalledHandshakes
         val dispatcher = StandardTestDispatcher(testScheduler)
         val client = server.client(dispatcher)
         try {
@@ -519,6 +560,9 @@ class DiscordReconnectTest {
         val presence = CompletableDeferred<Unit>()
         var presenceCount = 0
         var connections = 0
+        var stalledHandshakes = 0
+        var handshakes = 0
+        var cancelledHandshakes = 0
         var clears = 0
         var heartbeats = 0
         var lastDetails: String? = null
@@ -589,6 +633,20 @@ class DiscordReconnectTest {
 
                             else -> {
                                 error("Unexpected host: ${request.url.host}")
+                            }
+                        }
+                    }
+                }
+            }.apply {
+                requestPipeline.intercept(HttpRequestPipeline.Before) {
+                    if (context.url.host == "gateway.discord.gg") {
+                        handshakes++
+                        if (stalledHandshakes > 0) {
+                            stalledHandshakes--
+                            try {
+                                awaitCancellation()
+                            } finally {
+                                cancelledHandshakes++
                             }
                         }
                     }
