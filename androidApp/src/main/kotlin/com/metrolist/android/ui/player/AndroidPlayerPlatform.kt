@@ -360,7 +360,8 @@ class AndroidPlayerPlatform(
             artworkUrl = currentSong?.displayThumbnail,
             lyricsOffsetMs = uiState.lyricsOffsetMs,
             manualAiTranslationEnabled =
-                uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
+                uiState.manualAiTranslationEnabled ||
+                    uiState.lyrics.any { !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank() },
             providerResults = uiState.lyricsProviderResults,
             isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
             onDismiss = onDismiss,

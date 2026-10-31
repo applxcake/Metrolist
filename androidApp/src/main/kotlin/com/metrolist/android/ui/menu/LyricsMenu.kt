@@ -382,7 +382,7 @@ fun LyricsMenu(
                             } else {
                                 null
                             },
-                            if (lyrics.any { !it.translatedText.isNullOrBlank() }) {
+                            if (lyrics.any { !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank() }) {
                                 Material3MenuItemData(
                                     title = { Text(stringResource(Res.string.lyrics_show_translations)) },
                                     cardColors = menuCardColors,

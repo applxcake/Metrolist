@@ -20,6 +20,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -30,6 +32,96 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsTranslationClientTest {
+    @Test
+    fun perVocalDetectionBatchesUniqueTextAndRestoresOriginalOrder() =
+        runBlocking {
+            val batchSizes = mutableListOf<Int>()
+            HttpClient(
+                MockEngine { request ->
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val prompt =
+                        body
+                            .getValue("messages")
+                            .jsonArray
+                            .last()
+                            .jsonObject
+                            .getValue("content")
+                            .jsonPrimitive.content
+                    val input =
+                        Json
+                            .parseToJsonElement(prompt.substringAfter("\n\n"))
+                            .jsonObject
+                            .getValue("lines")
+                            .jsonArray
+                    batchSizes += input.size
+                    val flags =
+                        input.map {
+                            JsonPrimitive(
+                                it.jsonPrimitive.content
+                                    .removePrefix("Lyric ")
+                                    .toInt() % 2 == 0,
+                            )
+                        }
+                    val payload = "{\"lines\":${JsonArray(flags)}}"
+                    respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                },
+            ).use { client ->
+                val lines = (0..40).map { "Lyric $it" } + listOf("", "Lyric 1", "Lyric 0")
+                val result =
+                    LyricsTranslationClient(client)
+                        .shouldTranslateLyricsLines(
+                            lines = lines,
+                            provider = "OpenRouter",
+                            targetLanguage = "fr",
+                            apiKey = "test-key",
+                            baseUrl = "",
+                            model = "test-model",
+                        ).getOrThrow()
+                assertEquals((0..40).map { it % 2 == 0 } + listOf(false, false, true), result)
+                assertEquals(listOf(40, 1), batchSizes)
+            }
+        }
+
+    @Test
+    fun perVocalDetectionRejectsMalformedResponses() =
+        runBlocking {
+            for (payload in listOf("{}", "{\"lines\":[true]}", "{\"lines\":[true,\"false\"]}", "{\"lines\":[true,null]}")) {
+                HttpClient(
+                    MockEngine {
+                        respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                    },
+                ).use { client ->
+                    val result =
+                        LyricsTranslationClient(client).shouldTranslateLyricsLines(
+                            lines = listOf("Hello", "Goodbye"),
+                            provider = "OpenRouter",
+                            targetLanguage = "fr",
+                            apiKey = "test-key",
+                            baseUrl = "",
+                            model = "test-model",
+                        )
+                    assertTrue(result.isFailure, payload)
+                }
+            }
+        }
+
+    @Test
+    fun perVocalDetectionPreservesCancellation() =
+        runBlocking<Unit> {
+            HttpClient(MockEngine { throw CancellationException("Cancelled") }).use { client ->
+                assertFailsWith<CancellationException> {
+                    LyricsTranslationClient(client).shouldTranslateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenRouter",
+                        targetLanguage = "fr",
+                        apiKey = "test-key",
+                        baseUrl = "",
+                        model = "test-model",
+                    )
+                }
+            }
+        }
+
     @Test
     fun bothDeepLProvidersSendTheSelectedRegionalVariant() =
         runBlocking {

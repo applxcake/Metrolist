@@ -440,7 +440,11 @@ fun LyricsActionsMenuCard(
                         },
                     )
 
-                    if (LyricsState.currentLyricsEntries.any { !it.translatedText.isNullOrBlank() }) {
+                    if (LyricsState.currentLyricsEntries.any {
+                            !it.translatedText.isNullOrBlank() ||
+                                !it.backgroundTranslatedText.isNullOrBlank()
+                        }
+                    ) {
                         LyricsToggleRow(
                             icon = MetrolistIcons.Outlined.Translate,
                             title = stringResource(Res.string.lyrics_show_translations),

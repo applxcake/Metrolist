@@ -746,7 +746,7 @@ internal fun InlineLyricsLine(
                 ?.map { it.copy(text = it.text.replace("(", "").replace(")", "")) }
                 .takeIf { !it.isNullOrEmpty() }
         }
-    val hasBg = bgWords != null
+    val hasBg = bgWords != null || !entry.backgroundText.isNullOrBlank()
 
     val colorScheme = MaterialTheme.colorScheme
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
@@ -859,8 +859,8 @@ internal fun InlineLyricsLine(
         }
 
     val bgText =
-        remember(bgWords) {
-            bgWords?.joinToString("") { romanizedSyllableText(it) }?.trim() ?: ""
+        remember(bgWords, entry.backgroundText) {
+            bgWords?.joinToString("") { romanizedSyllableText(it) }?.trim() ?: entry.backgroundText.orEmpty()
         }
 
     val bgDisplayStyle = remember(bgStyle, bgText) { bgStyle.forDisplayedText(bgText) }
@@ -980,6 +980,17 @@ internal fun InlineLyricsLine(
                         ?.takeIf { !isSameLyricsText(it, bgText) }
                         ?: ""
                 }
+            val backgroundTranslated =
+                remember(entry.backgroundTranslatedText, bgText, romanBgText, showTranslations) {
+                    entry.backgroundTranslatedText?.replace('\u00A0', ' ')?.trim()?.takeIf {
+                        showTranslations && it.isNotBlank() &&
+                            !isSameLyricsText(it, bgText) && !isSameLyricsText(it, romanBgText)
+                    }
+                }
+            val backgroundTranslationStyle =
+                remember(romanBgStyle, backgroundTranslated) {
+                    backgroundTranslated?.let { romanBgStyle.forDisplayedText(it) }
+                }
             val origDisplayStyle = remember(bgStyle, entry.text) { bgStyle.forDisplayedText(entry.text) }
             val romanMainStyle = remember(bgStyle, romanMainText) { bgStyle.forDisplayedText(romanMainText) }
             val romanBgDisplayStyle = remember(romanBgStyle, romanBgText) { romanBgStyle.forDisplayedText(romanBgText) }
@@ -1043,7 +1054,7 @@ internal fun InlineLyricsLine(
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                         zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
                     ) {
-                        Box(
+                        Column(
                             modifier =
                                 Modifier
                                     .padding(
@@ -1076,6 +1087,14 @@ internal fun InlineLyricsLine(
                                     text = bgText,
                                     style = bgDisplayStyle.copy(color = textColor),
                                     modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (backgroundTranslated != null) {
+                                Text(
+                                    text = backgroundTranslated,
+                                    style = backgroundTranslationStyle ?: romanBgStyle,
+                                    color = translationColor,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                 )
                             }
                         }
@@ -1217,7 +1236,20 @@ internal fun InlineLyricsLine(
 
             val innerFlipEnabled = !isSelectionMode
             val mainFlipModifier = Modifier.lyricsInnerFlip(flipShifter, flipIndex, innerFlipEnabled)
-            val translationFlipModifier = Modifier.lyricsInnerFlip(flipShifter, flipIndex, innerFlipEnabled)
+            val mainTranslationContent: @Composable () -> Unit = {
+                if (translated != null) {
+                    Text(
+                        text = translated,
+                        style = translatedStyle ?: bgStyle,
+                        color = translationColor,
+                        textAlign = visualAlignment,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                    )
+                }
+            }
 
             if (bgBeforeMain) {
                 bgContent()
@@ -1225,27 +1257,16 @@ internal fun InlineLyricsLine(
                 Column(horizontalAlignment = hAlign, modifier = mainFlipModifier) {
                     mainContent()
                     romanMainContent()
+                    mainTranslationContent()
                 }
             } else {
                 Column(horizontalAlignment = hAlign, modifier = mainFlipModifier) {
                     mainContent()
                     romanMainContent()
+                    mainTranslationContent()
                 }
                 bgContent()
                 romanBgContent()
-            }
-
-            if (translated != null) {
-                Text(
-                    text = translated,
-                    style = translatedStyle ?: bgStyle,
-                    color = translationColor,
-                    textAlign = visualAlignment,
-                    modifier =
-                        translationFlipModifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp),
-                )
             }
         }
     }

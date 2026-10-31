@@ -23,6 +23,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -217,6 +224,88 @@ class LyricsRepositoryTest {
                 }
             } finally {
                 Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun mainAndBackgroundVocalsTranslateIndependently() =
+        runBlocking {
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Automatic"
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            Settings.shared.lyricsRomanizationEnabled = false
+            for ((mainNeeded, backgroundNeeded) in listOf(true to false, false to true, true to true, false to false)) {
+                val expectedSources =
+                    listOfNotNull(
+                        "Hello".takeIf { mainNeeded },
+                        "Hello".takeIf { mainNeeded },
+                        "Goodbye".takeIf { backgroundNeeded },
+                        "Goodbye".takeIf { backgroundNeeded },
+                        "Goodbye".takeIf { backgroundNeeded },
+                        "Goodbye".takeIf { backgroundNeeded },
+                    )
+                var requests = 0
+                HttpClient(
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val prompt =
+                            body
+                                .getValue("messages")
+                                .jsonArray
+                                .last()
+                                .jsonObject
+                                .getValue("content")
+                                .jsonPrimitive.content
+                        val payload =
+                            if (requests++ == 0) {
+                                assertTrue(prompt.contains("Hello"))
+                                assertTrue(prompt.contains("Goodbye"))
+                                "{\"lines\":[$mainNeeded,$backgroundNeeded]}"
+                            } else {
+                                val input =
+                                    Json
+                                        .parseToJsonElement(prompt.substringAfter("\n\n"))
+                                        .jsonObject
+                                        .getValue("lines")
+                                        .jsonArray
+                                assertEquals(expectedSources, input.map { it.jsonPrimitive.content })
+                                val output = expectedSources.map { if (it == "Hello") "Bonjour" else "Au revoir" }
+                                "{\"lines\":${JsonArray(output.map(::JsonPrimitive))}}"
+                            }
+                        respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                    },
+                ).use { client ->
+                    val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                    val entries =
+                        listOf(
+                            LyricsEntry(0, ""),
+                            LyricsEntry(
+                                1000,
+                                "Hello Goodbye",
+                                words =
+                                    listOf(
+                                        WordTimestamp("Hello", 1.0, 2.0),
+                                        WordTimestamp("Goodbye", 1.5, 2.5, isBackground = true),
+                                    ),
+                            ),
+                            LyricsEntry(3000, "Hello", backgroundText = "Goodbye"),
+                            LyricsEntry(4000, "Goodbye", isBackground = true),
+                            LyricsEntry(5000, "", backgroundText = "Goodbye"),
+                        )
+                    val result = repository.enrichLyricsEntries("song", entries)
+                    assertEquals(entries[0], result[0])
+                    for (index in 1..2) {
+                        assertEquals("Bonjour".takeIf { mainNeeded }, result[index].translatedText)
+                        assertEquals("Au revoir".takeIf { backgroundNeeded }, result[index].backgroundTranslatedText)
+                    }
+                    assertEquals("Au revoir".takeIf { backgroundNeeded }, result[3].translatedText)
+                    assertNull(result[3].backgroundTranslatedText)
+                    assertNull(result[4].translatedText)
+                    assertEquals("Au revoir".takeIf { backgroundNeeded }, result[4].backgroundTranslatedText)
+                    assertEquals(if (expectedSources.isEmpty()) 1 else 2, requests)
+                }
             }
         }
 

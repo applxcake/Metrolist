@@ -326,7 +326,10 @@ fun LyricsMenu(
                         } else {
                             null
                         },
-                        if (lyricsUiState.lyrics.any { !it.translatedText.isNullOrBlank() }) {
+                        if (lyricsUiState.lyrics.any {
+                                !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank()
+                            }
+                        ) {
                             Material3MenuItemData(
                                 title = { Text(stringResource(Res.string.lyrics_show_translations)) },
                                 icon = {

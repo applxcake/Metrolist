@@ -176,6 +176,59 @@ class LyricsTranslationClient(
         }
     }
 
+    suspend fun shouldTranslateLyricsLines(
+        lines: List<String>,
+        provider: String,
+        targetLanguage: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String = "",
+    ): Result<List<Boolean>> {
+        if (provider.equals("DeepL", ignoreCase = true) ||
+            provider.equals("DeepL (keyless)", ignoreCase = true) ||
+            provider.equals("Google Translate", ignoreCase = true)
+        ) {
+            return Result.success(lines.map(String::isNotBlank))
+        }
+        return try {
+            val decisions = mutableMapOf<String, Boolean>()
+            for (batch in lines.filter(String::isNotBlank).distinct().chunked(40)) {
+                val input = JsonArray(batch.map(::JsonPrimitive))
+                val content =
+                    requestStructuredAi(
+                        provider = provider,
+                        apiKey = apiKey,
+                        baseUrl = baseUrl,
+                        model = model,
+                        systemPrompt = systemPrompt.ifBlank { "You are a fast language detector. Return only the requested JSON object." },
+                        userPrompt =
+                            "For each lyric in the lines array, independently decide whether it needs translation to " +
+                                "${languageName(targetLanguage)}. Return a boolean per input in the same order in lines. " +
+                                "Use false for text already in the target language, names, short interjections and empty lines. " +
+                                "Do not let another lyric's language affect the decision.\n\n{\"lines\":$input}",
+                        schemaName = "lyrics_line_language_detection",
+                        schema = lyricsLinesSchema("boolean"),
+                        maxTokens = 1024,
+                        temperature = 0.0,
+                    ).getOrThrow()
+                val flags = requireNotNull(parseJsonObjectPayload(content)?.get("lines")?.jsonArray)
+                require(flags.size == batch.size) { "AI detector returned misaligned lyric decisions" }
+                batch.forEachIndexed { index, line ->
+                    decisions[line] =
+                        requireNotNull(
+                            flags[index].jsonPrimitive.takeUnless { it.isString }?.booleanOrNull,
+                        ) { "AI detector returned an invalid decision" }
+                }
+            }
+            Result.success(lines.map { decisions[it] ?: false })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private suspend fun translateWithAiProvider(
         lines: List<String>,
         provider: String,
@@ -1000,7 +1053,7 @@ class LyricsTranslationClient(
             )
         }
 
-    private fun lyricsLinesSchema(): JsonObject =
+    private fun lyricsLinesSchema(itemType: String = "string"): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
             put(
@@ -1010,7 +1063,7 @@ class LyricsTranslationClient(
                         "lines",
                         buildJsonObject {
                             put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                            put("items", buildJsonObject { put("type", JsonPrimitive(itemType)) })
                         },
                     )
                 },

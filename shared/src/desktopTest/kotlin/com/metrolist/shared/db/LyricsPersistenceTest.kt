@@ -9,6 +9,7 @@ import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.model.LyricsTimingKind
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,6 +39,84 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
+    @Test
+    fun vocalTranslationCacheTracksBothSourcesAndForcedRequests() =
+        runBlocking {
+            val path = Files.createTempFile("vocal-translations", ".db")
+            Files.delete(path)
+            var database = getDesktopDatabaseBuilder(path.toFile()).build()
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Automatic"
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            Settings.shared.lyricsRomanizationEnabled = false
+            val responses =
+                ArrayDeque(
+                    listOf(
+                        "{\"lines\":[false,true]}",
+                        "{\"lines\":[\"Au revoir\"]}",
+                        "{\"lines\":[false,true]}",
+                        "{\"lines\":[\"Bonne nuit\"]}",
+                        "{\"lines\":[\"Salut\",\"Bonne nuit\"]}",
+                        "{\"lines\":[false,false]}",
+                        "{\"lines\":[\"Salut\",\"À bientôt\"]}",
+                    ),
+                )
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        val payload = responses.removeFirst()
+                        respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                    },
+                )
+            try {
+                database.dao().saveLyrics(LyricsEntity("song", "source", "Local"))
+                var repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                val original = listOf(LyricsEntry(1000, "Bonjour", backgroundText = "Goodbye"))
+                val translated = repository.enrichLyricsEntries("song", original)
+                assertNull(translated.single().translatedText)
+                assertEquals("Au revoir", translated.single().backgroundTranslatedText)
+                assertEquals(2, requests)
+                database.close()
+                database = getDesktopDatabaseBuilder(path.toFile()).build()
+                repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
+                assertEquals(translated, repository.enrichLyricsEntries("song", original))
+                assertEquals(2, requests)
+
+                val changed = listOf(original.single().copy(backgroundText = "Good night"))
+                assertEquals("Bonne nuit", repository.enrichLyricsEntries("song", changed).single().backgroundTranslatedText)
+                assertEquals(4, requests)
+                val forced = repository.enrichLyricsEntries("song", changed, forceAiTranslation = true)
+                assertEquals("Salut", forced.single().translatedText)
+                assertEquals("Bonne nuit", forced.single().backgroundTranslatedText)
+                assertEquals(forced, repository.enrichLyricsEntries("song", changed, forceAiTranslation = true))
+                assertEquals(5, requests)
+
+                val unnecessary = listOf(original.single().copy(backgroundText = "Au revoir"))
+                assertEquals(unnecessary, repository.enrichLyricsEntries("song", unnecessary))
+                assertEquals(unnecessary, repository.enrichLyricsEntries("song", unnecessary))
+                assertEquals(6, requests)
+                assertEquals(
+                    "À bientôt",
+                    repository
+                        .enrichLyricsEntries("song", unnecessary, forceAiTranslation = true)
+                        .single()
+                        .backgroundTranslatedText,
+                )
+                assertEquals(7, requests)
+                assertTrue(responses.isEmpty())
+            } finally {
+                client.close()
+                database.close()
+                Settings.replaceSharedForTest(null)
+                Files.deleteIfExists(path)
+            }
+        }
+
     @Test
     fun editedTranslationsSurviveSavingReopeningAndAiEnrichment() =
         runBlocking {
