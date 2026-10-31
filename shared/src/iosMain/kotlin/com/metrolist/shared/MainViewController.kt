@@ -66,6 +66,7 @@ import com.metrolist.shared.ui.crash.CrashLogsScreen
 import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
+import com.metrolist.shared.ui.mobile.iosLyricsShareAction
 import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
 import com.metrolist.shared.ui.onboarding.IosOnboarding
 import com.metrolist.shared.ui.settings.BackupRestorePage
@@ -389,6 +390,7 @@ fun MetrolistIOSApp() {
                     playbackController = playbackController,
                     listenTogetherManager = listenTogetherManager,
                     playerServices = remember(presenter) { IosPlayerPlatformServices(presenter) },
+                    lyricsShareAction = { iosLyricsShareAction(it, presenter) },
                     touchExplorationEnabled = rememberVoiceOverEnabled(),
                     resolveAndPlayVideo = playbackController::resolveAndPlayVideo,
                     systemLanguage = systemLocale.first,

@@ -65,7 +65,11 @@ internal class MobilePlayerPlatform(
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
     private val listenTogether: ListenTogetherManager,
     private val touchExplorationEnabled: Boolean,
+    private val shareLyrics: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
 ) : PlayerPlatform {
+    @Composable
+    override fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? = shareLyrics(viewModel)
+
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = false

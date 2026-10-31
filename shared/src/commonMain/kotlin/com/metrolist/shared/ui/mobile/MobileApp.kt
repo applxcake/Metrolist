@@ -275,6 +275,7 @@ fun MobileApp(
     playbackController: PlaybackController,
     listenTogetherManager: ListenTogetherManager,
     playerServices: PlayerPlatformServices,
+    lyricsShareAction: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
     onExportStatistics: suspend (ImageBitmap) -> Boolean,
     touchExplorationEnabled: Boolean,
     resolveAndPlayVideo: suspend (String) -> Boolean,
@@ -1781,7 +1782,7 @@ fun MobileApp(
                 exit = slideOutVertically(tween(220)) { it },
             ) {
                 val playerPlatform =
-                    remember(database, downloadSongs, removeDownloads, listenTogetherManager, touchExplorationEnabled) {
+                    remember(database, downloadSongs, removeDownloads, listenTogetherManager, touchExplorationEnabled, lyricsShareAction) {
                         MobilePlayerPlatform(
                             database,
                             downloadSongs,
@@ -1789,6 +1790,7 @@ fun MobileApp(
                             playlistWorkflow::select,
                             listenTogetherManager,
                             touchExplorationEnabled,
+                            lyricsShareAction,
                         )
                     }
                 val playerUiState by playerViewModel.uiState.collectAsState()

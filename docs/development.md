@@ -59,6 +59,8 @@ iOS playback uses AVPlayer time observers and KVO for readiness, rate, buffering
 
 iOS screen privacy covers app content while the app is inactive and during screen recording or mirroring, including when a login token is revealed. It cannot prevent ordinary screenshots; the iOS setting describes this limit.
 
+iOS lyrics support long-press selection and the shared customizable image editor. Images are shared as temporary PNG files through the native share sheet and removed when sharing finishes. Canceling the share sheet keeps the editor open for retry.
+
 ## Find the code for a change
 
 See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable logic in `shared`; keep platform APIs and native lifecycle handling in their platform source sets.
