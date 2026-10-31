@@ -50,6 +50,7 @@
     <string name="crash_imminent_message">What would you like to do?</string>
     <string name="crash_let_it_crash">Let it crash</string>
     <string name="token_login_sensitive_warning_generic">This token can grant access to your YouTube account. Keep it private.</string>
+    <string name="chip_content_description">%1$s, chip</string>
     <string name="global_lyrics_offset">Global lyrics offset</string>
     <string name="global_lyrics_offset_description">Applies to all songs in addition to each song’s adjustment. Positive values show lyrics earlier; negative values show them later.</string>
     <string name="tempo_pitch_presets">Saved presets</string>

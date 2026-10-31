@@ -28,8 +28,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.chip_content_description
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
+import org.jetbrains.compose.resources.stringResource
 
 /** M3 XSmall chips with 8.dp breathing room above and below the visible pill. */
 private val ChipShelfHeight = 48.dp
@@ -101,6 +104,7 @@ private fun ShelfChip(
     onClick: () -> Unit,
 ) {
     val containerHeight = ButtonDefaults.ExtraSmallContainerHeight
+    val chipDescription = stringResource(Res.string.chip_content_description, text)
     ToggleButton(
         checked = selected,
         onCheckedChange = { onClick() },
@@ -120,7 +124,7 @@ private fun ShelfChip(
         contentPadding = ButtonDefaults.ExtraSmallContentPadding,
         modifier =
             Modifier.height(containerHeight).tvFocusHighlight(ToggleButtonDefaults.shape).clearAndSetSemantics {
-                contentDescription = text
+                contentDescription = chipDescription
                 role = Role.Button
                 this.selected = selected
                 onClick {

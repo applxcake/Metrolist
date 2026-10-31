@@ -16,6 +16,8 @@ Onboarding notification copy describes playback and downloads. The Android and d
 
 The token privacy warning promises screenshot blocking only on Android. Desktop and iOS use the generic warning to keep the token private, since they cannot prevent ordinary screenshots.
 
+Shared chip shelves use `chip_content_description` to identify each label as a chip to screen readers, alongside selection and click semantics.
+
 The Downloaded collection's menu uses `remove_all_downloads` to make the scope explicit. Individual songs and other collections retain `remove_download`.
 
 ## Escapes
