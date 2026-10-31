@@ -13,6 +13,7 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.sound.sampled.LineUnavailableException
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -283,6 +284,24 @@ class AudioPlayerTest {
         assertFalse(player.isPrepared)
         assertFalse(player.workersActive)
         assertNotNull(player.prepareFailure)
+    }
+
+    @Test
+    fun unavailableAudioOutputFailsPreparationWithoutStartingPlayback() {
+        val file = Files.createTempFile("metrolist-audio-unavailable", ".wav")
+        val failure = LineUnavailableException()
+        val player = AudioPlayer(rendererFactory = { _, _ -> throw failure })
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
+            assertFalse(player.prepareFile(file.toString(), startPaused = true))
+            assertSame(failure, player.prepareFailure)
+            assertFalse(player.isPrepared)
+            assertFalse(player.isPlaying())
+            assertFalse(player.workersActive)
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
     }
 
     @Test

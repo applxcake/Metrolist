@@ -2,6 +2,8 @@
 
 For a first build, follow [development.md](development.md). This page covers platform dependencies, packaging and support diagnostics. Desktop audio uses the FFmpeg libraries packaged by `shared`.
 
+On Linux, automatic audio output selection requires a playback-capable ALSA `default` mixer so playback follows the system audio route. If none is available, playback fails instead of letting Java Sound choose an arbitrary hardware, loopback or null output. An explicit `javax.sound.sampled.SourceDataLine` system property still delegates output selection to Java Sound. Verify audible playback and system-output switching on PipeWire/PulseAudio hosts.
+
 Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 
 Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Check opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
