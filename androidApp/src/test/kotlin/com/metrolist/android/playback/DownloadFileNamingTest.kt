@@ -4,9 +4,11 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 
 class DownloadFileNamingTest {
@@ -67,6 +69,33 @@ class DownloadFileNamingTest {
                         error("Private storage and non-WebM audio must not be remuxed")
                     },
                 )
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun requiredRemuxNeverReturnsWebmAndCleansPartialOutput() {
+        val directory = Files.createTempDirectory("required-remux").toFile()
+        val source = directory.resolve("cache.tmp").apply { writeText("original") }
+        try {
+            for (throws in listOf(false, true)) {
+                assertThrows(IOException::class.java) {
+                    prepareStoredAudio(
+                        source,
+                        "audio/webm",
+                        true,
+                        OpusMetadata("Title", "Artist", null),
+                        requireRemux = true,
+                    ) { _, output, _ ->
+                        output.writeText("partial")
+                        if (throws) throw IOException("Extraction failed")
+                        false
+                    }
+                }
+                assertEquals("original", source.readText())
+                assertEquals(listOf(source), directory.listFiles()!!.toList())
             }
         } finally {
             directory.deleteRecursively()

@@ -461,6 +461,7 @@ class AudioCacheManager(
                     }
                 }
             }
+            migrateSharedCacheWebm()
             migrateDownloadsToConfiguredLocation()
             storageLock.all { pruneDownloadedArtwork() }
         }
@@ -475,6 +476,76 @@ class AudioCacheManager(
                 storageLock.song(candidate.songId) {
                     val entry = database.dao().cachedAudio(candidate.songId)
                     if (entry?.kind == KIND_DOWNLOAD) downloadedArtwork.retain(entry.thumbnailUrl)
+                }
+            }
+        }
+
+    internal suspend fun migrateSharedCacheWebm(export: (File, File, OpusMetadata) -> Boolean = ::exportWebmOpus) =
+        withContext(Dispatchers.IO) {
+            database.dao().cachedAudioByLastAccessed(KIND_CACHE).forEach { candidate ->
+                if (candidate.cacheLocation != LOCATION_SHARED_MEDIA || isContentUri(candidate.filePath)) return@forEach
+                val original = File(candidate.filePath)
+                if (!candidate.mimeType
+                        ?.substringBefore(';')
+                        ?.trim()
+                        .equals("audio/webm", ignoreCase = true) &&
+                    !original.extension.equals("webm", ignoreCase = true)
+                ) {
+                    return@forEach
+                }
+                storageLock.song(candidate.songId) {
+                    if (database.dao().cachedAudio(candidate.songId) != candidate || !audioAvailable(candidate.filePath)) return@song
+                    val tempDir = File(context.cacheDir, "cache-export").also(File::mkdirs)
+                    val copiedFile = File.createTempFile("remux-", ".tmp", tempDir)
+                    try {
+                        copyAudioTo(candidate.filePath, copiedFile)
+                        val (source, mimeType) =
+                            prepareStoredAudio(
+                                copiedFile,
+                                "audio/webm",
+                                publicStorage = true,
+                                metadata = OpusMetadata(candidate.title, candidate.artist, candidate.album),
+                                requireRemux = true,
+                                export = export,
+                            )
+                        val size = source.length()
+                        check(size >= MIN_AUDIO_BYTES) { "Remuxed cache audio is too small" }
+                        val format = database.dao().format(candidate.songId).first()
+                        currentCoroutineContext().ensureActive()
+                        withContext(NonCancellable) {
+                            val path =
+                                publishStoredAudio(candidate, {
+                                    moveAudioToDirectory(
+                                        source,
+                                        checkNotNull(original.parentFile),
+                                        "${original.nameWithoutExtension}.opus",
+                                    )
+                                }) { storedPath ->
+                                    database.withDatabaseTransaction {
+                                        database.dao().upsert(candidate.copy(filePath = storedPath, mimeType = mimeType, fileSize = size))
+                                        format?.let {
+                                            database.dao().upsert(
+                                                it.copy(mimeType = checkNotNull(mimeType), contentLength = size),
+                                            )
+                                        }
+                                    }
+                                }
+                            // Rescan the removed path as well so pickers drop its old WebM row.
+                            MediaScannerConnection.scanFile(
+                                context,
+                                arrayOf(candidate.filePath, path),
+                                arrayOf(candidate.mimeType, mimeType),
+                                null,
+                            )
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Timber.tag(TAG).w(error, "Failed to remux shared cache songId=%s", candidate.songId)
+                    } finally {
+                        copiedFile.delete()
+                        File(tempDir, "${copiedFile.nameWithoutExtension}.opus.tmp").delete()
+                    }
                 }
             }
         }
@@ -623,10 +694,8 @@ class AudioCacheManager(
         val cacheDir = audioDirectory(kind)
         val safeId = song.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val tempDir =
-            if (kind == KIND_DOWNLOAD &&
-                (isShared(kind) || isCustom(kind))
-            ) {
-                File(context.cacheDir, "download-export")
+            if (isShared(kind) || isCustom(kind)) {
+                File(context.cacheDir, if (kind == KIND_DOWNLOAD) "download-export" else "cache-export")
             } else {
                 cacheDir
             }
@@ -692,6 +761,7 @@ class AudioCacheManager(
                     mimeType,
                     publicStorage = isShared(kind) || isCustom(kind),
                     metadata = OpusMetadata(song.title, song.artists.joinToString(", ") { it.name }, song.album?.name),
+                    requireRemux = kind == KIND_CACHE,
                 )
 
             currentCoroutineContext().ensureActive()

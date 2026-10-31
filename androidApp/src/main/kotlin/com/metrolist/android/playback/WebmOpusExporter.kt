@@ -5,6 +5,7 @@ import android.media.MediaFormat
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ThreadLocalRandom
@@ -20,17 +21,24 @@ internal fun prepareStoredAudio(
     mimeType: String?,
     publicStorage: Boolean,
     metadata: OpusMetadata,
+    requireRemux: Boolean = false,
     export: (File, File, OpusMetadata) -> Boolean = ::exportWebmOpus,
 ): Pair<File, String?> {
     if (!publicStorage || !mimeType?.substringBefore(';')?.trim().equals("audio/webm", ignoreCase = true)) {
         return source to mimeType
     }
     val target = File(source.parentFile, "${source.nameWithoutExtension}.opus.tmp")
-    if (export(source, target, metadata)) {
-        source.delete()
-        return target to "audio/ogg"
+    try {
+        if (export(source, target, metadata)) {
+            source.delete()
+            return target to "audio/ogg"
+        }
+    } catch (error: Exception) {
+        target.delete()
+        throw error
     }
     target.delete()
+    if (requireRemux) throw IOException("Could not remux shared cache audio")
     return source to mimeType
 }
 
