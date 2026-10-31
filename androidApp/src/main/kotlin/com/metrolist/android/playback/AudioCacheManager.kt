@@ -225,6 +225,7 @@ class AudioCacheManager(
     private val database: MusicDatabase,
     private val client: OkHttpClient = sharedOkHttpClient,
 ) {
+    private val downloadedArtwork = DownloadedArtwork(context)
     private val activeDownloads = mutableSetOf<String>()
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
     private val storageLock = AudioStorageLock()
@@ -396,6 +397,7 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             storageLock.all {
                 val failed = database.dao().cachedAudioByLastAccessed(kind).filterNot { deleteEntry(it) }
+                if (kind == KIND_DOWNLOAD) pruneDownloadedArtwork()
                 failed.isEmpty()
             }
         }
@@ -417,10 +419,13 @@ class AudioCacheManager(
         kind: String,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            storageLock.song(songId) {
-                val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == kind } ?: return@song false
-                deleteEntry(entry)
-            }
+            val removed =
+                storageLock.song(songId) {
+                    val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == kind } ?: return@song false
+                    deleteEntry(entry)
+                }
+            if (kind == KIND_DOWNLOAD) storageLock.all { pruneDownloadedArtwork() }
+            removed
         }
 
     private suspend fun deleteEntry(entry: CachedAudioEntity): Boolean {
@@ -457,6 +462,21 @@ class AudioCacheManager(
                 }
             }
             migrateDownloadsToConfiguredLocation()
+            storageLock.all { pruneDownloadedArtwork() }
+        }
+
+    private suspend fun pruneDownloadedArtwork() {
+        downloadedArtwork.prune(database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).mapNotNull { it.thumbnailUrl })
+    }
+
+    suspend fun repairDownloadedArtwork() =
+        withContext(Dispatchers.IO) {
+            database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).forEach { candidate ->
+                storageLock.song(candidate.songId) {
+                    val entry = database.dao().cachedAudio(candidate.songId)
+                    if (entry?.kind == KIND_DOWNLOAD) downloadedArtwork.retain(entry.thumbnailUrl)
+                }
+            }
         }
 
     suspend fun migrateDownloadsToConfiguredLocation() =
@@ -590,7 +610,14 @@ class AudioCacheManager(
         cacheMayPublish: () -> Boolean = { true },
     ) {
         val existing = database.dao().cachedAudio(song.id)
-        if (existing?.kind == kind && audioAvailable(existing.filePath)) return
+        if (existing?.kind == kind && audioAvailable(existing.filePath)) {
+            if (kind == KIND_DOWNLOAD) {
+                val url = existing.thumbnailUrl ?: song.thumbnail
+                if (url != existing.thumbnailUrl) database.dao().upsert(existing.copy(thumbnailUrl = url))
+                downloadedArtwork.retain(url)
+            }
+            return
+        }
         if (kind == KIND_CACHE && existing?.kind == KIND_DOWNLOAD && audioAvailable(existing.filePath)) return
 
         val cacheDir = audioDirectory(kind)
@@ -741,7 +768,9 @@ class AudioCacheManager(
                     publish()
                 } ?: return
             scanIfShared(storedPath, storedMimeType, kind, song)
-            if (Settings.shared.maxImageCacheSize > 0) {
+            if (kind == KIND_DOWNLOAD) {
+                downloadedArtwork.retain(song.thumbnail)
+            } else if (Settings.shared.maxImageCacheSize > 0) {
                 song.thumbnail?.let { url ->
                     context.imageLoader.execute(
                         ImageRequest

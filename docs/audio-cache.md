@@ -40,6 +40,8 @@ Network interface changes leave cached, downloaded and device-file audio playing
 
 ## Downloads and replacement safety
 
+Android retains downloaded covers in private app storage independently of Coil's disposable image cache, including when image caching is disabled. Missing covers are retried when downloading an existing song and when the app starts online or reconnects. Failed artwork fetches leave audio available and remain eligible for repair. Removing downloads or reconciling storage prunes covers no longer referenced by any download; cached-only songs continue to use the ordinary image cache.
+
 On Android, Auto download on like also downloads albums and playlists after a successful like. Playlist downloads complete pagination before queuing tracks; unlikes, failed likes and a disabled setting do not queue downloads.
 
 Android manual downloads continue when notification permission is denied; progress remains available in the in-app download queue. Cached collections remember their sort and direction independently of downloads on Android and iOS.

@@ -91,6 +91,14 @@ class MediaArtworkProvider : ContentProvider() {
         return try {
             runBlocking(Dispatchers.IO) {
                 withTimeout(30_000) {
+                    val retained = DownloadedArtwork(appContext).file(url)
+                    if (retained.length() > 0) {
+                        try {
+                            return@withTimeout ParcelFileDescriptor.open(retained, ParcelFileDescriptor.MODE_READ_ONLY)
+                        } catch (_: FileNotFoundException) {
+                            // The download may have been removed while opening its cover.
+                        }
+                    }
                     val loader = appContext.imageLoader
                     val cache = loader.diskCache
                     try {
