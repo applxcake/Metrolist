@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -47,6 +49,7 @@ import com.metrolist.desktop.state.playback.PlaylistAdditionStopped
 import com.metrolist.desktop.ui.screens.PlaylistNameDialog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.could_not_add_to_playlist
@@ -64,6 +67,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -98,6 +103,16 @@ fun AddToPlaylistDialog() {
     fun dismiss() {
         if (addInProgress) return
         PlayerState.dismissAddToPlaylist()
+    }
+
+    fun onAdded(playlistName: String) {
+        PlayerState.dismissAddToPlaylist()
+        AppState.scope.launch {
+            AppState.snackbarHostState.showSnackbar(
+                getPluralString(Res.plurals.added_songs_to_playlist, songs.size, songs.size, playlistName),
+                duration = SnackbarDuration.Short,
+            )
+        }
     }
 
     AlertDialog(
@@ -179,7 +194,7 @@ fun AddToPlaylistDialog() {
                                             PlayerState.addToPlaylist(playlist.id, songs) { result ->
                                                 addInProgress = false
                                                 result.fold(
-                                                    onSuccess = { PlayerState.dismissAddToPlaylist() },
+                                                    onSuccess = { onAdded(playlist.title) },
                                                     onFailure = {
                                                         additionStopped = it as? PlaylistAdditionStopped
                                                         addErrorPlaylist = playlist.title
@@ -251,7 +266,7 @@ fun AddToPlaylistDialog() {
                     PlayerState.addToPlaylist(id, songs) { result ->
                         addInProgress = false
                         result
-                            .onSuccess { PlayerState.dismissAddToPlaylist() }
+                            .onSuccess { onAdded(name) }
                             .onFailure {
                                 creating = false
                                 additionStopped = it as? PlaylistAdditionStopped

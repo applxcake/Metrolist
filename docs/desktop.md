@@ -10,6 +10,8 @@ Clicking a content list, grid or horizontal shelf gives it keyboard focus, inclu
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
+After songs are successfully added to an existing or newly created playlist, the picker closes and the bottom snackbar briefly shows the song count and playlist name. Failed or cancelled additions keep their existing in-dialog feedback.
+
 Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.
 
 Storage settings fill the detail pane with 16 dp horizontal and 28 dp vertical content padding, matching the other desktop settings pages. The shared mobile Storage layout keeps its separate width limit and spacing.
