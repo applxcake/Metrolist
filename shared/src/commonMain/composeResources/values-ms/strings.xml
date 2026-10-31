@@ -1156,4 +1156,9 @@
     <string name="device_connect_confirm_pairing">Sahkan pemasangan</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Kod sepadan</string>
+    <string name="ai_test_connection_description">Hantar permintaan lirik sampel menggunakan tetapan semasa anda</string>
+    <string name="ai_test_connection_success">Sambungan berjaya.</string>
+    <string name="ai_test_connection_failed">Sambungan gagal. Semak kelayakan dan model anda.</string>
+    <string name="ai_test_missing_credentials">Tambah kelayakan sebelum ujian.</string>
+    <string name="ai_test_detection_result">Pengesanan: memerlukan terjemahan = %1$s</string>
 </resources>
