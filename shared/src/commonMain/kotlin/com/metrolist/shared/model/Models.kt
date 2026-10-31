@@ -256,8 +256,11 @@ data class PodcastPage(
     val episodes: List<EpisodeItem>,
     val description: String? = null,
     val saved: Boolean = false,
-    val continuation: String? = null,
-)
+    val continuations: List<String> = emptyList(),
+    internal val consumedContinuations: Set<String> = emptySet(),
+) {
+    val continuation: String? get() = continuations.firstOrNull()
+}
 
 /** Result of loading an artist page, including per-section "view all" browse IDs. */
 data class ArtistPageResult(

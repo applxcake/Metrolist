@@ -6,6 +6,7 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.PodcastPager
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -60,7 +61,7 @@ class PodcastContinuationTest {
                         PodcastPage(
                             PodcastItem("podcast", "Podcast", null, author = "Creator"),
                             (1..20).map { EpisodeItem("episode-$it", "Episode $it", null) },
-                            continuation = "first",
+                            continuations = listOf("first"),
                         ),
                     savedEpisodes = listOf(EpisodeItem("episode-22", "Episode 22", null, playlistSetVideoId = "saved-22")),
                 ) { token ->
@@ -85,10 +86,92 @@ class PodcastContinuationTest {
         }
 
     @Test
+    fun multipleBranchesSurviveScrollRequestsAndRetryWithoutPrefetchOrCycles() =
+        runBlocking {
+            val requested = mutableListOf<String?>()
+            var fail = true
+            val engine =
+                MockEngine { request ->
+                    val token =
+                        json
+                            .parseToJsonElement(
+                                (request.body as TextContent).text,
+                            ).jsonObject["continuation"]
+                            ?.jsonPrimitive
+                            ?.content
+                    requested += token
+                    if (token == "b" && fail) {
+                        respond("{}", HttpStatusCode.Forbidden)
+                    } else {
+                        val body =
+                            when (token) {
+                                null -> multipleContinuationResponse
+                                "a" -> json.encodeToString(BrowseResponse.serializer(), response("first", "c", "b", "a"))
+                                "b" -> json.encodeToString(BrowseResponse.serializer(), response("second", "a", "c"))
+                                "c" -> json.encodeToString(BrowseResponse.serializer(), response("third", null))
+                                else -> error("Unexpected continuation")
+                            }
+                        respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+            HttpClient(engine) { install(ContentNegotiation) { json(json) } }.use { client ->
+                val pager = PodcastPager(this, YouTubeRepository(InnerTube(client, retryDelay = {})).podcastPageLoader("show"))
+                pager.loadMore()
+                val first = assertNotNull(pager.state.first { !it.isLoading }.page)
+                assertEquals(listOf<String?>(null), requested)
+                assertEquals(listOf("a", "b"), first.continuations)
+                pager.loadMore()
+                val second = assertNotNull(pager.state.first { !it.isLoading }.page)
+                assertEquals(listOf(null, "a"), requested)
+                assertEquals(listOf("b", "c"), second.continuations)
+                assertEquals(listOf("first"), second.episodes.map { it.id })
+                pager.loadMore()
+                val failed = pager.state.first { !it.isLoading }
+                assertNotNull(failed.error)
+                assertEquals(second, failed.page)
+                fail = false
+                pager.retry()
+                val retried = assertNotNull(pager.state.first { !it.isLoading }.page)
+                assertEquals(listOf("c"), retried.continuations)
+                pager.loadMore()
+                val complete = assertNotNull(pager.state.first { !it.isLoading }.page)
+                assertEquals(listOf("first", "second", "third"), complete.episodes.map { it.id })
+                assertNull(complete.continuation)
+                pager.loadMore()
+                assertEquals(listOf(null, "a", "b", "b", "c"), requested)
+            }
+        }
+
+    @Test
+    fun wholePodcastRetryRetainsPendingBranchesAndConsumedTokens() =
+        runBlocking {
+            val initial = YouTubePodcastParser.parsePodcast(json.decodeFromString(multipleContinuationResponse), "show", emptyList())
+            val partial =
+                YouTubePodcastParser.loadContinuations(initial, emptyList()) { token ->
+                    if (token == "a") response("second", "c", "b") else error("offline")
+                }
+            assertEquals(listOf("b", "c"), partial.continuations)
+            assertEquals(listOf("first", "second"), partial.episodes.map { it.id })
+            val requested = mutableListOf<String>()
+            val complete =
+                YouTubePodcastParser.loadContinuations(partial, emptyList()) { token ->
+                    requested += token
+                    if (token == "b") response("second", "a", "c") else response("third", null)
+                }
+            assertEquals(listOf("b", "c"), requested)
+            assertEquals(listOf("first", "second", "third"), complete.episodes.map { it.id })
+            assertNull(complete.continuation)
+        }
+
+    @Test
     fun preservesLoadedEpisodesOnContinuationFailure() =
         runBlocking {
             val initial =
-                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
+                PodcastPage(
+                    PodcastItem("podcast", "Podcast", null),
+                    listOf(EpisodeItem("first", "First", null)),
+                    continuations = listOf("next"),
+                )
             val page = YouTubePodcastParser.loadContinuations(initial, emptyList()) { error("offline") }
             assertEquals(initial, page)
         }
@@ -97,7 +180,11 @@ class PodcastContinuationTest {
     fun retryResumesTheFailedContinuationWithoutLosingOrDuplicatingEpisodes() =
         runBlocking {
             val initial =
-                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
+                PodcastPage(
+                    PodcastItem("podcast", "Podcast", null),
+                    listOf(EpisodeItem("first", "First", null)),
+                    continuations = listOf("next"),
+                )
             val partial =
                 YouTubePodcastParser.loadContinuations(initial, emptyList()) { token ->
                     if (token == "next") response("second", "failed") else error("offline")
@@ -119,7 +206,11 @@ class PodcastContinuationTest {
     fun repositoryKeepsTheFailedCursorAndResumesWithoutReloadingTheFirstPage() =
         runBlocking {
             val initial =
-                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "failed")
+                PodcastPage(
+                    PodcastItem("podcast", "Podcast", null),
+                    listOf(EpisodeItem("first", "First", null)),
+                    continuations = listOf("failed"),
+                )
             var fail = true
             val engine =
                 MockEngine {
@@ -152,7 +243,11 @@ class PodcastContinuationTest {
     fun streamEmitsFirstPageWithoutLoadingAndDeduplicatesOnlyNewEpisodes() =
         runBlocking {
             val initial =
-                PodcastPage(PodcastItem("podcast", "Podcast", null), listOf(EpisodeItem("first", "First", null)), continuation = "next")
+                PodcastPage(
+                    PodcastItem("podcast", "Podcast", null),
+                    listOf(EpisodeItem("first", "First", null)),
+                    continuations = listOf("next"),
+                )
             var calls = 0
             val pages =
                 YouTubePodcastParser.pages(initial, emptyList()) { token ->
@@ -170,7 +265,7 @@ class PodcastContinuationTest {
     @Test
     fun streamAndCollectorPropagateCancellation() =
         runBlocking<Unit> {
-            val initial = PodcastPage(PodcastItem("podcast", "Podcast", null), emptyList(), continuation = "next")
+            val initial = PodcastPage(PodcastItem("podcast", "Podcast", null), emptyList(), continuations = listOf("next"))
             assertFailsWith<CancellationException> {
                 YouTubePodcastParser.loadContinuations(initial, emptyList()) { throw CancellationException() }
             }
@@ -321,9 +416,36 @@ class PodcastContinuationTest {
             }
         }
 
+    // Synthetic browse fixture: shelf and section-list cursors coexist; reload tokens are not forward pages.
+    private val multipleContinuationResponse =
+        """
+        {
+          "contents": {
+            "sectionListRenderer": {
+              "contents": [{
+                "musicShelfRenderer": {
+                  "contents": [{
+                    "musicMultiRowListItemRenderer": {
+                      "onTap": {"watchEndpoint": {"videoId": "first"}},
+                      "title": {"runs": [{"text": "First"}]}
+                    }
+                  }],
+                  "continuations": [{"nextContinuationData": {"continuation": "a"}}]
+                }
+              }],
+              "continuations": [
+                {"nextContinuationData": {"continuation": "b"}},
+                {"nextContinuationData": {"continuation": "a"}},
+                {"reloadContinuationData": {"continuation": "refresh"}}
+              ]
+            }
+          }
+        }
+        """.trimIndent()
+
     private fun response(
         id: String,
-        next: String?,
+        vararg next: String?,
     ): BrowseResponse =
         json.decodeFromString(
             """
@@ -336,7 +458,7 @@ class PodcastContinuationTest {
                       "title": {"runs": [{"text": "$id"}]}
                     }
                   }]
-                  ${next?.let { ", \"continuations\": [{\"nextContinuationData\": {\"continuation\": \"$it\"}}]" }.orEmpty()}
+                  , "continuations": [${next.filterNotNull().joinToString { """{"nextContinuationData":{"continuation":"$it"}}""" }}]
                 }
               }
             }

@@ -47,12 +47,14 @@ internal object YouTubePodcastParser {
         flow {
             val savedById = savedEpisodes.associateBy { it.id }
             val author = initial.podcast.author?.let { ArtistTiny(initial.podcast.channelId, it, initial.podcast.thumbnail) }
-            val seenTokens = mutableSetOf<String>()
+            val seenTokens = initial.consumedContinuations.toMutableSet()
+            val pending = initial.continuations.mapNotNull { it.normalizedContinuation() }.toMutableSet()
+            pending.removeAll(seenTokens)
             val seenEpisodes = initial.episodes.mapTo(mutableSetOf()) { it.id }
             var page = initial
             emit(page)
             while (true) {
-                val token = page.continuation.normalizedContinuation()?.takeIf(seenTokens::add) ?: break
+                val token = pending.firstOrNull() ?: break
                 val response = load(token)
                 page =
                     withContext(responseDecodeDispatcher) {
@@ -80,10 +82,19 @@ internal object YouTubePodcastParser {
                                     }
                                 }
                             }
+                        seenTokens.add(token)
+                        pending.remove(token)
+                        parsed.continuationBranches.forEach { branch ->
+                            branch.token
+                                .normalizedContinuation()
+                                ?.takeUnless { it in seenTokens }
+                                ?.let(pending::add)
+                        }
                         initial.copy(
                             podcast = initial.podcast.copy(episodeCount = seenEpisodes.size.toString()),
                             episodes = episodes,
-                            continuation = parsed.continuation.normalizedContinuation()?.takeUnless { it in seenTokens },
+                            continuations = pending.toList(),
+                            consumedContinuations = seenTokens.toSet(),
                         )
                     }
                 emit(page)
@@ -239,7 +250,7 @@ internal object YouTubePodcastParser {
             episodes = episodes,
             description = description,
             saved = saved,
-            continuation = parsed.continuation,
+            continuations = parsed.continuationBranches.map { it.token },
         )
     }
 }

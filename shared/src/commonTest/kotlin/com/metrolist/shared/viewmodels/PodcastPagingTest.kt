@@ -18,7 +18,7 @@ class PodcastPagingTest {
         runTest {
             val demand = Channel<Unit>()
             val received = mutableListOf<PodcastPage>()
-            val first = PodcastPage(PodcastItem("show", "Show", null), emptyList(), continuation = "next")
+            val first = PodcastPage(PodcastItem("show", "Show", null), emptyList(), continuations = listOf("next"))
             var requests = 0
             val job =
                 launch {
@@ -27,9 +27,9 @@ class PodcastPagingTest {
                             requests++
                             emit(first)
                             requests++
-                            emit(first.copy(continuation = "last"))
+                            emit(first.copy(continuations = listOf("last")))
                             requests++
-                            emit(first.copy(continuation = null))
+                            emit(first.copy(continuations = emptyList()))
                         },
                         { demand.receive() },
                         received::add,

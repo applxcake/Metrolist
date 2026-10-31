@@ -55,8 +55,8 @@ class PodcastPager(
                             next?.copy(
                                 episodes = (current.page?.episodes.orEmpty() + next.episodes).distinctBy { it.id },
                                 saved = current.page?.saved ?: next.saved,
-                                continuation = next.continuation?.takeIf { it.isNotBlank() && it !in consumedTokens },
-                            ) ?: current.page?.copy(continuation = null)
+                                continuations = next.continuations.filter { it.isNotBlank() && it !in consumedTokens },
+                            ) ?: current.page?.copy(continuations = emptyList())
                         check(page != null) { "Podcast returned no first page" }
                         current.copy(page = applySaved(page), isLoading = false)
                     }

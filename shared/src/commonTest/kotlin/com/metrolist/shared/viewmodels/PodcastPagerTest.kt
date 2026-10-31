@@ -23,7 +23,7 @@ class PodcastPagerTest {
     private fun page(
         id: String,
         continuation: String?,
-    ) = PodcastPage(PodcastItem("show", "Show", null), listOf(EpisodeItem(id, id, null)), continuation = continuation)
+    ) = PodcastPage(PodcastItem("show", "Show", null), listOf(EpisodeItem(id, id, null)), continuations = listOfNotNull(continuation))
 
     @Test
     fun slowMembershipDoesNotDelayFirstPage() =
