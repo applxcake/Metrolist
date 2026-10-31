@@ -225,12 +225,12 @@ internal fun PlayerBlurredArtworkBackground(
     isLyricsVisible: Boolean = true,
 ) {
     val density = LocalDensity.current
-    val PLAYER_BACKGROUND_BLUR_RADIUS_PX = with(density) { 150.dp.toPx() }
-    val LYRICS_BACKGROUND_BLUR_RADIUS_PX = with(density) { 180.dp.toPx() }
+    val playerBackgroundBlurRadiusPx = with(density) { 150.dp.toPx() }
+    val lyricsBackgroundBlurRadiusPx = with(density) { 180.dp.toPx() }
     BlurredArtworkBackground(
         url = thumbnailUrl,
         modifier = Modifier.fillMaxSize(),
-        blurRadiusPx = if (isLyricsVisible) LYRICS_BACKGROUND_BLUR_RADIUS_PX else PLAYER_BACKGROUND_BLUR_RADIUS_PX,
+        blurRadiusPx = if (isLyricsVisible) lyricsBackgroundBlurRadiusPx else playerBackgroundBlurRadiusPx,
         scrimAlpha = 0.3f,
         lyricsGradient = isLyricsVisible,
         pendingScrimAlpha = 0.5f,

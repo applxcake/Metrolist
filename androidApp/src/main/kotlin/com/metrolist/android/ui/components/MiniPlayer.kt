@@ -456,7 +456,7 @@ internal fun MiniPlayerCard(
     showVideo: Boolean,
     focusRequester: FocusRequester?,
 ) {
-    val MINI_PLAYER_BLUR_RADIUS_PX = with(LocalDensity.current) { 60.dp.toPx() }
+    val miniPlayerBlurRadiusPx = with(LocalDensity.current) { 60.dp.toPx() }
     val previousLabel = stringResource(Res.string.previous)
     val nextLabel = stringResource(Res.string.next)
     val isTv = LocalIsTv.current
@@ -592,7 +592,7 @@ internal fun MiniPlayerCard(
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .nativeBlurCompat(MINI_PLAYER_BLUR_RADIUS_PX),
+                            .nativeBlurCompat(miniPlayerBlurRadiusPx),
                     contentScale = ContentScale.Crop,
                 )
                 Box(

@@ -168,8 +168,18 @@ class IosAudioDownloadManagerTest {
                                 cancelledAtCommit = true
                                 saving.cancel()
                             }
-                            if (cancelBeforeCommit) driver.beforeCommit = cancel else driver.afterCommit = cancel
-                            manager.saveAudio(song, resource, KIND_DOWNLOAD) { _, path -> writeTestAudio(path) }
+                            manager.saveAudio(
+                                song,
+                                resource,
+                                KIND_DOWNLOAD,
+                                metadataTransaction = { update ->
+                                    database.withDatabaseTransaction {
+                                        update()
+                                        // Arm after preparation reads so cancellation targets the publication commit.
+                                        if (cancelBeforeCommit) driver.beforeCommit = cancel else driver.afterCommit = cancel
+                                    }
+                                },
+                            ) { _, path -> writeTestAudio(path) }
                         }
                     task.join()
                     driver.beforeCommit = {}

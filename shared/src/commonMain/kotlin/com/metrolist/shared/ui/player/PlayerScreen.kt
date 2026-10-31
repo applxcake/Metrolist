@@ -550,7 +550,7 @@ fun PlayerScreen(
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
     val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
-    val PLAYER_BACKGROUND_BLUR_RADIUS_PX = with(LocalDensity.current) { 150.dp.toPx() }
+    val playerBackgroundBlurRadiusPx = with(LocalDensity.current) { 150.dp.toPx() }
 
     val artworkSwipeEnabled =
         shouldEnableArtworkSwipe(
@@ -958,7 +958,7 @@ fun PlayerScreen(
                                         BlurredArtworkBackground(
                                             url = backgroundUrl,
                                             modifier = Modifier.fillMaxSize(),
-                                            blurRadiusPx = PLAYER_BACKGROUND_BLUR_RADIUS_PX,
+                                            blurRadiusPx = playerBackgroundBlurRadiusPx,
                                             pendingScrimAlpha = 0.5f,
                                         )
                                     }
