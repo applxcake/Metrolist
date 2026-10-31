@@ -15,7 +15,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -827,6 +830,12 @@ fun MetrolistApp(
         val menuState = remember { MenuState() }
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
+        val navigationTransition =
+            if (useDesktopUi) {
+                fadeIn() togetherWith fadeOut()
+            } else {
+                navigationMotion.transition()
+            }
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -1532,9 +1541,9 @@ fun MetrolistApp(
                                                                     }
                                                                 },
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                transitionSpec = { navigationMotion.transition() },
-                                                                popTransitionSpec = { navigationMotion.transition() },
-                                                                predictivePopTransitionSpec = { navigationMotion.transition() },
+                                                                transitionSpec = { navigationTransition },
+                                                                popTransitionSpec = { navigationTransition },
+                                                                predictivePopTransitionSpec = { navigationTransition },
                                                             )
                                                         }
                                                     }
