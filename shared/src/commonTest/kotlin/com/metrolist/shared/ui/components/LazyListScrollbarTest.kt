@@ -2,6 +2,8 @@ package com.metrolist.shared.ui.components
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class LazyListScrollbarTest {
     @Test
@@ -40,5 +42,36 @@ class LazyListScrollbarTest {
     fun dragWithNoScrollableItemsStaysAtStart() {
         assertEquals(0f, scrollbarDragTarget(0f, 10f, 0f, 800f))
         assertEquals(0f, scrollbarDragTarget(0f, 10f, 4690f, 0f))
+    }
+
+    @Test
+    fun scrollbarThumbTracksViewportAndClampsStaleOffsets() {
+        val middle = assertNotNull(scrollbarMetrics(2000, 400, 800, 500f, 32f))
+        assertEquals(100f, middle.thumbLength)
+        assertEquals(200f, middle.thumbOffset)
+        assertEquals(1600f, middle.maxScroll)
+        val start = assertNotNull(scrollbarMetrics(2000, 400, -100, 500f, 32f))
+        assertEquals(0f, start.thumbOffset)
+        val end = assertNotNull(scrollbarMetrics(2000, 400, 5000, 500f, 32f))
+        assertEquals(400f, end.thumbOffset)
+    }
+
+    @Test
+    fun scrollbarMinimumThumbFitsEvenOnNarrowTracks() {
+        val longList = assertNotNull(scrollbarMetrics(100000, 400, 49800, 500f, 32f))
+        assertEquals(32f, longList.thumbLength)
+        assertEquals(234f, longList.thumbOffset)
+        val narrow = assertNotNull(scrollbarMetrics(100000, 400, 49800, 20f, 32f))
+        assertEquals(20f, narrow.thumbLength)
+        assertEquals(0f, narrow.thumbOffset)
+    }
+
+    @Test
+    fun scrollbarIsAbsentUntilThereIsMeasuredOverflow() {
+        assertNull(scrollbarMetrics(0, 400, 0, 500f, 32f))
+        assertNull(scrollbarMetrics(2000, 0, 0, 500f, 32f))
+        assertNull(scrollbarMetrics(400, 400, 0, 500f, 32f))
+        assertNull(scrollbarMetrics(200, 400, 0, 500f, 32f))
+        assertNull(scrollbarMetrics(2000, 400, 0, 0f, 32f))
     }
 }

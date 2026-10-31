@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -129,7 +130,7 @@ internal fun scrollbarScrollPosition(
     return index to ((itemPosition - index) * averageItemSize).roundToInt()
 }
 
-private data class ScrollbarMetrics(
+internal data class ScrollbarMetrics(
     val thumbOffset: Float,
     val thumbLength: Float,
     val trackLength: Float,
@@ -137,25 +138,36 @@ private data class ScrollbarMetrics(
     val contentSize: Int,
 )
 
-private fun scrollbarMetrics(
-    state: LazyListState,
+internal fun scrollbarMetrics(
+    state: ScrollableState,
     trackLength: Float,
     minThumbLength: Float,
 ): ScrollbarMetrics? {
     val indicator = state.scrollIndicatorState ?: return null
-    if (indicator.contentSize <= indicator.viewportSize || trackLength <= 0f) return null
+    return scrollbarMetrics(indicator.contentSize, indicator.viewportSize, indicator.scrollOffset, trackLength, minThumbLength)
+}
 
-    val maxScroll = (indicator.contentSize - indicator.viewportSize).toFloat()
+internal fun scrollbarMetrics(
+    contentSize: Int,
+    viewportSize: Int,
+    scrollOffset: Int,
+    trackLength: Float,
+    minThumbLength: Float,
+): ScrollbarMetrics? {
+    if (contentSize <= 0 || viewportSize <= 0) return null
+    if (contentSize <= viewportSize || trackLength <= 0f) return null
+
+    val maxScroll = (contentSize - viewportSize).toFloat()
     val thumbLength =
-        (trackLength * indicator.viewportSize / indicator.contentSize)
+        (trackLength * viewportSize / contentSize)
             .coerceIn(minThumbLength.coerceAtMost(trackLength), trackLength)
     val scrollTrackLength = trackLength - thumbLength
 
     return ScrollbarMetrics(
-        thumbOffset = indicator.scrollOffset.coerceIn(0, maxScroll.toInt()) / maxScroll * scrollTrackLength,
+        thumbOffset = scrollOffset.coerceIn(0, maxScroll.toInt()) / maxScroll * scrollTrackLength,
         thumbLength = thumbLength,
         trackLength = trackLength,
         maxScroll = maxScroll,
-        contentSize = indicator.contentSize,
+        contentSize = contentSize,
     )
 }

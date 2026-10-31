@@ -5257,4 +5257,5 @@
     <string name="tempo_pitch_save_preset">Save preset</string>
     <string name="tempo_pitch_preset_name">Preset name</string>
     <string name="tempo_pitch_delete_preset">Delete preset “%1$s”?</string>
+    <string name="scroll_carousel">Scroll carousel</string>
 </resources>

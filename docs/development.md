@@ -76,6 +76,8 @@ For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewMode
 
 Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
 
+The shared artist screen provides previous/next buttons and a draggable horizontal scrollbar for overflowing song and artwork carousels. The controls follow the layout direction and scroll boundaries; Shift+wheel and direct dragging remain available. Verify mouse dragging, scrollbar seeking, page snapping and RTL on Android desktop and desktop builds.
+
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.

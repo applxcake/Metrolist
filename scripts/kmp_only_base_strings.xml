@@ -58,4 +58,5 @@
     <string name="tempo_pitch_delete_preset">Delete preset “%1$s”?</string>
     <!-- Translators: Privacy switch that hides songs played from search without deleting them. -->
     <string name="hide_recent_searches">Hide “From recent searches”</string>
+    <string name="scroll_carousel">Scroll carousel</string>
 </resources>
