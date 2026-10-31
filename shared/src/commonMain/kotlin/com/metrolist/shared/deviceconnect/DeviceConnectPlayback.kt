@@ -106,6 +106,9 @@ data class DcSyncState(
 
 /** Mutations apply on the platform's player dispatcher, bypassing local command routing. */
 interface DeviceConnectPlaybackPort {
+    /** Another output, such as Cast, takes precedence over automatic device selection. */
+    val canStartDefaultPlayback: Boolean get() = true
+
     suspend fun snapshot(): DcLocalPlaybackState
 
     suspend fun apply(

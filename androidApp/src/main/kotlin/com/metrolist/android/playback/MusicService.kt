@@ -58,6 +58,7 @@ import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastMedia
@@ -455,6 +456,7 @@ class MusicService :
                 repeatMode = _repeatMode,
                 shuffleModeEnabled = _shuffleModeEnabled,
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
+                isCasting = { castManager.state.value.status != CastConnectionStatus.DISCONNECTED },
                 onSave = ::savePlaybackState,
                 onDiscordUpdate = ::syncDiscordState,
             )

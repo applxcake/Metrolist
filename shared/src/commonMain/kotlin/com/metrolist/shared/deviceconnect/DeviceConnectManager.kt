@@ -210,6 +210,11 @@ class DeviceConnectManager
                 parentScope = scope,
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
+                defaultDeviceId = {
+                    settings.deviceConnectDefaultDeviceId.takeIf { id ->
+                        state.value.pairedDevices.any { it.deviceId == id }
+                    }
+                },
             )
 
         init {
@@ -517,6 +522,7 @@ class DeviceConnectManager
                 if (firstDeleteFailure != null) {
                     logWarn("Initial local grant deletion failed but the post-close retry succeeded.", firstDeleteFailure)
                 }
+                if (settings.deviceConnectDefaultDeviceId == deviceId) settings.deviceConnectDefaultDeviceId = ""
                 refreshPairedDevices()
                 logInfo("Forgot local Device Connect grant for $deviceId.")
             }

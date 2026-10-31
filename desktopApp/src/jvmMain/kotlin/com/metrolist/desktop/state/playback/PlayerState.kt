@@ -480,6 +480,8 @@ object PlayerState {
     private var controllerPlayback: DcLocalPlaybackState? = null
     private val deviceConnectPlayback =
         object : DeviceConnectPlaybackPort {
+            override val canStartDefaultPlayback: Boolean get() = castManager.state.value.status == CastConnectionStatus.DISCONNECTED
+
             override suspend fun snapshot(): DcLocalPlaybackState =
                 withContext(Dispatchers.Main) {
                     controllerPlayback?.let { return@withContext it.copy(positionMs = player.currentPlaybackPositionMs()) }
@@ -3128,7 +3130,7 @@ object PlayerState {
 
     fun playFromId(videoId: String) {
         if (isListenTogetherGuest()) return
-        if (deviceConnect.isActive) {
+        if (deviceConnect.willStartRemotePlayback) {
             val generation = playbackTransitionGeneration
             scope.launch {
                 val song = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
@@ -3244,7 +3246,13 @@ object PlayerState {
     fun pause() = setPlaybackPlaying(false)
 
     fun setPlaybackPlaying(playing: Boolean) {
-        if (deviceConnect.intercept(DcPlaybackCommand(if (playing) DcPlaybackAction.PLAY else DcPlaybackAction.PAUSE))) return
+        if (deviceConnect.intercept(
+                DcPlaybackCommand(if (playing) DcPlaybackAction.PLAY else DcPlaybackAction.PAUSE),
+                expectedQueue = queue.snapshots.value,
+            )
+        ) {
+            return
+        }
         if (isListenTogetherGuest()) return
         if (playing) playInternal() else pauseInternal()
     }
@@ -3273,7 +3281,7 @@ object PlayerState {
             } else {
                 isPlaying
             }
-        if (playing) pauseInternal() else playInternal()
+        setPlaybackPlaying(!playing)
     }
 
     private fun playInternal() {

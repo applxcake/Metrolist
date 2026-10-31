@@ -48,6 +48,7 @@ import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
 import com.metrolist.shared.constants.DesktopWindowPositionKey
+import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
 import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
@@ -574,6 +575,7 @@ class Settings(
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
+    var deviceConnectDefaultDeviceId by preference(DeviceConnectDefaultDeviceIdKey, "")
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)

@@ -13,6 +13,8 @@ Android and desktop also offer **Connect by IP address** in Device Connect setti
 
 Manual connections accept private IPv4, shared-address-space IPv4 (`100.64.0.0/10`, used by Tailscale and NetBird), and local IPv6 addresses. Public Internet addresses and hostnames remain blocked. The existing identity handshake, same-account checks, mutual code approval, saved pairing proofs and encryption apply unchanged. After losing a manual connection, enter the endpoint again to reconnect; automatic discovery still uses LAN interfaces.
 
+The player device picker on Android and desktop offers a **Default playback device** selector for paired devices, including currently offline ones. Choose **None** to clear it. With no active Device Connect session, starting a queue, selecting a track or resuming playback uses that default only when its authenticated playback connection is available. An existing session keeps its selected output. Unavailable defaults and local-file queues play locally; forgetting the selected device clears the preference. Cast and Listen Together ownership take precedence, and discovery alone never moves current playback to the default.
+
 ## Trust and playback ownership
 
 Pairing is mutual and non-transitive. Controllers A and C may both control B without trusting each other. Every new pair still needs approval. Code-capable peers compare the same code and approve on both devices, including when signed in to the same account; the public account fingerprint is only a discovery filter. Pairing acceptance uses a monotonic five-minute deadline, independently of wall-clock corrections.

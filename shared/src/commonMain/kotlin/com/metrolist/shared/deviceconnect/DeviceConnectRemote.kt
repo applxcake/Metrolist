@@ -38,12 +38,21 @@ class DeviceConnectRemote(
             val readClock: () -> Long = { origin.elapsedNow().inWholeMilliseconds + 1L }
             readClock
         },
+    private val defaultDeviceId: () -> String? = { null },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val events = Channel<suspend () -> Unit>(128)
     private val _state = MutableStateFlow(DcSyncState())
     val state: StateFlow<DcSyncState> = _state.asStateFlow()
     val isActive: Boolean get() = state.value.sessionId != null
+
+    /** Queue producers must resolve continuation pages before starting remote playback. */
+    val willStartRemotePlayback: Boolean get() = isActive || availableDefaultDevice() != null
+
+    private fun availableDefaultDevice(): String? =
+        defaultDeviceId()?.takeIf {
+            !transferBlocked() && port?.canStartDefaultPlayback == true && it in peers && it != localDeviceId()
+        }
 
     /** True when another device plays audio and this one only controls it. */
     val isFollowing: Boolean get() = isActive && state.value.targetId != localDeviceId()
@@ -53,7 +62,7 @@ class DeviceConnectRemote(
     /** Set by the platform; true while local playback is owned by a Listen Together room and cannot be handed over. */
     @Volatile var transferBlocked: () -> Boolean = { false }
 
-    private val peers = mutableSetOf<String>()
+    @Volatile private var peers = emptySet<String>()
     private val clockPeers = mutableSetOf<String>()
     private val wireQueueCache = DcWireQueueCache()
     private var lastClockBroadcastMs = 0L
@@ -74,6 +83,8 @@ class DeviceConnectRemote(
     @Volatile private var applyGeneration = 0L
 
     @Volatile private var applying = false
+
+    @Volatile private var startingDefaultPlayback = false
 
     init {
         scope.launch {
@@ -129,29 +140,59 @@ class DeviceConnectRemote(
     ): Boolean {
         val expectedSession = state.value.sessionId
         if (expectedSessionId != null && expectedSessionId != expectedSession) return true
-        if (expectedSession == null) return false
+        if (expectedSession == null && !startingDefaultPlayback &&
+            (
+                command.action !in setOf(DcPlaybackAction.PLAY, DcPlaybackAction.SELECT, DcPlaybackAction.REPLACE_QUEUE) ||
+                    availableDefaultDevice() == null ||
+                    command.songs.any { it.isLocal || it.id.startsWith("local_") } ||
+                    (
+                        command.action != DcPlaybackAction.REPLACE_QUEUE && expectedQueue != null &&
+                            !DcLocalPlaybackState(queue = expectedQueue).isShareableDeviceConnectState()
+                    )
+            )
+        ) {
+            return false
+        }
         val revision = expectedQueueRevision ?: canonical?.queueRevision ?: 0L
-        enqueue {
-            if (expectedSession != state.value.sessionId) return@enqueue
-            if (command.isQueueIndexed()) {
-                val displayed = (expectedQueue ?: port?.snapshot()?.queue)?.forDeviceConnect()
-                val current = canonical?.playback?.queue
-                if (displayed == null || current == null || !sameDcQueue(displayed, current)) {
-                    _state.value = _state.value.copy(error = DcSyncError.STALE_QUEUE)
-                    if (isFollowing) state.value.targetId?.let { requestState(it) }
+        if (expectedSession == null) startingDefaultPlayback = true
+        val accepted =
+            enqueue {
+                if (expectedSession != null && expectedSession != state.value.sessionId) return@enqueue
+                if (!isActive) {
+                    try {
+                        startDefaultPlayback(command, expectedQueue)
+                    } finally {
+                        startingDefaultPlayback = false
+                    }
                     return@enqueue
                 }
+                startingDefaultPlayback = false
+                if (command.isQueueIndexed()) {
+                    val displayed = (expectedQueue ?: port?.snapshot()?.queue)?.forDeviceConnect()
+                    val current = canonical?.playback?.queue
+                    if (displayed == null || current == null || !sameDcQueue(displayed, current)) {
+                        _state.value = _state.value.copy(error = DcSyncError.STALE_QUEUE)
+                        if (isFollowing) state.value.targetId?.let { requestState(it) }
+                        return@enqueue
+                    }
+                }
+                val commandRevision = if (expectedSession == null) canonical?.queueRevision ?: 0L else revision
+                if (isFollowing) {
+                    val target = state.value.targetId ?: return@enqueue
+                    sendChecked(
+                        target,
+                        DcSyncMessage(
+                            DcSyncMessageType.COMMAND,
+                            sessionId = state.value.sessionId,
+                            command = command,
+                            queueRevision = commandRevision,
+                        ),
+                    )
+                } else {
+                    handleCommand(localDeviceId(), command, commandRevision)
+                }
             }
-            if (isFollowing) {
-                val target = state.value.targetId ?: return@enqueue
-                sendChecked(
-                    target,
-                    DcSyncMessage(DcSyncMessageType.COMMAND, sessionId = expectedSession, command = command, queueRevision = revision),
-                )
-            } else {
-                handleCommand(localDeviceId(), command, revision)
-            }
-        }
+        if (!accepted) startingDefaultPlayback = false
         return true
     }
 
@@ -228,7 +269,7 @@ class DeviceConnectRemote(
             try {
                 notifyPeersOfStop()
                 endSession(pause)
-                peers.clear()
+                peers = emptySet()
                 clockPeers.clear()
             } finally {
                 stopped.complete(Unit)
@@ -289,12 +330,38 @@ class DeviceConnectRemote(
 
     // ---- Controller side ----
 
-    private suspend fun startTransfer(deviceId: String) {
+    private suspend fun startDefaultPlayback(
+        command: DcPlaybackCommand,
+        expectedQueue: MusicQueueSnapshot?,
+    ) {
+        val playback = port ?: return fail(DcSyncError.UNAVAILABLE)
+        val local = playback.snapshot()
+        if (command.isQueueIndexed() && expectedQueue != null && !sameDcQueue(expectedQueue, local.queue)) {
+            return fail(DcSyncError.STALE_QUEUE)
+        }
+        val next = reduceDcPlayback(local, command)?.playback ?: return fail(DcSyncError.INVALID_MESSAGE)
+        if (!validDcPlayback(next)) return fail(DcSyncError.INVALID_MESSAGE)
+        val target = availableDefaultDevice()
+        val snapshot = DcPlaybackSnapshot(newId(), 1L, 1L, 1L, next, monotonicClockMs(), newId())
+        if (target != null && next.isShareableDeviceConnectState() &&
+            fitsTransport(DcSyncMessageType.TRANSFER, snapshot.copy(playback = next.forWire()))
+        ) {
+            startTransfer(target, next)
+        } else {
+            // The preferred peer may disappear after interception; keep the requested playback local.
+            playback.apply(snapshot, next.positionMs) { port === playback && !isActive }
+        }
+    }
+
+    private suspend fun startTransfer(
+        deviceId: String,
+        requestedPlayback: DcLocalPlaybackState? = null,
+    ) {
         val playback = port ?: return fail(DcSyncError.UNAVAILABLE)
         if (deviceId !in peers) return fail(DcSyncError.UNAVAILABLE)
         if (transferBlocked()) return fail(DcSyncError.NOT_ALLOWED)
         val previousTarget = state.value.targetId?.takeIf { isFollowing && it != deviceId }
-        val local = playback.snapshot().forWire()
+        val local = (requestedPlayback ?: playback.snapshot()).forWire()
         val session = newId()
         if (local.queue.displayedItems.isEmpty()) {
             // Nothing to hand over: just follow whatever the target is playing.

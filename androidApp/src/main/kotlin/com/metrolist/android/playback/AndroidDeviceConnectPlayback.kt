@@ -38,6 +38,7 @@ internal class AndroidDeviceConnectPlayback(
     private val repeatMode: MutableStateFlow<Int>,
     private val shuffleModeEnabled: MutableStateFlow<Boolean>,
     private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
+    private val isCasting: () -> Boolean,
     private val onSave: () -> Unit,
     private val onDiscordUpdate: () -> Unit,
 ) {
@@ -55,6 +56,8 @@ internal class AndroidDeviceConnectPlayback(
     private var appliedSyncTrackRevision: Long? = null
     val port: DeviceConnectPlaybackPort =
         object : DeviceConnectPlaybackPort {
+            override val canStartDefaultPlayback: Boolean get() = !isCasting()
+
             override suspend fun snapshot(): DcLocalPlaybackState =
                 withContext(Dispatchers.Main.immediate) {
                     check(!playbackReleased)

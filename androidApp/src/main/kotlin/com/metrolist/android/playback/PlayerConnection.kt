@@ -764,7 +764,7 @@ class PlayerConnection(
         val generation = playlistRequestGeneration
         // Synced queue snapshots have no continuation cursor in the wire protocol.
         if (playlistPage?.hasMore == true &&
-            (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isActive)
+            (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.willStartRemotePlayback)
         ) {
             playlistRequestJob =
                 scope.launch {
@@ -854,7 +854,7 @@ class PlayerConnection(
             } else {
                 DcPlaybackAction.PLAY
             }
-        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action))) return
+        if (AndroidDeviceConnect.intercept(DcPlaybackCommand(action), expectedQueue = _queueSnapshot.value)) return
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.toggleCastPlayback()

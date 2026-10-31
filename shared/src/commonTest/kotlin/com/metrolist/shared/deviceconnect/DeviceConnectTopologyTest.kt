@@ -111,20 +111,197 @@ class DeviceConnectTopologyTest {
             }
         }
 
-    private fun TestScope.devices(): Map<String, TestDevice> {
+    @Test
+    fun defaultDeviceStartsANewQueueWithoutLoadingLocalMedia() =
+        runTest {
+            val devices = devices(mapOf("a" to "b", "b" to "a"))
+            val a = devices.getValue("a")
+            val b = devices.getValue("b")
+            try {
+                runCurrent()
+                val songs =
+                    listOf(
+                        playingState()
+                            .queue.displayedItems
+                            .single()
+                            .copy(id = "new"),
+                    )
+                assertTrue(a.remote.willStartRemotePlayback)
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = songs, index = 0)))
+                runCurrent()
+                assertEquals(songs, b.port.state.queue.displayedItems)
+                assertEquals("b", a.remote.state.value.targetId)
+                assertTrue(b.port.state.playing)
+                assertEquals(0, a.port.mediaLoads)
+                assertEquals(1, b.port.mediaLoads)
+                assertFalse(a.port.audioOutputEnabled)
+                assertTrue(b.port.audioOutputEnabled)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun unavailableDefaultAndLocalFilesKeepTheNormalPlayerPath() =
+        runTest {
+            val devices = devices(mapOf("a" to "missing", "c" to "b"))
+            try {
+                runCurrent()
+                val a = devices.getValue("a")
+                a.port.state = playingState().copy(playing = false)
+                assertFalse(a.remote.willStartRemotePlayback)
+                assertFalse(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                val local =
+                    playingState()
+                        .queue.displayedItems
+                        .single()
+                        .copy(id = "local_song")
+                assertFalse(
+                    devices
+                        .getValue(
+                            "c",
+                        ).remote
+                        .intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(local), index = 0)),
+                )
+                val localQueue = MusicQueueSnapshot(listOf(local), listOf(local), 0)
+                val c = devices.getValue("c")
+                assertFalse(c.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY), expectedQueue = localQueue))
+                assertFalse(c.remote.intercept(DcPlaybackCommand(DcPlaybackAction.SELECT, index = 0), expectedQueue = localQueue))
+                assertFalse(a.remote.isActive)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun resumingUsesDefaultButAnExistingSessionKeepsItsTarget() =
+        runTest {
+            val devices = devices(mapOf("a" to "b", "b" to "c"))
+            val a = devices.getValue("a")
+            val b = devices.getValue("b")
+            try {
+                a.port.state = playingState().copy(playing = false, positionMs = 4_000)
+                runCurrent()
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                runCurrent()
+                assertEquals(4_000L, b.port.state.positionMs)
+                assertTrue(b.port.state.playing)
+                assertTrue(b.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                runCurrent()
+                assertTrue(b.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                runCurrent()
+                assertEquals("b", b.remote.state.value.targetId)
+                assertFalse(devices.getValue("c").remote.isActive)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun defaultDisconnectAfterInterceptionStillStartsTheRequestedQueueLocally() =
+        runTest {
+            val devices = devices(mapOf("a" to "b"))
+            val a = devices.getValue("a")
+            try {
+                runCurrent()
+                a.remote.onPeerDisconnected("b", intentional = false)
+                val songs = playingState().queue.displayedItems
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = songs, index = 0)))
+                runCurrent()
+                assertEquals(songs, a.port.state.queue.displayedItems)
+                assertTrue(a.port.state.playing)
+                assertEquals(1, a.port.mediaLoads)
+                assertFalse(a.remote.isActive)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun otherPlaybackOwnersPreventDefaultRouting() =
+        runTest {
+            val devices = devices(mapOf("a" to "b"))
+            val a = devices.getValue("a")
+            try {
+                a.port.state = playingState().copy(playing = false)
+                runCurrent()
+                a.remote.transferBlocked = { true }
+                assertFalse(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+                a.remote.transferBlocked = { false }
+                a.port.canStartDefaultPlayback = false
+                assertFalse(a.remote.willStartRemotePlayback)
+                assertFalse(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun pauseQueuedDuringDefaultStartupIsDeliveredToTheTarget() =
+        runTest {
+            val devices = devices(mapOf("a" to "b"))
+            val a = devices.getValue("a")
+            try {
+                runCurrent()
+                val songs = playingState().queue.displayedItems
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = songs, index = 0)))
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                runCurrent()
+                assertFalse(
+                    devices
+                        .getValue("b")
+                        .port.state.playing,
+                )
+                assertEquals("b", a.remote.state.value.targetId)
+                assertEquals(0, a.port.mediaLoads)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    @Test
+    fun failedDefaultTransferRestoresTheRequestedQueueLocally() =
+        runTest {
+            val devices = devices(mapOf("a" to "b"), rejectTransfers = true)
+            val a = devices.getValue("a")
+            try {
+                runCurrent()
+                val songs =
+                    listOf(
+                        playingState()
+                            .queue.displayedItems
+                            .single()
+                            .copy(id = "new"),
+                    )
+                assertTrue(a.remote.intercept(DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = songs, index = 0)))
+                runCurrent()
+                assertFalse(a.remote.isActive)
+                assertEquals(songs, a.port.state.queue.displayedItems)
+                assertTrue(a.port.state.playing)
+                assertTrue(a.port.audioOutputEnabled)
+                assertEquals(1, a.port.mediaLoads)
+            } finally {
+                devices.values.forEach { it.remote.close() }
+            }
+        }
+
+    private fun TestScope.devices(
+        defaults: Map<String, String> = emptyMap(),
+        rejectTransfers: Boolean = false,
+    ): Map<String, TestDevice> {
         val devices = mutableMapOf<String, TestDevice>()
         val links = mapOf("a" to setOf("b"), "b" to setOf("a", "c"), "c" to setOf("b"))
         links.forEach { (id, peers) ->
             val port = PlaybackPort(if (id == "b") playingState() else DcLocalPlaybackState())
             val remote =
                 DeviceConnectRemote(this, { id }, { peer, message ->
-                    if (peer in peers) {
+                    if (peer in peers && !(rejectTransfers && message.type == DcSyncMessageType.TRANSFER)) {
                         devices.getValue(peer).remote.onMessage(id, message)
                         true
                     } else {
                         false
                     }
-                }, monotonicClockMs = { testScheduler.currentTime + 1L })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L }, defaultDeviceId = { defaults[id] })
             devices[id] = TestDevice(remote, port)
             remote.attach(port)
             peers.forEach { remote.onPeerConnected(it, supportsPlaybackClock = true) }
@@ -151,6 +328,7 @@ class DeviceConnectTopologyTest {
     private class PlaybackPort(
         var state: DcLocalPlaybackState,
     ) : DeviceConnectPlaybackPort {
+        override var canStartDefaultPlayback = true
         private var controlling = false
         var audioOutputEnabled = true
             private set

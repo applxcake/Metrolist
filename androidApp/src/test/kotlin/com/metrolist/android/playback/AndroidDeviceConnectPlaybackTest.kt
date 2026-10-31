@@ -142,6 +142,7 @@ class AndroidDeviceConnectPlaybackTest {
                             requested.complete(Unit)
                             resolved.await()
                         },
+                        isCasting = { false },
                         onSave = { saves++ },
                         onDiscordUpdate = {},
                     )
