@@ -34,6 +34,8 @@ Appearance → Navigation tabs → Default open tab selects Home, Search, or a l
 
 Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
 
+Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
+
 ## Linux login and window integration
 
 Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.

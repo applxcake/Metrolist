@@ -74,10 +74,13 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.materialkolor.ktx.isLight
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
+import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
 import com.metrolist.shared.generated.resources.Res
@@ -95,7 +98,8 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.ArtistSubtitle
+import com.metrolist.shared.ui.components.MetadataLink
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
@@ -272,12 +276,14 @@ private fun StandardMiniplayer(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val artists = PlayerState.currentTrack?.artists ?: emptyList()
-                            Text(
-                                text = artists.joinToString { it.displayName },
+                            ArtistSubtitle(
+                                artists = artists,
+                                onArtistClick = { artistId ->
+                                    ArtistState.fetchArtistData(artistId)
+                                    ComposeTrayManager.showWindow()
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .weight(1f, fill = false)
@@ -294,12 +300,15 @@ private fun StandardMiniplayer(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
-                                Text(
+                                MetadataLink(
                                     text = album.name,
+                                    id = album.id,
+                                    onClick = { albumId ->
+                                        PlaylistAlbumState.fetchAlbumData(albumId)
+                                        ComposeTrayManager.showWindow()
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .weight(1f, fill = false)
@@ -472,13 +481,14 @@ private fun FocusModeMiniplayer(
                                         velocity = 30.dp,
                                     ),
                         )
-                        Text(
-                            text = PlayerState.currentTrack?.artists?.joinToString { it.displayName } ?: "",
-                            style = MaterialTheme.typography.bodySmall,
+                        ArtistSubtitle(
+                            artists = PlayerState.currentTrack?.artists.orEmpty(),
+                            onArtistClick = { artistId ->
+                                ArtistState.fetchArtistData(artistId)
+                                ComposeTrayManager.showWindow()
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
                             color = Color.White.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()

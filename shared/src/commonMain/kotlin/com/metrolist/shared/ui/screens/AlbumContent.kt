@@ -64,6 +64,7 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.stringResource
 
 private val AlbumSortOptions =
@@ -311,11 +312,12 @@ fun AlbumContent(
                                                         isDownloaded = song.id in downloadedSongIds,
                                                         onClick = { onTrackClick(song, displayedSongs, index) },
                                                         onShowMenu = { onTrackMenuClick(song) },
+                                                        onArtistClick = onArtistClick,
                                                         onLongClick = onTrackLongClick?.let { { it(song) } },
                                                         trailingContent = trackTrailingContent?.let { { it(song, index) } },
                                                         showThumbnail = false,
                                                         showAlbum = false,
-                                                        clickableMetadata = false,
+                                                        clickableMetadata = isDesktop,
                                                     )
                                                 }
                                             }
@@ -498,11 +500,12 @@ fun AlbumContent(
                                             isDownloaded = song.id in downloadedSongIds,
                                             onClick = { onTrackClick(song, displayedSongs, index) },
                                             onShowMenu = { onTrackMenuClick(song) },
+                                            onArtistClick = onArtistClick,
                                             onLongClick = onTrackLongClick?.let { { it(song) } },
                                             trailingContent = trackTrailingContent?.let { { it(song, index) } },
                                             showThumbnail = false,
                                             showAlbum = false,
-                                            clickableMetadata = false,
+                                            clickableMetadata = isDesktop,
                                         )
                                     }
                                 }
