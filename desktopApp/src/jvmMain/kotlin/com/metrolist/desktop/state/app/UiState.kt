@@ -8,20 +8,22 @@ package com.metrolist.desktop.state.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.theme.resolveDesktopThemeSeedColor
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.settings.SettingsPageId
-import com.metrolist.shared.ui.theme.DefaultThemeColor
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
 
 object UiState {
-    var seedColor by mutableStateOf(
-        if (Settings.shared.selectedThemeColor != 0L) {
-            parseThemeSeedColor(Settings.shared.selectedThemeColor)
-        } else {
-            DefaultThemeColor
-        },
-    )
+    internal var artworkSeedColor by mutableStateOf<Color?>(null)
+    val seedColor: Color
+        get() =
+            resolveDesktopThemeSeedColor(
+                materialYouEnabled = Settings.shared.materialYouEnabled,
+                songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = artworkSeedColor,
+            )
     var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
     var isNativeFullscreen by mutableStateOf(false)

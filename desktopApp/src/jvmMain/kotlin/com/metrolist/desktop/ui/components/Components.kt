@@ -38,7 +38,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -94,16 +97,39 @@ internal fun AsyncImage(
     maxDecodeWidth: Int? = null, // if set, bitmap is downscaled to this width at decode time
     artworkPreview: PlayerArtworkPreview? = null,
 ) {
+    val context = LocalPlatformContext.current
+    val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
+    val artworkColorsEnabled = Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme
+
+    LaunchedEffect(canonicalUrl, extractColor, artworkColorsEnabled) {
+        if (!extractColor || !artworkColorsEnabled) return@LaunchedEffect
+        updateArtworkTheme(canonicalUrl) { artworkUrl ->
+            val requestMutex = artworkThemeRequestMutexes.computeIfAbsent(artworkUrl) { Mutex() }
+            try {
+                withContext(Dispatchers.IO) {
+                    requestMutex.withLock {
+                        val themeData =
+                            artworkThemeCacheMutex.withLock { artworkThemeCache[artworkUrl] }
+                                ?: loadArtworkTheme(context, artworkUrl).also { theme ->
+                                    artworkThemeCacheMutex.withLock { artworkThemeCache[artworkUrl] = theme }
+                                }
+                        themeData.seedColor
+                    }
+                }
+            } finally {
+                artworkThemeRequestMutexes.remove(artworkUrl, requestMutex)
+            }
+        }
+    }
+
     if (url.isBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape), contentAlignment = Alignment.Center) {
             Icon(MetrolistIcons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
         }
         return
     }
-    val context = LocalPlatformContext.current
     val previewImage = artworkPreview?.image
     val previewPainter = remember(previewImage, context) { previewImage?.asPainter(context) }
-    val canonicalUrl = remember(url) { canonicalArtworkUrl(url) }
     val model =
         remember(canonicalUrl, maxDecodeWidth, context) {
             if (maxDecodeWidth == null) {
@@ -117,28 +143,6 @@ internal fun AsyncImage(
             }
         }
     var hasError by remember(canonicalUrl, artworkPreview) { mutableStateOf(false) }
-    val artworkColorsEnabled = Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme
-
-    LaunchedEffect(canonicalUrl, extractColor, artworkColorsEnabled) {
-        if (!extractColor || !artworkColorsEnabled) return@LaunchedEffect
-        val requestMutex = artworkThemeRequestMutexes.computeIfAbsent(canonicalUrl) { Mutex() }
-        val themeData =
-            try {
-                withContext(Dispatchers.IO) {
-                    requestMutex.withLock {
-                        artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] }
-                            ?: runCatching { loadArtworkTheme(context, canonicalUrl) }
-                                .getOrNull()
-                                ?.also { theme -> artworkThemeCacheMutex.withLock { artworkThemeCache[canonicalUrl] = theme } }
-                    }
-                }
-            } finally {
-                artworkThemeRequestMutexes.remove(canonicalUrl, requestMutex)
-            } ?: return@LaunchedEffect
-        if (Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme) {
-            UiState.seedColor = themeData.seedColor
-        }
-    }
 
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         key(canonicalUrl, artworkPreview) {
@@ -164,6 +168,26 @@ internal fun AsyncImage(
             )
         }
     }
+}
+
+internal suspend fun updateArtworkTheme(
+    url: String,
+    loadSeedColor: suspend (String) -> Color?,
+) {
+    val seedColor =
+        if (url.isBlank()) {
+            null
+        } else {
+            try {
+                loadSeedColor(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    currentCoroutineContext().ensureActive()
+    UiState.artworkSeedColor = seedColor
 }
 
 private suspend fun loadArtworkTheme(

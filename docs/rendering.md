@@ -20,6 +20,8 @@ Shared expanded player titles stay on one line and scroll once per track after a
 
 When lyrics replace the large cover in the shared landscape player, a 48 dp artwork thumbnail appears beside the title, matching portrait lyrics mode. It follows track crossfades and is omitted when the song has no artwork.
 
+Desktop artwork theme colors clear when artwork is missing or color extraction fails. The theme and player gradients then use the saved theme color, or the normal default when none is saved, instead of the previous song's palette.
+
 Mobile player artwork follows horizontal swipes and springs back on release or cancellation.
 
 The blurred-artwork player background uses a blur radius of 60 and a 50% black overlay, without an additional artwork opacity reduction. The mobile player retains the blurred-artwork painter and renderer when switching to and from lyrics so an empty image-loading frame cannot expose the base color. Desktop blurred backgrounds use a radius of 60 in the expanded player, mini-player and lyrics drawer; the expanded player uses the same 50% black overlay.

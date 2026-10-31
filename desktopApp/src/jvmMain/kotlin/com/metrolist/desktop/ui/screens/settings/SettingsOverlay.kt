@@ -107,7 +107,6 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -453,7 +452,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             }
                         },
                         currentSeedColor = UiState.seedColor.value.toLong(),
-                        onSeedColorSelected = { UiState.seedColor = parseThemeSeedColor(it) },
                         playbackSpeedEnabled = !isInListenTogetherRoom,
                         playbackSpeedOverride = 1f.takeIf { isInListenTogetherRoom },
                         playbackSpeedDescription =

@@ -110,9 +110,9 @@ internal fun resolveDesktopThemeSeedColor(
     materialYouEnabled: Boolean,
     songArtworkColorsEnabled: Boolean,
     selectedThemeColor: Long,
-    artworkSeedColor: Color,
+    artworkSeedColor: Color?,
 ): Color =
-    if (materialYouEnabled && songArtworkColorsEnabled) {
+    if (materialYouEnabled && songArtworkColorsEnabled && artworkSeedColor != null) {
         artworkSeedColor
     } else {
         parseThemeSeedColor(selectedThemeColor)
