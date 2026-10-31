@@ -172,6 +172,8 @@ Automatic lyrics searches let fallback providers start after Lyprio's three-seco
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.
 
+Automatic Lyprio lyrics lookup retries once with the source picker's full provider set after a completed search returns no lyrics. Both searches share the existing 50-second lookup budget. Errors and cancellation propagate without becoming cached misses, and incomplete lyrics remain uncached.
+
 - For missing desktop resources, check the source directory and filename case.
 - For protobuf errors, initialize `metroproto` and run `./gradlew :shared:desktopTest` to regenerate and test the codecs.
 - If the configuration cache is stale, rerun the failing command with `--no-configuration-cache`.

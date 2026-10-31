@@ -73,10 +73,14 @@ class LyprioLyricsProvider internal constructor(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
-    ): LyricsWithProvider? {
-        val result = requestLyrics(title, artist, duration, album, videoId, allSources = false)
-        return result.lyrics.firstOrNull()?.let { LyricsWithProvider(it, "Lyprio", result.complete) }
-    }
+    ): LyricsWithProvider? =
+        withTimeout(SEARCH_TIMEOUT_MS) {
+            var result = requestLyrics(title, artist, duration, album, videoId, allSources = false)
+            if (result.complete && result.lyrics.isEmpty()) {
+                result = requestLyrics(title, artist, duration, album, videoId, allSources = true)
+            }
+            result.lyrics.firstOrNull()?.let { LyricsWithProvider(it, "Lyprio", result.complete) }
+        }
 
     suspend fun getLyricsResults(
         title: String,
