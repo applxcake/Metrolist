@@ -47,6 +47,7 @@ internal fun triggerSearchShortcut() {
 @Composable
 fun DesktopShortcutLayer(
     isPlaybackBackgroundFocused: () -> Boolean,
+    onForward: () -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
     toggleWindowFullscreen: () -> Unit = {},
@@ -71,8 +72,9 @@ fun DesktopShortcutLayer(
     val backgroundFocused by rememberUpdatedState(isPlaybackBackgroundFocused)
     val refresh by rememberUpdatedState(onRefresh)
     val toggleFullscreen by rememberUpdatedState(toggleWindowFullscreen)
+    val forward by rememberUpdatedState(onForward)
     DisposableEffect(Unit) {
-        val dispatcher = installGlobalShortcutDispatcher({ backgroundFocused() }, { refresh() }, { toggleFullscreen() })
+        val dispatcher = installGlobalShortcutDispatcher({ backgroundFocused() }, { refresh() }, { toggleFullscreen() }, { forward() })
         onDispose { dispatcher.close() }
     }
 
@@ -85,6 +87,7 @@ private fun installGlobalShortcutDispatcher(
     isPlaybackBackgroundFocused: () -> Boolean,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
+    onForward: () -> Unit,
 ): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val pressed = ShortcutPressTracker()
@@ -97,6 +100,7 @@ private fun installGlobalShortcutDispatcher(
         }
     val toolkit = Toolkit.getDefaultToolkit()
     val backButton = backMouseButton(toolkit.javaClass.name)
+    val forwardButton = forwardMouseButton(toolkit.javaClass.name)
     val mouseEventQueue =
         object : EventQueue() {
             override fun dispatchEvent(event: AWTEvent) {
@@ -104,6 +108,11 @@ private fun installGlobalShortcutDispatcher(
                 // component delivery so an outside press cannot also dismiss a popup.
                 if (event is MouseEvent &&
                     handleBackMouseEvent(event, keyboardFocusManager.focusOwner, backButton) { postEvent(it) }
+                ) {
+                    return
+                }
+                if (event is MouseEvent &&
+                    handleForwardMouseEvent(event, keyboardFocusManager.focusOwner, forwardButton, onForward)
                 ) {
                     return
                 }
@@ -126,6 +135,21 @@ private fun installGlobalShortcutDispatcher(
 
 // X11 reserves buttons 4-7 for scrolling; AWT removes only vertical wheel buttons 4/5.
 internal fun backMouseButton(toolkitClassName: String): Int = if (toolkitClassName == "sun.awt.X11.XToolkit") 6 else 4
+
+internal fun forwardMouseButton(toolkitClassName: String): Int = if (toolkitClassName == "sun.awt.X11.XToolkit") 7 else 5
+
+internal fun handleForwardMouseEvent(
+    event: MouseEvent,
+    focusOwner: Component?,
+    forwardButton: Int,
+    onForward: () -> Unit,
+): Boolean {
+    if (event.isConsumed || event.button != forwardButton || focusOwner == null) return false
+    if (event.id !in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) return false
+    event.consume()
+    if (event.id == MouseEvent.MOUSE_PRESSED) onForward()
+    return true
+}
 
 internal fun handleBackMouseEvent(
     event: MouseEvent,

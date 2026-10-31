@@ -76,9 +76,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerButton
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -346,12 +343,7 @@ private fun WindowScope.AppContent(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .onPointerEvent(PointerEventType.Press) { event ->
-                        when (event.button) {
-                            PointerButton.Forward -> navigator.goForward()
-                            else -> Unit
-                        }
-                    }.focusRequester(contentFocusRequester)
+                    .focusRequester(contentFocusRequester)
                     .focusRestorer(rootFocusRequester)
                     .focusGroup()
                     .clip(RoundedCornerShape(windowCornerRadius)),
@@ -475,6 +467,7 @@ private fun WindowScope.AppContent(
                         .background(colorScheme.background),
             ) {
                 DesktopShortcutLayer(
+                    onForward = { navigator.goForward() },
                     modifier = Modifier.fillMaxSize(),
                     isPlaybackBackgroundFocused = {
                         isRootFocused || (isExpandedPlayerVisible && isPlayerBackgroundFocused)

@@ -118,6 +118,52 @@ class DesktopShortcutsTest {
     }
 
     @Test
+    fun nativeForwardButtonNavigatesOncePerPressWithoutTakingScrollingOrBackButtons() {
+        val focusOwner = object : Component() {}
+        for ((toolkit, expectedForward) in listOf(
+            "sun.awt.X11.XToolkit" to 7,
+            "sun.awt.wl.WLToolkit" to 5,
+            "sun.awt.windows.WToolkit" to 5,
+            "sun.lwawt.macosx.LWCToolkit" to 5,
+        )) {
+            val forwardButton = forwardMouseButton(toolkit)
+            var navigations = 0
+            for (button in 1..8) {
+                for (id in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) {
+                    val event = mouseEvent(button, id)
+                    assertEquals(
+                        button == expectedForward,
+                        handleForwardMouseEvent(event, focusOwner, forwardButton) { navigations++ },
+                    )
+                    assertEquals(button == expectedForward, event.isConsumed)
+                }
+            }
+            assertEquals(1, navigations)
+            assertTrue(
+                handleForwardMouseEvent(mouseEvent(expectedForward, MouseEvent.MOUSE_PRESSED), focusOwner, forwardButton) { navigations++ },
+            )
+            assertEquals(2, navigations)
+        }
+    }
+
+    @Test
+    fun mouseForwardIgnoresConsumedEventsMissingFocusAndNonClickEvents() {
+        val focusOwner = object : Component() {}
+        for (button in listOf(5, 7)) {
+            val consumed = mouseEvent(button, MouseEvent.MOUSE_PRESSED).apply { consume() }
+            assertFalse(handleForwardMouseEvent(consumed, focusOwner, button) { error("consumed") })
+            val unfocused = mouseEvent(button, MouseEvent.MOUSE_PRESSED)
+            assertFalse(handleForwardMouseEvent(unfocused, null, button) { error("unfocused") })
+            assertFalse(unfocused.isConsumed)
+            for (id in listOf(MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_WHEEL)) {
+                val event = mouseEvent(button, id)
+                assertFalse(handleForwardMouseEvent(event, focusOwner, button) { error("not a click") })
+                assertFalse(event.isConsumed)
+            }
+        }
+    }
+
+    @Test
     fun mouseBackDispatchesOneEscapePressAndReleaseToTheFocusedComponent() {
         val focusOwner = object : Component() {}
         val events = mutableListOf<KeyEvent>()
