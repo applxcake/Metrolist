@@ -1623,20 +1623,14 @@ fun PlayerScreen(
                                                     isPlaying = isPlaying,
                                                     showLyrics = Settings.shared.showLyricsOnPlayer || canvasMinimalUi,
                                                     textColor =
-                                                        if (usesFullscreenThumbnail) {
+                                                        if (usesFullscreenThumbnail || canvasMinimalUi) {
                                                             Color.White
                                                         } else {
                                                             textBackgroundColor
                                                         },
                                                     isCasting = castState.isConnected,
-                                                    modifier =
-                                                        Modifier.fillMaxWidth().then(
-                                                            if (usesFullscreenThumbnail) {
-                                                                Modifier.background(Color.Black.copy(alpha = 0.65f))
-                                                            } else {
-                                                                Modifier
-                                                            },
-                                                        ),
+                                                    hasBackground = usesFullscreenThumbnail || canvasMinimalUi,
+                                                    modifier = Modifier.fillMaxWidth(),
                                                 )
                                             }
                                         }

@@ -44,7 +44,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -71,7 +70,6 @@ import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -90,7 +88,6 @@ fun FullscreenContentLayout(
         animationSpec = tween(450, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
         label = "lyricsFraction",
     )
-    var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -201,27 +198,6 @@ fun FullscreenContentLayout(
 
                     Spacer(Modifier.height(32.dp))
                 }
-            }
-
-            // Subtitle Overlay
-            if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val castState by PlayerState.castManager.state.collectAsState()
-                val smoothPosition =
-                    rememberCaptionLyricsPositionState(
-                        lyrics = LyricsState.currentLyricsEntries,
-                        timingOffsetMs = LyricsState.currentLyricsOffsetMs,
-                        currentPositionFlow = PlayerState.playbackPosition,
-                        enabled = !UiState.videoFullscreenObscuresPlayer,
-                        isPlaying = PlayerState.isPlaying,
-                        songId = PlayerState.currentTrack?.id,
-                        isCasting = castState.isConnected,
-                    )
-                SubtitleOverlay(
-                    lyricsPositionState = smoothPosition,
-                    offset = subtitleOffset,
-                    onOffsetChange = { subtitleOffset = it },
-                    bottomPadding = 120.dp,
-                )
             }
         }
     }

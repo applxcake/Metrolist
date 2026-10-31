@@ -52,7 +52,7 @@ Backend `PlaybackDisplayStateTest` checks pixel error, invalid inputs, seek and 
 
 ## Lyrics viewports
 
-Shared mobile inline captions reserve at least two lines and crossfade at the full measured height of the outgoing and incoming content, including translations and romanization. Fullscreen artwork captions have a 35% black backing across their bounds. Verify short-to-long line changes, optional secondary text and larger font scales over bright artwork on Android and iOS.
+Shared mobile and desktop inline captions adapt their bounds to the measured length of the displayed text, including translations and romanization. When displayed over fullscreen artwork or desktop player backdrops, captions have an adaptive translucent rounded black backing (30% opacity across all platforms).
 
 Inactive lyrics and unsung words use 35% text opacity in both the lyrics view and player captions; active line text remains opaque and active translations use 70%. Check readability against light artwork and light-theme surfaces as well as dark backgrounds.
 

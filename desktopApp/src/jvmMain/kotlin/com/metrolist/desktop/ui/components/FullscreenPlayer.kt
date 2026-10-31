@@ -77,7 +77,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
 import com.metrolist.shared.generated.resources.close_queue
@@ -224,10 +226,16 @@ fun FullscreenPlayerView(
                 val maxW = maxWidth
                 val maxH = maxHeight
                 val isWide = maxW > 900.dp
+                val hasInlineLyrics =
+                    (Settings.shared.showLyricsOnPlayer || PlayerState.isSubtitleActive) &&
+                        !UiState.showLyricsDrawer &&
+                        LyricsUtils.hasPlaybackTiming(LyricsState.currentLyricsEntries)
                 val targetArtworkSize =
-                    remember(maxW, maxH, isWide, UiState.showLyricsDrawer) {
+                    remember(maxW, maxH, isWide, UiState.showLyricsDrawer, hasInlineLyrics) {
                         if (UiState.showLyricsDrawer && isWide) {
                             (minOf(maxW / 2, maxH) * 0.48f).coerceAtMost(480.dp)
+                        } else if (hasInlineLyrics) {
+                            (minOf(maxW, maxH) * 0.38f).coerceAtMost(440.dp)
                         } else {
                             (minOf(maxW, maxH) * 0.45f).coerceAtMost(560.dp)
                         }

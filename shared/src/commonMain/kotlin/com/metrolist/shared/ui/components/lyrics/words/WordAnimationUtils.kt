@@ -286,6 +286,65 @@ fun buildFormattedMainText(
     return sb.toString()
 }
 
+fun measureSyllableRomanizationWidth(
+    mainText: String,
+    words: List<WordTimestamp>,
+    romanizedWords: List<WordTimestamp>?,
+    romanizedText: String?,
+    lyricStyle: TextStyle,
+    textMeasurer: TextMeasurer,
+): Float {
+    if (mainText.isEmpty()) return 0f
+    val alignedSyllables = alignSyllablesForFormatting(words, mainText)
+    if (alignedSyllables.isEmpty()) return 0f
+
+    val romStyle =
+        lyricStyle.copy(
+            fontSize = (lyricStyle.fontSize.value * 0.7f).sp,
+            fontWeight = lyricStyle.fontWeight ?: FontWeight.SemiBold,
+            letterSpacing = 0.sp,
+            textAlign = TextAlign.Start,
+        )
+
+    val unconstrainedResult =
+        textMeasurer.measure(
+            text = AnnotatedString(mainText),
+            style = lyricStyle,
+            constraints = Constraints(),
+        )
+
+    val romanClusters =
+        buildRomanizedWordClusters(
+            alignedSyllables = alignedSyllables,
+            romanizedWords = romanizedWords,
+            romanizedText = romanizedText,
+            mainText = mainText,
+            textLayoutResult = unconstrainedResult,
+            textMeasurer = textMeasurer,
+            romStyle = romStyle,
+        )
+
+    if (romanClusters.isEmpty()) return unconstrainedResult.size.width.toFloat()
+
+    val clusterMap = romanClusters.associateBy { it.wordIndex }
+    var totalWidth = 0f
+    for ((sylIdx, syl) in alignedSyllables.withIndex()) {
+        val cluster = clusterMap[sylIdx]
+        val prevSyl = alignedSyllables.getOrNull(sylIdx - 1)
+        if (prevSyl != null) {
+            val gapStart = unconstrainedResult.getHorizontalPosition(prevSyl.endOffset.coerceIn(0, mainText.length), true)
+            val gapEnd = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
+            totalWidth += abs(gapEnd - gapStart)
+        }
+        val startX = unconstrainedResult.getHorizontalPosition(syl.startOffset.coerceIn(0, mainText.length), true)
+        val endX = unconstrainedResult.getHorizontalPosition(syl.endOffset.coerceIn(0, mainText.length), true)
+        val mainWidth = maxOf(1f, abs(endX - startX))
+        val romWidth = cluster?.romanWidth ?: 0f
+        totalWidth += maxOf(mainWidth, romWidth)
+    }
+    return totalWidth
+}
+
 internal fun alignSyllablesForFormatting(
     words: List<WordTimestamp>,
     mainText: String,

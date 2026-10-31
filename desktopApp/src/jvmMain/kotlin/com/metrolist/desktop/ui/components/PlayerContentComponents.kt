@@ -111,7 +111,7 @@ fun PlayerContentColumn(
                 .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
                 .verticalScrollWithDrag(rememberScrollState())
                 .heightIn(min = viewportHeight)
-                .padding(vertical = 48.dp),
+                .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -197,7 +197,14 @@ fun PlayerCoreContent(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            ActiveLyricsLine(
+                modifier = Modifier.fillMaxWidth(),
+                textColor = Color.White,
+                compact = true,
+                hasBackground = true,
+            )
+
+            Spacer(Modifier.height(14.dp))
 
             val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
             val textBackgroundColor by animateColorAsState(
@@ -264,18 +271,12 @@ fun PlayerCoreContent(
                 )
             }
 
-            ActiveLyricsLine(
-                modifier = Modifier.fillMaxWidth(),
-                textColor = textBackgroundColor,
-                compact = true,
-            )
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             PlayerProgressSection()
 
             if (!isListenTogetherGuest) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),

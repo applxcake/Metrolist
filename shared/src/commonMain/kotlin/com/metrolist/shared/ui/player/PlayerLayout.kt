@@ -9,6 +9,7 @@ package com.metrolist.shared.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -61,6 +62,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -1753,6 +1755,7 @@ internal fun ActiveLyricsLine(
     showLyrics: Boolean,
     textColor: Color,
     isCasting: Boolean,
+    hasBackground: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (!showLyrics || !LyricsUtils.hasPlaybackTiming(lyrics)) return
@@ -1813,34 +1816,53 @@ internal fun ActiveLyricsLine(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                 )
-            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }
-            AnimatedContent(
-                targetState = currentLine to lineEndTime,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
-                        // Measure both captions at full height, including translations and romanization.
-                        .using(null)
-                },
-                contentAlignment = Alignment.Center,
-                label = "activeLyricLineSwitch",
-                modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
-            ) { (line, displayedLineEndTime) ->
-                if (line != null) {
-                    val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
-                        derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
+            val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
+            val lyricsContent = @Composable {
+                AnimatedContent(
+                    targetState = currentLine to lineEndTime,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(400)) togetherWith fadeOut(animationSpec = tween(400)))
+                            .using(SizeTransform(clip = false))
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "activeLyricLineSwitch",
+                    modifier = Modifier.sizeIn(minHeight = reservedLineHeight),
+                ) { (line, displayedLineEndTime) ->
+                    if (line != null) {
+                        val isActive by remember(line, displayedLineEndTime, lyricsPositionState) {
+                            derivedStateOf(structuralEqualityPolicy()) { lyricsPositionState.value in line.time..displayedLineEndTime }
+                        }
+                        ActiveLyricsLineContent(
+                            entry = line,
+                            isActive = isActive,
+                            positionProvider = { lyricsPositionState.value },
+                            lineEndTimeMs = displayedLineEndTime,
+                            isPlaying = isPlaying,
+                            textColor = textColor,
+                            lyricStyle = style,
+                            textMeasurer = rememberTextMeasurer(),
+                            maxLines = 2,
+                            fillWidth = !hasBackground,
+                        )
                     }
-                    ActiveLyricsLineContent(
-                        entry = line,
-                        isActive = isActive,
-                        positionProvider = { lyricsPositionState.value },
-                        lineEndTimeMs = displayedLineEndTime,
-                        isPlaying = isPlaying,
-                        textColor = textColor,
-                        lyricStyle = style,
-                        textMeasurer = rememberTextMeasurer(),
-                        maxLines = 2,
-                    )
                 }
+            }
+
+            if (hasBackground) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.30f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        lyricsContent()
+                    }
+                }
+            } else {
+                lyricsContent()
             }
         }
     }

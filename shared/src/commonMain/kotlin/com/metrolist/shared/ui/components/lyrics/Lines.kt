@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,8 @@ import com.metrolist.shared.ui.components.lyrics.words.WordLevelLyrics
 import com.metrolist.shared.ui.components.lyrics.words.isJoiningScript
 import com.metrolist.shared.ui.components.lyrics.words.isRtlText
 import com.metrolist.shared.ui.components.lyrics.words.isSameLyricsText
+import com.metrolist.shared.ui.components.lyrics.words.measureSyllableRomanizationWidth
+import com.metrolist.shared.ui.components.lyrics.words.rememberFormattedMainText
 import com.metrolist.shared.ui.components.lyrics.words.romanizedSyllableText
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -315,27 +318,57 @@ fun ActiveLyricsLineContent(
         if (fillWidth) {
             800.dp
         } else {
+            val syllableWidthPx =
+                if (showSyllableRomanization && mainWords != null) {
+                    measureSyllableRomanizationWidth(
+                        mainText = displayText,
+                        words = mainWords,
+                        romanizedWords = secondaryWords,
+                        romanizedText = secondaryText,
+                        lyricStyle = mainStyle,
+                        textMeasurer = textMeasurer,
+                    )
+                } else {
+                    0f
+                }
+            val formattedText =
+                if (showSyllableRomanization && mainWords != null) {
+                    rememberFormattedMainText(
+                        mainText = displayText,
+                        words = mainWords,
+                        romanizedWords = secondaryWords,
+                        romanizedText = secondaryText,
+                        showSyllableRomanization = true,
+                        lyricStyle = mainStyle,
+                        textMeasurer = textMeasurer,
+                        widthPx = 4000,
+                    )
+                } else {
+                    displayText
+                }
             remember(
-                displayText,
+                formattedText,
                 displayedSecondary,
                 translation,
                 secondaryText,
                 showSyllableRomanization,
+                syllableWidthPx,
                 mainStyle,
                 secondaryStyle,
                 textMeasurer,
                 density,
             ) {
                 with(density) {
-                    listOfNotNull(
-                        displayText to mainStyle,
-                        displayedSecondary?.let { it to secondaryStyle.forDisplayedText(it) },
-                        translation?.let { it to secondaryStyle.forDisplayedText(it) },
-                        secondaryText
-                            ?.takeIf { showSyllableRomanization }
-                            ?.let { it to secondaryStyle.forDisplayedText(it) },
-                    ).maxOf { (text, style) -> textMeasurer.measure(text, style).size.width }
-                        .toDp()
+                    val textMaxWidth =
+                        listOfNotNull(
+                            formattedText to mainStyle,
+                            displayedSecondary?.let { it to secondaryStyle.forDisplayedText(it) },
+                            translation?.let { it to secondaryStyle.forDisplayedText(it) },
+                            secondaryText
+                                ?.takeIf { showSyllableRomanization }
+                                ?.let { it to secondaryStyle.forDisplayedText(it) },
+                        ).maxOf { (text, style) -> textMeasurer.measure(text, style).size.width }
+                    maxOf(textMaxWidth, syllableWidthPx.toInt()).toDp() + 16.dp
                 }
             }
         }
@@ -344,7 +377,7 @@ fun ActiveLyricsLineContent(
         modifier =
             Modifier
                 .widthIn(max = 800.dp)
-                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.widthIn(max = contentWidth))
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(contentWidth.coerceAtMost(800.dp)))
                 .heightIn(min = reservedHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
