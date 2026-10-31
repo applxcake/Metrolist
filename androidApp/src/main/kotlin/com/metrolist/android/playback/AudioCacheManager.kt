@@ -480,7 +480,7 @@ class AudioCacheManager(
             }
         }
 
-    internal suspend fun migrateSharedCacheWebm(export: (File, File, OpusMetadata) -> Boolean = ::exportWebmOpus) =
+    internal suspend fun migrateSharedCacheWebm(export: (File, File, AudioExportMetadata) -> Boolean = ::exportWebmOpus) =
         withContext(Dispatchers.IO) {
             database.dao().cachedAudioByLastAccessed(KIND_CACHE).forEach { candidate ->
                 if (candidate.cacheLocation != LOCATION_SHARED_MEDIA || isContentUri(candidate.filePath)) return@forEach
@@ -504,8 +504,7 @@ class AudioCacheManager(
                                 copiedFile,
                                 "audio/webm",
                                 publicStorage = true,
-                                metadata = OpusMetadata(candidate.title, candidate.artist, candidate.album),
-                                requireRemux = true,
+                                metadata = AudioExportMetadata(candidate.title, candidate.artist, candidate.album),
                                 export = export,
                             )
                         val size = source.length()
@@ -588,7 +587,7 @@ class AudioCacheManager(
                                 copiedFile,
                                 entry.mimeType,
                                 publicStorage = targetShared || targetCustom,
-                                metadata = OpusMetadata(entry.title, entry.artist, entry.album),
+                                metadata = AudioExportMetadata(entry.title, entry.artist, entry.album),
                             )
 
                         val extension = extensionForMimeType(mimeType)
@@ -639,6 +638,7 @@ class AudioCacheManager(
                     } finally {
                         copiedFile.delete()
                         File(tempDir, "$safeId.migrate.opus.tmp").delete()
+                        File(tempDir, "$safeId.migrate.m4a.tmp").delete()
                     }
                 }
                 failure?.let { throw it }
@@ -760,8 +760,7 @@ class AudioCacheManager(
                     tempFile,
                     mimeType,
                     publicStorage = isShared(kind) || isCustom(kind),
-                    metadata = OpusMetadata(song.title, song.artists.joinToString(", ") { it.name }, song.album?.name),
-                    requireRemux = kind == KIND_CACHE,
+                    metadata = AudioExportMetadata(song.title, song.artists.joinToString(", ") { it.name }, song.album?.name),
                 )
 
             currentCoroutineContext().ensureActive()
@@ -856,6 +855,7 @@ class AudioCacheManager(
         } finally {
             tempFile.delete()
             File(tempFile.parentFile, "$safeId.opus.tmp").delete()
+            File(tempFile.parentFile, "$safeId.m4a.tmp").delete()
         }
     }
 
