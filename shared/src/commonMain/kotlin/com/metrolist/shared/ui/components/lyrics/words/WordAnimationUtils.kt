@@ -726,7 +726,7 @@ internal class RomanStatics(
 internal fun buildRomanStatics(
     romanLines: Array<List<RomanizedWordCluster>>,
     charXMap: FloatArray,
-    sylBounds: SyllableBounds,
+    mainText: String,
     romanStartShift: FloatArray,
     lineBaselines: FloatArray,
     lineBottoms: FloatArray,
@@ -765,14 +765,13 @@ internal fun buildRomanStatics(
             val drawX = FloatArray(n)
             val mainStart = FloatArray(n)
             val mainEnd = FloatArray(n)
-            val romWidth = FloatArray(n)
+            val romWidth = FloatArray(n) { cs[it].visibleWidth }
             var maxWordIdx = 0
             if (isRtlLine) {
                 var totalRomW = 0f
                 for (i in 0 until n) {
                     val c = cs[i]
                     val w = if (i == n - 1 && c.visibleWidth > 0f) c.visibleWidth else c.exactAdvance
-                    romWidth[i] = w
                     totalRomW += w
                 }
                 val rightGap = canvasWidthPx - lineRight
@@ -799,32 +798,33 @@ internal fun buildRomanStatics(
                 for (i in 0 until n) {
                     val c = cs[i]
                     drawX[i] = curX
-                    curX += romWidth[i]
-                    val s0 = sylBounds.startX.getOrElse(c.wordIndex) { mainX(c.startIndex) }
-                    val s1 = sylBounds.endX.getOrElse(c.wordIndex) { mainX(c.endIndex) }
-                    mainStart[i] = minOf(s0, s1)
-                    mainEnd[i] = maxOf(s0, s1)
-                    if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
+                    curX += c.exactAdvance
                 }
             } else {
                 for (i in 0 until n) {
                     val c = cs[i]
                     drawX[i] = getX(c.startIndex) - lineStart + lineLeft + getShift(c.wordIndex)
-                    val s0 = sylBounds.startX.getOrElse(c.wordIndex) { mainX(c.startIndex) }
-                    val s1 = sylBounds.endX.getOrElse(c.wordIndex) { mainX(c.endIndex) }
-                    mainStart[i] = minOf(s0, s1)
-                    mainEnd[i] = maxOf(s0, s1)
-                    romWidth[i] = c.romanWidth
-                    if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
                 }
             }
             val localStart = FloatArray(n)
             val localEnd = FloatArray(n)
             var cumRom = 0f
             for (i in 0 until n) {
+                val c = cs[i]
+                var start = c.startIndex.coerceIn(0, mainText.length)
+                var end = c.endIndex.coerceIn(start, mainText.length)
+                while (start < end && mainText[start].isWhitespace()) start++
+                while (end > start && mainText[end - 1].isWhitespace()) end--
+                val s0 = mainX(start)
+                val s1 = mainX(end)
+                mainStart[i] = minOf(s0, s1)
+                mainEnd[i] = maxOf(s0, s1)
+                if (c.wordIndex > maxWordIdx) maxWordIdx = c.wordIndex
+
+                // Keep spaces outside the glyph wipe, without reintroducing screen-position gaps.
                 localStart[i] = cumRom
-                cumRom += romWidth[i]
-                localEnd[i] = cumRom
+                localEnd[i] = cumRom + romWidth[i]
+                cumRom += maxOf(romWidth[i], c.exactAdvance)
             }
             val hasWordIndex = BooleanArray(maxWordIdx + 1)
             for (c in cs) if (c.wordIndex >= 0) hasWordIndex[c.wordIndex] = true
@@ -845,6 +845,27 @@ internal fun buildRomanStatics(
             )
         }
     return RomanStatics(lines, extraPaddingPx)
+}
+
+internal fun RomanLineStatics.romanizedWipePosition(mainX: Float): Float {
+    if (mainX <= firstMainStart) return mainX - firstMainStart
+    if (mainX >= lastMainEnd) return lastRomEnd + (mainX - lastMainEnd)
+    for (i in mainStart.indices) {
+        val start = mainStart[i]
+        val end = mainEnd[i]
+        if (mainX in start..end) {
+            val progress = (mainX - start) / maxOf(1f, end - start)
+            return localStart[i] + progress * romWidth[i]
+        }
+        if (i < mainStart.lastIndex) {
+            val nextStart = mainStart[i + 1]
+            if (mainX in end..nextStart) {
+                val progress = (mainX - end) / maxOf(1f, nextStart - end)
+                return localEnd[i] + progress * (localStart[i + 1] - localEnd[i])
+            }
+        }
+    }
+    return mainX - firstMainStart
 }
 
 internal fun DrawScope.drawRomanizedWordClusters(
@@ -904,38 +925,8 @@ internal fun DrawScope.drawRomanizedWordClusters(
                     -gradientWidth * 2f
                 }
 
-                curGX <= line.firstMainStart -> {
-                    curGX - line.firstMainStart
-                }
-
-                curGX >= line.lastMainEnd -> {
-                    line.lastRomEnd + (curGX - line.lastMainEnd)
-                }
-
                 else -> {
-                    var computedX = 0f
-                    var found = false
-                    for (i in 0 until n) {
-                        val sStart = line.mainStart[i]
-                        val sEnd = line.mainEnd[i]
-                        if (curGX in sStart..sEnd) {
-                            val prog = (curGX - sStart) / maxOf(1f, sEnd - sStart)
-                            computedX = line.localStart[i] + prog * line.romWidth[i]
-                            found = true
-                            break
-                        }
-                        if (i < n - 1) {
-                            val nextStart = line.mainStart[i + 1]
-                            if (curGX in sEnd..nextStart) {
-                                val gapProg = (curGX - sEnd) / maxOf(1f, nextStart - sEnd)
-                                val romEnd = line.localEnd[i]
-                                computedX = romEnd + gapProg * (line.localStart[i + 1] - romEnd)
-                                found = true
-                                break
-                            }
-                        }
-                    }
-                    if (found) computedX else (curGX - line.firstMainStart)
+                    line.romanizedWipePosition(curGX)
                 }
             }
 

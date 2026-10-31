@@ -506,7 +506,7 @@ internal fun ExpressiveWordAnimation(
             remember(
                 romanLines,
                 charXMap,
-                sylBounds,
+                formattedMainText,
                 romanStartShift,
                 lineBaselines,
                 lineBottoms,
@@ -525,7 +525,7 @@ internal fun ExpressiveWordAnimation(
                 buildRomanStatics(
                     romanLines = romanLines,
                     charXMap = charXMap,
-                    sylBounds = sylBounds,
+                    mainText = formattedMainText,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,

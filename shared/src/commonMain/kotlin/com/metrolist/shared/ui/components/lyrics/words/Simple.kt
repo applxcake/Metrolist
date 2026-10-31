@@ -241,7 +241,7 @@ internal fun SimpleWordAnimation(
             remember(
                 romanLines,
                 charXMap,
-                sylBounds,
+                formattedMainText,
                 romanStartShift,
                 lineBaselines,
                 lineBottoms,
@@ -260,7 +260,7 @@ internal fun SimpleWordAnimation(
                 buildRomanStatics(
                     romanLines = romanLines,
                     charXMap = charXMap,
-                    sylBounds = sylBounds,
+                    mainText = formattedMainText,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,

@@ -700,7 +700,7 @@ internal fun AppleWordAnimation(
             remember(
                 romanLines,
                 charXMap,
-                sylBounds,
+                formattedMainText,
                 romanStartShift,
                 lineBaselines,
                 lineBottoms,
@@ -719,7 +719,7 @@ internal fun AppleWordAnimation(
                 buildRomanStatics(
                     romanLines = romanLines,
                     charXMap = charXMap,
-                    sylBounds = sylBounds,
+                    mainText = formattedMainText,
                     romanStartShift = romanStartShift,
                     lineBaselines = lineBaselines,
                     lineBottoms = lineBottoms,

@@ -60,6 +60,8 @@ Line-only lyrics use playback-rate-adjusted deadlines for line changes, scroll l
 
 Lyrics visibility is separate from playback state: hidden surfaces stop collecting position and seed from the current sample when shown again. Desktop window visibility also cancels line and caption deadline scheduling while hidden or minimized. Paused, visible lyrics still observe samples to acknowledge seeks. `LyricsRenderClockTest` covers frame-independent ticks and word-clock eligibility. `LyricsDeadlinePositionTest` and `LyricsDeadlineSyncTest` cover deadline timing, cancellation, offsets, rates, seeks, overlaps and gap/hold behavior. Device energy and animation quality still require manual verification.
 
+Timed romanization maps the main-text wipe over visible syllable characters, excluding surrounding whitespace. Romanized glyph widths and trailing spaces have separate wipe intervals in Apple, Expressive and Simple styles; cumulative romanized advances keep screen-position gaps from shifting the highlight. `RomanizedWipeGeometryTest` covers these calculations without rendering a UI. Manually verify spaced syllables, wrapped lines and RTL source lyrics on each platform.
+
 Lyrics edge fades are capped at one quarter of the available height so they cannot overlap the active-line anchor in compact players or while the offset editor is open. Plain lyrics use the same bounded fade lengths for their scroll padding.
 
 Verify these layouts on a device or emulator, including scrolling, return to the current line, pause/seek, fullscreen and opening the offset editor. Build checks do not establish text legibility.
