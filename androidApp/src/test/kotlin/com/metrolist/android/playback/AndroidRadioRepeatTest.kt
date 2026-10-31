@@ -27,6 +27,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 import java.lang.reflect.Proxy
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -120,22 +122,25 @@ class AndroidRadioRepeatTest {
                     if (startRadio) {
                         coordinator.playMix(seed)
                         val appended =
-                            ReflectionHelpers.callInstanceMethod<Boolean>(
-                                coordinator,
-                                "applyMixPage",
-                                from(RadioQueuePage::class.java, RadioQueuePage(listOf(seed, recommendation), emptyList(), null)),
-                                from(Long::class.javaPrimitiveType, coordinator.queueSessionId),
-                                from(
-                                    Long::class.javaPrimitiveType,
-                                    ReflectionHelpers.getField<Long>(coordinator, "recommendationRequestGeneration"),
-                                ),
-                                from(Boolean::class.javaPrimitiveType, false),
-                                from(String::class.java, QUEUE_SOURCE_AUTO_MIX),
-                                from(String::class.java, null),
-                                from(String::class.java, null),
-                                from(String::class.java, null),
-                                from(Int::class.javaObjectType, null),
-                            )
+                            suspendCoroutineUninterceptedOrReturn<Boolean> { continuation ->
+                                ReflectionHelpers.callInstanceMethod<Any?>(
+                                    coordinator,
+                                    "applyMixPage",
+                                    from(RadioQueuePage::class.java, RadioQueuePage(listOf(seed, recommendation), emptyList(), null)),
+                                    from(Long::class.javaPrimitiveType, coordinator.queueSessionId),
+                                    from(
+                                        Long::class.javaPrimitiveType,
+                                        ReflectionHelpers.getField<Long>(coordinator, "recommendationRequestGeneration"),
+                                    ),
+                                    from(Boolean::class.javaPrimitiveType, false),
+                                    from(String::class.java, QUEUE_SOURCE_AUTO_MIX),
+                                    from(String::class.java, null),
+                                    from(String::class.java, null),
+                                    from(String::class.java, null),
+                                    from(Int::class.javaObjectType, null),
+                                    from(Continuation::class.java, continuation),
+                                )
+                            }
                         assertTrue(appended)
                         assertEquals(listOf("seed", "recommendation"), queue.items.value.map(SongItem::id))
                         assertEquals(
