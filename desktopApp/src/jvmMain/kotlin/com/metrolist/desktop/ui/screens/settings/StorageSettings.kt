@@ -1,7 +1,10 @@
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
@@ -16,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
@@ -60,7 +64,6 @@ import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
-import com.metrolist.shared.ui.settings.StorageContent
 import com.metrolist.shared.ui.settings.StorageSection
 import com.metrolist.shared.ui.settings.StorageSettingRow
 import com.metrolist.shared.ui.settings.StorageSliderRow
@@ -237,7 +240,14 @@ fun StorageSettingsScreen(
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        StorageContent(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             StorageSummary(
                 usedBytes = usage?.let { it.downloads + it.songs + it.images } ?: 0L,
                 loading = usage == null,
