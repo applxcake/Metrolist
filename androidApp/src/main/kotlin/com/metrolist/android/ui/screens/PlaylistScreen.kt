@@ -716,7 +716,7 @@ fun PlaylistScreen(
                     isFavorite = isFavorite,
                     onFavorite =
                         if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
-                            { viewModel.toggleFavorite() }
+                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
                         } else {
                             null
                         },

@@ -562,10 +562,10 @@ class PlaylistViewModel(
 
     private var bookmarkJob: Job? = null
 
-    fun toggleFavorite() {
-        if (bookmarkJob?.isActive == true) return
-        val id = _playlistId.value ?: return
-        val playlist = _playlistInfo.value ?: return
+    fun toggleFavorite(downloadSongs: suspend (List<SongItem>) -> Unit): Job? {
+        if (bookmarkJob?.isActive == true) return null
+        val id = _playlistId.value ?: return null
+        val playlist = _playlistInfo.value ?: return null
         val bookmarked = !_isFavorite.value
         val songCount = _playlistTrackCount.intValue.takeUnless { _page.value?.hasMore == true }
         bookmarkJob =
@@ -577,10 +577,25 @@ class PlaylistViewModel(
                 if (_playlistId.value != id) return@launch
                 if (result.isSuccess) {
                     _isFavorite.value = bookmarked
+                    if (bookmarked && Settings.shared.autoDownloadOnLike) {
+                        try {
+                            val songs =
+                                mutationMutex.withLock {
+                                    if (_playlistId.value != id) return@launch
+                                    completePage()
+                                }
+                            if (_playlistId.value == id) downloadSongs(songs)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
+                        }
+                    }
                 } else {
                     _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
                 }
             }
+        return bookmarkJob
     }
 
     fun moveDisplayedSong(
