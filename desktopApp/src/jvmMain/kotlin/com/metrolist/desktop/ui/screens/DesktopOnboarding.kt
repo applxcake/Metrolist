@@ -151,7 +151,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 val selected =
                     runCatching {
                         FileKit.openFilePicker(
-                            type = FileKitType.File(listOf("zip")),
+                            type = FileKitType.File(listOf("zip", "backup")),
                             dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                         )
                     }.getOrElse {

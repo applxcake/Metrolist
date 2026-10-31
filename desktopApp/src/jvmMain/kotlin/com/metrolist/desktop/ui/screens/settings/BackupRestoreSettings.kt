@@ -629,7 +629,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                 scope.launch {
                                     runCatching {
                                         FileKit.openFilePicker(
-                                            type = FileKitType.File(listOf("zip")),
+                                            type = FileKitType.File(listOf("zip", "backup")),
                                             dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                                         )
                                     }.onSuccess { selected -> restoreFile = selected?.file }
