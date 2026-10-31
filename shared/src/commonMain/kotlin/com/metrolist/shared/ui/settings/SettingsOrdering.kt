@@ -57,6 +57,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 SettingsPageId.APPEARANCE to "theme" -> {
                     listOf(
                         "themeMode",
+                        "autoPureBlack",
                         "materialYou",
                         "dynamicTheme",
                         "themeColor",

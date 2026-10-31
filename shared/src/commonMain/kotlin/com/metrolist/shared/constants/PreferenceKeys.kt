@@ -18,6 +18,7 @@ val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
 val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
 
 val AppIconKey = "appIcon"
+val AutoPureBlackKey = "autoPureBlack"
 val AppLanguageKey = "appLanguage"
 val AndroidCustomFontFileKey = "androidCustomFontFile"
 val AndroidCustomFontNameKey = "androidCustomFontName"

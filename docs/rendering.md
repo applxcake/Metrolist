@@ -83,6 +83,12 @@ Desktop player canvases crop portrait frames to fill the artwork slot. Show stat
 
 Android UI theme and gradient extraction and upcoming queue thumbnail warming run only while an activity is visible and the screen is interactive. Hiding cancels in-flight work; returning analyzes the current cover and warms thumbnails from the current queue position, without replaying hidden track changes. Media-session, notification and widget artwork retain their independent lifetimes.
 
+## Auto theme and pure black
+
+Appearance settings show a **Pure black** switch when theme mode is **Auto**. It defaults to off and applies black surfaces only while the system uses dark mode on Android, desktop and iOS. Light, Dark and Pure Black modes retain their explicit behavior. The Auto preference is saved independently and included in settings backups.
+
+Android passes its current Compose dark-theme state to the shared pure-black helper; desktop and iOS use their synchronized system-theme state. Check a light-to-dark-to-light system transition with the switch both enabled and disabled, including the app background and navigation surfaces.
+
 ## Android system colors
 
 `androidApp/.../ui/theme/SystemDynamicColorScheme.kt` handles Material You. Android 12 and 13 use Compose dynamic colors. Android 14+ normally reads resolved platform roles and system accessibility contrast.

@@ -117,6 +117,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             ) { id ->
                 settings.themeMode = ThemeMode.valueOf(id)
             }
+            if (selectedThemeMode == ThemeMode.AUTO) {
+                switch(
+                    id = "autoPureBlack",
+                    title = stringResource(Res.string.pure_black),
+                    checked = settings.autoPureBlack,
+                ) { settings.autoPureBlack = it }
+            }
             val appIconChoices = host.hostChoices[SettingsHostChoice.APP_ICON].orEmpty()
             if (appIconChoices.isNotEmpty()) {
                 val selectedIconLabel = appIconChoices.firstOrNull { it.id == settings.appIcon }?.label
