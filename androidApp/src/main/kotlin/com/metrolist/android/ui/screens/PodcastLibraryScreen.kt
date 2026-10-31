@@ -109,7 +109,6 @@ fun PodcastLibraryScreen(
     onNavigateToPodcast: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToAutoPlaylist: (String) -> Unit = {},
-    onExit: () -> Unit = {},
 ) {
     val database: MusicDatabase = koinInject()
     val playerConnection = LocalPlayerConnection.current
@@ -193,7 +192,6 @@ fun PodcastLibraryScreen(
                 PodcastFilterChips(
                     selectedTab = selectedTab,
                     onSelected = { selectedTab = it },
-                    onExit = onExit,
                 )
             }
 
@@ -318,7 +316,6 @@ fun PodcastLibraryScreen(
 private fun PodcastFilterChips(
     selectedTab: PodcastLibraryTab?,
     onSelected: (PodcastLibraryTab?) -> Unit,
-    onExit: () -> Unit,
 ) {
     // Same shelf and toggle rules as the main library chips: tapping the selected chip clears it.
     ChipShelf(
@@ -334,8 +331,6 @@ private fun PodcastFilterChips(
                 },
             )
         },
-        pinnedLabel = stringResource(Res.string.podcasts),
-        onPinnedClick = onExit,
         modifier = Modifier.padding(top = 1.dp),
     )
 }

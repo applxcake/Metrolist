@@ -140,6 +140,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -438,22 +439,39 @@ fun LibraryScreen(
         }
     }
 
+    val onFilterChange: (LibraryFilter?) -> Unit = {
+        selectedFilter = it
+        Settings.shared.libraryFilter =
+            when (it) {
+                null -> LibraryFilterType.ALL
+                LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
+                LibraryFilter.OWNED -> LibraryFilterType.OWNED
+                LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
+                LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
+                LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
+            }
+    }
+
     val content: @Composable () -> Unit = {
         if (selectedFilter == LibraryFilter.PODCASTS && !Settings.shared.hidePodcasts) {
-            Box(
+            Column(
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .padding(top = topPadding),
             ) {
+                val text = libraryContentText()
+                ChipShelf(
+                    options = LibraryFilter.entries,
+                    selectedOption = selectedFilter,
+                    onSelectionChange = onFilterChange,
+                    label = { text.filterLabels.getValue(it) },
+                    modifier = Modifier.padding(top = 1.dp),
+                )
                 PodcastLibraryScreen(
                     onNavigateToPodcast = onNavigateToPodcast,
                     onNavigateToArtist = onNavigateToArtist,
                     onNavigateToAutoPlaylist = onNavigateToAutoPlaylist ?: {},
-                    onExit = {
-                        selectedFilter = null
-                        Settings.shared.libraryFilter = LibraryFilterType.ALL
-                    },
                 )
             }
         } else {
@@ -472,18 +490,7 @@ fun LibraryScreen(
                     manualOrder = manualOrder,
                     topPadding = topPadding,
                     compactGrid = !isLandscape,
-                    onFilterChange = {
-                        selectedFilter = it
-                        Settings.shared.libraryFilter =
-                            when (it) {
-                                null -> LibraryFilterType.ALL
-                                LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
-                                LibraryFilter.OWNED -> LibraryFilterType.OWNED
-                                LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
-                                LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
-                                LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
-                            }
-                    },
+                    onFilterChange = onFilterChange,
                     onGridViewChange = {
                         isGridView = it
                         Settings.shared.libraryGridView = it
