@@ -81,7 +81,7 @@ class SongDownloadManagerTest {
             Settings.replaceSharedForTest(settings)
             var manager: SongDownloadManager? = null
             try {
-                val downloads = SongDownloadManager(context, AudioCacheManager(context, database))
+                val downloads = SongDownloadManager(context, AudioCacheManager(context, database), database)
                 manager = downloads
                 assertTrue(entered.await(10, TimeUnit.SECONDS))
                 assertFalse(Thread.currentThread() === readThread.get())
@@ -141,7 +141,7 @@ class SongDownloadManagerTest {
                     }.build()
             val cache = AudioCacheManager(context, database, client)
             Settings.shared.downloadQueueJson = Json.encodeToString(listOf(DownloadRequest(song, enqueuedAt = 1)))
-            downloads = SongDownloadManager(context, cache)
+            downloads = SongDownloadManager(context, cache, database)
             try {
                 val resource =
                     PlaybackResource(
@@ -204,7 +204,7 @@ class SongDownloadManagerTest {
                 }
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
-            val manager = SongDownloadManager(context, AudioCacheManager(context, database))
+            val manager = SongDownloadManager(context, AudioCacheManager(context, database), database)
             startKoin { modules(module { single { manager } }) }
             try {
                 val song = SongItem("pending", "Pending", null, emptyList(), null)
@@ -267,7 +267,7 @@ class SongDownloadManagerTest {
                     ),
                 )
                 Settings.shared.downloadQueueJson = Json.encodeToString(listOf(DownloadRequest(song, enqueuedAt = 1)))
-                val downloads = SongDownloadManager(context, AudioCacheManager(context, database))
+                val downloads = SongDownloadManager(context, AudioCacheManager(context, database), database)
                 manager = downloads
                 val worker = launch(Dispatchers.IO) { downloads.processNext() }
                 assertTrue(entered.await(10, TimeUnit.SECONDS))

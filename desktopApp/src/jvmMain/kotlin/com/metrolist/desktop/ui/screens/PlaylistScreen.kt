@@ -367,7 +367,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 ) {
                     null
                 } else {
-                    { PlaylistAlbumState.withCompletePlaylist { DownloadManager.downloadAll(it) } }
+                    {
+                        playlistInfo?.let { playlist ->
+                            PlaylistAlbumState.withCompletePlaylist { DownloadManager.downloadPlaylist(playlist.id, it) }
+                        }
+                    }
                 },
             downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,

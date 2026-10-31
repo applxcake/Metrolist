@@ -20,10 +20,12 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.ContentHints
-import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.storage.DownloadedPlaylists
+import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
@@ -47,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap
 class SongDownloadManager(
     private val context: Context,
     private val audioCacheManager: AudioCacheManager,
+    private val database: MusicDatabase,
 ) {
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
     private val queueLock = Any()
@@ -146,45 +149,18 @@ class SongDownloadManager(
         playlistId: String,
     ): Int = enqueueMissingTracked(songs, playlistId, synchronized(queueLock) { cancellationRevision })
 
-    fun trackPlaylist(playlistId: String) {
-        val normalizedId = trackablePlaylistId(playlistId) ?: return
-        synchronized(queueLock) {
-            Settings.shared.keepDownloadedPlaylistsJson =
-                Json.encodeToString(readTrackedPlaylistIds() + normalizedId)
-        }
+    fun observeTrackedPlaylists(scope: CoroutineScope) {
+        DownloadedPlaylists.observe(scope, database) { id, songs -> downloadMissing(songs, id) }
     }
 
-    fun stopTrackingPlaylist(playlistId: String) {
-        val normalizedId = playlistId.removePrefix("VL")
-        synchronized(queueLock) {
-            Settings.shared.keepDownloadedPlaylistsJson =
-                Json.encodeToString(readTrackedPlaylistIds() - normalizedId)
-        }
-    }
+    fun trackPlaylist(playlistId: String) = synchronized(queueLock) { DownloadedPlaylists.track(playlistId) }
+
+    fun stopTrackingPlaylist(playlistId: String) = synchronized(queueLock) { DownloadedPlaylists.stop(playlistId) }
 
     suspend fun syncTrackedPlaylists(): Boolean =
         withContext(Dispatchers.IO) {
-            var success = true
             val revision = synchronized(queueLock) { cancellationRevision }
-            readTrackedPlaylistIds().forEach { playlistId ->
-                try {
-                    enqueueMissingTracked(
-                        GlobalYouTubeRepository.instance
-                            .getPlaylistResult(
-                                playlistId,
-                                allowOfflineFallback = false,
-                            ).getOrThrow()
-                            .playlistSongs(),
-                        playlistId,
-                        revision,
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    success = false
-                }
-            }
-            success
+            DownloadedPlaylists.sync(database) { id, songs -> enqueueMissingTracked(songs, id, revision) }
         }
 
     private suspend fun enqueueMissingTracked(
@@ -195,7 +171,8 @@ class SongDownloadManager(
         withContext(Dispatchers.IO) {
             val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
             val missing = pendingPlaylistDownloads(songs, downloadedIds)
-            val added = enqueue(missing, trackedPlaylistId = playlistId.removePrefix("VL"), syncRevision = revision)
+            val added =
+                enqueue(missing, trackedPlaylistId = trackedDownloadPlaylistId(playlistId) ?: return@withContext 0, syncRevision = revision)
             if (added > 0) {
                 persistence.flush()
                 if (hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
@@ -205,14 +182,9 @@ class SongDownloadManager(
 
     internal fun trackedPlaylistIds(): Set<String> = synchronized(queueLock) { readTrackedPlaylistIds() }
 
-    fun isTrackingPlaylist(playlistId: String): Boolean = playlistId.removePrefix("VL") in trackedPlaylistIds()
+    fun isTrackingPlaylist(playlistId: String): Boolean = DownloadedPlaylists.contains(playlistId)
 
-    private fun readTrackedPlaylistIds(): Set<String> =
-        runCatching {
-            Json
-                .decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson)
-                .mapNotNullTo(mutableSetOf(), ::trackablePlaylistId)
-        }.getOrDefault(emptySet())
+    private fun readTrackedPlaylistIds(): Set<String> = DownloadedPlaylists.ids()
 
     internal suspend fun resetInterruptedDownloads() {
         queueRestored.await()
@@ -632,14 +604,14 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
     throw checkNotNull(lastFailure)
 }
 
-internal fun trackablePlaylistId(playlistId: String): String? = playlistId.removePrefix("VL").takeIf { it.startsWith("PL") || it == "LM" }
+internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
 private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
     downloadedIds: Set<String>,
-): List<SongItem> = songs.filter { it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
+): List<SongItem> = songs.filter { !it.isLocal && it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
 
 internal fun cancelDownloadQueue(
     queue: List<DownloadRequest>,

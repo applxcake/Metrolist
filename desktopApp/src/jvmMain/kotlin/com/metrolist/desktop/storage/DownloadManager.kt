@@ -20,6 +20,7 @@ import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.storage.DownloadedPlaylists
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -209,6 +210,7 @@ object DownloadManager {
         )
     }
     private val metadataLock = Any()
+    private val removedDownloadIds = mutableSetOf<String>()
     private val metadataStore by lazy { DownloadMetadataStore(downloadMetadataFile) }
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
@@ -265,7 +267,11 @@ object DownloadManager {
                         safePersistedFile(entry.audioFilePath)?.let { it.isFile && it.length() >= MIN_AUDIO_BYTES } == true
                 }.associate { it.songId to DownloadState.DOWNLOADED }
         scope.launch {
-            database?.let { restoreDownloadedSongs(it, loaded.filter { entry -> isDownloaded(entry.songId) }) }
+            database?.let {
+                restoreDownloadedSongs(it, loaded.filter { entry -> isDownloaded(entry.songId) })
+                DownloadedPlaylists.observe(scope, it, ::downloadMissing)
+                DownloadedPlaylists.sync(it, ::downloadMissing)
+            }
             // Missing rows persist pending work across restarts; confirmed misses already have a row.
             lyricsEnricher.restore(_downloadedFiles.value.filter { isDownloaded(it.songId) }.map { it.toSongItem() })
         }
@@ -620,14 +626,40 @@ object DownloadManager {
         return resolver.resolveRemote(song.id, hints, resolveAudioQuality(), sourceSong = song, refresh = refresh)
     }
 
+    fun downloadPlaylist(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) {
+        synchronized(metadataLock) { DownloadedPlaylists.track(playlistId) }
+        downloadAll(songs)
+    }
+
+    fun removePlaylistDownloads(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) {
+        synchronized(metadataLock) { DownloadedPlaylists.stop(playlistId) }
+        deleteDownloads(songs.map(SongItem::id))
+    }
+
+    private fun downloadMissing(
+        playlistId: String,
+        songs: List<SongItem>,
+    ) {
+        synchronized(metadataLock) {
+            if (!DownloadedPlaylists.contains(playlistId)) return
+            songs.filterNot { it.isLocal || it.id in removedDownloadIds }.forEach(::download)
+        }
+    }
+
     fun downloadAll(songs: List<SongItem>) {
-        val valid = songs.filter { isValidSongId(it.id) && !isDownloaded(it.id) }
+        val valid = songs.filter { !it.isLocal && isValidSongId(it.id) && !isDownloaded(it.id) }
         if (valid.isEmpty()) return
         valid.forEach { download(it) }
     }
 
     fun download(song: SongItem) {
-        if (!isValidSongId(song.id) || isDownloaded(song.id)) return
+        if (song.isLocal || !isValidSongId(song.id) || isDownloaded(song.id)) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 var audioPath: String? = null
@@ -809,6 +841,7 @@ object DownloadManager {
                 }
             }
         synchronized(metadataLock) {
+            removedDownloadIds.remove(song.id)
             val startsSession = activeJobs.isEmpty()
             if (isDownloaded(song.id) || activeJobs.putIfAbsent(song.id, job) != null) {
                 job.cancel()
@@ -847,6 +880,7 @@ object DownloadManager {
     private fun deleteStoredDownloads(ids: Set<String>) {
         synchronized(metadataLock) {
             _downloadedFiles.value = metadataStore.load().filter { isValidSongId(it.songId) }
+            removedDownloadIds.addAll(ids)
             cancelDownloadJobs(ids, activeJobs)
             cancelDownloadJobs(ids, enrichmentJobs)
             lyricsEnricher.cancel(ids)

@@ -361,6 +361,7 @@ class App :
             }
         }
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
+        get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())
         get<CoroutineScope>().launch {
             val settings = Settings.shared
             val location = Json.encodeToString(listOf(settings.audioCacheLocation, settings.downloadLocation, settings.customDownloadPath))

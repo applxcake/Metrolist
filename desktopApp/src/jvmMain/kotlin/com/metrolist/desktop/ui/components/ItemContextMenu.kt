@@ -481,10 +481,10 @@ fun PlaylistContextMenu(
                         if (isDownloadedCollection) {
                             removal.request(playlistSongs.map(SongItem::id))
                         } else {
-                            DownloadManager.deleteDownloads(playlistSongs.map(SongItem::id))
+                            DownloadManager.removePlaylistDownloads(playlist.id, playlistSongs)
                         }
                     } else {
-                        DownloadManager.downloadAll(playlistSongs)
+                        DownloadManager.downloadPlaylist(playlist.id, playlistSongs)
                     }
                 }
             },

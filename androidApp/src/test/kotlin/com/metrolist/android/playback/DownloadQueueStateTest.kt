@@ -76,10 +76,11 @@ class DownloadQueueStateTest {
     }
 
     @Test
-    fun playlistDownloadIntentUsesStableRemoteIdsOnly() {
+    fun playlistDownloadIntentUsesStableLocalRemoteAndLikedIds() {
         assertEquals("PL123", trackablePlaylistId("VLPL123"))
         assertEquals("LM", trackablePlaylistId("VLLM"))
-        assertNull(trackablePlaylistId("LP_LOCAL"))
+        assertEquals("LP_LOCAL", trackablePlaylistId("LP_LOCAL"))
+        assertEquals("LM", trackablePlaylistId("auto:liked"))
         assertNull(trackablePlaylistId("auto:weekly"))
         assertNull(trackablePlaylistId(""))
     }

@@ -39,6 +39,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.menu.MediaDownloadState
@@ -205,7 +206,6 @@ internal fun MobileItemMenu(
         is PlaylistItem -> {
             val pin = rememberSpeedDialToggle(item, database)
             var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
-            val playlistId = item.id.removePrefix("VL")
 
             suspend fun resolveSongs(): List<SongItem> = playlistSongs ?: loadPlaylistMenuSongs(item, database).also { playlistSongs = it }
             val playlistIsDownloaded =
@@ -214,7 +214,7 @@ internal fun MobileItemMenu(
             val downloadPlaylistAction: () -> Unit = {
                 onDismiss()
                 scope.launch {
-                    if (!playlistIsDownloaded && !item.isLocal && (playlistId.startsWith("PL") || playlistId == "LM")) {
+                    if (!playlistIsDownloaded && trackedDownloadPlaylistId(item.id) != null) {
                         onDownloadPlaylist(item.id)
                     } else {
                         val songs = resolveSongs().filterNot(SongItem::isLocal)

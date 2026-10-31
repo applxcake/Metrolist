@@ -1,7 +1,6 @@
 package com.metrolist.shared.storage
 
 import androidx.compose.runtime.snapshotFlow
-import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -173,6 +172,9 @@ class IosAudioDownloadManager(
                         if (!enabled || limit == 0) playbackCache.invalidate()
                     }
                 }
+                DownloadedPlaylists.observe(managerScope, database) { id, songs ->
+                    enqueueAll(songs, preserveBlockedRequests = true, trackedPlaylistId = id)
+                }
                 syncTrackedPlaylists()
             } catch (error: Exception) {
                 ready.completeExceptionally(error)
@@ -193,41 +195,15 @@ class IosAudioDownloadManager(
     suspend fun downloadAll(songs: List<SongItem>): Int = enqueueAll(songs)
 
     suspend fun downloadPlaylist(playlistId: String): Int {
-        trackPlaylist(playlistId)
-        val songs = GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs()
-        return enqueueAll(songs)
+        DownloadedPlaylists.track(playlistId)
+        return enqueueAll(DownloadedPlaylists.songs(playlistId, database))
     }
 
-    fun trackPlaylist(playlistId: String) {
-        val normalizedId = playlistId.removePrefix("VL")
-        if (!normalizedId.startsWith("PL") && normalizedId != "LM") return
-        val existing =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        Settings.shared.keepDownloadedPlaylistsJson = json.encodeToString(existing + normalizedId)
-    }
-
-    fun stopTrackingPlaylist(playlistId: String) {
-        val normalizedId = playlistId.removePrefix("VL")
-        val existing =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        Settings.shared.keepDownloadedPlaylistsJson = json.encodeToString(existing - normalizedId)
-    }
+    fun stopTrackingPlaylist(playlistId: String) = DownloadedPlaylists.stop(playlistId)
 
     suspend fun syncTrackedPlaylists() {
-        val playlistIds =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        for (playlistId in playlistIds) {
-            try {
-                val songs = GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs()
-                enqueueAll(songs, preserveBlockedRequests = true)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Keep the persisted playlist so a later startup can retry it.
-            }
+        DownloadedPlaylists.sync(database) { id, songs ->
+            enqueueAll(songs, preserveBlockedRequests = true, trackedPlaylistId = id)
         }
     }
 
@@ -503,6 +479,7 @@ class IosAudioDownloadManager(
     private suspend fun enqueueAll(
         songs: List<SongItem>,
         preserveBlockedRequests: Boolean = false,
+        trackedPlaylistId: String? = null,
     ): Int {
         ready.await()
         val candidates = songs.filter { !it.isLocal && it.id.isNotBlank() }.distinctBy(SongItem::id)
@@ -517,7 +494,11 @@ class IosAudioDownloadManager(
                     .mapTo(mutableSetOf()) { it.songId }
             }
         return queueMutex.withLock {
-            if (generation != enqueueGeneration) return@withLock 0
+            if (generation != enqueueGeneration ||
+                (trackedPlaylistId != null && !DownloadedPlaylists.contains(trackedPlaylistId))
+            ) {
+                return@withLock 0
+            }
             val enqueued = downloadQueue.enqueue(candidates, downloaded, observed, preserveBlockedRequests, now())
             if (enqueued > 0) {
                 persistQueueLocked()
