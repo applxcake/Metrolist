@@ -1301,7 +1301,7 @@
     <string name="cd_playback_position">Posición de reproducción</string>
     <string name="cd_account_menu">Menú de cuenta</string>
     <string name="playback_error">Error de reproducción</string>
-    <string name="spotify_login_title">Iniciar sesión - Spotify</string>
+    <string name="spotify_login_title">Iniciar sesión - Spotify</string>
     <string name="spotify_login_unavailable">Inicio de sesión de Spotify no disponible</string>
     <string name="spotify_webview_not_writable">El inicio de sesión de Spotify no puede comenzar porque su perfil de WebView no tiene permisos de escritura.</string>
     <string name="spotify_session_read_failed">No se pudo leer la sesión de Spotify.</string>
@@ -1396,8 +1396,8 @@
     <string name="menu_pause">Pausar</string>
     <string name="menu_next">Siguiente</string>
     <string name="menu_previous">Anterior</string>
-    <string name="menu_seek_forward">Avanzar 10 s</string>
-    <string name="menu_seek_backward">Retroceder 10 s</string>
+    <string name="menu_seek_forward">Avanzar 10 s</string>
+    <string name="menu_seek_backward">Retroceder 10 s</string>
     <string name="menu_shuffle">Aleatorio</string>
     <string name="menu_repeat">Repetir</string>
     <string name="menu_repeat_off">Desactivado</string>
@@ -1544,7 +1544,7 @@
     <string name="shortcuts_volume">Volumen</string>
     <string name="shortcuts_music_video">Video musical</string>
     <string name="shortcuts_navigation_interface">Navegación e interfaz</string>
-    <string name="shortcut_play_pause">Reproducir / Pausar</string>
+    <string name="shortcut_play_pause">Reproducir / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avanzar / retroceder 5 s</string>
     <string name="shortcut_jump_percent" formatted="false">Saltar a 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Canción siguiente</string>
@@ -1553,7 +1553,7 @@
     <string name="shortcut_cycle_repeat">Cambiar modo de repetición</string>
     <string name="shortcut_volume_up_down">Subir / bajar volumen 10\u0025</string>
     <string name="shortcut_volume_step">Ajuste fino de volumen</string>
-    <string name="shortcut_mute_unmute">Silenciar / reactivar sonido</string>
+    <string name="shortcut_mute_unmute">Silenciar / reactivar sonido</string>
     <string name="shortcut_toggle_video">Alternar modo de video / visor</string>
     <string name="shortcut_toggle_fullscreen_video">Alternar video en pantalla completa</string>
     <string name="shortcut_toggle_captions">Alternar subtítulos</string>
@@ -1693,9 +1693,9 @@
     <string name="tray_show_miniplayer">Mostrar minirreproductor</string>
     <string name="tray_settings">Configuración</string>
     <string name="tray_quit_metrolist">Salir de Metrolist</string>
-    <string name="sign_in_discord">Iniciar sesión - Discord</string>
+    <string name="sign_in_discord">Iniciar sesión - Discord</string>
     <string name="discord_sign_in_unavailable">Inicio de sesión de Discord no disponible</string>
-    <string name="sign_in_youtube_music">Iniciar sesión - YouTube Music</string>
+    <string name="sign_in_youtube_music">Iniciar sesión - YouTube Music</string>
     <string name="webview_cleanup_failed">No se pudo eliminar el perfil de inicio de sesión de WebView.</string>
     <string name="clearing_signin_session">Limpiando la sesión de inicio de sesión inconclusa…</string>
     <string name="signin_cleanup_failed">Error al limpiar la sesión de inicio de sesión.</string>
@@ -1826,7 +1826,7 @@
     <string name="import_error_invalid_youtube_url">URL de lista de reproducción de YouTube no válida</string>
     <string name="import_error_no_tracks_recognized">No se reconocieron canciones relacionadas al texto o enlace proporcionado</string>
     <string name="import_default_imported_playlist_title">Lista de reproducción importada</string>
-    <string name="import_source_text_file">Texto / Archivo</string>
+    <string name="import_source_text_file">Texto / Archivo</string>
     <string name="import_error_no_tracks_to_import">No hay canciones para importar</string>
     <string name="import_error_no_library_matches">No se pudo encontrar ninguna canción en la biblioteca de música</string>
     <string name="import_error_generic">Error en la importación</string>
@@ -1850,7 +1850,7 @@
     <string name="video_stats_color_space">Espacio de color</string>
     <string name="video_stats_stream_source">Fuente de transmisión</string>
     <string name="video_stats_media_stream">Flujo multimedia</string>
-    <string name="video_stats_position_vol">Posición / Vol</string>
+    <string name="video_stats_position_vol">Posición / Vol</string>
     <string name="video_stats_date">Fecha</string>
     <string name="album_type">Álbum</string>
     <string name="music_video_type">Video musical</string>
