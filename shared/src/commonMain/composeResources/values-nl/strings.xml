@@ -962,7 +962,7 @@
     <string name="upload_failed">Uploaden mislukt</string>
     <string name="onboarding_welcome_description">Stel de privacy en systeem rechten in voordat je voor het eerst naar muziek luistert.</string>
     <string name="onboarding_migration_title">Je v13 bibliotheek is hier</string>
-    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video\u0027s die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
+    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video\'s die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
     <string name="onboarding_migration_complete_title">Je account is overgezet</string>
     <string name="onboarding_migration_complete_description">Je account, afspeellijsten, geschiedenis, video\u0027s die je leuk vind en bibliotheekgegevens zijn beschikbaar in deze versie van Metrolist.</string>
     <string name="onboarding_crash_reports_title">Help Metrolist te verbeteren</string>
@@ -1009,7 +1009,7 @@
     <string name="account_update_available">v%1$s is beschikbaar</string>
     <string name="cd_playback_position">Afspeel positie</string>
     <string name="playback_error">Afspeel fout</string>
-    <string name="spotify_login_title">Aanmelden - Spotify</string>
+    <string name="spotify_login_title">Aanmelden - Spotify</string>
     <string name="spotify_login_unavailable">Aanmelden met Spotify is niet beschikbaar</string>
     <string name="spotify_webview_not_writable">Aanmelden met Spotify kan niet starten omdat het WebView-profiel niet beschrijfbaar is.</string>
     <string name="spotify_session_read_failed">Kon de Spotify sessie niet lezen.</string>
