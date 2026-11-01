@@ -96,6 +96,8 @@ The shared phone landscape player keeps playback and bottom actions outside the 
 
 Android Auto playlist song selections use the same persistent-shuffle policy as phone playback. With **Persistent shuffle** enabled, selecting a song in a new queue keeps active shuffle and starts that selected occurrence. Verify this on an Android Auto head unit or Desktop Head Unit with the setting enabled and disabled.
 
+Android playlist and album **Shuffle** actions put the randomly selected song first and shuffle every other occurrence into the upcoming queue, including when controlling playback through Device Connect. Toggling shuffle during playback still preserves played history. Verify that starting from a song near the end of a collection leaves every other song available to play next.
+
 The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
 Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.

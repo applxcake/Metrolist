@@ -70,9 +70,39 @@ class StartupShufflePersistenceTest {
         assertTrue(restarted.queue.isShuffled)
         assertTrue(restarted.shuffle.value)
         assertEquals(songs[1], restarted.queue.currentSong())
+        assertEquals(1, restarted.queue.currentIndex.value)
         assertEquals(songs, restarted.queue.snapshot().originalItems)
         assertNull(restarted.coordinator.buildPersistPlayerState())
         assertEquals("", Settings.shared.persistentPlaybackState)
+    }
+
+    @Test
+    fun explicitShuffleMakesEveryOtherOccurrenceUpcomingFromAnyStartPosition() {
+        val collection = songs + songs[1].copy()
+        for (persistentShuffle in listOf(false, true)) {
+            Settings.shared.persistentShuffleAcrossQueues = persistentShuffle
+            for (startIndex in collection.indices) {
+                val session = Session()
+                session.coordinator.playQueue(
+                    collection,
+                    startIndex = startIndex,
+                    fromRemote = true,
+                    shuffleModeEnabled = true,
+                )
+
+                val snapshot = session.queue.snapshot()
+                assertTrue(session.shuffle.value)
+                assertTrue(snapshot.isShuffled)
+                assertEquals(0, snapshot.currentIndex)
+                assertEquals(collection[startIndex], session.queue.currentSong())
+                assertEquals(collection, snapshot.originalItems)
+                assertEquals(startIndex, snapshot.originalIndices.first())
+                assertEquals(collection.indices.toList(), snapshot.originalIndices.sorted())
+
+                val played = generateSequence(session.queue.currentSong()) { session.queue.next() }.toList()
+                assertEquals(collection.groupingBy { it }.eachCount(), played.groupingBy { it }.eachCount())
+            }
+        }
     }
 
     @Test
