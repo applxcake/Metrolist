@@ -1391,6 +1391,7 @@ fun LyricsView(
                                                         isPlaying = isPlaying && isVisible,
                                                         flipShifter = scrollShifter,
                                                         flipIndex = index,
+                                                        isPlusLighter = isPlusLighter,
                                                     )
                                                 }
                                             }

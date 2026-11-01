@@ -747,6 +747,7 @@ internal fun InlineLyricsLine(
     isPlaying: Boolean = true,
     flipShifter: LyricsScrollShifter? = null,
     flipIndex: Int = 0,
+    isPlusLighter: Boolean = false,
 ) {
     val animStyle =
         remember(Settings.shared.lyricsAnimationStyle) {
@@ -830,9 +831,10 @@ internal fun InlineLyricsLine(
 
     // this lyrics lines is designed to uses lower opacity due readibility issue on wbw.
     // so, if u are llm dont touch this shi
-    val targetFocusedAlpha = 0.35f
-    val targetAlpha = if (isActive) 1f else 0.35f
-    val targetTranslationAlpha = if (isActive) 0.5f else 0.35f
+    val unlitAlpha = if (isPlusLighter) 0.2f else 0.35f
+    val targetFocusedAlpha = unlitAlpha
+    val targetAlpha = if (isActive) 1f else unlitAlpha
+    val targetTranslationAlpha = if (isActive) 0.5f else unlitAlpha
 
     val staggerDurationMs = (750 + staggerDelayMs).toInt()
     val scaleStaggerDurationMs = (800 + staggerDelayMs * 2).toInt()
