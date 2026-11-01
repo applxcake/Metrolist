@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.Image
@@ -22,19 +24,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +88,9 @@ import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share_as_text
 import com.metrolist.shared.generated.resources.text_color
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LazyListScrollbar
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -220,7 +226,7 @@ fun LyricsShareDialog(
                 Text(stringResource(Res.string.customize_colors), style = MaterialTheme.typography.headlineSmall)
                 Text(stringResource(Res.string.lyrics_share_scroll_options), style = MaterialTheme.typography.bodySmall)
                 Box(Modifier.weight(1f)) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize().padding(end = 16.dp),
@@ -229,27 +235,33 @@ fun LyricsShareDialog(
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Box(Modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
                                     bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxWidth()) }
-                                    if (bitmap == null && !failed) CircularProgressIndicator()
+                                    if (bitmap == null && !failed) ContainedLoadingIndicator()
                                 }
                             }
                         }
                         if (artworkFailed) item { Text(stringResource(Res.string.lyrics_share_artwork_failed)) }
                         item {
                             Text(stringResource(Res.string.lyrics_share_text_size, (style.textScale * 100).roundToInt()))
+                            val textScaleState = rememberSliderState(value = style.textScale, trackRange = 0.5f..2f)
+                            textScaleState.value = style.textScale
                             Slider(
-                                value = style.textScale,
+                                state = textScaleState,
                                 onValueChange = { style = style.copy(textScale = it) },
-                                valueRange = 0.5f..2f,
                                 enabled = !busy,
                             )
                             Text(stringResource(Res.string.lyrics_share_content_scale, (style.contentScale * 100).roundToInt()))
+                            val contentScaleState = rememberSliderState(value = style.contentScale, trackRange = 0.6f..1.35f)
+                            contentScaleState.value = style.contentScale
                             Slider(
-                                value = style.contentScale,
+                                state = contentScaleState,
                                 onValueChange = { style = style.copy(contentScale = it) },
-                                valueRange = 0.6f..1.35f,
                                 enabled = !busy,
                             )
-                            TextButton(enabled = !busy, onClick = { style = style.copy(textScale = 1f, contentScale = 1f) }) {
+                            TextButton(
+                                enabled = !busy,
+                                onClick = { style = style.copy(textScale = 1f, contentScale = 1f) },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
                                 Text(stringResource(Res.string.lyrics_share_auto_fit))
                             }
                         }
@@ -320,50 +332,62 @@ fun LyricsShareDialog(
                     LazyListScrollbar(scrollState, Modifier.align(Alignment.CenterEnd))
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                if (busy) CircularProgressIndicator(Modifier.size(24.dp))
+                if (busy) LoadingIndicator(Modifier.size(24.dp))
                 FlowRow(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-                    Button(enabled = !busy, onClick = {
-                        onShareText(shareText)
-                        onDismiss()
-                    }) { Text(stringResource(Res.string.share_as_text)) }
-                    Button(enabled = bitmap != null && !busy, onClick = {
-                        busy = true
-                        failed = false
-                        scope.launch {
-                            try {
-                                val image =
-                                    withContext(Dispatchers.Default) {
-                                        renderMutex.withLock {
-                                            renderLyricsImage(
-                                                text,
-                                                title,
-                                                artist,
-                                                appName,
-                                                artwork,
-                                                blurredArtwork,
-                                                palette,
-                                                style,
-                                                measurer,
-                                                logo,
-                                                direction,
-                                            )
+                    TextButton(
+                        enabled = !busy,
+                        onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
+                    Button(
+                        enabled = !busy,
+                        onClick = {
+                            onShareText(shareText)
+                            onDismiss()
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.share_as_text)) }
+                    Button(
+                        enabled = bitmap != null && !busy,
+                        onClick = {
+                            busy = true
+                            failed = false
+                            scope.launch {
+                                try {
+                                    val image =
+                                        withContext(Dispatchers.Default) {
+                                            renderMutex.withLock {
+                                                renderLyricsImage(
+                                                    text,
+                                                    title,
+                                                    artist,
+                                                    appName,
+                                                    artwork,
+                                                    blurredArtwork,
+                                                    palette,
+                                                    style,
+                                                    measurer,
+                                                    logo,
+                                                    direction,
+                                                )
+                                            }
                                         }
-                                    }
-                                if (onExport(image)) onDismiss()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                failed = true
-                            } finally {
-                                busy = false
+                                    if (onExport(image)) onDismiss()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    busy = false
+                                }
                             }
-                        }
-                    }) { Text(exportLabel) }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(exportLabel) }
                 }
             }
         }

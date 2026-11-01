@@ -1,5 +1,6 @@
 package com.metrolist.shared.network
 
+import com.metrolist.shared.youtube.playback.ExtractionHttpCooldown
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -38,6 +39,7 @@ val sharedHttpEngine: HttpClientEngine by lazy {
 
 actual fun createHttpClient(): HttpClient =
     HttpClient(sharedHttpEngine) {
+        install(ExtractionHttpCooldown)
         install(ContentNegotiation) {
             json(
                 Json {

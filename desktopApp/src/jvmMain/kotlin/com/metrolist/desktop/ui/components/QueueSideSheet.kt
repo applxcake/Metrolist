@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Box
@@ -6,8 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -25,16 +29,15 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.state.playback.SuggestedSongKeys
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_queue
-import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.generated.resources.removed_from_queue
 import com.metrolist.shared.generated.resources.undo
-import com.metrolist.shared.generated.resources.unlock_queue
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.previewAspectRatio
@@ -42,6 +45,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.PlaylistInfo
 import com.metrolist.shared.ui.player.QueueEvent
@@ -53,9 +57,6 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** Related songs are not queue entries, so they use negative keys that never collide with queue entry keys. */
-private fun relatedEntryKey(index: Int): Long = -(index + 1L)
-
 @Composable
 internal fun DesktopQueueContent(
     onDismiss: () -> Unit,
@@ -66,7 +67,9 @@ internal fun DesktopQueueContent(
     val downloadStates by DownloadManager.downloadStates.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val relatedSongs = PlayerState.relatedSongs
-    var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
+    val suggestionKeys = remember { SuggestedSongKeys() }
+    val keyedSuggestions = remember(relatedSongs) { suggestionKeys.update(relatedSongs) }
+    val isQueueLocked = Settings.shared.isQueueLocked
     var selectedEntryKeys by remember { mutableStateOf(setOf<Long>()) }
     var menuSong by remember { mutableStateOf<Pair<Long, SongItem>?>(null) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
@@ -74,8 +77,9 @@ internal fun DesktopQueueContent(
     var showSleepDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(queueState.entries) {
-        selectedEntryKeys = selectedEntryKeys.intersect(queueState.entries.mapTo(mutableSetOf()) { it.key })
+    LaunchedEffect(queueState.entries, keyedSuggestions.keys) {
+        val available = queueState.entries.mapTo(mutableSetOf()) { it.key } + keyedSuggestions.keys
+        selectedEntryKeys = selectedEntryKeys.intersect(available)
     }
 
     val videoId = PlayerState.currentTrack?.id
@@ -99,19 +103,16 @@ internal fun DesktopQueueContent(
     fun SongItem.toQueueTrack(
         entryKey: Long,
         queueIndex: Int,
-        isActive: Boolean,
         isSuggested: Boolean,
     ) = QueueTrack(
         id = id,
         title = title,
         artist = artists.joinToString(", ") { it.displayName },
         thumbnailUrl = thumbnail,
-        duration = formatQueueDuration(duration?.times(1000L)),
+        duration = duration?.times(1000L),
         isExplicit = isExplicit,
         isLiked = PlayerState.isLiked(id),
         isSaved = false,
-        isActive = isActive,
-        isPlaying = isActive && PlayerState.isPlaying,
         isDownloaded = downloadStates[id] == DownloadState.DOWNLOADED,
         isSuggested = isSuggested,
         canRemove = !isSuggested && queueIndex > queueState.currentIndex && !isQueueLocked,
@@ -123,18 +124,21 @@ internal fun DesktopQueueContent(
 
     val tracks =
         queueState.entries.mapIndexed { index, entry ->
-            entry.song.toQueueTrack(entry.key, index, isActive = index == queueState.currentIndex, isSuggested = false)
+            SongMetadataState
+                .apply(
+                    entry.song,
+                ).toQueueTrack(entry.key, index, isSuggested = false)
         }
     val suggestedTracks =
-        relatedSongs.mapIndexed { index, song ->
-            song.toQueueTrack(relatedEntryKey(index), -1, isActive = false, isSuggested = true)
+        keyedSuggestions.map { (key, song) ->
+            SongMetadataState.apply(song).toQueueTrack(key, -1, isSuggested = true)
         }
     val queueSongs = queueState.entries.map { it.song }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
 
     fun songFor(entryKey: Long): SongItem? =
         if (entryKey < 0) {
-            relatedSongs.getOrNull((-entryKey - 1).toInt())
+            keyedSuggestions[entryKey]
         } else {
             queueState.entries.firstOrNull { it.key == entryKey }?.song
         }
@@ -145,9 +149,9 @@ internal fun DesktopQueueContent(
 
     Surface(
         modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
-        color = colorScheme.surfaceContainerLowest,
-        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        tonalElevation = 1.dp,
     ) {
         Box(Modifier.fillMaxSize()) {
             QueueScreen(
@@ -170,6 +174,8 @@ internal fun DesktopQueueContent(
                             },
                         isQueueLoading = PlayerState.isRelatedLoading && queueSongs.isEmpty(),
                         selectedEntryKeys = selectedEntryKeys,
+                        currentEntryKey = queueState.entries.getOrNull(queueState.currentIndex)?.key,
+                        isPlaying = PlayerState.isPlaying,
                     ),
                 isListenTogetherGuest = isListenTogetherGuest,
                 onDismiss = onDismiss,
@@ -191,6 +197,18 @@ internal fun DesktopQueueContent(
                             menuOffset = event.offset
                         }
 
+                        is QueueEvent.AddTrackToPlaylist -> {
+                            songFor(event.entryKey)?.let { PlayerState.showAddToPlaylistSongs = listOf(it) }
+                        }
+
+                        is QueueEvent.DownloadTrack -> {
+                            songFor(event.entryKey)?.let(DownloadManager::download)
+                        }
+
+                        is QueueEvent.ToggleTrackLike -> {
+                            songFor(event.entryKey)?.let(SongLikeState::toggleLike)
+                        }
+
                         is QueueEvent.SelectChip -> {}
 
                         is QueueEvent.SelectTrack -> {
@@ -204,7 +222,7 @@ internal fun DesktopQueueContent(
                         // The local desktop queue applies moves synchronously, so each drag step is committed directly.
                         is QueueEvent.ReorderTrack -> {
                             if (event.fromEntryKey >= 0 && event.toEntryKey >= 0) {
-                                PlayerState.moveQueueItem(event.fromEntryKey, event.toEntryKey)
+                                PlayerState.moveQueueItem(event.fromEntryKey, event.toEntryKey, selectedEntryKeys)
                             }
                         }
 
@@ -244,7 +262,7 @@ internal fun DesktopQueueContent(
                         }
 
                         QueueEvent.LikeSelected -> {
-                            selectedSongs().forEach(SongLikeState::addLike)
+                            SongLikeState.addLikes(selectedSongs())
                             selectedEntryKeys = emptySet()
                         }
 
@@ -278,21 +296,7 @@ internal fun DesktopQueueContent(
                     }
                 },
                 headerActions = {
-                    IconButton(
-                        onClick = {
-                            isQueueLocked = !isQueueLocked
-                            Settings.shared.isQueueLocked = isQueueLocked
-                        },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
-                            contentDescription = stringResource(if (isQueueLocked) Res.string.unlock_queue else Res.string.lock_queue),
-                            tint = if (isQueueLocked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Default.Close,
                             contentDescription = stringResource(Res.string.close_queue),

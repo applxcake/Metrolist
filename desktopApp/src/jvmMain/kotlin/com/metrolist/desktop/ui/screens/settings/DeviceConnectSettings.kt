@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -12,12 +14,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
+import com.metrolist.shared.deviceconnect.DeviceConnectDirectConnection
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
@@ -55,6 +60,7 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.connect
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
+import com.metrolist.shared.generated.resources.device_connect_discovery_failed
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_forget
 import com.metrolist.shared.generated.resources.device_connect_forget_message
@@ -66,12 +72,15 @@ import com.metrolist.shared.generated.resources.device_connect_no_devices
 import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair
 import com.metrolist.shared.generated.resources.device_connect_rescan
+import com.metrolist.shared.generated.resources.device_connect_server_failed
 import com.metrolist.shared.generated.resources.device_connect_signed_out_pairing
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_title
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,6 +117,7 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                         commitDeviceName()
                         onNavigateBack()
                     },
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -120,7 +130,7 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithDrag(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -213,6 +223,16 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
             }
 
             HorizontalDivider()
+            if (state.serverFailed) {
+                Text(stringResource(Res.string.device_connect_server_failed), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { scope.launch { manager.enable(Unit) } }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+            if (state.discoveryFailed) {
+                Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
+            }
+            DeviceConnectDirectConnection(state, manager::connectDirect)
             DeviceConnectPlaybackStatus(playbackState)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -224,11 +244,11 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = manager::rescan, enabled = state.serverRunning) {
+                TextButton(onClick = manager::rescan, enabled = state.serverRunning, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_rescan))
                 }
             }
-            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
+            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
@@ -285,12 +305,13 @@ internal fun DeviceConnectSettingsScreen(onNavigateBack: () -> Unit) {
                         scope.launch { manager.forget(target.deviceId) }
                         forgetTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { forgetTarget = null }) {
+                TextButton(onClick = { forgetTarget = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -314,6 +335,7 @@ private fun DeviceConnectPeerRow(
     val offline = peer.state == DeviceConnectManager.PeerState.DISCONNECTED
     val error =
         peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED ||
             peer.state == DeviceConnectManager.PeerState.ERROR
     val connected = peer.state == DeviceConnectManager.PeerState.CONNECTED && !transient
     val stateText =
@@ -412,20 +434,20 @@ private fun DeviceConnectPeerRow(
         ) {
             when {
                 pairingRequest != null -> {
-                    OutlinedButton(onClick = onCancelPairing) {
+                    OutlinedButton(onClick = onCancelPairing, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
                 }
 
                 // Paired devices connect on their own; only a new device needs an explicit pairing.
                 !isPaired && !transient && !offline && !connected && peer.state != DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
-                    Button(onClick = onPair) {
+                    Button(onClick = onPair, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.device_connect_pair))
                     }
                 }
             }
             if (isPaired) {
-                TextButton(onClick = onForget) {
+                TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             }
@@ -478,7 +500,7 @@ private fun DeviceConnectOfflinePairedRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TextButton(onClick = onForget) {
+            TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.device_connect_forget))
             }
         }

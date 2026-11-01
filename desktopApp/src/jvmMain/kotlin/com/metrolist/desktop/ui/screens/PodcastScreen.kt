@@ -15,10 +15,12 @@ import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PodcastContent
 
 @Composable
 fun PodcastScreen(colorScheme: ColorScheme) {
+    val navigator = LocalNavigator.current
     val page = PodcastState.page
     val podcastMenu = rememberCursorContextMenuState()
     val songs = page?.episodes?.map { it.toSongItem(page.podcast.title) }.orEmpty()
@@ -29,11 +31,12 @@ fun PodcastScreen(colorScheme: ColorScheme) {
             isLoading = PodcastState.isLoading,
             isSaving = false,
             error = PodcastState.error,
-            onBackClick = null,
+            onBackClick = { navigator.goBack() },
             detailsInDialog = true,
             onChannelClick = { ArtistState.fetchArtistData(it) },
-            onRetry = { PodcastState.selectedPodcastId?.let(PodcastState::fetch) },
-            onPlay = { songs.firstOrNull()?.let { PlayerState.playTrack(it, songs) } },
+            onRetry = PodcastState::retry,
+            onLoadMore = PodcastState::loadMore,
+            onPlay = PodcastState::playAll,
             onToggleSaved = PodcastState::togglePodcastSaved,
             onPodcastMenuClick = podcastMenu::open,
             onEpisodeClick = { episode ->
@@ -52,7 +55,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
         if (page != null) {
             PodcastContextMenu(
                 podcast = page.podcast,
-                songs = songs,
+                songs = songs.takeIf { page.continuation == null }.orEmpty(),
                 expanded = podcastMenu.expanded,
                 offset = podcastMenu.offset,
                 onDismiss = podcastMenu::dismiss,

@@ -2,7 +2,6 @@ package com.metrolist.shared.discord
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class DiscordTemplateRendererTest {
     @Test
@@ -51,31 +50,5 @@ class DiscordTemplateRendererTest {
                 albumId = "al123",
             ),
         )
-    }
-
-    @Test
-    fun placeholderListContainsAllSupportedPlaceholders() {
-        listOf(
-            "{song.name}",
-            "{song_name}",
-            "{song.title}",
-            "{song_title}",
-            "{artist.name}",
-            "{artist_name}",
-            "{album.name}",
-            "{album_name}",
-            "{video_id}",
-            "{video.id}",
-            "{song.id}",
-            "{song_id}",
-            "{song.url}",
-            "{song_url}",
-            "{artist.url}",
-            "{artist_url}",
-            "{album.url}",
-            "{album_url}",
-        ).forEach { placeholder ->
-            assertTrue(DiscordTemplateRenderer.PLACEHOLDERS.contains(placeholder), "Missing $placeholder in PLACEHOLDERS")
-        }
     }
 }

@@ -2,6 +2,8 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsSeekPositionForOffset
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.WordTimestamp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -12,9 +14,49 @@ class LyricsTimingTest {
     fun finalLineEndLeavesRoomForTheTrailingGracePeriod() {
         val finalLine = lines.last().copy(endTime = null, words = null)
         assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine, null) + 2_000L)
+        assertEquals(
+            7_000L,
+            LyricsUtils.getLineEndTime(finalLine.copy(time = 0L), null, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS) + 2_000L,
+        )
+        assertEquals(
+            Long.MAX_VALUE,
+            LyricsUtils.getLineEndTime(
+                finalLine.copy(time = Long.MAX_VALUE - 1_000L),
+                null,
+                LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS,
+            ) + 2_000L,
+        )
         assertEquals(Long.MAX_VALUE, LyricsUtils.getLineEndTime(finalLine.copy(endTime = Long.MAX_VALUE), null) + 2_000L)
         assertEquals(5_000L, LyricsUtils.getLineEndTime(finalLine.copy(endTime = 3_000L), null) + 2_000L)
         assertEquals(lines[1].time, LyricsUtils.getLineEndTime(lines[0], lines[1]))
+    }
+
+    @Test
+    fun dynamicLyricsRequireLineOrWordTiming() {
+        assertEquals(false, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Unsynced chorus"))))
+        assertEquals(true, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(1_000L, "Synced line"))))
+        assertEquals(true, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Synced opening", endTime = 2_000L))))
+        assertEquals(false, LyricsUtils.hasPlaybackTiming(listOf(LyricsEntry(0L, "Untimed opening", endTime = 0L))))
+        assertEquals(
+            true,
+            LyricsUtils.hasPlaybackTiming(
+                listOf(
+                    LyricsEntry(
+                        time = 0L,
+                        text = "Word-synced line",
+                        words = listOf(WordTimestamp("Word", 0.1, 0.5)),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun lineSelectionChangesAtTheSourceTimestampWithoutAnImplicitLead() {
+        assertEquals(-1, LyricsUtils.findCurrentLineIndex(lines, 999))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, 1_000))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, 1_999))
+        assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, 2_000))
     }
 
     @Test
@@ -34,6 +76,29 @@ class LyricsTimingTest {
             assertEquals(lines[1].time, lyricsPosition)
             assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPosition))
         }
+    }
+
+    @Test
+    fun globalOffsetCombinesWithSongAdjustmentsForHighlightingAndSeeking() {
+        for (globalOffset in listOf(-500, 0, 500)) {
+            for (songOffset in listOf(-250, 0, 250)) {
+                val offset = LyricsUtils.combinedLyricsOffsetMs(songOffset, globalOffset)
+                val seekPosition = lyricsSeekPositionForOffset(lines[1].time, offset)
+                assertEquals(2_000L - songOffset - globalOffset, seekPosition)
+                assertEquals(lines[1].time, lyricsPositionForOffset(seekPosition, offset))
+                assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(seekPosition, offset)))
+            }
+        }
+        assertEquals(0L, lyricsSeekPositionForOffset(lines[0].time, LyricsUtils.combinedLyricsOffsetMs(500, 1_000)))
+    }
+
+    @Test
+    fun combinedOffsetsDoNotWrapAtIntegerLimits() {
+        assertEquals(Int.MAX_VALUE, LyricsUtils.combinedLyricsOffsetMs(Int.MAX_VALUE, 50))
+        assertEquals(Int.MIN_VALUE, LyricsUtils.combinedLyricsOffsetMs(Int.MIN_VALUE, -50))
+        assertEquals(-1, LyricsUtils.combinedLyricsOffsetMs(Int.MAX_VALUE, Int.MIN_VALUE))
+        assertEquals(250, LyricsUtils.combinedLyricsOffsetMs(250, 0))
+        assertEquals(-500, LyricsUtils.combinedLyricsOffsetMs(0, -500))
     }
 
     @Test

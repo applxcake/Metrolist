@@ -17,18 +17,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,10 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.cancel
 import org.jetbrains.compose.resources.stringResource
@@ -81,11 +86,12 @@ internal fun SettingsSliderDialog(
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
+            val sliderState = rememberSliderState(value = value, steps = item.sliderSteps, trackRange = range)
+            sliderState.value = value
+            item.sliderPreview?.invoke(value)
             Slider(
-                value = value,
+                state = sliderState,
                 onValueChange = { value = it },
-                valueRange = range,
-                steps = item.sliderSteps,
                 modifier = Modifier.fillMaxWidth(),
                 track = { state ->
                     SliderDefaults.Track(
@@ -96,13 +102,14 @@ internal fun SettingsSliderDialog(
                 },
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     onClick = {
                         item.onSliderChanged?.invoke(value)
                         onSettingValueChanged()
                         onDismiss()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.done)) }
             }
         }
@@ -115,7 +122,7 @@ internal fun SettingsTextDialog(
     onDismiss: () -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
-    var value by remember(item.id, item.textValue) { mutableStateOf(item.textValue.orEmpty()) }
+    val textFieldState = remember(item.id, item.textValue) { TextFieldState(item.textValue.orEmpty()) }
     var secretVisible by remember(item.id) { mutableStateOf(false) }
     SettingsDialogSurface(onDismiss) {
         Column(
@@ -123,45 +130,49 @@ internal fun SettingsTextDialog(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(item.title, style = MaterialTheme.typography.headlineSmall)
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = item.textPlaceholder?.let { placeholder -> ({ Text(placeholder) }) },
-                visualTransformation = if (item.secret && !secretVisible) PasswordVisualTransformation() else VisualTransformation.None,
-                trailingIcon =
-                    if (item.secret) {
-                        {
-                            IconButton(onClick = { secretVisible = !secretVisible }) {
-                                Icon(
-                                    imageVector =
-                                        if (secretVisible) {
-                                            MetrolistIcons.Filled.VisibilityOff
-                                        } else {
-                                            MetrolistIcons.Filled.Visibility
-                                        },
-                                    contentDescription =
-                                        stringResource(
-                                            if (secretVisible) Res.string.settings_hide_secret else Res.string.settings_show_secret,
-                                        ),
-                                )
-                            }
+            if (item.secret) {
+                OutlinedSecureTextField(
+                    state = textFieldState,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = item.textPlaceholder?.let { placeholder -> ({ Text(placeholder) }) },
+                    textObfuscationMode = if (secretVisible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+                    trailingIcon = {
+                        IconButton(onClick = { secretVisible = !secretVisible }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(
+                                imageVector = if (secretVisible) MetrolistIcons.Filled.VisibilityOff else MetrolistIcons.Filled.Visibility,
+                                contentDescription =
+                                    stringResource(
+                                        if (secretVisible) Res.string.settings_hide_secret else Res.string.settings_show_secret,
+                                    ),
+                            )
                         }
-                    } else {
-                        null
                     },
-                singleLine = !item.multiline,
-                minLines = if (item.multiline) 4 else 1,
-                maxLines = if (item.multiline) 12 else 1,
-            )
+                )
+            } else {
+                OutlinedTextField(
+                    state = textFieldState,
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = item.textPlaceholder?.let { placeholder -> ({ Text(placeholder) }) },
+                    lineLimits =
+                        if (item.multiline) {
+                            TextFieldLineLimits.MultiLine(
+                                minHeightInLines = 4,
+                                maxHeightInLines = 12,
+                            )
+                        } else {
+                            TextFieldLineLimits.SingleLine
+                        },
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     onClick = {
-                        item.onTextChanged?.invoke(value)
+                        item.onTextChanged?.invoke(textFieldState.text.toString())
                         onSettingValueChanged()
                         onDismiss()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.done)) }
             }
         }
@@ -182,13 +193,14 @@ internal fun SettingsConfirmationDialog(
             Text(item.title, style = MaterialTheme.typography.headlineSmall)
             item.confirmationMessage?.let { Text(it) }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
                     onClick = {
                         item.onClick?.invoke()
                         onSettingValueChanged()
                         onDismiss()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.clear)) }
             }
         }

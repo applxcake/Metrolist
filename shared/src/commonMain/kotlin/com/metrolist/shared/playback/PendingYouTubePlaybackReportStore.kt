@@ -3,6 +3,9 @@ package com.metrolist.shared.playback
 import com.metrolist.shared.settings.Settings
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -45,6 +48,8 @@ internal sealed interface PendingYouTubePlaybackPing {
 
 internal object PendingYouTubePlaybackReportStore {
     private val json = Json { ignoreUnknownKeys = true }
+    private val revision = MutableStateFlow(0L)
+    internal val changes = revision.asStateFlow()
     private val lock = SynchronizedObject()
     private var currentGeneration = 0L
 
@@ -132,6 +137,7 @@ internal object PendingYouTubePlaybackReportStore {
 
     private fun write(entries: List<PendingYouTubePlaybackReport>) {
         Settings.shared.queuedYouTubeHistoryJson = json.encodeToString(entries)
+        revision.update { it + 1L }
     }
 
     private fun totalPings(entries: List<PendingYouTubePlaybackReport>): Int = entries.sumOf { it.pings.size }

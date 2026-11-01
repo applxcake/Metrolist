@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.api.lyrics.romanizer.containsJapaneseKanji
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
@@ -50,10 +51,10 @@ import com.metrolist.shared.model.WordTimestamp
  * ```
  */
 object MlxParser {
-    private const val MAX_DOCUMENT_CHARS = 512 * 1024
-    private const val MAX_LINES = 5_000
-    private const val MAX_LINE_CHARS = 16 * 1024
-    private const val MAX_WORD_MARKERS = 20_000
+    private const val MAX_DOCUMENT_CHARS = 8 * 1024 * 1024
+    internal const val MAX_LINES = 5_000
+    internal const val MAX_LINE_CHARS = 16 * 1024
+    internal const val MAX_WORD_MARKERS = 20_000
 
     //  Regexes
 
@@ -80,21 +81,25 @@ object MlxParser {
             RegexOption.IGNORE_CASE,
         )
 
-    private val WORD_TS = """<(\d+):(\d{2})[.:](\d{2,3})>""".toRegex()
+    private val WORD_TS = """<(\d+):(\d{2})(?:[.:](\d{1,3}))?>""".toRegex()
     private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
     private val LEGACY_AGENT = """\{agent:([^}]+)\}""".toRegex()
     private val LEGACY_PREFIX = """^(v\d+):\s*""".toRegex()
     private val LRC_METADATA = """^\[(?:ar|al|ti|au|by|re|ve|length|offset):.*\]$""".toRegex(RegexOption.IGNORE_CASE)
 
-    fun isMlxFormat(text: String): Boolean =
-        MlxJsonParser.isMlxJson(text) ||
-            text.trimStart().startsWith("[meta]") ||
-            text.lineSequence().any { it.trim().equals("[lyrics]", ignoreCase = true) }
+    fun isMlxFormat(text: String): Boolean {
+        if (text.length > MAX_DOCUMENT_CHARS) return false
+        val hasMlxHeader =
+            text.trimStart().startsWith('{') ||
+                text.trimStart().startsWith("[meta]") ||
+                text.lineSequence().any { it.trim().equals("[lyrics]", ignoreCase = true) }
+        return hasMlxHeader && parse(text).lines.any { it.text.isNotBlank() }
+    }
 
     fun parse(text: String): MlxDocument {
+        if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
         if (text.trimStart().startsWith('{')) {
-            if (text.length > MAX_DOCUMENT_CHARS) return emptyDocument()
-            return MlxJsonParser.parse(text) ?: emptyDocument()
+            return MlxJsonParser.parse(text)?.withValidatedRomanization() ?: emptyDocument()
         }
         if (!isWithinBudget(text)) return emptyDocument()
         val cleanedText = text.replace("&#x27;", "'")
@@ -164,9 +169,10 @@ object MlxParser {
         val romanizedLines =
             if (!romanSection.isNullOrEmpty()) {
                 val romanLines = parseLyricsSection(romanSection, agents)
-                val romanMap = romanLines.associateBy { it.time }
+                val romanMap = romanLines.groupBy { it.time }.mapValues { (_, lines) -> ArrayDeque(lines) }
                 linesWithSongParts.mapIndexed { index, mainEntry ->
-                    val matchingRoman = romanMap[mainEntry.time] ?: romanLines.getOrNull(index)
+                    val matchingRoman =
+                        romanMap[mainEntry.time]?.removeFirstOrNull() ?: romanLines.getOrNull(index).takeIf { mainEntry.time !in romanMap }
                     if (matchingRoman != null) {
                         mainEntry.copy(
                             romanizedText = matchingRoman.text.takeIf { it.isNotBlank() },
@@ -183,9 +189,11 @@ object MlxParser {
         val finalLines =
             if (!translatedSection.isNullOrEmpty()) {
                 val translatedLines = parseLyricsSection(translatedSection, agents)
-                val translatedMap = translatedLines.associateBy { it.time }
+                val translatedMap = translatedLines.groupBy { it.time }.mapValues { (_, lines) -> ArrayDeque(lines) }
                 romanizedLines.mapIndexed { index, mainEntry ->
-                    val matchingTranslation = translatedMap[mainEntry.time] ?: translatedLines.getOrNull(index)
+                    val matchingTranslation =
+                        translatedMap[mainEntry.time]?.removeFirstOrNull()
+                            ?: translatedLines.getOrNull(index).takeIf { mainEntry.time !in translatedMap }
                     mainEntry.copy(translatedText = matchingTranslation?.text?.takeIf { it.isNotBlank() })
                 }
             } else {
@@ -210,8 +218,54 @@ object MlxParser {
             lines = finalLines,
             songParts = resolvedSongParts,
             colors = parseColors(sections["colors"] ?: emptyList()),
+        ).withLrcOffset(lrcOffsetMs(text)).withValidatedRomanization()
+    }
+
+    private fun MlxDocument.withValidatedRomanization(): MlxDocument {
+        if (!meta.provider.equals("LYPRIO", ignoreCase = true) || !meta.subprovider.equals("KUGOU", ignoreCase = true)) return this
+        // Older Lyprio KRC payloads put Chinese translations in romanization; never swap fields in corrected payloads.
+        return copy(
+            lines =
+                lines.map { line ->
+                    if (containsJapaneseKanji(line.romanizedText.orEmpty()) ||
+                        line.romanizedWords.orEmpty().any { containsJapaneseKanji(it.text) }
+                    ) {
+                        line.copy(romanizedText = null, romanizedWords = null)
+                    } else {
+                        line
+                    }
+                },
         )
     }
+
+    internal fun withTranslations(
+        text: String,
+        lines: List<LyricsEntry>,
+        translations: List<String?>,
+    ): String =
+        buildString {
+            var inTranslation = false
+            for (line in text.lineSequence()) {
+                val section =
+                    SECTION_HEADER
+                        .matchEntire(line.trim())
+                        ?.groupValues
+                        ?.get(1)
+                        ?.lowercase()
+                if (section in SECTION_NAMES) {
+                    inTranslation = section == "translatedlyrics" || section == "translated_lyrics"
+                }
+                if (!inTranslation) appendLine(line)
+            }
+            appendLine()
+            appendLine("[translatedLyrics]")
+            lines.forEachIndexed { index, line ->
+                append('[')
+                append(MlxBuilder.formatMs(line.time))
+                append(']')
+                appendLine(translations[index].orEmpty())
+            }
+        }
 
     private fun parseMeta(lines: List<String>): MlxMeta {
         val kv = parseKeyValue(lines)
@@ -219,6 +273,7 @@ object MlxParser {
             version = kv["mlx_version"] ?: "1.0",
             lyricSource = kv["lyric_source"]?.takeIf { it.isNotBlank() },
             lastFetched = kv["last_fetched"]?.takeIf { it.isNotBlank() },
+            ignoreRetiming = kv["ignore_retiming"]?.trim()?.equals("true", ignoreCase = true) == true,
             provider = kv["provider"]?.takeIf { it.isNotBlank() },
             subprovider = kv["subprovider"]?.takeIf { it.isNotBlank() },
             sourceFormat = kv["source_format"]?.takeIf { it.isNotBlank() },
@@ -326,9 +381,20 @@ object MlxParser {
         outSongParts: MutableList<MlxSongPart>? = null,
     ): List<LyricsEntry> {
         val result = mutableListOf<LyricsEntry>()
+        val lineStarts =
+            lines
+                .flatMap {
+                    LINE_HEADER
+                        .findAll(it)
+                        .map { match ->
+                            tsToMs(match.groupValues[1])
+                        }.toList()
+                }.distinct()
+                .sorted()
         var currentSongPart: String? = null
         var lastAgent: String? = null
         var precedingLines = emptyList<Int>()
+        var hasLineTimestamps = false
 
         for (rawLine in lines) {
             val trimmed = rawLine.trim()
@@ -377,6 +443,7 @@ object MlxParser {
                 while (contentStart < trimmed.length && trimmed[contentStart].isWhitespace()) contentStart++
             }
             val headerMatch = headers.firstOrNull()
+            if (headerMatch != null) hasLineTimestamps = true
             val startMs = headerMatch?.groupValues?.get(1)?.let(::tsToMs) ?: 0L
             val endMs =
                 headerMatch
@@ -403,11 +470,13 @@ object MlxParser {
             val bgMatch = INLINE_BG.find(afterHeader)
             val mainContent = if (bgMatch != null) afterHeader.substring(0, bgMatch.range.first) else afterHeader
             val bgContent = bgMatch?.groupValues?.get(1)
-            val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
+            val nextStart = lineStarts.getOrNull(lineStarts.binarySearch(startMs).let { if (it >= 0) it + 1 else -it - 1 })
+            val wordEnd = endMs ?: nextStart
+            val (mainText, mainWords) = parseContent(mainContent, startMs, wordEnd)
 
             val bgWords: List<WordTimestamp>? =
                 if (!bgContent.isNullOrBlank()) {
-                    val (_, parsed) = parseContent(bgContent, startMs, endMs)
+                    val (_, parsed) = parseContent(bgContent, startMs, wordEnd)
                     parsed?.map { it.copy(isBackground = true) }
                 } else {
                     null
@@ -442,7 +511,7 @@ object MlxParser {
         }
 
         val sorted = result.sortedBy { it.time }
-        val isDocSynced = sorted.any { it.time > 0L }
+        val isDocSynced = hasLineTimestamps || sorted.any { it.time > 0L }
         val completed = sorted.toMutableList()
         var nextGreaterTime: Long? = null
         var lastTime: Long? = null
@@ -450,7 +519,10 @@ object MlxParser {
             val entry = sorted[index]
             if (lastTime != null && entry.time < lastTime) nextGreaterTime = lastTime
             if (entry.endTime == null && (entry.time > 0L || (entry.time == 0L && isDocSynced))) {
-                completed[index] = entry.copy(endTime = nextGreaterTime ?: (entry.time + 10_000L))
+                completed[index] =
+                    entry.copy(
+                        endTime = entry.words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: nextGreaterTime ?: (entry.time + 10_000L),
+                    )
             }
             lastTime = entry.time
         }
@@ -533,7 +605,7 @@ object MlxParser {
             pendingStartMs = markerMs
         }
 
-        val fallbackEnd = lineEndMs ?: (pendingStartMs + 500L)
+        val fallbackEnd = lineEndMs?.takeIf { it > pendingStartMs } ?: (pendingStartMs + 500L)
         flushPending(fallbackEnd)
 
         val plainText = textBuf.toString().trim()
@@ -574,14 +646,18 @@ object MlxParser {
         val m = min.toLongOrNull() ?: 0L
         val s = sec.toLongOrNull() ?: 0L
         val raw = ms.toLongOrNull() ?: 0L
-        val msNorm = if (ms.length == 2) raw * 10L else raw
+        val msNorm =
+            when (ms.length) {
+                1 -> raw * 100L
+                2 -> raw * 10L
+                else -> raw
+            }
         return m * 60_000L + s * 1_000L + msNorm
     }
 
     //  Utility
 
     private fun isWithinBudget(text: String): Boolean {
-        if (text.length > MAX_DOCUMENT_CHARS) return false
         var lines = 1
         var lineChars = 0
         var wordMarkers = 0

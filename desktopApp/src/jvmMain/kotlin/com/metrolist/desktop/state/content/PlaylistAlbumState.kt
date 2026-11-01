@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.DesktopNavigation
-import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -22,8 +21,12 @@ import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.moveSelection
 import com.metrolist.shared.playlist.PlaylistChanges
+import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
+import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.playlist.deleteStoredPlaylist
+import com.metrolist.shared.playlist.moveSongInLocalPlaylist
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.playlist.removeStoredPlaylistCover
 import com.metrolist.shared.playlist.setStoredPlaylistBookmarked
@@ -54,9 +57,22 @@ object PlaylistAlbumState {
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredPlaylistData: Map<String, List<YTItem>> = emptyMap()
+
+    private data class PendingPlaylistReorder(
+        val playlistId: String,
+        val moves: List<PlaylistSongReorder>,
+        val movingSongs: Set<SongItem>,
+        val previousData: Map<String, List<YTItem>>,
+    )
+
+    private var pendingPlaylistReorder: PendingPlaylistReorder? = null
+    var isPlaylistReordering by mutableStateOf(false)
+        private set
     var playlistTrackCount by mutableStateOf(0)
         private set
     var isPlaylistBookmarked by mutableStateOf(false)
+        private set
+    var playlistHasMore by mutableStateOf(false)
         private set
     var isPlaylistLoading by mutableStateOf(false)
     var playlistLoadError by mutableStateOf<Exception?>(null)
@@ -71,6 +87,8 @@ object PlaylistAlbumState {
     var selectedAlbumId by mutableStateOf<String?>(null)
     var albumPageData by mutableStateOf<AlbumPage?>(null)
     private var unfilteredAlbumPageData: AlbumPage? = null
+    var albumLoadFailed by mutableStateOf(false)
+        private set
     var isAlbumLoading by mutableStateOf(false)
     var selectedAlbumIdSetter: String? = null
 
@@ -96,6 +114,7 @@ object PlaylistAlbumState {
         thumbnailHint: String? = null,
         addToHistory: Boolean = true,
     ) {
+        pendingPlaylistReorder = null
         PodcastState.clear()
         if (addToHistory) DesktopNavigation.navigate(Screen.Playlist(id, thumbnailHint = thumbnailHint))
         PlayerState.exitExpanded()
@@ -105,6 +124,7 @@ object PlaylistAlbumState {
         }
         selectedPlaylistId = id
         playlistLoadError = null
+        playlistHasMore = unfilteredPlaylistData.isEmpty() || playlistHasMore
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedAlbumId = null
@@ -130,7 +150,8 @@ object PlaylistAlbumState {
                             PlaylistItem(
                                 id = localPlaylist.playlist.browseId ?: localPlaylist.id,
                                 title = localPlaylist.title,
-                                thumbnail = thumbnailHint ?: localPlaylist.thumbnailUrl,
+                                thumbnail = localPlaylist.playlist.customThumbnailUrl ?: thumbnailHint ?: localPlaylist.thumbnailUrl,
+                                customThumbnail = localPlaylist.playlist.customThumbnailUrl,
                                 author = null,
                                 songCount = localSongs.size.toString(),
                                 isEditable = localPlaylist.playlist.isEditable,
@@ -139,9 +160,12 @@ object PlaylistAlbumState {
                             )
                         val songItems =
                             localSongs.map {
-                                it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId)
+                                it.toSongItem().copy(
+                                    playlistLocalMappingId = if (headerItem.isLocal) it.map.id else null,
+                                )
                             }
                         if (selectedPlaylistId == id) {
+                            playlistHasMore = !hasCompleteStoredPlaylist(localPlaylist.playlist, songItems.size)
                             playlistTrackCount = songItems.size
                             isPlaylistBookmarked = localPlaylist.playlist.bookmarkedAt != null
                             unfilteredPlaylistData = mapOf("header" to listOf(headerItem), "songs" to songItems)
@@ -153,7 +177,27 @@ object PlaylistAlbumState {
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
                     val unfilteredResult =
                         withContext(Dispatchers.IO) {
-                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId)
+                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId) { firstPage ->
+                                val customCover = database.dao().findPlaylistEntity(id)?.customThumbnailUrl
+                                val header = firstPage.sections["header"]?.firstOrNull() as? PlaylistItem
+                                val sections =
+                                    if (customCover != null && header != null) {
+                                        firstPage.sections +
+                                            ("header" to listOf(header.copy(thumbnail = customCover, customThumbnail = customCover)))
+                                    } else {
+                                        firstPage.sections
+                                    }
+                                withContext(Dispatchers.Main) {
+                                    if (selectedPlaylistId == id) {
+                                        if (playlistHasMore || unfilteredPlaylistData.playlistSongs().isEmpty()) {
+                                            playlistHasMore = firstPage.hasMore
+                                            playlistTrackCount = firstPage.songs.size
+                                            unfilteredPlaylistData = sections
+                                            playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                                        }
+                                    }
+                                }
+                            }
                         }
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val storedCustom =
@@ -185,7 +229,7 @@ object PlaylistAlbumState {
                                             it.copy(
                                                 name = effectivePlaylist.title,
                                                 description = effectivePlaylist.description,
-                                                thumbnailUrl = effectivePlaylist.thumbnail ?: it.thumbnailUrl,
+                                                thumbnailUrl = playlist?.thumbnail ?: it.thumbnailUrl,
                                                 isEditable = effectivePlaylist.isEditable || it.isEditable,
                                             ),
                                         )
@@ -195,6 +239,7 @@ object PlaylistAlbumState {
                             }.getOrDefault(false)
                         }
                     if (selectedPlaylistId == id) {
+                        playlistHasMore = false
                         playlistTrackCount = unfilteredResult.playlistSongs().size
                         isPlaylistBookmarked = isBookmarked
                         unfilteredPlaylistData =
@@ -215,6 +260,16 @@ object PlaylistAlbumState {
             }
     }
 
+    fun withCompletePlaylist(action: (List<SongItem>) -> Unit) {
+        val id = selectedPlaylistId ?: return
+        AppState.scope.launch {
+            val complete = awaitCompletePlaylist(playlistLoadJob) { playlistHasMore }
+            if (selectedPlaylistId == id && complete) {
+                action(playlistData.playlistSongs())
+            }
+        }
+    }
+
     private var bookmarkJob: Job? = null
 
     fun toggleSelectedPlaylistBookmark() {
@@ -222,7 +277,7 @@ object PlaylistAlbumState {
         val id = selectedPlaylistId ?: return
         val playlist = playlistData["header"]?.firstOrNull() as? PlaylistItem ?: return
         val bookmarked = !isPlaylistBookmarked
-        val songCount = playlistTrackCount
+        val songCount = playlistTrackCount.takeUnless { playlistHasMore }
         bookmarkJob =
             AppState.scope.launch {
                 val result =
@@ -252,6 +307,7 @@ object PlaylistAlbumState {
         selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
+        albumLoadFailed = false
         isAlbumLoading = true
         albumLoadJob?.cancel()
         albumLoadJob =
@@ -262,12 +318,16 @@ object PlaylistAlbumState {
                             GlobalYouTubeRepository.instance.getAlbum(id)
                         }
                     if (selectedAlbumId == id) {
+                        albumLoadFailed = result == null
                         unfilteredAlbumPageData = result
                         albumPageData = result?.let(BlockedContent::filterAlbumPage)
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
+                    if (selectedAlbumId == id) albumLoadFailed = true
                 } finally {
-                    if (selectedAlbumId == id) isAlbumLoading = false
+                    if (selectedAlbumId == id && currentCoroutineContext().isActive) isAlbumLoading = false
                 }
             }
     }
@@ -302,7 +362,7 @@ object PlaylistAlbumState {
                         description = normalizedDescription,
                     )
                 }
-            if (result.isSuccess) {
+            if (result.isSuccess || result.exceptionOrNull() is PlaylistPartiallyUpdatedException) {
                 val thumbnail = pendingPlaylistThumbnail
                 fetchPlaylistData(id, thumbnail, addToHistory = false)
                 LibraryContentState.fetchLibraryData()
@@ -312,6 +372,8 @@ object PlaylistAlbumState {
     }
 
     fun deleteSelectedPlaylist(onResult: (Result<Unit>) -> Unit) {
+        playlistLoadJob?.cancel()
+        isPlaylistLoading = false
         val id =
             selectedPlaylistId
                 ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
@@ -340,7 +402,13 @@ object PlaylistAlbumState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, coverUrl)
+                    setStoredPlaylistCover(
+                        database,
+                        GlobalYouTubeRepository.instance,
+                        id,
+                        coverUrl,
+                        playlistData["header"]?.firstOrNull() as? PlaylistItem,
+                    )
                 }
             if (result.isSuccess) {
                 fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
@@ -360,7 +428,13 @@ object PlaylistAlbumState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+                    uploadStoredPlaylistCover(
+                        database,
+                        GlobalYouTubeRepository.instance,
+                        id,
+                        image,
+                        playlistData["header"]?.firstOrNull() as? PlaylistItem,
+                    )
                 }
             if (result.isSuccess) {
                 fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
@@ -380,7 +454,7 @@ object PlaylistAlbumState {
                     removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id)
                 }
             if (result.isSuccess) {
-                fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)
+                fetchPlaylistData(id, addToHistory = false)
                 LibraryContentState.fetchLibraryData()
             }
             onResult(result)
@@ -389,9 +463,12 @@ object PlaylistAlbumState {
 
     fun removeSong(song: SongItem) = removeSongs(listOf(song))
 
-    fun removeSongs(songs: List<SongItem>) {
-        val playlistId = selectedPlaylistId ?: return
-        if (songs.isEmpty()) return
+    fun removeSongs(
+        songs: List<SongItem>,
+        onResult: (Result<Unit>) -> Unit = {},
+    ) {
+        val playlistId = selectedPlaylistId ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
+        if (songs.isEmpty()) return onResult(Result.success(Unit))
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
@@ -409,6 +486,8 @@ object PlaylistAlbumState {
                 playlistTrackCount = (playlistTrackCount - removedCount).coerceAtLeast(0)
                 playlistData = unfilteredPlaylistData.withoutBlockedContent()
             }
+            onResult(result)
+            if (result.isFailure) AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
         }
     }
 
@@ -416,39 +495,99 @@ object PlaylistAlbumState {
         song: SongItem,
         offset: Int,
     ) {
-        val playlistId = selectedPlaylistId ?: return
         val songs = playlistData.playlistSongs()
         val from =
             songs.indexOfFirst {
-                if (song.playlistSetVideoId != null) it.playlistSetVideoId == song.playlistSetVideoId else it.id == song.id
-            }
-        val to = (from + offset).coerceIn(0, songs.lastIndex)
-        if (from < 0 || from == to) return
-        val setVideoId = song.playlistSetVideoId ?: return
-        val targetSetVideoId = songs[to].playlistSetVideoId ?: return
-        val rawSongs = unfilteredPlaylistData.playlistSongs()
-        val rawFrom = rawSongs.indexOfFirst { it.playlistSetVideoId == setVideoId }
-        val rawTarget = rawSongs.indexOfFirst { it.playlistSetVideoId == targetSetVideoId }
-        if (rawFrom < 0 || rawTarget < 0) return
-        val reorderedRaw = rawSongs.toMutableList()
-        val moving = reorderedRaw.removeAt(rawFrom)
-        val adjustedTarget = reorderedRaw.indexOfFirst { it.playlistSetVideoId == targetSetVideoId }
-        val insertionIndex = if (offset < 0) adjustedTarget else adjustedTarget + 1
-        reorderedRaw.add(insertionIndex.coerceIn(0, reorderedRaw.size), moving)
-        val successor = reorderedRaw.getOrNull(reorderedRaw.indexOf(moving) + 1)?.playlistSetVideoId
-        AppState.scope.launch {
-            val result =
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.movePlaylistSong(playlistId, setVideoId, successor)
+                when {
+                    song.playlistLocalMappingId != null -> it.playlistLocalMappingId == song.playlistLocalMappingId
+                    song.playlistSetVideoId != null -> it.playlistSetVideoId == song.playlistSetVideoId
+                    else -> it.id == song.id
                 }
-            if (result.isSuccess && selectedPlaylistId == playlistId) {
-                fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
+            }
+        if (from < 0) return
+        val to = (from + offset).coerceIn(0, songs.lastIndex)
+        moveDisplayedSong(from, to)
+        commitPendingReorder()
+    }
+
+    fun moveDisplayedSong(
+        from: Int,
+        to: Int,
+        selectedSongs: List<SongItem> = emptyList(),
+    ) {
+        val playlistId = selectedPlaylistId ?: return
+        if (playlistHasMore || isPlaylistReordering) return
+        val songs = playlistData.playlistSongs()
+        if (from == to) return
+        val song = songs.getOrNull(from) ?: return
+        val target = songs.getOrNull(to) ?: return
+        val source = unfilteredPlaylistData.playlistSongs()
+        val selected = source.indices.filterTo(mutableSetOf()) { source[it] in selectedSongs }
+        val reordered = source.moveSelection(source.indexOf(song), source.indexOf(target), selected)
+        if (reordered == source) return
+        val previous = pendingPlaylistReorder?.takeIf { it.playlistId == playlistId }
+        val previousData = previous?.previousData ?: unfilteredPlaylistData
+        val moving = previous?.movingSongs.orEmpty() + if (song in selectedSongs) selectedSongs else listOf(song)
+        val moves = previousData.reorderPlaylistSongs(reordered, moving) ?: return
+        val preview = moves.lastOrNull()?.sections ?: previousData
+        pendingPlaylistReorder = PendingPlaylistReorder(playlistId, moves, moving, previousData)
+        unfilteredPlaylistData = preview
+        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+    }
+
+    fun commitPendingReorder() {
+        if (isPlaylistReordering) return
+        val pending = pendingPlaylistReorder ?: return
+        pendingPlaylistReorder = null
+        isPlaylistReordering = true
+        AppState.scope.launch {
+            try {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            for (move in pending.moves) {
+                                if (move.localMappingId != null) {
+                                    moveSongInLocalPlaylist(
+                                        database,
+                                        pending.playlistId,
+                                        move.localMappingId,
+                                        move.successorLocalMappingId,
+                                    )
+                                } else {
+                                    commitRemotePlaylistReorder(database, pending.playlistId, move) {
+                                        GlobalYouTubeRepository.instance.movePlaylistSong(
+                                            pending.playlistId,
+                                            checkNotNull(move.setVideoId),
+                                            move.successorSetVideoId,
+                                        )
+                                    }
+                                }.getOrThrow()
+                            }
+                            Result.success(Unit)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Result.failure(error)
+                        }
+                    }
+                if (selectedPlaylistId != pending.playlistId) return@launch
+                if (result.isFailure) {
+                    if (unfilteredPlaylistData === pending.moves.lastOrNull()?.sections) {
+                        unfilteredPlaylistData = pending.previousData
+                        playlistData = unfilteredPlaylistData.withoutBlockedContent()
+                    }
+                    if (pending.moves.size > 1) fetchPlaylistData(pending.playlistId, addToHistory = false)
+                    playlistLoadError = result.exceptionOrNull() as? Exception
+                }
+            } finally {
+                isPlaylistReordering = false
             }
         }
     }
 
     fun addSong(
         song: SongItem,
+        allowDuplicate: Boolean,
         onResult: (Result<Unit>) -> Unit,
     ) {
         val playlistId =
@@ -456,10 +595,21 @@ object PlaylistAlbumState {
                 ?: return onResult(Result.failure(IllegalStateException("Playlist is unavailable")))
         AppState.scope.launch {
             val result =
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+                try {
+                    withContext(Dispatchers.IO) {
+                        val entity = database.dao().findPlaylistEntity(playlistId)
+                        if (entity != null || playlistId.startsWith("LP")) {
+                            addSongToStoredPlaylist(database, GlobalYouTubeRepository.instance, playlistId, song, allowDuplicate)
+                        } else {
+                            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id, allowDuplicate = allowDuplicate)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
                 }
-            if (result.isSuccess) {
+            if (result.isSuccess && selectedPlaylistId == playlistId) {
                 fetchPlaylistData(playlistId, pendingPlaylistThumbnail, addToHistory = false)
             }
             onResult(result)

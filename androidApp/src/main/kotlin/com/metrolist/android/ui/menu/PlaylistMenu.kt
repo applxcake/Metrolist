@@ -28,7 +28,7 @@ fun PlaylistMenu(
     showSpeedDialAction: Boolean = true,
     hideFromLibraryLabel: String? = null,
 ) {
-    val download = rememberMediaDownloadAction(playlist, onDownload, loadSongs)
+    val download = rememberMediaDownloadAction(playlist, onDismiss, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(playlist)
     val model =
         playlistMediaMenuModel(
@@ -51,7 +51,7 @@ fun PlaylistMenu(
             onRename = onRename,
             onDelete = onDelete,
         )
-    MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
     download.confirmationDialog(onDismiss)

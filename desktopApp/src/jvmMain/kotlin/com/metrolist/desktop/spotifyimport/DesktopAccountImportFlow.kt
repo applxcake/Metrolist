@@ -1,6 +1,10 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -14,7 +18,9 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_error_generic
 import com.metrolist.shared.generated.resources.import_error_load_failed
+import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
 import com.metrolist.shared.generated.resources.spotify_import_all_already_in_destination
@@ -24,8 +30,8 @@ import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_
 import com.metrolist.shared.generated.resources.spotify_import_imported_all
 import com.metrolist.shared.generated.resources.spotify_import_imported_none
 import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
-import com.metrolist.shared.generated.resources.spotify_imported_song
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -78,8 +84,6 @@ internal fun DesktopAccountImportFlow(
     val importedNone = stringResource(Res.string.spotify_import_imported_none)
     val canceled = stringResource(Res.string.spotify_import_canceled)
     val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
 
     val scope = rememberCoroutineScope()
     val playlistManager = remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
@@ -146,10 +150,17 @@ internal fun DesktopAccountImportFlow(
                     logger.warning("$authenticationFailureLog: ${error.message}")
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: signInFailed),
+                        ImportProgressState.Failed(
+                            if (error is ImportException) {
+                                resolveAccountImportError(error)
+                            } else {
+                                error.message
+                                    ?: signInFailed
+                            },
+                        ),
                     )
                     stage = DesktopAccountImportStage.LOGIN
-                    errorMessage = error.message ?: signInFailed
+                    errorMessage = if (error is ImportException) resolveAccountImportError(error) else error.message ?: signInFailed
                 } finally {
                     operationJob = null
                 }
@@ -195,10 +206,10 @@ internal fun DesktopAccountImportFlow(
                     logger.warning("$playlistFailureLog: ${error.message}")
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: getString(Res.string.import_error_load_failed, "")),
+                        ImportProgressState.Failed(resolveAccountImportError(error)),
                     )
                     stage = DesktopAccountImportStage.PICKER
-                    errorMessage = error.message ?: getString(Res.string.import_error_load_failed, "")
+                    errorMessage = resolveAccountImportError(error)
                 } finally {
                     operationJob = null
                 }
@@ -220,8 +231,6 @@ internal fun DesktopAccountImportFlow(
             importedNone = importedNone,
             canceled = canceled,
             allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
         )
 
     when (stage) {
@@ -277,7 +286,12 @@ internal fun DesktopAccountImportFlow(
             onDismissRequest = { errorMessage = null },
             title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { errorMessage = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.ok)) }
+            },
         )
     }
 }
@@ -288,3 +302,10 @@ private enum class DesktopAccountImportStage {
     PREVIEW,
     DESTINATION,
 }
+
+private suspend fun resolveAccountImportError(error: Exception): String =
+    when ((error as? ImportException)?.errorKey) {
+        ImportErrorKey.NoTracksToImport -> getString(Res.string.import_error_no_tracks_to_import)
+        null -> error.message ?: getString(Res.string.import_error_load_failed, "")
+        else -> getString(Res.string.import_error_generic)
+    }

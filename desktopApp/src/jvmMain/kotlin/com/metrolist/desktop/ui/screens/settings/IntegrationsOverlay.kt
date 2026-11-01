@@ -41,7 +41,7 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var discordSession by remember { mutableStateOf<DiscordAuthSession?>(null) }
     var showDeviceConnect by remember { mutableStateOf(false) }
-    val playbackPosition by PlayerState.playbackPosition.collectAsState()
+    val playbackSpeed by PlayerState.player.playbackSpeed.collectAsState()
     val playbackDuration by PlayerState.playbackDuration.collectAsState()
 
     Dialog(
@@ -70,15 +70,17 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         SharedIntegrationsHost(
                             platform = SettingsPlatform.DESKTOP,
                             onClose = { UiState.showIntegrationsSettings = false },
+                            playbackPosition = PlayerState.playbackPosition,
+                            currentPositionMs = PlayerState::currentMediaPositionMs,
                             playback =
                                 PlayerState.currentTrack?.let { song ->
                                     IntegrationPlaybackState(
                                         song = song,
                                         artworkUrl = PlayerState.currentArtworkUrl,
                                         artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
-                                        positionMs = playbackPosition,
                                         durationMs = playbackDuration,
                                         isPlaying = PlayerState.isPlaying,
+                                        playbackSpeed = playbackSpeed,
                                     )
                                 },
                             onStartDiscordLogin = { discordSession = it },

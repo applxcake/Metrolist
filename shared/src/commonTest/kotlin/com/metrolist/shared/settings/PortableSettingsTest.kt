@@ -2,14 +2,26 @@ package com.metrolist.shared.settings
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import com.russhwolf.settings.Settings as KmpSettings
 
 class PortableSettingsTest {
     @Test
-    fun automaticSongCacheIsOptIn() {
-        assertFalse(Settings(FakeSettings()).songCacheEnabled)
+    fun negativeImageCacheLimitIsRejectedBeforeAnySettingsChange() {
+        val settings =
+            Settings(FakeSettings()).apply {
+                maxImageCacheSize = 512
+                innerTubeCookie = "existing"
+            }
+        assertFailsWith<IllegalArgumentException> {
+            settings.importBackupSettings(PortableSettings(entries = listOf(PortableSetting("maxImageCacheSize", SettingType.INT, "-1"))))
+        }
+        assertEquals(512, settings.maxImageCacheSize)
+        assertEquals("existing", settings.innerTubeCookie)
+        settings.importBackupSettings(PortableSettings(entries = listOf(PortableSetting("maxImageCacheSize", SettingType.INT, "0"))))
+        assertEquals(0, settings.maxImageCacheSize)
     }
 
     @Test

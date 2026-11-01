@@ -7,16 +7,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.uikit.LocalUIViewController
+import androidx.compose.ui.unit.LayoutDirection
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.localeRegionQualifier
 import com.metrolist.shared.settings.mapIosDeviceSettings
@@ -34,13 +35,15 @@ import org.jetbrains.compose.resources.LocalComposeEnvironment
 import org.jetbrains.compose.resources.RegionQualifier
 import org.jetbrains.compose.resources.ResourceEnvironment
 import org.jetbrains.compose.resources.ScriptQualifier
+import platform.Foundation.NSLocale
+import platform.Foundation.NSLocaleLanguageDirectionRightToLeft
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.characterDirectionForLanguage
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationState
-import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIViewController
 
@@ -56,22 +59,18 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
     val settings = Settings.shared
     val baseEnvironment = DefaultComposeEnvironment.rememberEnvironment()
     val selectedLanguage = settings.appLanguage
-    var systemLocaleRevision by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        val observer =
-            NSNotificationCenter.defaultCenter.addObserverForName(
-                UIApplicationWillEnterForegroundNotification,
-                `object` = null,
-                queue = NSOperationQueue.mainQueue,
-            ) {
-                systemLocaleRevision++
-            }
-        onDispose { NSNotificationCenter.defaultCenter.removeObserver(observer) }
-    }
-    val systemLanguageTags = remember(systemLocaleRevision) { LocaleList.current.map(Locale::toLanguageTag) }
+    val systemLanguageTags = LocalLocaleList.current.map(Locale::toLanguageTag)
+    val languageTag = resolveAppLanguageTag(selectedLanguage, systemLanguageTags)
+    val layoutDirection =
+        if (languageTag.isBlank()) {
+            LocalLayoutDirection.current
+        } else if (NSLocale.characterDirectionForLanguage(languageTag) == NSLocaleLanguageDirectionRightToLeft) {
+            LayoutDirection.Rtl
+        } else {
+            LayoutDirection.Ltr
+        }
     val resourceEnvironment =
-        remember(selectedLanguage, systemLanguageTags, baseEnvironment) {
-            val languageTag = resolveAppLanguageTag(selectedLanguage, systemLanguageTags)
+        remember(languageTag, baseEnvironment) {
             if (languageTag.isBlank()) {
                 null
             } else {
@@ -90,9 +89,10 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
             resourceEnvironment?.let(::FixedComposeEnvironment) ?: DefaultComposeEnvironment
         }
 
-    // Compose Resources exposes no public app-locale provider; this environment drives every generated string, plural, and image resource.
+    // Compose Resources 1.13.0-beta01 exposes no public app-locale provider; this environment drives every generated string, plural, and image resource.
     CompositionLocalProvider(
         LocalComposeEnvironment provides composeEnvironment,
+        LocalLayoutDirection provides layoutDirection,
         LocalHapticFeedback provides if (settings.enableHapticFeedback) LocalHapticFeedback.current else DisabledHapticFeedback,
         content = content,
     )

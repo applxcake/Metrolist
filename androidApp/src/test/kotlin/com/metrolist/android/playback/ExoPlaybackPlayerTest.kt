@@ -1,0 +1,454 @@
+package com.metrolist.android.playback
+
+import android.app.Application
+import android.media.AudioManager
+import android.os.Looper
+import android.os.PowerManager
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.exoplayer.ExoPlayer
+import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.Duration
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, application = Application::class, sdk = [33])
+class ExoPlaybackPlayerTest {
+    private lateinit var player: ExoPlaybackPlayer
+
+    @Before
+    fun createPlayer() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+    }
+
+    @After
+    fun releasePlayer() {
+        if (::player.isInitialized) player.release()
+        Dispatchers.resetMain()
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun controllerVolumeFeedbackPreservesLocalOutputVolume() {
+        player.setVolume(0.3f)
+        player.setAudioOutputEnabled(false)
+        player.setControllerPlayback(DcLocalPlaybackState(volume = 0.8f))
+        assertEquals(0.8f, player.volume.value, 0f)
+        assertEquals(0f, underlyingPlayer().volume, 0f)
+        player.setControllerPlayback(DcLocalPlaybackState(volume = 0.6f))
+        assertEquals(0.6f, player.volume.value, 0f)
+        player.setControllerPlayback(null)
+        player.setAudioOutputEnabled(true)
+        assertEquals(0.3f, player.volume.value, 0f)
+        assertEquals(0.3f, underlyingPlayer().volume, 0f)
+    }
+
+    @Test
+    fun connectedQueueTransitionsReplaceTheRetiredTrackWithoutWarmingAnotherPlayer() =
+        runTest {
+            val first = song().copy(id = "first")
+            val second = song().copy(id = "second")
+            val songs = listOf(first, second, second)
+            player.setQueue(songs)
+            player.setVolume(0.6f)
+            player.setAudioOutputEnabled(true)
+            val primary = underlyingPlayer()
+            var previousInstance = player.currentPlaybackInstanceId
+            for ((index, track) in songs.withIndex()) {
+                player.restoreQueue(player.queueSnapshot().copy(currentIndex = index), currentTrackChanged = true)
+                player.pause()
+                val prepared =
+                    player.prepareAndPlay(
+                        song = track,
+                        resource = PlaybackResource(track.id, "file:///queued-audio", emptyMap(), null, null),
+                        positionMs = 0L,
+                        resumePlayback = true,
+                        playWhenReadyProvider = { true },
+                    )
+
+                assertTrue("Queue selection must not wait for a speculative replacement player", prepared)
+                assertSame(primary, underlyingPlayer())
+                assertEquals(0.6f, underlyingPlayer().volume, 0f)
+                assertEquals(0.6f, player.volume.value, 0f)
+                assertEquals(track.id, player.currentSong.value?.id)
+                assertEquals(index, player.currentMediaItemIndex.value)
+                assertEquals(0L, player.getRealtimePositionMs())
+                assertTrue(player.wantsPlayback)
+                assertTrue(player.currentPlaybackInstanceId > previousInstance)
+                previousInstance = player.currentPlaybackInstanceId
+            }
+            // Progress sampling polls while playback is wanted, so stop it before runTest drains the scheduler.
+            player.pause()
+        }
+
+    @Test
+    fun freshShuffleKeepsSelectedTrackAndMovesEveryOtherOccurrenceUpcoming() {
+        val songs = listOf(song().copy(id = "first"), song(), song().copy(id = "last"), song())
+        player.setQueue(songs, startIndex = songs.lastIndex, preparePlayback = false)
+        val selected =
+            player.queueState.value.entries
+                .last()
+
+        assertTrue(player.toggleShuffle(preserveHistory = false))
+
+        assertEquals(0, player.currentMediaItemIndex.value)
+        assertEquals(
+            selected,
+            player.queueState.value.entries
+                .first(),
+        )
+        assertEquals(songs.last(), player.currentSong.value)
+        assertEquals(songs, player.queueSnapshot().originalItems)
+        assertEquals(songs.lastIndex, player.queueSnapshot().originalIndices.first())
+        assertEquals(songs.size, player.songQueue.value.size)
+        assertFalse(player.toggleShuffle())
+        assertEquals(listOf(songs.last()) + songs.dropLast(1), player.songQueue.value)
+    }
+
+    @Test
+    fun audioTrackFailureDisablesOffloadAcrossPreferenceChanges() {
+        val exo = underlyingPlayer()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("currentResource")
+            .apply { isAccessible = true }
+            .set(player, PlaybackResource("song", "file:///downloaded-song", emptyMap(), null, null))
+        player.applyAudioPreferences()
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+
+        listener.onPlayerError(PlaybackException("output failed", null, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED))
+
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+        player.setPlaybackSpeed(1.25f)
+        player.setPlaybackSpeed(1f)
+        player.applyAudioPreferences()
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+    }
+
+    @Test
+    fun skipsPreservePlaybackIntentDuringQueueResolution() {
+        val songs = listOf(song().copy(id = "first"), song().copy(id = "second"), song().copy(id = "third"))
+        for (playing in listOf(false, true)) {
+            player.setQueue(songs, startIndex = 1, startPlaying = playing)
+            player.skipToNext()
+            assertEquals(
+                "third",
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .song.id,
+            )
+            assertEquals(
+                playing,
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .resumePlayback,
+            )
+            player.skipToPrevious()
+            assertEquals(
+                "second",
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .song.id,
+            )
+            assertEquals(
+                playing,
+                player.queuePlaybackRequests.replayCache
+                    .single()
+                    .resumePlayback,
+            )
+        }
+        player.pause()
+        player.skipToNext()
+        assertFalse(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+        player.skipToQueueItem(0, resumePlayback = player.wantsPlayback)
+        assertFalse(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+        player.skipToQueueItem(1)
+        assertTrue(
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .resumePlayback,
+        )
+    }
+
+    @Test
+    fun resumingAnUnpreparedQueueKeepsItsSelectedPosition() {
+        player.setQueue(listOf(song()), startPositionMs = 48_000L)
+        assertEquals(48_000L, player.getRealtimePositionMs())
+
+        player.resume()
+
+        assertEquals(
+            48_000L,
+            player.queuePlaybackRequests.replayCache
+                .single()
+                .positionMs,
+        )
+    }
+
+    @Test
+    fun screenOffFocusRecoveryRequiresScreenOffNoCallAndLocalPlayback() {
+        assertTrue(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(true, AudioManager.MODE_NORMAL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_CALL, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_IN_COMMUNICATION, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_RINGTONE, false))
+        assertFalse(shouldRecoverPlaybackAfterScreenOffFocusLoss(false, AudioManager.MODE_NORMAL, true))
+    }
+
+    @Test
+    fun pendingSelectionIgnoresEventsFromTheRetiredPlayersClock() {
+        val exo = underlyingPlayer()
+        exo.setMediaItem(MediaItem.fromUri("file:///previous-song"))
+        exo.seekTo(90_000L)
+        player.setQueue(listOf(song()), startPlaying = true)
+
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(90_000L, exo.currentPosition)
+        assertEquals(0L, player.getRealtimePositionMs())
+        assertEquals(0L, player.currentPosition.value)
+    }
+
+    @Test
+    fun seekingDuringQueueResolutionReplacesTheStaleRequestAndKeepsPauseIntent() {
+        player.setQueue(listOf(song()), startPlaying = true)
+        val original = player.queuePlaybackRequests.replayCache.single()
+        player.pause()
+
+        player.seekTo(35_000L)
+
+        val replacement = player.queuePlaybackRequests.replayCache.single()
+        assertTrue(replacement.requestId > original.requestId)
+        assertEquals(original.song, replacement.song)
+        assertEquals(35_000L, replacement.positionMs)
+        assertFalse(replacement.resumePlayback)
+        assertEquals(35_000L, player.currentPosition.value)
+        assertEquals(35_000L, player.getRealtimePositionMs())
+    }
+
+    @Test
+    fun controllerPitchUpdatesReachPlaybackAndLegacyStatePreservesPitch() {
+        player.setControllerPlayback(DcLocalPlaybackState(speed = 1.5f, pitch = 0.75f, ready = true))
+        assertEquals(1.5f, player.playbackSpeed.value, 0f)
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        assertEquals(0.75f, underlyingPlayer().playbackParameters.pitch, 0f)
+        player.setControllerPlayback(DcLocalPlaybackState(speed = 1.25f, ready = true))
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        player.setControllerPlayback(null)
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        assertFalse(player.isPlaying.value)
+    }
+
+    @Test
+    fun leavingControllerModeAppliesThePublishedTempoToLocalPlayback() {
+        player.setPlaybackPitch(1.25f)
+        player.setControllerPlayback(DcLocalPlaybackState(speed = 1.75f, positionMs = 24_000L, ready = true))
+
+        player.setControllerPlayback(null)
+        player.setTempoPitch(1.75f, 1.25f)
+
+        val exo = underlyingPlayer()
+        assertEquals(1.75f, exo.playbackParameters.speed, 0f)
+        assertEquals(1.25f, exo.playbackParameters.pitch, 0f)
+        assertEquals(24_000L, player.getRealtimePositionMs())
+        assertFalse(player.isPlaying.value)
+    }
+
+    @Test
+    fun crossfadeControlsTheOutputOfAlreadyBufferedPcmWithoutBakingInTheEnvelope() {
+        val exo = underlyingPlayer()
+        val processor = normalizationProcessors().getValue(exo)
+        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val bufferedSample = processSample(processor)
+
+        player.setTransitionVolume(0f)
+        assertEquals(0f, exo.volume, 0f)
+        assertEquals(bufferedSample, processSample(processor))
+
+        player.setTransitionVolume(50f)
+        assertEquals(0.5f, exo.volume, 0f)
+        assertEquals(bufferedSample, processSample(processor))
+    }
+
+    @Test
+    fun disconnectPauseStopsBothPlayersAndCancelsPendingFocusRecovery() {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        underlyingPlayer().playWhenReady = true
+        assertTrue(player.startNextPlayback())
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        val focusRecovery = ExoPlaybackPlayer::class.java.getDeclaredField("pendingFocusRecovery").apply { isAccessible = true }
+        assertNotNull(focusRecovery.get(player))
+
+        player.pause()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertFalse(underlyingPlayer().playWhenReady)
+        assertFalse(incoming.playWhenReady)
+        assertEquals(null, focusRecovery.get(player))
+    }
+
+    @Test
+    fun incomingPlayerIsMutedBeforePlaybackStartsEvenWithPreconfiguredPcm() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        val processor = NormalizationAudioProcessor { 1f }
+        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        normalizationProcessors()[incoming] = processor
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        underlyingPlayer().playWhenReady = true
+        player.setNextVolume(0f)
+        incoming.volume = 1f
+        val startingVolumes = mutableListOf<Float>()
+        incoming.addListener(
+            object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    if (playWhenReady) startingVolumes += incoming.volume
+                }
+            },
+        )
+
+        assertTrue(player.startNextPlayback())
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(0f), startingVolumes)
+        player.setNextVolume(50f)
+        assertEquals(0.5f, incoming.volume, 0f)
+    }
+
+    @Test
+    fun preparedSuccessorStartsInEndCallbackBeforeQueueCompletionIsCollected() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("eofInstance")
+            .apply { isAccessible = true }
+            .setLong(player, 7L)
+        @Suppress("UNCHECKED_CAST")
+        val instanceState =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackInstanceIdState").let {
+                it.isAccessible = true
+                it.get(player) as MutableStateFlow<Long>
+            }
+        instanceState.value = 7L
+        underlyingPlayer().playWhenReady = true
+        val completions = mutableListOf<Long>()
+        val collector = CoroutineScope(Dispatchers.Main)
+        collector.launch { player.onEOFPlaybackInstance.collect { completions += it } }
+        player.startPreloadedNextAtEof = {
+            assertEquals(7L, it)
+            assertTrue(completions.isEmpty())
+            player.setNextVolume(100f)
+            assertTrue(player.startNextPlayback())
+        }
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+
+        listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(incoming.playWhenReady)
+        assertEquals(1f, incoming.volume, 0f)
+        assertEquals(listOf(7L), completions)
+        collector.cancel()
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun normalizationProcessors(): MutableMap<ExoPlayer, NormalizationAudioProcessor> =
+        ExoPlaybackPlayer::class.java.getDeclaredField("normalizationProcessors").let {
+            it.isAccessible = true
+            it.get(player) as MutableMap<ExoPlayer, NormalizationAudioProcessor>
+        }
+
+    private fun processSample(processor: NormalizationAudioProcessor): Short {
+        processor.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(0, 10_000))
+        return processor.output.getShort(0)
+    }
+
+    private fun underlyingPlayer(): ExoPlayer =
+        ExoPlaybackPlayer::class.java.getDeclaredField("exo").let {
+            it.isAccessible = true
+            it.get(player) as ExoPlayer
+        }
+
+    private fun song() = SongItem("song", "Song", null, emptyList(), null, duration = 120L)
+}

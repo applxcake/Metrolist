@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,16 +13,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -103,15 +105,17 @@ import com.metrolist.shared.generated.resources.import_error_empty_input
 import com.metrolist.shared.generated.resources.import_error_empty_playlist
 import com.metrolist.shared.generated.resources.import_error_file_read_failed
 import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.generated.resources.import_error_incomplete_source
 import com.metrolist.shared.generated.resources.import_error_load_failed
 import com.metrolist.shared.generated.resources.import_error_local_files_require_local_playlist
 import com.metrolist.shared.generated.resources.import_error_no_library_matches
 import com.metrolist.shared.generated.resources.import_error_no_tracks_recognized
 import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
+import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_error_unsupported_link
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
-import com.metrolist.shared.generated.resources.import_large_playlist_notice
 import com.metrolist.shared.generated.resources.import_paste_amazon_hint
 import com.metrolist.shared.generated.resources.import_paste_amazon_prompt
 import com.metrolist.shared.generated.resources.import_paste_apple_music_hint
@@ -125,6 +129,8 @@ import com.metrolist.shared.generated.resources.import_paste_tidal_prompt
 import com.metrolist.shared.generated.resources.import_paste_youtube_hint
 import com.metrolist.shared.generated.resources.import_paste_youtube_link
 import com.metrolist.shared.generated.resources.import_playlist
+import com.metrolist.shared.generated.resources.import_playlists
+import com.metrolist.shared.generated.resources.import_playlists_notice
 import com.metrolist.shared.generated.resources.import_provider_amazon
 import com.metrolist.shared.generated.resources.import_provider_amazon_desc
 import com.metrolist.shared.generated.resources.import_provider_apple_music
@@ -141,12 +147,11 @@ import com.metrolist.shared.generated.resources.import_provider_youtube
 import com.metrolist.shared.generated.resources.import_provider_youtube_desc
 import com.metrolist.shared.generated.resources.import_status_fetching_metadata
 import com.metrolist.shared.generated.resources.import_status_fetching_tracks
-import com.metrolist.shared.generated.resources.import_status_matching_tracks
 import com.metrolist.shared.generated.resources.import_status_saving_tracks
 import com.metrolist.shared.generated.resources.import_tracks_found
-import com.metrolist.shared.generated.resources.import_youtube_playlist
 import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.menu_paste
+import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.or
 import com.metrolist.shared.generated.resources.or_choose_existing_playlist
 import com.metrolist.shared.generated.resources.playlist_imports_title
@@ -164,6 +169,7 @@ import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
+import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
@@ -174,6 +180,8 @@ import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.XdgUtils
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
@@ -188,6 +196,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.awt.Toolkit
@@ -209,10 +218,13 @@ private suspend fun resolveImportError(throwable: Throwable?): String {
         ImportErrorKey.InvalidYouTubeUrl -> getString(Res.string.import_error_empty_playlist)
         ImportErrorKey.NoTracksRecognized -> getString(Res.string.import_error_no_tracks_recognized)
         ImportErrorKey.NoTracksToImport -> getString(Res.string.import_error_no_tracks_to_import)
+        ImportErrorKey.ResolutionFailed -> getString(Res.string.import_error_resolution_failed)
+        ImportErrorKey.IncompleteSource -> getString(Res.string.import_error_incomplete_source)
         ImportErrorKey.NoLibraryMatches -> getString(Res.string.import_error_no_library_matches)
         ImportErrorKey.UnsupportedPlaylistEntries -> getString(Res.string.import_error_unsupported_playlist_entries)
         ImportErrorKey.LocalFilesRequireLocalPlaylist -> getString(Res.string.import_error_local_files_require_local_playlist)
         ImportErrorKey.FileReadFailed -> getString(Res.string.import_error_file_read_failed)
+        ImportErrorKey.TooManyTracks -> getString(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
         ImportErrorKey.Generic -> getString(Res.string.import_error_generic)
         null -> throwable?.message ?: getString(Res.string.import_error_unsupported_link)
     }
@@ -238,7 +250,7 @@ private fun ProviderImportDialog(
         title = { Text(stringResource(title)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Card(
@@ -255,7 +267,7 @@ private fun ProviderImportDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSecondaryContainer,
                         )
-                        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(accountTitle))
                         }
                     }
@@ -299,6 +311,7 @@ private fun ProviderImportDialog(
                                 }
                             if (!text.isNullOrBlank()) onValueChange(text)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.menu_paste))
                     }
@@ -312,12 +325,13 @@ private fun ProviderImportDialog(
                     onDismissRequest()
                     onSubmit(value)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.import_action_start))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.cancel))
             }
         },
@@ -427,6 +441,8 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             tracks = data.tracks,
                             destination = destination,
                             provider = data.provider,
+                            sourceYouTubePlaylistId = data.sourceYouTubePlaylistId,
+                            coverUrl = data.coverUrl,
                         ) { state ->
                             liveProgressState = state
                             PlaylistImportStatusManager.updateProgress(statusId, state)
@@ -476,7 +492,18 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
 
         AppState.scope.launch(Dispatchers.Default) {
             isBusy = true
-            val initialSource = UnifiedPlaylistImporter.detectSource(trimmed).name.replace('_', ' ')
+            val initialSource =
+                getString(
+                    when (UnifiedPlaylistImporter.detectSource(trimmed)) {
+                        ImportSourceType.SPOTIFY -> Res.string.import_provider_spotify
+                        ImportSourceType.APPLE_MUSIC -> Res.string.import_provider_apple_music
+                        ImportSourceType.DEEZER -> Res.string.import_provider_deezer
+                        ImportSourceType.YOUTUBE -> Res.string.import_provider_youtube
+                        ImportSourceType.TIDAL -> Res.string.import_provider_tidal
+                        ImportSourceType.AMAZON -> Res.string.import_provider_amazon
+                        ImportSourceType.FILE_OR_TEXT, ImportSourceType.UNKNOWN -> Res.string.import_provider_file
+                    },
+                )
             val guessedTitle =
                 trimmed
                     .substringAfterLast('/')
@@ -492,7 +519,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     PlaylistImportStatusManager.updateProgress(statusId, ImportProgressState.FetchingMetadata("YouTube Music"))
                     val ytResult = playlistImportManager.loadYouTubePlaylist(trimmed)
                     ytResult
-                        .onSuccess { (title, songs) ->
+                        .onSuccess { (title, songs, coverUrl) ->
                             customPlaylistTitle = title
                             val tracks =
                                 songs.map {
@@ -507,6 +534,8 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                     title = title,
                                     tracks = tracks,
                                     source = getString(Res.string.youtube_music),
+                                    sourceYouTubePlaylistId = ytId,
+                                    coverUrl = coverUrl,
                                 )
                             showDestinationPicker = true
                             PlaylistImportStatusManager.clear(statusId)
@@ -571,7 +600,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithDrag(rememberScrollState())
                     .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -600,7 +629,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                                 scope.launch {
                                     runCatching {
                                         FileKit.openFilePicker(
-                                            type = FileKitType.File(listOf("zip")),
+                                            type = FileKitType.File(listOf("zip", "backup")),
                                             dialogSettings = FileKitDialogSettings(title = restorePickerTitle),
                                         )
                                     }.onSuccess { selected -> restoreFile = selected?.file }
@@ -783,6 +812,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             }.onFailure { status = getString(Res.string.could_not_open_file_picker, it.message ?: "") }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(
                         if (warningSeconds == 0) {
@@ -793,7 +823,12 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     )
                 }
             },
-            dismissButton = { TextButton(onClick = { showBackupWarning = false }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = { showBackupWarning = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -807,21 +842,25 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    restoreFile = null
-                    isRestoring = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestore(file) }
-                        result
-                            .onSuccess { DesktopBackupRestoreManager.restart().getOrThrow() }
-                            .onFailure {
-                                isRestoring = false
-                                status = getString(Res.string.restore_failed, it.message ?: "")
-                            }
-                    }
-                }) { Text(stringResource(Res.string.restore)) }
+                Button(
+                    onClick = {
+                        restoreFile = null
+                        isRestoring = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { DesktopBackupRestoreManager.stageRestoreAndRestart(file) }
+                            result
+                                .onFailure {
+                                    isRestoring = false
+                                    status = getString(Res.string.restore_failed, it.message ?: "")
+                                }
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.restore)) }
             },
-            dismissButton = { TextButton(onClick = { restoreFile = null }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { restoreFile = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -1011,15 +1050,19 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         onInputSubmitted = null
                         callback?.invoke(value)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    inputDialogTitle = null
-                    onInputSubmitted = null
-                }) {
+                TextButton(
+                    onClick = {
+                        inputDialogTitle = null
+                        onInputSubmitted = null
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -1069,7 +1112,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 pendingImportData = null
                 selectedDestinationPlaylist = null
             },
-            title = { Text(stringResource(Res.string.import_playlist)) },
+            title = { Text(pluralStringResource(Res.plurals.import_playlists, data.sourcePlaylistCount)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -1080,7 +1123,12 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
 
                     if (data.tracks.size >= 1000) {
                         Text(
-                            stringResource(Res.string.import_large_playlist_notice, data.tracks.size),
+                            pluralStringResource(
+                                Res.plurals.import_playlists_notice,
+                                data.sourcePlaylistCount,
+                                pluralStringResource(Res.plurals.n_song, data.tracks.size, data.tracks.size),
+                                data.sourcePlaylistCount,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.error,
                         )
@@ -1130,7 +1178,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                         )
-                        LazyColumn(modifier = Modifier.heightIn(max = 140.dp)) {
+                        DragScrollableColumn(modifier = Modifier.heightIn(max = 140.dp)) {
                             items(editablePlaylists) { playlist ->
                                 Row(
                                     modifier =
@@ -1170,19 +1218,23 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         selectedDestinationPlaylist = null
                         startUnifiedImport(data, destination)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_start))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showDestinationPicker = false
-                    pendingImportData = null
-                    selectedDestinationPlaylist = null
-                    PlaylistImportStatusManager.activeImport.value
-                        ?.id
-                        ?.let(PlaylistImportStatusManager::dismiss)
-                }) {
+                TextButton(
+                    onClick = {
+                        showDestinationPicker = false
+                        pendingImportData = null
+                        selectedDestinationPlaylist = null
+                        PlaylistImportStatusManager.activeImport.value
+                            ?.id
+                            ?.let(PlaylistImportStatusManager::dismiss)
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -1198,10 +1250,10 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     Text(summary, style = MaterialTheme.typography.bodyMedium)
                     if (failedTracks.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        LazyColumn(modifier = Modifier.heightIn(max = 200.dp)) {
+                        DragScrollableColumn(modifier = Modifier.heightIn(max = 200.dp)) {
                             items(failedTracks) { track ->
                                 Text(
-                                    "• ${track.title} - ${track.artist}",
+                                    "• ${track.title} -\u00a0${track.artist}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colorScheme.onSurfaceVariant,
                                 )
@@ -1211,7 +1263,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { errorDetails = null }) {
+                TextButton(onClick = { errorDetails = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.close))
                 }
             },
@@ -1240,6 +1292,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         pendingDuplicateDestination = null
                         startUnifiedImport(data, dest, ignoreDuplicate = true)
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))
                 }
@@ -1251,6 +1304,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                         pendingDuplicateDestination = null
                         pendingImportData = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_duplicate_playlist_skip))
                 }

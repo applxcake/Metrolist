@@ -253,6 +253,3 @@ suspend fun DatabaseDao.upsertHistorySong(song: SongItem) {
         upsert(SongArtistMap(songId = song.id, artistId = artistId, position = artistIndex))
     }
 }
-
-fun MusicDatabase.collectionPlayCounts(): Flow<Map<String, Int>> =
-    dao().events().visibleHistoryEvents().map { events -> historySongStats(events).associate { it.first.id to it.second } }

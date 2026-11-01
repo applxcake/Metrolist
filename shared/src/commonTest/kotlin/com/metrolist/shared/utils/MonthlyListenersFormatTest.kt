@@ -21,9 +21,21 @@ class MonthlyListenersFormatTest {
     }
 
     @Test
-    fun fullCountWithLabelKeepsOriginalWord() {
-        assertEquals("1,234,567 listeners", monthlyListenersCount("1,234,567 listeners"))
-        assertEquals("42 listeners", monthlyListenersCount("42 listeners"))
+    fun fullCountDropsSourceLanguageLabel() {
+        assertEquals("1,234,567", monthlyListenersCount("1,234,567 listeners"))
+        assertEquals("42", monthlyListenersCount("42 listeners"))
+    }
+
+    @Test
+    fun localizedDigitsAndSeparatorsArePreserved() {
+        assertEquals("١٢٣", monthlyListenersCount("١٢٣ مستمعًا"))
+        assertEquals("۱۲۳٬۴۵۶", monthlyListenersCount("۱۲۳٬۴۵۶ شنونده"))
+        assertEquals("١٫٢ مليون", monthlyListenersCount("١٫٢ مليون مستمع"))
+        assertEquals("1\u202f234", monthlyListenersCount("1\u202f234 auditeurs"))
+        assertEquals("१२३", monthlyListenersCount("१२३ श्रोता"))
+        assertEquals("42 Monatliche Zuhörer", monthlyAudienceText("42 listeners", "Monatliche Zuhörer"))
+        assertEquals("12", monthlyListenersCount("12 monthly listeners"))
+        assertEquals("12万", monthlyListenersCount("12万位听众"))
     }
 
     @Test

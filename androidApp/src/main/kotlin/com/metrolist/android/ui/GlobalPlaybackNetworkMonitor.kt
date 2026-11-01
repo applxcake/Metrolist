@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.DeadSystemException
 import android.os.Handler
 import android.os.Looper
@@ -32,7 +33,14 @@ class GlobalPlaybackNetworkMonitor(
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
-                if (state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))) publish()
+                if (state.capabilities(
+                        network,
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    )
+                ) {
+                    publish()
+                }
             }
 
             override fun onLinkPropertiesChanged(
@@ -60,10 +68,44 @@ class GlobalPlaybackNetworkMonitor(
             }
         }
 
+    // Before Android 8 there is no handler overload, so forward callbacks to the main thread ourselves.
+    private val registeredCallback =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            callback
+        } else {
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    mainHandler.post { callback.onAvailable(network) }
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    capabilities: NetworkCapabilities,
+                ) {
+                    mainHandler.post { callback.onCapabilitiesChanged(network, capabilities) }
+                }
+
+                override fun onLinkPropertiesChanged(
+                    network: Network,
+                    linkProperties: LinkProperties,
+                ) {
+                    mainHandler.post { callback.onLinkPropertiesChanged(network, linkProperties) }
+                }
+
+                override fun onLost(network: Network) {
+                    mainHandler.post { callback.onLost(network) }
+                }
+            }
+        }
+
     fun start() {
         if (started) return
         withLiveSystem {
-            connectivityManager.registerDefaultNetworkCallback(callback, mainHandler)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                connectivityManager.registerDefaultNetworkCallback(callback, mainHandler)
+            } else {
+                connectivityManager.registerDefaultNetworkCallback(registeredCallback)
+            }
             started = true
             refresh()
         }
@@ -73,7 +115,7 @@ class GlobalPlaybackNetworkMonitor(
         if (!started) return
         started = false
         mainHandler.removeCallbacksAndMessages(null)
-        withLiveSystem { connectivityManager.unregisterNetworkCallback(callback) }
+        withLiveSystem { connectivityManager.unregisterNetworkCallback(registeredCallback) }
     }
 
     fun refresh() =
@@ -84,7 +126,11 @@ class GlobalPlaybackNetworkMonitor(
                 state.blocked(network, false)
                 httpProxy = connectivityManager.getLinkProperties(network)?.httpProxy?.toString()
                 connectivityManager.getNetworkCapabilities(network)?.let { capabilities ->
-                    state.capabilities(network, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                    state.capabilities(
+                        network,
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                    )
                 }
             }
             publish()
@@ -106,7 +152,7 @@ class GlobalPlaybackNetworkMonitor(
                             .joinToString("") { byte -> "%02x".format(byte) }
                     "network-$digest"
                 }
-            PlaybackNetworkStateAdapter.publish(scope, state.connected)
+            PlaybackNetworkStateAdapter.publish(scope, state.connected, state.isCellular)
         }
 }
 
@@ -115,6 +161,8 @@ internal class DefaultPlaybackNetworkState<T> {
         private set
     private var internet = false
     private var blocked = false
+    var isCellular = false
+        private set
     val connected: Boolean get() = network != null && internet && !blocked
 
     fun available(value: T) {
@@ -122,14 +170,18 @@ internal class DefaultPlaybackNetworkState<T> {
         network = value
         internet = false
         blocked = false
+        isCellular = false
     }
 
     fun capabilities(
         value: T,
         hasInternet: Boolean,
+        isCellular: Boolean = false,
     ): Boolean {
         if (network != value) return false
+        // Android validation probes can fail even when YouTube is reachable.
         internet = hasInternet
+        this.isCellular = isCellular
         return true
     }
 
@@ -147,6 +199,7 @@ internal class DefaultPlaybackNetworkState<T> {
         network = null
         internet = false
         blocked = false
+        isCellular = false
         return true
     }
 }

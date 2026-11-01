@@ -1,75 +1,77 @@
 package com.metrolist.android.recognition
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
+import com.metrolist.android.App
+import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.widget.RecognizerWidgets
+import com.metrolist.shared.recognition.RecognitionStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
+import timber.log.Timber
 
 /** Records and identifies a song for the home-screen widget and Quick Settings tile. */
 class RecognitionWidgetService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var recognition: Job? = null
+    private val sessions =
+        RecognitionSessionController(
+            scope = scope,
+            recognize = {
+                (application as App).startup.await()
+                MusicRecognitionService.recognize(this)
+            },
+            finish = ::finish,
+        )
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        scope.launch { MusicRecognitionService.status.collectLatest { RecognizerWidgets.update(this@RecognitionWidgetService) } }
-    }
 
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
         startId: Int,
     ): Int {
-        // getForegroundService() requires startForeground() on every start, including the stop tap
-        startInForeground()
-        val running = recognition
-        if (intent?.action == ACTION_START && running?.isActive == true) return START_NOT_STICKY
-        recognition =
-            if (running?.isActive == true) {
-                scope.launch {
-                    running.cancelAndJoin()
-                    finish()
-                }
-            } else {
-                scope.launch {
-                    MusicRecognitionService.recognize(this@RecognitionWidgetService)
-                    finish()
-                }
-            }
+        if (!MusicRecognitionService.hasRecordPermission(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        try {
+            startInForeground()
+        } catch (error: SecurityException) {
+            Timber.w(error, "Microphone foreground service permission unavailable")
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        when (intent?.action) {
+            ACTION_START -> sessions.start()
+            ACTION_STOP -> sessions.stop()
+            else -> sessions.toggle()
+        }
         return START_NOT_STICKY
     }
 
-    private suspend fun finish() {
-        RecognizerWidgets.update(this)
+    private fun finish() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun startInForeground() {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.widget_recognizer_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply { description = getString(R.string.widget_recognizer_channel_desc) },
+        NotificationManagerCompat.from(this).createNotificationChannel(
+            NotificationChannelCompat
+                .Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(getString(R.string.widget_recognizer_channel_name))
+                .setDescription(getString(R.string.widget_recognizer_channel_desc))
+                .build(),
         )
         val notification =
             NotificationCompat
@@ -77,7 +79,23 @@ class RecognitionWidgetService : Service() {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(R.string.widget_recognizer_name))
                 .setContentText(getString(R.string.widget_recognizer_notification_text))
-                .setOngoing(true)
+                .setContentIntent(
+                    PendingIntent.getActivity(
+                        this,
+                        0,
+                        Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_RECOGNITION),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).addAction(
+                    0,
+                    getString(R.string.menu_stop),
+                    PendingIntent.getService(
+                        this,
+                        1,
+                        Intent(this, RecognitionWidgetService::class.java).setAction(ACTION_STOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ).setOngoing(true)
                 .setSilent(true)
                 .build()
         ServiceCompat.startForeground(
@@ -94,6 +112,7 @@ class RecognitionWidgetService : Service() {
     }
 
     companion object {
+        const val ACTION_STOP = "com.metrolist.music.recognizer.STOP"
         const val ACTION_START = "com.metrolist.music.recognizer.START"
         const val ACTION_TOGGLE = "com.metrolist.music.widget.recognizer.TOGGLE"
         private const val CHANNEL_ID = "widget_recognition"

@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -36,9 +37,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun Modifier.tvFocusHighlight(
     shape: Shape = RoundedCornerShape(12.dp),
-    scale: Float = 1.04f,
+    scale: Float = 1f,
     bringIntoView: Boolean = true,
     borderWidth: Dp = 3.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
 ): Modifier {
     if (!LocalIsTv.current) return this
 
@@ -57,7 +59,7 @@ fun Modifier.tvFocusHighlight(
         .scale(if (isFocused) scale else 1f)
         .border(
             width = borderWidth,
-            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            color = if (isFocused) color else Color.Transparent,
             shape = shape,
         ).clip(shape)
 }
@@ -69,7 +71,7 @@ fun RequestTvFocus(
 ) {
     val isTv = LocalIsTv.current
     var focusRequested by remember(isTv, focusRequester) { mutableStateOf(false) }
-    LaunchedEffect(isTv, enabled) {
+    LaunchedEffect(isTv, enabled, focusRequester) {
         if (isTv && enabled && !focusRequested) {
             withFrameNanos { }
             focusRequested = runCatching { focusRequester.requestFocus() }.getOrDefault(false)
@@ -81,13 +83,16 @@ fun RequestTvFocus(
 fun Modifier.tvVerticalScrollFocus(
     scrollState: ScrollState,
     shape: Shape = RoundedCornerShape(12.dp),
-    scrollStepPx: Float = 180f,
+    scrollStep: Dp = 180.dp,
 ): Modifier {
     if (!LocalIsTv.current) return this
     val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+    val scrollStepPx = with(LocalDensity.current) { scrollStep.toPx() }
     return tvFocusHighlight(shape = shape)
+        .onFocusChanged { isFocused = it.isFocused }
         .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (!isFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val delta =
                 when (event.key) {
                     Key.DirectionDown -> scrollStepPx
@@ -105,13 +110,16 @@ fun Modifier.tvVerticalScrollFocus(
 fun Modifier.tvHorizontalScrollFocus(
     scrollState: ScrollState,
     shape: Shape = RoundedCornerShape(12.dp),
-    scrollStepPx: Float = 180f,
+    scrollStep: Dp = 180.dp,
 ): Modifier {
     if (!LocalIsTv.current) return this
     val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+    val scrollStepPx = with(LocalDensity.current) { scrollStep.toPx() }
     return tvFocusHighlight(shape = shape)
+        .onFocusChanged { isFocused = it.isFocused }
         .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            if (!isFocused || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val delta =
                 when (event.key) {
                     Key.DirectionRight -> scrollStepPx

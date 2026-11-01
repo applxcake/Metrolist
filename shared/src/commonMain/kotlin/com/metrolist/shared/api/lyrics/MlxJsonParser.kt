@@ -16,21 +16,36 @@ import com.metrolist.shared.model.MlxSongPart
 import com.metrolist.shared.model.WordTimestamp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 
 internal object MlxJsonParser {
     private val json = Json { ignoreUnknownKeys = true }
-
-    fun isMlxJson(text: String): Boolean =
-        if (!text.trimStart().startsWith('{')) {
-            false
-        } else {
-            runCatching { json.decodeFromString<JsonMlx>(text).let { it.version == 2 && it.lines.isNotEmpty() } }.getOrDefault(false)
-        }
 
     fun parse(text: String): MlxDocument? =
         runCatching {
             val source = json.decodeFromString<JsonMlx>(text)
             if (source.version != 2 || source.lines.isEmpty()) return null
+            if (source.lines.size > MlxParser.MAX_LINES || source.parts.size > MlxParser.MAX_LINES ||
+                source.agents.size > MlxParser.MAX_LINES
+            ) {
+                return null
+            }
+            var words = 0
+            for (line in source.lines) {
+                words += line.words.size + line.backgroundWords.size + line.romanizedWords.size
+                if (line.backgroundWords.isEmpty() && !line.backgroundText.isNullOrBlank()) words++
+                if (words > MlxParser.MAX_WORD_MARKERS) return null
+                val chars =
+                    line.text.length.toLong() + line.backgroundText.orEmpty().length +
+                        line.romanizedText.orEmpty().length + line.translatedText.orEmpty().length +
+                        line.words.sumOf { it.text.length.toLong() } + line.backgroundWords.sumOf { it.text.length.toLong() } +
+                        line.romanizedWords.sumOf { it.text.length.toLong() }
+                if (chars > MlxParser.MAX_LINE_CHARS) return null
+            }
             val parts =
                 source.parts.map {
                     MlxSongPart(
@@ -39,6 +54,11 @@ internal object MlxJsonParser {
                         endMs = it.endMs,
                     )
                 }
+            val lineStarts =
+                source.lines
+                    .mapNotNull { it.startMs }
+                    .distinct()
+                    .sorted()
             MlxDocument(
                 meta =
                     MlxMeta(
@@ -82,15 +102,26 @@ internal object MlxJsonParser {
                                     endTime = (line.endMs ?: line.startMs ?: 0) / 1000.0,
                                     hasTrailingSpace = false,
                                     isBackground = true,
+                                    isLineTimed = true,
                                 )
                         }
                         val words = (line.words.map { it.timestamp() } + backgroundWords).takeIf { it.isNotEmpty() }
                         LyricsEntry(
                             time = line.startMs ?: 0,
-                            text = line.text.ifEmpty { line.words.joinToString("") { it.text } },
+                            text =
+                                line.text.ifBlank {
+                                    line.words.joinToString("") { it.text }.ifBlank {
+                                        line.backgroundText?.takeIf { it.isNotBlank() }
+                                            ?: line.backgroundWords.joinToString("") { it.text }
+                                    }
+                                },
                             words = words,
                             agent = line.agent,
-                            endTime = line.endMs,
+                            endTime =
+                                line.endMs ?: words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: line.startMs?.let { start ->
+                                    lineStarts.getOrNull(lineStarts.binarySearch(start) + 1)
+                                        ?: source.song.durationMs?.takeIf { it > start }
+                                },
                             isBackground = line.background,
                             translatedText = line.translatedText,
                             romanizedText = line.romanizedText,
@@ -103,6 +134,20 @@ internal object MlxJsonParser {
                 colors = source.colors,
             )
         }.getOrNull()
+
+    internal fun withTranslations(
+        text: String,
+        translations: List<String?>,
+    ): String {
+        val document = json.parseToJsonElement(text).jsonObject
+        val lines =
+            document.getValue("lines").jsonArray.mapIndexed { index, line ->
+                translations[index]?.let { translation ->
+                    JsonObject(line.jsonObject + ("translatedText" to JsonPrimitive(translation)))
+                } ?: line
+            }
+        return Json { prettyPrint = true }.encodeToString(JsonObject(document + ("lines" to JsonArray(lines))))
+    }
 
     private fun JsonWord.timestamp(background: Boolean = false): WordTimestamp =
         WordTimestamp(

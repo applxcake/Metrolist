@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.MlxDocument
 
 /**
@@ -17,6 +18,8 @@ import com.metrolist.shared.model.MlxDocument
  * entry point for the UI layer.
  */
 object LyricsUtils {
+    const val FINAL_DYNAMIC_LINE_DURATION_MS = 5_000L
+
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
         if (lyrics.isBlank()) return emptyList()
         return try {
@@ -35,12 +38,37 @@ object LyricsUtils {
         }
     }
 
+    fun lyricsForEditing(
+        rawLyrics: String?,
+        entries: List<LyricsEntry>,
+    ): String {
+        val raw = rawLyrics.orEmpty()
+        val original = parseLyrics(raw)
+        // Displayed entries may be retimed for a music video; retain the source timing.
+        if (original.size != entries.size || original.indices.any { original[it].text != entries[it].text }) return raw
+        val translations =
+            original.mapIndexed { index, line ->
+                line.translatedText?.takeIf { it.isNotBlank() } ?: entries[index].translatedText?.takeIf { it.isNotBlank() }
+            }
+        if (original.indices.none { translations[it] != original[it].translatedText && translations[it] != null }) return raw
+        return if (raw.trimStart().startsWith('{')) {
+            MlxJsonParser.withTranslations(raw, translations)
+        } else {
+            MlxParser.withTranslations(raw, original, translations)
+        }
+    }
+
     fun toPlainText(lines: List<LyricsEntry>): String =
         lines.joinToString("\n") { line ->
             listOfNotNull(line.text, line.backgroundText?.takeIf { it.isNotBlank() }).joinToString("\n")
         }
 
     // Playback
+
+    fun combinedLyricsOffsetMs(
+        songOffsetMs: Int,
+        globalOffsetMs: Int,
+    ): Int = (songOffsetMs.toLong() + globalOffsetMs).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
     // Positive offsets advance lyrics, matching legacy backups.
     fun lyricsPositionForOffset(
@@ -53,13 +81,19 @@ object LyricsUtils {
         offsetMs: Int,
     ): Long = (lyricPositionMs - offsetMs).coerceAtLeast(0L)
 
+    fun hasPlaybackTiming(lines: List<LyricsEntry>): Boolean =
+        lines.any { line ->
+            line.time > 0L ||
+                (line.endTime ?: 0L) > 0L ||
+                line.words.orEmpty().any { it.endTime > it.startTime }
+        }
+
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
     ): Int {
-        val threshold = 100L
         for (index in lines.indices) {
-            if (lines[index].time >= position + threshold) return index - 1
+            if (lines[index].time > position) return index - 1
         }
         return lines.lastIndex
     }
@@ -67,13 +101,30 @@ object LyricsUtils {
     fun getLineEndTime(
         line: LyricsEntry,
         nextLine: LyricsEntry?,
+        finalLineDurationMs: Long? = null,
     ): Long {
         val words = line.words
+        val wordsEnd = words?.maxOfOrNull { (it.endTime * 1000).toLong() }
         return when {
-            line.endTime != null -> line.endTime
-            !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
-            nextLine != null -> nextLine.time
-            else -> Long.MAX_VALUE
+            line.endTime != null || wordsEnd != null -> {
+                maxOf(line.endTime ?: Long.MIN_VALUE, wordsEnd ?: Long.MIN_VALUE)
+            }
+
+            nextLine != null -> {
+                nextLine.time
+            }
+
+            finalLineDurationMs != null -> {
+                if (line.time > Long.MAX_VALUE - finalLineDurationMs.coerceAtLeast(0L)) {
+                    Long.MAX_VALUE - 2_000L
+                } else {
+                    (line.time + finalLineDurationMs.coerceAtLeast(0L)).coerceAtMost(Long.MAX_VALUE - 2_000L)
+                }
+            }
+
+            else -> {
+                Long.MAX_VALUE
+            }
         }.coerceAtMost(Long.MAX_VALUE - 2_000L) // Leave room for compact lyrics' trailing grace period.
     }
 
@@ -171,3 +222,10 @@ object LyricsUtils {
         return assignments
     }
 }
+
+internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
+    when {
+        entries.any { entry -> entry.words.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime } } -> LyricsTimingKind.WORD_SYNCED
+        entries.any { it.time > 0L || (it.endTime ?: 0L) > 0L } -> LyricsTimingKind.LINE_SYNCED
+        else -> LyricsTimingKind.UNSYNCED
+    }

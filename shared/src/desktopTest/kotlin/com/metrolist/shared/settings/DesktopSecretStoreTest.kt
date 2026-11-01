@@ -6,8 +6,34 @@ import java.util.Properties
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class DesktopSecretStoreTest {
+    @Test
+    fun unavailableKeychainRecoveryMergesNewerFallbackCredentials() {
+        val directory = createTempDirectory("metrolist-keychain-recovery")
+        try {
+            val fallbackFile = directory.resolve("fallback.properties").toFile()
+            val recoveredFile = directory.resolve("recovered.properties").toFile()
+            val unavailable =
+                UnavailableSecretStore(fallbackFile, IllegalStateException("locked")) {
+                    UnavailableSecretStore(recoveredFile, IllegalStateException("test store")).apply {
+                        put("innerTubeCookie", "old")
+                        put("visitorData", "retained")
+                    }
+                }
+            unavailable.put("innerTubeCookie", "new")
+            unavailable.flush()
+            assertTrue(unavailable.isPending)
+            val recovered = assertNotNull(unavailable.recover())
+            assertEquals("new", recovered.get("innerTubeCookie"))
+            assertEquals("retained", recovered.get("visitorData"))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun newerFallbackSecretsOverrideRecoveredSecureValues() {
         val secure =

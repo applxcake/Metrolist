@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -72,11 +74,14 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.materialkolor.ktx.isLight
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.content.ArtistState
+import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.WaylandDensityProvider
 import com.metrolist.desktop.ui.theme.MetrolistTheme
-import com.metrolist.desktop.window.ObserveHyprlandRenderVisibility
+import com.metrolist.desktop.utils.ComposeTrayManager
+import com.metrolist.desktop.window.WindowVisibility
 import com.metrolist.desktop.window.WindowsMiniPlayerWindowFrame
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
@@ -93,7 +98,8 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.ArtistSubtitle
+import com.metrolist.shared.ui.components.MetadataLink
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
@@ -103,7 +109,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MiniplayerWindow() {
-    if (!PlayerState.showMiniplayer || UiState.showSettings) return
+    if (!PlayerState.showMiniplayer) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
     val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(420.dp, 160.dp)
@@ -135,37 +141,38 @@ fun MiniplayerWindow() {
         state = windowState,
         alwaysOnTop = true,
     ) {
-        ObserveHyprlandRenderVisibility(window)
-        if (OsUtil.isWindows) {
-            val areWeInDarkMode = remember { mutableStateOf(false) }
-            WindowsMiniPlayerWindowFrame(
-                onCloseRequest = { PlayerState.showMiniplayer = false },
-                content = {
+        WindowVisibility(window) {
+            if (OsUtil.isWindows) {
+                val areWeInDarkMode = remember { mutableStateOf(false) }
+                WindowsMiniPlayerWindowFrame(
+                    onCloseRequest = { PlayerState.showMiniplayer = false },
+                    content = {
+                        MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
+                            val colorScheme = MaterialTheme.colorScheme
+                            areWeInDarkMode.value = !MaterialTheme.colorScheme.background.isLight()
+                            WindowDraggableArea {
+                                if (isFocusMode) {
+                                    FocusModeMiniplayer(colorScheme, isNightMode)
+                                } else {
+                                    StandardMiniplayer(colorScheme, isNightMode)
+                                }
+                            }
+                        }
+                    },
+                    state = windowState,
+                    darkTheme = areWeInDarkMode.value,
+                )
+            } else {
+                WaylandDensityProvider {
                     MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
                         val colorScheme = MaterialTheme.colorScheme
-                        areWeInDarkMode.value = !MaterialTheme.colorScheme.background.isLight()
+
                         WindowDraggableArea {
                             if (isFocusMode) {
                                 FocusModeMiniplayer(colorScheme, isNightMode)
                             } else {
                                 StandardMiniplayer(colorScheme, isNightMode)
                             }
-                        }
-                    }
-                },
-                state = windowState,
-                darkTheme = areWeInDarkMode.value,
-            )
-        } else {
-            WaylandDensityProvider {
-                MetrolistTheme(seedColor = seedColor, pureBlack = isNightMode) {
-                    val colorScheme = MaterialTheme.colorScheme
-
-                    WindowDraggableArea {
-                        if (isFocusMode) {
-                            FocusModeMiniplayer(colorScheme, isNightMode)
-                        } else {
-                            StandardMiniplayer(colorScheme, isNightMode)
                         }
                     }
                 }
@@ -201,7 +208,8 @@ private fun StandardMiniplayer(
                 if (Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(64.dp),
+                        artworkPreview = PlayerState.artworkPreview,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(if (OsUtil.isWindows) 6.dp else 16.dp)).blur(60.dp),
                         contentScale = ContentScale.Crop,
                     )
                 }
@@ -233,6 +241,7 @@ private fun StandardMiniplayer(
                     // Album Art
                     AsyncImage(
                         url = PlayerState.currentArtworkUrl ?: "",
+                        artworkPreview = PlayerState.artworkPreview,
                         modifier = Modifier.songThumbSize(PlayerState.currentTrack, 80.dp).clip(RoundedCornerShape(4.dp)),
                         shape = RoundedCornerShape(4.dp),
                         contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -267,12 +276,14 @@ private fun StandardMiniplayer(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val artists = PlayerState.currentTrack?.artists ?: emptyList()
-                            Text(
-                                text = artists.joinToString { it.displayName },
+                            ArtistSubtitle(
+                                artists = artists,
+                                onArtistClick = { artistId ->
+                                    ArtistState.fetchArtistData(artistId)
+                                    ComposeTrayManager.showWindow()
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
                                         .weight(1f, fill = false)
@@ -289,12 +300,15 @@ private fun StandardMiniplayer(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
-                                Text(
+                                MetadataLink(
                                     text = album.name,
+                                    id = album.id,
+                                    onClick = { albumId ->
+                                        PlaylistAlbumState.fetchAlbumData(albumId)
+                                        ComposeTrayManager.showWindow()
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier
                                             .weight(1f, fill = false)
@@ -333,6 +347,7 @@ private fun StandardMiniplayer(
                 IconButton(
                     onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                     modifier = Modifier.size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Fullscreen,
@@ -344,6 +359,7 @@ private fun StandardMiniplayer(
                 IconButton(
                     onClick = { PlayerState.showMiniplayer = false },
                     modifier = Modifier.size(40.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         MetrolistIcons.Outlined.Close,
@@ -382,6 +398,7 @@ private fun FocusModeMiniplayer(
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
                 url = PlayerState.currentArtworkUrl ?: "",
+                artworkPreview = PlayerState.artworkPreview,
                 modifier =
                     Modifier.fillMaxSize().then(
                         if (!OsUtil.isLinux && showControls) Modifier.blur(16.dp) else Modifier,
@@ -419,6 +436,7 @@ private fun FocusModeMiniplayer(
                         IconButton(
                             onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                             modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.FullscreenExit,
@@ -430,6 +448,7 @@ private fun FocusModeMiniplayer(
                         IconButton(
                             onClick = { PlayerState.showMiniplayer = false },
                             modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.Close,
@@ -462,13 +481,14 @@ private fun FocusModeMiniplayer(
                                         velocity = 30.dp,
                                     ),
                         )
-                        Text(
-                            text = PlayerState.currentTrack?.artists?.joinToString { it.displayName } ?: "",
-                            style = MaterialTheme.typography.bodySmall,
+                        ArtistSubtitle(
+                            artists = PlayerState.currentTrack?.artists.orEmpty(),
+                            onArtistClick = { artistId ->
+                                ArtistState.fetchArtistData(artistId)
+                                ComposeTrayManager.showWindow()
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(textAlign = TextAlign.Center),
                             color = Color.White.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -494,6 +514,7 @@ private fun FocusModeMiniplayer(
                                             containerColor = colorScheme.secondaryContainer,
                                             contentColor = colorScheme.onSecondaryContainer,
                                         ),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.SkipPrevious,
@@ -505,7 +526,6 @@ private fun FocusModeMiniplayer(
 
                                 Surface(
                                     onClick = { PlayerState.togglePlay() },
-                                    enabled = !PlayerState.isPlaybackLoading,
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = 0.2f),
                                     modifier = Modifier.size(56.dp),
@@ -548,6 +568,7 @@ private fun FocusModeMiniplayer(
                                             containerColor = colorScheme.secondaryContainer,
                                             contentColor = colorScheme.onSecondaryContainer,
                                         ),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Rounded.SkipNext,

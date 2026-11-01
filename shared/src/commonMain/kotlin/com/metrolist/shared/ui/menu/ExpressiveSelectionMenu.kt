@@ -7,13 +7,13 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +34,7 @@ import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -60,7 +61,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
         DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismissRequest) {
             DropdownMenuGroup(
                 shapes = MenuDefaults.groupShape(0, 1),
-                modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 480.dp).verticalScrollWithDrag(rememberScrollState()),
             ) {
                 options.forEachIndexed { index, option ->
                     val shapes = MenuDefaults.itemShape(index, options.size)
@@ -75,7 +76,11 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                     val focusRequester = remember { FocusRequester() }
                     val initiallyFocused = if (selectedOption == null) index == 0 else option == selectedOption
                     if (initiallyFocused) RequestTvFocus(focusRequester)
-                    val itemModifier = Modifier.focusRequester(focusRequester).tvFocusHighlight(shapes.shape)
+                    val itemModifier =
+                        Modifier.focusRequester(focusRequester).tvFocusHighlight(
+                            shape = if (option == selectedOption) shapes.selectedShape else shapes.shape,
+                            scale = 1f,
+                        )
                     if (selectedOption == null) {
                         DropdownMenuItem(
                             onClick = onClick,
@@ -87,7 +92,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                             enabled = optionEnabled(option),
                         )
                     } else {
-                        DropdownMenuItem(
+                        SelectableDropdownMenuItem(
                             selected = option == selectedOption,
                             onClick = onClick,
                             text = text,

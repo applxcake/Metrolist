@@ -4,6 +4,7 @@ import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -78,5 +79,39 @@ internal class CanvasPlaybackRecovery {
         attempted = true
         if (!expired) reportFailure()
         return if (refreshAllowed) refresh() else null
+    }
+}
+
+// Keep completed (including unavailable) lookups across repeats and visibility changes.
+internal class CanvasFetchRequest(
+    private val scope: CoroutineScope,
+) {
+    private var visible = false
+    private var key: String? = null
+    private var job: Job? = null
+
+    fun setVisible(value: Boolean) {
+        visible = value
+        if (!value && job?.isCompleted == false) invalidate()
+    }
+
+    fun launch(
+        key: String,
+        block: suspend CoroutineScope.() -> Unit,
+    ) {
+        if (!visible || this.key == key) return
+        invalidate()
+        this.key = key
+        job = scope.launchCanvasFetch(block)
+    }
+
+    fun invalidate() {
+        job?.cancel()
+        job = null
+        key = null
+    }
+
+    suspend fun join() {
+        job?.join()
     }
 }

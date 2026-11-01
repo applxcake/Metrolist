@@ -17,6 +17,8 @@ data class WordTimestamp(
      * as the main words; renderers can style them differently (smaller, italic).
      */
     val isBackground: Boolean = false,
+    /** True when this interval was synthesized from the containing line rather than supplied as word timing. */
+    val isLineTimed: Boolean = false,
 )
 
 //  Line entry ─
@@ -35,6 +37,7 @@ data class LyricsEntry(
     val romanizedWords: List<WordTimestamp>? = null,
     val songPart: String? = null,
     val backgroundText: String? = null,
+    val backgroundTranslatedText: String? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
@@ -77,6 +80,7 @@ data class MlxMeta(
     val version: String = "1.0",
     val lyricSource: String? = null,
     val lastFetched: String? = null,
+    val ignoreRetiming: Boolean = false,
     val provider: String? = null,
     val subprovider: String? = null,
     val sourceFormat: String? = null,
@@ -148,6 +152,8 @@ fun lyricsProviderLabel(
 data class LyricsWithProvider(
     val lyrics: String,
     val provider: String,
+    val isComplete: Boolean = true,
+    val isUserSelected: Boolean = false,
 )
 
 enum class LyricsTimingKind {

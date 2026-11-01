@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
@@ -13,34 +15,44 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
+import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.song_count
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.model.sortedForPlaylistPicker
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -48,13 +60,31 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun PlaylistChooser(
     playlists: List<Playlist>,
+    membership: Set<String>,
     onDismiss: () -> Unit,
     onChoosePlaylist: (Playlist) -> Unit,
+    selectedIds: Set<String>,
+    completedIds: Set<String>,
+    failedIds: Set<String>,
+    onAdd: () -> Unit,
     modifier: Modifier = Modifier,
     onCreatePlaylist: (() -> Unit)? = null,
     busy: Boolean = false,
     failed: Boolean = false,
 ) {
+    val sort = Settings.shared.playlistPickerSort
+    val direction = Settings.shared.playlistPickerSortDirection
+    val sortedPlaylists =
+        remember(playlists, sort, direction) {
+            playlists.sortedForPlaylistPicker(
+                sort,
+                direction,
+                name = { it.title },
+                addedAt = { it.playlist.bookmarkedAt ?: it.playlist.createdAt },
+                lastUpdated = { it.playlist.lastUpdateTime },
+                songCount = { it.songCount },
+            )
+        }
     Column(modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -75,6 +105,7 @@ internal fun PlaylistChooser(
             FilledTonalIconButton(
                 onClick = onDismiss,
                 enabled = !busy,
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Close,
@@ -102,10 +133,12 @@ internal fun PlaylistChooser(
             )
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+        PlaylistPickerOrderControls(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+
+        DragScrollableColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (onCreatePlaylist != null) {
                 item {
@@ -132,46 +165,69 @@ internal fun PlaylistChooser(
                 }
             }
 
-            item {
-                Material3MenuGroup(
-                    items =
-                        playlists.map { playlist ->
-                            Material3MenuItemData(
-                                icon = {
-                                    if (!playlist.thumbnailUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            url = playlist.thumbnailUrl,
-                                            contentDescription = null,
-                                            modifier =
-                                                Modifier
-                                                    .size(40.dp)
-                                                    .clip(ComponentShapes.SmallThumbnailShape),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                },
-                                title = { Text(playlist.title) },
-                                description = {
-                                    Text(
-                                        pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount),
-                                    )
-                                },
-                                onClick =
-                                    if (busy) {
-                                        null
-                                    } else {
-                                        { onChoosePlaylist(playlist) }
+            itemsIndexed(sortedPlaylists, key = { _, playlist -> playlist.id }) { index, playlist ->
+                val containsSongs = playlist.id in membership
+                Material3MenuGroupItem(
+                    item =
+                        Material3MenuItemData(
+                            icon = {
+                                PlaylistCoverImage(
+                                    url = playlist.thumbnailUrl,
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(ComponentShapes.SmallThumbnailShape),
+                                )
+                            },
+                            title = { Text(playlist.title) },
+                            description = {
+                                Text(
+                                    when (playlist.id) {
+                                        in failedIds -> stringResource(Res.string.playlist_update_failed)
+                                        in completedIds -> stringResource(Res.string.done)
+                                        else -> pluralStringResource(Res.plurals.song_count, playlist.songCount, playlist.songCount)
                                     },
-                            )
-                        },
+                                )
+                                if (containsSongs) {
+                                    Text(stringResource(Res.string.already_in_playlist_name, playlist.title))
+                                }
+                            },
+                            cardColors =
+                                if (containsSongs) {
+                                    CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                } else {
+                                    null
+                                },
+                            onClick =
+                                if (busy || playlist.id in completedIds) {
+                                    null
+                                } else {
+                                    { onChoosePlaylist(playlist) }
+                                },
+                            trailingContent = {
+                                Checkbox(
+                                    checked = playlist.id in selectedIds,
+                                    enabled = !busy && playlist.id !in completedIds,
+                                    onCheckedChange = { onChoosePlaylist(playlist) },
+                                    modifier = Modifier.semantics { contentDescription = playlist.title },
+                                )
+                            },
+                        ),
+                    index = index,
+                    count = playlists.size,
                 )
             }
+        }
+        Button(
+            onClick = onAdd,
+            enabled = !busy && selectedIds.any { it !in completedIds },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(Res.string.add))
         }
     }
 }

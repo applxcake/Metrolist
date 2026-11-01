@@ -2,13 +2,14 @@ package com.metrolist.shared.playback
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
 data class SleepTimerState(
@@ -23,6 +24,7 @@ interface SleepTimerPlayer {
     val isAvailable: Boolean
     val currentPositionMs: Long
     val durationMs: Long
+    val playbackProgress: Flow<Pair<Long, Long>>
     var pauseAtEndOfMediaItems: Boolean
 
     fun pause()
@@ -49,6 +51,8 @@ open class SleepTimerController(
     }
 
     private var timerJob: Job? = null
+    private var appliedGain = 1f
+    private var fadeDurationMs: Long? = null
     private val _state = MutableStateFlow(SleepTimerState())
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
 
@@ -62,6 +66,7 @@ open class SleepTimerController(
         if (durationMs <= 0L) return
         cancel()
         val deadline = elapsedRealtimeMs() + durationMs
+        fadeDurationMs = minOf(FADE_DURATION_MS, durationMs)
         _state.value = SleepTimerState(true, durationMs, durationMs, fadeOut = fadeOut)
         timerJob =
             scope.launch {
@@ -74,7 +79,10 @@ open class SleepTimerController(
                         finish()
                         break
                     }
-                    delay(updateIntervalMs.coerceAtMost(remainingMs).milliseconds)
+                    val subscribers = _state.subscriptionCount.value
+                    val untilFade = if (fadeOut) (remainingMs - FADE_DURATION_MS).coerceAtLeast(0L) else remainingMs
+                    val waitMs = if (subscribers > 0 || untilFade == 0L) updateIntervalMs.coerceAtMost(remainingMs) else untilFade
+                    withTimeoutOrNull(waitMs) { _state.subscriptionCount.first { it != subscribers } }
                 }
             }
     }
@@ -84,15 +92,15 @@ open class SleepTimerController(
         player.cancelCrossfadeTransition()
         if (!player.isAvailable) return
         val remainingMs = currentTrackRemainingMs()
+        fadeDurationMs = remainingMs?.coerceIn(1L, FADE_DURATION_MS)
         player.pauseAtEndOfMediaItems = true
         _state.value = SleepTimerState(true, remainingMs, remainingMs, true, fadeOut)
         timerJob =
             scope.launch {
-                while (isActive && _state.value.stopAfterCurrentSong) {
-                    val currentRemainingMs = currentTrackRemainingMs()
-                    _state.value = _state.value.copy(remainingMs = currentRemainingMs)
-                    updateFade(currentRemainingMs)
-                    delay(updateIntervalMs.milliseconds)
+                player.playbackProgress.collect { (position, duration) ->
+                    val remaining = if (duration > 0L) (duration - position).coerceAtLeast(0L) else null
+                    _state.value = _state.value.copy(remainingMs = remaining)
+                    updateFade(remaining)
                 }
             }
     }
@@ -101,6 +109,8 @@ open class SleepTimerController(
         timerJob?.cancel()
         timerJob = null
         player.pauseAtEndOfMediaItems = false
+        appliedGain = 1f
+        fadeDurationMs = null
         player.setSleepTimerGain(1f)
         _state.value = SleepTimerState()
     }
@@ -119,6 +129,8 @@ open class SleepTimerController(
         timerJob?.cancel()
         timerJob = null
         player.pauseAtEndOfMediaItems = false
+        appliedGain = 1f
+        fadeDurationMs = null
         player.setSleepTimerGain(1f)
         _state.value = SleepTimerState()
     }
@@ -128,13 +140,21 @@ open class SleepTimerController(
         return (player.durationMs - player.currentPositionMs).coerceAtLeast(0L)
     }
 
+    private fun applyGain(gain: Float) {
+        if (appliedGain == gain) return
+        appliedGain = gain
+        player.setSleepTimerGain(gain)
+    }
+
     private fun updateFade(remainingMs: Long?) {
+        if (fadeDurationMs == null && remainingMs != null) fadeDurationMs = remainingMs.coerceIn(1L, FADE_DURATION_MS)
+        val fadeDuration = fadeDurationMs ?: FADE_DURATION_MS
         val gain =
-            if (_state.value.fadeOut && remainingMs != null && remainingMs <= FADE_DURATION_MS) {
-                remainingMs.toFloat() / FADE_DURATION_MS
+            if (_state.value.fadeOut && remainingMs != null && remainingMs <= fadeDuration) {
+                remainingMs.toFloat() / fadeDuration
             } else {
                 1f
             }
-        player.setSleepTimerGain(gain)
+        applyGain(gain)
     }
 }

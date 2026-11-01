@@ -11,11 +11,13 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,11 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SliderDefaults
@@ -49,10 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -66,6 +72,7 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -78,7 +85,13 @@ internal fun CanvasContentOrderSetting(
     val settings = Settings.shared
     val contentOrder = CanvasContentSource.parseOrder(settings.canvasContentOrder)
     val availableSources =
-        contentOrder.filter { platform == SettingsPlatform.ANDROID || it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO }
+        contentOrder.filter {
+            when (platform) {
+                SettingsPlatform.ANDROID -> true
+                SettingsPlatform.DESKTOP -> it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO
+                SettingsPlatform.IOS -> it == CanvasContentSource.APPLE_MUSIC
+            }
+        }
     val enabledSources = CanvasContentSource.parseEnabled(settings.canvasEnabledSources)
 
     fun move(
@@ -109,7 +122,7 @@ internal fun CanvasContentOrderSetting(
                     )
                     if (source == CanvasContentSource.SPOTIFY_CANVAS && settings.spotifySession.isBlank()) {
                         if (onSpotifySignIn != null) {
-                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled) {
+                            TextButton(onClick = onSpotifySignIn, enabled = sourceEnabled, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(Res.string.spotify_sign_in))
                             }
                         } else {
@@ -122,6 +135,7 @@ internal fun CanvasContentOrderSetting(
                         move(source, availableSources[index - 1])
                     },
                     enabled = sourceEnabled && index > 0,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
@@ -130,6 +144,7 @@ internal fun CanvasContentOrderSetting(
                         move(source, availableSources[index + 1])
                     },
                     enabled = sourceEnabled && index < availableSources.lastIndex,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
@@ -183,6 +198,7 @@ internal fun LyricsProviderOrderSetting() {
                         settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index > 0,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
@@ -192,6 +208,7 @@ internal fun LyricsProviderOrderSetting() {
                         settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
                     },
                     enabled = index < providerOrder.lastIndex,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
@@ -334,7 +351,7 @@ internal fun sliderStyleChoices(): List<SettingsChoice> =
     listOf(
         SettingsChoice(
             SliderStyle.DEFAULT.name,
-            stringResource(Res.string.settings_default),
+            stringResource(Res.string.slider_standard),
             preview = { SliderStylePreview(SliderStyle.DEFAULT) },
         ),
         SettingsChoice(
@@ -357,7 +374,8 @@ internal fun sliderStyleChoices(): List<SettingsChoice> =
 @Composable
 internal fun SliderStylePreview(
     style: SliderStyle,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier.width(72.dp),
+    trackThicknessDp: Float = Settings.shared.sliderTrackThicknessDp,
 ) {
     val defaultColors = SliderDefaults.colors()
     val colors =
@@ -372,10 +390,11 @@ internal fun SliderStylePreview(
         value = 0.6f,
         onValueChange = {},
         onValueChangeFinished = {},
-        modifier = modifier.width(72.dp).clearAndSetSemantics {},
+        modifier = modifier.clearAndSetSemantics {},
         style = style,
         colors = colors,
         isPlaying = true,
+        trackThicknessDp = trackThicknessDp,
         enabled = false,
     )
 }
@@ -394,12 +413,12 @@ internal fun ThemeSeedColorSetting(
     val presets =
         remember {
             listOf(
-                Color(0xFF6750A4),
-                Color(0xFF006A6A),
-                Color(0xFF386A20),
-                Color(0xFF8C4A60),
-                Color(0xFF9C4146),
-                Color(0xFF765A00),
+                Color(0xFF6750A4) to Res.string.theme_color_purple,
+                Color(0xFF006A6A) to Res.string.theme_color_teal,
+                Color(0xFF386A20) to Res.string.theme_color_green,
+                Color(0xFF8C4A60) to Res.string.theme_color_rose,
+                Color(0xFF9C4146) to Res.string.theme_color_red,
+                Color(0xFF765A00) to Res.string.theme_color_gold,
             )
         }
     Column(
@@ -408,27 +427,41 @@ internal fun ThemeSeedColorSetting(
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            presets.forEach { color ->
-                val selected = color.toHexRgb() == selectedColor.toHexRgb()
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val paletteStyle = Settings.shared.themePaletteStyle
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            presets.forEach { (color, labelResource) ->
+                val label = stringResource(labelResource)
+                val isSelected = color.toHexRgb() == selectedColor.toHexRgb()
+                val scheme = remember(color, isDark, paletteStyle) { themeColorScheme(color, isDark, paletteStyle) }
                 Surface(
                     modifier =
                         Modifier
-                            .size(40.dp)
-                            .border(
-                                width = if (selected) 3.dp else 1.dp,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                            .size(48.dp)
+                            .semantics {
+                                contentDescription = label
+                                selected = isSelected
+                            }.border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
                                 shape = CircleShape,
                             ),
                     shape = CircleShape,
-                    color = color,
+                    color = scheme.surfaceContainerHighest,
                     onClick = {
                         hex = color.toHexRgb()
                         onColorSelected(color.value.toLong())
                         focusManager.clearFocus()
                         keyboardController?.hide()
                     },
-                ) {}
+                ) {
+                    // Same split as Android's wallpaper colour picker: primary on top, secondary and tertiary below.
+                    Canvas(Modifier.fillMaxSize().padding(if (isSelected) 6.dp else 4.dp)) {
+                        drawArc(scheme.primary, 180f, 180f, useCenter = true)
+                        drawArc(scheme.secondary, 90f, 90f, useCenter = true)
+                        drawArc(scheme.tertiary, 0f, 90f, useCenter = true)
+                    }
+                }
             }
         }
         val isFullValidHex = hex.length == 6 && hex.toLongOrNull(16) != null
@@ -461,6 +494,7 @@ internal fun ThemeSeedColorSetting(
                             focusManager.clearFocus()
                             keyboardController?.hide()
                         },
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Filled.Check,

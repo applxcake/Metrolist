@@ -1,8 +1,11 @@
 package com.metrolist.shared.api.artwork
 
 import com.metrolist.shared.settings.YouTubeCanvasMode
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import io.ktor.http.Url
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.random.Random
 
 private const val YOUTUBE_CANVAS_CLIP_LENGTH_MS = 3_000L
@@ -43,11 +46,11 @@ data class YouTubeCanvasClip(
 
 fun youtubeCanvasPlaybackClips(
     mode: YouTubeCanvasMode,
-    durationMs: Long?,
+    resource: PlaybackResource,
     randomStart: (Long) -> Long = Random::nextLong,
 ): List<YouTubeCanvasClip> =
     when (mode) {
-        YouTubeCanvasMode.SHORT_CLIPS -> youtubeCanvasClips(durationMs, randomStart)
+        YouTubeCanvasMode.SHORT_CLIPS -> youtubeCanvasClips(resource.durationSeconds?.times(1000L), randomStart)
         YouTubeCanvasMode.FULL_VIDEO -> emptyList()
     }
 
@@ -73,7 +76,7 @@ suspend fun runYouTubeCanvasPlaybackClock(
     clips: List<YouTubeCanvasClip>,
     currentPositionMs: () -> Long,
     isPlaying: () -> Boolean,
-    playWhenReady: () -> Boolean,
+    playWhenReady: StateFlow<Boolean>,
     isEnded: () -> Boolean,
     updatePlaybackPosition: (Long) -> Unit,
     seekTo: (Long) -> Unit,
@@ -87,11 +90,13 @@ suspend fun runYouTubeCanvasPlaybackClock(
     }
     if (clips.isNotEmpty()) seekToClip()
     while (true) {
+        playWhenReady.first { it }
         delay(100L)
+        if (!playWhenReady.value) continue
         val position = currentPositionMs()
         val playing = isPlaying()
         val ended = isEnded()
-        if (clips.isNotEmpty() && playWhenReady() && (ended || (playing && position >= clips[clipIndex].endMs))) {
+        if (clips.isNotEmpty() && playWhenReady.value && (ended || (playing && position >= clips[clipIndex].endMs))) {
             clipIndex = (clipIndex + 1) % clips.size
             seekToClip()
         } else if (playing && !ended && (clips.isEmpty() || position >= clips[clipIndex].startMs)) {

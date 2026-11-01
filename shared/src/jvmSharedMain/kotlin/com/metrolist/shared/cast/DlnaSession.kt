@@ -1,5 +1,6 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +24,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -124,8 +126,9 @@ internal class DlnaSession(
             )
         }
         if (positionMs > 0L) {
-            runCatching { seekTo(positionMs) }
+            seekTo(positionMs)
         }
+        // Loading media must preserve the receiver's volume, not apply the local player's gain.
         if (autoplay) play()
         _state.value =
             CastSessionState(
@@ -133,7 +136,7 @@ internal class DlnaSession(
                 isPlaying = autoplay,
                 positionMs = positionMs,
                 durationMs = media.durationMs,
-                volume = volume,
+                volume = readVolume() ?: _state.value.volume,
                 mediaGeneration = mediaGeneration,
             )
         if (pollingJob == null) {
@@ -188,17 +191,20 @@ internal class DlnaSession(
         withContext(Dispatchers.IO) {
             val controlUrl = descriptor.renderingControlUrl ?: return@withContext
             val controlType = descriptor.renderingControlType ?: return@withContext
-            soap(
-                controlUrl,
-                controlType,
-                "SetVolume",
-                "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>${(
-                    volume.coerceIn(
-                        0f,
-                        1f,
-                    ) * 100
-                ).toInt()}</DesiredVolume>",
-            )
+            val requestedVolume = (volume.coerceIn(0f, 1f) * 100).toInt()
+            runCatching {
+                soap(
+                    controlUrl,
+                    controlType,
+                    "SetVolume",
+                    "<InstanceID>0</InstanceID><Channel>Master</Channel><DesiredVolume>$requestedVolume</DesiredVolume>",
+                )
+            }.onSuccess {
+                _state.value = _state.value.copy(volume = requestedVolume / 100f)
+            }.onFailure {
+                Logger.w("DlnaSession", "Volume control failed: ${it::class.simpleName}")
+            }
+            Unit
         }
 
     override suspend fun stop() =
@@ -228,23 +234,7 @@ internal class DlnaSession(
         val positionMs = position.text("RelTime")?.let(::parseDlnaTime) ?: current.positionMs
         val durationMs = position.text("TrackDuration")?.let(::parseDlnaTime)?.takeIf { it > 0L } ?: current.durationMs
         val transportState = transport.text("CurrentTransportState")
-        var volume = current.volume
-        val renderingUrl = descriptor.renderingControlUrl
-        val renderingType = descriptor.renderingControlType
-        if (renderingUrl != null && renderingType != null) {
-            val volumeResponse =
-                soap(
-                    renderingUrl,
-                    renderingType,
-                    "GetVolume",
-                    "<InstanceID>0</InstanceID><Channel>Master</Channel>",
-                )
-            volume = volumeResponse
-                .text("CurrentVolume")
-                ?.toFloatOrNull()
-                ?.div(100f)
-                ?.coerceIn(0f, 1f) ?: volume
-        }
+        val volume = readVolume() ?: current.volume
         val isPlaying = transportState == "PLAYING" || transportState == "TRANSITIONING"
         _state.value =
             CastSessionState(
@@ -262,6 +252,18 @@ internal class DlnaSession(
                     ),
                 mediaGeneration = pollGeneration,
             )
+    }
+
+    private fun readVolume(): Float? {
+        val url = descriptor.renderingControlUrl ?: return null
+        val type = descriptor.renderingControlType ?: return null
+        return runCatching {
+            soap(url, type, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>")
+                .text("CurrentVolume")
+                ?.toFloatOrNull()
+                ?.div(100f)
+                ?.coerceIn(0f, 1f)
+        }.getOrNull()
     }
 
     private fun soap(
@@ -303,7 +305,7 @@ internal fun formatDlnaTime(positionMs: Long): String {
     val hours = totalSeconds / 3600L
     val minutes = totalSeconds % 3600L / 60L
     val seconds = totalSeconds % 60L
-    return "%02d:%02d:%02d".format(hours, minutes, seconds)
+    return "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds)
 }
 
 internal fun parseDlnaTime(value: String): Long? {

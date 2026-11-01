@@ -5,24 +5,33 @@
 
 package com.metrolist.android.ui.theme
 
+import android.app.UiModeManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
-import com.materialkolor.dynamiccolor.ColorSpec
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.colorResource
+import androidx.core.view.WindowCompat
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
@@ -32,6 +41,7 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.pureBlack
+import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,35 +55,55 @@ fun MetrolistTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val lightStatusBars = !darkTheme && SystemBarAppearance.imageOwners == 0
+    SideEffect {
+        context.findActivity()?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = lightStatusBars
+                isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
     val isTv = remember(context) { context.isAndroidTv() }
-    val paletteStyle = Settings.shared.themePaletteStyle.toMaterialKolorStyle()
+    val paletteStyle = Settings.shared.themePaletteStyle
 
     // Determine if system dynamic colors should be used (Android S+ and dynamicColor enabled)
     val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+    val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) rememberSystemContrast(context) else 0f
+
     // Select the appropriate color scheme generation method
     val baseColorScheme =
         if (useSystemDynamicColor) {
-            // Exact system roles on Android 14+; re-read when the wallpaper palette changes the configuration.
             val configuration = LocalConfiguration.current
-            remember(context, configuration, darkTheme) { systemDynamicColorScheme(context, darkTheme) }
+            val wallpaperSeed = colorResource(android.R.color.system_accent1_500)
+            remember(context, configuration, darkTheme, contrast, paletteStyle, wallpaperSeed) {
+                // Tonal Spot is Android's own style, so keep the exact system roles for it.
+                if (paletteStyle == ThemePaletteStyle.TONAL_SPOT) {
+                    systemDynamicColorScheme(context, darkTheme)
+                } else {
+                    themeColorScheme(wallpaperSeed, darkTheme, paletteStyle, contrast.toDouble())
+                }
+            }
         } else {
             val generateScheme = {
-                dynamicColorScheme(
-                    seedColor = themeColor,
-                    isDark = darkTheme,
-                    specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                    style = paletteStyle,
-                )
+                themeColorScheme(themeColor, darkTheme, paletteStyle, contrast.toDouble())
             }
             // Keep the current palette during artwork changes, but never mix light and dark roles.
-            key(darkTheme) {
+            key(darkTheme, contrast) {
+                val initial = remember { (themeColor to paletteStyle) to generateScheme() }
                 val scheme by produceState(
-                    initialValue = remember { generateScheme() },
+                    initialValue = initial.second,
                     key1 = themeColor,
                     key2 = paletteStyle,
                 ) {
-                    value = withContext(Dispatchers.Default) { generateScheme() }
+                    value =
+                        if (initial.first == (themeColor to paletteStyle)) {
+                            initial.second
+                        } else {
+                            withContext(Dispatchers.Default) { generateScheme() }
+                        }
                 }
                 scheme
             }
@@ -102,15 +132,23 @@ fun MetrolistTheme(
     }
 }
 
-private fun ThemePaletteStyle.toMaterialKolorStyle(): PaletteStyle =
-    when (this) {
-        ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
-        ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
-        ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
-        ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
-        ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
-        ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
-        ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+@Composable
+private fun rememberSystemContrast(context: Context): Float {
+    val modeManager = remember(context) { context.getSystemService(UiModeManager::class.java) }
+    var contrast by remember(modeManager) { mutableFloatStateOf(modeManager.contrast) }
+    DisposableEffect(modeManager) {
+        val listener = UiModeManager.ContrastChangeListener { contrast = it }
+        modeManager.addContrastChangeListener(context.mainExecutor, listener)
+        contrast = modeManager.contrast
+        onDispose { modeManager.removeContrastChangeListener(listener) }
     }
+    return contrast
+}
 
 fun Bitmap.extractThemeColor(): Color = ThemeColorExtractor().extractSeedColor(this)
+
+// Headers can overlap during navigation transitions.
+internal object SystemBarAppearance {
+    var imageOwners by mutableIntStateOf(0)
+}

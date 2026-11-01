@@ -15,6 +15,58 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpotifyUrlPlaylistImporterTest {
+    @Test
+    fun missingPaginationCredentialsAndTruncatedResponsesFailInsteadOfReturningTheEmbed() =
+        runBlocking {
+            for (failure in listOf("access", "client", "parse", "empty")) {
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            when {
+                                request.url.toString().contains("/embed/") -> {
+                                    respondHtml(createEmbedHtml(100, failure != "access"))
+                                }
+
+                                request.url.toString().contains("clienttoken") -> {
+                                    respondJson(
+                                        if (failure ==
+                                            "client"
+                                        ) {
+                                            "{}"
+                                        } else {
+                                            """
+                                            {"granted_token":{"token":"test","expires_after_seconds":3600}}
+                                            """.trimIndent()
+                                        },
+                                    )
+                                }
+
+                                else -> {
+                                    respondJson(
+                                        if (failure ==
+                                            "parse"
+                                        ) {
+                                            "invalid"
+                                        } else {
+                                            """
+                                            {"data":{"playlistV2":{"content":{"totalCount":150,"items":[]}}}}
+                                            """.trimIndent()
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                    )
+                try {
+                    SpotifyUrlPlaylistImporter.resetClientForTests(client)
+                    val result = SpotifyUrlPlaylistImporter.loadPlaylist("spotify:playlist:test")
+                    assertEquals(ImportErrorKey.IncompleteSource, (result.exceptionOrNull() as ImportException).errorKey)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
     @After
     fun tearDown() {
         SpotifyUrlPlaylistImporter.resetClientForTests(null)
@@ -38,6 +90,7 @@ class SpotifyUrlPlaylistImporterTest {
     @Test
     fun parseUrlCorrectlyExtractsPlaylistAndAlbumIds() =
         runBlocking {
+            SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(MockEngine { respondHtml(createEmbedHtml(1, false)) }))
             val validUrls =
                 listOf(
                     "https://open.spotify.com/playlist/37i9dQZF1DXbTxeAdrVG2l" to "37i9dQZF1DXbTxeAdrVG2l",
@@ -276,7 +329,7 @@ class SpotifyUrlPlaylistImporterTest {
         }
 
     @Test
-    fun fallsBackGracefullyToEmbedTracksIfPathfinderFails() =
+    fun reportsIncompleteSourceIfPathfinderFails() =
         runBlocking {
             val mockHtml =
                 createEmbedHtml(
@@ -309,8 +362,7 @@ class SpotifyUrlPlaylistImporterTest {
             SpotifyUrlPlaylistImporter.resetClientForTests(HttpClient(engine))
 
             val result = SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678")
-            assertTrue("Import must still succeed with available embed tracks even if Pathfinder fails", result.isSuccess)
-            assertEquals(100, result.getOrThrow().tracks.size)
+            assertEquals(ImportErrorKey.IncompleteSource, (result.exceptionOrNull() as ImportException).errorKey)
         }
 
     @Test

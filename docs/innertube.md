@@ -1,0 +1,165 @@
+# InnerTube integration
+
+## Dependency development
+
+InnerTubeX lives in [its own repository](https://github.com/MetrolistGroup/innertubex). `innerTubeXVersion` in `gradle.properties` pins the hosted JitPack artifact. Normal app builds do not need a source checkout.
+
+For local dependency work, use one of these mutually exclusive options:
+
+- `-PuseLocalInnerTubeX` substitutes the sibling `../innertubex` composite build.
+- `-PuseMavenLocalInnerTubeX -PinnerTubeXVersion=<local-version>` uses Maven local.
+
+With the composite build, add `-PuseLocalQuackJS` to substitute InnerTubeX's QuackJS dependency from `../quackjs`. These flags do not change hosted pins.
+
+QuackJS handles player signature and throttling transforms. Unsupported transforms fail closed. It does not replace WebView/PO-token/BotGuard attestation. The old EJS startup and cache APIs are compatibility no-ops; existing EJS cache files remain untouched.
+
+## Repository and pagination rules
+
+App callers use `YouTubeRepository` under `shared/src/commonMain/kotlin/com/metrolist/shared/api/`. Preserve these behaviors when changing loading or synchronization:
+
+- `getPlaylistPages` and `playlistPages` are cold flows without prefetch. `first()` must not request a continuation. Retain the last successful cursor to resume through `playlistPages(cursor).drop(1)`.
+- History pagination fetches at most four continuation branches concurrently, including when traversing the full history without a request-count cap. Cancellation stops the active batch and queued branches.
+- Imported history stores absolute date-bucket labels in the request locale and a separate server row order. Relative headings resolve to calendar dates (including locale week boundaries); month headings stay month-only. Refresh repairs token-matched remote rows without overwriting measured local timestamps. These labels remain valid offline and are refreshed in the current content locale on synchronization.
+- Remote date buckets are excluded from hourly charts, even when listening duration is known; they still count in daily and total statistics. Legacy imports with neither a measured listening duration nor a date label also omit exact elapsed-time labels and hourly counts. Synchronization replaces their estimated timestamps with date buckets under the same repair policy.
+- Each playlist emission contains a page delta. Preserve duplicate occurrences using `(id, playlistSetVideoId)`, not song ID alone. Album deltas need the existing cumulative/final decoration helpers.
+- `getPodcastPages` emits episode deltas deduplicated by episode ID. It follows every distinct forward continuation token, including multiple branches in the first or later responses. Pending and consumed tokens travel with each page so scroll requests and retries retain sibling branches without repeating completed ones. Supply saved membership when needed; it does not fetch that membership itself. Request errors, account changes and cancellation must propagate. Android and desktop use `PodcastPager` to publish the first page immediately, fetch one continuation at a time near the list end, and retain loaded rows and the failed cursor for explicit retry. Saved membership loads concurrently. First pages are cached for five minutes (at most eight shows), keyed by account/session and locale; saving a show invalidates its entry. Continuation decoding runs off the UI thread. Screen loaders reject continuations after a session change. Whole-podcast actions still load all episodes. `getPodcast` retains collected episodes and a non-null continuation after a pagination failure; shared mobile shows Retry and passes that partial page back as `initialPage` to resume the failed continuation.
+- Pass `loadAllPages = false` to `getBrowsePageData` or `getHomeSectionsContinuation` for interactive shelf loading. Their defaults remain `true`. Fetch shelf continuations with the originating login policy and retain retryable cursors.
+- Home Listen Again expansion uses the source section's browse ID and parameters. On mobile, a shelf populated from local listening history opens its local items without a browse request.
+- `PlaylistPage.isOffline` marks an incomplete local snapshot. Never replace full stored membership, remote counts or account likes with it. Liked-song sync disables offline fallback. Stored playlists replace membership only after a successful complete load.
+- Authenticated browse and next responses reconcile explicit song votes. A disliked vote with a parsed song row stores its metadata for the Privacy list. The `VLLM` liked-song refresh does not enumerate previously disliked songs; a fresh install discovers only dislikes exposed by responses it browses.
+- A playlist queue finishes its continuations before adding recommendations. Android playlist Shuffle completes the playlist before starting the queue, including when launched from a playlist card, so it picks from every song; a failed continuation leaves it unstarted so it can be retried. Respect Auto load more, including in-flight results. Listen Together guest requests and Device Connect replacements still require complete wire snapshots.
+
+Radio queues on Android, desktop and iOS retain the last 500 suggested song IDs in memory across queue replacements. They prefer unseen candidates and try up to two more pages after finding only recent suggestions. Empty or fully filtered pages can advance within an overall ten-page limit per selection. Exhausted or failed continuation searches reuse eligible recent songs, oldest first, so a limited candidate pool does not leave the queue empty. Only accepted suggestions enter this history; restarting the playback controller clears it.
+
+Podcast rows and browse cards show Played from existing episode history or a positive saved playback position. A saved position and known duration add a progress bar; history alone does not imply completion. The shared database projection is observed only while episode indicators are visible. Android and desktop show a podcast skeleton before the first page, a bottom loading indicator during pagination, and a retry row on errors.
+
+Podcast pages retain the episode subtitle and playback duration text supplied by YouTube, including localized dates and units in either `runs` or `simpleText`. Display does not depend on recognizing English metadata; numeric durations remain separate for playback and progress indicators.
+
+Offline loading checks use `PodcastPagerTest` and `PodcastContinuationTest`: first-page demand makes one request without prefetch, duplicate demand cannot overlap requests, retry requests only the failed cursor, and a warm first-page cache makes no browse request. These are deterministic request-count and simulated-latency checks, not measurements of live YouTube or device rendering time.
+
+Desktop keeps cached liked songs visible during refresh. With no cached likes, it displays page previews while loading; only a complete successful refresh replaces saved membership. Full-collection actions wait for completion. Partial likes cannot be reordered, and local votes made during loading are preserved.
+
+Desktop publishes the first page of an uncached playlist while completing it in the background. Full-playlist playback, shuffle and download actions wait for completion; the cache is replaced only after all pages succeed. Android completes paginated playlists before presenting a global sort.
+
+Liked-song refreshes retain pending unlikes until a complete playlist response confirms absence; HTTP success or a neutral row vote alone does not confirm playlist removal. Date Added uses a persisted recency sequence, independent of remote refresh order and manual reordering. Existing snapshots seed recency on upgrade; newly discovered remote likes are prepended in server order because the API does not supply historical like dates.
+
+Previously saved local-only albums can be recovered from the album menu with **Save to YouTube Music** on Android, desktop and iOS while signed in. This explicitly saves the album to the selected account using fresh canonical metadata and repairs its artist associations. Recovery preserves the bookmark date and stored tracks; failed metadata or save requests leave local data unchanged. Library refresh remains a download/reconciliation operation, so it does not silently restore albums intentionally removed from the account.
+
+Playlist renames, reorders and song removals require `STATUS_SUCCEEDED` as well as HTTP success. A rejected removal must leave cached membership and counts unchanged.
+
+`addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
+
+Content language and country follow user settings or the system locale. For System content language, send the system locale's primary language code as `hl`, including when iOS supplies a full tag such as `en-ID`; keep `gl` independent and preserve explicitly selected language codes. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.
+
+Playlist imports disable offline search fallback and report exhausted search failures separately from unmatched songs. Metadata matching compares title and artist, rejects conflicting durations, and prefers the source album; unresolved tracks remain available for review. Provider playlist artwork is stored as the imported playlist cover, but generated mosaics are treated as missing artwork. Playlists without an explicit photo use the Metrolist logo instead of a generated collage. Local playlist writes are atomic. Spotify link imports fail when continuation loading cannot establish a complete source playlist.
+
+## Uploads and playback
+
+Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
+
+Preserve upload flags and entity IDs through parsing, storage, queues and retries. Uploaded tracks require account-authenticated audio extraction and must never fall back to a catalogue song or music video. A successful transfer acknowledgement does not mean YouTube has finished processing the upload; `awaitProcessedUpload` polls the listing until the new track appears. Once a file has been processed, uploading the same file again finalizes with HTTP 409, reported as `UploadFailure.ALREADY_UPLOADED`. Deleting an upload sends the row's `musicDeletePrivatelyOwnedEntityCommand` entity ID to `music/delete_privately_owned_entity`. Offline fixtures cannot establish visibility or CDN playback for a real account; see [test-fixtures.md](test-fixtures.md#uploaded-song-response-shapes).
+
+Artist Play all and Shuffle use shelf previews only when no full-songs endpoint exists. Failed or incomplete full-song requests leave playback unchanged; artist screens report the failure.
+
+Search-history clearing binds all reads and feedback batches to the originating session. An account change cancels the operation before another batch can use the newly selected account.
+
+Search preserves local fallback results while marking failed online requests, and failed continuations retain their cursor for an explicit retry. Music-video counterpart searches disable offline fallback and treat online failures as retryable errors; only successful searches can cache a missing counterpart. Library refresh publishes items before optional playlist count enrichment; count lookups are cached per session and source count for five minutes.
+
+Search summary parsing maps singular API item categories to plural section identifiers, including `Episode` to `Episodes`. Shared search UI resolves these identifiers through localized resources on Android, desktop and iOS.
+
+Artist radio uses the header's `startRadioButton` endpoint, including its playlist ID, parameters and optional seed video. Do not invent radio playlist IDs from channel IDs. iOS requests audio even for items that also have video, because its controller does not render video.
+
+## Audio quality and client availability
+
+Android reads the audio-quality setting for fresh playback, video-to-audio fallback, stream recovery, downloads and cast extraction. Sonos still requests MP4 for compatibility. Existing downloaded/cached files and an already playing stream are reused; changing the setting does not upgrade their encoded audio. Desktop already passes the setting. iOS maps High to MP4 for its native decoder.
+
+InnerTubeX selects High by bitrate among usable original/default audio tracks in the chosen response. Auto prefers WebM; Low prefers the lowest-bitrate MP4. High is not a promise of a particular itag or bitrate, and extraction does not exhaust every client to compare all their formats. A returned, usable itag 774 is eligible: there is no 251-only allowlist. The offline `PlaybackAudioQualityTest` covers synthetic 774/251 responses and High versus Auto ranking; these are not captured YouTube responses.
+
+### rc6 quality investigation
+
+The report compares `KkwAlhtMDRo` at itag 774 / about 274 kbps in YTDLnis with `VISIONOS_0_1__nopo`, itag 251 / about 150 kbps in Metrolist. Android playback and recovery hardcoded Auto even when the setting was High; downloads did not. This predates rc6. Both rc5 (`d44cb8675`) and rc6 (`b072ad48e`) pin InnerTubeX `v0.11.2`; the intervening resolver changes concern cooldowns and refresh sharing, not format ranking.
+
+The dependency source at `c863ddf15be01a1abfa4630329bdc0a1e95f1531` explains the client choice:
+
+- `InnerTubeExtractor` tries a config-free pass when eligible, or obtains watch configuration first to enable the visitor-backed legacy client. `ContentAwareFallbackStrategy` admits `VISIONOS_0_1` for normal/explicit audio with visitor data and ranks it before other healthy direct clients. Its `loginSupported` is false, even in a signed-in app.
+- For explicit, non-age-gated audio with login, all token capabilities, watch configuration and no health penalties, the candidate order is `VISIONOS_0_1`, `WEB_REMIX`, `WEB_EMBEDDED_PLAYER`, `WEB_CREATOR`, then SABR profiles `VISIONOS_SABR`, `WEB_SABR`, `WEB_REMIX_SABR`, `MWEB_SABR`, `WEB_SAFARI_SABR`. Missing capabilities, health, age restrictions and manual overrides change eligibility/order. `PlayerClientDirector` can return at the first ready response; later candidates need not be requested.
+- Authenticated High plus an independently confirmed `ContentHints.premium` skips the anonymous fast path and promotes login-capable clients within each transport tier. Metrolist currently does not populate this entitlement hint. Login alone is not Premium, and a missing hint is not proof that the account lacks Premium. Do not set the hint merely because High was selected: it also affects token requirements.
+
+No checked-in fixture establishes whether 774 requires Premium, which client returned it to YTDLnis, or whether the two apps use the same account. The screenshots do not establish those facts either. This investigation therefore confirms an ignored Android setting, but does not classify the remaining 774 discrepancy as a proven account/server limitation. No live YouTube requests were made.
+
+To verify on a device, remove this song's downloaded/cached copy, keep the playback-client override on Auto, select Low and start `KkwAlhtMDRo` afresh. Confirm the extraction diagnostic records `LOW`. Repeat with High and confirm `HIGH`, including after a forced stream refresh. Compare the reported client/itag/bitrate with a fresh YTDLnis extraction under the same account and independently confirmed subscription state. If available to the verifier, repeat with the Web Remix client override to distinguish client availability from format ranking, then restore Auto. Do not treat a missing 774 as a failed setting test when the response does not offer it.
+
+## Stream resolution cooldown
+
+`DefaultStreamResolver` shares extraction cooldowns across playback, preloads and downloads in the current account/locale and network scope. An HTTP 429 from YouTube during extraction stops client fallback immediately and honors `Retry-After` (seconds or an HTTP date). Without a longer server delay, cooldowns start at five seconds and double to at most one minute. Two distinct player clients failing with transport errors or transient server statuses, or two failed network resolutions, also open the cooldown. Client rejection and track playability failures do not open it.
+
+Cooldown checks do not sleep or schedule retries. The next request after expiry can extract immediately; a successful resolution resets the backoff. Account/locale and network changes use fresh cooldown state. Downloaded audio and valid cached URLs remain usable. Ordinary resolves join an ongoing refresh with the same video, hints, quality and session; refreshes never join older normal work. When healthy clients cannot play a track, the last-resort extraction admits only the cooling manifests, preserving their transport and token variants without replaying healthy clients.
+
+The app's Ktor hook runs only inside resolver-owned extraction, before InnerTubeX discards HTTP error headers. A private cancellation signal unwinds the dependency's client loop and is converted to the existing localized network-error category at the resolver boundary; caller cancellation still propagates normally. Browse and other HTTP requests outside extraction are unaffected.
+
+## PO tokens and attestation
+
+A CDN 403 from an explicitly untokenized (`_nopo`) profile excludes that profile but preserves the token provider and its cached attestation for the next profile. Tokenized or unidentified profiles still invalidate attestation on CDN 403. This avoids restarting Android's token service when the rejected request used no token.
+
+Web SABR requires a video-bound GVS token from current webpage attestation. Pair the challenge with `EVENT_ID` from the same page. Use that token only in the SABR streamer context; profiles needing player attestation mint a separate visitor-bound token.
+
+Desktop advertises `WEBPAGE_ATTESTATION` when its app-owned page runtime is available and selected. Linux initially prefers the sidecar; stream attestation invalidation activates the available page runtime for recovery and subsequent tracks. A rejected tokenless SABR profile is excluded before the first refresh, which clears the client override so a token-capable profile can be selected. Tokenized profiles retain one same-manifest token refresh, followed by the existing bounded direct-stream fallback. Generic sidecar tokens do not supply that capability. For an external provider, pass both `-DinnerTubePoTokenProviderUrl=http://127.0.0.1:<port>` and `-DinnerTubePoTokenProviderCapabilities=WEBPAGE_ATTESTATION`, or their environment equivalents. Overrides accept loopback HTTP only and require declared capabilities.
+
+Desktop and iOS failed token minters back off for 30 seconds, doubling to at most two minutes on repeated failures. Desktop tracks page-bound and sidecar failures separately so one can still serve tokens when the other fails. Successful minting, visitor/account changes and network changes reset the corresponding backoff. Attestation invalidation discards tokens without bypassing a failed minter's cooldown. The minter's own JavaScript deadline counts as a failure; caller cancellation does not. Android retains its existing 30-second minter cooldown.
+
+Token callbacks must retain request-local results. Cancelling Kotlin polling does not cancel the WebView promise, so late callbacks must not overwrite another request. Check this without a WebView or network using `node --test scripts/test_page_bound_po_token.mjs`.
+
+## SABR and Android playback constraints
+
+`SabrInputStream.shareCachedDataFrom` requires an unopened replacement with the same encoded representation. Android checks `PlaybackResource.hasSameSabrAudio`. Storage is reference-counted, but each stream owns its cursor, cached ranges, producer and failure state. Closing one owner must leave the other usable; only the last release deletes the file. A gap before a downloaded range is an incomplete stream, not EOF, even when total length is unknown.
+
+Android closes storage asynchronously off the playback thread. Hidden video production may pause only after the initial container probe finishes, so audio preparation cannot deadlock. Reattachment resumes from the audio clock with seek preroll and retained bytes. Test hiding, seeking and quality replacement together when changing this behavior.
+
+Music players keep Media3's default dynamic scheduling, which lets the playback thread sleep between audio buffers instead of waking every 10 ms. Media3 1.12 fixed the stale position reads that previously forced it off for lyrics; see [the upstream position issue](https://github.com/androidx/media/issues/3286). Android requests compressed offload only while software audio processing is unnecessary; Media3 checks format, route and gapless support. Libopus playback remains PCM. Confirm actual offload and power savings on a supported device.
+
+When an Android track cannot start or exhausts recovery, skip to the next queue item unless playback is paused, offline, failing on network or timeout, or repeating one track. Stop after three consecutive skips without 30 seconds of healthy playback. Publish the terminal session error only when playback stops: it idles the session, so leaving it set while the next track plays drops the notification and foreground service status. After an error, Media3's default idle-notification mode keeps the notification so playback can be resumed.
+
+Apply crossfade gain through each player's output volume, including before incoming playback starts. Applying it to decoded PCM before silence skipping and tempo processing miscounts rendered progress and leaves preloaded audio unfaded.
+
+## Live tests
+
+Tests named `Live*` under `shared/src/desktopTest/kotlin/com/metrolist/shared/youtube/innertube/` contact YouTube. They are opt-in and never run in CI. Base64-encode the text exported by the app's token-login screen and supply it as `INNERTUBE_TOKEN_BASE64` through the environment or untracked `local.properties`. Use `-DinnerTubeSignedOut=true` for signed-out runs. Never commit credentials or unsanitized traces.
+
+```bash
+# Client matrix; fail only if a stream has no usable client
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientMatrixTest' -DrunLiveInnerTubeClientTests=true
+
+# Also fail on each individual client incompatibility
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientMatrixTest' -DrunLiveInnerTubeClientTests=true -DfailLiveInnerTubeClientFailures=true
+
+# Signed-in, read-only repository parser checks
+./gradlew :shared:desktopTest --tests '*LiveYouTubeRepositorySmokeTest' -DrunLiveInnerTubeClientTests=true
+
+# Player-request benchmark
+./gradlew :shared:desktopTest --tests '*LiveInnerTubeClientBenchmarkTest' -DrunLiveInnerTubeClientBenchmarks=true -DinnerTubeBenchmarkIterations=5
+
+# Real playback with seeks
+./gradlew :shared:desktopTest --tests '*LiveInnerTubePlaybackMatrixTest' -DrunLiveInnerTubePlaybackMatrix=true
+
+# Signed-out playback
+./gradlew :shared:desktopTest --tests '*LiveSignedOutPlaybackMatrixTest' -DrunLiveSignedOutPlaybackMatrix=true
+
+# Upload, list, decode and delete a track on the signed-in account
+ffmpeg -f lavfi -i "sine=frequency=$((300 + RANDOM % 600)):duration=40" -c:a libmp3lame /tmp/upload-test.mp3
+./gradlew :shared:desktopTest --tests '*LiveUploadedSongTest' -DliveUploadFile=/tmp/upload-test.mp3
+```
+
+The upload test changes the account. Use a file that is not already uploaded, at least 30 seconds long; the test deletes it afterwards.
+
+Each enable flag has an environment form, such as `RUN_LIVE_INNERTUBE_CLIENT_TESTS=true`. Keep the minimum probe delays to avoid rate limiting. `-DinnerTubeStreamDelaySeconds` and `-DinnerTubeGroupDelaySeconds` can raise them, not lower them.
+
+Reports go under `shared/build/reports/live-innertube/`. The playback matrix writes a sanitized HAR trace. Override its three distinct URLs with `-DinnerTubePlaybackUrls=<a>,<b>,<c>` or narrow a run with `-DinnerTubePlaybackClientFilter=<c1>,<c2>` and `-DinnerTubePlaybackStreamOrdinalFilter=1,2,3`. Revalidate actual playback before enabling an excluded client; a successful player response alone is insufficient.
+
+## Parser benchmark
+
+```bash
+RUN_YOUTUBE_JSON_BENCHMARK=true ./gradlew :shared:desktopTest \
+  --tests 'com.metrolist.shared.api.YouTubeJsonBenchmarkTest' --rerun-tasks
+```
+
+This compares selective decoding and flag/vote extraction against existing fixture results. It needs no credentials or network. Timings in the Gradle XML report are diagnostic, not CI thresholds or evidence of device performance. The corpus contains no captured authenticated production responses.

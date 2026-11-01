@@ -8,12 +8,14 @@ import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.utils.md5Hex
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
 import kotlinx.coroutines.CancellationException
+import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -27,6 +29,15 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+internal enum class LastFmLoginFailure { INVALID_CREDENTIALS, CONNECTION, SERVICE }
+
+internal fun Throwable.lastFmLoginFailure(): LastFmLoginFailure =
+    when {
+        this is ScrobbleApiException && apiErrorCode == 4 -> LastFmLoginFailure.INVALID_CREDENTIALS
+        this is IOException || this is HttpRequestTimeoutException -> LastFmLoginFailure.CONNECTION
+        else -> LastFmLoginFailure.SERVICE
+    }
 
 @Serializable
 data class LastFmSession(
@@ -59,17 +70,6 @@ private data class LastFmUserInfoResponse(
 )
 
 @Serializable
-data class LastFmTopArtist(
-    val name: String = "",
-    val playcount: String? = null,
-    val listeners: String? = null,
-    val url: String = "",
-    val image: List<LastFmUserImage> = emptyList(),
-    @SerialName("@attr")
-    val attr: LastFmRankAttr? = null,
-)
-
-@Serializable
 data class LastFmRankAttr(
     val rank: String = "",
 )
@@ -89,13 +89,6 @@ data class LastFmTopTrack(
 @Serializable
 data class LastFmTrackArtist(
     val name: String = "",
-)
-
-@Serializable
-data class LastFmObsession(
-    val artist: String = "",
-    val track: String = "",
-    val imageUrl: String? = null,
 )
 
 @Serializable
@@ -391,6 +384,7 @@ object LastFM {
                     disposition,
                     statusCode,
                     parseRetryAfter(retryAfter),
+                    apiErrorCode = code,
                 )
             }
             if (statusCode !in 200..299) {
@@ -522,7 +516,6 @@ object LastFM {
         }
 
     data class ScrapedArtistPage(
-        val bio: String? = null,
         val tags: List<String> = emptyList(),
         val listeners: String? = null,
         val scrobbles: String? = null,
@@ -574,25 +567,6 @@ object LastFM {
                 return ScrapedArtistPage()
             }
 
-            // Bio from truncate-4-lines section
-            val bio =
-                html
-                    .let { page ->
-                        Regex("""truncate-4-lines[^>]*>(.*?)</(?:p|div)""", RegexOption.DOT_MATCHES_ALL)
-                            .find(page)
-                            ?.groupValues
-                            ?.get(1)
-                    }?.let { raw ->
-                        raw
-                            .replace(Regex("<[^>]+>"), "")
-                            .replace(Regex("\\s*read more\\s*$", RegexOption.IGNORE_CASE), "")
-                            .replace(Regex("\\s*…\\s*$"), "")
-                            .replace("&amp;", "&")
-                            .replace("&#x27;", "'")
-                            .replace("&quot;", "\"")
-                            .trim()
-                            .ifBlank { null }
-                    }
             // Listeners and scrobbles from header-metadata-tnew items
             val metadataItems =
                 Regex(
@@ -622,7 +596,6 @@ object LastFM {
                     ?.replace(Regex("""\d+s/"""), "300x300/")
 
             ScrapedArtistPage(
-                bio = bio,
                 tags = tags,
                 listeners = listeners,
                 scrobbles = scrobbles,
@@ -632,30 +605,6 @@ object LastFM {
             throw e
         } catch (_: Exception) {
             ScrapedArtistPage()
-        }
-
-    suspend fun getTopArtists(
-        httpClient: HttpClient,
-        user: String,
-        period: String = "7day",
-        limit: Int = 10,
-    ): Result<List<LastFmTopArtist>> =
-        runCatching {
-            val response =
-                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
-                    parameter("method", "user.getTopArtists")
-                    parameter("user", user)
-                    parameter("api_key", apiKey)
-                    parameter("period", period)
-                    parameter("limit", limit)
-                    parameter("format", "json")
-                }
-            val payload = validateResponse(response.status.value, response.bodyAsText())
-            payload.jsonObject["topartists"]?.jsonObject?.get("artist")
-                ?: throw Exception("No top artists found")
-            json.decodeFromJsonElement<List<LastFmTopArtist>>(
-                payload.jsonObject["topartists"]!!.jsonObject["artist"]!!,
-            )
         }
 
     suspend fun getTopTracks(
@@ -678,48 +627,5 @@ object LastFM {
             json.decodeFromJsonElement<List<LastFmTopTrack>>(
                 payload.jsonObject["toptracks"]!!.jsonObject["track"]!!,
             )
-        }
-
-    suspend fun getObsession(
-        httpClient: HttpClient,
-        user: String,
-    ): LastFmObsession? =
-        try {
-            val url = "https://www.last.fm/user/$user"
-            val response =
-                httpClient.get(url) {
-                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-                }
-            if (response.status.value !in 200..299) {
-                YtLogger.w(TAG, "obsession fetch for $user returned HTTP ${response.status.value}")
-                return null
-            }
-            val html = response.bodyAsText()
-
-            if (html.length < 10000 || html.contains("Rate Limited")) return null
-
-            val trackName =
-                Regex("""data-analytics-action="ObsessionTrackName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.trim() ?: return null
-            val artistName =
-                Regex("""data-analytics-action="ObsessionArtistName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.trim() ?: return null
-            val imageUrl =
-                Regex("""<img[^>]*class="[^"]*obsession-artist-image[^"]*"[^>]*src="([^"]+)""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-
-            LastFmObsession(artist = artistName, track = trackName, imageUrl = imageUrl)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
         }
 }

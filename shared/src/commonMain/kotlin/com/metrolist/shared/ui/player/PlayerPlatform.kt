@@ -16,8 +16,10 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 /** Artwork of the next track while an audio crossfade is running. */
 data class PlayerArtworkCrossfade(
     val nextArtworkUrl: String? = null,
-    val progress: Float = 0f,
-)
+    val progressProvider: () -> Float = { 0f },
+) {
+    val progress: Float get() = progressProvider()
+}
 
 /**
  * Platform pieces of the shared player screen: native media surfaces, window control, collaborative-playback
@@ -155,6 +157,7 @@ interface PlayerPlatform {
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)? = null,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     )

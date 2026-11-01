@@ -9,8 +9,10 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import kotlin.concurrent.withLock
 
 internal const val JAPANESE_DICTIONARY_VERSION = "0.9.0"
 internal const val JAPANESE_DICTIONARY_SHA256 = "24909fd751c0b439f7af5131b080eb65bc85062f0c4977ca4a71c76abe74e0b6"
@@ -43,11 +45,11 @@ internal class JapaneseDictionaryInstaller(
     private val expectedSha256: String = JAPANESE_DICTIONARY_SHA256,
 ) {
     fun install(): File? {
-        synchronized(installLock) {
+        installLock.withLock {
             installedDirectory()?.let { return it }
             if (installationInProgress) {
                 try {
-                    while (installationInProgress) installLock.wait()
+                    while (installationInProgress) installationFinished.await()
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                     return null
@@ -59,9 +61,9 @@ internal class JapaneseDictionaryInstaller(
         return try {
             installAtomically()
         } finally {
-            synchronized(installLock) {
+            installLock.withLock {
                 installationInProgress = false
-                installLock.notifyAll()
+                installationFinished.signalAll()
             }
         }
     }
@@ -195,7 +197,8 @@ internal class JapaneseDictionaryInstaller(
     }
 
     private companion object {
-        val installLock = Object()
+        val installLock = ReentrantLock()
+        val installationFinished = installLock.newCondition()
         var installationInProgress = false
     }
 }

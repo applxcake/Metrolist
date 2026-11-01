@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -72,6 +83,8 @@ import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.speedDialLayout
 import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.speed_dial_surprise_action
 import com.metrolist.shared.generated.resources.view_artist
 import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
@@ -84,6 +97,7 @@ import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -91,6 +105,7 @@ import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -173,7 +188,7 @@ fun SpeedDialGrid(
         val rows = 3
         val surpriseIndex = if (surpriseAtEndOfFirstPage) items.size.coerceAtMost(8) else 0
         val landscapeItemSize = landscapeMaxItemSize * (gridItemSize.thumbnailHeight / GridThumbnailHeight)
-        val flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start)
+        val flingBehavior = if (isDesktop) ScrollableDefaults.flingBehavior() else rememberSnapFlingBehavior(gridState, SnapPosition.Start)
         val gridHeight = landscapeItemSize * rows + itemGap * (rows - 1)
 
         LazyHorizontalGrid(
@@ -315,18 +330,31 @@ fun SpeedDialGridItem(
                 .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                 .clip(shape)
                 .focusedItemBorder(shape)
-                .combinedClickable(
+                .onPreviewKeyEvent { event ->
+                    if (enabled && event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&
+                        (onShowSecondaryMenu ?: onShowMenu) != null
+                    ) {
+                        (onShowSecondaryMenu ?: onShowMenu)?.invoke()
+                        true
+                    } else {
+                        false
+                    }
+                }.combinedClickable(
                     enabled = enabled,
-                    onClick = onClick,
+                    onClick = {
+                        CollectionPreviews.record(item)
+                        onClick()
+                    },
                     onLongClick = onShowMenu,
-                ).onSecondaryClick(onShowSecondaryMenu),
+                ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {
         if (item.thumbnail != null) {
             val aspectRatio = item.thumbnailAspectRatio
             if (aspectRatio == 1f) {
                 AsyncImage(
                     url = item.thumbnail,
-                    contentDescription = item.title,
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().clip(artworkShape),
                 )
@@ -338,7 +366,7 @@ fun SpeedDialGridItem(
                 ) {
                     AsyncImage(
                         url = item.displayThumbnailUrl,
-                        contentDescription = item.title,
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
                     )
@@ -356,7 +384,7 @@ fun SpeedDialGridItem(
                                 listOf(
                                     Color.Transparent,
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.55f),
+                                    Color.Black.copy(alpha = 0.8f),
                                 ),
                         ),
                     ),
@@ -374,8 +402,8 @@ fun SpeedDialGridItem(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(7.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -385,7 +413,7 @@ fun SpeedDialGridItem(
                 ExplicitBadge()
             }
             Text(
-                text = item.title,
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 color = Color.White,
@@ -463,19 +491,36 @@ fun Dice(
         label = "diceAnimation",
     )
 
+    val surpriseLabel = stringResource(Res.string.speed_dial_surprise_action)
+    val loadingLabel = stringResource(Res.string.loading)
+
     Box(
         modifier =
             modifier
                 .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
-                .combinedClickable(
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&
+                        (onShowSecondaryMenu ?: onShowMenu) != null
+                    ) {
+                        (onShowSecondaryMenu ?: onShowMenu)?.invoke()
+                        true
+                    } else {
+                        false
+                    }
+                }.semantics {
+                    contentDescription = surpriseLabel
+                    if (isRolling) stateDescription = loadingLabel
+                }.combinedClickable(
+                    role = Role.Button,
                     onLongClick = { onShowMenu?.invoke() },
                     onClick = onClick@{
                         if (!currentRootActive || isRolling) return@onClick
                         pendingItem = items.randomOrNull()
                     },
-                ).onSecondaryClick(onShowSecondaryMenu),
+                ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
         contentAlignment = Alignment.Center,
     ) {
         if (isPinned) {

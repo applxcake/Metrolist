@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,11 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +67,7 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -74,6 +77,7 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.setText
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.viewmodels.LyricsUiState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -127,12 +131,13 @@ fun LyricsMenu(
                         onSaveCustomLyrics(editText.text)
                         showEditDialog = false
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEditDialog = false }) {
+                TextButton(onClick = { showEditDialog = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -159,7 +164,7 @@ fun LyricsMenu(
             title = { Text(stringResource(Res.string.choose_lyrics)) },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScrollWithDrag(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (lyricsUiState.isProviderResultsLoading && lyricsUiState.providerResults.isEmpty()) {
@@ -168,7 +173,7 @@ fun LyricsMenu(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            LoadingIndicator(modifier = Modifier.size(20.dp))
                             Text(
                                 text = stringResource(Res.string.lyrics_providers_loading),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -188,7 +193,7 @@ fun LyricsMenu(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(16.dp))
                                 Text(
                                     text = stringResource(Res.string.loading_provider_results),
                                     style = MaterialTheme.typography.bodySmall,
@@ -233,7 +238,7 @@ fun LyricsMenu(
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showProviderDialog = false }) {
+                TextButton(onClick = { showProviderDialog = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -250,7 +255,7 @@ fun LyricsMenu(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScrollWithDrag(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header
@@ -269,7 +274,7 @@ fun LyricsMenu(
                             icon = MetrolistIcons.Outlined.Edit,
                             title = stringResource(Res.string.edit),
                             onClick = {
-                                editText = TextFieldValue(lyricsUiState.rawLyrics.orEmpty())
+                                editText = TextFieldValue(LyricsUtils.lyricsForEditing(lyricsUiState.rawLyrics, lyricsUiState.lyrics))
                                 showEditDialog = true
                             },
                         ),
@@ -321,7 +326,10 @@ fun LyricsMenu(
                         } else {
                             null
                         },
-                        if (lyricsUiState.lyrics.any { !it.translatedText.isNullOrBlank() }) {
+                        if (lyricsUiState.lyrics.any {
+                                !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank()
+                            }
+                        ) {
                             Material3MenuItemData(
                                 title = { Text(stringResource(Res.string.lyrics_show_translations)) },
                                 icon = {

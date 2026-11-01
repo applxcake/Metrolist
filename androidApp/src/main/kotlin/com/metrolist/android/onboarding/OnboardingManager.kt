@@ -1,6 +1,7 @@
 package com.metrolist.android.onboarding
 
 import android.content.Context
+import androidx.core.content.edit
 
 class OnboardingManager(
     context: Context,
@@ -11,7 +12,7 @@ class OnboardingManager(
         get() = preferences.getBoolean(KEY_COMPLETE, false)
 
     fun complete() {
-        preferences.edit().putBoolean(KEY_COMPLETE, true).apply()
+        preferences.edit { putBoolean(KEY_COMPLETE, true) }
     }
 
     companion object {

@@ -3,13 +3,15 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -29,12 +30,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -50,10 +53,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
@@ -66,16 +74,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.about_play_favorite_song
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.getAppArchitecture
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +106,7 @@ fun AboutScreen(
     onNavigateBack: (() -> Unit)? = null,
     onOpenCommunityLink: ((AboutCommunityLink) -> Unit)? = null,
     onDevtoolsUnlocked: () -> Unit = {},
+    onPlayFavoriteSong: ((videoId: String) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
@@ -104,12 +116,26 @@ fun AboutScreen(
     val text = rememberAboutScreenText()
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
+    val playFavoriteMessage = stringResource(Res.string.about_play_favorite_song)
+    val playLabel = stringResource(Res.string.play)
     val uriHandler = LocalUriHandler.current
     var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
     val openCommunityLink =
         onOpenCommunityLink ?: { link: AboutCommunityLink ->
             runCatching { uriHandler.openUri(link.url) }
             Unit
+        }
+
+    val onContributorLongClick: ((AboutContributor) -> Unit)? =
+        onPlayFavoriteSong?.let { play ->
+            { contributor ->
+                contributor.favoriteSongVideoId?.let { videoId ->
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        if (snackbarHostState.showSnackbar(playFavoriteMessage, playLabel) == SnackbarResult.ActionPerformed) play(videoId)
+                    }
+                }
+            }
         }
 
     fun handleLogoClick() {
@@ -135,10 +161,10 @@ fun AboutScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (onNavigateBack != null) {
-                LargeTopAppBar(
+                LargeFlexibleTopAppBar(
                     title = { Text(text.title) },
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
@@ -166,7 +192,7 @@ fun AboutScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScrollWithDrag(rememberScrollState())
                     .padding(contentPadding)
                     .padding(bottom = bottomInset),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,10 +216,21 @@ fun AboutScreen(
             CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),
                 text = text,
-                title = null,
+                title = text.creatorSection,
                 avatarSize = 64.dp,
                 colorScheme = colorScheme,
                 onContributorClick = { selectedContributor = it },
+                onContributorLongClick = onContributorLongClick,
+            )
+
+            CollaboratorsList(
+                contributors = AboutContributors.leads,
+                text = text,
+                title = text.leadsSection,
+                avatarSize = 64.dp,
+                colorScheme = colorScheme,
+                onContributorClick = { selectedContributor = it },
+                onContributorLongClick = onContributorLongClick,
             )
 
             CollaboratorsList(
@@ -201,6 +238,7 @@ fun AboutScreen(
                 text = text,
                 colorScheme = colorScheme,
                 onContributorClick = { selectedContributor = it },
+                onContributorLongClick = onContributorLongClick,
             )
 
             Text(
@@ -238,7 +276,7 @@ fun AboutScreen(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun contributorShape(contributor: AboutContributor): Shape =
+internal fun contributorShape(contributor: AboutContributor): Shape =
     when (contributor.avatarShape) {
         AboutAvatarShape.COOKIE_4_SIDED -> MaterialShapes.Cookie4Sided.toShape()
         AboutAvatarShape.COOKIE_6_SIDED -> MaterialShapes.Cookie6Sided.toShape()
@@ -266,7 +304,11 @@ private fun AppHeaderCard(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             Surface(
                 onClick = onLogoClick,
@@ -294,30 +336,66 @@ private fun AppHeaderCard(
 
             Spacer(Modifier.height(12.dp))
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                InfoBadge(version, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
-                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
+            // Split-button styling: rounded outer ends, tight inner corners.
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                val outer = 20.dp
+                val inner = 4.dp
+                InfoBadge(
+                    version,
+                    colorScheme.surfaceContainerHighest,
+                    colorScheme.onSurfaceVariant,
+                    RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
+                )
+                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant, RoundedCornerShape(inner))
                 InfoBadge(
                     stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
                     colorScheme.secondaryContainer,
                     colorScheme.onSecondaryContainer,
+                    RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
                 )
             }
         }
     }
 }
 
+// Evenly spaced rows of the logo, turned 45 degrees so they read as diagonal stripes behind the header.
+private fun Modifier.logoStripes(
+    logo: Painter,
+    tint: Color,
+): Modifier =
+    drawWithCache {
+        val iconSize = 20.dp.toPx()
+        val columnSpacing = 36.dp.toPx()
+        val rowSpacing = 56.dp.toPx()
+        val colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn)
+        val reach = size.width + size.height
+        onDrawBehind {
+            clipRect {
+                rotate(-45f) {
+                    var row = 0
+                    var y = center.y - reach
+                    while (y < center.y + reach) {
+                        var x = center.x - reach + if (row % 2 == 0) 0f else columnSpacing / 2
+                        while (x < center.x + reach) {
+                            translate(x, y) { with(logo) { draw(Size(iconSize, iconSize), colorFilter = colorFilter) } }
+                            x += columnSpacing
+                        }
+                        y += rowSpacing
+                        row++
+                    }
+                }
+            }
+        }
+    }
+
 @Composable
 private fun InfoBadge(
     label: String,
     containerColor: Color,
     contentColor: Color,
+    shape: Shape,
 ) {
-    Surface(shape = MaterialTheme.shapes.small, color = containerColor, contentColor = contentColor) {
+    Surface(shape = shape, color = containerColor, contentColor = contentColor) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
@@ -354,7 +432,8 @@ private fun CollaboratorsList(
     text: AboutScreenText,
     colorScheme: ColorScheme,
     onContributorClick: (AboutContributor) -> Unit,
-    title: String? = text.contributors,
+    onContributorLongClick: ((AboutContributor) -> Unit)?,
+    title: String? = text.collaborators,
     avatarSize: Dp = 48.dp,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -379,10 +458,18 @@ private fun CollaboratorsList(
                     modifier = Modifier.fillMaxWidth(),
                     shape = shape,
                     color = colorScheme.surfaceContainer,
-                    onClick = { onContributorClick(contributor) },
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onLongClick =
+                                        onContributorLongClick
+                                            ?.takeIf { contributor.favoriteSongVideoId != null }
+                                            ?.let { { it(contributor) } },
+                                    onClick = { onContributorClick(contributor) },
+                                ).padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

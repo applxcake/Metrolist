@@ -60,6 +60,7 @@ class CsvPlaylist(
                     directReference = resolvedLocal ?: reference,
                     isResolvedLocalReference = resolvedLocal != null,
                     album = cell(mapping.album),
+                    customTitle = title.takeIf(String::isNotBlank),
                 )
             }.take(PlaylistImportManager.MAX_PLAYLIST_TRACKS)
             .toList()

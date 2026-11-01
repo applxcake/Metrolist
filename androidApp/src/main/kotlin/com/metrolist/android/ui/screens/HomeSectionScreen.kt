@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -24,10 +27,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -58,16 +62,19 @@ import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.auto_playlist
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.nothing_to_show
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.UserPlaylist
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -112,7 +119,7 @@ fun HomeSectionScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -125,6 +132,7 @@ fun HomeSectionScreen(
                     IconButton(
                         onClick = onBackClick,
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50)),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
@@ -175,6 +183,17 @@ fun HomeSectionScreen(
                     }
                 }
 
+                items.isEmpty() && uiState.error != null -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                            Text(stringResource(Res.string.home_load_failed))
+                            TextButton(onClick = { viewModel.shared.refresh {} }, shapes = ButtonDefaults.shapes()) {
+                                Text(stringResource(Res.string.try_again))
+                            }
+                        }
+                    }
+                }
+
                 items.isEmpty() -> {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
@@ -221,19 +240,7 @@ fun HomeSectionScreen(
                             onAlbumPlay =
                                 (item as? AlbumItem)?.let { album ->
                                     {
-                                        scope.launch {
-                                            val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
-                                            val albumSongs = page?.songs.orEmpty()
-                                            if (albumSongs.isNotEmpty()) {
-                                                playerConnection?.playQueue(
-                                                    albumSongs,
-                                                    0,
-                                                    page?.album?.title,
-                                                    finite = true,
-                                                    playlistPage = page?.playlistPage,
-                                                )
-                                            }
-                                        }
+                                        playerConnection?.playAlbum(album.id, album.title)
                                     }
                                 },
                         )
@@ -289,6 +296,7 @@ private fun HomeSectionActions(
             Button(
                 onClick = onPlayAll,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -297,6 +305,7 @@ private fun HomeSectionActions(
             FilledTonalButton(
                 onClick = onShuffle,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -315,7 +324,8 @@ private fun HomeUiState.itemsForSection(
 ): List<YTItem> =
     when (sectionKey) {
         "keep_listening" -> {
-            keepListening
+            (keepListening + sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items })
+                .distinctBy(::canonicalHomeItemId)
         }
 
         "user_playlists" -> {

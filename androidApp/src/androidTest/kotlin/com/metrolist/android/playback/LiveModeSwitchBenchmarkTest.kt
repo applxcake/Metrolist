@@ -2,17 +2,8 @@ package com.metrolist.android.playback
 
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
-import com.metrolist.innertubex.cipher.YouTubeCipherService
-import com.metrolist.innertubex.extraction.YtConfigParserImpl
-import com.metrolist.innertubex.extraction.selectBestAudioFormat
-import com.metrolist.innertubex.models.YouTubeClient
-import com.metrolist.innertubex.models.response.PlayerResponse
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.network.createHttpClient
-import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.PreprocessedPlayerCache
-import io.ktor.client.call.body
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -94,67 +85,6 @@ class LiveModeSwitchBenchmarkTest {
                 )
             } finally {
                 withContext(Dispatchers.Main) { player.release() }
-            }
-        }
-    }
-
-    @Test
-    fun measuresColdAndRestoredCipher() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("runLiveCipherBenchmark") == "true")
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val videoId = requireNotNull(InstrumentationRegistry.getArguments().getString("liveCipherVideoId"))
-        val directory = context.cacheDir.resolve("ejs-benchmark")
-        assertTrue(!directory.exists() || directory.deleteRecursively())
-        val cache = PreprocessedPlayerCache(directory)
-        runBlocking {
-            val client = createHttpClient()
-            try {
-                val config =
-                    YtConfigParserImpl(client, GlobalInnerTube.instance)
-                        .fetchConfig(videoId, useLoginCookies = true)
-                val response =
-                    GlobalInnerTube.instance
-                        .player(
-                            YouTubeClient.WEB_REMIX,
-                            videoId,
-                            signatureTimestamp = config.signatureTimestamp,
-                        ).body<PlayerResponse>()
-                val format =
-                    requireNotNull(
-                        selectBestAudioFormat(
-                            response.streamingData
-                                ?.adaptiveFormats
-                                .orEmpty()
-                                .filter { it.isAudio },
-                            requireUrl = false,
-                        ),
-                    )
-                require(format.signatureCipher != null || format.cipher != null)
-                val durations = mutableListOf<Long>()
-                var solvedUrl: String? = null
-                repeat(2) { iteration ->
-                    val cipher = YouTubeCipherService(client)
-                    try {
-                        cipher.setPreprocessedPlayerCache(cache::read, cache::write)
-                        val start = SystemClock.elapsedRealtime()
-                        val resolved =
-                            withTimeout(30_000.milliseconds) {
-                                cipher.processFormats(config.playerUrl, listOf(format)).single()
-                            }
-                        durations += SystemClock.elapsedRealtime() - start
-                        assertTrue(!resolved.url.isNullOrBlank())
-                        if (iteration > 0) assertTrue(resolved.url == solvedUrl)
-                        solvedUrl = resolved.url
-                        assertTrue(directory.listFiles().orEmpty().any { it.extension == "ejs" })
-                    } finally {
-                        cipher.dispose()
-                    }
-                }
-                val bytes = directory.listFiles().orEmpty().sumOf { it.length() }
-                println("LIVE_CIPHER coldMs=${durations[0]} restoredMs=${durations[1]} cacheBytes=$bytes")
-            } finally {
-                client.close()
-                directory.deleteRecursively()
             }
         }
     }

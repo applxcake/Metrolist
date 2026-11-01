@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.layouts
 
@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -64,6 +68,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.listentogether.ListenTogetherGlobalEvents
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationTransition
 import com.metrolist.shared.ui.navigation.Screen
@@ -77,10 +82,12 @@ import kotlin.time.Duration.Companion.milliseconds
 fun AppContentHost(
     route: Screen,
     colorScheme: ColorScheme,
+    libraryGridState: LazyGridState,
     modifier: Modifier = Modifier,
     onSearchChange: (String) -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
+    ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     DeviceConnectPairingHost(
         state = deviceConnectState,
@@ -93,7 +100,7 @@ fun AppContentHost(
         PlayerState.listenTogetherPlaybackRequests.collect { pendingPlaybackRequest = it }
     }
     LaunchedEffect(route) { LayoutUtils.syncContentState(route) }
-    val contentShape = RoundedCornerShape(10.dp)
+    val contentShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier.background(colorScheme.surface, contentShape).clip(contentShape),
     ) {
@@ -147,7 +154,7 @@ fun AppContentHost(
                     }
 
                     Screen.Library -> {
-                        LibraryScreen(LibraryContentState.librarySections, colorScheme)
+                        LibraryScreen(LibraryContentState.librarySections, colorScheme, libraryGridState)
                     }
 
                     Screen.History -> {
@@ -186,13 +193,14 @@ fun AppContentHost(
                             ListenTogetherState.listenTogetherManager.suggestTrack(request.song)
                             pendingPlaybackRequest = null
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.listen_together_guest_queue))
                     }
                 },
                 dismissButton = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { pendingPlaybackRequest = null }) {
+                        TextButton(onClick = { pendingPlaybackRequest = null }, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.cancel))
                         }
                         TextButton(
@@ -210,6 +218,7 @@ fun AppContentHost(
                                     }
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.listen_together_guest_solo))
                         }

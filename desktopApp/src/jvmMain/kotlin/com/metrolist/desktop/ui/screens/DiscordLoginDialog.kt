@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Box
@@ -5,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +27,7 @@ import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.desktop.auth.DiscordLoginNavigation
 import com.metrolist.desktop.ui.WaylandDensityProvider
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
@@ -94,7 +99,7 @@ fun DiscordLoginDialog(
                 onDismissRequest = { currentOnDismissRequest() },
             )
         }
-    if (OsUtil.isLinux && webKitAvailable && webViewDataDirectory.isSuccess) {
+    if (OsUtil.isLinux && webKitAvailable == true && webViewDataDirectory.isSuccess) {
         LinuxDiscordLoginWindow(
             session = session,
             dataDirectory = webViewDataDirectory.getOrThrow(),
@@ -110,6 +115,10 @@ fun DiscordLoginDialog(
         state = rememberDialogState(width = 600.dp, height = 700.dp),
         visible = true,
     ) {
+        if (webKitAvailable == null) {
+            WebViewAvailabilityLoading()
+            return@DialogWindow
+        }
         if (!webKitAvailable) {
             WebViewUnavailableContent(
                 title = stringResource(Res.string.discord_sign_in_unavailable),
@@ -120,7 +129,7 @@ fun DiscordLoginDialog(
         if (webViewDataDirectory.isFailure) {
             Column(Modifier.fillMaxSize().padding(24.dp)) {
                 Text(stringResource(Res.string.discord_login_webview_unwritable))
-                Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
+                Button(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.close)) }
             }
             return@DialogWindow
         }

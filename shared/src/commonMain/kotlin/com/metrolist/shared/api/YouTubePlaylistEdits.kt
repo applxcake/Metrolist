@@ -7,6 +7,7 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.BrowseResponse
 import com.metrolist.innertubex.models.response.CreatePlaylistResponse
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.utils.Logger
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
@@ -122,6 +123,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.renamePlaylist(YouTubeClient.WEB_REMIX, playlistId, normalizedTitle)
                 check(response.status.isSuccess()) { "Rename playlist failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -226,7 +228,6 @@ internal class YouTubePlaylistEdits(
                 }
 
                 else -> {
-                    Unit
                 }
             }
         }
@@ -361,6 +362,26 @@ internal class YouTubePlaylistEdits(
         }
     }
 
+    suspend fun addPlaylistToPlaylist(
+        playlistId: String,
+        sourcePlaylistId: String,
+    ): Result<Unit> =
+        try {
+            val destination = playlistId.removePrefix("VL")
+            val source = sourcePlaylistId.removePrefix("VL")
+            require(source.isNotBlank() && destination.isNotBlank() && source != destination)
+            runSessionPlaylistEdit { requestTube ->
+                val response = requestTube.addPlaylistToPlaylist(YouTubeClient.WEB_REMIX, destination, source)
+                check(response.status.isSuccess()) { "Copy playlist failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
     suspend fun addToPlaylist(
         playlistId: String,
         videoId: String,
@@ -393,12 +414,21 @@ internal class YouTubePlaylistEdits(
         try {
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.movePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, successorSetVideoId)
-                check(response.status.isSuccess()) { "Move song failed with HTTP ${response.status.value}" }
+                if (!response.status.isSuccess()) {
+                    val text = response.bodyAsTextLimited(1024)
+                    Logger.e(
+                        "PlaylistEdits",
+                        "movePlaylistSong failed HTTP ${response.status.value} (playlist=$playlistId, set=$setVideoId, succ=$successorSetVideoId): $text",
+                    )
+                    error("Move song failed with HTTP ${response.status.value}: $text")
+                }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Logger.e("PlaylistEdits", "movePlaylistSong exception", e)
             Result.failure(e)
         }
 
@@ -411,6 +441,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.removePlaylistSong(YouTubeClient.WEB_REMIX, playlistId, setVideoId, videoId)
                 check(response.status.isSuccess()) { "Remove song failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -428,6 +459,7 @@ internal class YouTubePlaylistEdits(
             runSessionPlaylistEdit { requestTube ->
                 val response = requestTube.removePlaylistSongs(YouTubeClient.WEB_REMIX, playlistId, songs)
                 check(response.status.isSuccess()) { "Remove songs failed with HTTP ${response.status.value}" }
+                check(response.bodyLimited<JsonObject>(SMALL_RESPONSE_LIMIT)["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED")
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

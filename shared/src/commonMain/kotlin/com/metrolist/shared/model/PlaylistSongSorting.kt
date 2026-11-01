@@ -24,54 +24,53 @@ fun List<SongItem>.sortedForPlaylist(
 ): List<SongItem> {
     if (sort == PlaylistSongSort.ORIGINAL) return this
     if (sort == PlaylistSongSort.DATE_ADDED) {
+        if (dateAddedOrder == SortDirection.ASCENDING && all { it.playlistAddedOrder != null }) {
+            return if (direction ==
+                SortDirection.ASCENDING
+            ) {
+                sortedBy { it.playlistAddedOrder }
+            } else {
+                sortedByDescending { it.playlistAddedOrder }
+            }
+        }
         return if (direction == dateAddedOrder) this else asReversed()
     }
 
-    val valueComparator =
-        Comparator<SongItem> { left, right ->
-            val result =
-                when (sort) {
-                    PlaylistSongSort.TITLE -> {
-                        left.title.lowercase().compareTo(right.title.lowercase())
-                    }
-
-                    PlaylistSongSort.ARTIST -> {
-                        left.artists
-                            .joinToString { it.name }
-                            .lowercase()
-                            .compareTo(right.artists.joinToString { it.name }.lowercase())
-                    }
-
-                    PlaylistSongSort.ALBUM -> {
-                        compareNullable(left.album?.name?.lowercase(), right.album?.name?.lowercase(), direction)
-                    }
-
-                    PlaylistSongSort.DURATION -> {
-                        compareNullable(left.duration, right.duration, direction)
-                    }
-
-                    PlaylistSongSort.YEAR -> {
-                        compareNullable(left.year, right.year, direction)
-                    }
-
-                    PlaylistSongSort.ORIGINAL, PlaylistSongSort.DATE_ADDED -> {
-                        0
-                    }
-                }
-            if (sort in setOf(PlaylistSongSort.TITLE, PlaylistSongSort.ARTIST) && direction == SortDirection.DESCENDING) -result else result
-        }
-    return withIndex()
-        .sortedWith { left, right ->
-            valueComparator.compare(left.value, right.value).takeIf { it != 0 }
-                ?: left.index.compareTo(right.index)
-        }.map { it.value }
+    return when (sort) {
+        PlaylistSongSort.TITLE -> sortedForPlaylistBy(direction) { it.title.lowercase() }
+        PlaylistSongSort.ARTIST -> sortedForPlaylistBy(direction) { it.artists.joinToString { artist -> artist.name }.lowercase() }
+        PlaylistSongSort.ALBUM -> sortedForPlaylistBy(direction) { it.album?.name?.lowercase() }
+        PlaylistSongSort.DURATION -> sortedForPlaylistBy(direction) { it.duration }
+        PlaylistSongSort.YEAR -> sortedForPlaylistBy(direction) { it.year }
+        PlaylistSongSort.ORIGINAL, PlaylistSongSort.DATE_ADDED -> this
+    }
 }
 
-// YouTube likes and the persisted local snapshot put newly liked songs first.
+private fun <T : Comparable<T>> List<SongItem>.sortedForPlaylistBy(
+    direction: SortDirection,
+    key: (SongItem) -> T?,
+): List<SongItem> =
+    mapIndexed { index, song -> Triple(index, song, key(song)) }
+        .sortedWith { left, right ->
+            compareNullable(left.third, right.third, direction).takeIf { it != 0 }
+                ?: left.first.compareTo(right.first)
+        }.map { it.second }
+
+// Recency is independent of refreshed server order and manual playlist reordering.
 fun List<SongItem>.sortedForLikedPlaylist(
     sort: PlaylistSongSort,
     direction: SortDirection,
-): List<SongItem> = sortedForPlaylist(sort, direction, dateAddedOrder = SortDirection.DESCENDING)
+    recency: List<String> = emptyList(),
+): List<SongItem> {
+    val songs =
+        if (sort == PlaylistSongSort.DATE_ADDED && recency.isNotEmpty()) {
+            val positions = recency.withIndex().associate { it.value to it.index }
+            sortedBy { positions[it.id] ?: Int.MAX_VALUE }
+        } else {
+            this
+        }
+    return songs.sortedForPlaylist(sort, direction, dateAddedOrder = SortDirection.DESCENDING)
+}
 
 private fun <T : Comparable<T>> compareNullable(
     left: T?,
@@ -89,9 +88,7 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
     val term = query.trim()
     if (term.isEmpty()) return this
     return filter { song ->
-        song.title.contains(term, ignoreCase = true) ||
-            song.artists.any { it.name.contains(term, ignoreCase = true) } ||
-            song.album?.name?.contains(term, ignoreCase = true) == true
+        song.matchesSongQuery(term)
     }
 }
 
@@ -177,12 +174,13 @@ fun YTItem.librarySearchKey(): String =
         is SongItem -> "song:$id"
     }
 
-fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String = playlistSetVideoId ?: "$id@$fallbackIndex"
+fun SongItem.playlistOccurrenceKey(fallbackIndex: Int): String =
+    playlistSetVideoId ?: playlistLocalMappingId?.let { "local:$it" } ?: "$id@$fallbackIndex"
 
 fun List<SongItem>.playlistLazyItemKeys(): List<String> {
     val occurrences = mutableMapOf<String, Int>()
     return map { song ->
-        val identity = song.playlistSetVideoId ?: song.id
+        val identity = song.playlistSetVideoId ?: song.playlistLocalMappingId?.let { "local:$it" } ?: song.id
         val occurrence = occurrences[identity] ?: 0
         occurrences[identity] = occurrence + 1
         "playlist_song:$identity@$occurrence"

@@ -15,8 +15,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
-import com.russhwolf.settings.coroutines.toBlockingSettings
-import com.russhwolf.settings.datastore.DataStoreSettings
 import com.russhwolf.settings.Settings as KmpSettings
 
 // This fixes preferences not being transferred from standalone to KMP
@@ -31,6 +29,6 @@ internal actual fun defaultKmpSettings(): KmpSettings {
             null
         } ?: error("AndroidContextProvider.applicationContext must be assigned in Application.onCreate before Settings.shared is used")
     val store = appContext.metrolistPreferencesDataStore
-    val plaintextSettings = DataStoreSettings(store).toBlockingSettings()
+    val plaintextSettings = AndroidBatchSettings(store)
     return AndroidFileSettings(appContext, AndroidSecureSettings(appContext, plaintextSettings))
 }

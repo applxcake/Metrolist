@@ -63,10 +63,17 @@ internal fun parseXml(xml: String): XmlElement {
     return parser.parseDocument()
 }
 
+private val xmlEntityRegex = Regex("&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);")
+
 private class SimpleXmlParser(
     private val input: String,
 ) {
     private var pos = 0
+    private var nodes = 0
+
+    private fun countNode() {
+        require(++nodes <= MAX_TTML_NODES) { "XML node limit exceeded" }
+    }
 
     fun parseDocument(): XmlElement {
         while (pos < input.length) {
@@ -97,7 +104,12 @@ private class SimpleXmlParser(
         return XmlElement("", emptyMap(), emptyMap())
     }
 
-    private fun parseElement(inheritedNamespaces: Map<String, String> = emptyMap()): XmlElement {
+    private fun parseElement(
+        inheritedNamespaces: Map<String, String> = emptyMap(),
+        depth: Int = 1,
+    ): XmlElement {
+        require(depth <= MAX_TTML_DEPTH) { "XML nesting limit exceeded" }
+        countNode()
         pos++ // skip '<'
         val name = readName()
         val attrs = mutableMapOf<String, String>()
@@ -123,6 +135,7 @@ private class SimpleXmlParser(
             skipSpaces()
             if (pos < input.length && input[pos] == '=') {
                 pos++
+                skipSpaces()
                 val value = readQuotedValue()
                 attrs[attrName] = value
             }
@@ -141,7 +154,7 @@ private class SimpleXmlParser(
                     (namespace to key.substringAfter(':')) to value
                 }.toMap()
         val element = XmlElement(name, attrs, nsAttrs)
-        if (!selfClosing) parseChildren(element, namespaces)
+        if (!selfClosing) parseChildren(element, namespaces, depth)
         return element
     }
 
@@ -160,11 +173,13 @@ private class SimpleXmlParser(
     private fun parseChildren(
         parent: XmlElement,
         namespaces: Map<String, String>,
+        depth: Int,
     ) {
         while (pos < input.length) {
             if (input[pos] != '<') {
                 val text = readUntil('<')
                 if (text.isNotEmpty()) {
+                    countNode()
                     addChild(parent, XmlText(decodeXmlEntities(text)))
                 }
                 continue
@@ -182,6 +197,7 @@ private class SimpleXmlParser(
                     val cdataText = if (end != -1) input.substring(pos + 9, end) else input.substring(pos + 9)
                     pos = if (end != -1) end + 3 else input.length
                     if (cdataText.isNotEmpty()) {
+                        countNode()
                         addChild(parent, XmlText(cdataText))
                     }
                 } else if (pos + 3 < input.length && input.substring(pos, pos + 4) == "<!--") {
@@ -201,7 +217,7 @@ private class SimpleXmlParser(
                 pos = if (end != -1) end + 2 else input.length
                 continue
             }
-            addChild(parent, parseElement(namespaces))
+            addChild(parent, parseElement(namespaces, depth + 1))
         }
     }
 
@@ -230,44 +246,48 @@ private class SimpleXmlParser(
     }
 
     private fun decodeXmlEntities(text: String): String =
-        Regex("&(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);").replace(text) { match ->
-            val entity = match.value.substring(1, match.value.lastIndex)
-            when (entity) {
-                "amp" -> {
-                    "&"
-                }
+        if ('&' !in text) {
+            text
+        } else {
+            xmlEntityRegex.replace(text) { match ->
+                val entity = match.value.substring(1, match.value.lastIndex)
+                when (entity) {
+                    "amp" -> {
+                        "&"
+                    }
 
-                "lt" -> {
-                    "<"
-                }
+                    "lt" -> {
+                        "<"
+                    }
 
-                "gt" -> {
-                    ">"
-                }
+                    "gt" -> {
+                        ">"
+                    }
 
-                "quot" -> {
-                    "\""
-                }
+                    "quot" -> {
+                        "\""
+                    }
 
-                "apos" -> {
-                    "'"
-                }
+                    "apos" -> {
+                        "'"
+                    }
 
-                else -> {
-                    val code = if (entity.startsWith("#x")) entity.drop(2).toIntOrNull(16) else entity.drop(1).toIntOrNull()
-                    when {
-                        code == null || code !in 1..0x10FFFF || code in 0xD800..0xDFFF -> {
-                            match.value
-                        }
+                    else -> {
+                        val code = if (entity.startsWith("#x")) entity.drop(2).toIntOrNull(16) else entity.drop(1).toIntOrNull()
+                        when {
+                            code == null || code !in 1..0x10FFFF || code in 0xD800..0xDFFF -> {
+                                match.value
+                            }
 
-                        code <= 0xFFFF -> {
-                            code.toChar().toString()
-                        }
+                            code <= 0xFFFF -> {
+                                code.toChar().toString()
+                            }
 
-                        else -> {
-                            buildString {
-                                append((0xD800 + ((code - 0x10000) shr 10)).toChar())
-                                append((0xDC00 + ((code - 0x10000) and 0x3FF)).toChar())
+                            else -> {
+                                buildString {
+                                    append((0xD800 + ((code - 0x10000) shr 10)).toChar())
+                                    append((0xDC00 + ((code - 0x10000) and 0x3FF)).toChar())
+                                }
                             }
                         }
                     }

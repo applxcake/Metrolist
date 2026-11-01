@@ -5,6 +5,8 @@
  * Device Connect controls and paired devices.
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,13 +25,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +44,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -64,6 +68,7 @@ import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DeviceConnectDeviceTypeIcon
+import com.metrolist.shared.deviceconnect.DeviceConnectDirectConnection
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackStatus
 import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
@@ -73,6 +78,8 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
+import com.metrolist.shared.generated.resources.device_connect_discovery_failed
+import com.metrolist.shared.generated.resources.device_connect_edit_name
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_forget
 import com.metrolist.shared.generated.resources.device_connect_forget_message
@@ -85,12 +92,15 @@ import com.metrolist.shared.generated.resources.device_connect_offline
 import com.metrolist.shared.generated.resources.device_connect_pair
 import com.metrolist.shared.generated.resources.device_connect_permission_needed
 import com.metrolist.shared.generated.resources.device_connect_rescan
+import com.metrolist.shared.generated.resources.device_connect_server_failed
 import com.metrolist.shared.generated.resources.device_connect_signed_out_pairing
 import com.metrolist.shared.generated.resources.device_connect_summary
 import com.metrolist.shared.generated.resources.device_connect_this_device_label
 import com.metrolist.shared.generated.resources.device_connect_title
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.launch
@@ -111,9 +121,9 @@ fun PlayerDeviceConnectSheet(
             ?.collectAsState()
             ?.value
             .orEmpty()
-    DisposableEffect(playerConnection, Settings.shared.castEnabled) {
+    LifecycleStartEffect(playerConnection, Settings.shared.castEnabled) {
         if (Settings.shared.castEnabled) playerConnection?.startCastDiscovery()
-        onDispose { playerConnection?.stopCastDiscovery() }
+        onStopOrDispose { playerConnection?.stopCastDiscovery() }
     }
     val context = LocalContext.current
     val manager = AndroidDeviceConnect.manager
@@ -227,10 +237,13 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = {
-                commitDeviceName()
-                onDismissRequest()
-            }) {
+            IconButton(
+                onClick = {
+                    commitDeviceName()
+                    onDismissRequest()
+                },
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
             }
         }
@@ -264,6 +277,7 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                             description = { Text(stringResource(Res.string.device_connect_this_device_label)) },
                             leadingContent = { DeviceConnectDeviceTypeIcon(state.localDeviceType) },
                             trailingContent = { Icon(MetrolistIcons.Outlined.Edit, contentDescription = null) },
+                            onClickLabel = stringResource(Res.string.device_connect_edit_name),
                             onClick = { editingName = true },
                         ),
                     ),
@@ -286,12 +300,22 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(4.dp))
-                Button(onClick = { launcher.launch(requiredPermission) }) {
+                Button(onClick = { launcher.launch(requiredPermission) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_grant_permission))
                 }
             }
 
             Spacer(Modifier.height(8.dp))
+            if (state.serverFailed) {
+                Text(stringResource(Res.string.device_connect_server_failed), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { scope.launch { manager.enable(context.applicationContext) } }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.retry))
+                }
+            }
+            if (state.discoveryFailed) {
+                Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
+            }
+            DeviceConnectDirectConnection(state, manager::connectDirect)
             DeviceConnectPlaybackStatus(playbackState)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -304,12 +328,12 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f).padding(start = 16.dp),
                 )
-                TextButton(onClick = manager::rescan, enabled = state.serverRunning) {
+                TextButton(onClick = manager::rescan, enabled = state.serverRunning, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_rescan))
                 }
             }
 
-            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty()) {
+            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
                 Text(
                     stringResource(Res.string.device_connect_no_devices),
                     modifier = Modifier.padding(vertical = 16.dp),
@@ -372,16 +396,22 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    commitDeviceName()
-                    editingName = false
-                }) { Text(stringResource(Res.string.save)) }
+                TextButton(
+                    onClick = {
+                        commitDeviceName()
+                        editingName = false
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    deviceName = Settings.shared.deviceConnectDeviceName
-                    editingName = false
-                }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        deviceName = Settings.shared.deviceConnectDeviceName
+                        editingName = false
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -404,12 +434,13 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
                         scope.launch { manager.forget(target.deviceId) }
                         forgetTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { forgetTarget = null }) {
+                TextButton(onClick = { forgetTarget = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -430,6 +461,7 @@ private fun DeviceConnectPeerRow(
     val offline = peer.state == DeviceConnectManager.PeerState.DISCONNECTED
     val error =
         peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH ||
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED ||
             peer.state == DeviceConnectManager.PeerState.ERROR
     val connected = peer.state == DeviceConnectManager.PeerState.CONNECTED
     val blocked = peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH
@@ -525,7 +557,7 @@ private fun DeviceConnectPeerRow(
             ) {
                 when {
                     pairingRequest != null -> {
-                        OutlinedButton(onClick = onCancelPairing) {
+                        OutlinedButton(onClick = onCancelPairing, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.cancel))
                         }
                     }
@@ -533,13 +565,13 @@ private fun DeviceConnectPeerRow(
                     // Paired devices connect on their own; only a new device needs an explicit pairing.
                     !isPaired && !connected && !offline && peer.state != DeviceConnectManager.PeerState.CONNECTING &&
                         peer.state != DeviceConnectManager.PeerState.HANDSHAKING -> {
-                        Button(onClick = onPair, enabled = !blocked) {
+                        Button(onClick = onPair, enabled = !blocked, shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.device_connect_pair))
                         }
                     }
                 }
                 if (isPaired) {
-                    TextButton(onClick = onForget) {
+                    TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.device_connect_forget))
                     }
                 }
@@ -577,19 +609,18 @@ private fun DeviceConnectOfflinePairedRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         ListItem(
-            headlineContent = {
-                Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId })
-            },
             supportingContent = { Text(offlineDescription) },
             leadingContent = {
                 DeviceConnectDeviceTypeIcon(pairedDevice.deviceType, tint = unavailableColor)
             },
             trailingContent = {
-                TextButton(onClick = onForget) {
+                TextButton(onClick = onForget, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.device_connect_forget))
                 }
             },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        )
+        ) {
+            Text(pairedDevice.deviceName.ifBlank { pairedDevice.deviceId })
+        }
     }
 }

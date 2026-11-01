@@ -1,13 +1,19 @@
 @file:Suppress("FunctionName")
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
@@ -17,8 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
@@ -26,15 +36,20 @@ import com.metrolist.shared.db.selectablePlaylistDetails
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_anyway
+import com.metrolist.shared.generated.resources.android_auto_youtube_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.create_playlist
 import com.metrolist.shared.generated.resources.duplicates
+import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_update_failed
 import com.metrolist.shared.generated.resources.save
+import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_named_playlist
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.playlist.storedPlaylistMembership
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlaylistChooser
 import com.metrolist.shared.ui.components.rememberModalSheetState
@@ -54,6 +69,16 @@ internal fun MobilePlaylistActions(
         remember(userPlaylists) {
             userPlaylists.selectablePlaylistDetails()
         }
+    val songIds = workflow.songs.mapTo(mutableSetOf()) { it.id }
+    var membership by remember(songIds, editablePlaylists) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(database, songIds, editablePlaylists) {
+        storedPlaylistMembership(
+            database,
+            GlobalYouTubeRepository.instance,
+            editablePlaylists.map { it.playlist },
+            songIds,
+        ).collect { membership = it }
+    }
     LaunchedEffect(workflow.song != null) {
         if (workflow.song != null && GlobalYouTubeRepository.instance.canManagePlaylists()) {
             try {
@@ -83,8 +108,13 @@ internal fun MobilePlaylistActions(
         ) {
             PlaylistChooser(
                 playlists = editablePlaylists,
+                membership = membership,
                 onDismiss = { workflow.dismissSong() },
-                onChoosePlaylist = { workflow.addTo(it.playlist) },
+                onChoosePlaylist = { workflow.togglePlaylist(it.playlist) },
+                selectedIds = workflow.selectedPlaylists.mapTo(mutableSetOf()) { it.id },
+                completedIds = workflow.completedIds,
+                failedIds = workflow.failedIds,
+                onAdd = { workflow.addSelected() },
                 onCreatePlaylist = { workflow.showCreate() },
                 busy = workflow.busy,
                 failed = workflow.failed,
@@ -95,20 +125,23 @@ internal fun MobilePlaylistActions(
     workflow.duplicate?.let { playlist ->
         workflow.song?.let { song ->
             AlertDialog(
-                onDismissRequest = { workflow.dismissDuplicate() },
+                onDismissRequest = { workflow.skipDuplicate() },
                 title = { Text(stringResource(Res.string.duplicates)) },
                 text = { Text(stringResource(Res.string.song_already_in_named_playlist, song.title, playlist.name)) },
                 confirmButton = {
                     TextButton(
                         enabled = !workflow.busy,
                         onClick = {
-                            workflow.dismissDuplicate()
-                            workflow.addTo(playlist, allowDuplicate = true)
+                            workflow.confirmDuplicate()
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.add_anyway)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { workflow.dismissDuplicate() }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = { workflow.skipDuplicate() },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.skip)) }
                 },
             )
         }
@@ -129,7 +162,33 @@ internal fun MobilePlaylistActions(
                         singleLine = true,
                         enabled = !workflow.busy,
                     )
-                    if (workflow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (workflow.remoteCreationAvailable) {
+                        Row(
+                            modifier =
+                                Modifier.fillMaxWidth().toggleable(
+                                    value = workflow.createLocally,
+                                    role = Role.Checkbox,
+                                    enabled = !workflow.busy,
+                                    onValueChange = { workflow.createLocally = it },
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = workflow.createLocally,
+                                onCheckedChange = null,
+                                enabled = !workflow.busy,
+                            )
+                            Text(stringResource(Res.string.local_playlist))
+                        }
+                    }
+                    if (!workflow.remoteCreationAvailable || !workflow.createLocally) {
+                        Text(
+                            stringResource(
+                                if (workflow.createLocally) Res.string.local_playlist else Res.string.android_auto_youtube_playlist,
+                            ),
+                        )
+                    }
+                    if (workflow.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     if (workflow.failed) {
                         Text(stringResource(Res.string.playlist_update_failed), color = MaterialTheme.colorScheme.error)
                     }
@@ -141,6 +200,7 @@ internal fun MobilePlaylistActions(
                     onClick = {
                         workflow.createPlaylist()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.save))
                 }
@@ -151,6 +211,7 @@ internal fun MobilePlaylistActions(
                         workflow.dismissCreate()
                     },
                     enabled = !workflow.busy,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.cancel))
                 }

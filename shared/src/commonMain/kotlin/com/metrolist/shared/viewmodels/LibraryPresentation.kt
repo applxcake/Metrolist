@@ -37,15 +37,16 @@ class LibraryPresentation(
         cached(input)?.let { return it }
         val prepared =
             withContext(dispatcher) {
+                val blockedContent = BlockedContent.snapshot()
                 prepareLibraryItems(
-                    BlockedContent.filterItems(input.items),
+                    BlockedContent.filterItems(input.items, blockedContent),
                     input.filter,
                     input.hiddenItemKeys,
                     input.sortType,
                     input.manualOrder,
                     input.sortDirection,
                     input.searchQuery,
-                    input.contentMatchedSongs,
+                    BlockedContent.filterSongs(input.contentMatchedSongs, blockedContent),
                 )
             }
         // Publish only after successful preparation and the cancellation check on returning to the caller.

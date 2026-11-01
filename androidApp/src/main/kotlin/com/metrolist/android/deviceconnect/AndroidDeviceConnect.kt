@@ -6,6 +6,7 @@
 package com.metrolist.android.deviceconnect
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -37,6 +38,8 @@ object AndroidDeviceConnect {
         } ?: true
 }
 
+// The injected SDK level keeps the API 37 permission gate testable on older runtimes.
+@SuppressLint("InlinedApi")
 internal fun deviceConnectLocalNetworkPermission(sdkInt: Int): String? =
     if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) Manifest.permission.ACCESS_LOCAL_NETWORK else null
 

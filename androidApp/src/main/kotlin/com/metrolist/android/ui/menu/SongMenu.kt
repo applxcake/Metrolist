@@ -1,5 +1,8 @@
 package com.metrolist.android.ui.menu
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -8,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
@@ -36,8 +38,8 @@ import com.metrolist.shared.ui.menu.EditSongDialog
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.utils.ShareUrls
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -57,17 +59,18 @@ fun SongMenu(
     onAddToPlaylist: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAltShare: (() -> Unit)? = null,
     onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String? = null,
-    onEdit: ((String, String) -> Unit)? = null,
     onRefetch: (() -> Unit)? = null,
     onShowInfo: (() -> Unit)? = null,
     leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     showEditAction: Boolean = true,
+    onHideFromLibrary: (() -> Unit)? = null,
 ) {
     val suggestedToHostText = stringResource(Res.string.suggested_to_host)
 
@@ -75,9 +78,8 @@ fun SongMenu(
     val dislikedText = stringResource(Res.string.disliked_song)
     val removedDislikeText = stringResource(Res.string.removed_dislike)
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
-    val downloadAction = rememberMediaDownloadAction(song, onDownload)
+    val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
     val addToPlaylist = LocalPlaylistAdder.current
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -87,18 +89,11 @@ fun SongMenu(
         ?: remember { mutableStateOf(false) }
     val isGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     var showEditDialog by remember { mutableStateOf(false) }
-    val editAction =
-        onEdit ?: { title, artist ->
-            scope.launch {
-                withContext(Dispatchers.IO) { editSongMetadata(database, song, title, artist) }
-                Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
-            }
-        }
 
     val model =
         songMediaMenuModel(
             song = song,
-            onDismiss = onDismiss,
+            onDismiss = { if (!downloadAction.isConfirming()) onDismiss() },
             isLiked = isLiked,
             isDisliked = SongLikeState.isDisliked(song.id),
             isGuest = isGuest,
@@ -131,6 +126,12 @@ fun SongMenu(
                 }
             },
             onShare = onShare,
+            onAltShare =
+                onAltShare ?: {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Metrolist", ShareUrls.song(song.id, true)))
+                    Unit
+                },
             onSuggestToHost = {
                 AndroidListenTogetherManager.suggestTrack(song)
                 Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
@@ -151,6 +152,7 @@ fun SongMenu(
                             ).show()
                     }
                 },
+            onHideFromLibrary = onHideFromLibrary,
             onRemove = onRemove,
             removeLabel = removeLabel,
             onEdit = if (showEditAction) ({ showEditDialog = true }) else null,
@@ -178,10 +180,6 @@ fun SongMenu(
                     },
                 ),
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
-        MediaMenuSheetContent(model)
-    }
-
     if (showEditDialog) {
         val effectiveSong = SongMetadataState.apply(song)
         EditSongDialog(
@@ -192,11 +190,18 @@ fun SongMenu(
                     ?.name
                     .orEmpty(),
             onSave = { title, artist ->
-                editAction(title, artist)
+                withContext(Dispatchers.IO) { editSongMetadata(database, song, title, artist) }
+                Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
+            },
+            onSaved = {
                 showEditDialog = false
                 onDismiss()
             },
             onDismiss = { showEditDialog = false },
         )
+    } else {
+        MediaMenuBottomSheet(model = model, onDismissRequest = { if (!downloadAction.isConfirming()) onDismiss() }) {
+            MediaMenuSheetContent(model)
+        }
     }
 }

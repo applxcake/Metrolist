@@ -1,18 +1,31 @@
 package com.metrolist.android.playback
 
+import android.os.Bundle
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.StuckPlayerException
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
@@ -23,6 +36,95 @@ class AndroidPlaybackResourceRecoveryTest {
     private val current = PlaybackResource("song", "https://example.com/audio", emptyMap(), null, now + 6.hours)
     private val budget = PlaybackRecoveryBudget.starting(0).consumeAttempt()
     private val song = SongItem("song", "Song", null, emptyList(), null)
+
+    @Before
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @After
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun streamRefreshPreservesSelectedAudioQuality() =
+        runBlocking {
+            for (quality in AudioQuality.entries) {
+                Settings.shared.audioQuality = quality.name
+                val resolver = RecordingResolver()
+                recover(resolver, action = PlaybackRecoveryAction.REFRESH_URL)
+                assertEquals(listOf(quality), resolver.qualities)
+            }
+        }
+
+    @Test
+    fun replacementOutputFailuresKeepTheirRendererClassification() {
+        for (code in listOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)) {
+            assertEquals(PlaybackFailureCategory.RENDERER, TestPlaybackException(code).media3PlaybackFailureCategory())
+        }
+        assertEquals(
+            PlaybackFailureCategory.DECODER,
+            TestPlaybackException(PlaybackException.ERROR_CODE_DECODING_FAILED).media3PlaybackFailureCategory(),
+        )
+    }
+
+    @Test
+    fun stuckPlaybackRebuildsThePlayerWithABoundedRetryBudget() {
+        val error =
+            TestPlaybackException(
+                PlaybackException.ERROR_CODE_TIMEOUT,
+                StuckPlayerException(StuckPlayerException.STUCK_PLAYING_NO_PROGRESS, 60_000),
+            )
+        val category = error.media3PlaybackFailureCategory()
+        assertEquals(PlaybackFailureCategory.RENDERER, category)
+        assertTrue(
+            PlaybackRecoveryPolicy.canRecover(
+                PlaybackFailure("audio_stream", "Media3 playback failed", cause = error, category = category, isMediaSourceFailure = false),
+            ),
+        )
+        var remaining = PlaybackRecoveryBudget.starting(0)
+        repeat(3) {
+            val decision = PlaybackRecoveryPolicy.decide(category, remaining, 0)
+            assertEquals(PlaybackRecoveryAction.REBUILD_RENDERER, decision.action)
+            remaining = decision.budget
+        }
+        assertEquals(PlaybackRecoveryAction.NONE, PlaybackRecoveryPolicy.decide(category, remaining, 0).action)
+        assertEquals(
+            PlaybackFailureCategory.UNKNOWN,
+            TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, IllegalStateException("unrelated")).media3PlaybackFailureCategory(),
+        )
+    }
+
+    @Test
+    fun onlyConfirmedStuckEndingsCompleteTheCurrentPlaybackInstance() {
+        for (type in listOf(
+            StuckPlayerException.STUCK_BUFFERING_NOT_LOADING,
+            StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS,
+            StuckPlayerException.STUCK_PLAYING_NO_PROGRESS,
+            StuckPlayerException.STUCK_PLAYING_NOT_ENDING,
+            StuckPlayerException.STUCK_SUPPRESSED,
+        )) {
+            val error = TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, StuckPlayerException(type, 60_000))
+            assertEquals(type == StuckPlayerException.STUCK_PLAYING_NOT_ENDING, shouldCompleteStuckPlayback(error, 1L, 1L))
+            assertFalse(shouldCompleteStuckPlayback(error, 0L, 0L))
+            assertFalse(shouldCompleteStuckPlayback(error, 2L, 1L))
+        }
+        assertFalse(shouldCompleteStuckPlayback(TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT), 1L, 1L))
+    }
+
+    @Test
+    fun downloadedAudioSurvivesRendererFailureWithoutNetworkAccess() =
+        runBlocking {
+            for (url in listOf("content://downloads/song", "file:/downloads/song", current.url)) {
+                val resolver = RecordingResolver(IOException("offline"))
+                val resource = current.copy(url = url)
+                val result = recover(resolver, resource = resource, action = PlaybackRecoveryAction.REBUILD_RENDERER)
+                assertSame(resource, result.resource)
+                assertEquals(budget, result.budget)
+                assertEquals(emptyList<String>(), resolver.calls)
+            }
+        }
 
     @Test
     fun networkRecoveryRetriesValidStreamBeforeExtractionWithoutSpendingRequestBudget() =
@@ -78,6 +180,48 @@ class AndroidPlaybackResourceRecoveryTest {
         }
 
     @Test
+    fun failedLocalFileIsReplacedByRemoteStreamEvenForSameUrlRetry() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            val result =
+                recover(resolver, resource = current.copy(url = "content://downloads/song"), action = PlaybackRecoveryAction.RETRY_SAME_URL)
+            assertSame(resolver.fresh, result.resource)
+            assertEquals(budget.consumeRequest(), result.budget)
+            assertEquals(listOf("refresh"), resolver.calls)
+        }
+
+    @Test
+    fun genuineLocalSongKeepsItsResourceForRendererRetry() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            val localResource = current.copy(url = "content://media/audio/song")
+            val result =
+                recover(
+                    resolver,
+                    resource = localResource,
+                    action = PlaybackRecoveryAction.REBUILD_RENDERER,
+                    sourceSong = song.copy(isLocal = true),
+                )
+            assertSame(localResource, result.resource)
+            assertEquals(budget, result.budget)
+            assertEquals(emptyList<String>(), resolver.calls)
+        }
+
+    @Test
+    fun unsuccessfulRemoteRecoveryDoesNotRetainTheFailedDownload() =
+        runBlocking {
+            val failure = IOException("network unavailable")
+            val result =
+                recover(
+                    RecordingResolver(failure),
+                    resource = current.copy(url = "file:/downloads/song"),
+                )
+            assertNull(result.resource)
+            assertEquals(failure.message, result.failure?.message)
+            assertEquals(budget.consumeRequest(), result.budget)
+        }
+
+    @Test
     fun cancellationPropagatesWithoutReturningARecoveryResource() {
         val failure = CancellationException("network changed")
         val thrown =
@@ -92,13 +236,20 @@ class AndroidPlaybackResourceRecoveryTest {
         resource: PlaybackResource? = current,
         retryNetworkResource: Boolean = true,
         action: PlaybackRecoveryAction = PlaybackRecoveryAction.INVALIDATE_NETWORK,
+        sourceSong: SongItem = song,
     ): RecoveryResourceResult =
-        recoverPlaybackResource(resolver, retryNetworkResource, now, action, resource, song.id, ContentHints(), song, budget)
+        recoverPlaybackResource(resolver, retryNetworkResource, now, action, resource, sourceSong.id, ContentHints(), sourceSong, budget)
+
+    private class TestPlaybackException(
+        code: Int,
+        cause: Throwable? = null,
+    ) : PlaybackException("output failed", cause, code, Bundle.EMPTY, 0L)
 
     private inner class RecordingResolver(
         private val failure: Exception? = null,
     ) : StreamResolver {
         val calls = mutableListOf<String>()
+        val qualities = mutableListOf<AudioQuality>()
         val fresh = current.copy(url = "https://example.com/refreshed")
 
         override suspend fun resolve(
@@ -112,6 +263,17 @@ class AndroidPlaybackResourceRecoveryTest {
             calls += "invalidate"
         }
 
+        override suspend fun resolveRemote(
+            videoId: String,
+            hints: ContentHints,
+            audioQuality: AudioQuality,
+            sourceSong: SongItem?,
+            refresh: Boolean,
+        ): PlaybackResource {
+            assertEquals(true, refresh)
+            return refresh(videoId, hints, audioQuality, sourceSong)
+        }
+
         override suspend fun refresh(
             videoId: String,
             hints: ContentHints,
@@ -119,6 +281,7 @@ class AndroidPlaybackResourceRecoveryTest {
             sourceSong: SongItem?,
         ): PlaybackResource {
             calls += "refresh"
+            qualities += audioQuality
             assertEquals(song.id, videoId)
             assertSame(song, sourceSong)
             failure?.let { throw it }

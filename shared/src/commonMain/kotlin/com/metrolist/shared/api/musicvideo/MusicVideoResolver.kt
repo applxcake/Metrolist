@@ -73,7 +73,7 @@ sealed interface MusicTrackResult {
 
 class MusicVideoResolver(
     private val search: suspend (query: String, filter: SearchFilter) -> SearchResultPage = { query, filter ->
-        GlobalYouTubeRepository.instance.searchFiltered(query, filter, recordSearchHistory = false)
+        GlobalYouTubeRepository.instance.searchFiltered(query, filter, recordSearchHistory = false, allowOfflineFallback = false)
     },
     private val counterpartLookup: suspend (SongItem) -> MusicVideoCounterpart? = { item ->
         GlobalYouTubeRepository.instance.getMusicVideoCounterpart(item.id, item.endpointParams)
@@ -272,6 +272,7 @@ class MusicVideoResolver(
                 YtLogger.w(TAG, "music track search failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicTrackResult.Error
             }
+        if (page.onlineSearchFailed) return MusicTrackResult.Error
         val match = MusicVideoMatcher.findBestTrackMatch(video, page.items)
         return if (match != null && match.id != video.id) MusicTrackResult.Found(match) else MusicTrackResult.NotFound
     }
@@ -315,6 +316,7 @@ class MusicVideoResolver(
                 YtLogger.w(TAG, "media link search failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicVideoResult.Error
             }
+        if (officialPage.onlineSearchFailed) return MusicVideoResult.Error
         val officialMatch = MusicVideoMatcher.findBestMatch(item, officialPage.items)
         if (officialMatch != null && isOfficialVideoType(officialMatch.musicVideoType)) {
             return MusicVideoResult.Found(officialMatch.id)
@@ -329,6 +331,7 @@ class MusicVideoResolver(
                 YtLogger.w(TAG, "media link search (wide) failed type=${e::class.simpleName ?: "unknown"}")
                 return MusicVideoResult.Error
             }
+        if (widePage.onlineSearchFailed) return MusicVideoResult.Error
         val wideMatch = MusicVideoMatcher.findBestMatch(item, widePage.items)
 
         if (wideMatch != null && isOfficialVideoType(wideMatch.musicVideoType)) {

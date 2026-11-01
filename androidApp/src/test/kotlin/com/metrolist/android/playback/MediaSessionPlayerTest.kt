@@ -1,14 +1,24 @@
 package com.metrolist.android.playback
 
+import android.net.Uri
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
+import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.StarRating
+import androidx.media3.common.ThumbRating
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
+import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastProtocol
@@ -16,6 +26,7 @@ import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
@@ -23,6 +34,7 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -47,6 +59,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -64,6 +77,255 @@ class MediaSessionPlayerTest {
     @After
     fun restoreSettings() {
         Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun queueVideoAndFailedModeSwitchesPreserveViewerPreferenceAndForgetOldCounterparts() {
+        Settings.shared.musicVideoPlaybackEnabled = true
+        Settings.shared.videoViewerVisible = false
+        val video = song("new-video").copy(musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+        val audio = song("new-audio")
+        val backend = RecordingPlaybackPlayer(listOf(video))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val requestedSongs = mutableListOf<String>()
+        val controller =
+            AndroidVideoModeController(
+                RuntimeEnvironment.getApplication(),
+                backend.player,
+                scope,
+                MusicVideoResolver(
+                    search = { _, _ -> SearchResultPage(emptyList()) },
+                    counterpartLookup = { MusicVideoCounterpart(it.id, audio.id, positionMap = null) },
+                    songLookup = { audio },
+                ),
+                withPlaybackLoading = { it() },
+                fetchPlaybackResource = { song, _ ->
+                    requestedSongs += song.id
+                    null
+                },
+                onError = {},
+            )
+        try {
+            controller.markQueueTarget("old-video")
+            // Retained metadata from the previous successful audio-to-video handoff.
+            AndroidVideoModeController::class.java.getDeclaredField("videoModeOriginalAudioSong").apply {
+                isAccessible = true
+                set(controller, song("old-audio"))
+            }
+            controller.markQueueTarget(video.id)
+            controller.onQueuePlaybackStarted(video, true)
+            assertFalse(Settings.shared.videoViewerVisible)
+            controller.setVideoMode(true)
+            assertTrue(Settings.shared.videoViewerVisible)
+            controller.setVideoMode(false)
+            assertEquals(listOf(audio.id), requestedSongs)
+            assertTrue(Settings.shared.videoViewerVisible)
+            controller.onQueuePlaybackStarted(video, false)
+            assertTrue(Settings.shared.videoViewerVisible)
+            Settings.shared.videoViewerVisible = false
+            controller.setVideoMode(true)
+            assertFalse(Settings.shared.videoViewerVisible)
+        } finally {
+            controller.clearVideoMode()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun historyCountsReplaysAndFlushesTheLastPlayAfterServiceCancellation() =
+        runBlocking {
+            Settings.shared.historyDuration = 1f
+            val repeated = song("repeated-history")
+            val backend = RecordingPlaybackPlayer(listOf(repeated))
+            val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            val writes = mutableListOf<Pair<String, Long>>()
+            var now = 0L
+            val history = AndroidListeningHistory(backend.player, scope, { song, time -> writes += song.id to time }, nowMs = { now })
+            history.start()
+            backend.isPlaying.value = true
+            now = 5_000L
+            backend.queuePlaybackRequests.tryEmit(QueuePlaybackRequest(1, repeated, 0L, true))
+            now = 7_000L
+            backend.isPlaying.value = false
+            now = 17_000L
+            backend.isPlaying.value = true
+            now = 20_000L
+            val finalWrite = history.flush()
+            scope.cancel()
+            finalWrite?.join()
+            assertEquals(listOf(repeated.id to 5_000L, repeated.id to 5_000L), writes)
+            history.flush()?.join()
+            assertEquals(2, writes.size)
+        }
+
+    @Test
+    fun notificationSkipsAndRepeatWrapPreservePausedIntent() {
+        val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_ALL),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                scope = scope,
+            )
+        try {
+            for (playing in listOf(false, true)) {
+                backend.wantsPlayback = playing
+                adapter.seekToNextMediaItem()
+                assertEquals(1, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToNext()
+                assertEquals(0, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToPreviousMediaItem()
+                assertEquals(1, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+                adapter.seekToNextMediaItem()
+                assertEquals(0, backend.currentMediaItemIndex.value)
+                assertEquals(playing, backend.wantsPlayback)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun notificationNextWaitsForPlaylistContinuationBeforeWrapping() {
+        val backend = RecordingPlaybackPlayer(listOf(song("last-loaded")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        var requests = 0
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_ALL),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                extendPlaylistBeforeSkip = {
+                    requests++
+                    true
+                },
+                scope = scope,
+            )
+        try {
+            adapter.seekToNextMediaItem()
+            adapter.seekToNext()
+            assertEquals(2, requests)
+            assertEquals(0L, backend.latestQueuePlaybackRequestId)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun volumeChangesPreserveSubPercentPrecisionWithoutChangingPlaybackIntent() {
+        val backend = RecordingPlaybackPlayer(listOf(song("volume")))
+        backend.wantsPlayback = true
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            for (requested in listOf(0.651f, 0.655f, 0.659f, 0f, 1f)) {
+                adapter.volume = requested
+                assertEquals(requested, backend.volume.value, 0f)
+                assertEquals(requested, adapter.volume, 0f)
+                assertTrue(backend.wantsPlayback)
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun terminalErrorsNotifyControllersAndClearWhenPlaybackIsRetried() {
+        val backend = RecordingPlaybackPlayer(listOf(song("failed")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            val changes = mutableListOf<PlaybackException?>()
+            val errors = mutableListOf<PlaybackException>()
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onPlayerErrorChanged(error: PlaybackException?) {
+                        changes += error
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        errors += error
+                    }
+                },
+            )
+            val error = PlaybackException("failed", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            adapter.setTerminalError(error)
+            assertSame(error, adapter.playerError)
+            assertEquals(Player.STATE_IDLE, adapter.playbackState)
+            assertFalse(adapter.isPlaying)
+            assertEquals(listOf(error), errors)
+            adapter.play()
+            assertEquals(null, adapter.playerError)
+            assertEquals(listOf(error, null), changes)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `external ratings set likes idempotently and publish current rating without changing the queue`() {
+        val track = song("external-rating")
+        val backend = RecordingPlaybackPlayer(listOf(track))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            var timelines = 0
+            var metadataUpdates = 0
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onTimelineChanged(
+                        timeline: Timeline,
+                        reason: Int,
+                    ) {
+                        timelines++
+                    }
+
+                    override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                        metadataUpdates++
+                    }
+                },
+            )
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, ThumbRating(true)))
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, HeartRating(true)))
+            assertTrue((adapter.mediaMetadata.userRating as ThumbRating).isThumbsUp)
+            assertEquals(1, metadataUpdates)
+            assertEquals(0, timelines)
+            assertEquals(SessionResult.RESULT_SUCCESS, setMediaSessionRating(track, ThumbRating()))
+            assertFalse(SongLikeState.isLiked(track.id))
+            assertEquals(SessionError.ERROR_NOT_SUPPORTED, setMediaSessionRating(track, StarRating(5, 3f)))
+            assertEquals(SessionError.ERROR_BAD_VALUE, setMediaSessionRating(null, ThumbRating(true)))
+        } finally {
+            SongLikeState.removeLike(track.id)
+            scope.cancel()
+        }
     }
 
     @Test
@@ -156,16 +418,33 @@ class MediaSessionPlayerTest {
 
     @Test
     fun `current media item cache reuses objects and invalidates metadata and queue identity`() {
-        val cache = MediaSessionItemCache()
-        val original = song("track")
+        var resolutions = 0
+        val cache =
+            MediaSessionItemCache { url ->
+                resolutions++
+                url?.let(Uri::parse)
+            }
+        val original = song("track").copy(thumbnail = "https://example.com/artwork", artists = listOf(ArtistTiny("artist", "Original")))
         val first = cache.get(original, 1L)
         assertSame(first, cache.get(original, 1L))
+        assertEquals(1, resolutions)
         val edited = cache.get(original.copy(customTitle = "Changed"), 1L)
         assertEquals("Changed", edited?.mediaMetadata?.title)
         assertNotSame(first, edited)
         val moved = cache.get(original, 2L)
         assertNotSame(first, moved)
+        assertEquals(3, resolutions)
+        ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
+        val renamed = cache.get(original, 2L)
+        assertNotSame(moved, renamed)
+        assertEquals("Renamed", renamed?.mediaMetadata?.artist)
+        assertSame(renamed, cache.get(original, 2L))
+        assertEquals(4, resolutions)
+        val newArtwork = cache.get(original.copy(thumbnail = "https://example.com/replaced"), 2L)
+        assertEquals("https://example.com/replaced", newArtwork?.mediaMetadata?.artworkUri?.toString())
+        assertEquals(5, resolutions)
         assertEquals(null, cache.get(null))
+        assertEquals(5, resolutions)
     }
 
     @Test
@@ -175,6 +454,40 @@ class MediaSessionPlayerTest {
         assertFalse(notificationClockUnchanged(10_000, 12_000))
         assertFalse(notificationClockUnchanged(10_000, null))
         assertFalse(notificationClockUnchanged(null, 10_000))
+    }
+
+    @Test
+    fun `media session routes tempo and pitch to device connect`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val commands = mutableListOf<DcPlaybackCommand>()
+        var locked = false
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                    deviceConnectInterceptor = { command, _ ->
+                        commands += command
+                        true
+                    },
+                )
+            adapter.playbackParameters = PlaybackParameters(1.25f, 0.75f)
+            assertEquals(
+                listOf(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = 1.25f), DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = 0.75f)),
+                commands,
+            )
+            assertEquals(PlaybackParameters.DEFAULT, adapter.playbackParameters)
+            locked = true
+            adapter.playbackParameters = PlaybackParameters(1f, 0.8f)
+            assertEquals(PlaybackParameters(1f, 0.8f), adapter.playbackParameters)
+            assertEquals(2, commands.size)
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test
@@ -242,6 +555,50 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun `remote seek buttons use configured increments and respect playback locks`() {
+        Settings.shared.seekDurationSeconds = 10
+        val backend = RecordingPlaybackPlayer(listOf(song("seekable")))
+        backend.duration.value = 60_000L
+        backend.currentPosition.value = 30_000L
+        val locked = MutableStateFlow(false)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked.value },
+                    isPlaybackLockedFlow = locked,
+                    scope = scope,
+                )
+
+            assertTrue(adapter.availableCommands.contains(Player.COMMAND_SEEK_BACK))
+            assertTrue(adapter.availableCommands.contains(Player.COMMAND_SEEK_FORWARD))
+            adapter.seekBack()
+            assertEquals(20_000L, backend.currentPosition.value)
+            adapter.seekForward()
+            assertEquals(30_000L, backend.currentPosition.value)
+            backend.currentPosition.value = 5_000L
+            adapter.seekBack()
+            assertEquals(0L, backend.currentPosition.value)
+            backend.currentPosition.value = 55_000L
+            adapter.seekForward()
+            assertEquals(60_000L, backend.currentPosition.value)
+
+            locked.value = true
+            assertFalse(adapter.availableCommands.contains(Player.COMMAND_SEEK_BACK))
+            assertFalse(adapter.availableCommands.contains(Player.COMMAND_SEEK_FORWARD))
+            backend.currentPosition.value = 30_000L
+            adapter.seekBack()
+            assertEquals(30_000L, backend.currentPosition.value)
+            adapter.seekForward()
+            assertEquals(30_000L, backend.currentPosition.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `indexed seek is offered only for local unlocked playback`() {
         val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
         val locked = MutableStateFlow(false)
@@ -282,6 +639,7 @@ class MediaSessionPlayerTest {
             }
         }
 
+        assertEquals(0, backend.currentPosition.subscriptionCount.value)
         backend.currentPlaybackInstanceId = 1L
         backend.isPlaying.value = true
         backend.currentPlaybackInstanceId = 2L // Same-song stream recovery.
@@ -308,6 +666,10 @@ class MediaSessionPlayerTest {
         val transitionEvents = events.size
         backend.currentPosition.value = 4L
         assertEquals(transitionEvents, events.size)
+        backend.skipTo(0, 0L)
+        assertEquals(false, events.last().third)
+        backend.currentPlaybackInstanceId = 6L
+        assertEquals(true, events.last().third) // Queue publication can precede the new playback instance.
         scope.cancel()
     }
 
@@ -655,11 +1017,17 @@ class MediaSessionPlayerTest {
             },
         )
 
+        backend.wantsPlayback = true
         transitions.beginRecovery(1)
         backend.playbackState.value = Player.STATE_IDLE
         assertEquals(Player.STATE_BUFFERING, adapter.playbackState)
         assertEquals(Player.STATE_BUFFERING, playbackState)
 
+        adapter.pause()
+        assertEquals(Player.STATE_READY, adapter.playbackState)
+        assertEquals(Player.STATE_READY, playbackState)
+        adapter.play()
+        assertEquals(Player.STATE_BUFFERING, adapter.playbackState)
         transitions.finishRecovery(1)
         assertEquals(Player.STATE_IDLE, adapter.playbackState)
         assertEquals(Player.STATE_IDLE, playbackState)
@@ -679,7 +1047,7 @@ class MediaSessionPlayerTest {
             var appliedShuffleMode: Boolean? = null
             var appliedStartIndex: Int? = null
             val requestGate =
-                AutomotivePlaybackRequestGate { _, startIndex, queueTitle, shuffleModeEnabled, replacement ->
+                AutomotivePlaybackRequestGate { _, startIndex, queueTitle, shuffleModeEnabled, _, replacement ->
                     automotiveQueueReplacements++
                     appliedQueueTitle = queueTitle
                     appliedShuffleMode = shuffleModeEnabled
@@ -838,7 +1206,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
@@ -904,7 +1272,7 @@ class MediaSessionPlayerTest {
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         var queueReplacements = 0
         val requestGate =
-            AutomotivePlaybackRequestGate { _, _, _, _, replacement ->
+            AutomotivePlaybackRequestGate { _, _, _, _, _, replacement ->
                 queueReplacements++
                 replacement()
             }
@@ -1398,6 +1766,47 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun browseQueueActionPreservesPlaybackAndAppendsDuplicateOccurrences() =
+        runBlocking {
+            for (playing in listOf(false, true)) {
+                val current = song("current")
+                val selected = song("selected")
+                val backend = RecordingPlaybackPlayer(listOf(current, selected))
+                val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+                try {
+                    backend.currentPosition.value = 12_345L
+                    backend.isPlaying.value = playing
+                    val adapter =
+                        MediaSessionPlayer(
+                            musicPlayer = backend.player,
+                            repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF),
+                            isPlaybackLockedProvider = { false },
+                            isPlaybackLockedFlow = MutableStateFlow(false),
+                            mediaItemResolver = { selected },
+                            scope = scope,
+                        )
+                    val requestId = AutomotiveMediaIds.browseSong(AutomotiveMediaIds.SONGS, 1, selected.id)
+                    val result =
+                        addAutomotiveSongToQueue(
+                            requestId,
+                            { false },
+                            { listOf(mediaItem(selected.id)) },
+                            { adapter.addMediaItems(it.toMutableList()) },
+                        )
+                    assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
+                    assertEquals(listOf("current", "selected", "selected"), backend.songQueue.value.map { it.id })
+                    assertEquals(current.id, backend.currentSong.value?.id)
+                    assertEquals(0, backend.currentMediaItemIndex.value)
+                    assertEquals(12_345L, backend.currentPosition.value)
+                    assertEquals(playing, backend.isPlaying.value)
+                    assertEquals(0, backend.resumeCalls)
+                } finally {
+                    scope.cancel()
+                }
+            }
+        }
+
+    @Test
     fun `adding after dismissal replaces retained queue and autoplays`() {
         val songs = listOf("old", "added", "next").associateWith(::song)
         val backend = RecordingPlaybackPlayer(listOf(songs.getValue("old"), songs.getValue("added")))
@@ -1520,6 +1929,154 @@ class MediaSessionPlayerTest {
         scope.cancel()
     }
 
+    @Test
+    fun unknownDurationSeekForwardPreservesProgressAndKnownDurationClamps() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            Settings.shared.seekDurationSeconds = 10
+            backend.currentPosition.value = 5_000
+            for (duration in listOf(0L, C.TIME_UNSET)) {
+                backend.duration.value = duration
+                val before = backend.currentPosition.value
+                adapter.seekForward()
+                assertEquals(before + 10_000, backend.currentPosition.value)
+            }
+            backend.duration.value = 30_000
+            adapter.seekForward()
+            assertEquals(30_000L, backend.currentPosition.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun backendSpeedAndPitchChangesNotifyMediaControllers() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                )
+            val parameters = mutableListOf<PlaybackParameters>()
+            var events = 0
+            adapter.addListener(
+                object : Player.Listener {
+                    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                        parameters += playbackParameters
+                    }
+
+                    override fun onEvents(
+                        player: Player,
+                        changed: Player.Events,
+                    ) {
+                        if (changed.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) events++
+                    }
+                },
+            )
+            backend.playbackSpeed.value = 1.5f
+            backend.playbackPitch.value = 0.8f
+            assertEquals(listOf(PlaybackParameters(1.5f, 1f), PlaybackParameters(1.5f, 0.8f)), parameters)
+            assertEquals(parameters.last(), adapter.playbackParameters)
+            assertEquals(2, events)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun followingAnotherDeviceRejectsBulkEditsWithoutChangingItsLocalMirror() {
+        val tracks = listOf(song("a"), song("b"), song("c"))
+        val backend = RecordingPlaybackPlayer(tracks)
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    isDeviceConnectFollowing = { true },
+                    mediaItemResolver = {
+                        tracks.firstOrNull { track ->
+                            track.id == it.mediaId
+                        }
+                    },
+                    scope = scope,
+                )
+            adapter.moveMediaItems(0, 2, 1)
+            adapter.removeMediaItems(0, 2)
+            adapter.replaceMediaItems(0, 2, listOf(mediaItem("c")))
+            assertEquals(tracks, backend.songQueue.value)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun queueAdditionsRecheckBlockedSongs() {
+        val tracks = listOf(song("a"), song("blocked"), song("allowed"))
+        val backend = RecordingPlaybackPlayer(tracks.take(1))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    isAutomotiveSongBlocked = { it.id == "blocked" },
+                    mediaItemResolver = {
+                        tracks.firstOrNull { track ->
+                            track.id == it.mediaId
+                        }
+                    },
+                    scope = scope,
+                )
+            adapter.addMediaItems(mutableListOf(mediaItem("blocked"), mediaItem("allowed")))
+            assertEquals(listOf("a", "allowed"), backend.songQueue.value.map { it.id })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun sleepTimerPausesTheActiveCastSession() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        try {
+            var requestedPlayback: Boolean? = null
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { false },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    remotePlaybackState = MutableStateFlow(castState(1, 60_000)),
+                    onRemotePlaybackChange = { requestedPlayback = it },
+                    scope = scope,
+                )
+            val timer = MusicSleepTimerPlayer(backend.player, pausePlayback = adapter::pause, cancelCrossfade = {})
+            timer.pause()
+            assertEquals(false, requestedPlayback)
+        } finally {
+            scope.cancel()
+        }
+    }
+
     private fun song(
         id: String,
         duration: Long? = null,
@@ -1573,7 +2130,12 @@ private class RecordingPlaybackPlayer(
     var lastSetQueueStartPlaying: Boolean? = null
     var lastSetQueuePreparePlayback: Boolean? = null
     var latestQueuePlaybackRequestId = 0L
-    var currentPlaybackInstanceId = 0L
+    val playbackInstanceId = MutableStateFlow(0L)
+    var currentPlaybackInstanceId: Long
+        get() = playbackInstanceId.value
+        set(value) {
+            playbackInstanceId.value = value
+        }
 
     val coreCurrentMediaItemIndex: Int get() = coreQueue.currentIndex.value
     val coreCurrentSong: SongItem? get() = coreQueue.currentSong()
@@ -1622,6 +2184,10 @@ private class RecordingPlaybackPlayer(
 
             "getVolume" -> {
                 volume
+            }
+
+            "setVolume" -> {
+                volume.value = args!![0] as Float
             }
 
             "getPlaybackPitch" -> {
@@ -1692,6 +2258,10 @@ private class RecordingPlaybackPlayer(
                 latestQueuePlaybackRequestId
             }
 
+            "getPlaybackInstanceId" -> {
+                playbackInstanceId
+            }
+
             "getCurrentPlaybackInstanceId" -> {
                 currentPlaybackInstanceId
             }
@@ -1748,6 +2318,7 @@ private class RecordingPlaybackPlayer(
 
             "skipToQueueItem" -> {
                 skipTo(args!![0] as Int, args[1] as Long)
+                wantsPlayback = args[2] as Boolean
             }
 
             "seekTo" -> {

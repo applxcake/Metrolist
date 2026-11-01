@@ -1,3 +1,3 @@
 package com.metrolist.shared.utils
 
-expect fun clearWebCookies()
+expect suspend fun clearWebCookies()

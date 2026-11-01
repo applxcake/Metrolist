@@ -8,13 +8,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.viewmodels.HistoryError
 import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete
+import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.edit
+import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
@@ -23,12 +25,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.DeleteHistoryDialog
 import com.metrolist.shared.ui.screens.EditHistoryDialog
 import com.metrolist.shared.ui.screens.HistoryContent
+import com.metrolist.shared.utils.formatHistoryMonth
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun HistoryScreen(
@@ -40,11 +39,12 @@ fun HistoryScreen(
     var menuEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var editEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var deleteEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
-    val entries = uiState.entries.map(HistoryEntry::toUi)
-    val displayedEntries = uiState.displayedEntries.map(HistoryEntry::toUi)
+    val entries = uiState.uiEntries
+    val displayedEntries = uiState.uiDisplayedEntries
 
     HistoryContent(
         entries = entries,
+        onLoadMore = if (uiState.hasMore) viewModel::loadMore else null,
         displayedEntries = displayedEntries,
         query = uiState.query,
         sortMode = uiState.sortMode,
@@ -53,11 +53,16 @@ fun HistoryScreen(
         selectedIds = uiState.selectedIds.mapTo(mutableSetOf(), Long::toString),
         isLoading = uiState.isLoading,
         isDeleting = uiState.isDeleting,
-        error = uiState.error,
+        error =
+            when (uiState.error) {
+                HistoryError.DELETE -> stringResource(Res.string.delete_failed)
+                HistoryError.LOAD -> stringResource(Res.string.error_unknown)
+                null -> null
+            },
         canDeleteRemote = uiState.canDeleteRemote,
         onQueryChange = viewModel::setQuery,
         onSortChange = viewModel::setSortMode,
-        onRefresh = viewModel::loadHistory,
+        onRefresh = viewModel::retry,
         onPlay = { playerConnection.playSong(it.toSongItem(), url = "") },
         onSongMenu = { menuEntry = it },
         onToggleSelection = { viewModel.toggleSelection(it.toLong()) },
@@ -71,7 +76,7 @@ fun HistoryScreen(
         onDeleteSelected = { ids, alsoRemote ->
             viewModel.deleteEntries(ids.mapTo(mutableSetOf(), String::toLong), deleteRemote = alsoRemote)
         },
-        formatMonth = ::formatHistoryMonth,
+        formatMonth = { formatHistoryMonth(it) },
         onNavigateBack = onNavigateBack,
         showInlineEntryMenu = false,
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
@@ -124,21 +129,3 @@ fun HistoryScreen(
         )
     }
 }
-
-private fun HistoryEntry.toUi() =
-    HistoryEntryUi(
-        id = id.toString(),
-        songId = songId,
-        title = title,
-        artists = artists,
-        album = album,
-        thumbnailUrl = thumbnailUrl,
-        playedAt = playedAt,
-        remoteFeedbackToken = remoteFeedbackToken,
-        playTimeMs = playTimeMs,
-    )
-
-private fun formatHistoryMonth(playedAt: Long): String =
-    DateTimeFormatter
-        .ofPattern("MMMM yyyy", Locale.getDefault())
-        .format(Instant.ofEpochMilli(playedAt).atZone(ZoneId.systemDefault()))

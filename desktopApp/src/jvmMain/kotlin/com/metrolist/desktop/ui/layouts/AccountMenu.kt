@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.clickable
@@ -13,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +43,7 @@ import com.metrolist.shared.generated.resources.account_logout_webview_failed
 import com.metrolist.shared.generated.resources.account_retry_cleanup
 import com.metrolist.shared.generated.resources.account_update_available
 import com.metrolist.shared.generated.resources.account_webview_remove_failed
+import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -105,6 +111,16 @@ fun AccountMenu(onDismiss: () -> Unit) {
         isLoggingOut = isLoggingOut,
         menuMaxWidth = 432.dp,
         afterMenuContent = {
+            if (Settings.shared.credentialsPending) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp))
+                    Text(stringResource(Res.string.loading))
+                }
+            }
             logoutError?.let { error ->
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.errorContainer) {
                     Column(
@@ -126,6 +142,7 @@ fun AccountMenu(onDismiss: () -> Unit) {
                                 performLogout(onDismiss)
                             },
                             enabled = !isLoggingOut,
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.account_retry_cleanup))
                         }

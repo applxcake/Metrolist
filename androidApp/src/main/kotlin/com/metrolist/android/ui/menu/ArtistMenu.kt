@@ -83,7 +83,7 @@ fun ArtistMenu(
             },
             onHideFromLibrary = onHideFromLibrary,
         )
-    MediaMenuBottomSheet(onDismissRequest = onDismiss) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
         MediaMenuSheetContent(model)
     }
 }

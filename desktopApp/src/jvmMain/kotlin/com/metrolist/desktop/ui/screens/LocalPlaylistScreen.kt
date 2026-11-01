@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Box
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,16 +36,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.CachedSongEntry
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadedFile
 import com.metrolist.desktop.storage.SongCacheManager
+import com.metrolist.desktop.ui.components.CollectionCoverEditor
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
@@ -53,6 +62,7 @@ import com.metrolist.shared.generated.resources.downloaded_songs_empty
 import com.metrolist.shared.generated.resources.downloaded_songs_empty_hint
 import com.metrolist.shared.generated.resources.downloaded_songs_subtitle
 import com.metrolist.shared.generated.resources.downloaded_songs_title
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.liked_songs_empty
 import com.metrolist.shared.generated.resources.liked_songs_empty_hint
 import com.metrolist.shared.generated.resources.liked_songs_subtitle
@@ -63,8 +73,9 @@ import com.metrolist.shared.generated.resources.top_playlist_empty
 import com.metrolist.shared.generated.resources.top_playlist_empty_hint
 import com.metrolist.shared.generated.resources.top_playlist_subtitle
 import com.metrolist.shared.generated.resources.top_playlist_title
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.upload_action
-import com.metrolist.shared.generated.resources.upload_failed_simple
+import com.metrolist.shared.generated.resources.uploaded_song_to_youtube_music
 import com.metrolist.shared.generated.resources.uploaded_songs_empty
 import com.metrolist.shared.generated.resources.uploaded_songs_empty_hint
 import com.metrolist.shared.generated.resources.uploaded_songs_subtitle
@@ -72,6 +83,7 @@ import com.metrolist.shared.generated.resources.uploaded_songs_title
 import com.metrolist.shared.generated.resources.uploading_action
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.CollectionMeta
+import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -90,8 +102,10 @@ import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.context.GlobalContext
 import java.io.File
@@ -112,26 +126,15 @@ fun LocalPlaylistScreen(type: String) {
 
 @Composable
 private fun LikedPlaylistScreen() {
-    var songs by remember { mutableStateOf(PlayerState.likedSongs) }
-    var isLoading by remember { mutableStateOf(false) }
-
-    LaunchedEffect(PlayerState.likedSongs) {
-        songs = PlayerState.likedSongs
-    }
+    val songs = SongLikeState.likedSongsForDisplay
 
     LaunchedEffect(Unit) {
         if (runCatching { GlobalYouTubeRepository.instance.canManagePlaylists() }.getOrDefault(false)) {
-            isLoading = true
-            try {
-                SongLikeState.refreshLikesFromRemote()
-                songs = SongLikeState.likedSongs
-            } finally {
-                isLoading = false
-            }
+            SongLikeState.refreshLikesFromRemote()
         }
     }
 
-    if (isLoading) {
+    if (SongLikeState.isRefreshing && songs.isEmpty()) {
         LoadingScreen()
     } else {
         LocalPlaylistLayout(
@@ -143,10 +146,14 @@ private fun LikedPlaylistScreen() {
             emptyMessage = stringResource(Res.string.liked_songs_empty),
             emptyHint = stringResource(Res.string.liked_songs_empty_hint),
             onArtistClick = ArtistState::fetchArtistData,
-            onReorderSongs = { reordered ->
-                songs = reordered
-                SongLikeState.replaceLikesLocally(reordered, orderCustomized = true)
-            },
+            hasMoreSongs = SongLikeState.hasPartialLikes,
+            loadCompleteSongs = SongLikeState::awaitCompleteLikes,
+            onReorderSongs =
+                if (SongLikeState.hasPartialLikes) {
+                    null
+                } else {
+                    { reordered -> SongLikeState.replaceLikesLocally(reordered, orderCustomized = true) }
+                },
         )
     }
 }
@@ -184,23 +191,19 @@ private fun TopPlaylistScreen() {
 @Composable
 private fun DownloadedPlaylistScreen() {
     val files = LibraryState.downloadedFiles
+    val snapshot by produceState(emptyList<SongItem>() to emptyMap<String, CollectionMeta>(), files) {
+        value = withContext(Dispatchers.IO) { downloadedCollectionSnapshot(files) }
+    }
     LocalPlaylistLayout(
         type = "downloaded",
         title = stringResource(Res.string.downloaded_songs_title),
         subtitle = stringResource(Res.string.downloaded_songs_subtitle),
         icon = MetrolistIcons.Outlined.Download,
-        songs = files.map { it.toSongItem() },
+        songs = snapshot.first,
         emptyMessage = stringResource(Res.string.downloaded_songs_empty),
         emptyHint = stringResource(Res.string.downloaded_songs_empty_hint),
-        collectionMetadata =
-            files.associate {
-                it.songId to
-                    CollectionMeta(
-                        timestamp = it.downloadDate,
-                        fileSize = File(it.audioFilePath).length() + (it.thumbnailFilePath?.let(::File)?.length() ?: 0L),
-                    )
-            },
-        onRemoveSongs = { ids -> ids.forEach(DownloadManager::deleteDownload) },
+        collectionMetadata = snapshot.second,
+        onRemoveSongs = { ids -> DownloadManager.deleteDownloadsAndAwait(ids) },
         onClearCollection = DownloadManager::clearAllDownloads,
         extraInfo = { _, _ ->
             Icon(
@@ -216,22 +219,28 @@ private fun DownloadedPlaylistScreen() {
 @Composable
 private fun CachedPlaylistScreen() {
     val formatFileSize = rememberFileSizeFormatter()
-    val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
-    val entries = remember(cachedSongIds) { runCatching(SongCacheManager::getCachedSongs).getOrDefault(emptyList()) }
-    val songs = entries.map(CachedSongEntry::toSafeSongItem)
+    val snapshot by produceState(Triple(emptyList<CachedSongEntry>(), emptyList<SongItem>(), 0L)) {
+        withContext(Dispatchers.IO) {
+            SongCacheManager.cachedSongs.collect {
+                val entries = SongCacheManager.getCachedSongs()
+                value = Triple(entries, entries.map(CachedSongEntry::toSafeSongItem), SongCacheManager.getCacheSizeMB())
+            }
+        }
+    }
+    val (entries, songs, sizeMb) = snapshot
     val sizeById = entries.associate { it.songId to it.fileSize }
 
     LocalPlaylistLayout(
         type = "cached",
         title = stringResource(Res.string.cached_songs_title),
-        subtitle = stringResource(Res.string.cached_songs_subtitle, String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())),
+        subtitle = stringResource(Res.string.cached_songs_subtitle, String.format("%.1f", sizeMb.toDouble())),
         icon = MetrolistIcons.Outlined.OfflinePin,
         songs = songs,
         emptyMessage = stringResource(Res.string.cached_songs_empty),
         emptyHint = stringResource(Res.string.cached_songs_empty_hint),
         collectionMetadata = entries.associate { it.songId to CollectionMeta(it.cachedAt, it.fileSize) },
-        onRemoveSongs = { ids -> ids.forEach(SongCacheManager::removeSongFromCache) },
-        onClearCollection = SongCacheManager::clearCache,
+        onRemoveSongs = SongCacheManager::removeSongsFromCache,
+        onClearCollection = { SongCacheManager.clearCache() },
         extraInfo = { _, song ->
             sizeById[song.id]?.let { size ->
                 Text(
@@ -248,21 +257,28 @@ private fun CachedPlaylistScreen() {
 @Composable
 private fun UploadedPlaylistScreen() {
     val scope = rememberCoroutineScope()
-    val uploadFailed = stringResource(Res.string.upload_failed_simple)
+    val uploaded = stringResource(Res.string.uploaded_song_to_youtube_music)
     val fileFilterLabel = stringResource(Res.string.local_file)
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isUploading by remember { mutableStateOf(false) }
-    var uploadError by remember { mutableStateOf<String?>(null) }
+    var loadFailed by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
-        songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow() }
+        isLoading = true
+        loadFailed = false
+        try {
+            songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            loadFailed = true
+        } finally {
+            isLoading = false
+        }
     }
 
-    LaunchedEffect(Unit) {
-        runCatching { refresh() }.onFailure { uploadError = uploadFailed }
-        isLoading = false
-    }
+    LaunchedEffect(Unit) { refresh() }
     if (isLoading) {
         LoadingScreen()
         return
@@ -274,8 +290,16 @@ private fun UploadedPlaylistScreen() {
         subtitle = stringResource(Res.string.uploaded_songs_subtitle),
         icon = MetrolistIcons.Outlined.CloudUpload,
         songs = songs,
-        emptyMessage = stringResource(Res.string.uploaded_songs_empty),
-        emptyHint = uploadError ?: stringResource(Res.string.uploaded_songs_empty_hint),
+        emptyMessage = stringResource(if (loadFailed) Res.string.error_occurred else Res.string.uploaded_songs_empty),
+        emptyHint = if (loadFailed) "" else stringResource(Res.string.uploaded_songs_empty_hint),
+        onEmptyRetry =
+            if (loadFailed) {
+                {
+                    scope.launch { refresh() }
+                }
+            } else {
+                null
+            },
         headerActionLabel = stringResource(if (isUploading) Res.string.uploading_action else Res.string.upload_action),
         headerActionIcon = MetrolistIcons.Outlined.CloudUpload,
         isHeaderActionLoading = isUploading,
@@ -283,21 +307,25 @@ private fun UploadedPlaylistScreen() {
             chooseUploadAudioFile(fileFilterLabel)?.let { file ->
                 scope.launch {
                     isUploading = true
-                    uploadError = null
-                    try {
-                        val result =
+                    val result =
+                        try {
                             withContext(Dispatchers.IO) {
                                 GlobalYouTubeRepository.instance.uploadSong(file.name, file.length()) {
                                     file.inputStream().toByteReadChannel(Dispatchers.IO)
                                 }
                             }
-                        if (result.success) refresh() else uploadError = result.localizedErrorMessage()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        uploadError = uploadFailed
-                    } finally {
-                        isUploading = false
+                        } finally {
+                            isUploading = false
+                        }
+                    if (!result.success) {
+                        AppState.snackbarHostState.showSnackbar(result.localizedErrorMessage())
+                        return@launch
+                    }
+                    val knownIds = songs.mapTo(mutableSetOf()) { it.id }
+                    launch { AppState.snackbarHostState.showSnackbar(uploaded) }
+                    GlobalYouTubeRepository.instance.awaitProcessedUpload(knownIds) {
+                        songs = it
+                        loadFailed = false
                     }
                 }
             }
@@ -314,6 +342,7 @@ private fun LocalPlaylistLayout(
     songs: List<SongItem>,
     emptyMessage: String,
     emptyHint: String,
+    onEmptyRetry: (() -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
     extraInfo: (@Composable (Int, SongItem) -> Unit)? = null,
     headerActionLabel: String? = null,
@@ -321,13 +350,21 @@ private fun LocalPlaylistLayout(
     isHeaderActionLoading: Boolean = false,
     onHeaderAction: (() -> Unit)? = null,
     collectionMetadata: Map<String, CollectionMeta>? = null,
-    onRemoveSongs: ((Set<String>) -> Unit)? = null,
-    onClearCollection: (() -> Unit)? = null,
+    onRemoveSongs: (suspend (Set<String>) -> Unit)? = null,
+    onClearCollection: (suspend () -> Unit)? = null,
     onReorderSongs: ((List<SongItem>) -> Unit)? = null,
+    hasMoreSongs: Boolean = false,
+    loadCompleteSongs: (suspend () -> List<SongItem>?)? = null,
 ) {
     val database = remember { GlobalContext.get().get<MusicDatabase>() }
-    val playCounts by remember(database) { database.collectionPlayCounts() }.collectAsState(emptyMap())
+    var countSort by remember(type) { mutableStateOf(false) }
+    val countIds = remember(collectionMetadata, countSort) { if (countSort) collectionMetadata?.keys?.toList().orEmpty() else emptyList() }
+    val playCounts by remember(database, countIds) {
+        if (countIds.isEmpty()) flowOf(emptyMap()) else database.collectionPlayCounts(countIds)
+    }.collectAsState(emptyMap())
 
+    var editingCover by remember(type) { mutableStateOf(false) }
+    if (editingCover) CollectionCoverEditor(type, onDismiss = { editingCover = false })
     val navigator = LocalNavigator.current
     val collectionMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
@@ -344,13 +381,14 @@ private fun LocalPlaylistLayout(
                 SongSwipeActions(song, enabled = !interactionInProgress, content = content)
             },
             id = "local:$type",
+            onEditCover = { editingCover = true },
             title = title,
             subtitle = subtitle,
             icon = icon,
             songs = songs,
-            emptyContent = { EmptyState(icon, emptyMessage, emptyHint) },
+            downloadFilterDatabase = database.takeIf { type == "downloaded" },
+            emptyContent = { EmptyState(icon, emptyMessage, emptyHint, onEmptyRetry) },
             listState = HomeState.rememberListState("local_$type"),
-            onBackClick = navigator::goBack,
             onCollectionMenu = {
                 collectionMenu.open()
             },
@@ -363,7 +401,7 @@ private fun LocalPlaylistLayout(
             headerAction =
                 if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {
                     {
-                        TextButton(onClick = onHeaderAction, enabled = !isHeaderActionLoading) {
+                        TextButton(onClick = onHeaderAction, enabled = !isHeaderActionLoading, shapes = ButtonDefaults.shapes()) {
                             Icon(headerActionIcon, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(headerActionLabel)
@@ -374,16 +412,19 @@ private fun LocalPlaylistLayout(
                 },
             collectionMetadata = collectionMetadata,
             playCounts = playCounts,
-            onRemoveSongs = onRemoveSongs,
-            onClearCollection = onClearCollection,
+            onCollectionSortChange = { countSort = it == CollectionSort.MOST_PLAYED },
+            onRemoveSongs = onRemoveSongs?.let { action -> { ids -> launchCollectionMutation { action(ids) } } },
+            onClearCollection = onClearCollection?.let { action -> { launchCollectionMutation(action) } },
             onReorderSongs = onReorderSongs,
-            onDownload = DownloadManager::downloadAll,
+            hasMoreSongs = hasMoreSongs,
+            loadCompleteSongs = loadCompleteSongs,
+            onDownload = { DownloadManager.downloadAll(it) },
             onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = it },
         )
 
         PlaylistContextMenu(
             playlist = PlaylistItem(id = "auto:$type", title = title, thumbnail = null, author = subtitle),
-            songs = songs,
+            songs = songs.takeUnless { hasMoreSongs }.orEmpty(),
             fallbackIcon = icon,
             expanded = collectionMenu.expanded,
             offset = collectionMenu.offset,
@@ -395,13 +436,36 @@ private fun LocalPlaylistLayout(
                 song = song,
                 expanded = songMenu.expanded,
                 offset = songMenu.offset,
-                onRemoveFromPlaylist = onRemoveSongs?.let { action -> { action(setOf(song.id)) } },
+                onRemoveFromPlaylist = onRemoveSongs?.let { action -> { launchCollectionMutation { action(setOf(song.id)) } } },
                 removeLabel = stringResource(Res.string.remove),
                 onDismiss = {
                     songMenu.dismiss()
                     menuSong = null
                 },
             )
+        }
+    }
+}
+
+internal fun downloadedCollectionSnapshot(files: List<DownloadedFile>): Pair<List<SongItem>, Map<String, CollectionMeta>> =
+    files.map { it.toSongItem() } to
+        files.associate {
+            it.songId to
+                CollectionMeta(
+                    timestamp = it.downloadDate,
+                    fileSize = File(it.audioFilePath).length() + (it.thumbnailFilePath?.let(::File)?.length() ?: 0L),
+                )
+        }
+
+private fun launchCollectionMutation(action: suspend () -> Unit) {
+    AppState.scope.launch {
+        try {
+            withContext(Dispatchers.IO) { action() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.error("LocalPlaylistScreen", "Collection deletion failed", e)
+            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
         }
     }
 }
@@ -437,6 +501,7 @@ private fun EmptyState(
     icon: ImageVector,
     message: String,
     hint: String,
+    onRetry: (() -> Unit)? = null,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -446,6 +511,9 @@ private fun EmptyState(
         Spacer(Modifier.height(14.dp))
         Text(message, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
-        Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        if (onRetry != null) {
+            TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.try_again)) }
+        }
     }
 }

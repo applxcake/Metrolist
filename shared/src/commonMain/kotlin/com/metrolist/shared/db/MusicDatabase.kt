@@ -12,6 +12,7 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.ImportTrackMatchDao
+import com.metrolist.shared.db.daos.PendingScrobbleDao
 import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
@@ -40,8 +41,35 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
+import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 55
+const val DATABASE_VERSION = 60
+
+internal val MIGRATION_59_60_SQL =
+    listOf(
+        "ALTER TABLE event ADD COLUMN remoteDateLabel TEXT",
+        "ALTER TABLE event ADD COLUMN remoteOrder INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE lyrics ADD COLUMN missLookupKey TEXT",
+        "ALTER TABLE lyrics ADD COLUMN missExpiresAt INTEGER",
+    )
+
+internal val MIGRATION_57_58_SQL =
+    listOf(
+        """CREATE TABLE IF NOT EXISTS `pending_scrobble` (`id` TEXT NOT NULL, `provider` TEXT NOT NULL, `account` TEXT NOT NULL, `track` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT, `albumArtist` TEXT, `duration` INTEGER, `timestamp` INTEGER NOT NULL, `attemptCount` INTEGER NOT NULL, `nextAttemptAtMs` INTEGER NOT NULL, PRIMARY KEY(`id`))""",
+    )
+
+internal val MIGRATION_56_57_SQL =
+    listOf(
+        "ALTER TABLE lyrics ADD COLUMN isUserSelected INTEGER NOT NULL DEFAULT 0",
+        "UPDATE lyrics SET isUserSelected = 1 WHERE provider IN ('METROLIST_LOCAL', 'Local')",
+    )
+
+// Add indexes in place: Room's table rebuild would cascade-delete playlist membership.
+internal val MIGRATION_55_56_SQL =
+    listOf(
+        "CREATE INDEX IF NOT EXISTS index_playlist_browseId ON playlist(browseId)",
+        "CREATE INDEX IF NOT EXISTS index_history_provenance_legacyId_songId ON history_provenance(legacyId, songId)",
+    )
 
 // Adds the index in place; a Room-generated rebuild of event would cascade-delete its children.
 internal val MIGRATION_54_55_SQL =
@@ -76,7 +104,7 @@ internal val MIGRATION_41_42_SQL =
     listOf(
         "ALTER TABLE event ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'",
         "ALTER TABLE event ADD COLUMN remoteFeedbackToken TEXT",
-        "ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT false",
+        "ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT 0",
         "CREATE UNIQUE INDEX IF NOT EXISTS index_event_remoteFeedbackToken ON event(remoteFeedbackToken)",
     )
 
@@ -84,7 +112,7 @@ internal val MIGRATION_42_43_SQL =
     listOf(
         "ALTER TABLE lyrics ADD COLUMN translationSourceHash TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE lyrics ADD COLUMN translationConfigKey TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT false",
+        "ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT 0",
     )
 
 internal val MIGRATION_43_44_SQL =
@@ -196,6 +224,7 @@ internal val MIGRATION_53_54_SQL =
         SpeedDialItem::class,
         PodcastEntity::class,
         CachedAudioEntity::class,
+        PendingScrobble::class,
     ],
     views = [
         SortedSongArtistMap::class,
@@ -208,6 +237,8 @@ internal val MIGRATION_53_54_SQL =
 @TypeConverters(Converters::class)
 @ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
+    abstract fun pendingScrobbleDao(): PendingScrobbleDao
+
     abstract fun dao(): DatabaseDao
 
     abstract fun importTrackMatchDao(): ImportTrackMatchDao

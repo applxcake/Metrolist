@@ -335,6 +335,13 @@ object MetrolistIconsOutlined {
         )
     }
 
+    val KeepOff: ImageVector by lazy {
+        materialSymbol(
+            name = "Outlined.KeepOff",
+            pathData = "M680-840V-760H640V-433L560-513V-760H400V-673L313-760L280-793V-793V-840ZM480-40L440-80V-320H240V-400L320-480V-526L56-792L112-848L848-112L790-56L526-320H520V-80ZM354-400H446L402-444L400-446ZM480-593V-593V-593V-593ZM402-444V-444V-444V-444Z",
+        )
+    }
+
     val Key: ImageVector by lazy {
         materialSymbol(
             name = "Outlined.Key",

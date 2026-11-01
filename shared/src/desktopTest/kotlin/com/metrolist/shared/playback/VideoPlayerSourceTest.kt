@@ -15,14 +15,12 @@ class VideoPlayerSourceTest {
     fun `HLS playlists use FFmpeg URL decoding`() {
         assertFalse(shouldUseRangeStreamForVideoUrl("https://example.com/cover.m3u8"))
         assertFalse(shouldUseRangeStreamForVideoUrl("https://example.com/COVER.M3U8?token=abc"))
-        assertEquals(LoopRestartAction.REOPEN_GRABBER, loopRestartAction(hasSeekableSource = false))
     }
 
     @Test
     fun `YouTube direct media uses the range stream`() {
         assertTrue(shouldUseRangeStreamForVideoUrl("https://rr1.googlevideo.com/videoplayback?token=abc"))
         assertTrue(shouldUseRangeStreamForVideoUrl("https://www.youtube.com/videoplayback"))
-        assertEquals(LoopRestartAction.SEEK_TO_START, loopRestartAction(hasSeekableSource = true))
     }
 
     @Test

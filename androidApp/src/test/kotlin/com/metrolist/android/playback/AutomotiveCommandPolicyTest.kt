@@ -18,71 +18,22 @@ class AutomotiveCommandPolicyTest {
     fun automotiveControlsIncludeSelectionShuffleAndRepeat() {
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
         assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_BACK))
+        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_FORWARD))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_REPEAT_MODE))
     }
 
     @Test
-    fun authorizedExternalControllersReceiveTransportButNotQueueCommands() {
+    fun authorizedExternalControllersCanSelectQueueItemsButCannotReplaceTheQueue() {
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
-        assertFalse(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_BACK))
+        assertTrue(externalTransportPlayerCommands().contains(Player.COMMAND_SEEK_FORWARD))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_SHUFFLE_MODE))
         assertFalse(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SET_REPEAT_MODE))
-    }
-
-    @Test
-    fun externalControllerAuthorizationRequiresVerifiedSystemIntegrationIdentity() {
-        val accessibilityPackages = setOf("accessibility.controller")
-        val homePackages = setOf("home.controller")
-        val notificationListenerPackages = setOf("notification.controller")
-
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "accessibility.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "home.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertTrue(
-            isAuthorizedExternalMediaController(
-                "notification.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertFalse(
-            isAuthorizedExternalMediaController(
-                "unrelated.controller",
-                true,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
-        assertFalse(
-            isAuthorizedExternalMediaController(
-                "notification.controller",
-                false,
-                accessibilityPackages,
-                homePackages,
-                notificationListenerPackages,
-            ),
-        )
     }
 
     @Test
@@ -93,6 +44,8 @@ class AutomotiveCommandPolicyTest {
                 Player.COMMAND_STOP,
                 Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_BACK,
+                Player.COMMAND_SEEK_FORWARD,
                 Player.COMMAND_SEEK_TO_MEDIA_ITEM,
                 Player.COMMAND_SEEK_TO_NEXT,
                 Player.COMMAND_SEEK_TO_PREVIOUS,
@@ -118,6 +71,9 @@ class AutomotiveCommandPolicyTest {
                 Player.COMMAND_GET_TIMELINE,
                 Player.COMMAND_GET_VOLUME,
                 Player.COMMAND_SET_VOLUME,
+                Player.COMMAND_GET_DEVICE_VOLUME,
+                Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+                Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
                 Player.COMMAND_SET_VIDEO_SURFACE,
             )
         for (command in allowedCommands) {

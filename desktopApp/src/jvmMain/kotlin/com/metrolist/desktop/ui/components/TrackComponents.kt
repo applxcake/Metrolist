@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.Spring
@@ -30,13 +32,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -44,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -157,7 +163,7 @@ fun SongMetadataRow(
                 buildString {
                     append(effectiveSong.artists.joinToString { it.displayName })
                     effectiveSong.duration?.let {
-                        if (isNotEmpty()) append(" · ")
+                        if (isNotEmpty()) append(" ·\u00a0")
                         append(formatDuration(it * 1000))
                     }
                 },
@@ -168,64 +174,72 @@ fun SongMetadataRow(
             modifier = Modifier.basicMarquee(),
         )
 
-        val downloadState = LibraryState.downloadStates[song.id]
-        val rawProgress = LibraryState.downloadProgress[song.id] ?: 0f
-        val animatedProgress by animateFloatAsState(
-            targetValue = rawProgress,
-            animationSpec = spring(stiffness = Spring.StiffnessLow),
-        )
+        SongDownloadBadge(song.id, colorScheme)
+    }
+}
 
-        when (downloadState) {
-            DownloadState.DOWNLOADING -> {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colorScheme.primaryContainer.copy(alpha = 0.7f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                ) {
-                    CircularProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier.size(10.dp),
-                        color = colorScheme.primary,
-                        strokeWidth = 1.5.dp,
-                        trackColor = colorScheme.primary.copy(alpha = 0.2f),
-                    )
-                    Text(
-                        text = "${(animatedProgress * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                        color = colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
+@Composable
+private fun SongDownloadBadge(
+    songId: String,
+    colorScheme: ColorScheme,
+) {
+    val downloadState by remember(songId) { derivedStateOf { LibraryState.downloadStates[songId] } }
+    val rawProgress by remember(songId) { derivedStateOf { LibraryState.downloadProgress[songId] ?: 0f } }
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+    )
 
-            DownloadState.QUEUED -> {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.queued),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                        color = colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                    )
-                }
-            }
-
-            DownloadState.DOWNLOADED -> {
-                Icon(
-                    imageVector = SongStatusIcons.Downloaded,
-                    contentDescription = stringResource(Res.string.filter_downloaded),
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(11.dp),
+    when (downloadState) {
+        DownloadState.DOWNLOADING -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colorScheme.primaryContainer.copy(alpha = 0.7f))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+            ) {
+                CircularProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.size(10.dp),
+                    color = colorScheme.primary,
+                    strokeWidth = 1.5.dp,
+                    trackColor = colorScheme.primary.copy(alpha = 0.2f),
+                )
+                Text(
+                    text = "${(animatedProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                    color = colorScheme.onPrimaryContainer,
                 )
             }
-
-            else -> {}
         }
+
+        DownloadState.QUEUED -> {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = colorScheme.secondaryContainer.copy(alpha = 0.5f),
+            ) {
+                Text(
+                    text = stringResource(Res.string.queued),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                    color = colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
+        }
+
+        DownloadState.DOWNLOADED -> {
+            Icon(
+                imageVector = SongStatusIcons.Downloaded,
+                contentDescription = stringResource(Res.string.filter_downloaded),
+                tint = Color.Unspecified,
+                modifier = Modifier.size(11.dp),
+            )
+        }
+
+        else -> {}
     }
 }
 
@@ -349,112 +363,63 @@ fun YTListItem(
                     modifier = Modifier,
                 )
 
-                val subtitle =
-                    buildAnnotatedString {
-                        when (item) {
-                            is SongItem -> {
-                                item.artists.forEachIndexed { index, artist ->
-                                    val link =
-                                        artist.id?.let { id ->
-                                            LinkAnnotation.Clickable("ARTIST") {
-                                                ArtistState.fetchArtistData(id)
-                                            }
-                                        }
-                                    if (link != null) {
-                                        withLink(link) {
-                                            withStyle(
-                                                SpanStyle(
-                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                                ),
-                                            ) {
-                                                append(artist.displayName)
-                                            }
-                                        }
-                                    } else {
-                                        append(artist.displayName)
-                                    }
-
-                                    if (index < item.artists.lastIndex || item.album != null) {
-                                        append(if (index < item.artists.lastIndex) ", " else " • ")
-                                    }
-                                }
-                                item.album?.let { album ->
-                                    val link =
-                                        album.id?.let { id ->
-                                            LinkAnnotation.Clickable("ALBUM") {
-                                                PlaylistAlbumState.fetchAlbumData(id)
-                                            }
-                                        }
-                                    if (link != null) {
-                                        withLink(link) {
-                                            withStyle(
-                                                SpanStyle(
-                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                                ),
-                                            ) {
-                                                append(
-                                                    album.name,
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        append(album.name)
-                                    }
-                                }
-                            }
-
-                            is AlbumItem -> {
-                                item.artists.forEachIndexed { index, artist ->
-                                    val link =
-                                        artist.id?.let { id ->
-                                            LinkAnnotation.Clickable("ARTIST") {
-                                                ArtistState.fetchArtistData(id)
-                                            }
-                                        }
-                                    if (link != null) {
-                                        withLink(link) {
-                                            withStyle(
-                                                SpanStyle(
-                                                    textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
-                                                ),
-                                            ) {
-                                                append(
-                                                    artist.displayName,
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        append(artist.displayName)
-                                    }
-                                    if (index < item.artists.lastIndex) append(", ")
-                                }
-                            }
-
-                            is ArtistItem -> {
-                                append(stringResource(Res.string.artist))
-                            }
-
-                            is PlaylistItem -> {
-                                append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.playlist))
-                            }
-
-                            is PodcastItem -> {
-                                append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.podcast))
-                            }
-
-                            is EpisodeItem -> {
-                                append(item.author?.displayName ?: stringResource(Res.string.episode))
-                            }
-
-                            is BrowseItem -> {
-                                append(item.subtitle ?: stringResource(Res.string.browse))
-                            }
-                        }
-                    }
-
                 if (item is SongItem) {
                     SongMetadataRow(item, colorScheme)
                 } else {
+                    val subtitle =
+                        buildAnnotatedString {
+                            when (item) {
+                                is SongItem -> {
+                                }
+
+                                is AlbumItem -> {
+                                    item.artists.forEachIndexed { index, artist ->
+                                        val link =
+                                            artist.id?.let { id ->
+                                                LinkAnnotation.Clickable("ARTIST") {
+                                                    ArtistState.fetchArtistData(id)
+                                                }
+                                            }
+                                        if (link != null) {
+                                            withLink(link) {
+                                                withStyle(
+                                                    SpanStyle(
+                                                        textDecoration = if (showActions) TextDecoration.Underline else TextDecoration.None,
+                                                    ),
+                                                ) {
+                                                    append(
+                                                        artist.displayName,
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            append(artist.displayName)
+                                        }
+                                        if (index < item.artists.lastIndex) append(", ")
+                                    }
+                                }
+
+                                is ArtistItem -> {
+                                    append(stringResource(Res.string.artist))
+                                }
+
+                                is PlaylistItem -> {
+                                    append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.playlist))
+                                }
+
+                                is PodcastItem -> {
+                                    append(item.author?.let { ArtistNameAliases.resolve(null, it) } ?: stringResource(Res.string.podcast))
+                                }
+
+                                is EpisodeItem -> {
+                                    append(item.author?.displayName ?: stringResource(Res.string.episode))
+                                }
+
+                                is BrowseItem -> {
+                                    append(item.subtitle ?: stringResource(Res.string.browse))
+                                }
+                            }
+                        }
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
@@ -468,6 +433,7 @@ fun YTListItem(
             IconButton(
                 onClick = contextMenu::open,
                 modifier = Modifier.alpha(iconAlpha).size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,

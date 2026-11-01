@@ -15,6 +15,7 @@ fun GroupedListItem(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val topRadius = if (index == 0) 16.dp else 4.dp
@@ -30,7 +31,7 @@ fun GroupedListItem(
                     bottomStart = bottomRadius,
                     bottomEnd = bottomRadius,
                 ),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             content = content,
         )
     }

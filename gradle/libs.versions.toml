@@ -3,22 +3,22 @@ androidGradlePlugin = "9.4.1"
 androidNdk = "30.0.16248370"
 androidxCore = "1.19.1"
 androidxTest = "1.7.0"
-componentsResources = "1.12.1"
+componentsResources = "1.13.0-beta01"
 composenativetray = "2.1.7"
 # Every Nucleus module must share one version: they all depend on nucleus.core-runtime.
-nucleusframework = "3.0.0-dev-202610132318"
+nucleusframework = "3.0.0-dev-202610220515"
 kuromoji = "0.9.0"
 kotlin = "2.4.21"
-compose = "1.12.1"
-composeMaterial3 = "1.12.0-alpha03"
+compose = "1.13.0-beta01"
+composeMaterial3 = "1.13.0-alpha02"
 composeMaterial3Adaptive = "1.3.0"
 nav3Core = "1.2.0"
 navigationEvent = "1.2.0"
-media3 = "1.11.1"
+media3 = "1.12.0-alpha02"
 protobufJava = "4.36.2"
 protobufPlugin = "0.10.0"
 room = "2.8.5"
-sentry = "8.60.0"
+sentry = "8.61.1"
 ktor = "3.6.0"
 ksp = "2.3.12"
 coil = "3.6.3"
@@ -36,7 +36,7 @@ slf4jSimple = "2.0.20"
 sqliteJdbc = "3.53.4.0"
 timber = "5.0.1"
 materialKolor = "5.0.1"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.12.0"
 kotlinxCoroutines = "1.11.0"
 kotlinxDatetime = "0.8.0"
 jna = "5.19.1"
@@ -44,7 +44,7 @@ javacv = "1.5.14"
 koin = "4.2.2"
 splashscreen = "1.2.0"
 multiplatformSettings = "1.3.0"
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 browser = "1.10.0"
 markdownRenderer = "0.46.0"
 junit4 = "4.13.2"
@@ -52,6 +52,9 @@ jmdns = "3.6.4"
 ktlintGradle = "14.2.0"
 
 [libraries]
+kotlin-annotations-jvm = { module = "org.jetbrains.kotlin:kotlin-annotations-jvm", version.ref = "kotlin" }
+robolectric = { module = "org.robolectric:robolectric", version = "4.17" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 swipe = { module = "me.saket.swipe:swipe", version.ref = "swipe" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
@@ -64,6 +67,7 @@ composenativetray = { module = "dev.nucleusframework:composenativetray", version
 mediacontrols = { module = "dev.nucleusframework:nucleus.media-control", version.ref = "nucleusframework" }
 windowstaskbar = { module = "dev.nucleusframework:nucleus.launcher-windows", version.ref = "nucleusframework" }
 sharesheet = { module = "dev.nucleusframework:nucleus.share", version.ref = "nucleusframework" }
+compose-desktop = { module = "org.jetbrains.compose.desktop:desktop", version.ref = "compose" }
 foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 filekit-dialogs = { module = "io.github.vinceglb:filekit-dialogs", version.ref = "filekit" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
@@ -88,6 +92,7 @@ ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "co
 ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMaterial3" }
 material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "composeMaterial3Adaptive" }
+material3-adaptive-layout = { module = "org.jetbrains.compose.material3.adaptive:adaptive-layout", version.ref = "composeMaterial3Adaptive" }
 material3-adaptive-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version.ref = "composeMaterial3" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
@@ -153,5 +158,5 @@ android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.
 kotlin-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
-sentry-android = { id = "io.sentry.android.gradle", version = "6.23.0" }
-sentry-jvm = { id = "io.sentry.jvm.gradle", version = "6.23.0" }
+sentry-android = { id = "io.sentry.android.gradle", version = "6.24.0" }
+sentry-jvm = { id = "io.sentry.jvm.gradle", version = "6.24.0" }

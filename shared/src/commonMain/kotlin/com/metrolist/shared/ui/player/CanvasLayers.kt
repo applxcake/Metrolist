@@ -42,6 +42,22 @@ internal class CanvasLayers {
     val isVisible: Boolean
         get() = active?.key in ready || outgoing?.key in ready
 
+    // Decoder teardown while lyrics cover the player must not reset the artwork layout.
+    fun hasPresented(layer: CanvasLayer?): Boolean =
+        layer != null && layer.key !in failed && (layer.key in ready || active?.key == layer.key)
+
+    fun shouldRender(
+        current: CanvasLayer?,
+        contentState: PlayerContentState,
+    ): Boolean = contentState.isSettled || (contentState.isVisible && hasPresented(current))
+
+    fun updateCurrent(current: CanvasLayer?) {
+        if (active?.key != current?.key && (current == null || current.key in ready)) {
+            outgoing = active?.takeIf { it.key in ready }
+            active = current
+        }
+    }
+
     fun select(
         song: SongUiModel?,
         platform: PlayerPlatform,
@@ -90,14 +106,12 @@ internal class CanvasLayers {
     @Composable
     fun Render(
         current: CanvasLayer?,
+        playing: Boolean,
         modifier: Modifier = Modifier,
         onFrame: ((ImageBitmap?) -> Unit)? = null,
         onError: (CanvasLayer) -> Unit = {},
     ) {
-        if (active?.key != current?.key && (current == null || current.key in ready)) {
-            outgoing = active?.takeIf { it.key in ready }
-            active = current
-        }
+        updateCurrent(current)
         val fading = outgoing
         val retained = active?.takeUnless { it.key == current?.key || it.key == fading?.key }
         LaunchedEffect(fading?.key) {
@@ -126,11 +140,15 @@ internal class CanvasLayers {
                                 ?.resource
                                 ?.headers
                                 .orEmpty(),
-                        playing = layer.key == current?.key || layer.key == retained?.key || layer.key == fading?.key,
+                        playing = playing,
                         onFrame = if (layer.key == current?.key) onFrame else null,
-                        onReadyChanged = { ready = if (it) ready + layer.key else ready - layer.key },
+                        onReadyChanged = {
+                            ready = if (it) ready + layer.key else ready - layer.key
+                            if (!it && layer.key == current?.key) onFrame?.invoke(null)
+                        },
                         onError = {
                             failed = failed + layer.key
+                            if (layer.key == current?.key) onFrame?.invoke(null)
                             onError(layer)
                         },
                         modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade },

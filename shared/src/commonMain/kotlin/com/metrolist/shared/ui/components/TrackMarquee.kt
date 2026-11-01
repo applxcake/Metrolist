@@ -40,3 +40,6 @@ fun rememberTrackMarquee(
         Modifier
     }
 }
+
+/** Scrolls single-line text once when it does not fit, instead of wrapping it. */
+fun Modifier.singleLineMarquee(): Modifier = basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)

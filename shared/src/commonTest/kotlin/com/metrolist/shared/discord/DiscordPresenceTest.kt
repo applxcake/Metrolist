@@ -61,6 +61,9 @@ class DiscordPresenceTest {
         assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(state = "Paused"), false))
         assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(largeImage = "artwork"), false))
         assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(startMs = 11_000L, endMs = 191_000L), false))
+        assertTrue(shouldSendDiscordPresence(playing.copy(endMs = null), null, playing, false))
+        assertTrue(shouldSendDiscordPresence(playing, null, playing.copy(endMs = null), false))
+        assertFalse(shouldSendDiscordPresence(playing.copy(endMs = null), null, playing.copy(endMs = null), false))
         assertTrue(shouldSendDiscordPresence(playing, null, playing, true))
         assertTrue(shouldSendDiscordPresence(playing, playing.copy(startMs = 50_000L), playing, false))
     }
@@ -214,6 +217,26 @@ class DiscordPresenceTest {
         assertEquals("", wireActivity.text("state"))
         assertEquals("", wireActivity.getValue("assets").jsonObject.text("large_text"))
         assertEquals("", wireActivity.getValue("assets").jsonObject.text("small_text"))
+    }
+
+    @Test
+    fun previewAndWireUseTheSameButtonLimits() {
+        val configured = listOf("x".repeat(40) to "https://example.com", "Omitted" to "x".repeat(513))
+        val preview = DiscordPresence.validatedButtons(configured)
+        val wire = wireActivity(DiscordPresence.buildActivity(type = ActivityType.Listening, buttons = configured))
+        assertEquals(listOf("x".repeat(32) to "https://example.com"), preview)
+        assertEquals(preview.map { it.first }, wire.getValue("buttons").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(
+            preview.map {
+                it.second
+            },
+            wire
+                .getValue("metadata")
+                .jsonObject
+                .getValue("button_urls")
+                .jsonArray
+                .map { it.jsonPrimitive.content },
+        )
     }
 
     private fun wireActivity(activity: ActivityPayload): JsonObject =

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.combinedClickable
@@ -6,16 +8,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +60,7 @@ fun HistoryEntryRow(
     artists: String,
     album: String?,
     thumbnailUrl: String?,
-    relativeTimeText: String,
+    relativeTimeText: String?,
     isSelected: Boolean,
     isSelectMode: Boolean,
     onPlay: () -> Unit,
@@ -61,6 +68,7 @@ fun HistoryEntryRow(
     onEdit: (() -> Unit)? = null,
     onDelete: () -> Unit,
     onSongMenu: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     groupPosition: HistoryEntryGroupPosition = HistoryEntryGroupPosition.SINGLE,
     showInlineMenu: Boolean = true,
@@ -71,10 +79,26 @@ fun HistoryEntryRow(
 
     val shape =
         when (groupPosition) {
-            HistoryEntryGroupPosition.SINGLE -> ComponentShapes.MenuGroupShape
-            HistoryEntryGroupPosition.FIRST -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-            HistoryEntryGroupPosition.MIDDLE -> RoundedCornerShape(5.dp)
-            HistoryEntryGroupPosition.LAST -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            HistoryEntryGroupPosition.SINGLE -> {
+                ComponentShapes.MenuGroupShape
+            }
+
+            HistoryEntryGroupPosition.FIRST -> {
+                RoundedCornerShape(
+                    topStart = 20.dp,
+                    topEnd = 20.dp,
+                    bottomStart = 5.dp,
+                    bottomEnd = 5.dp,
+                )
+            }
+
+            HistoryEntryGroupPosition.MIDDLE -> {
+                RoundedCornerShape(5.dp)
+            }
+
+            HistoryEntryGroupPosition.LAST -> {
+                RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            }
         }
 
     Surface(
@@ -85,13 +109,18 @@ fun HistoryEntryRow(
                 .clip(shape)
                 .combinedClickable(
                     onClick = { if (isSelectMode) onToggleSelection() else onPlay() },
-                    onLongClick = onSongMenu,
+                    onLongClick = onLongClick ?: onSongMenu,
                 ).onSecondaryClick(onSongMenu)
                 .semantics {
                     if (isSelectMode) this.selected = isSelected
                 },
         shape = shape,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color =
+            when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                isSelectMode -> MaterialTheme.colorScheme.surfaceContainerLow
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -111,72 +140,76 @@ fun HistoryEntryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${artists}${if (album != null) " · $album" else ""}",
+                    "${artists}${if (album != null) " ·\u00a0$album" else ""}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    relativeTimeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (relativeTimeText != null) {
+                    Text(
+                        relativeTimeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (isSelectMode) {
                 Spacer(Modifier.width(8.dp))
                 Checkbox(checked = isSelected, onCheckedChange = null)
             }
             Spacer(Modifier.width(4.dp))
-            if (showInlineMenu) {
+            if (showInlineMenu && !isSelectMode) {
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) {
+                    IconButton(onClick = { menuExpanded = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
-                            MetrolistIcons.Outlined.Edit,
-                            contentDescription = editText,
+                            MetrolistIcons.Outlined.MoreVert,
+                            contentDescription = stringResource(Res.string.more_options),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    DropdownMenu(
+                    DropdownMenuPopup(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
-                        if (onEdit != null) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            if (onEdit != null) {
+                                DropdownMenuItem(
+                                    text = { Text(editText) },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onEdit()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            MetrolistIcons.Outlined.Edit,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
-                                text = { Text(editText) },
+                                text = { Text(deleteText) },
                                 onClick = {
                                     menuExpanded = false
-                                    onEdit()
+                                    onDelete()
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        MetrolistIcons.Outlined.Edit,
+                                        MetrolistIcons.Outlined.Delete,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
                                 },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(deleteText) },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    MetrolistIcons.Outlined.Delete,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                        )
                     }
                 }
             }
-            onSongMenu?.let { open ->
-                IconButton(onClick = open) {
+            onSongMenu?.takeUnless { isSelectMode }?.let { open ->
+                IconButton(onClick = open, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }
             }

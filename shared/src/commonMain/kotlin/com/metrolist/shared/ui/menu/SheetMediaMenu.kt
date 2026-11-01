@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
 
@@ -75,6 +77,10 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
             showLessText = stringResource(Res.string.show_less),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
         )
+    }
+    if (model.primaryActions.isEmpty()) {
+        // Keep the same gap between header and first group as menus that have a primary row.
+        Spacer(Modifier.height(12.dp))
     }
     PlayerMenuPrimaryActions(
         actions = model.primaryActions,
@@ -198,8 +204,8 @@ fun ExpressiveMediaMenuHeader(
                             FilledTonalIconToggleButton(
                                 checked = action.isChecked,
                                 onCheckedChange = { action.onClick() },
-                                modifier = Modifier.size(56.dp),
-                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp).tvFocusHighlight(CircleShape),
+                                shapes = IconButtonDefaults.toggleableShapes(),
                                 colors =
                                     IconButtonDefaults.filledTonalIconToggleButtonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -209,7 +215,7 @@ fun ExpressiveMediaMenuHeader(
                             ) {
                                 Icon(
                                     imageVector = action.icon,
-                                    contentDescription = null,
+                                    contentDescription = action.contentDescription,
                                     modifier = Modifier.size(28.dp),
                                 )
                             }
@@ -218,12 +224,12 @@ fun ExpressiveMediaMenuHeader(
                         action.isPrimary -> {
                             FilledIconButton(
                                 onClick = action.onClick,
-                                modifier = Modifier.size(56.dp),
+                                modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shape = RoundedCornerShape(16.dp),
                             ) {
                                 Icon(
                                     imageVector = action.icon,
-                                    contentDescription = null,
+                                    contentDescription = action.contentDescription,
                                     modifier = Modifier.size(32.dp),
                                 )
                             }
@@ -232,7 +238,7 @@ fun ExpressiveMediaMenuHeader(
                         else -> {
                             FilledTonalIconButton(
                                 onClick = action.onClick,
-                                modifier = Modifier.size(56.dp),
+                                modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
                                 shape = RoundedCornerShape(16.dp),
                             ) {
                                 Icon(

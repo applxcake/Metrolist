@@ -8,7 +8,8 @@ package com.metrolist.android.ui.theme
 import android.content.Context
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import com.metrolist.android.utils.AppFontManager
@@ -16,6 +17,8 @@ import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.MetrolistTypography
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun getAppTypography(): Typography {
@@ -23,13 +26,13 @@ fun getAppTypography(): Typography {
     val appFont = Settings.shared.appFont
     val customFontFile = Settings.shared.androidCustomFontFile
     val activeFontId = Settings.shared.androidActiveFontId
-    val font =
-        remember(appFont, customFontFile, activeFontId) {
-            resolveFontFamily(context, appFont, customFontFile, activeFontId)
-        }
+    val font by produceState<FontFamily>(FontFamily.Default, appFont, customFontFile, activeFontId) {
+        value = withContext(Dispatchers.IO) { resolveFontFamily(context, appFont, customFontFile, activeFontId) }
+    }
     val typography = MetrolistTypography()
 
     return Typography(
+        fontFamily = font,
         displayLarge = typography.displayLarge.copy(fontFamily = font),
         displayMedium = typography.displayMedium.copy(fontFamily = font),
         displaySmall = typography.displaySmall.copy(fontFamily = font),

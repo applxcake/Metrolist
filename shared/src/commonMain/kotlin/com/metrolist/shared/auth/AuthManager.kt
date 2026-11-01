@@ -14,6 +14,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -61,15 +62,19 @@ class AuthManager {
         LibraryDeletionTracker.clear()
         val sanitizedCookie = sanitizeCookieString(cookie)
         val sanitizedAuthUser = sanitizeAuthUser(authUser)
+        Settings.shared.applyStringBatch(
+            mapOf(
+                "innerTubeCookie" to sanitizedCookie,
+                "visitorData" to visitorData,
+                "dataSyncId" to dataSyncId,
+                "innerTubeAuthUser" to sanitizedAuthUser,
+                "accountName" to accountInfo.name,
+                "accountEmail" to accountInfo.email.orEmpty(),
+                "accountChannelHandle" to accountInfo.channelHandle.orEmpty(),
+                "accountThumbnail" to accountInfo.thumbnailUrl.orEmpty(),
+            ),
+        )
         syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
-        Settings.shared.innerTubeCookie = sanitizedCookie
-        Settings.shared.visitorData = visitorData
-        Settings.shared.dataSyncId = dataSyncId
-        Settings.shared.innerTubeAuthUser = sanitizedAuthUser
-        Settings.shared.accountName = accountInfo.name
-        Settings.shared.accountEmail = accountInfo.email ?: ""
-        Settings.shared.accountChannelHandle = accountInfo.channelHandle ?: ""
-        Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
         SongLikeState.activateCurrentAccount()
     }
 
@@ -103,16 +108,27 @@ class AuthManager {
         currentCoroutineContext().ensureActive()
         val accountInfo = fetchAccountInfo() ?: return false
         currentCoroutineContext().ensureActive()
-        saveCredentials(cookie, visitorData, dataSyncId, accountInfo, authUser)
+        withContext(Dispatchers.IO) { saveCredentials(cookie, visitorData, dataSyncId, accountInfo, authUser) }
         GlobalYouTubeRepository.instance.lastAccountInfo = accountInfo
         return true
     }
 
-    fun clearAllCredentials(): Result<Unit> {
-        val cookieClearResult = runCatching { clearWebCookies() }
-        invalidateYouTubeSession(GlobalInnerTube.instance)
-        GlobalYouTubeRepository.instance.lastAccountInfo = null
-        return cookieClearResult
+    suspend fun clearAllCredentials(): Result<Unit> {
+        val cookieClearResult =
+            try {
+                clearWebCookies()
+                Result.success(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(error)
+            }
+        val persistenceResult =
+            runCatching {
+                invalidateYouTubeSession(GlobalInnerTube.instance)
+                GlobalYouTubeRepository.instance.lastAccountInfo = null
+            }
+        return if (persistenceResult.isFailure) persistenceResult else cookieClearResult
     }
 
     suspend fun fetchAndSaveAccountInfo() = fetchAndSaveAccountInfo { GlobalYouTubeRepository.instance.getAccountInfo() }
@@ -153,26 +169,41 @@ class AuthManager {
         )
     }
 
-    suspend fun restoreSession() {
+    suspend fun restoreSession() = restoreSession { GlobalInnerTube.instance.fetchFreshVisitorData() }
+
+    internal suspend fun restoreSession(fetchVisitorData: suspend () -> String?) {
+        if (Settings.shared.credentialsPending) return
         restorePersistedSession()
         withContext(Dispatchers.Default) {
             val cookie = Settings.shared.innerTubeCookie
             var vData = Settings.shared.visitorData
             val dSyncId = Settings.shared.dataSyncId
             val authUser = Settings.shared.innerTubeAuthUser
+            val previousVisitorData = vData
 
             if (vData.isBlank()) {
                 try {
-                    val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
+                    val freshVisitorData = fetchVisitorData()
                     if (!freshVisitorData.isNullOrBlank()) {
                         vData = freshVisitorData
-                        Settings.shared.visitorData = freshVisitorData
                     }
-                } catch (e: Exception) {
-                    // Ignore
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Visitor data can be retried without invalidating the persisted login.
                 }
             }
 
+            currentCoroutineContext().ensureActive()
+            if (Settings.shared.credentialsPending ||
+                cookie != Settings.shared.innerTubeCookie ||
+                dSyncId != Settings.shared.dataSyncId ||
+                authUser != Settings.shared.innerTubeAuthUser ||
+                previousVisitorData != Settings.shared.visitorData
+            ) {
+                return@withContext
+            }
+            Settings.shared.visitorData = vData
             syncToInnerTube(
                 cookie = cookie,
                 visitorData = vData,

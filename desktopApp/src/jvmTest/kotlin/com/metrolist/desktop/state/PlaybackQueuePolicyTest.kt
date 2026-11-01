@@ -3,7 +3,6 @@ package com.metrolist.desktop.state
 import com.metrolist.desktop.state.playback.PlaybackQueueAction
 import com.metrolist.desktop.state.playback.decidePlaybackQueueTransition
 import com.metrolist.desktop.state.playback.replacesCastMedia
-import com.metrolist.desktop.state.playback.selectFreshRecommendations
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.RepeatMode
@@ -23,22 +22,6 @@ class PlaybackQueuePolicyTest {
             duration = 180,
             thumbnail = "https://example.com/thumb.jpg",
         )
-
-    @Test
-    fun recommendationsPreferSongsOutsideThePreviousBatch() {
-        val songs = listOf(createSong("1"), createSong("2"), createSong("3"))
-
-        val selected =
-            selectFreshRecommendations(
-                songs = songs,
-                excludedIds = emptySet(),
-                previousIds = setOf("1", "2"),
-                limit = 2,
-                isBlocked = { false },
-            )
-
-        assertEquals(listOf("3", "1"), selected.map(SongItem::id))
-    }
 
     @Test
     fun repeatOneReplaysCurrentSongOnEof() {
@@ -144,7 +127,7 @@ class PlaybackQueuePolicyTest {
     }
 
     @Test
-    fun repeatOffStopsAtEndOfQueueOnManualSkip() {
+    fun repeatOffLoadsRecommendationsAtEndOfQueueOnManualSkip() {
         val song1 = createSong("1")
         val queue = listOf(song1)
 
@@ -157,6 +140,22 @@ class PlaybackQueuePolicyTest {
                 currentIndex = 0,
             )
 
-        assertEquals(PlaybackQueueAction.STOP, decision.action)
+        assertEquals(PlaybackQueueAction.AUTOPLAY, decision.action)
+    }
+
+    @Test
+    fun disabledAutoLoadStopsAtTheEndButStillPlaysExistingQueueItems() {
+        val first = createSong("first")
+        val last = createSong("last")
+        for (fromEof in listOf(false, true)) {
+            val queue = listOf(first, last)
+            assertEquals(
+                PlaybackQueueAction.STOP,
+                decidePlaybackQueueTransition(RepeatMode.OFF, fromEof, last, queue, 1, autoLoadMore = false).action,
+            )
+            val next = decidePlaybackQueueTransition(RepeatMode.OFF, fromEof, first, queue, 0, autoLoadMore = false)
+            assertEquals(PlaybackQueueAction.PLAY_NEXT, next.action)
+            assertEquals(last, next.song)
+        }
     }
 }

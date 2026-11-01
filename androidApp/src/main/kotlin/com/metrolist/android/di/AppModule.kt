@@ -71,6 +71,7 @@ val appModule =
             SongDownloadManager(
                 context = androidContext(),
                 audioCacheManager = get(),
+                database = get(),
             )
         }
 

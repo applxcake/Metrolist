@@ -32,6 +32,7 @@ internal fun isExpiredYouTubeSessionResponse(
         (statusCode == 401 || (forbiddenExpiresSession && statusCode == 403))
 
 internal fun invalidateYouTubeSession(innerTube: InnerTube) {
+    clearStoredYouTubeSession()
     innerTube.replaceSession(
         cookie = null,
         visitorData = null,
@@ -39,7 +40,6 @@ internal fun invalidateYouTubeSession(innerTube: InnerTube) {
         authUser = "0",
         useLoginForBrowse = false,
     )
-    clearStoredYouTubeSession()
     LibraryDeletionTracker.clear()
 }
 
@@ -51,14 +51,19 @@ internal fun invalidateYouTubeSessionIfCurrent(
 private fun clearStoredYouTubeSession() {
     YtLogger
         .w("YouTubeSession", "Clearing stored YouTube session data from Settings")
-    runCatching { Settings.shared.innerTubeCookie = "" }
-    runCatching { Settings.shared.visitorData = "" }
-    runCatching { Settings.shared.dataSyncId = "" }
-    runCatching { Settings.shared.innerTubeAuthUser = "0" }
-    runCatching { Settings.shared.accountName = "" }
-    runCatching { Settings.shared.accountEmail = "" }
-    runCatching { Settings.shared.accountChannelHandle = "" }
-    runCatching { Settings.shared.accountThumbnail = "" }
+    runCatching { Settings.shared.lastHomePageJson = "" }
+    Settings.shared.applyStringBatch(
+        mapOf(
+            "innerTubeCookie" to "",
+            "visitorData" to "",
+            "dataSyncId" to "",
+            "innerTubeAuthUser" to "0",
+            "accountName" to "",
+            "accountEmail" to "",
+            "accountChannelHandle" to "",
+            "accountThumbnail" to "",
+        ),
+    )
     runCatching { Settings.shared.lastLibraryRefreshEpoch = 0L }
     runCatching { Settings.shared.lastLibraryRefreshAccount = "" }
     runCatching { Settings.shared.lastRemoteLibraryItemKeysJson = "[]" }

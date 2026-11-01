@@ -10,6 +10,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.metrolist.android.App
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,10 @@ class PlaylistWidgetReceiver :
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
 
     override fun onEnabled(context: Context) {
-        playlistWidgetManager.updateObservation()
+        CoroutineScope(Dispatchers.Main).launch {
+            (context.applicationContext as App).startup.await()
+            playlistWidgetManager.updateObservation()
+        }
     }
 
     override fun onDisabled(context: Context) {
@@ -49,18 +53,12 @@ class PlaylistWidgetReceiver :
         requestWidgetRefresh(context)
     }
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        super.onReceive(context, intent)
-    }
-
     private fun requestWidgetRefresh(context: Context) {
-        playlistWidgetManager.updateObservation()
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
+                playlistWidgetManager.updateObservation()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

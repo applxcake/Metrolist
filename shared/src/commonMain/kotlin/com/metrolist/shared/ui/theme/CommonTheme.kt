@@ -25,10 +25,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
-import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
@@ -69,6 +69,22 @@ fun parseThemeSeedColor(value: Long): Color {
     }
 }
 
+/**
+ * Without Material You the saved palette always applies. With it, artwork colours win when available; platforms
+ * without wallpaper colours then use the default seed, so switching Material You off always shows the saved palette.
+ */
+fun resolveThemeSeedColor(
+    materialYouEnabled: Boolean,
+    songArtworkColorsEnabled: Boolean,
+    selectedThemeColor: Long,
+    artworkSeedColor: Color?,
+): Color =
+    when {
+        !materialYouEnabled -> parseThemeSeedColor(selectedThemeColor)
+        songArtworkColorsEnabled && artworkSeedColor != null -> artworkSeedColor
+        else -> DefaultThemeColor
+    }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistTheme(
@@ -106,25 +122,34 @@ fun rememberDynamicColorScheme(
     seedColor: Color,
     isDark: Boolean,
 ): ColorScheme {
-    val paletteStyle =
-        when (Settings.shared.themePaletteStyle) {
-            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
-            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
-            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
-            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
-            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
-            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
-            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
-        }
+    val paletteStyle = Settings.shared.themePaletteStyle
+    return remember(seedColor, isDark, paletteStyle) {
+        themeColorScheme(seedColor, isDark, paletteStyle)
+    }
+}
 
-    return rememberDynamicColorScheme(
+fun themeColorScheme(
+    seedColor: Color,
+    isDark: Boolean,
+    paletteStyle: ThemePaletteStyle,
+    contrastLevel: Double = 0.0,
+): ColorScheme =
+    dynamicColorScheme(
         seedColor = seedColor,
         isDark = isDark,
-        style = paletteStyle,
-        // Match the Android seed scheme so shared surfaces and containers use the same tones.
+        style =
+            when (paletteStyle) {
+                ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+                ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+                ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+                ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+                ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+                ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+                ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+            },
+        contrastLevel = contrastLevel,
         specVersion = ColorSpec.SpecVersion.SPEC_2025,
     )
-}
 
 fun ColorScheme.pureBlack() =
     copy(

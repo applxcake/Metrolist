@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
+import com.metrolist.shared.ui.menu.MediaContextMenu
+import com.metrolist.shared.ui.menu.MediaMenuModel
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
@@ -23,8 +26,14 @@ import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBot
 internal fun MediaMenuBottomSheet(
     onDismissRequest: () -> Unit,
     scrollContent: Boolean = true,
+    model: MediaMenuModel? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val anchor = LocalContextMenuAnchor.current
+    if (anchor.isMouseInput && model != null) {
+        MediaContextMenu(model = model, expanded = true, offset = anchor.offset, onDismiss = onDismissRequest)
+        return
+    }
     val sheetState = rememberBottomSheetState(SheetValue.Hidden)
     val bottomPadding = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
 

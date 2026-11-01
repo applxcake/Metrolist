@@ -14,8 +14,8 @@ class LyricsInputLimitsTest {
     }
 
     @Test
-    fun oversizedMlxIsRejected() {
-        val mlx = "[meta]\n[lyrics]\n" + "x".repeat(513 * 1_024)
+    fun oversizedMlxLineIsRejected() {
+        val mlx = "[meta]\n[lyrics]\n" + "x".repeat(16 * 1_024 + 1)
 
         assertTrue(MlxParser.parse(mlx).lines.isEmpty())
     }

@@ -99,7 +99,8 @@ internal fun isDeviceConnectLanHost(value: String): Boolean {
     ) {
         val first = ipv4[0].toInt()
         val second = ipv4[1].toInt()
-        return first == 10 || (first == 172 && second in 16..31) || (first == 192 && second == 168)
+        return first == 10 || (first == 172 && second in 16..31) || (first == 192 && second == 168) ||
+            (first == 100 && second in 64..127)
     }
     if (':' !in host || host.any { it !in "0123456789abcdefABCDEF:" }) return false
     val halves = host.split("::")
@@ -115,4 +116,30 @@ private fun String.ipv424Prefix(): String? {
     val parts = split('.')
     if (parts.size != 4 || parts.any { it.toIntOrNull() !in 0..255 }) return null
     return parts.take(3).joinToString(".")
+}
+
+/** A numeric LAN or VPN endpoint; hostnames and public Internet addresses are not accepted. */
+internal data class DeviceConnectEndpoint(
+    val host: String,
+    val port: Int,
+)
+
+internal fun parseDeviceConnectEndpoint(value: String): DeviceConnectEndpoint? {
+    val input = value.trim()
+    val host: String
+    val portText: String
+    if (input.startsWith("[")) {
+        val end = input.indexOf("]:")
+        if (end < 0) return null
+        host = input.substring(1, end)
+        if (':' !in host) return null
+        portText = input.substring(end + 2)
+    } else {
+        if (input.count { it == ':' } != 1) return null
+        host = input.substringBefore(':')
+        portText = input.substringAfter(':')
+    }
+    if (!isDeviceConnectLanHost(host) || portText.isEmpty() || portText.any { it !in '0'..'9' }) return null
+    val port = portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+    return DeviceConnectEndpoint(host, port)
 }

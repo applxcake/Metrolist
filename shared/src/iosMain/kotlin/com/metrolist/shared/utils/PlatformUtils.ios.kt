@@ -5,6 +5,7 @@ import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSURL
 import platform.Foundation.currentLocale
@@ -78,12 +79,21 @@ actual val isPullToRefreshSupported: Boolean = true
 actual val isDesktop: Boolean = false
 
 actual fun openUrl(url: String) {
-    tryOpenUrl(url)
+    tryOpenUrl(url) {}
 }
 
-actual fun tryOpenUrl(url: String): Boolean {
-    val nsUrl = NSURL.URLWithString(url) ?: return false
-    return UIApplication.sharedApplication.openURL(nsUrl)
+actual fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+) {
+    val nsUrl = NSURL.URLWithString(url)
+    if (nsUrl == null) {
+        onResult(false)
+        return
+    }
+    NSOperationQueue.mainQueue.addOperationWithBlock {
+        UIApplication.sharedApplication.openURL(nsUrl, options = emptyMap<Any?, Any>(), completionHandler = onResult)
+    }
 }
 
 actual fun getSystemLanguage(): String =

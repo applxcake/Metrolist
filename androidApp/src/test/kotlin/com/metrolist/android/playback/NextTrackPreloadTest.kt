@@ -6,6 +6,7 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +15,58 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 
 class NextTrackPreloadTest {
+    @Test
+    fun manualNextConsumesOnlyReadyValidPreloadsAndFallsBackExactlyOnce() {
+        for (ready in listOf(true, false)) {
+            for (valid in listOf(true, false)) {
+                var consumed = 0
+                var advanced = 0
+                advanceWithPreloadedNext(ready, consume = {
+                    consumed++
+                    valid
+                }, advance = { advanced++ })
+                assertEquals(if (ready) 1 else 0, consumed)
+                assertEquals(if (ready && valid) 0 else 1, advanced)
+            }
+        }
+    }
+
+    @Test
+    fun directChunksUseTrackBitrateAndRespectResolverLimit() {
+        val resource =
+            PlaybackResource(
+                "id",
+                "url",
+                emptyMap(),
+                null,
+                null,
+                bitrate = 128_000,
+                videoBitrate = 2_000_000,
+            )
+        assertEquals(960_000, directMediaChunkSize(resource, video = false))
+        assertEquals(1_000_000, directMediaChunkSize(resource, video = true))
+        assertEquals(32_000, directMediaChunkSize(resource.copy(rangeChunkSizeBytes = 32_000), video = false))
+        assertEquals(
+            600_000,
+            directMediaChunkSize(
+                resource.copy(
+                    bitrate = null,
+                    contentLengthBytes = 1_000_000,
+                    durationSeconds = 100,
+                ),
+                video = false,
+            ),
+        )
+        assertEquals(1_048_576, directMediaChunkSize(resource.copy(bitrate = null), video = false))
+        assertEquals(1, directMediaChunkSize(resource.copy(rangeChunkSizeBytes = 0), video = false))
+        assertEquals(1_048_576, directMediaChunkSize(resource.copy(bitrate = Int.MAX_VALUE), video = false))
+        assertEquals(
+            1_048_576,
+            directMediaChunkSize(resource.copy(bitrate = Int.MAX_VALUE, rangeChunkSizeBytes = Long.MAX_VALUE), video = false),
+        )
+        assertEquals(480_000, directMediaChunkSize(resource.copy(bitrate = 64_000), video = false))
+    }
+
     @Test
     fun repeatAllDropsGeneratedTailButPreservesOriginalQueueAndCurrentTrack() {
         val songs =

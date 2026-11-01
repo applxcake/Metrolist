@@ -1,27 +1,32 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -52,9 +58,9 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
@@ -63,6 +69,8 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableGrid
+import com.metrolist.shared.ui.utils.desktopArrowScroll
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -74,7 +82,6 @@ fun BrowseContent(
     onBackClick: (() -> Unit)?,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
     onItemLongClick: ((YTItem) -> Unit)?,
-    onSectionClick: (HomeSection) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = page.title,
@@ -84,6 +91,7 @@ fun BrowseContent(
     onRetry: () -> Unit = {},
     loadMoreError: String? = null,
     onLoadMoreRetry: () -> Unit = onLoadMore,
+    browseId: String? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -105,16 +113,7 @@ fun BrowseContent(
                             if (expanded) {
                                 Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (categoriesOnly) {
-                                            Modifier.padding(end = 8.dp).background(
-                                                MaterialTheme.colorScheme.surfaceContainerLow,
-                                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    ).padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
+                                    .padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
                             } else {
                                 Modifier
                             },
@@ -122,7 +121,7 @@ fun BrowseContent(
                 },
                 navigationIcon = {
                     if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -146,27 +145,62 @@ fun BrowseContent(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(error, color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                 }
             }
 
             isLoading && page.sections.isEmpty() -> {
                 val loadingLabel = stringResource(Res.string.loading)
-                LazyColumn(
-                    Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
-                    contentPadding = padding,
+                val isSongList = browseId?.startsWith("VLOL") == true
+                DragScrollableGrid(
+                    columns = currentGridCells(),
+                    modifier = Modifier.fillMaxSize().semantics { contentDescription = loadingLabel },
+                    contentPadding =
+                        PaddingValues(
+                            start = padding.calculateLeftPadding(layoutDirection) + 16.dp,
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateRightPadding(layoutDirection) + 16.dp,
+                            bottom = padding.calculateBottomPadding(),
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
+                    verticalArrangement = Arrangement.spacedBy(GridRowSpacing),
                     userScrollEnabled = false,
                 ) {
-                    items(3) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.55f).height(28.dp).clip(RoundedCornerShape(4.dp)))
-                            repeat(4) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
-                                        ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
-                                    }
+                    if (isSongList) {
+                        items(12, span = { GridItemSpan(maxLineSpan) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ImageLoadingPlaceholder(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    val density = LocalDensity.current
+                                    val titleHeight =
+                                        with(density) {
+                                            MaterialTheme.typography.bodyMedium.lineHeight
+                                                .toDp()
+                                        }
+                                    val subtitleHeight =
+                                        with(density) {
+                                            MaterialTheme.typography.labelSmall.lineHeight
+                                                .toDp()
+                                        }
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(titleHeight))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(subtitleHeight))
+                                }
+                            }
+                        }
+                    } else {
+                        repeat(3) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                ImageLoadingPlaceholder(Modifier.padding(vertical = 8.dp).fillMaxWidth(0.55f).height(28.dp))
+                            }
+                            items(12) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.8f).height(16.dp))
+                                    ImageLoadingPlaceholder(Modifier.fillMaxWidth(0.5f).height(12.dp))
                                 }
                             }
                         }
@@ -181,19 +215,15 @@ fun BrowseContent(
             }
 
             else -> {
-                LazyVerticalGrid(
+                val gridState = rememberLazyGridState()
+                DragScrollableGrid(
+                    state = gridState,
                     columns = currentGridCells(),
                     modifier =
-                        Modifier.fillMaxSize().then(
-                            if (categoriesOnly) {
-                                Modifier
-                                    .padding(
-                                        horizontal = 16.dp,
-                                    ).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = if (categoriesOnly) 16.dp else 0.dp)
+                            .desktopArrowScroll(gridState),
                     contentPadding =
                         PaddingValues(
                             start = padding.calculateLeftPadding(layoutDirection) + if (categoriesOnly) 0.dp else 16.dp,
@@ -221,33 +251,37 @@ fun BrowseContent(
                                             ).padding(top = 15.dp, bottom = 10.dp),
                                 )
                             }
-                            section.items.chunked(2).forEachIndexed { row, items ->
-                                item(key = "section_${sectionIndex}_row_$row", span = { GridItemSpan(maxLineSpan) }) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = if (categoriesOnly) 6.dp else 22.dp,
-                                            ).padding(bottom = if (row == (section.items.size - 1) / 2) 0.dp else 3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        items.forEachIndexed { column, item ->
-                                            val lastRow = row == (section.items.size - 1) / 2
-                                            GenreCard(
-                                                title = item.title,
-                                                onClick = { onItemClick(item, songs) },
-                                                shape =
-                                                    RoundedCornerShape(
-                                                        topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
-                                                        topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
-                                                        bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
-                                                        bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
-                                                    ),
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                        if (items.size == 1) Spacer(Modifier.weight(1f))
+                            val categoryRows = section.items.chunked(2)
+                            itemsIndexed(
+                                items = categoryRows,
+                                key = { _, items -> "section_${sectionIndex}_categories_${canonicalHomeItemId(items.first())}" },
+                                span = { _, _ -> GridItemSpan(maxLineSpan) },
+                                contentType = { _, _ -> "category_row" },
+                            ) { row, items ->
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = if (categoriesOnly) 6.dp else 22.dp,
+                                        ).padding(bottom = 3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    items.forEachIndexed { column, item ->
+                                        val lastRow = row == categoryRows.lastIndex
+                                        GenreCard(
+                                            title = item.title,
+                                            onClick = { onItemClick(item, songs) },
+                                            shape =
+                                                RoundedCornerShape(
+                                                    topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
+                                                    topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
+                                                    bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
+                                                    bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
+                                                ),
+                                            modifier = Modifier.weight(1f),
+                                        )
                                     }
+                                    if (items.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         } else {
@@ -255,7 +289,6 @@ fun BrowseContent(
                                 item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
                                     SectionTitle(
                                         title = section.title,
-                                        onClick = if (section.browseId != null) ({ onSectionClick(section) }) else null,
                                         modifier = Modifier.padding(vertical = 8.dp),
                                     )
                                 }
@@ -272,17 +305,14 @@ fun BrowseContent(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu =
-                                            onItemLongClick?.takeUnless { item is AlbumItem }?.let { callback ->
-                                                { callback(item) }
-                                            },
+                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem }?.let { callback -> { callback(item) } },
                                     )
                                 } else {
                                     YTGridItem(
                                         item = item,
                                         onClick = { onItemClick(item, songs) },
                                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu = onItemLongClick?.takeUnless { item is AlbumItem },
+                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem },
                                         modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
                                     )
@@ -313,7 +343,7 @@ private fun LoadMore(
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         when {
             isLoadingMore -> ContainedLoadingIndicator()
-            error != null -> Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+            error != null -> Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
         }
     }
 }

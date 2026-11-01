@@ -10,14 +10,20 @@ internal data class CanvasPlaybackSource(
     val clips: List<YouTubeCanvasClip>,
 )
 
+internal fun isPreparedCanvasUrl(url: String) = url.startsWith("file:")
+
 internal fun canvasPlaybackSources(
     url: String,
     resource: PlaybackResource?,
     cacheKey: String?,
     clips: List<YouTubeCanvasClip>,
     cachedAvailable: Boolean,
+    preparingClips: Boolean = false,
 ): Pair<CanvasPlaybackSource, CanvasPlaybackSource?> {
-    if (!CanvasCache.isCachedUrl(url)) return CanvasPlaybackSource(url, cacheKey, clips) to null
+    if (!CanvasCache.isCachedUrl(url) && !isPreparedCanvasUrl(url)) {
+        // Streaming startup must not publish full-video bytes under the compact loop's cache key.
+        return CanvasPlaybackSource(url, cacheKey.takeUnless { preparingClips }, clips) to null
+    }
     val originalUrl =
         resource
             ?.let {
@@ -26,6 +32,6 @@ internal fun canvasPlaybackSources(
     // Prepared clips have their own continuous timeline. The original stream uses the original clip offsets
     // and must never write full-video bytes into the prepared-clip cache entry.
     val recovery = originalUrl?.let { CanvasPlaybackSource(it, null, clips) }
-    if (!cachedAvailable && recovery != null) return recovery to null
-    return CanvasPlaybackSource(url, cacheKey, emptyList()) to recovery
+    if (CanvasCache.isCachedUrl(url) && !cachedAvailable && recovery != null) return recovery to null
+    return CanvasPlaybackSource(url, cacheKey.takeUnless { isPreparedCanvasUrl(url) }, emptyList()) to recovery
 }

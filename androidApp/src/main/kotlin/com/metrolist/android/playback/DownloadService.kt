@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.metrolist.android.App
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,6 +30,10 @@ class DownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!(application as App).infrastructureReady) {
+            stopSelf()
+            return
+        }
         foregroundStarted =
             try {
                 ServiceCompat.startForeground(
@@ -40,11 +45,11 @@ class DownloadService : Service() {
                 true
             } catch (e: RuntimeException) {
                 Timber.tag(TAG).w(e, "foreground download quota is unavailable")
+                manager.onServiceUnavailable()
                 stopSelf()
                 false
             }
         if (!foregroundStarted) return
-        manager.resetInterruptedDownloads()
     }
 
     override fun onStartCommand(
@@ -62,6 +67,7 @@ class DownloadService : Service() {
         startId: Int,
         fgsType: Int,
     ) {
+        manager.onServiceUnavailable()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -81,6 +87,8 @@ class DownloadService : Service() {
             drainRequested = false
             drainJob =
                 serviceScope.launch {
+                    (application as App).startup.await()
+                    manager.resetInterruptedDownloads()
                     var completedStartId = 0
                     do {
                         while (isActive && manager.processNext()) {
@@ -111,13 +119,15 @@ class DownloadService : Service() {
     companion object {
         private const val TAG = "DownloadService"
 
-        fun start(context: Context) {
+        fun start(context: Context): Boolean =
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
+                true
             } catch (e: RuntimeException) {
                 Timber.tag(TAG).w(e, "foreground download service start deferred")
+                GlobalContext.get().get<SongDownloadManager>().onServiceUnavailable()
+                false
             }
-        }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, DownloadService::class.java))

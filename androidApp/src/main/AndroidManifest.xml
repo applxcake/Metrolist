@@ -43,6 +43,7 @@
         tools:ignore="RequestInstallPackagesPolicy" />
 
     <queries>
+        <provider android:authorities="androidx.car.app.connection" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
@@ -55,7 +56,9 @@
         </intent>
     </queries>
 
+    <!-- PiP is explicitly user-entered and replaces the player layout, so automatic entry and a persistent source rect do not apply. -->
     <application
+        tools:ignore="PictureInPictureIssue"
         android:name="com.metrolist.android.App"
         android:banner="@mipmap/tv_banner"
         android:icon="@mipmap/ic_launcher"
@@ -66,15 +69,17 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:networkSecurityConfig="@xml/network_security_config"
-        tools:targetApi="n"
+        tools:targetApi="tiramisu"
         android:theme="@style/Theme.Metrolist.Starting">
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
             android:name="com.metrolist.android.playback.MediaArtworkProvider"
             android:authorities="${applicationId}.media-artwork"
-            android:exported="true" />
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -96,6 +101,10 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
                 <action android:name="com.metrolist.music.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
@@ -116,7 +125,40 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="metrolist.cc" />
+                <data android:host="feat-redesign2-metrosite.metrolist.workers.dev" />
                 <data android:pathPrefix="/listen" />
+                <data android:pathPrefix="/party" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/channel/" />
+                <data android:pathPrefix="/browse/" />
+                <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/artist/" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="localhost" />
+                <data android:host="127.0.0.1" />
+                <data android:pathPrefix="/listen" />
+                <data android:pathPrefix="/party" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/channel/" />
+                <data android:pathPrefix="/browse/" />
+                <data android:pathPrefix="/album/" />
+                <data android:pathPrefix="/artist/" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="metrolist" android:host="listen-together" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">
@@ -132,6 +174,7 @@
                 <data android:host="music.youtube.com" />
                 <data android:pathPrefix="/v/" />
                 <data android:pathPrefix="/embed/" />
+                <data android:pathPrefix="/live/" />
                 <data android:pathPrefix="/watch" />
                 <data android:pathPrefix="/channel/" />
                 <data android:pathPrefix="/user/" />
@@ -159,6 +202,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="vnd.youtube" />
                 <data android:scheme="vnd.youtube.launch" />
+                <data android:scheme="metrolist" />
             </intent-filter>
 
             <intent-filter>
@@ -427,6 +471,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="com.metrolist.android.update.CrashUpdateInstallReceiver"
+            android:process=":crash"
+            android:exported="false" />
+        <receiver
             android:name="com.metrolist.android.update.UpdateInstallReceiver"
             android:exported="false" />
 
@@ -512,16 +560,21 @@
 
         <activity
             android:name=".ui.screens.CrashActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
-            android:process=":crash" />
+            android:process=":crash">
+            <intent-filter>
+                <action android:name="com.metrolist.music.action.CRASH_LOGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
-<!--    <receiver
-            android:name="androidx.media.session.MediaButtonReceiver"
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
-        </receiver> !-->
+        </receiver>
     </application>
 </manifest>

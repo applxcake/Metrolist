@@ -5,6 +5,7 @@ import com.metrolist.shared.api.PlaylistRemovalFailedException
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -12,12 +13,15 @@ import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
+import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.toggleAlbumLiked
+import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -33,8 +37,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -46,10 +52,339 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.file.Files
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistMutationsTest {
+    @Test
+    fun chooserMembershipRequiresAllSelectedSongsAndUsesStoredIds() =
+        withDatabase { database ->
+            val local = PlaylistEntity(id = "local", name = "Local", isLocal = true, browseId = "ignored")
+            val cached = PlaylistEntity(id = "stored", name = "Cached", browseId = "VLremote")
+            val empty = PlaylistEntity(id = "empty", name = "Empty")
+            val playlists = listOf(local, cached, empty)
+            playlists.forEach { database.dao().insert(it) }
+            database.dao().insert(SongEntity("first", "First"))
+            database.dao().insert(SongEntity("second", "Second"))
+            database.dao().insert(PlaylistSongMap(playlistId = local.id, songId = "first", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = cached.id, songId = "first", position = 0))
+            database.dao().insert(PlaylistSongMap(playlistId = cached.id, songId = "second", position = 1))
+            val engine = MockEngine { error("Cached membership must not use the network") }
+            val repository = authenticatedRepository(engine)
+
+            assertEquals(setOf("local", "stored"), storedPlaylistMembership(database, repository, playlists, setOf("first")).last())
+            assertEquals(setOf("stored"), storedPlaylistMembership(database, repository, playlists, setOf("first", "second")).last())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, emptySet()).last().isEmpty())
+            assertTrue(engine.requestHistory.isEmpty())
+        }
+
+    @Test
+    fun chooserMembershipFindsUncachedRemoteSongsWithoutMarkingPartialBatches() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "VLremote")
+            database.dao().insert(playlist)
+            val engine = MockEngine { respondJson(PLAYLIST_WITH_TARGET) }
+            val repository = authenticatedRepository(engine)
+            val playlists = listOf(playlist)
+
+            assertEquals(setOf("stored"), storedPlaylistMembership(database, repository, playlists, setOf("target")).last())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("target", "absent")).last().isEmpty())
+            assertTrue(storedPlaylistMembership(database, repository, playlists, setOf("absent")).last().isEmpty())
+            assertEquals(3, engine.requestHistory.size)
+            engine.requestHistory.forEach { request ->
+                val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                assertEquals("VLremote", body["browseId"]?.jsonPrimitive?.content)
+            }
+        }
+
+    @Test
+    fun chooserMembershipPublishesLocalMatchesWhileRemoteLookupIsPendingOrFails() =
+        withDatabase { database ->
+            val local = PlaylistEntity(id = "local", name = "Local", isLocal = true)
+            val remote = PlaylistEntity(id = "stored", name = "Remote", browseId = "remote")
+            listOf(local, remote).forEach { database.dao().insert(it) }
+            database.dao().insert(SongEntity("target", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = local.id, songId = "target", position = 0))
+            val release = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    release.await()
+                    respondJson("{}", HttpStatusCode.Forbidden)
+                }
+            val repository = authenticatedRepository(engine)
+            val memberships = storedPlaylistMembership(database, repository, listOf(remote, local), setOf("target"))
+
+            assertEquals(setOf("local"), withTimeout(5_000) { memberships.first { it.isNotEmpty() } })
+            release.complete(Unit)
+            assertEquals(setOf("local"), memberships.last())
+        }
+
+    @Test
+    fun chooserMembershipCancellationDoesNotWaitForRemoteLookup() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "remote")
+            val started = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    started.complete(Unit)
+                    try {
+                        CompletableDeferred<Unit>().await()
+                        respondJson(PLAYLIST_WITH_TARGET)
+                    } finally {
+                        cancelled.complete(Unit)
+                    }
+                }
+            val repository = authenticatedRepository(engine)
+            coroutineScope {
+                val lookup = async { storedPlaylistMembership(database, repository, listOf(playlist), setOf("target")).last() }
+                withTimeout(5_000) { started.await() }
+                lookup.cancel()
+                withTimeout(5_000) { lookup.join() }
+                assertTrue(lookup.isCancelled)
+                withTimeout(5_000) { cancelled.await() }
+            }
+        }
+
+    @Test
+    fun replacementAndRemovalCleanUpOnlyOwnedImages() =
+        runBlocking {
+            val root = Files.createTempDirectory("collection-covers").toFile()
+            try {
+                val directory = File(root, "covers")
+                val settings = Settings(MapSettings())
+                val original = File(root, "original.jpg").apply { writeBytes(byteArrayOf(1)) }
+                settings.setCollectionCover("liked", original.absolutePath)
+                storeCollectionCover("liked", directory, { byteArrayOf(2) }, settings)
+                assertTrue(original.exists())
+                val first = File(requireNotNull(settings.collectionCovers["liked"]))
+                assertContentEquals(byteArrayOf(2), first.readBytes())
+                storeCollectionCover("liked", directory, { byteArrayOf(3) }, settings)
+                assertFalse(first.exists())
+                val second = File(requireNotNull(settings.collectionCovers["liked"]))
+                assertContentEquals(byteArrayOf(3), second.readBytes())
+                storeCollectionCover("liked", directory, null, settings)
+                assertNull(settings.collectionCovers["liked"])
+                assertFalse(second.exists())
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun failedOrCancelledReplacementKeepsThePreviousImage() =
+        runBlocking {
+            val directory = Files.createTempDirectory("collection-covers").toFile()
+            try {
+                val settings = Settings(MapSettings())
+                storeCollectionCover("liked", directory, { byteArrayOf(1) }, settings)
+                val original = settings.collectionCovers["liked"]
+                assertFailsWith<IllegalArgumentException> {
+                    storeCollectionCover("liked", directory, { byteArrayOf() }, settings)
+                }
+                runCatching {
+                    coroutineScope {
+                        val scope = this
+                        storeCollectionCover("liked", directory, {
+                            scope.cancel()
+                            byteArrayOf(2)
+                        }, settings)
+                    }
+                }
+                assertEquals(original, settings.collectionCovers["liked"])
+                assertEquals(listOf(original), directory.listFiles()!!.map { it.absolutePath })
+            } finally {
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun readOnlyRemoteCoverSurvivesRefreshAndRemovesWithoutNetwork() =
+        withDatabase { database ->
+            val repository = authenticatedRepository(MockEngine { error("Read-only covers must not use network") })
+            val playlist = PlaylistItem(id = "VLPLreadonly", title = "Remote", thumbnail = "https://example.com/provider.jpg")
+            setStoredPlaylistCover(database, repository, playlist.id, "/covers/local.jpg", playlist).getOrThrow()
+            val initial = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertNull(initial.bookmarkedAt)
+            assertFalse(initial.isEditable)
+            assertEquals("PLreadonly", initial.browseId)
+            assertTrue(uploadStoredPlaylistCover(database, repository, playlist.id, byteArrayOf(1)).isFailure)
+            database.syncRemotePlaylists(listOf(playlist))
+            database.cacheRemotePlaylist(playlist.id, playlist, emptyList())
+            assertEquals(
+                "/covers/local.jpg",
+                database
+                    .dao()
+                    .playlist(initial.id)
+                    .first()
+                    ?.thumbnailUrl,
+            )
+            // Caching a displayed header must not replace the provider artwork with the local path.
+            database.cacheRemotePlaylist(
+                playlist.id,
+                playlist.copy(thumbnail = "/covers/local.jpg", customThumbnail = "/covers/local.jpg"),
+                emptyList(),
+            )
+            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            val removed = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertNull(removed.customThumbnailUrl)
+            assertEquals(playlist.thumbnail, removed.thumbnailUrl)
+        }
+
+    @Test
+    fun builtInStoredPlaylistCoverDoesNotChangeEditabilityOrMembership() =
+        withDatabase { database ->
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local covers must not use network") })))
+            val playlist = PlaylistEntity(id = PlaylistEntity.LIKED_PLAYLIST_ID, name = "Liked", isLocal = true, isEditable = false)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0))
+            setStoredPlaylistCover(database, repository, playlist.id, "/covers/liked.jpg").getOrThrow()
+            removeStoredPlaylistCover(database, repository, playlist.id).getOrThrow()
+            assertFalse(requireNotNull(database.dao().findPlaylistEntity(playlist.id)).isEditable)
+            assertEquals(
+                listOf("song"),
+                database
+                    .dao()
+                    .playlistSongs(playlist.id)
+                    .first()
+                    .map { it.song.id },
+            )
+        }
+
+    @Test
+    fun rejectedRemoteRemovalPreservesCachedMembershipAndCount() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true, remoteSongCount = 1)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0, setVideoId = "occurrence"))
+            val engine = MockEngine { respondJson(PLAYLIST_EDIT_FAILED) }
+            val before = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(
+                removeSongsFromStoredPlaylist(
+                    database,
+                    authenticatedRepository(engine),
+                    playlist.id,
+                    listOf(createSongItem("song", "Song", "occurrence")),
+                ).isFailure,
+            )
+            assertEquals(before, database.dao().playlistSongMaps(playlist.id, 0))
+            assertEquals(1, database.dao().findPlaylistEntity(playlist.id)?.remoteSongCount)
+            assertEquals(1, engine.requestHistory.size)
+        }
+
+    @Test
+    fun localReorderPersistsTheFinalDragSuccessorWithoutChangingOccurrenceIds() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            database.dao().insert(SongEntity("same", "Song"))
+            repeat(5) { position ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = position))
+            }
+            val ids = database.dao().playlistSongMaps(playlist.id, 0).map { it.id }
+            moveSongInLocalPlaylist(database, playlist.id, ids[0], successorMappingId = ids[4]).getOrThrow()
+            assertEquals(listOf(ids[1], ids[2], ids[3], ids[0], ids[4]), database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+            moveSongInLocalPlaylist(database, playlist.id, ids[0], successorMappingId = ids[1]).getOrThrow()
+            assertEquals(ids, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+        }
+
+    @Test
+    fun localDuplicateOccurrencesReorderAndRemoveByMappingIdentity() =
+        withDatabase { database ->
+            val playlist = createStoredLocalPlaylist(database, "Duplicates").getOrThrow()
+            val repository = authenticatedRepository(MockEngine { error("Local mutations must not use network") })
+            val song = createSongItem("same", "Song", null)
+            repeat(3) { addSongToStoredPlaylist(database, repository, playlist.id, song, allowDuplicate = true).getOrThrow() }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            moveSongInLocalPlaylist(database, playlist.id, original[2].id, original[1].id).getOrThrow()
+            assertEquals(
+                listOf(original[0].id, original[2].id, original[1].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            moveSongInLocalPlaylist(database, playlist.id, original[0].id, null).getOrThrow()
+            assertEquals(
+                listOf(original[2].id, original[1].id, original[0].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, -1).isFailure)
+            removeSongsFromStoredPlaylist(
+                database,
+                repository,
+                playlist.id,
+                listOf(song.copy(playlistLocalMappingId = original[1].id)),
+            ).getOrThrow()
+            val remaining = database.dao().playlistSongMaps(playlist.id, 0)
+            assertEquals(listOf(original[2].id, original[0].id), remaining.map { it.id })
+            assertEquals(listOf(0, 1), remaining.map { it.position })
+        }
+
+    @Test
+    fun signedOutRemoteRemovalPreservesCachedMembership() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Remote", browseId = "PLremote", isEditable = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("song", "Song"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "song", position = 0, setVideoId = "occurrence"))
+            val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Signed-out edit must not reach YouTube") })))
+            val before = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(
+                removeSongsFromStoredPlaylist(
+                    database,
+                    repository,
+                    playlist.id,
+                    listOf(createSongItem("song", "Song", "occurrence")),
+                ).isFailure,
+            )
+            assertEquals(before, database.dao().playlistSongMaps(playlist.id, 0))
+        }
+
+    @Test
+    fun failedDescriptionReportsPersistedRenameAsPartialSuccess() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "stored", name = "Old", browseId = "PLremote", isEditable = true, description = "Kept")
+            database.dao().insert(playlist)
+            var calls = 0
+            val repository =
+                authenticatedRepository(
+                    MockEngine {
+                        respondJson(PLAYLIST_EDIT_SUCCEEDED, if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
+                    },
+                )
+            val result = updateStoredPlaylist(database, repository, playlist.id, "Old", "Kept", "New", "Changed")
+            val failure = result.exceptionOrNull() as PlaylistPartiallyUpdatedException
+            assertEquals("New", failure.updatedName)
+            val stored = database.dao().findPlaylistEntity(playlist.id)!!
+            assertEquals("New", stored.name)
+            assertEquals("Kept", stored.description)
+        }
+
+    @Test
+    fun localReorderTracksOccurrencesAcrossInterveningMovesAndRejectsMissingMappings() =
+        withDatabase { database ->
+            val playlist = PlaylistEntity(id = "LPreorder", name = "Local", isLocal = true)
+            database.dao().insert(playlist)
+            database.dao().insert(SongEntity("same", "Same"))
+            repeat(3) { index ->
+                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "same", position = index))
+            }
+            val original = database.dao().playlistSongMaps(playlist.id, 0)
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[2].id).isSuccess)
+            assertEquals(
+                listOf(original[1].id, original[2].id, original[0].id),
+                database.dao().playlistSongMaps(playlist.id, 0).map { it.id },
+            )
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[1].id).isSuccess)
+            assertEquals(original.map { it.id }, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, -1, original[0].id).isFailure)
+            database.dao().update(playlist.copy(isLocal = false, browseId = "PLremote"))
+            assertTrue(moveSongInLocalPlaylist(database, playlist.id, original[0].id, original[1].id).isFailure)
+            assertEquals(original.map { it.id }, database.dao().playlistSongMaps(playlist.id, 0).map { it.id })
+        }
+
     @Test
     fun addingToAGappedPlaylistUsesMaxPositionButCountsActualEntries() =
         withDatabase { database ->
@@ -175,6 +510,24 @@ class PlaylistMutationsTest {
                     ?.album
                     ?.bookmarkedAt,
             )
+        }
+
+    @Test
+    fun customPlaylistCanBeRenamedAndDeletedWithoutSigningIn() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Local playlist edits must not use network") }
+            val repository = YouTubeRepository(InnerTube(HttpClient(engine)))
+            val playlist = createStoredLocalPlaylist(database, "Original").getOrThrow()
+            database.dao().insert(SongEntity(id = "local-edit-song", title = "Track"))
+            database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "local-edit-song", position = 0))
+
+            assertTrue(renameStoredPlaylist(database, repository, playlist.id, " Renamed ").isSuccess)
+            assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
+            assertEquals(1, database.dao().playlistSongMaps(playlist.id, 0).size)
+            assertTrue(deleteStoredPlaylist(database, repository, playlist.id).isSuccess)
+            assertNull(database.dao().findPlaylistEntity(playlist.id))
+            assertTrue(database.dao().playlistSongMaps(playlist.id, 0).isEmpty())
+            assertTrue(engine.requestHistory.isEmpty())
         }
 
     @Test
@@ -331,32 +684,7 @@ class PlaylistMutationsTest {
     @Test
     fun remoteCoverUploadStoresRemoteThumbnail() =
         withDatabase { database ->
-            val engine =
-                MockEngine { request ->
-                    when {
-                        request.url.encodedPath.contains("playlist_image_upload") -> {
-                            respond(
-                                content = """{"encryptedBlobId":"blob123"}""",
-                                status = HttpStatusCode.OK,
-                                headers =
-                                    io.ktor.http.Headers.build {
-                                        append(HttpHeaders.ContentType, "application/json")
-                                        append("X-Goog-Upload-Id", "upload123")
-                                    },
-                            )
-                        }
-
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
-                            respondJson(
-                                """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/custom=s0","width":60},{"url":"https://example.com/custom=s0-w200","width":200}]}}}}}}}}""",
-                            )
-                        }
-
-                        else -> {
-                            error("Unexpected request: ${request.url}")
-                        }
-                    }
-                }
+            val engine = coverUploadEngine()
             val playlist = PlaylistEntity(id = "remote-cover", name = "Remote", browseId = "VLPLcover", isEditable = true)
             database.dao().insert(playlist)
             val result = uploadStoredPlaylistCover(database, authenticatedRepository(engine), playlist.id, byteArrayOf(1, 2, 3))
@@ -365,6 +693,19 @@ class PlaylistMutationsTest {
             val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
             assertEquals("https://example.com/custom=s0-w200", stored.customThumbnailUrl)
             assertEquals("https://example.com/custom=s0-w200", stored.thumbnailUrl)
+        }
+
+    @Test
+    fun ownedRemoteCoverUploadUsesLoadedPlaylistWhenStoredRowIsStale() =
+        withDatabase { database ->
+            database.dao().insert(PlaylistEntity(id = "VLPLstale", name = "Remote", browseId = "PLstale", isEditable = false))
+            val playlist = PlaylistItem(id = "VLPLstale", title = "Remote", thumbnail = null, isEditable = true)
+            val result =
+                uploadStoredPlaylistCover(database, authenticatedRepository(coverUploadEngine()), playlist.id, byteArrayOf(1), playlist)
+            assertEquals("https://example.com/custom=s0-w200", result.getOrThrow())
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertTrue(stored.isEditable)
+            assertEquals("https://example.com/custom=s0-w200", stored.customThumbnailUrl)
         }
 
     @Test
@@ -961,6 +1302,20 @@ class PlaylistMutationsTest {
         }
 
     @Test
+    fun signedOutDeletionPreservesOwnedRemotePlaylist() =
+        withDatabase { database ->
+            val engine = MockEngine { error("Signed-out deletion must not issue a request") }
+            val playlist = PlaylistEntity(id = "stored-owned-offline", name = "Owned", browseId = "PLowned", isEditable = true)
+            database.dao().insert(playlist)
+            val stored = database.dao().findPlaylistEntity(playlist.id)
+
+            assertTrue(deleteStoredPlaylist(database, YouTubeRepository(InnerTube(HttpClient(engine))), playlist.id).isFailure)
+            assertTrue(engine.requestHistory.isEmpty())
+            assertEquals(stored, database.dao().findPlaylistEntity(playlist.id))
+            assertFalse(LibraryDeletionTracker.isDeleted("playlist:PLowned"))
+        }
+
+    @Test
     fun signedOutRemovalKeepsRemotePlaylistUntouched() =
         withDatabase { database ->
             val engine = MockEngine { error("Signed-out removal must not issue a request") }
@@ -995,7 +1350,7 @@ class PlaylistMutationsTest {
             val engine =
                 MockEngine { request ->
                     when {
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
                         else -> error("Unexpected request: ${request.url}")
                     }
                 }
@@ -1030,7 +1385,7 @@ class PlaylistMutationsTest {
             val engine =
                 MockEngine { request ->
                     when {
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson("{}")
+                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
                         else -> error("Unexpected request: ${request.url}")
                     }
                 }
@@ -1426,6 +1781,33 @@ class PlaylistMutationsTest {
             album = null,
             playlistSetVideoId = playlistSetVideoId,
         )
+
+    private fun coverUploadEngine(): MockEngine =
+        MockEngine { request ->
+            when {
+                request.url.encodedPath.contains("playlist_image_upload") -> {
+                    respond(
+                        content = """{"encryptedBlobId":"blob123"}""",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            io.ktor.http.Headers.build {
+                                append(HttpHeaders.ContentType, "application/json")
+                                append("X-Goog-Upload-Id", "upload123")
+                            },
+                    )
+                }
+
+                request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                    respondJson(
+                        """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/custom=s0","width":60},{"url":"https://example.com/custom=s0-w200","width":200}]}}}}}}}}""",
+                    )
+                }
+
+                else -> {
+                    error("Unexpected request: ${request.url}")
+                }
+            }
+        }
 
     private fun authenticatedRepository(engine: MockEngine): YouTubeRepository = YouTubeRepository(authenticatedInnerTube(engine))
 

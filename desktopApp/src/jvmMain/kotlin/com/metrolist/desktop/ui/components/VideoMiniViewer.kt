@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -7,14 +9,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,25 +36,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
+import com.metrolist.shared.generated.resources.fullscreen
+import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Compact picture-in-picture style player pinned to the bottom-right corner.
  * Shows only the video itself (like YouTube Music); clicking it opens the
- * video in a full-window overlay. A close button appears on hover.
+ * video in a full-window overlay. Menu and close buttons remain keyboard accessible.
  */
 @Composable
 fun VideoMiniViewer(
-    colorScheme: androidx.compose.material3.ColorScheme,
+    colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
     val visible =
@@ -66,7 +83,7 @@ fun VideoMiniViewer(
 }
 
 @Composable
-private fun VideoOnlyCard(colorScheme: androidx.compose.material3.ColorScheme) {
+private fun VideoOnlyCard(colorScheme: ColorScheme) {
     val shape = RoundedCornerShape(12.dp)
 
     Surface(
@@ -96,6 +113,7 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
     var showContextMenu by remember { mutableStateOf(false) }
     var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
     val density = LocalDensity.current
+    val fullscreenLabel = stringResource(Res.string.fullscreen)
     var windowOrigin by remember { mutableStateOf(Offset.Zero) }
 
     Box(
@@ -103,6 +121,9 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
             modifier
                 .onGloballyPositioned { coordinates ->
                     windowOrigin = coordinates.localToWindow(Offset.Zero)
+                }.semantics { contentDescription = fullscreenLabel }
+                .clickable(onClickLabel = fullscreenLabel, role = Role.Button) {
+                    UiState.showVideoFullscreen = true
                 }.pointerInput(density, windowOrigin) {
                     awaitPointerEventScope {
                         while (true) {
@@ -118,8 +139,6 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
                                             )
                                         }
                                     showContextMenu = true
-                                } else if (event.buttons.isPrimaryPressed) {
-                                    UiState.showVideoFullscreen = true
                                 }
                             }
                         }
@@ -134,11 +153,23 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         )
 
         if (PlayerState.isVideoResolving) {
-            CircularProgressIndicator(
+            LoadingIndicator(
                 modifier = Modifier.size(28.dp),
                 color = Color.White,
-                strokeWidth = 3.dp,
             )
+        }
+
+        Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))) {
+            IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(32.dp), shapes = IconButtonDefaults.shapes()) {
+                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), tint = Color.White)
+            }
+            IconButton(
+                onClick = { UiState.showVideoViewer = false },
+                modifier = Modifier.size(32.dp),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close), tint = Color.White)
+            }
         }
 
         VideoContextMenu(

@@ -120,7 +120,7 @@ object HomeState {
 
     fun loadMoreSections() = homeViewModel.loadMoreSections()
 
-    fun refresh() = fetchHomeData(selectedChip?.params)
+    fun refresh() = homeViewModel.refresh {}
 
     fun toggleChip(chip: Chip?) {
         homeViewModel.toggleChip(chip)
@@ -151,14 +151,23 @@ object HomeState {
 }
 
 internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.HomeUiState {
+    val userPlaylistIds = userPlaylists.mapTo(mutableSetOf()) { it.id.removePrefix("VL") }
     val discovery =
-        mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections)
-            .filter { it.isDesktopHomeDiscoverySection() }
+        mergeAndDeduplicateHomeSections(data.orEmpty() + discoverySections, userPlaylistIds)
+            .filter { it.isDesktopHomeDiscoverySection(userPlaylistIds) }
+            .map { section -> section.copy(items = section.items.filterNot { it.id.startsWith("FEmusic_library") }) }
+            .filter { it.items.isNotEmpty() }
 
     fun items(prefix: String): List<YTItem> = discovery.filter { it.browseId?.startsWith(prefix) == true }.flatMap(HomeSection::items)
 
     return copy(
         data = discovery,
+        discoverySections = discovery,
+        chips = chips.filterNot { it.browseId?.startsWith("FEmusic_library") == true },
+        selectedChip = selectedChip?.takeUnless { it.browseId?.startsWith("FEmusic_library") == true },
+        speedDialItems = speedDialItems.filterNot { it.id.startsWith("FEmusic_library") && it.id !in speedDialPinnedIds },
+        quickPicks = items("FEmusic_quickpicks").filterIsInstance<SongItem>().distinctBy(SongItem::id),
+        forgottenFavorites = items("FEmusic_forgotten_favorites").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         trending = items("FEmusic_charts").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         albumCharts = items("FEmusic_charts").filterIsInstance<AlbumItem>().distinctBy(AlbumItem::id),
         newReleases =
@@ -169,6 +178,7 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
                 }.flatMap(HomeSection::items)
                 .filterIsInstance<AlbumItem>()
                 .distinctBy(AlbumItem::id),
+        keepListening = items("FEmusic_listen_again").filterIsInstance<SongItem>().distinctBy(SongItem::id),
         communityPlaylist =
             items("FEmusic_community").filterIsInstance<PlaylistItem>().distinctBy(PlaylistItem::id),
         moodsAndGenres =
@@ -182,7 +192,5 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
         similarRecommendations = emptyList(),
         userPlaylists = emptyList(),
         sections = uncategorizedHomeSections(discovery),
-        lastFmArtistMatches = emptyList(),
-        lastFmObsession = null,
     )
 }

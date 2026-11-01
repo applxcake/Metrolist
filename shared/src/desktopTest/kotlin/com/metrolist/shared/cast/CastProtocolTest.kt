@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.LogBridge
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -15,12 +16,20 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.net.URI
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -33,6 +42,45 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class CastProtocolTest {
+    @Test
+    fun rejectedHandoffSeekFailsBeforeStartingPlayback() =
+        runBlocking {
+            val actions = Collections.synchronizedList(mutableListOf<String>())
+            val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+            server.createContext("/") { exchange ->
+                val action = exchange.requestHeaders.getFirst("SOAPAction").orEmpty()
+                actions += action
+                val body =
+                    if (exchange.requestMethod == "GET") {
+                        """<root><device><friendlyName>Receiver</friendlyName><UDN>receiver</UDN><serviceList><service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/control</controlURL></service></serviceList></device></root>"""
+                    } else {
+                        "<response/>"
+                    }
+                exchange.requestBody.use { it.readBytes() }
+                exchange.sendResponseHeaders(if ("#Seek" in action) 500 else 200, body.toByteArray().size.toLong())
+                exchange.responseBody.use { it.write(body.toByteArray()) }
+            }
+            server.start()
+            val session = DlnaSession(this, "http://127.0.0.1:${server.address.port}/device.xml")
+            try {
+                val media =
+                    CastMedia(
+                        SongItem("id", "Title", null, emptyList(), null),
+                        null,
+                        PlaybackResource("id", "https://media.example.test/audio", emptyMap(), null, null, mimeType = "audio/mp4"),
+                        60_000,
+                    )
+                assertFails { session.load("http://127.0.0.1/audio", media, 30_000, true, 0.5f, 1) }
+                assertTrue(actions.any { "#Seek" in it })
+                assertTrue(actions.none { "#Play" in it })
+                assertFalse(session.state.value.isPlaying)
+                assertEquals(0L, session.state.value.positionMs)
+            } finally {
+                session.close()
+                server.stop(0)
+            }
+        }
+
     @Test
     fun proxyDiagnosticsOmitSensitiveExceptionMessages() {
         val previous = LogBridge.sink
@@ -51,6 +99,85 @@ class CastProtocolTest {
             assertTrue(logs.none { "secret" in it.second })
         } finally {
             LogBridge.sink = previous
+        }
+    }
+
+    @Test
+    fun proxyRecoversAllWorkersFromReceiversThatStopReading() {
+        val address = InetAddress.getLoopbackAddress()
+        val bytes = ByteArray(16 * 1024 * 1024)
+        val media =
+            CastMedia(
+                SongItem("id", "Title", null, emptyList(), null),
+                null,
+                PlaybackResource(
+                    "id",
+                    "https://r1.googlevideo.com/videoplayback",
+                    emptyMap(),
+                    null,
+                    null,
+                    contentLengthBytes = bytes.size.toLong(),
+                    mimeType = "audio/mp4",
+                ),
+                0L,
+            )
+        val started = CountDownLatch(4)
+        val upstream =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    started.countDown()
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .body(bytes.toResponseBody())
+                        .build()
+                }.build()
+        val proxy = CastProxyServer(address, address, media, writeTimeoutMillis = 300)
+        CastProxyServer::class.java
+            .getDeclaredField("client")
+            .apply { isAccessible = true }
+            .set(proxy, upstream)
+        val clients = mutableListOf<Socket>()
+        try {
+            val path = URI(proxy.mediaUrl()).rawPath
+            repeat(4) {
+                val socket =
+                    Socket().apply {
+                        receiveBufferSize = 1024
+                        connect(InetSocketAddress(address, proxy.port))
+                    }
+                clients += socket
+                socket.getOutputStream().write("GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            Socket(address, proxy.port).use { client ->
+                client.soTimeout = 5_000
+                client.getOutputStream().write("HEAD $path HTTP/1.1\r\nHost: localhost\r\n\r\n".toByteArray())
+                assertTrue(
+                    client
+                        .getInputStream()
+                        .bufferedReader()
+                        .readLine()
+                        .startsWith("HTTP/1.1 200"),
+                )
+            }
+            val workers =
+                CastProxyServer::class.java
+                    .getDeclaredField("workers")
+                    .apply { isAccessible = true }
+                    .get(proxy) as ThreadPoolExecutor
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (workers.completedTaskCount < 5) {
+                check(System.nanoTime() < deadline) { "Stalled proxy workers did not recover" }
+                Thread.sleep(10)
+            }
+        } finally {
+            clients.forEach(Socket::close)
+            proxy.close()
         }
     }
 
@@ -293,7 +420,7 @@ class CastProtocolTest {
                 server.accept().use { socket ->
                     val body = xml.toByteArray()
                     socket.getInputStream().bufferedReader().let { reader ->
-                        while (!reader.readLine().isNullOrEmpty()) Unit
+                        while (!reader.readLine().isNullOrEmpty()) { }
                     }
                     socket.getOutputStream().write(
                         "HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray() + body,
@@ -319,7 +446,7 @@ class CastProtocolTest {
                 mediaGeneration = 7L,
             )
 
-        val disconnected = state.afterUnexpectedDisconnect(CastError.PLAYBACK_FAILED)
+        val disconnected = state.afterDisconnect(CastError.PLAYBACK_FAILED)
 
         assertEquals(42_000L, disconnected.positionMs)
         assertTrue(disconnected.isPlaying)

@@ -7,8 +7,6 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,9 +27,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
+import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 private val GapEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -48,6 +49,8 @@ internal fun IntervalIndicator(
     gapEndMs: Long,
     currentPositionMs: () -> Long,
     visible: Boolean,
+    surfaceVisible: Boolean = true,
+    isPlaying: Boolean = true,
     animateClose: Boolean = true,
     holdOpen: Boolean = false,
     delayedClose: Boolean = true,
@@ -60,58 +63,47 @@ internal fun IntervalIndicator(
     var open by remember { mutableStateOf(visible) }
 
     LaunchedEffect(visible, animateClose) {
-        if (visible) {
-            open = true
-            animScale.snapTo(1f)
-            delay(GAP_SHOW_DELAY_MS.milliseconds)
-            animAlpha.animateTo(1f, tween(GAP_FADE_MS, easing = GapEase))
-        } else if (animateClose) {
-            coroutineScope {
-                launch {
-                    delay(GAP_HIDE_FADE_DELAY_MS.milliseconds)
-                    animAlpha.animateTo(0f, tween(GAP_FADE_MS, easing = GapEase))
+        withContext(FixedMotionDurationScale) {
+            if (visible) {
+                open = true
+                animScale.snapTo(1f)
+                delay(GAP_SHOW_DELAY_MS.milliseconds)
+                animAlpha.animateTo(1f, tween(GAP_FADE_MS, easing = GapEase))
+            } else if (animateClose && animAlpha.value > 0f) {
+                coroutineScope {
+                    launch {
+                        delay(GAP_HIDE_FADE_DELAY_MS.milliseconds)
+                        animAlpha.animateTo(0f, tween(GAP_FADE_MS, easing = GapEase))
+                    }
+                    launch {
+                        animScale.snapTo(1f)
+                        animScale.animateTo(
+                            0f,
+                            keyframes {
+                                durationMillis = GAP_ENDED_MS
+                                1f at 0 using GapEase
+                                1.2f at (GAP_ENDED_MS * 35 / 100) using GapEase
+                                0f at GAP_ENDED_MS
+                            },
+                        )
+                    }
                 }
-                launch {
-                    animScale.snapTo(1f)
-                    animScale.animateTo(
-                        0f,
-                        keyframes {
-                            durationMillis = GAP_ENDED_MS
-                            1f at 0 using GapEase
-                            1.2f at (GAP_ENDED_MS * 35 / 100) using GapEase
-                            0f at GAP_ENDED_MS
-                        },
-                    )
-                }
+                delay((GAP_CLOSE_MS - GAP_ENDED_MS).milliseconds)
+                open = false
+            } else {
+                animAlpha.snapTo(0f)
+                animScale.snapTo(0f)
+                open = false
             }
-            delay((GAP_CLOSE_MS - GAP_ENDED_MS).milliseconds)
-            open = false
-        } else {
-            animAlpha.snapTo(0f)
-            animScale.snapTo(0f)
-            open = false
         }
     }
 
-    val targetHeightDp = IntervalIndicatorHeight
     LaunchedEffect(delayedClose) {
         if (!delayedClose && !visible) open = false
     }
     val expanded = visible || holdOpen || (delayedClose && open)
 
-    val progress =
-        if (gapEndMs > gapStartMs) {
-            ((currentPositionMs() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "intervalProgress",
-    )
-
+    val hasVisibleRing by remember { derivedStateOf { animAlpha.value > 0f } }
     val lastLayoutH = remember { intArrayOf(-1) }
     Box(
         modifier =
@@ -124,7 +116,7 @@ internal fun IntervalIndicator(
                     }
                     lastLayoutH[0] = layoutH
                     layout(placeable.width, layoutH) { placeable.place(0, 0) }
-                }.height(targetHeightDp)
+                }.height(IntervalIndicatorHeight)
                 .padding(bottom = 16.dp)
                 .graphicsLayer {
                     this.alpha = animAlpha.value
@@ -132,18 +124,27 @@ internal fun IntervalIndicator(
                 },
         contentAlignment = Alignment.Center,
     ) {
-        WavyCircularProgressIndicator(
-            progress = { animatedProgress },
-            modifier =
-                Modifier
-                    .size(36.dp)
-                    .graphicsLayer {
-                        this.alpha = animAlpha.value
-                        scaleX = animScale.value
-                        scaleY = animScale.value
-                    },
-            color = color,
-            trackColor = color.copy(alpha = 0.4f),
-        )
+        if (surfaceVisible && hasVisibleRing) {
+            WavyCircularProgressIndicator(
+                progress = {
+                    if (gapEndMs > gapStartMs) {
+                        ((currentPositionMs() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                },
+                animate = isPlaying && visible,
+                modifier =
+                    Modifier
+                        .size(36.dp)
+                        .graphicsLayer {
+                            this.alpha = animAlpha.value
+                            scaleX = animScale.value
+                            scaleY = animScale.value
+                        },
+                color = color,
+                trackColor = color.copy(alpha = 0.4f),
+            )
+        }
     }
 }

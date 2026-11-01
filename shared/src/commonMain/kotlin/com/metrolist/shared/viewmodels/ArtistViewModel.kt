@@ -1,12 +1,12 @@
 package com.metrolist.shared.viewmodels
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
 import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.api.lastfm.toFullResolution
-import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -15,6 +15,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,11 +23,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -53,9 +56,7 @@ class ArtistViewModel(
 ) {
     private val _uiState = MutableStateFlow(ArtistUiState())
     private var loadGeneration = 0L
-    private val requestedMetadata = mutableSetOf<String>()
-    private val metadataRequests = Semaphore(2)
-    private val sectionTokens = mutableMapOf<String, MutableSet<String>>()
+    private val tracksLoader = ArtistTracksLoader(artistId, scope, _uiState)
     private var appleMusicArtworkRequestKey: String? = null
     private var appleMusicArtworkJob: Job? = null
     val uiState: StateFlow<ArtistUiState> = _uiState.asStateFlow()
@@ -66,6 +67,14 @@ class ArtistViewModel(
                 applyBlockedContentFilter()
             }
         }
+        combine(
+            PlaybackNetworkStateStore.state,
+            snapshotFlow { Settings.shared.disableAnimatedArtworkOnMobileData },
+        ) { network, _ -> Settings.shared.isAnimatedArtworkAllowedOnNetwork(network) }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach { refreshAppleMusicArtwork() }
+            .launchIn(scope)
         loadArtist()
     }
 
@@ -76,9 +85,7 @@ class ArtistViewModel(
         }
 
         val generation = ++loadGeneration
-        sectionTokens.clear()
-        val metadataToReload = requestedMetadata.toSet()
-        requestedMetadata.clear()
+        val metadataToReload = tracksLoader.reset()
         scope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, loadingSections = emptySet(), failedSections = emptySet()) }
             try {
@@ -112,130 +119,14 @@ class ArtistViewModel(
         }
     }
 
-    fun loadSection(title: String) {
-        val state = _uiState.value
-        if (state.isLoading || title in state.loadingSections || title !in state.loadableSections) return
-        val (browseId, params) = state.sectionBrowseIds[title] ?: return
-        if (browseId == null) return
-        val generation = loadGeneration
-        val continuation = state.sectionContinuations[title]
-        _uiState.update { it.copy(loadingSections = it.loadingSections + title, failedSections = it.failedSections - title) }
-        scope.launch {
-            try {
-                val (sections, next) =
-                    withContext(Dispatchers.Default) {
-                        if (continuation == null) {
-                            GlobalYouTubeRepository.instance
-                                .getBrowsePageData(
-                                    browseId,
-                                    params,
-                                    title,
-                                ).let { it.sections to it.continuation }
-                        } else {
-                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation, isPersonal = true)
-                        }
-                    }
-                if (generation != loadGeneration) return@launch
-                val seen = sectionTokens.getOrPut(title) { mutableSetOf() }
-                if (continuation != null) seen += continuation
-                val additions = sections.flatMap { it.items }.filterIsInstance<SongItem>()
-                _uiState.update { current ->
-                    val unfiltered =
-                        current.unfilteredSections +
-                            (title to (current.unfilteredSections[title].orEmpty() + additions).distinctBy { it.id })
-                    current.copy(
-                        unfilteredSections = unfiltered,
-                        sections = visibleArtistSections(unfiltered, artistId),
-                        sectionContinuations = current.sectionContinuations + (title to next?.takeUnless { it in seen }),
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                if (generation == loadGeneration) _uiState.update { it.copy(failedSections = it.failedSections + title) }
-            } finally {
-                if (generation == loadGeneration) _uiState.update { it.copy(loadingSections = it.loadingSections - title) }
-            }
-        }
-    }
+    fun loadSection(title: String) = tracksLoader.loadSection(title)
 
-    fun loadItemMetadata(items: List<YTItem>) {
-        val pending =
-            items.filter { item ->
-                when (item) {
-                    is SongItem -> item.duration == null
-                    is AlbumItem -> item.songCount == null
-                    else -> false
-                } && requestedMetadata.add(item.id)
-            }
-        if (pending.isEmpty()) return
-        val generation = loadGeneration
-        scope.launch {
-            val updates =
-                withContext(Dispatchers.Default) {
-                    metadataRequests.withPermit {
-                        val repository = GlobalYouTubeRepository.instance
-                        val durations =
-                            repository
-                                .getSongsMetadata(
-                                    pending.filterIsInstance<SongItem>().map { it.id },
-                                ).associateBy { it.id }
-                        pending
-                            .map { item ->
-                                when (item) {
-                                    is SongItem -> {
-                                        item.copy(duration = durations[item.id]?.duration ?: item.duration)
-                                    }
+    fun loadItemMetadata(items: List<YTItem>) = tracksLoader.loadItemMetadata(items)
 
-                                    is AlbumItem -> {
-                                        val page = repository.getAlbum(item.id, loadAllPages = false)
-                                        item.copy(
-                                            songCount =
-                                                page?.album?.songCount
-                                                    ?: page
-                                                        ?.playlistPage
-                                                        ?.takeUnless { it.hasMore }
-                                                        ?.songs
-                                                        ?.size,
-                                        )
-                                    }
-
-                                    else -> {
-                                        item
-                                    }
-                                }
-                            }.associateBy { it.id }
-                    }
-                }
-            if (generation != loadGeneration) return@launch
-            _uiState.update { state ->
-                val sections =
-                    state.unfilteredSections.mapValues { (_, entries) ->
-                        entries.map { item ->
-                            when (item) {
-                                is SongItem -> item.copy(duration = (updates[item.id] as? SongItem)?.duration ?: item.duration)
-                                is AlbumItem -> item.copy(songCount = (updates[item.id] as? AlbumItem)?.songCount ?: item.songCount)
-                                else -> item
-                            }
-                        }
-                    }
-                state.copy(unfilteredSections = sections, sections = visibleArtistSections(sections, artistId))
-            }
-        }
-    }
-
-    fun subscribe(
+    suspend fun subscribe(
         channelId: String,
         subscribe: Boolean,
-    ) {
-        scope.launch {
-            if (subscribe) {
-                GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
-            } else {
-                GlobalYouTubeRepository.instance.subscribeChannel(channelId, false)
-            }
-        }
-    }
+    ): Boolean = GlobalYouTubeRepository.instance.subscribeChannel(channelId, subscribe)
 
     fun refresh(onComplete: () -> Unit) = loadArtist(onComplete)
 
@@ -262,6 +153,7 @@ class ArtistViewModel(
                 artistName,
                 Settings.shared.enableAppleMusicArtistImages,
                 Settings.shared.enableAppleMusicArtistVideos,
+                Settings.shared.isAnimatedArtworkAllowedOnNetwork(),
                 Settings.shared.appleMusicArtistVideoResolution,
                 Settings.shared.lastResolvedContentCountry,
                 Settings.shared.lastResolvedContentLanguage,
@@ -328,19 +220,8 @@ class ArtistViewModel(
                         .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
                         .lastOrNull()
                         ?.let(::toFullResolution)
-                val bio =
-                    info
-                        ?.get("bio")
-                        ?.jsonObject
-                        ?.get("summary")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                        ?.replace(Regex("<[^>]+>"), "")
-                        ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")
-                        ?.trim()
-                        ?.ifBlank { null }
                 val scraped =
-                    if (largeImage == null || bio == null) {
+                    if (largeImage == null) {
                         runCatching { LastFM.scrapeArtistPage(GlobalInnerTube.client, artistName) }.getOrNull()
                     } else {
                         null
@@ -349,14 +230,13 @@ class ArtistViewModel(
                 _uiState.update {
                     it.copy(
                         lastFmPhotoUrl = largeImage ?: scraped?.avatarUrl ?: it.lastFmPhotoUrl,
-                        lastFmBio = bio ?: scraped?.bio ?: it.lastFmBio,
                         lastFmTags = audience.genres,
                         lastFmListeners = audience.listeners ?: it.lastFmListeners,
                     )
                 }
                 Logger.d(
                     TAG,
-                    "metadata load complete artistId=$artistId hasBio=${bio != null || scraped?.bio != null} genres=${audience.genres.size}",
+                    "metadata load complete artistId=$artistId genres=${audience.genres.size}",
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -377,7 +257,6 @@ class ArtistViewModel(
         val isLoading: Boolean = false,
         val errorMessage: String? = null,
         val lastFmPhotoUrl: String? = null,
-        val lastFmBio: String? = null,
         val lastFmTags: List<String> = emptyList(),
         val lastFmListeners: String? = null,
         val appleMusicArtworkUrl: String? = null,

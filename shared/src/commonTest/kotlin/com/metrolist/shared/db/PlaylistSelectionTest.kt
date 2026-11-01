@@ -3,10 +3,31 @@ package com.metrolist.shared.db
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlaylistSelectionTest {
+    @Test
+    fun storedPickerChoicesIncludeSyncedPlaylistsOnlyWhileSignedIn() {
+        val local = PlaylistEntity(id = "LPlocal", name = "Local", isLocal = true)
+        val synced = PlaylistEntity(id = "LPsynced", name = "Synced", browseId = "PLremote", customThumbnailUrl = "cover")
+        val readonly = synced.copy(id = "LPother", browseId = "PLother", isEditable = false)
+        val entries = listOf(local, synced, readonly, synced.copy(id = "LPduplicate")).map { Playlist(it, 7) }
+        assertEquals(listOf("LPlocal"), entries.selectablePlaylistItems(false).map { it.id })
+        val choices = entries.selectablePlaylistItems(true)
+        assertEquals(listOf("LPlocal", "PLremote"), choices.map { it.id })
+        assertEquals(listOf(true, false), choices.map { it.isLocal })
+        assertEquals("cover", choices.last().thumbnail)
+        assertEquals("7", choices.last().songCount)
+        assertEquals(
+            (synced.bookmarkedAt ?: synced.createdAt)?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
+            choices.last().libraryAddedAt,
+        )
+        assertEquals(synced.lastUpdateTime?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(), choices.last().libraryUpdatedAt)
+    }
+
     @Test
     fun selectablePlaylistDetailsPreservesCreationOrderAndSongCounts() {
         val first = Playlist(PlaylistEntity(id = "LPfirst", name = "Z", browseId = "PLsame"), 3)

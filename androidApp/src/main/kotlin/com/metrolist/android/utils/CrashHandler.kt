@@ -5,88 +5,67 @@
 
 package com.metrolist.android.utils
 
-// import com.metrolist.android.ui.screens.CrashActivity // Need to port CrashActivity later
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Process
 import com.metrolist.android.BuildConfig
-import com.metrolist.android.R
 import com.metrolist.android.ui.screens.CrashActivity
-import timber.log.Timber
-import java.io.PrintWriter
-import java.io.StringWriter
+import com.metrolist.shared.crash.CrashReport
+import com.metrolist.shared.crash.FatalCrashHandler
+import com.metrolist.shared.crash.FileCrashStore
+import com.metrolist.shared.settings.Settings
+import java.io.File
 
-class CrashHandler private constructor(
-    private val applicationContext: Context,
-) : Thread.UncaughtExceptionHandler {
-    private val defaultHandler: Thread.UncaughtExceptionHandler? =
-        Thread.getDefaultUncaughtExceptionHandler()
+object CrashHandler {
+    const val EXTRA_CRASH_ID = "crash_id"
+    const val ACTION_LOGS = "com.metrolist.music.action.CRASH_LOGS"
+    const val EXTRA_FAILED_PROCESS = "failed_process"
 
-    override fun uncaughtException(
-        thread: Thread,
-        throwable: Throwable,
+    fun store(context: Context) = FileCrashStore(File(context.filesDir, "crashes"))
+
+    fun record(
+        context: Context,
+        error: Throwable,
+        thread: Thread = Thread.currentThread(),
+    ): String {
+        val report =
+            CrashReport.create(
+                "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                "Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT}) / ${Build.MANUFACTURER} ${Build.MODEL} / ${thread.name}",
+                error,
+            )
+        store(context).save(report)
+        return report.id
+    }
+
+    fun launch(
+        context: Context,
+        id: String,
+        terminateAfterHandoff: Boolean = false,
     ) {
-        try {
-            val crashLog = buildCrashLog(throwable)
-            Timber.e(throwable, "App crashed")
+        context.startActivity(
+            Intent(context, CrashActivity::class.java).apply {
+                putExtra(EXTRA_CRASH_ID, id)
+                if (terminateAfterHandoff) putExtra(EXTRA_FAILED_PROCESS, Process.myPid())
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            },
+        )
+    }
 
-            // Launch crash activity
-            val intent =
-                Intent(applicationContext, CrashActivity::class.java).apply {
-                    putExtra(EXTRA_CRASH_LOG, crashLog)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    fun install(context: Context) {
+        val fallback = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler(
+            FatalCrashHandler(fallback) { thread, throwable ->
+                launch(context, record(context, throwable, thread))
+                // Recovery is already visible; a broken settings writer must not hold the crashed process alive.
+                Thread({ runCatching { Settings.shared.flush() } }, "CrashSettingsFlush").apply {
+                    isDaemon = true
+                    start()
+                    join(500)
                 }
-            applicationContext.startActivity(intent)
-        } catch (e: Exception) {
-            Timber.e(e, "Error handling crash")
-        } finally {
-            defaultHandler?.uncaughtException(thread, throwable)
-        }
-    }
-
-    private fun buildCrashLog(throwable: Throwable): String {
-        val stackTrace =
-            StringWriter()
-                .apply {
-                    throwable.printStackTrace(PrintWriter(this))
-                }.toString()
-
-        return buildString {
-            appendLine(applicationContext.getString(R.string.crash_report_subject))
-            appendLine("=".repeat(50))
-            appendLine()
-            appendLine(applicationContext.getString(R.string.crash_report_manufacturer, Build.MANUFACTURER))
-            appendLine(applicationContext.getString(R.string.crash_report_device, Build.MODEL))
-            appendLine(
-                applicationContext.getString(
-                    R.string.crash_report_android_version,
-                    Build.VERSION.RELEASE,
-                    Build.VERSION.SDK_INT,
-                ),
-            )
-            appendLine(
-                applicationContext.getString(
-                    R.string.crash_report_app_version,
-                    BuildConfig.VERSION_NAME,
-                    BuildConfig.VERSION_CODE,
-                ),
-            )
-            appendLine()
-            appendLine("=".repeat(50))
-            appendLine(applicationContext.getString(R.string.crash_report_stacktrace))
-            appendLine("=".repeat(50))
-            appendLine()
-            append(stackTrace)
-        }
-    }
-
-    companion object {
-        const val EXTRA_CRASH_LOG = "crash_log"
-
-        fun install(context: Context) {
-            val handler = CrashHandler(context.applicationContext)
-            Thread.setDefaultUncaughtExceptionHandler(handler)
-            Timber.d("CrashHandler installed")
-        }
+                fallback?.uncaughtException(thread, throwable)
+            },
+        )
     }
 }

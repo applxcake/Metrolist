@@ -4,12 +4,15 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,9 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,14 +42,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +73,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -98,6 +111,7 @@ fun PlayerPrimaryControls(
     playPauseFocusRequester: FocusRequester? = null,
     previousText: String = stringResource(Res.string.previous),
     nextText: String = stringResource(Res.string.next),
+    showLoadingIndicator: Boolean = true,
 ) {
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -194,7 +208,8 @@ fun PlayerPrimaryControls(
             modifier =
                 Modifier
                     .height(effectiveSideButtonHeight)
-                    .weight(backButtonWeight),
+                    .weight(backButtonWeight)
+                    .tvFocusHighlight(sideShape, scale = 1f),
         ) {
             Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
@@ -203,7 +218,6 @@ fun PlayerPrimaryControls(
 
         FilledTonalButton(
             onClick = onTogglePlay,
-            enabled = !isLoading,
             shape = playShape,
             interactionSource = playPauseInteractionSource,
             colors =
@@ -217,6 +231,7 @@ fun PlayerPrimaryControls(
                     .height(buttonHeight)
                     .widthIn(min = minPlayWidth)
                     .weight(playPauseWeight)
+                    .tvFocusHighlight(playShape, scale = 1f, color = centerButtonContentColor)
                     .then(
                         if (playPauseFocusRequester != null) {
                             Modifier.focusRequester(playPauseFocusRequester)
@@ -225,7 +240,7 @@ fun PlayerPrimaryControls(
                         },
                     ),
         ) {
-            if (isLoading) {
+            if (isLoading && showLoadingIndicator) {
                 LoadingIndicator(
                     modifier =
                         Modifier.size(if (isCompact) 20.dp else 28.dp).semantics {
@@ -289,7 +304,8 @@ fun PlayerPrimaryControls(
             modifier =
                 Modifier
                     .height(effectiveSideButtonHeight)
-                    .weight(nextButtonWeight),
+                    .weight(nextButtonWeight)
+                    .tvFocusHighlight(sideShape, scale = 1f),
         ) {
             Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
@@ -307,21 +323,23 @@ fun PlayerLikeShareButtons(
     iconSize: Dp = 18.dp,
     onMoreClick: (() -> Unit)? = null,
     isMoreActive: Boolean = false,
+    onAltShareClick: (() -> Unit)? = null,
 ) {
     var isCopied by remember { mutableStateOf(false) }
     var copyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val coroutineScope = rememberCoroutineScope()
+    var isShiftPressed by remember { mutableStateOf(false) }
 
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
+    val hapticFeedback = LocalHapticFeedback.current
 
     val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
     val shareDesc = stringResource(Res.string.share)
     val likeDesc = stringResource(Res.string.action_like)
     val moreDesc = stringResource(Res.string.more_options)
 
-    val handleShareClick = {
-        onShareClick()
+    val triggerCopied = {
         isCopied = true
         copyJob?.cancel()
         copyJob =
@@ -331,15 +349,33 @@ fun PlayerLikeShareButtons(
             }
     }
 
+    val handleAltShareClick = {
+        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (onAltShareClick != null) {
+            onAltShareClick()
+        } else {
+            onShareClick()
+        }
+        triggerCopied()
+    }
+
+    val handleShareClick = {
+        if (isShiftPressed && onAltShareClick != null) {
+            handleAltShareClick()
+        } else {
+            onShareClick()
+        }
+    }
+
     val buttonColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
             checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     val likeButtonColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             checkedContainerColor = MaterialTheme.colorScheme.primary,
@@ -359,33 +395,49 @@ fun PlayerLikeShareButtons(
         ) {
             customItem(
                 buttonGroupContent = {
-                    ToggleButton(
-                        checked = isCopied,
-                        onCheckedChange = { handleShareClick() },
-                        shapes =
-                            ButtonGroupDefaults.connectedLeadingButtonShapes(
-                                checkedShape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                            ),
-                        contentPadding = PaddingValues(0.dp),
-                        colors = buttonColors,
-                        interactionSource = shareInteractionSource,
+                    val shareShape = ButtonGroupDefaults.connectedLeadingButtonShape
+                    Surface(
+                        shape = shareShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
-                                .clearAndSetSemantics {
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            isShiftPressed = event.keyboardModifiers.isShiftPressed
+                                        }
+                                    }
+                                }.clip(shareShape)
+                                .combinedClickable(
+                                    interactionSource = shareInteractionSource,
+                                    indication = ripple(),
+                                    onClick = { handleShareClick() },
+                                    onLongClick = onAltShareClick?.let { { handleAltShareClick() } },
+                                ).tvFocusHighlight(shareShape, scale = 1f)
+                                .semantics {
                                     contentDescription = if (isCopied) linkCopiedDesc else shareDesc
                                     role = Role.Button
-                                    onClick {
-                                        handleShareClick()
-                                        true
+                                    if (onAltShareClick != null) {
+                                        onLongClick {
+                                            handleAltShareClick()
+                                            true
+                                        }
                                     }
                                 },
                     ) {
-                        Icon(
-                            if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(iconSize),
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Icon(
+                                if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(iconSize),
+                            )
+                        }
                     }
                 },
                 menuContent = { menuState ->
@@ -398,7 +450,11 @@ fun PlayerLikeShareButtons(
                         },
                         text = { Text(if (isCopied) stringResource(Res.string.copied) else stringResource(Res.string.share)) },
                         onClick = {
-                            handleShareClick()
+                            if (isShiftPressed && onAltShareClick != null) {
+                                handleAltShareClick()
+                            } else {
+                                handleShareClick()
+                            }
                             menuState.dismiss()
                         },
                     )
@@ -419,7 +475,11 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
-                                .semantics { contentDescription = likeDesc },
+                                .tvFocusHighlight(
+                                    ButtonGroupDefaults.connectedTrailingButtonShape,
+                                    scale = 1f,
+                                    color = if (isLiked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                ).semantics { contentDescription = likeDesc },
                     ) {
                         Icon(
                             if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,

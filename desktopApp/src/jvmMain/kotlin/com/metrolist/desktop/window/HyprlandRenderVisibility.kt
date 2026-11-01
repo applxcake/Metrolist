@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
@@ -38,12 +40,16 @@ import java.nio.channels.SocketChannel
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 
+// Off-workspace buffer swaps can block the EDT and delay media commands on Hyprland (#345).
 @Composable
-internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
+internal fun ObserveHyprlandRenderVisibility(
+    window: ComposeWindow,
+    onVisibilityChanged: (Boolean) -> Unit,
+) {
     val instance = System.getenv("HYPRLAND_INSTANCE_SIGNATURE")?.takeIf(String::isNotBlank) ?: return
     val runtime = System.getenv("XDG_RUNTIME_DIR")?.takeIf(String::isNotBlank) ?: return
     val scope = rememberCoroutineScope()
-    DisposableEffect(window, instance, runtime) {
+    DisposableEffect(window, instance, runtime, onVisibilityChanged) {
         val title = AtomicReference(window.title)
         val listener = PropertyChangeListener { title.set(window.title) }
         window.addPropertyChangeListener("title", listener)
@@ -54,6 +60,7 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
             scope.launch(Dispatchers.IO) {
                 suspend fun setVisible(visible: Boolean) {
                     withContext(Dispatchers.Main) {
+                        onVisibilityChanged(visible)
                         // Skiko's Linux redrawer skips non-showing layers, preserving its normal vsync/frame limiter.
                         window.findSkiaLayer()?.let { layer ->
                             if (layer.isVisible != visible) {
@@ -66,9 +73,10 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
                 var retryDelay = 250L
                 while (isActive) {
                     try {
-                        hyprlandVisibilityEvents(events).collect {
-                            retryDelay = 250L
-                            val visible =
+                        collectHyprlandVisibility(
+                            events = hyprlandVisibilityEvents(events),
+                            queryVisibility = {
+                                retryDelay = 250L
                                 runCatching {
                                     hyprlandWindowVisible(
                                         readHyprlandResponse(socket, "j/clients"),
@@ -77,8 +85,9 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
                                         title.get(),
                                     )
                                 }.getOrNull() ?: true
-                            setVisible(visible)
-                        }
+                            },
+                            setVisible = ::setVisible,
+                        )
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -92,6 +101,22 @@ internal fun ObserveHyprlandRenderVisibility(window: ComposeWindow) {
             job.cancel()
             window.removePropertyChangeListener("title", listener)
             window.findSkiaLayer()?.isVisible = true
+        }
+    }
+}
+
+internal suspend fun collectHyprlandVisibility(
+    events: Flow<Unit>,
+    queryVisibility: () -> Boolean,
+    setVisible: suspend (Boolean) -> Unit,
+) {
+    events.collectLatest {
+        if (queryVisibility()) {
+            setVisible(true)
+        } else {
+            // Keep the last workspace visible through the compositor's transition animation.
+            delay(1_000)
+            setVisible(queryVisibility())
         }
     }
 }

@@ -58,6 +58,5 @@ class PlaybackBenchmarkViewModel(
 
     override fun onCleared() {
         if (wakeLock.isHeld) wakeLock.release()
-        super.onCleared()
     }
 }

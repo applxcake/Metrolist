@@ -30,6 +30,7 @@ sealed interface RecognitionStatus {
 
     data class Success(
         val result: RecognitionResult,
+        val historySaved: Boolean = true,
     ) : RecognitionStatus
 
     data class NoMatch(

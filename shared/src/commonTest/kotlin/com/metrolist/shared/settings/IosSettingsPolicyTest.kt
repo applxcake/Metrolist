@@ -16,6 +16,8 @@ class IosSettingsPolicyTest {
         assertEquals("ja-JP", resolveAppLanguageTag(" system ", listOf("ja-JP")))
         assertEquals("de-DE", resolveAppLanguageTag("", listOf("de-DE")))
         assertEquals("sw-TZ", resolveAppLanguageTag("SYSTEM", listOf("sw-TZ")))
+        assertEquals("hi-Latn", resolveAppLanguageTag("hin", listOf("ja")))
+        assertEquals("hi-Latn", resolveAppLanguageTag("SYSTEM", listOf("hin")))
     }
 
     @Test

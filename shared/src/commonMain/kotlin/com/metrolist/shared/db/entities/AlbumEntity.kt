@@ -23,14 +23,14 @@ data class AlbumEntity(
     val themeColor: Int? = null,
     val songCount: Int,
     val duration: Int,
-    @ColumnInfo(defaultValue = false.toString())
+    @ColumnInfo(defaultValue = "0")
     val explicit: Boolean = false,
     val lastUpdateTime: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val bookmarkedAt: LocalDateTime? = null,
     val likedDate: LocalDateTime? = null,
     val inLibrary: LocalDateTime? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
-    @ColumnInfo(name = "isUploaded", defaultValue = false.toString())
+    @ColumnInfo(name = "isUploaded", defaultValue = "0")
     val isUploaded: Boolean = false,
 )

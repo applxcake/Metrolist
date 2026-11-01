@@ -58,6 +58,8 @@ object AndroidListenTogetherManager {
     val isGuestPlaybackLocked: Boolean
         get() = _isGuestPlaybackLocked.value
 
+    val currentManager: ListenTogetherManager? get() = sharedManager
+
     private var managerObserverJob: Job? = null
     private var notifications: ListenTogetherNotifications? = null
 
@@ -99,6 +101,7 @@ object AndroidListenTogetherManager {
         playerConnection: PlayerConnection,
     ): ListenTogetherManager {
         val applicationContext = context.applicationContext
+        playerConnection.ensureConnected()
         val replacedPlayer = playback.replace(playerConnection)
         val manager =
             sharedManager ?: synchronized(this) {
@@ -115,6 +118,7 @@ object AndroidListenTogetherManager {
             manager.isInRoom.value
         ) {
             scope.launch {
+                playerConnection.ensureConnected()
                 val connected =
                     withTimeoutOrNull(5_000L.milliseconds) {
                         while (!playerConnection.isConnected.value && playback.currentPlayer === playerConnection) {
@@ -218,7 +222,6 @@ private class AndroidListenTogetherPlayback(
                 }
             }
         collectionJobs += scope.launch { player.isPlaying.collect { playing.value = it } }
-        collectionJobs += scope.launch { player.currentPosition.collect { positionMs.value = it } }
         collectionJobs += scope.launch { player.duration.collect { durationMs.value = it } }
         collectionJobs += scope.launch { player.volume.collect { volume.value = it } }
         collectionJobs +=
@@ -243,6 +246,8 @@ private class AndroidListenTogetherPlayback(
 
     override fun currentPositionMs(): Long = currentPlayer?.currentPositionMs() ?: positionMs.value
 
+    override fun currentQueueTitle(): String? = currentPlayer?.queueTitle?.value
+
     override fun currentQueueIndex(): Int? = currentPlayer?.currentQueueIndex()
 
     override fun playbackSpeed(): Float = currentPlayer?.playbackSpeed() ?: 1f
@@ -258,6 +263,10 @@ private class AndroidListenTogetherPlayback(
         readiness.value = PlaybackReadiness.BUFFERING
         player.playQueueFromRemote(songs, startIndex, title)
         AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
+    }
+
+    override fun setQueueTitleFromRemote(title: String?) {
+        currentPlayer?.setQueueTitleFromRemote(title)
     }
 
     override suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>) {
@@ -326,6 +335,12 @@ internal fun Context.listenTogetherText(key: ListenTogetherText): String =
             ListenTogetherText.USER_JOINED -> R.string.listen_together_log_user_joined
             ListenTogetherText.USER_LEFT -> R.string.listen_together_log_user_left
             ListenTogetherText.RECONNECTED -> R.string.listen_together_log_reconnected_to_room
+            ListenTogetherText.SUGGESTION_SUBMITTED -> R.string.listen_together_suggestion_submitted
+            ListenTogetherText.SUGGESTION_APPROVED -> R.string.listen_together_suggestion_approved
+            ListenTogetherText.SUGGESTION_REJECTED -> R.string.listen_together_suggestion_rejected
+            ListenTogetherText.QUEUE_TOO_LARGE -> R.string.listen_together_queue_too_large
+            ListenTogetherText.TRACK_LOAD_FAILED -> R.string.listen_together_track_load_failed
+            ListenTogetherText.BECAME_HOST -> R.string.listen_together_became_host
             ListenTogetherText.SUGGESTION_RECEIVED -> R.string.listen_together_log_suggestion_received
         },
     )

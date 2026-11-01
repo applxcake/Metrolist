@@ -1,9 +1,11 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,10 +25,8 @@ import com.metrolist.shared.generated.resources.add_to_queue_desc
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.delete_downloaded_audio
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
-import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.edit
@@ -45,7 +45,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.remove
-import com.metrolist.shared.generated.resources.remove_dislike
+import com.metrolist.shared.generated.resources.remove_all_downloads
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
@@ -56,17 +56,13 @@ import com.metrolist.shared.generated.resources.save_podcast
 import com.metrolist.shared.generated.resources.select_songs
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribers
-import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.generated.resources.unsubscribe
-import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_artist
-import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -78,10 +74,12 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.monthlyAudienceText
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,7 +119,7 @@ fun artistNavigationMenuAction(
             onDismissRequest = { choosingArtist = false },
             title = { Text(artistsLabel) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalScrollWithDrag(rememberScrollState())) {
                     Material3MenuGroup(
                         artists.map { artist ->
                             Material3MenuItemData(
@@ -137,7 +135,10 @@ fun artistNavigationMenuAction(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { choosingArtist = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { choosingArtist = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -174,6 +175,7 @@ fun songMediaMenuModel(
     onStartRadio: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
+    onAltShare: (() -> Unit)? = null,
     onSuggestToHost: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
@@ -195,20 +197,11 @@ fun songMediaMenuModel(
     val unlikeLabel = stringResource(Res.string.unlike)
     val likeLabel = stringResource(Res.string.action_like)
     val playLabel = stringResource(Res.string.play)
-    val startRadioLabel = stringResource(Res.string.start_radio)
-    val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
-    val shareLabel = stringResource(Res.string.share)
-    val suggestToHostLabel = stringResource(Res.string.suggest_to_host)
     val moveUpLabel = stringResource(Res.string.move_up)
     val moveDownLabel = stringResource(Res.string.move_down)
     val removeFromPlaylistLabel = stringResource(Res.string.remove_from_playlist)
-    val removeDislikeLabel = stringResource(Res.string.remove_dislike)
-    val dislikeSongLabel = stringResource(Res.string.dislike_song)
-    val blockArtistLabel = stringResource(Res.string.block_artist)
     val editLabel = stringResource(Res.string.edit)
     val editDesc = stringResource(Res.string.edit_song_description)
-    val viewAlbumLabel = stringResource(Res.string.view_album)
-    val viewPodcastLabel = stringResource(Res.string.view_podcast)
     val artistAction = artistNavigationMenuAction(song.artists, onGoToArtist, onDismiss)
 
     val headerActions =
@@ -234,34 +227,21 @@ fun songMediaMenuModel(
 
     val primaryActions =
         leadingPrimaryActions +
-            listOfNotNull(
-                onStartRadio?.takeUnless { isGuest }?.let {
-                    action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
-                },
-                onAddToPlaylist?.let {
-                    PlayerMenuAction(
-                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        addToPlaylistLabel,
-                        onClick = it,
-                    )
-                },
-                onShare?.let {
-                    action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it)
-                },
-            ) +
-            trailingPrimaryActions
+            songPrimaryActions(
+                onDismiss = onDismiss,
+                isGuest = isGuest,
+                onStartRadio = onStartRadio,
+                onAddToPlaylist = onAddToPlaylist,
+                onShare = onShare,
+                onAltShare = onAltShare,
+            ) + trailingPrimaryActions
 
     val actionGroups =
         listOf(
             if (isGuest) {
                 listOfNotNull(
                     onSuggestToHost?.let {
-                        action(
-                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            suggestToHostLabel,
-                            onDismiss,
-                            it,
-                        )
+                        suggestToHostMenuAction(onDismiss, it)
                     },
                 )
             } else {
@@ -286,22 +266,8 @@ fun songMediaMenuModel(
             listOfNotNull(
                 pinAction(isPinned, onDismiss, onTogglePin),
                 hideAction(onDismiss, onHideFromLibrary),
-                onDislike?.let {
-                    action(
-                        if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                        if (isDisliked) removeDislikeLabel else dislikeSongLabel,
-                        onDismiss,
-                        it,
-                    )
-                },
-                onBlockArtist?.let {
-                    action(
-                        MetrolistIcons.Outlined.Block,
-                        blockArtistLabel,
-                        onDismiss,
-                        it,
-                    )
-                },
+                dislikeMenuAction(isDisliked, onDismiss, onDislike),
+                blockArtistMenuAction(onDismiss, onBlockArtist),
                 downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
                 onEdit?.let {
                     PlayerMenuAction(
@@ -314,16 +280,7 @@ fun songMediaMenuModel(
             ),
             buildList {
                 artistAction?.let(::add)
-                onGoToAlbum?.let {
-                    add(
-                        action(
-                            MetrolistIcons.Outlined.Album,
-                            if (song.podcastId != null) viewPodcastLabel else viewAlbumLabel,
-                            onDismiss,
-                            it,
-                        ),
-                    )
-                }
+                albumNavigationMenuAction(onDismiss, onGoToAlbum, isPodcast = song.podcastId != null)?.let(::add)
             },
             additionalActions,
         )
@@ -371,6 +328,7 @@ fun albumMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ): MediaMenuModel {
+    val saveToAccount = rememberAlbumSaveToAccountAction(album.id)
     val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
     val exportAlbumLabel = stringResource(Res.string.export_album)
     val viewArtistLabel = stringResource(Res.string.view_artist)
@@ -434,7 +392,7 @@ fun albumMediaMenuModel(
                         }
                     }
                 },
-                additionalActions,
+                listOfNotNull(saveToAccount) + additionalActions,
             ),
     )
 }
@@ -555,6 +513,8 @@ fun playlistMediaMenuModel(
         onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
         hideFromLibraryLabel = hideFromLibraryLabel ?: stringResource(Res.string.hide_from_library_local),
+        removeDownloadLabel =
+            if (playlist.id == "auto:downloaded") stringResource(Res.string.remove_all_downloads) else null,
         downloadIsPodcast = false,
         trailingGroups =
             listOf(
@@ -667,6 +627,7 @@ private fun collectionMediaMenuModel(
     onHideFromLibrary: (() -> Unit)?,
     hideFromLibraryLabel: String? = null,
     downloadIsPodcast: Boolean,
+    removeDownloadLabel: String? = null,
     extraLibraryAction: PlayerMenuAction? = null,
     trailingGroups: List<List<PlayerMenuAction>>,
 ): MediaMenuModel {
@@ -704,7 +665,7 @@ private fun collectionMediaMenuModel(
                     pinAction(isPinned, onDismiss, onTogglePin),
                     extraLibraryAction,
                     hideAction(onDismiss, onHideFromLibrary, hideFromLibraryLabel),
-                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload),
+                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload, removeDownloadLabel),
                 ),
             ) + trailingGroups,
     )
@@ -716,6 +677,7 @@ private fun primaryActions(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onShare: (() -> Unit)?,
+    onAltShare: (() -> Unit)? = null,
 ): List<PlayerMenuAction> {
     val playLabel = stringResource(Res.string.play)
     val shuffleLabel = stringResource(Res.string.shuffle)
@@ -723,12 +685,20 @@ private fun primaryActions(
     return listOfNotNull(
         onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
         onShuffle?.let { action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it) },
-        onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
+        onShare?.let {
+            action(
+                icon = MetrolistIcons.Outlined.Share,
+                title = shareLabel,
+                onDismiss = onDismiss,
+                onClick = it,
+                onLongClick = onAltShare,
+            )
+        },
     )
 }
 
 @Composable
-private fun queueActions(
+internal fun queueActions(
     onDismiss: () -> Unit,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
@@ -741,7 +711,7 @@ private fun queueActions(
     return listOfNotNull(
         onPlayNext?.let {
             action(
-                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                 playNextLabel,
                 onDismiss,
                 it,
@@ -770,7 +740,7 @@ private fun pinAction(
     val pinLabel = stringResource(Res.string.pin_to_speed_dial)
     return onTogglePin?.let {
         action(
-            MetrolistIcons.Filled.PushPin,
+            if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
             if (isPinned) unpinLabel else pinLabel,
             onDismiss,
             it,
@@ -791,12 +761,13 @@ private fun hideAction(
 }
 
 @Composable
-private fun downloadAction(
+internal fun downloadAction(
     state: MediaDownloadState,
     progress: Int,
     isPodcast: Boolean,
     onDismiss: () -> Unit,
     onDownload: (() -> Unit)?,
+    removeDownloadLabel: String? = null,
 ): PlayerMenuAction? {
     val downloadActionLabel = stringResource(Res.string.action_download)
     val downloadDescLabel = stringResource(Res.string.download_desc)
@@ -806,9 +777,8 @@ private fun downloadAction(
             progress.coerceIn(0, 100),
             stringResource(Res.string.percent_symbol),
         )
-    val removeDownloadLabel = stringResource(Res.string.remove_download)
+    val removeLabel = removeDownloadLabel ?: stringResource(Res.string.remove_download)
     val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
-    val deleteAudioLabel = stringResource(Res.string.delete_downloaded_audio)
 
     return onDownload?.let {
         when (state) {
@@ -833,17 +803,17 @@ private fun downloadAction(
             MediaDownloadState.DOWNLOADED -> {
                 action(
                     MetrolistIcons.Outlined.OfflinePin,
-                    removeDownloadLabel,
+                    removeLabel,
                     onDismiss,
                     it,
-                    if (isPodcast) deleteEpisodesLabel else deleteAudioLabel,
+                    if (isPodcast) deleteEpisodesLabel else null,
                 )
             }
         }
     }
 }
 
-private fun action(
+internal fun action(
     icon: ImageVector,
     title: String,
     onDismiss: () -> Unit,
@@ -851,7 +821,22 @@ private fun action(
     description: String? = null,
     selected: Boolean? = null,
     prominent: Boolean = false,
-) = PlayerMenuAction(icon, title, description, selected = selected, prominent = prominent) {
-    onClick()
-    onDismiss()
-}
+    onLongClick: (() -> Unit)? = null,
+) = PlayerMenuAction(
+    icon = icon,
+    title = title,
+    description = description,
+    selected = selected,
+    prominent = prominent,
+    onClick = {
+        onClick()
+        onDismiss()
+    },
+    onLongClick =
+        onLongClick?.let {
+            {
+                it()
+                onDismiss()
+            }
+        },
+)

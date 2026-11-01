@@ -1,6 +1,13 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,9 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,9 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
-import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -195,17 +201,15 @@ fun PlaylistHeaderMedium(
                 if (cover != null) {
                     Image(painterResource(cover), null, Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))))
                 } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                    AsyncImage(
-                        url = playlist?.customThumbnail,
+                    PlaylistCoverImage(
+                        url = playlist.customThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop,
                     )
                 } else if (playlist?.isLocal == true) {
-                    Image(
-                        painterResource(Res.drawable.logo),
-                        null,
+                    LocalPlaylistArtwork(
+                        playlist.artworkThumbnails,
                         Modifier.size(160.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                        contentScale = ContentScale.Crop,
+                        fallbackUrl = playlist.thumbnail,
                     )
                 } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                     Surface(
@@ -223,17 +227,17 @@ fun PlaylistHeaderMedium(
                         }
                     }
                 } else {
-                    AsyncImage(
+                    PlaylistCoverImage(
                         url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                         previewUrl = previewThumbnail,
                         modifier = Modifier.size(160.dp).clip(RoundedCornerShape(16.dp)),
-                        contentScale = ContentScale.Crop,
                     )
                 }
                 if (onEditCover != null) {
                     FilledTonalIconButton(
                         onClick = onEditCover,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                     }
@@ -333,13 +337,9 @@ private fun PlaylistHeaderCompact(
             if (cover != null) {
                 Image(painterResource(cover), null, coverModifier)
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    url = playlist?.customThumbnail,
-                    modifier = coverModifier,
-                    contentScale = ContentScale.Crop,
-                )
+                PlaylistCoverImage(url = playlist.customThumbnail, modifier = coverModifier)
             } else if (playlist?.isLocal == true) {
-                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier)
+                LocalPlaylistArtwork(playlist.artworkThumbnails, coverModifier, fallbackUrl = playlist.thumbnail)
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
                     modifier = coverModifier,
@@ -356,11 +356,10 @@ private fun PlaylistHeaderCompact(
                     }
                 }
             } else if (!playlist?.thumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
-                    previewUrl = previewThumbnail,
+                PlaylistCoverImage(
+                    url = highResolutionArtworkUrl(playlist.thumbnail),
                     modifier = coverModifier,
-                    contentScale = ContentScale.Crop,
+                    previewUrl = previewThumbnail,
                 )
             }
             if (onEditCover != null &&
@@ -372,6 +371,7 @@ private fun PlaylistHeaderCompact(
                 FilledTonalIconButton(
                     onClick = onEditCover,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
@@ -452,17 +452,15 @@ private fun PlaylistHeaderWide(
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
                 )
             } else if (!playlist?.customThumbnail.isNullOrBlank()) {
-                AsyncImage(
-                    url = playlist?.customThumbnail,
+                PlaylistCoverImage(
+                    url = playlist.customThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
                 )
             } else if (playlist?.isLocal == true) {
-                Image(
-                    painterResource(Res.drawable.logo),
-                    null,
+                LocalPlaylistArtwork(
+                    playlist.artworkThumbnails,
                     Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
+                    fallbackUrl = playlist.thumbnail,
                 )
             } else if (playlist?.thumbnail.isNullOrBlank() && fallbackIcon != null) {
                 Surface(
@@ -480,17 +478,17 @@ private fun PlaylistHeaderWide(
                     }
                 }
             } else {
-                AsyncImage(
+                PlaylistCoverImage(
                     url = playlist?.thumbnail?.let(::highResolutionArtworkUrl),
                     previewUrl = previewThumbnail,
                     modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                    contentScale = ContentScale.Crop,
                 )
             }
             if (onEditCover != null) {
                 FilledTonalIconButton(
                     onClick = onEditCover,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                 }
@@ -556,14 +554,24 @@ private fun PlaylistTitleAndDescription(
                 modifier = Modifier.weight(1f),
             )
             if (onEdit != null) {
-                IconButton(onClick = onEdit) {
+                IconButton(onClick = onEdit, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
                 }
             }
         }
-        playlist?.description?.takeIf { it.isNotBlank() }?.let { description ->
+        val description = playlist?.description
+        // The description arrives after the header; grow into it instead of snapping the list down.
+        AnimatedVisibility(
+            visible = !description.isNullOrBlank(),
+            enter =
+                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit =
+                shrinkVertically(
+                    MaterialTheme.motionScheme.defaultSpatialSpec(),
+                ) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
             SelectionContainer {
-                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(description.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -5,6 +5,9 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.utils.systemCountryCode
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -133,35 +136,92 @@ class LyricsTranslationClient(
         val nonBlank = lines.map { it.trim() }.filter { it.isNotBlank() }
         if (nonBlank.isEmpty()) return Result.success(false)
         return try {
-            val sample = detectionSample(nonBlank)
             val target = languageName(targetLanguage)
-            val prompt =
-                "Determine whether any lyric line needs translation to $target. " +
-                    "Return true when at least one line contains meaningful text in a language other than $target. " +
-                    "Do not use the majority or dominant language to decide: songs may mix languages. " +
-                    "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$sample"
             val schema = detectionSchema()
-            val content =
-                requestStructuredAi(
-                    provider = provider,
-                    apiKey = apiKey,
-                    baseUrl = baseUrl,
-                    model = model,
-                    systemPrompt =
-                        systemPrompt.takeIf { it.isNotBlank() }
-                            ?: "You are a fast language detector. Return only the requested JSON object.",
-                    userPrompt = prompt,
-                    schemaName = "lyrics_language_detection",
-                    schema = schema,
-                    maxTokens = 256,
-                    temperature = 0.0,
-                ).getOrThrow()
-            val json = parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
-            Result.success(
-                json["needs_translation"]?.jsonPrimitive?.booleanOrNull
-                    ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
-                    ?: true,
-            )
+            for (batch in detectionBatches(nonBlank)) {
+                currentCoroutineContext().ensureActive()
+                val prompt =
+                    "Determine whether any lyric line needs translation to $target. " +
+                        "Return true when at least one line contains meaningful text in a language other than $target. " +
+                        "Do not use the majority or dominant language to decide: songs may mix languages. " +
+                        "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$batch"
+                val content =
+                    requestStructuredAi(
+                        provider = provider,
+                        apiKey = apiKey,
+                        baseUrl = baseUrl,
+                        model = model,
+                        systemPrompt =
+                            systemPrompt.takeIf { it.isNotBlank() }
+                                ?: "You are a fast language detector. Return only the requested JSON object.",
+                        userPrompt = prompt,
+                        schemaName = "lyrics_language_detection",
+                        schema = schema,
+                        maxTokens = 256,
+                        temperature = 0.0,
+                    ).getOrThrow()
+                val json =
+                    parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
+                val needsTranslation =
+                    json["needs_translation"]?.jsonPrimitive?.booleanOrNull
+                        ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
+                        ?: true
+                if (needsTranslation) return Result.success(true)
+            }
+            Result.success(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun shouldTranslateLyricsLines(
+        lines: List<String>,
+        provider: String,
+        targetLanguage: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String = "",
+    ): Result<List<Boolean>> {
+        if (provider.equals("DeepL", ignoreCase = true) ||
+            provider.equals("DeepL (keyless)", ignoreCase = true) ||
+            provider.equals("Google Translate", ignoreCase = true)
+        ) {
+            return Result.success(lines.map(String::isNotBlank))
+        }
+        return try {
+            val decisions = mutableMapOf<String, Boolean>()
+            for (batch in lines.filter(String::isNotBlank).distinct().chunked(40)) {
+                val input = JsonArray(batch.map(::JsonPrimitive))
+                val content =
+                    requestStructuredAi(
+                        provider = provider,
+                        apiKey = apiKey,
+                        baseUrl = baseUrl,
+                        model = model,
+                        systemPrompt = systemPrompt.ifBlank { "You are a fast language detector. Return only the requested JSON object." },
+                        userPrompt =
+                            "For each lyric in the lines array, independently decide whether it needs translation to " +
+                                "${languageName(targetLanguage)}. Return a boolean per input in the same order in lines. " +
+                                "Use false for text already in the target language, names, short interjections and empty lines. " +
+                                "Do not let another lyric's language affect the decision.\n\n{\"lines\":$input}",
+                        schemaName = "lyrics_line_language_detection",
+                        schema = lyricsLinesSchema("boolean"),
+                        maxTokens = 1024,
+                        temperature = 0.0,
+                    ).getOrThrow()
+                val flags = requireNotNull(parseJsonObjectPayload(content)?.get("lines")?.jsonArray)
+                require(flags.size == batch.size) { "AI detector returned misaligned lyric decisions" }
+                batch.forEachIndexed { index, line ->
+                    decisions[line] =
+                        requireNotNull(
+                            flags[index].jsonPrimitive.takeUnless { it.isString }?.booleanOrNull,
+                        ) { "AI detector returned an invalid decision" }
+                }
+            }
+            Result.success(lines.map { decisions[it] ?: false })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -564,7 +624,7 @@ class LyricsTranslationClient(
                         delay((1000L * (attempt + 1)).milliseconds)
                         return@repeat
                     }
-                    return Result.failure(lastError ?: IllegalStateException("AI request failed"))
+                    return Result.failure(lastError)
                 }
                 val content = parse(responseText)
                 if (content != null) return Result.success(content)
@@ -787,11 +847,14 @@ class LyricsTranslationClient(
         try {
             if (apiKey.isBlank()) return Result.failure(IllegalArgumentException("DeepL API key is required"))
             val language =
-                when (targetLanguage.lowercase()) {
-                    "zh", "zh-cn", "zh-hans", "zh-tw", "zh-hant" -> "ZH"
-                    "en" -> "EN-US"
-                    "pt" -> "PT-PT"
-                    else -> targetLanguage.uppercase().take(2)
+                if (targetLanguage
+                        .substringBefore(
+                            '-',
+                        ).equals("zh", ignoreCase = true)
+                ) {
+                    "ZH"
+                } else {
+                    deepLTargetLanguage(targetLanguage).uppercase()
                 }
             val body =
                 buildJsonObject {
@@ -990,7 +1053,7 @@ class LyricsTranslationClient(
             )
         }
 
-    private fun lyricsLinesSchema(): JsonObject =
+    private fun lyricsLinesSchema(itemType: String = "string"): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
             put(
@@ -1000,7 +1063,7 @@ class LyricsTranslationClient(
                         "lines",
                         buildJsonObject {
                             put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                            put("items", buildJsonObject { put("type", JsonPrimitive(itemType)) })
                         },
                     )
                 },
@@ -1275,38 +1338,42 @@ class LyricsTranslationClient(
             Result.failure(e)
         }
 
-    private fun detectionSample(lines: List<String>): String {
-        val fullSample = lines.joinToString("\n")
-        if (fullSample.length <= MAX_DETECTION_SAMPLE_CHARS) return fullSample
-
-        val sampleLineCount = minOf(MAX_DETECTION_SAMPLE_LINES, lines.size)
-        val sampledLines =
-            if (sampleLineCount == lines.size) {
-                lines
-            } else {
-                List(sampleLineCount) { index ->
-                    lines[index * lines.lastIndex / (sampleLineCount - 1)]
+    private fun detectionBatches(lines: List<String>): Sequence<String> =
+        sequence {
+            val text = lines.joinToString("\n")
+            var start = 0
+            while (start < text.length) {
+                var end = minOf(start + MAX_DETECTION_BATCH_CHARS, text.length)
+                if (end < text.length) {
+                    // Keep lines intact when possible, and split oversized lines without dropping their suffixes.
+                    val boundary =
+                        (end - 1 downTo start).firstOrNull { text[it] == '\n' }
+                            ?: (end - 1 downTo start).firstOrNull { text[it].isWhitespace() }
+                    if (boundary != null) {
+                        end = boundary + 1
+                    } else if (text[end - 1].isHighSurrogate() && text[end].isLowSurrogate()) {
+                        end--
+                    }
                 }
+                yield(text.substring(start, end))
+                start = end
             }
-        val lineLimit =
-            ((MAX_DETECTION_SAMPLE_CHARS - sampledLines.size + 1) / sampledLines.size).coerceAtLeast(1)
-        return sampledLines.joinToString("\n") { it.take(lineLimit) }
-    }
+        }
 
     private fun deepLTargetLanguage(code: String): String =
-        when (code.lowercase()) {
-            "zh-cn", "zh-hans" -> "zh-Hans"
-            "zh-tw", "zh-hant" -> "zh-Hant"
-            "en" -> "en-US"
-            "pt" -> "pt-BR"
-            else -> code
+        if (code.equals("en", ignoreCase = true) || code.equals("pt", ignoreCase = true)) {
+            resolveDeepLTargetLanguage(
+                code,
+                Settings.shared.contentCountry.takeUnless { it == GlobalYouTube.SYSTEM } ?: systemCountryCode(),
+            )
+        } else {
+            resolveDeepLTargetLanguage(code)
         }
 
     private companion object {
         // AI inference can spend the first 30 seconds reasoning before returning any content.
         const val AI_REQUEST_TIMEOUT_MS = 120_000L
-        const val MAX_DETECTION_SAMPLE_CHARS = 8_000
-        const val MAX_DETECTION_SAMPLE_LINES = 64
+        const val MAX_DETECTION_BATCH_CHARS = 8_000
     }
 
     private fun languageName(code: String): String =
@@ -1336,3 +1403,15 @@ class LyricsTranslationClient(
             else -> code
         }
 }
+
+internal fun resolveDeepLTargetLanguage(
+    code: String,
+    country: String? = null,
+): String =
+    when (code.lowercase()) {
+        "zh-cn", "zh-hans" -> "zh-Hans"
+        "zh-tw", "zh-hant" -> "zh-Hant"
+        "en" -> if (country?.uppercase() in setOf("US", "GB")) "en-${country?.uppercase()}" else code
+        "pt" -> if (country?.uppercase() in setOf("PT", "BR")) "pt-${country?.uppercase()}" else code
+        else -> code
+    }

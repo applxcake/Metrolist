@@ -1,0 +1,66 @@
+package com.metrolist.android.ui
+
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.text.SpannedString
+import androidx.core.net.toUri
+import com.metrolist.android.MainActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [33])
+class IncomingIntentTest {
+    @Test
+    fun sharedTextAndNfcUseTheSameVideoRouteAsView() {
+        val url = "https://www.youtube.com/watch?v=R93xV3v718s"
+        val expected = IncomingDestination.PlayVideo("R93xV3v718s", null)
+        assertEquals(expected, Intent(Intent.ACTION_VIEW, url.toUri()).toIncomingDestination())
+        assertEquals(expected, Intent(NfcAdapter.ACTION_NDEF_DISCOVERED, url.toUri()).toIncomingDestination())
+        assertEquals(
+            expected,
+            Intent(
+                Intent.ACTION_SEND,
+            ).setType("text/plain").putExtra(Intent.EXTRA_TEXT, SpannedString("A song\n$url")).toIncomingDestination(),
+        )
+        assertNull(Intent(Intent.ACTION_SEND).setType("text/plain").toIncomingDestination())
+        assertNull(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Just text").toIncomingDestination())
+    }
+
+    @Test
+    fun searchLinksDecodeQueryAndRejectUnrelatedHosts() {
+        assertEquals(
+            IncomingDestination.Search("jazz & blues"),
+            Intent(Intent.ACTION_VIEW, "https://music.youtube.com/search?q=jazz+%26+blues".toUri()).toIncomingDestination(),
+        )
+        listOf(
+            "https://youtube.com.example/search?q=jazz",
+            "https://example.com/search?q=jazz",
+            "https://music.youtube.com/search?q=%20",
+            "https://music.youtube.com/search",
+        ).forEach { assertNull(Intent(Intent.ACTION_VIEW, it.toUri()).toIncomingDestination()) }
+    }
+
+    @Test
+    fun invitationLinksPreserveAllEightCharactersAndRejectInvalidCodes() {
+        listOf("https://metrolist.cc/listen?code=room1234", "metrolist://listen-together/room1234").forEach {
+            assertEquals(IncomingDestination.ListenTogether("ROOM1234"), Intent(Intent.ACTION_VIEW, it.toUri()).toIncomingDestination())
+        }
+        listOf(
+            "https://metrolist.cc/listen?code=ROOM12",
+            "metrolist://listen-together/ROOM12345",
+            "metrolist://listen-together/ROOM123!",
+            "https://metrolist.cc.example/listen?code=ROOM1234",
+        ).forEach { assertNull(Intent(Intent.ACTION_VIEW, it.toUri()).toIncomingDestination()) }
+    }
+
+    @Test
+    fun applicationPreferencesAndLoginKeepSeparateDestinations() {
+        assertEquals(IncomingDestination.Settings, Intent(Intent.ACTION_APPLICATION_PREFERENCES).toIncomingDestination())
+        assertEquals(IncomingDestination.Login, Intent(MainActivity.ACTION_LOGIN).toIncomingDestination())
+    }
+}

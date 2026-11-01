@@ -1,8 +1,10 @@
 package com.metrolist.shared.scrobble
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.db.daos.PendingScrobbleDao
 import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
@@ -15,7 +17,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -29,8 +33,222 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class ScrobbleManagerTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun retrySchedulingRecoversAfterStorageReadFailure() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val backing = MemoryPendingScrobbleDao()
+            var reads = 0
+            PendingScrobbleStore.daoForTest =
+                object : PendingScrobbleDao by backing {
+                    override suspend fun all(): List<PendingScrobble> {
+                        reads++
+                        if (reads == 2) error("Storage temporarily unavailable")
+                        return backing.all()
+                    }
+                }
+            var sends = 0
+            ScrobbleManager(
+                backgroundScope,
+                { testScheduler.currentTime },
+                startRetryLoop = true,
+                accountsOverride = { listOf(account) },
+                submitOverride = { _, _, _, _, _, _, _ ->
+                    sends++
+                    Result.success(Unit)
+                },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            )
+            advanceTimeBy(5_001)
+            runCurrent()
+            assertEquals(2, reads)
+            backing.upsert(listOf(pending("queued", account.provider, account.account)))
+            advanceTimeBy(29_999)
+            assertEquals(0, sends)
+            runCurrent()
+            assertEquals(1, sends)
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertTrue(backing.all().isEmpty())
+            val settledReads = reads
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(settledReads, reads)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun retryLoopDoesNotReadStorageWithoutAnEnabledAccount() =
+        runTest {
+            var reads = 0
+            PendingScrobbleStore.daoForTest =
+                object : PendingScrobbleDao by MemoryPendingScrobbleDao() {
+                    override suspend fun all(): List<PendingScrobble> {
+                        reads++
+                        error("No account needs the queue")
+                    }
+                }
+            ScrobbleManager(
+                backgroundScope,
+                { testScheduler.currentTime },
+                startRetryLoop = true,
+                accountsOverride = { emptyList() },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            )
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(0, reads)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun persistenceIsDispatchedAndBatchesDestinationsBeforeShutdown() =
+        runTest {
+            ScrobbleSessions.connectLastFm("last", "token")
+            ScrobbleSessions.connectListenBrainz("brainz", "token")
+            val accounts =
+                listOfNotNull(ScrobbleSessions.current(ScrobbleProvider.LAST_FM), ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ))
+            val serviceJob = Job()
+            val revision = PendingScrobbleStore.changes.value
+            var submitted = false
+            val manager =
+                ScrobbleManager(
+                    CoroutineScope(coroutineContext + serviceJob),
+                    { 1000L },
+                    false,
+                    accountsOverride = { accounts },
+                    submitOverride = { _, _, _, _, _, _, _ ->
+                        submitted = true
+                        Result.success(Unit)
+                    },
+                    persistenceDispatcher = StandardTestDispatcher(testScheduler),
+                )
+            manager.scrobbleSessionIfThresholdReached(song(), DcScrobbleSession(song().id, 1L, 300_000L, false, false))
+            assertEquals(revision, PendingScrobbleStore.changes.value)
+            serviceJob.cancel()
+            runCurrent()
+            assertEquals(revision + 1, PendingScrobbleStore.changes.value)
+            assertEquals(accounts.map { it.provider }.toSet(), PendingScrobbleStore.all().map { it.provider }.toSet())
+            assertFalse(submitted)
+        }
+
+    @Test
+    fun pendingQueueRetainsMoreThanTwoHundredPlaysAndRetryUpdates() =
+        runTest {
+            val plays = (0..250).map { pending("play-$it", ScrobbleProvider.LAST_FM, "account") }
+            plays.forEach { PendingScrobbleStore.enqueue(it) }
+            PendingScrobbleStore.upsert(plays.first().copy(attemptCount = 2))
+            assertEquals(plays.map { it.id }.toSet(), PendingScrobbleStore.all().map { it.id }.toSet())
+            assertEquals(2, PendingScrobbleStore.all().single { it.id == "play-0" }.attemptCount)
+        }
+
+    @Test
+    fun retriesKeepDisabledProvidersPendingUntilReenabled() =
+        runTest {
+            ScrobbleSessions.connectLastFm("last", "test")
+            ScrobbleSessions.connectListenBrainz("brainz", "test")
+            val last = pending("last-play", ScrobbleProvider.LAST_FM, "last")
+            val brainz = pending("brainz-play", ScrobbleProvider.LISTEN_BRAINZ, "brainz")
+            PendingScrobbleStore.enqueue(last)
+            PendingScrobbleStore.enqueue(brainz)
+            val sends = mutableListOf<String>()
+            val manager =
+                ScrobbleManager(
+                    this,
+                    { 1000L },
+                    startRetryLoop = false,
+                    submitOverride = { _, _, track, _, _, _, _ ->
+                        sends += track
+                        Result.success(Unit)
+                    },
+                    persistenceDispatcher = Dispatchers.Unconfined,
+                )
+            Settings.shared.lastFmEnabled = false
+            Settings.shared.listenBrainzEnabled = false
+            manager.retryPendingScrobblesForTest()
+            assertTrue(sends.isEmpty())
+            assertEquals(2, PendingScrobbleStore.all().size)
+            Settings.shared.lastFmEnabled = true
+            Settings.shared.lastFmActivityEnabled = false
+            manager.retryPendingScrobblesForTest()
+            assertTrue(sends.isEmpty())
+            Settings.shared.lastFmActivityEnabled = true
+            Settings.shared.listenBrainzEnabled = true
+            manager.retryPendingScrobblesForTest()
+            assertEquals(listOf(last.track, brainz.track), sends)
+            assertTrue(PendingScrobbleStore.all().isEmpty())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun backwardWallClockChangeDoesNotDelayTheListeningThreshold() =
+        runTest {
+            var wallClock = 100_000L
+            val timestamps = mutableListOf<Long>()
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "user", "test")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val manager =
+                ScrobbleManager(
+                    backgroundScope,
+                    { wallClock },
+                    startRetryLoop = false,
+                    accountsOverride = { nowPlaying -> if (nowPlaying) emptyList() else listOf(account) },
+                    submitOverride = { _, _, _, timestamp, _, _, _ ->
+                        timestamps += timestamp
+                        Result.success(Unit)
+                    },
+                    monotonicClock = { testScheduler.currentTime },
+                    persistenceDispatcher = Dispatchers.Unconfined,
+                ).apply { scrobbleDelaySeconds = 10 }
+            manager.onSongStart(song())
+            runCurrent()
+            advanceTimeBy(5000)
+            wallClock -= 60_000
+            advanceTimeBy(5000)
+            runCurrent()
+            assertEquals(listOf(100L), timestamps)
+            assertEquals(10_000L, manager.playedMsForTest)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun connectingAccountDuringPlaybackStartsItsRemainingTimer() =
+        runTest {
+            var nowPlaying = 0
+            var scrobbles = 0
+            val manager =
+                ScrobbleManager(
+                    backgroundScope,
+                    { testScheduler.currentTime },
+                    startRetryLoop = true,
+                    nowPlayingOverride = { _, _ ->
+                        nowPlaying++
+                        Result.success(Unit)
+                    },
+                    submitOverride = { _, _, _, _, _, _, _ ->
+                        scrobbles++
+                        Result.success(Unit)
+                    },
+                    persistenceDispatcher = Dispatchers.Unconfined,
+                ).apply { scrobbleDelaySeconds = 10 }
+            runCurrent()
+            manager.onSongStart(song())
+            advanceTimeBy(4000)
+            ScrobbleSessions.connectLastFm("user", "test")
+            Snapshot.sendApplyNotifications()
+            runCurrent()
+            assertTrue(manager.hasActiveTickerForTest)
+            assertEquals(1, nowPlaying)
+            advanceTimeBy(6000)
+            runCurrent()
+            assertEquals(1, scrobbles)
+        }
+
     @BeforeTest
     fun setUp() {
+        PendingScrobbleStore.daoForTest = MemoryPendingScrobbleDao()
         Settings.replaceSharedForTest(Settings(MapSettings()))
         ScrobbleSessions.restorePersistedAccounts()
     }
@@ -43,14 +261,107 @@ class ScrobbleManagerTest {
             ScrobbleSessions.restorePersistedAccounts()
         } finally {
             Settings.replaceSharedForTest(null)
+            PendingScrobbleStore.daoForTest = null
         }
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun emptyRetryQueueParksAndNewWorkUsesItsDeadline() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            var clockReads = 0
+            var sends = 0
+            ScrobbleManager(
+                backgroundScope,
+                {
+                    clockReads++
+                    testScheduler.currentTime
+                },
+                startRetryLoop = true,
+                accountsOverride = { listOf(account) },
+                submitOverride = { _, _, _, _, _, _, _ ->
+                    sends++
+                    Result.success(Unit)
+                },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            )
+            advanceTimeBy(5_001)
+            runCurrent()
+            val reads = clockReads
+            advanceTimeBy(3_600_000)
+            runCurrent()
+            assertEquals(reads, clockReads)
+            PendingScrobbleStore.enqueue(
+                PendingScrobble(
+                    "pending",
+                    account.provider,
+                    account.account,
+                    "Track",
+                    "Artist",
+                    timestamp = 1,
+                    nextAttemptAtMs = testScheduler.currentTime + 5_000,
+                ),
+            )
+            runCurrent()
+            advanceTimeBy(4_999)
+            runCurrent()
+            assertEquals(0, sends)
+            advanceTimeBy(1)
+            runCurrent()
+            assertEquals(1, sends)
+            assertTrue(PendingScrobbleStore.all().isEmpty())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun qualifiedScrobbleSurvivesShutdownDuringSubmission() =
+        runTest {
+            val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "account", "token")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
+            val serviceJob = Job()
+            val serviceScope = CoroutineScope(coroutineContext + serviceJob)
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<Result<Unit>>()
+            val manager =
+                ScrobbleManager(
+                    serviceScope,
+                    { 1_000L },
+                    false,
+                    accountsOverride = { if (it) emptyList() else listOf(account) },
+                    submitOverride = { _, _, _, _, _, _, _ ->
+                        assertEquals(1, PendingScrobbleStore.all().size)
+                        started.complete(Unit)
+                        response.await()
+                    },
+                    persistenceDispatcher = Dispatchers.Unconfined,
+                )
+            manager.scrobbleSessionIfThresholdReached(song(), DcScrobbleSession(song().id, 1L, 300_000L, false, false))
+            started.await()
+            serviceJob.cancel()
+            runCurrent()
+            assertEquals(song().title, PendingScrobbleStore.all().single().track)
+            var delivered = 0
+            ScrobbleManager(
+                backgroundScope,
+                { 1_000L },
+                false,
+                submitOverride = { _, _, _, _, _, _, _ ->
+                    delivered++
+                    Result.success(Unit)
+                },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            ).retryPendingScrobblesForTest()
+            assertEquals(1, delivered)
+            assertTrue(PendingScrobbleStore.all().isEmpty())
+        }
 
     @Test
     fun pausedTimeIsNotCountedWhenSongStops() {
         var now = 1_000L
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         manager.onSongStart(song())
         now += 10_000L
         manager.onSongPause()
@@ -65,7 +376,7 @@ class ScrobbleManagerTest {
     fun cancelledOverlapRestoresOutgoingScrobbleProgress() {
         var now = 1_000L
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         val outgoing = song("outgoing")
         manager.onSongStart(outgoing)
         now += 10_000L
@@ -91,6 +402,7 @@ class ScrobbleManagerTest {
     fun overlapFinalizesOutgoingThresholdWithoutReplacingIncomingSession() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val sends = mutableListOf<String>()
             var now = 1_000L
             val manager =
@@ -103,6 +415,7 @@ class ScrobbleManagerTest {
                         sends += track
                         Result.success(Unit)
                     },
+                    persistenceDispatcher = Dispatchers.Unconfined,
                 ).apply {
                     minSongDuration = 0
                     scrobbleDelayPercent = 1f
@@ -133,7 +446,7 @@ class ScrobbleManagerTest {
     fun repeatedPlayingStateDoesNotDropElapsedScrobbleTime() {
         var now = 1_000L
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         val song = song()
         manager.onSongStart(song)
         now += 5_000L
@@ -150,6 +463,7 @@ class ScrobbleManagerTest {
     fun changingSongWhilePlayingStartsNextScrobbleWithoutCountingPausedTime() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val sends = mutableListOf<String>()
             var now = 1_000L
             val manager =
@@ -162,6 +476,7 @@ class ScrobbleManagerTest {
                         sends += track
                         Result.success(Unit)
                     },
+                    persistenceDispatcher = Dispatchers.Unconfined,
                 ).apply {
                     minSongDuration = 0
                     scrobbleDelayPercent = 1f
@@ -186,9 +501,11 @@ class ScrobbleManagerTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun scrobblesCreditOnlyThePrimaryArtist() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val artists = mutableListOf<String>()
             var now = 1_000L
             val manager =
@@ -201,6 +518,7 @@ class ScrobbleManagerTest {
                         artists += artist
                         Result.success(Unit)
                     },
+                    persistenceDispatcher = Dispatchers.Unconfined,
                 ).apply {
                     minSongDuration = 0
                     scrobbleDelayPercent = 1f
@@ -222,7 +540,7 @@ class ScrobbleManagerTest {
     @Test
     fun playbackWithoutScrobbleAccountStartsNoTicker() {
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val manager = ScrobbleManager(scope, { 1_000L }, startRetryLoop = false)
+        val manager = ScrobbleManager(scope, { 1_000L }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
 
         manager.onSongStart(song())
 
@@ -234,7 +552,7 @@ class ScrobbleManagerTest {
     fun reportingHandoffPreservesScrobbleIdentityAndProgress() {
         var now = 1_000L
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val owner = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val owner = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         val song = song()
         owner.onSongStart(song)
         now += 10_000L
@@ -242,7 +560,7 @@ class ScrobbleManagerTest {
         val session = requireNotNull(owner.session())
         owner.setReportingEnabled(false, song, playing = false)
 
-        val successor = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val successor = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         successor.setReportingEnabled(false, song, playing = false, session = session)
         successor.setReportingEnabled(true, song, playing = true, session = session)
 
@@ -255,6 +573,7 @@ class ScrobbleManagerTest {
     fun promotionImportsFinalCompletedSnapshotWithoutResending() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val sends = mutableListOf<String>()
             val track = song()
             val manager = testManager(account, sends)
@@ -272,6 +591,7 @@ class ScrobbleManagerTest {
     fun returningStandaloneWaitsForInFlightSubmissionInsteadOfResending() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val sends = mutableListOf<String>()
             val submissionGate = CompletableDeferred<Unit>()
             val owner = testManager(account, sends, submissionGate)
@@ -372,6 +692,7 @@ class ScrobbleManagerTest {
                             ),
                         )
                     },
+                    persistenceDispatcher = Dispatchers.Unconfined,
                 )
 
             manager.onSongStart(song())
@@ -419,7 +740,17 @@ class ScrobbleManagerTest {
             PendingScrobbleStore.upsert(valid)
             val sends = mutableListOf<String>()
 
-            testManager(lastFm, sends).retryPendingScrobblesForTest()
+            ScrobbleManager(
+                this,
+                { 1000L },
+                startRetryLoop = false,
+                accountsOverride = { listOf(lastFm, listenBrainz) },
+                submitOverride = { _, _, track, _, _, _, _ ->
+                    sends += track
+                    Result.success(Unit)
+                },
+                persistenceDispatcher = Dispatchers.Unconfined,
+            ).retryPendingScrobblesForTest()
 
             assertEquals(listOf(valid.track), sends)
             assertEquals(listOf(mismatched), PendingScrobbleStore.all())
@@ -429,6 +760,7 @@ class ScrobbleManagerTest {
     fun importingNewPlaybackClearsOldInFlightState() =
         runTest {
             val account = ScrobbleAccount(ScrobbleProvider.LAST_FM, "fake", "credential")
+            ScrobbleSessions.connectLastFm(account.account, account.credential)
             val sends = mutableListOf<String>()
             val submissionGate = CompletableDeferred<Unit>()
             val manager = testManager(account, sends, submissionGate)
@@ -499,7 +831,7 @@ class ScrobbleManagerTest {
     fun repeatedPlaybackCreatesFreshInstance() {
         var now = 1_000L
         val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false)
+        val manager = ScrobbleManager(scope, { now }, startRetryLoop = false, persistenceDispatcher = Dispatchers.Unconfined)
         val song = song()
         manager.onSongStart(song)
         val firstStart = manager.startedAtForTest
@@ -526,6 +858,7 @@ class ScrobbleManagerTest {
             submissionGate?.await()
             submissionResult
         },
+        persistenceDispatcher = Dispatchers.Unconfined,
     ).apply {
         minSongDuration = 0
         scrobbleDelayPercent = 0f
@@ -555,4 +888,28 @@ class ScrobbleManagerTest {
             album = null,
             duration = 300,
         )
+}
+
+private class MemoryPendingScrobbleDao : PendingScrobbleDao {
+    private val entries = linkedMapOf<String, PendingScrobble>()
+
+    override suspend fun all() = entries.values.toList()
+
+    override suspend fun get(id: String) = entries[id]
+
+    override suspend fun upsert(scrobbles: List<PendingScrobble>) {
+        scrobbles.forEach { entries[it.id] = it }
+    }
+
+    override suspend fun importLegacy(scrobbles: List<PendingScrobble>) {
+        scrobbles.forEach { if (it.id !in entries) entries[it.id] = it }
+    }
+
+    override suspend fun remove(id: String) {
+        entries.remove(id)
+    }
+
+    override suspend fun clear(provider: ScrobbleProvider) {
+        entries.values.removeAll { it.provider == provider }
+    }
 }

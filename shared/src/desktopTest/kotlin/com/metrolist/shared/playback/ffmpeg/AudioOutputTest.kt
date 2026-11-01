@@ -1,7 +1,9 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import javax.sound.sampled.LineUnavailableException
 import javax.sound.sampled.Mixer
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
@@ -25,12 +27,15 @@ class AudioOutputTest {
             systemDefault,
             systemDefaultAudioMixer("Linux", null, listOf(captureDefault, systemDefault)) { it === systemDefault },
         )
-        assertNull(systemDefaultAudioMixer("Linux", null, listOf(captureDefault)) { false })
+        assertFailsWith<LineUnavailableException> {
+            systemDefaultAudioMixer("Linux", null, listOf(captureDefault, loopback, hardware)) { it !== captureDefault }
+        }
     }
 
     @Test
     fun preservesExplicitJavaSoundSelection() {
         assertNull(systemDefaultAudioMixer("Linux", "#Speakers", listOf(systemDefault)) { true })
+        assertNull(systemDefaultAudioMixer("Linux", "#Loopback", listOf(loopback)) { true })
     }
 
     @Test
@@ -41,9 +46,15 @@ class AudioOutputTest {
     }
 
     @Test
-    fun preservesJavaSoundFallbackWhenDefaultIsAbsent() {
-        assertNull(systemDefaultAudioMixer("Linux", null, listOf(loopback, hardware)) { true })
-        assertNull(systemDefaultAudioMixer("Linux", null, emptyList()) { true })
+    fun rejectsAutomaticSelectionWhenDefaultIsAbsent() {
+        val nullOutput = mixer("Discard [null]")
+        for (mixers in listOf(listOf(loopback, hardware), listOf(nullOutput), listOf(hardware), emptyList())) {
+            for (configuredLine in listOf(null, "", " ")) {
+                assertFailsWith<LineUnavailableException> {
+                    systemDefaultAudioMixer("Linux", configuredLine, mixers) { true }
+                }
+            }
+        }
     }
 
     private fun mixer(name: String): Mixer.Info = object : Mixer.Info(name, "ALSA", "PCM", "1") {}

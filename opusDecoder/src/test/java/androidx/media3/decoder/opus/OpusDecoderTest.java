@@ -3,12 +3,14 @@ package androidx.media3.decoder.opus;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import androidx.media3.decoder.DecoderInputBuffer;
 import androidx.media3.decoder.SimpleDecoderOutputBuffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -21,6 +23,37 @@ import org.robolectric.annotation.Implements;
     shadows = {OpusDecoderTest.ShadowOpusLibrary.class, OpusDecoderTest.ShadowOpusDecoder.class})
 public class OpusDecoderTest {
   private static final long NATIVE_CONTEXT = 0x1234L;
+
+  @Before
+  public void resetNativeFailures() {
+    ShadowOpusDecoder.failInit = false;
+    ShadowOpusDecoder.failFloat = false;
+    ShadowOpusDecoder.closed = false;
+  }
+
+  @Test
+  public void constructorFailuresReleaseWorkerAndAnyNativeContext() {
+    long threadsBefore = decoderThreadCount();
+    assertThrows(OpusDecoderException.class, () -> createDecoder(List.of(new byte[0])));
+    assertEquals(threadsBefore, decoderThreadCount());
+
+    ShadowOpusDecoder.failInit = true;
+    assertThrows(OpusDecoderException.class, () -> createDecoder(List.of(header())));
+    assertEquals(threadsBefore, decoderThreadCount());
+    ShadowOpusDecoder.failInit = false;
+
+    ShadowOpusDecoder.failFloat = true;
+    assertThrows(IllegalStateException.class,
+        () -> new OpusDecoder(1, 1, 16, List.of(header()), null, true));
+    assertEquals(threadsBefore, decoderThreadCount());
+    assertTrue(ShadowOpusDecoder.closed);
+  }
+
+  private static long decoderThreadCount() {
+    return Thread.getAllStackTraces().keySet().stream()
+        .filter(thread -> thread.isAlive() && thread.getName().equals("ExoPlayer:SimpleDecoder"))
+        .count();
+  }
 
   @Test
   public void truncatedHeaderThrowsDecoderException() {
@@ -104,10 +137,19 @@ public class OpusDecoderTest {
 
   @Implements(OpusDecoder.class)
   public static class ShadowOpusDecoder {
+    static boolean failInit;
+    static boolean failFloat;
+    static boolean closed;
+
+    @Implementation
+    protected void opusSetFloatOutput(long context) {
+      if (failFloat) throw new IllegalStateException("float output failed");
+    }
+
     @Implementation
     protected long opusInit(int sampleRate, int channelCount, int numStreams, int numCoupled,
         int gain, byte[] streamMap) {
-      return NATIVE_CONTEXT;
+      return failInit ? 0 : NATIVE_CONTEXT;
     }
 
     @Implementation
@@ -125,6 +167,7 @@ public class OpusDecoderTest {
 
     @Implementation
     protected void opusClose(long context) {
+      closed = true;
       assertEquals(NATIVE_CONTEXT, context);
     }
   }

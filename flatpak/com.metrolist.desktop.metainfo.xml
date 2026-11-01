@@ -8,22 +8,22 @@
 
   <description>
     <p>
-      Metrolist is a privacy-friendly YouTube Music client. It lets you browse,
-      search and play your YouTube Music library, manage playlists and enjoy
-      background playback with a native desktop interface.
+      Metrolist is a YouTube Music client for Linux. Browse, search and play
+      your YouTube Music library, manage playlists and play music in the
+      background.
     </p>
     <ul>
       <li>Browse and search your YouTube Music library</li>
       <li>Create and edit playlists</li>
-      <li>Background and offline-friendly playback</li>
-      <li>Native Linux desktop integration (MPRIS, tray, Wayland)</li>
+      <li>Listen in the background or offline</li>
+      <li>MPRIS controls, system tray integration and desktop integration</li>
     </ul>
   </description>
 
   <launchable type="desktop-id">com.metrolist.desktop.desktop</launchable>
 
   <url type="homepage">https://github.com/MetrolistGroup/Metrolist-KMP</url>
-  <url type="bugtracker">https://github.com/MetrolistGroup/Metrolist-KMP/issues</url>
+  <url type="bugtracker">https://github.com/MetrolistGroup/metrolist-kmp-issues/issues</url>
 
   <developer id="com.metrolist">
     <name>MetrolistGroup</name>

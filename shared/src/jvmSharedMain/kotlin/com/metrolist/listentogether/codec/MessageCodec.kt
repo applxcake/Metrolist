@@ -21,6 +21,7 @@ import com.metrolist.shared.listentogether.network.JoinRequestPayload
 import com.metrolist.shared.listentogether.network.JoinRoomPayload
 import com.metrolist.shared.listentogether.network.KickUserPayload
 import com.metrolist.shared.listentogether.network.KickedPayload
+import com.metrolist.shared.listentogether.network.ListenTogetherEnvelope
 import com.metrolist.shared.listentogether.network.ListenTogetherMessageCodec
 import com.metrolist.shared.listentogether.network.MessageTypes
 import com.metrolist.shared.listentogether.network.PingPayload
@@ -33,10 +34,12 @@ import com.metrolist.shared.listentogether.network.RejectSuggestionPayload
 import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.ServerCapabilities
+import com.metrolist.shared.listentogether.network.ServerRestartingPayload
 import com.metrolist.shared.listentogether.network.SuggestTrackPayload
 import com.metrolist.shared.listentogether.network.SuggestionApprovedPayload
 import com.metrolist.shared.listentogether.network.SuggestionReceivedPayload
 import com.metrolist.shared.listentogether.network.SuggestionRejectedPayload
+import com.metrolist.shared.listentogether.network.SuggestionSubmittedPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.TransferHostPayload
@@ -47,6 +50,8 @@ import com.metrolist.shared.listentogether.network.UserLeftPayload
 import com.metrolist.shared.listentogether.network.UserReconnectedPayload
 import com.metrolist.shared.listentogether.network.knownMessageTypes
 import com.metrolist.shared.listentogether.network.payloadMatchesMessageType
+import com.metrolist.shared.listentogether.network.payloadlessMessageTypes
+import com.metrolist.shared.listentogether.network.validateRoomResponse
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
@@ -70,12 +75,13 @@ class MessageCodec(
     override fun encode(
         msgType: String,
         payload: Any?,
-    ): ByteArray = encodeProtobuf(msgType, payload)
+        requestId: Long,
+    ): ByteArray = encodeProtobuf(msgType, payload, requestId)
 
     /**
      * Decode a protobuf message
      */
-    override fun decode(data: ByteArray): Pair<String, ByteArray> = decodeProtobuf(data)
+    override fun decodeEnvelope(data: ByteArray): ListenTogetherEnvelope = decodeProtobuf(data)
 
     /**
      * Encode message using Protocol Buffers
@@ -83,6 +89,7 @@ class MessageCodec(
     private fun encodeProtobuf(
         msgType: String,
         payload: Any?,
+        requestId: Long,
     ): ByteArray {
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadMatchesMessageType(msgType, payload)) { "Invalid payload for Listen Together message type: $msgType" }
@@ -112,6 +119,7 @@ class MessageCodec(
                     com.google.protobuf.ByteString
                         .copyFrom(payloadBytes),
                 ).setCompressed(compressed)
+                .setRequestId(requestId)
                 .build()
 
         return envelope.toByteArray().also {
@@ -122,7 +130,7 @@ class MessageCodec(
     /**
      * Decode protobuf message
      */
-    private fun decodeProtobuf(data: ByteArray): Pair<String, ByteArray> {
+    private fun decodeProtobuf(data: ByteArray): ListenTogetherEnvelope {
         require(data.size <= MAX_ENVELOPE_BYTES) { "Listen Together envelope exceeds the size limit" }
         val envelope = Listentogether.Envelope.parseFrom(data)
         require(envelope.type in knownMessageTypes) { "Unsupported Listen Together message type: ${envelope.type}" }
@@ -134,7 +142,7 @@ class MessageCodec(
         }
         require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
 
-        return Pair(envelope.type, payloadBytes)
+        return ListenTogetherEnvelope(envelope.type, payloadBytes, envelope.requestId)
     }
 
     /**
@@ -217,8 +225,11 @@ class MessageCodec(
                         .setServerTime(payload.serverTime ?: 0)
                         .setRevision(payload.revision)
                         .setCapturedAtServerTime(payload.capturedAtServerTime ?: 0)
+                        .setReplaceQueue(payload.replaceQueue)
+                        .setHostSequence(payload.hostSequence)
 
                 payload.trackId?.let { builder.setTrackId(it) }
+                payload.originUserId?.let { builder.setOriginUserId(it) }
                 payload.trackInfo?.let { builder.setTrackInfo(trackInfoToProto(it)) }
                 payload.queueTitle?.let { builder.setQueueTitle(it) }
                 payload.queue?.forEach { track ->
@@ -233,6 +244,12 @@ class MessageCodec(
                     .newBuilder()
                     .setClientTime(payload.clientTime)
                     .setSequence(payload.sequence)
+                    .setHasPosition(payload.hasPosition)
+                    .setTrackId(payload.trackId ?: "")
+                    .setPosition(payload.position)
+                    .setPositionCapturedAtServerTime(payload.positionCapturedAtServerTime)
+                    .setHasStateHash(payload.hasStateHash)
+                    .setStateHash(payload.stateHash.toInt())
                     .build()
             }
 
@@ -240,6 +257,7 @@ class MessageCodec(
                 Listentogether.BufferReadyPayload
                     .newBuilder()
                     .setTrackId(payload.trackId)
+                    .setTrackRevision(payload.trackRevision)
                     .build()
             }
 
@@ -285,6 +303,7 @@ class MessageCodec(
                     .setSupportsProtobuf(payload.supportsProtobuf)
                     .setSupportsCompression(payload.supportsCompression)
                     .setClientVersion(payload.clientVersion)
+                    .addAllFeatures(payload.features)
                     .build()
             }
 
@@ -294,6 +313,24 @@ class MessageCodec(
                     .setSupportsProtobuf(payload.supportsProtobuf)
                     .setSupportsCompression(payload.supportsCompression)
                     .setServerVersion(payload.serverVersion)
+                    .addAllFeatures(payload.features)
+                    .setCanHost(payload.canHost)
+                    .build()
+            }
+
+            is ServerRestartingPayload -> {
+                Listentogether.ServerRestartingPayload
+                    .newBuilder()
+                    .setEtaMs(payload.etaMs)
+                    .setReason(payload.reason ?: "")
+                    .build()
+            }
+
+            is SuggestionSubmittedPayload -> {
+                Listentogether.SuggestionSubmittedPayload
+                    .newBuilder()
+                    .setSuggestionId(payload.suggestionId)
+                    .setTrackInfo(trackInfoToProto(payload.trackInfo))
                     .build()
             }
 
@@ -384,6 +421,9 @@ class MessageCodec(
                     .setServerReceiveTime(payload.serverReceiveTime)
                     .setServerSendTime(payload.serverSendTime)
                     .setSequence(payload.sequence)
+                    .setDriftValid(payload.driftValid)
+                    .setDriftMs(payload.driftMs)
+                    .setStateMismatch(payload.stateMismatch)
                     .build()
             }
 
@@ -413,6 +453,7 @@ class MessageCodec(
                 payload.currentTrack?.let { builder.setCurrentTrack(trackInfoToProto(it)) }
                 payload.queue?.forEach { builder.addQueue(trackInfoToProto(it)) }
                 payload.volume?.let { builder.setVolume(it) }
+                payload.queueTitle?.let { builder.setQueueTitle(it) }
                 builder.build()
             }
 
@@ -482,12 +523,7 @@ class MessageCodec(
     ): Any? {
         require(msgType in knownMessageTypes) { "Unsupported Listen Together message type: $msgType" }
         require(payloadBytes.size <= MAX_PAYLOAD_BYTES) { "Listen Together payload exceeds the size limit" }
-        if (payloadBytes.isEmpty()) {
-            require(msgType == MessageTypes.LEAVE_ROOM || msgType == MessageTypes.REQUEST_SYNC) {
-                "Payload is required for Listen Together message type: $msgType"
-            }
-            return null
-        }
+        if (payloadBytes.isEmpty() && msgType in payloadlessMessageTypes) return null
 
         return decodeProtobufPayload(msgType, payloadBytes)
     }
@@ -526,7 +562,7 @@ class MessageCodec(
 
             MessageTypes.BUFFER_READY -> {
                 val pb = Listentogether.BufferReadyPayload.parseFrom(payloadBytes)
-                BufferReadyPayload(pb.trackId)
+                BufferReadyPayload(pb.trackId, pb.trackRevision)
             }
 
             MessageTypes.KICK_USER -> {
@@ -541,7 +577,16 @@ class MessageCodec(
 
             MessageTypes.PING -> {
                 val pb = Listentogether.PingPayload.parseFrom(payloadBytes)
-                PingPayload(pb.clientTime, pb.sequence)
+                PingPayload(
+                    clientTime = pb.clientTime,
+                    sequence = pb.sequence,
+                    hasPosition = pb.hasPosition,
+                    trackId = pb.trackId.takeIf { it.isNotEmpty() },
+                    position = pb.position,
+                    positionCapturedAtServerTime = pb.positionCapturedAtServerTime,
+                    hasStateHash = pb.hasStateHash,
+                    stateHash = pb.stateHash.toLong() and 0xFFFFFFFFL,
+                )
             }
 
             MessageTypes.RECONNECT -> {
@@ -566,6 +611,7 @@ class MessageCodec(
 
             MessageTypes.ROOM_CREATED -> {
                 val pb = Listentogether.RoomCreatedPayload.parseFrom(payloadBytes)
+                require(pb.roomCode.isNotBlank() && pb.userId.isNotBlank() && pb.sessionToken.isNotBlank()) { "Missing room identifiers" }
                 RoomCreatedPayload(pb.roomCode, pb.userId, pb.sessionToken)
             }
 
@@ -576,6 +622,9 @@ class MessageCodec(
 
             MessageTypes.JOIN_APPROVED -> {
                 val pb = Listentogether.JoinApprovedPayload.parseFrom(payloadBytes)
+                require(pb.hasState()) { "Missing room state" }
+                require(pb.sessionToken.isNotBlank()) { "Missing room session token" }
+                validateRoomResponse(pb.roomCode, pb.userId, protoToRoomState(pb.state))
                 JoinApprovedPayload(
                     pb.roomCode,
                     pb.userId,
@@ -605,7 +654,15 @@ class MessageCodec(
 
             MessageTypes.PONG -> {
                 val pb = Listentogether.PongPayload.parseFrom(payloadBytes)
-                PongPayload(pb.clientTime, pb.serverReceiveTime, pb.serverSendTime, pb.sequence)
+                PongPayload(
+                    pb.clientTime,
+                    pb.serverReceiveTime,
+                    pb.serverSendTime,
+                    pb.sequence,
+                    pb.driftValid,
+                    pb.driftMs,
+                    pb.stateMismatch,
+                )
             }
 
             MessageTypes.BUFFER_WAIT -> {
@@ -643,11 +700,14 @@ class MessageCodec(
                     queue = pb.queueList.map { protoToTrackInfo(it) },
                     volume = pb.volume,
                     revision = pb.revision,
+                    queueTitle = pb.queueTitle.takeIf { it.isNotEmpty() },
                 )
             }
 
             MessageTypes.RECONNECTED -> {
                 val pb = Listentogether.ReconnectedPayload.parseFrom(payloadBytes)
+                require(pb.hasState()) { "Missing room state" }
+                validateRoomResponse(pb.roomCode, pb.userId, protoToRoomState(pb.state))
                 ReconnectedPayload(
                     pb.roomCode,
                     pb.userId,
@@ -691,12 +751,22 @@ class MessageCodec(
 
             MessageTypes.CLIENT_CAPABILITIES -> {
                 val pb = Listentogether.ClientCapabilities.parseFrom(payloadBytes)
-                ClientCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.clientVersion)
+                ClientCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.clientVersion, pb.featuresList)
             }
 
             MessageTypes.SERVER_CAPABILITIES -> {
                 val pb = Listentogether.ServerCapabilities.parseFrom(payloadBytes)
-                ServerCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.serverVersion)
+                ServerCapabilities(pb.supportsProtobuf, pb.supportsCompression, pb.serverVersion, pb.featuresList, pb.canHost)
+            }
+
+            MessageTypes.SERVER_RESTARTING -> {
+                val pb = Listentogether.ServerRestartingPayload.parseFrom(payloadBytes)
+                ServerRestartingPayload(pb.etaMs, pb.reason.takeIf { it.isNotEmpty() })
+            }
+
+            MessageTypes.SUGGESTION_SUBMITTED -> {
+                val pb = Listentogether.SuggestionSubmittedPayload.parseFrom(payloadBytes)
+                SuggestionSubmittedPayload(pb.suggestionId, protoToTrackInfo(pb.trackInfo))
             }
 
             else -> {
@@ -718,6 +788,9 @@ class MessageCodec(
             serverTime = pb.serverTime.takeIf { it > 0 },
             revision = pb.revision,
             capturedAtServerTime = pb.capturedAtServerTime.takeIf { it > 0 },
+            replaceQueue = pb.replaceQueue,
+            originUserId = pb.originUserId.takeIf { it.isNotEmpty() },
+            hostSequence = pb.hostSequence,
         )
     }
 
@@ -748,6 +821,7 @@ class MessageCodec(
                 .setVolume(state.volume)
                 .addAllQueue(state.queue.map(::trackInfoToProto))
                 .setRevision(state.revision)
+                .setQueueTitle(state.queueTitle ?: "")
         state.currentTrack?.let { builder.setCurrentTrack(trackInfoToProto(it)) }
         return builder.build()
     }
@@ -792,5 +866,6 @@ class MessageCodec(
             volume = proto.volume,
             queue = proto.queueList.map { protoToTrackInfo(it) },
             revision = proto.revision,
+            queueTitle = proto.queueTitle.takeIf { it.isNotEmpty() },
         )
 }

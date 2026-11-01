@@ -3,6 +3,8 @@
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root_dir"
+gradle="${GRADLE:-$root_dir/gradlew}"
 app_image="$root_dir/dist/Metrolist.AppImage"
 tools_dir="$root_dir/tools"
 appimagetool="$tools_dir/appimagetool.AppImage"
@@ -42,8 +44,8 @@ fi
 
 printf '%s  %s\n' "$appimagetool_sha256" "$appimagetool" | sha256sum --check --status
 
-./gradlew :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
+chmod +x "$appimagetool"
+"$gradle" :desktopApp:createAppImageLocal --no-daemon --no-configuration-cache "$@"
 
-if [[ -f "$app_image" ]]; then
-  chmod +x "$app_image"
-fi
+test -s "$app_image" || { echo "AppImage build produced no output: $app_image" >&2; exit 1; }
+chmod +x "$app_image"

@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -8,7 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 
-internal const val SPEED_DIAL_ITEM_LIMIT = 27
+internal const val SPEED_DIAL_ITEM_LIMIT = SpeedDialDao.MAX_PINNED_ITEMS
 
 fun shouldShowSpeedDialSurprise(
     mediaItemCount: Int,
@@ -42,10 +43,14 @@ internal fun <T> personalizedSection(
 internal fun mergeSpeedDialItems(
     pinned: List<YTItem>,
     recommendations: List<YTItem>,
-): List<YTItem> =
-    (enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }) + recommendations)
+): List<YTItem> {
+    val pins = enrichSpeedDialPins(pinned, recommendations.associateBy { it.id }).distinctBy(::canonicalHomeItemId)
+    // Reserve Surprise's tile when filling recommendations, without hiding stored pins.
+    val mediaItemLimit = maxOf(SPEED_DIAL_ITEM_LIMIT - 1, pins.size)
+    return (pins + recommendations)
         .distinctBy(::canonicalHomeItemId)
-        .take(SPEED_DIAL_ITEM_LIMIT)
+        .take(mediaItemLimit)
+}
 
 internal fun enrichSpeedDialPins(
     pinned: List<YTItem>,
@@ -88,7 +93,7 @@ internal fun enrichSpeedDialPins(
             pin is PlaylistItem && stored is PlaylistItem -> {
                 stored.copy(
                     title = stored.title.ifBlank { pin.title },
-                    thumbnail = stored.thumbnail.orFallback(pin.thumbnail),
+                    thumbnail = pin.thumbnail.orFallback(stored.thumbnail),
                     author = stored.author.orFallback(pin.author),
                     songCount = stored.songCount.orFallback(pin.songCount),
                     playEndpointParams = stored.playEndpointParams.orFallback(pin.playEndpointParams),

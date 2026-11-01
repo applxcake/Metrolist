@@ -1,14 +1,15 @@
 package com.metrolist.desktop.utils
 
+import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.PropertiesSettings
 import com.sun.jna.Platform
-import dev.nucleusframework.media.control.MediaControlEvent
-import dev.nucleusframework.media.control.MediaControlService
 import org.junit.Assume.assumeTrue
 import java.io.File
 import java.net.URLClassLoader
+import java.util.Properties
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,7 +17,7 @@ import kotlin.test.assertTrue
 
 class MprisVolumeIntegrationTest {
     @Test
-    fun playerctlSetterUpdatesAppVolumeAndEmitsPropertiesChangedOnAnIsolatedBus() {
+    fun playerctlSetterUpdatesPlayerStateAndEmitsPropertiesChangedOnAnIsolatedBus() {
         assumeTrue(Platform.isLinux())
         assumeTrue(listOf("dbus-run-session", "playerctl", "gdbus").all { File("/usr/bin/$it").canExecute() })
         val classpath =
@@ -52,23 +53,10 @@ class MprisVolumeIntegrationTest {
 object MprisVolumeProbe {
     @JvmStatic
     fun main(args: Array<String>) {
-        check(MediaControlService.isAvailable())
-        val appVolume = AtomicReference(0.15f)
-        MediaControlService.configure(dbusName = "org.mpris.MediaPlayer2.metrolist", displayName = "Metrolist")
-        MediaControlService.attach { event ->
-            if (event is MediaControlEvent.SetVolume) {
-                applySystemVolume(event.volume) { volume ->
-                    appVolume.set(volume)
-                    MediaControlService.setVolume(volume.toDouble())
-                }
-            }
-        }
-        MediaControlService.setVolume(appVolume.get().toDouble())
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (runCatching { command("playerctl", "-p", "metrolist", "volume") }.isFailure) {
-            check(System.nanoTime() < deadline) { "MPRIS service never appeared" }
-            Thread.sleep(50)
-        }
+        Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+        PlayerState.setVolumeLevel(0.15f)
+        SystemMediaManager.initialize()
+        awaitVolume(0.15)
         val ready = CountDownLatch(1)
         val changed = CountDownLatch(1)
         val monitor =
@@ -94,8 +82,7 @@ object MprisVolumeProbe {
             check(ready.await(5, TimeUnit.SECONDS)) { "Signal monitor never became ready" }
             command("playerctl", "-p", "metrolist", "volume", "0.5")
             check(changed.await(5, TimeUnit.SECONDS)) { "Volume PropertiesChanged signal missing" }
-            check(appVolume.get() == 0.5f)
-            check(command("playerctl", "-p", "metrolist", "volume").trim().toDouble() == 0.5)
+            awaitVolume(0.5)
             for ((requested, expected) in listOf(-0.5 to 0f, 1.5 to 1f)) {
                 command(
                     "gdbus",
@@ -111,15 +98,28 @@ object MprisVolumeProbe {
                     "Volume",
                     "<double $requested>",
                 )
-                check(appVolume.get() == expected)
-                check(command("playerctl", "-p", "metrolist", "volume").trim().toDouble() == expected.toDouble())
+                awaitVolume(expected.toDouble())
             }
             println("MPRIS volume round trip passed")
         } finally {
             monitor.destroyForcibly()
             reader.join(1000)
-            MediaControlService.detach()
+            SystemMediaManager.shutdown()
+            Settings.replaceSharedForTest(null)
         }
+    }
+
+    private fun awaitVolume(expected: Double) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline) {
+            if (PlayerState.volume == expected.toFloat() &&
+                runCatching { command("playerctl", "-p", "metrolist", "volume").trim().toDouble() }.getOrNull() == expected
+            ) {
+                return
+            }
+            Thread.sleep(50)
+        }
+        error("Volume never reached $expected: app=${PlayerState.volume}")
     }
 
     private fun command(vararg args: String): String {

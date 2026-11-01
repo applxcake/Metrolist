@@ -89,6 +89,8 @@ jobs:
         shell: pwsh
         working-directory: metro-wv2-helper
         run: |
+          dotnet run --project tests/LoginCompletion.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "Windows login helper tests failed with exit code $LASTEXITCODE" }
           $output = "../desktopApp/src/desktopMain/resources/windows"
           dotnet publish "metro-wv2-helper.csproj" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PublishReadyToRun=true
           if ($LASTEXITCODE -ne 0) { throw "Windows login helper build failed with exit code $LASTEXITCODE" }

@@ -35,10 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -59,11 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_available_title
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
@@ -142,28 +139,9 @@ private fun Material3SettingsItemRow(
     isLast: Boolean = false,
     horizontalPadding: Dp = 16.dp,
 ) {
-    // Define corner radius based on position in group
-    val cornerRadius = 20.dp
-    val reducedRadius = 5.dp
-
-    val animatedCornerRadius by animateFloatAsState(
-        targetValue = if (isFirst || isLast) cornerRadius.value else reducedRadius.value,
-        animationSpec = tween(300),
-        label = "cornerRadius",
-    )
-
-    // Create shape based on position
-    val shape =
-        RoundedCornerShape(
-            topStart = if (isFirst) animatedCornerRadius.dp else reducedRadius,
-            topEnd = if (isFirst) animatedCornerRadius.dp else reducedRadius,
-            bottomStart = if (isLast) animatedCornerRadius.dp else reducedRadius,
-            bottomEnd = if (isLast) animatedCornerRadius.dp else reducedRadius,
-        )
-
-    val showIconContainer = LocalShowIconContainer.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberHapticManager()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -213,6 +191,7 @@ private fun Material3SettingsItemRow(
                             interactionSource = interactionSource,
                             indication = null,
                             enabled = item.enabled && item.onClick != null,
+                            onClickLabel = item.onClickLabel,
                             onClick = {
                                 Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
@@ -231,38 +210,21 @@ private fun Material3SettingsItemRow(
             item.leadingContent.invoke()
             Spacer(modifier = Modifier.width(16.dp))
         } else if (item.icon != null) {
-            if (showIconContainer) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(
-                                item.iconContainerColor ?: MaterialTheme.colorScheme.primary.copy(
-                                    alpha = if (item.isHighlighted) 0.15f else 0.1f,
-                                ),
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    IconWithBadge(item)
-                }
-            } else {
-                Box(
-                    modifier = Modifier.size(32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        item.icon,
-                        contentDescription = null,
-                        tint =
-                            if (!item.enabled) {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+            Box(
+                modifier = Modifier.size(32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    item.icon,
+                    contentDescription = null,
+                    tint =
+                        if (!item.enabled) {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.size(24.dp),
+                )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -310,47 +272,6 @@ private fun Material3SettingsItemRow(
     }
 }
 
-@Composable
-private fun IconWithBadge(item: Material3SettingsItem) {
-    if (item.showBadge) {
-        BadgedBox(
-            badge = {
-                Badge(
-                    containerColor = MaterialTheme.colorScheme.error,
-                )
-            },
-        ) {
-            Icon(
-                item.icon!!,
-                contentDescription = null,
-                tint =
-                    item.iconTint ?: if (!item.enabled) {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    } else if (item.isHighlighted) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
-                    },
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    } else {
-        Icon(
-            item.icon!!,
-            contentDescription = null,
-            tint =
-                item.iconTint ?: if (!item.enabled) {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                } else if (item.isHighlighted) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
-                },
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
 /**
  * Data class for Material 3 settings item
  */
@@ -364,11 +285,11 @@ data class Material3SettingsItem(
     val badgeDescription: String? = null,
     val isHighlighted: Boolean = false,
     val enabled: Boolean = true,
-    val iconContainerColor: Color? = null,
     val iconTint: Color? = null,
     val searchTitle: String? = null,
     val searchDescription: String? = null,
     val modifier: Modifier = Modifier,
     val checked: Boolean? = null,
+    val onClickLabel: String? = null,
     val onClick: (() -> Unit)? = null,
 )

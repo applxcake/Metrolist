@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -30,13 +32,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,11 +52,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -59,16 +66,17 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
@@ -88,9 +96,11 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -100,11 +110,25 @@ fun FloatingSearchOverlay(
     onDismiss: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
-    var query by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString()
     var selectedIndex by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(queryState) {
+        snapshotFlow { queryState.text.toString() }.drop(1).collect {
+            SearchState.onQueryChange(it)
+            selectedIndex = -1
+        }
+    }
 
-    // Internal state to trigger exit animations before actual dismissal
+    // Internal state to trigger exit animations before actual dismissal.
+    // Start false; LaunchedEffect(Unit) sets it true in the first frame.
     var isVisible by remember { mutableStateOf(false) }
+    // Track whether the overlay has ever become visible so the exit path of
+    // LaunchedEffect(isVisible) doesn't fire onDismiss on the initial frame
+    // before LaunchedEffect(Unit) has had a chance to set isVisible = true.
+    var hasBeenVisible by remember { mutableStateOf(false) }
 
     val items = SearchState.searchHistory
     val remoteSuggestions = SearchState.searchSuggestions
@@ -146,7 +170,9 @@ fun FloatingSearchOverlay(
 
     LaunchedEffect(selectedIndex) {
         if (selectedIndex >= 0) {
-            val targetPx = (selectedIndex * 48).coerceAtMost(scrollState.maxValue)
+            // Convert the per-row height estimate to real pixels for the current display density.
+            val rowHeightPx = with(density) { 40.dp.roundToPx() }
+            val targetPx = (selectedIndex * rowHeightPx).coerceAtMost(scrollState.maxValue)
             scrollState.animateScrollTo(targetPx)
         } else {
             scrollState.animateScrollTo(0)
@@ -156,6 +182,7 @@ fun FloatingSearchOverlay(
     // Trigger entrance animation and focus
     LaunchedEffect(Unit) {
         isVisible = true
+        hasBeenVisible = true
         SearchState.refreshSearchHistory()
     }
 
@@ -164,14 +191,30 @@ fun FloatingSearchOverlay(
         if (isVisible) {
             delay(100.milliseconds) // Small delay to ensure TextField is ready for focus
             focusRequester.requestFocus()
-        } else {
+        } else if (hasBeenVisible) {
+            // Only run the dismiss path after the overlay has actually appeared,
+            // preventing a phantom onDismiss() call on the initial frame.
             delay(220.milliseconds) // Wait for scrim + card exit animations to fully complete
             onDismiss()
         }
     }
 
     val animateDismiss = {
+        focusManager.clearFocus()
         isVisible = false
+    }
+
+    // When external code (shortcuts, Esc from global handler) sets showFloatingSearch = false
+    // directly, intercept it here and run the proper animated dismissal instead of an
+    // instant removal from composition.
+    LaunchedEffect(UiState.showFloatingSearch) {
+        if (!UiState.showFloatingSearch && isVisible) {
+            animateDismiss()
+            // Restore the flag so the `if (UiState.showFloatingSearch)` in Main.kt keeps this
+            // composable in the tree long enough for the exit animation to complete.
+            // onDismiss() will set it to false again after the delay.
+            UiState.showFloatingSearch = true
+        }
     }
 
     val performSubmitSearch = {
@@ -232,6 +275,7 @@ fun FloatingSearchOverlay(
         label = "scrimAlpha",
     )
 
+    var queryFocused by remember { mutableStateOf(false) }
     val searchPaneTitle = stringResource(Res.string.search)
 
     Box(
@@ -281,7 +325,7 @@ fun FloatingSearchOverlay(
                         .fillMaxWidth()
                         .focusGroup()
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown) {
+                            if (event.type == KeyEventType.KeyDown && (queryFocused || event.key == Key.Escape)) {
                                 when (event.key) {
                                     Key.Escape -> {
                                         animateDismiss()
@@ -306,8 +350,7 @@ fun FloatingSearchOverlay(
                                         // Fill the selected suggestion text into the query field
                                         if (selectedIndex in querySuggestions.indices) {
                                             val suggestion = querySuggestions[selectedIndex].first
-                                            query = suggestion
-                                            SearchState.onQueryChange(suggestion)
+                                            queryState.setTextAndPlaceCursorAtEnd(suggestion)
                                             selectedIndex = -1
                                             true
                                         } else {
@@ -350,12 +393,7 @@ fun FloatingSearchOverlay(
                         Box(Modifier.weight(1f)) {
                             val searchMusicDesc = stringResource(Res.string.search_music)
                             BasicTextField(
-                                value = query,
-                                onValueChange = {
-                                    query = it
-                                    SearchState.onQueryChange(it)
-                                    selectedIndex = -1
-                                },
+                                state = queryState,
                                 textStyle =
                                     MaterialTheme.typography.titleLarge.copy(
                                         color = colorScheme.onSurface,
@@ -365,12 +403,13 @@ fun FloatingSearchOverlay(
                                     Modifier
                                         .fillMaxWidth()
                                         .semantics { contentDescription = searchMusicDesc }
+                                        .onFocusChanged { queryFocused = it.isFocused }
                                         .focusRequester(focusRequester),
-                                singleLine = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = { performSubmitSearch() }),
-                                decorationBox = { inner ->
+                                onKeyboardAction = { performSubmitSearch() },
+                                decorator = { inner ->
                                     Box(contentAlignment = Alignment.CenterStart) {
                                         if (query.isEmpty()) {
                                             Text(
@@ -385,10 +424,13 @@ fun FloatingSearchOverlay(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = {
-                                query = ""
-                                SearchState.onQueryChange("")
-                            }, modifier = Modifier.size(40.dp)) {
+                            IconButton(
+                                onClick = {
+                                    queryState.setTextAndPlaceCursorAtEnd("")
+                                },
+                                modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
                                     stringResource(Res.string.clear),
@@ -414,7 +456,7 @@ fun FloatingSearchOverlay(
                                 Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 300.dp)
-                                    .verticalScroll(scrollState)
+                                    .verticalScrollWithDrag(scrollState)
                                     .padding(vertical = 6.dp),
                         ) {
                             querySuggestions.forEachIndexed { index, suggestion ->
@@ -429,10 +471,7 @@ fun FloatingSearchOverlay(
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(bg)
-                                            .semantics {
-                                                selected = isSelected
-                                                role = Role.RadioButton
-                                            }.clickable {
+                                            .clickable(role = Role.Button) {
                                                 if (PlayerState.isExpanded) PlayerState.exitExpanded()
                                                 SearchState.search(entry)
                                                 animateDismiss()
@@ -464,6 +503,7 @@ fun FloatingSearchOverlay(
                                         IconButton(
                                             onClick = { SearchState.removeSearchQuery(entry) },
                                             modifier = Modifier.size(40.dp),
+                                            shapes = IconButtonDefaults.shapes(),
                                         ) {
                                             Icon(
                                                 MetrolistIcons.Default.Close,
@@ -487,11 +527,7 @@ fun FloatingSearchOverlay(
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 6.dp, vertical = 1.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(bg)
-                                                .semantics {
-                                                    selected = isSelected
-                                                    role = Role.RadioButton
-                                                },
+                                                .background(bg),
                                     ) {
                                         YTListItem(item, colorScheme) {
                                             when (item) {

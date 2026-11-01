@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
@@ -14,6 +16,7 @@ import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
 import com.metrolist.android.ui.player.prepareCanvasClips
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.android.utils.artworkUiVisible
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
@@ -46,14 +49,18 @@ class AndroidPlayerPlatformServices(
     private val directCanvasProvider: DirectCanvasProvider,
 ) : PlayerPlatformServices {
     override val supportsCanvasPreloading = true
+    override val artworkVisible = artworkUiVisible(context)
 
     override fun onMemoryPressure(trim: () -> Unit) {
         context.registerComponentCallbacks(
             object : ComponentCallbacks2 {
                 override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
+                @Deprecated("Required by ComponentCallbacks on Android versions before API 34")
                 override fun onLowMemory() = trim()
 
+                // API 28-33 still deliver running-low events; UI_HIDDEN alone would miss them.
+                @Suppress("DEPRECATION")
                 override fun onTrimMemory(level: Int) {
                     if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trim()
                 }
@@ -64,17 +71,7 @@ class AndroidPlayerPlatformServices(
     override suspend fun extractArtworkColors(
         songId: String,
         thumbnailUrl: String,
-    ): PlayerArtworkColors? {
-        val request =
-            ImageRequest
-                .Builder(context)
-                .data(canonicalArtworkUrl(thumbnailUrl))
-                .size(128, 128)
-                .allowHardware(false)
-                .build()
-        val result = imageLoader.execute(request) as? SuccessResult ?: return null
-        return withContext(Dispatchers.Default) { PlayerColorExtractor.extractColors(result.image.toBitmap(), DefaultThemeColor) }
-    }
+    ): PlayerArtworkColors? = PlayerColorExtractor.extractColors(context, imageLoader, thumbnailUrl, DefaultThemeColor)
 
     override fun shareText(text: String) {
         val intent =
@@ -84,6 +81,11 @@ class AndroidPlayerPlatformServices(
                 putExtra(Intent.EXTRA_TEXT, text)
             }
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    override fun copyText(text: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("Metrolist", text))
     }
 
     override suspend fun spotifyCanvas(
@@ -129,14 +131,16 @@ class AndroidPlayerPlatformServices(
         quality: MusicVideoQuality,
         preload: Boolean,
     ): MusicVideoCanvas {
+        if (preload) cachedMusicVideoCanvas(songId, mode, quality)?.let { return it }
         val cacheKey = CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}")
-        if (!preload) {
-            val streamingKey =
-                if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
-                    CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
-                } else {
-                    cacheKey
-                }
+        val streamingKey =
+            if (mode == YouTubeCanvasMode.SHORT_CLIPS) {
+                CanvasCache.key(songId, CanvasContentSource.YOUTUBE_MUSIC_VIDEO.name, "${quality.name}:${mode.name}:stream")
+            } else {
+                cacheKey
+            }
+        // The renderer starts streaming immediately and prepares its local loop in the background.
+        if (!preload || Settings.shared.animatedArtworkCacheSize == 0) {
             return canvas.copy(cacheKey = streamingKey)
         }
         val resource = canvas.resource
@@ -191,17 +195,12 @@ class AndroidPlayerPlatformServices(
                         cache = CanvasCache.get(context),
                         cacheKey = cacheKey,
                     )
-                val cached = CanvasCache.get(context).find(cacheKey)
+                prepared.temporaryFile?.delete()
+                val cached = prepared.cached
                 if (cached != null) {
-                    canvas.copy(cacheKey = cacheKey, cachedUrl = cached.url)
+                    canvas.copy(clips = prepared.clips, cacheKey = cacheKey, cachedUrl = cached.url)
                 } else {
-                    localMusicVideoCanvas(
-                        songId,
-                        cacheKey,
-                        prepared.mimeType,
-                        prepared.durationMs,
-                        cacheKey,
-                    ).copy(videoBytes = prepared.bytes)
+                    canvas.copy(clips = prepared.clips, cacheKey = streamingKey)
                 }
             } finally {
                 closeOnCancellation.cancel()

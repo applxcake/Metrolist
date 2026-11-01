@@ -23,8 +23,8 @@ val composeStateModule =
     module {
         single<MusicDatabase> { getDatabaseBuilder().build() }
         single<LocalAudioSource> {
-            LocalAudioSource { id, _ ->
-                DownloadManager.getLocalPlaybackResource(id) ?: SongCacheManager.getCachedPlaybackResource(id)
+            LocalAudioSource { id, song ->
+                DownloadManager.getLocalPlaybackResource(id, song) ?: SongCacheManager.getCachedPlaybackResource(id, song)
             }
         }
         single<DatabaseDao> { get<MusicDatabase>().dao() }

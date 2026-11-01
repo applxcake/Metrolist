@@ -3,6 +3,7 @@ package com.metrolist.shared.utils
 import java.awt.Desktop
 import java.awt.GraphicsEnvironment
 import java.net.URI
+import java.util.Locale
 import kotlin.system.exitProcess
 
 actual fun restartApp() {
@@ -25,15 +26,19 @@ actual fun openUrl(url: String) {
     ProcessBuilder(*command).start()
 }
 
-actual fun tryOpenUrl(url: String): Boolean {
+actual fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+) {
     if (runCatching {
             check(Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE))
             Desktop.getDesktop().browse(URI(url))
         }.isSuccess
     ) {
-        return true
+        onResult(true)
+        return
     }
-    return (OsUtil.isLinux || OsUtil.isMac) && runCatching { openUrl(url) }.isSuccess
+    onResult((OsUtil.isLinux || OsUtil.isMac) && runCatching { openUrl(url) }.isSuccess)
 }
 
 actual fun getDeviceDisplayMaxVideoHeight(): Int =
@@ -65,7 +70,7 @@ actual val isPullToRefreshSupported: Boolean = false
 
 actual val isDesktop: Boolean = true
 
-actual fun getSystemLanguage(): String =
-    java.util.Locale
-        .getDefault()
-        .language
+// Capture before the desktop host applies the app-language override.
+val desktopSystemLocale: Locale = Locale.getDefault()
+
+actual fun getSystemLanguage(): String = desktopSystemLocale.language

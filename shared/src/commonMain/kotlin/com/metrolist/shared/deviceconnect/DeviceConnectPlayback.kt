@@ -20,10 +20,13 @@ enum class DcPlaybackAction {
     PLAY_NEXT,
     REMOVE,
     MOVE,
+    REORDER,
     CLEAR,
     SHUFFLE,
     REPEAT,
     SPEED,
+    PITCH,
+    VOLUME,
     RESTORE_QUEUE,
     REPLACE_CURRENT,
 }
@@ -36,13 +39,17 @@ data class DcPlaybackCommand(
     val toIndex: Int = -1,
     val positionMs: Long = 0L,
     val enabled: Boolean? = null,
+    val preserveHistory: Boolean = true,
     val repeatMode: DcRepeatMode? = null,
     val speed: Float = 1f,
+    val pitch: Float? = null,
     val title: String? = null,
     val finite: Boolean = true,
     val indices: Set<Int> = emptySet(),
     val queue: MusicQueueSnapshot? = null,
     val expectedTrackRevision: Long? = null,
+    val order: List<Int> = emptyList(),
+    val volume: Float? = null,
 )
 
 @Serializable
@@ -63,9 +70,11 @@ data class DcLocalPlaybackState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val speed: Float = 1f,
+    val pitch: Float? = null,
     val ready: Boolean = false,
     val finite: Boolean = true,
     val scrobbleSession: DcScrobbleSession? = null,
+    val volume: Float = 1f,
 )
 
 /** The target device's playback at one instant; [playback] position is valid at [anchorTimeMs] on the target's clock. */
@@ -106,19 +115,29 @@ data class DcSyncState(
 
 /** Mutations apply on the platform's player dispatcher, bypassing local command routing. */
 interface DeviceConnectPlaybackPort {
+    /** Another output, such as Cast, takes precedence over automatic device selection. */
+    val canStartDefaultPlayback: Boolean get() = true
+
     suspend fun snapshot(): DcLocalPlaybackState
 
+    /** Applies queue and transport state, preserving this device's local volume. */
     suspend fun apply(
         snapshot: DcPlaybackSnapshot,
         positionMs: Long,
         shouldCommit: () -> Boolean,
     )
 
+    /** Publishes remote metadata and a clock without resolving or decoding media. Null leaves a paused local queue. */
+    suspend fun setControllerPlayback(playback: DcLocalPlaybackState?)
+
     suspend fun setPlaying(playing: Boolean)
 
     suspend fun seekTo(positionMs: Long)
 
     suspend fun setSpeed(speed: Float)
+
+    /** Changes the audible target's volume without reloading or seeking playback. */
+    suspend fun setVolume(volume: Float)
 
     /** Mutes only the renderer; the implementation must preserve logical playback and saved volume. */
     suspend fun setAudioOutputEnabled(enabled: Boolean)
@@ -167,8 +186,13 @@ data class DcSyncMessage(
     val durationMs: Long = 0L,
     val playing: Boolean = false,
     val speed: Float = 1f,
+    val pitch: Float? = null,
     val repeatMode: DcRepeatMode = DcRepeatMode.OFF,
     val seek: Boolean = false,
+    /** Clock-capable peers freeze extrapolation while the audible player buffers. */
+    val ready: Boolean = true,
+    val scrobbleSession: DcScrobbleSession? = null,
+    val volume: Float = 1f,
     /** On [DcSyncMessageType.ATTACH]: an idle device probing for playback; a peer with nothing playing stays silent. */
     val auto: Boolean = false,
     /** On [DcSyncMessageType.RELEASE]: the target should also pause. */

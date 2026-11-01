@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
-// Media3's libopus decoder (vendored from androidx/media 1.11.1, decoder_opus) decodes in-process
+// Media3's libopus decoder (vendored from androidx/media 1.12.0-alpha02, decoder_opus) decodes in-process
 // instead of round-tripping every 20 ms Opus frame through the platform codec service.
 val opusNdkVersion = libs.versions.androidNdk.get()
 val opusCmakeVersion = "3.22.1"
@@ -15,10 +15,12 @@ val opusAbis = listOf("arm64-v8a", "armeabi-v7a")
 
 android {
     namespace = "com.metrolist.opus"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
-        minSdk = 28
+        minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -78,6 +80,8 @@ abstract class BuildOpusJni
             fs.delete { delete(outputDirectory) }
             for (abi in abis.get()) {
                 val buildDir = workDirectory.get().asFile.resolve(abi)
+                // Reconfiguring a stale tree for a new ANDROID_PLATFORM produced a larger library than a clean build.
+                fs.delete { delete(buildDir) }
                 exec.exec {
                     commandLine(
                         cmakeBin.resolve("cmake$executableSuffix"),
@@ -131,7 +135,7 @@ val buildOpusJni =
         ndkVersion.set(opusNdkVersion)
         cmakeVersion.set(opusCmakeVersion)
         abis.set(opusAbis)
-        minSdk.set(28)
+        minSdk.set(24)
         sdkDirectory.set(androidComponents.sdkComponents.sdkDirectory)
         workDirectory.set(layout.buildDirectory.dir("opus-cmake"))
         outputDirectory.set(layout.buildDirectory.dir("opus-jniLibs"))
@@ -147,6 +151,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     api(libs.media3.decoder)
     implementation(libs.androidx.annotation)
+    // AndroidX annotations reference MigrationStatus in their class-file metadata.
+    compileOnly(libs.kotlin.annotations.jvm)
     testImplementation(libs.junit4)
     testImplementation("org.robolectric:robolectric:4.17")
 }

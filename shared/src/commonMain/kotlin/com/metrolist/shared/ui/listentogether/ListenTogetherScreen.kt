@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -45,14 +44,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.byValue
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,7 +61,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,6 +76,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
@@ -85,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -96,6 +101,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -137,11 +144,12 @@ import com.metrolist.shared.generated.resources.listen_together_auto_approval_jo
 import com.metrolist.shared.generated.resources.listen_together_auto_approval_joins_desc
 import com.metrolist.shared.generated.resources.listen_together_auto_approval_suggestions
 import com.metrolist.shared.generated.resources.listen_together_auto_approval_suggestions_desc
+import com.metrolist.shared.generated.resources.listen_together_became_host
 import com.metrolist.shared.generated.resources.listen_together_blocked_by_host
 import com.metrolist.shared.generated.resources.listen_together_blocked_users
 import com.metrolist.shared.generated.resources.listen_together_blocked_users_count
 import com.metrolist.shared.generated.resources.listen_together_connected
-import com.metrolist.shared.generated.resources.listen_together_connected_users
+import com.metrolist.shared.generated.resources.listen_together_connection_lost_guest
 import com.metrolist.shared.generated.resources.listen_together_copy_code
 import com.metrolist.shared.generated.resources.listen_together_copy_link
 import com.metrolist.shared.generated.resources.listen_together_create_room_title
@@ -158,9 +166,8 @@ import com.metrolist.shared.generated.resources.listen_together_host_card_title
 import com.metrolist.shared.generated.resources.listen_together_how_it_works
 import com.metrolist.shared.generated.resources.listen_together_how_it_works_body
 import com.metrolist.shared.generated.resources.listen_together_how_it_works_bullets
-import com.metrolist.shared.generated.resources.listen_together_join_room_title
+import com.metrolist.shared.generated.resources.listen_together_invitation_leave_message
 import com.metrolist.shared.generated.resources.listen_together_join_tab
-import com.metrolist.shared.generated.resources.listen_together_join_with_code
 import com.metrolist.shared.generated.resources.listen_together_leave
 import com.metrolist.shared.generated.resources.listen_together_lobby_code
 import com.metrolist.shared.generated.resources.listen_together_log_host_changed
@@ -179,8 +186,10 @@ import com.metrolist.shared.generated.resources.listen_together_no_blocked_users
 import com.metrolist.shared.generated.resources.listen_together_no_logs
 import com.metrolist.shared.generated.resources.listen_together_not_configured
 import com.metrolist.shared.generated.resources.listen_together_now_playing
+import com.metrolist.shared.generated.resources.listen_together_participants
 import com.metrolist.shared.generated.resources.listen_together_pending_suggestions
 import com.metrolist.shared.generated.resources.listen_together_pending_users
+import com.metrolist.shared.generated.resources.listen_together_queue_too_large
 import com.metrolist.shared.generated.resources.listen_together_reconnecting
 import com.metrolist.shared.generated.resources.listen_together_room
 import com.metrolist.shared.generated.resources.listen_together_room_code
@@ -190,9 +199,16 @@ import com.metrolist.shared.generated.resources.listen_together_server_url
 import com.metrolist.shared.generated.resources.listen_together_servers
 import com.metrolist.shared.generated.resources.listen_together_settings_description
 import com.metrolist.shared.generated.resources.listen_together_share_logs
+import com.metrolist.shared.generated.resources.listen_together_submitting_join
 import com.metrolist.shared.generated.resources.listen_together_suggest_tracks_to_host
+import com.metrolist.shared.generated.resources.listen_together_suggestion_approved
+import com.metrolist.shared.generated.resources.listen_together_suggestion_auto_approved
+import com.metrolist.shared.generated.resources.listen_together_suggestion_rejected
+import com.metrolist.shared.generated.resources.listen_together_suggestion_submitted
+import com.metrolist.shared.generated.resources.listen_together_suggestion_waiting
 import com.metrolist.shared.generated.resources.listen_together_sync_volume
 import com.metrolist.shared.generated.resources.listen_together_sync_volume_desc
+import com.metrolist.shared.generated.resources.listen_together_track_load_failed
 import com.metrolist.shared.generated.resources.listen_together_username_required
 import com.metrolist.shared.generated.resources.listen_together_users
 import com.metrolist.shared.generated.resources.listen_together_waiting_for_approval
@@ -203,6 +219,7 @@ import com.metrolist.shared.generated.resources.reject
 import com.metrolist.shared.generated.resources.remove_server
 import com.metrolist.shared.generated.resources.replace
 import com.metrolist.shared.generated.resources.required
+import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.scrobble_connecting
 import com.metrolist.shared.generated.resources.scrobble_connection_failed
@@ -210,7 +227,6 @@ import com.metrolist.shared.generated.resources.server_logs
 import com.metrolist.shared.generated.resources.server_logs_desc
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.suggest
-import com.metrolist.shared.generated.resources.together
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.username
 import com.metrolist.shared.generated.resources.username_to_block
@@ -227,7 +243,11 @@ import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -266,10 +286,12 @@ fun ListenTogetherScreen(
     val serverUrl by manager.serverUrl.collectAsState()
     val connectionState by manager.connectionState.collectAsState()
     val joinRequestPending by manager.joinRequestPending.collectAsState()
+    val joinRequestSubmitted by manager.joinRequestSubmitted.collectAsState()
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val pendingQueueImport by manager.pendingQueueImport.collectAsState()
     var roomCode by remember(manager, initialRoomCode) { mutableStateOf(initialRoomCode.orEmpty()) }
+    var invitationHandled by remember(manager, initialRoomCode) { mutableStateOf(false) }
     var usernameError by remember { mutableStateOf<String?>(null) }
     var roomCodeError by remember { mutableStateOf<String?>(null) }
     val usernameRequired = stringResource(Res.string.listen_together_username_required)
@@ -297,6 +319,8 @@ fun ListenTogetherScreen(
             initialJoinMode = !initialRoomCode.isNullOrBlank(),
             connectionState = connectionState,
             joinRequestPending = joinRequestPending,
+            joinRequestSubmitted = joinRequestSubmitted,
+            onCancelJoin = manager::cancelJoinRequest,
             usernameError = usernameError,
             roomCodeError = roomCodeError,
             onUsernameChange = {
@@ -330,7 +354,33 @@ fun ListenTogetherScreen(
         )
     }
 
-    if (isInRoom && pendingQueueImport != null) {
+    val currentRoomCode = roomState?.roomCode
+    if (
+        isInRoom && currentRoomCode != null && !initialRoomCode.isNullOrBlank() &&
+        !initialRoomCode.equals(currentRoomCode, ignoreCase = true) && !invitationHandled
+    ) {
+        AlertDialog(
+            onDismissRequest = { invitationHandled = true },
+            title = { Text(stringResource(Res.string.join_room)) },
+            text = {
+                Text(stringResource(Res.string.listen_together_invitation_leave_message, currentRoomCode, initialRoomCode))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        invitationHandled = true
+                        manager.leaveRoom()
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.listen_together_leave)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { invitationHandled = true }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
+    } else if (isInRoom && pendingQueueImport != null) {
         val pending = pendingQueueImport!!
         val isHost = role == ListenTogetherRoomRole.HOST
         AlertDialog(
@@ -354,16 +404,20 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = manager::addPendingQueueImport) {
+                TextButton(onClick = manager::addPendingQueueImport, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(if (isHost) Res.string.add else Res.string.suggest))
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = manager::cancelQueueImport) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = manager::cancelQueueImport,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                     TextButton(
                         enabled = isHost,
                         onClick = manager::replaceWithPendingQueueImport,
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.replace)) }
                 }
             },
@@ -425,7 +479,7 @@ fun ListenTogetherSettingsScreen(
                 listOf(
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.listen_together_server),
-                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} - ${it.location}" } ?: serverUrl,
+                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} -\u00a0${it.location}" } ?: serverUrl,
                         onClick = onNavigateToServer,
                     ),
                     SwitchSettingsItem(
@@ -601,7 +655,7 @@ fun ListenTogetherBlockedUsersScreen(
                         SettingsSubScreenItem(
                             title = username,
                             trailingContent = {
-                                IconButton(onClick = { manager.unblockUser(username) }) {
+                                IconButton(onClick = { manager.unblockUser(username) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(Res.string.unblock))
                                 }
                             },
@@ -665,6 +719,7 @@ fun ListenTogetherLogsScreen(
                 Button(
                     onClick = { shareText(logText) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -675,6 +730,7 @@ fun ListenTogetherLogsScreen(
             IconButton(
                 onClick = { onCopyText(logsLabel, logText) },
                 modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
@@ -690,7 +746,7 @@ fun ListenTogetherLogsScreen(
                     Modifier
                         .fillMaxSize()
                         .padding(20.dp)
-                        .verticalScroll(logScrollState),
+                        .verticalScrollWithDrag(logScrollState),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -705,6 +761,8 @@ private fun ListenTogetherCreateJoinScreen(
     initialJoinMode: Boolean,
     connectionState: ListenTogetherConnectionState,
     joinRequestPending: Boolean,
+    joinRequestSubmitted: Boolean,
+    onCancelJoin: () -> Unit,
     usernameError: String?,
     roomCodeError: String?,
     onUsernameChange: (String) -> Unit,
@@ -828,7 +886,14 @@ private fun ListenTogetherCreateJoinScreen(
                     }
                 }
                 item {
-                    JoinStatusText(connectionState, joinRequestPending)
+                    JoinStatusText(connectionState, joinRequestPending, joinRequestSubmitted)
+                }
+                if (joinRequestPending) {
+                    item {
+                        TextButton(onClick = onCancelJoin, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(Res.string.cancel))
+                        }
+                    }
                 }
                 item {
                     SettingsNavigationCard(onClick = onNavigateToSettings)
@@ -837,19 +902,19 @@ private fun ListenTogetherCreateJoinScreen(
 
             if (twoPane) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) { headerItems() }
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight().imePadding(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) { formItems() }
                 }
             } else {
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxSize().imePadding(),
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1059,13 +1124,15 @@ private fun UsernameRow(
 private fun JoinStatusText(
     connectionState: ListenTogetherConnectionState,
     joinRequestPending: Boolean,
+    joinRequestSubmitted: Boolean,
 ) {
     val statusText =
         when {
-            joinRequestPending -> stringResource(Res.string.listen_together_waiting_for_approval)
             connectionState == ListenTogetherConnectionState.CONNECTING -> stringResource(Res.string.scrobble_connecting)
             connectionState == ListenTogetherConnectionState.RECONNECTING -> stringResource(Res.string.listen_together_reconnecting)
             connectionState == ListenTogetherConnectionState.ERROR -> stringResource(Res.string.listen_together_error)
+            joinRequestSubmitted -> stringResource(Res.string.listen_together_waiting_for_approval)
+            joinRequestPending -> stringResource(Res.string.listen_together_submitting_join)
             else -> null
         }
     statusText?.let {
@@ -1075,7 +1142,7 @@ private fun JoinStatusText(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (joinRequestPending) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                LoadingIndicator(modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
             }
             Text(
@@ -1130,19 +1197,19 @@ private fun ExpressiveTab(
         checked = selected,
         onCheckedChange = { onClick() },
         shapes =
-            ToggleButtonDefaults.shapes(
-                shape = ToggleButtonDefaults.roundShape,
-                pressedShape = ToggleButtonDefaults.extraSmallPressedShape,
-                checkedShape = ToggleButtonDefaults.roundShape,
+            ToggleButtonShapes(
+                shape = ToggleButtonDefaults.shape,
+                pressedShape = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight).pressedShape,
+                checkedShape = ToggleButtonDefaults.shape,
             ),
         colors =
-            ToggleButtonDefaults.toggleButtonColors(
+            ToggleButtonDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 checkedContainerColor = MaterialTheme.colorScheme.primary,
                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
+        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight).clip(ToggleButtonDefaults.shape),
     ) {
         Text(
             text = text,
@@ -1162,6 +1229,20 @@ private fun RoomCodeInput(
     large: Boolean = false,
     length: Int = ROOM_CODE_LENGTH,
 ) {
+    val textFieldState = rememberTextFieldState(initialText = value)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (textFieldState.text.toString() != value) {
+            textFieldState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestValue) latestOnValueChange(text)
+        }
+    }
+
     var focused by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.listen_together_lobby_code)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1197,9 +1278,16 @@ private fun RoomCodeInput(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
+                state = textFieldState,
+                inputTransformation =
+                    InputTransformation.byValue { _, proposed ->
+                        proposed
+                            .filter { it.isLetterOrDigit() }
+                            .take(ROOM_CODE_LENGTH)
+                            .toString()
+                            .uppercase()
+                    },
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions =
                     KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
@@ -1213,7 +1301,7 @@ private fun RoomCodeInput(
                         .fillMaxWidth()
                         .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = label },
-                decorationBox = { innerTextField ->
+                decorator = { innerTextField ->
                     Box {
                         Box(modifier = Modifier.size(1.dp).alpha(0f)) { innerTextField() }
                         Row(
@@ -1283,6 +1371,9 @@ private fun ListenTogetherRoomScreen(
     bottomInset: Dp,
 ) {
     val isHost = role == ListenTogetherRoomRole.HOST
+    val authenticated by manager.roomAuthenticated.collectAsState()
+    val failedTrack by manager.failedRoomTrack.collectAsState()
+    val submittedSuggestions by manager.submittedSuggestions.collectAsState()
     val copyLinkLabel = stringResource(Res.string.listen_together_copy_link)
     val copyCodeLabel = stringResource(Res.string.listen_together_copy_code)
     val hostLabel = stringResource(Res.string.listen_together_host)
@@ -1300,7 +1391,48 @@ private fun ListenTogetherRoomScreen(
         onNavigateBack = onNavigateBack,
         title = stringResource(Res.string.listen_together_room),
         actions = {
-            IconButton(onClick = { manager.roomLink()?.let { onCopyText(copyLinkLabel, it) } }) {
+            var isShiftPressed by remember { mutableStateOf(false) }
+            val shareParty = {
+                val link = manager.roomLink(useParty = true) ?: ShareUrls.party(roomState.roomCode, true)
+                onCopyText(copyLinkLabel, link)
+            }
+            val shareNormal = {
+                val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
+                onCopyText(copyLinkLabel, link)
+            }
+            IconButton(
+                onClick = {
+                    if (isShiftPressed) {
+                        shareParty()
+                    } else {
+                        shareNormal()
+                    }
+                },
+                shapes = IconButtonDefaults.shapes(),
+                modifier =
+                    Modifier
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    isShiftPressed = event.keyboardModifiers.isShiftPressed
+                                }
+                            }
+                        }.pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (isShiftPressed) {
+                                        shareParty()
+                                    } else {
+                                        shareNormal()
+                                    }
+                                },
+                                onLongPress = {
+                                    shareParty()
+                                },
+                            )
+                        },
+            ) {
                 Icon(MetrolistIcons.Outlined.Share, contentDescription = copyLinkLabel)
             }
         },
@@ -1337,7 +1469,7 @@ private fun ListenTogetherRoomScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SectionTitle(stringResource(Res.string.listen_together_connected_users))
+                            SectionTitle(stringResource(Res.string.listen_together_participants))
                             Text(
                                 status,
                                 style = MaterialTheme.typography.bodySmall,
@@ -1364,6 +1496,7 @@ private fun ListenTogetherRoomScreen(
                                 key(request.userId) {
                                     PendingJoinRequestRow(
                                         request = request,
+                                        enabled = authenticated,
                                         onApprove = { manager.approveJoin(request.userId) },
                                         onReject = { manager.rejectJoin(request.userId) },
                                     )
@@ -1381,6 +1514,7 @@ private fun ListenTogetherRoomScreen(
                                 key(suggestion.id) {
                                     PendingSuggestionRow(
                                         suggestion = suggestion,
+                                        enabled = authenticated,
                                         onApprove = { manager.approveSuggestion(suggestion.id) },
                                         onReject = { manager.rejectSuggestion(suggestion.id) },
                                     )
@@ -1391,7 +1525,34 @@ private fun ListenTogetherRoomScreen(
                 }
             }
             val playerItems: LazyListScope.() -> Unit = {
-                roomState.currentTrack?.let { track ->
+                if (connectionState == ListenTogetherConnectionState.ERROR) {
+                    item {
+                        Column {
+                            if (!isHost) Text(stringResource(Res.string.listen_together_connection_lost_guest))
+                            TextButton(onClick = manager::retryConnection) { Text(stringResource(Res.string.retry)) }
+                        }
+                    }
+                }
+                submittedSuggestions.forEach { (id, track) ->
+                    item(key = id) {
+                        Column {
+                            Text(track.title, style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(Res.string.listen_together_suggestion_waiting))
+                        }
+                    }
+                }
+                failedTrack?.let { track ->
+                    item {
+                        Column {
+                            Text(track.title, style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(Res.string.listen_together_track_load_failed))
+                            TextButton(onClick = manager::retryRoomTrack, enabled = authenticated) {
+                                Text(stringResource(Res.string.retry))
+                            }
+                        }
+                    }
+                }
+                roomState.currentTrack?.takeIf { it.id != failedTrack?.id }?.let { track ->
                     item {
                         NowPlayingCard(track = track, positionMs = roomState.position)
                     }
@@ -1412,7 +1573,7 @@ private fun ListenTogetherRoomScreen(
             if (twoPane) {
                 // Landscape / tablet: room code + player on the left, people + settings on the right.
                 Row(modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1420,7 +1581,7 @@ private fun ListenTogetherRoomScreen(
                         codeItems()
                         playerItems()
                     }
-                    LazyColumn(
+                    DragScrollableColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = listPadding,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1430,7 +1591,7 @@ private fun ListenTogetherRoomScreen(
                     }
                 }
             } else {
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = listPadding,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1546,7 +1707,7 @@ private fun ListenTogetherScaffold(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val navigationIcon: @Composable () -> Unit = {
         if (onNavigateBack != null) {
-            IconButton(onClick = onNavigateBack) {
+            IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
@@ -1730,7 +1891,7 @@ private fun ConnectedUserAvatar(
                 textAlign = TextAlign.Center,
             )
             when {
-                isHost -> {
+                isHost && user.isConnected -> {
                     Text(
                         text = stringResource(Res.string.listen_together_host),
                         style = MaterialTheme.typography.labelMedium,
@@ -1824,10 +1985,12 @@ private fun HostCrownBadge(modifier: Modifier = Modifier) {
 @Composable
 private fun PendingJoinRequestRow(
     request: ListenTogetherJoinRequest,
+    enabled: Boolean,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
     PendingActionRow(
+        enabled = enabled,
         leading = { AvatarLetter(request.username) },
         title = request.username,
         subtitle = null,
@@ -1839,10 +2002,12 @@ private fun PendingJoinRequestRow(
 @Composable
 private fun PendingSuggestionRow(
     suggestion: ListenTogetherSuggestion,
+    enabled: Boolean,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
     PendingActionRow(
+        enabled = enabled,
         leading = { TrackThumb(suggestion.trackInfo) },
         title = suggestion.trackInfo.title,
         subtitle = suggestion.trackInfo.artist,
@@ -1857,6 +2022,7 @@ private val PendingInnerRadius = 4.dp
 /** Info card joined to an approve and a reject button, like a connected button group. */
 @Composable
 private fun PendingActionRow(
+    enabled: Boolean,
     leading: @Composable () -> Unit,
     title: String,
     subtitle: String?,
@@ -1899,6 +2065,7 @@ private fun PendingActionRow(
             }
         }
         PendingActionButton(
+            enabled = enabled,
             onClick = onApprove,
             icon = MetrolistIcons.Filled.Check,
             contentDescription = stringResource(Res.string.approve),
@@ -1907,6 +2074,7 @@ private fun PendingActionRow(
             shape = RoundedCornerShape(PendingInnerRadius),
         )
         PendingActionButton(
+            enabled = enabled,
             onClick = onReject,
             icon = MetrolistIcons.Filled.Close,
             contentDescription = stringResource(Res.string.reject),
@@ -1925,6 +2093,7 @@ private fun PendingActionRow(
 
 @Composable
 private fun PendingActionButton(
+    enabled: Boolean,
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String,
@@ -1934,6 +2103,7 @@ private fun PendingActionButton(
 ) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.width(56.dp).fillMaxHeight(),
         shape = shape,
         color = containerColor,
@@ -2000,7 +2170,7 @@ private fun ServerRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(server.name, style = MaterialTheme.typography.titleMedium)
             Text(
-                "${server.location} - ${server.operator}",
+                "${server.location} -\u00a0${server.operator}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2013,7 +2183,7 @@ private fun ServerRow(
             )
         }
         onRemove?.let {
-            IconButton(onClick = it) {
+            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.Delete,
                     contentDescription = stringResource(Res.string.remove_server),
@@ -2042,7 +2212,7 @@ private fun ListenTogetherTextDialog(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(28.dp),
+                modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
@@ -2070,7 +2240,7 @@ private fun ListenTogetherTextDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                     Button(
                         onClick = {
                             if (text.isBlank()) {
@@ -2079,6 +2249,7 @@ private fun ListenTogetherTextDialog(
                                 onConfirm(text.trim())
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(confirmText) }
                 }
             }
@@ -2117,8 +2288,38 @@ internal fun listenTogetherPresentationMessages(): Map<ListenTogetherText, Strin
         ListenTogetherText.USER_JOINED to stringResource(Res.string.listen_together_log_user_joined),
         ListenTogetherText.USER_LEFT to stringResource(Res.string.listen_together_log_user_left),
         ListenTogetherText.RECONNECTED to stringResource(Res.string.listen_together_log_reconnected_to_room),
+        ListenTogetherText.SUGGESTION_SUBMITTED to stringResource(Res.string.listen_together_suggestion_submitted),
+        ListenTogetherText.SUGGESTION_APPROVED to stringResource(Res.string.listen_together_suggestion_approved),
+        ListenTogetherText.SUGGESTION_REJECTED to stringResource(Res.string.listen_together_suggestion_rejected),
+        ListenTogetherText.QUEUE_TOO_LARGE to stringResource(Res.string.listen_together_queue_too_large),
+        ListenTogetherText.TRACK_LOAD_FAILED to stringResource(Res.string.listen_together_track_load_failed),
+        ListenTogetherText.BECAME_HOST to stringResource(Res.string.listen_together_became_host),
         ListenTogetherText.SUGGESTION_RECEIVED to stringResource(Res.string.listen_together_log_suggestion_received),
     )
+
+@Composable
+fun ListenTogetherGlobalEvents(
+    manager: ListenTogetherManager,
+    onMessage: suspend (String) -> Unit,
+) {
+    val autoApproved by rememberUpdatedState(stringResource(Res.string.listen_together_suggestion_auto_approved))
+    val hostChanged by rememberUpdatedState(stringResource(Res.string.listen_together_log_host_changed))
+    val becameHost by rememberUpdatedState(stringResource(Res.string.listen_together_became_host))
+    val currentOnMessage by rememberUpdatedState(onMessage)
+    LaunchedEffect(manager) {
+        manager.events.collect { event ->
+            if (event is ListenTogetherEvent.SuggestionAutoApproved) {
+                currentOnMessage(autoApproved)
+            } else if (event is ListenTogetherEvent.Notice) {
+                when (event.key) {
+                    ListenTogetherText.HOST_CHANGED -> currentOnMessage(hostChanged)
+                    ListenTogetherText.BECAME_HOST -> currentOnMessage(becameHost)
+                    else -> Unit
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ListenTogetherEvents(
@@ -2144,6 +2345,7 @@ private fun ListenTogetherEvents(
         manager.events.collect { event ->
             when (event) {
                 is ListenTogetherEvent.Notice -> {
+                    if (event.key == ListenTogetherText.HOST_CHANGED || event.key == ListenTogetherText.BECAME_HOST) return@collect
                     currentOnMessage(
                         if (event.key == ListenTogetherText.ROOM_CREATED) {
                             currentRoomCreatedMessage ?: currentMessages.getValue(event.key)
@@ -2164,7 +2366,9 @@ private fun ListenTogetherEvents(
                     currentOnMessage(message, true)
                 }
 
-                is ListenTogetherEvent.Reconnecting -> {
+                is ListenTogetherEvent.SuggestionAutoApproved,
+                is ListenTogetherEvent.Reconnecting,
+                -> {
                     return@collect
                 }
             }

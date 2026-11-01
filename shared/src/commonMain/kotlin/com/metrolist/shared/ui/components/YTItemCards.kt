@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,8 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,6 +70,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -93,6 +98,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.isOfficialMusicVideo
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -103,7 +109,10 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
@@ -350,12 +359,13 @@ fun SongListItem(
                     )
                 }
             }
+            if (song.isPodcast) EpisodePlayedIndicator(song.id, song.duration)
         }
 
         if (trailingContent != null) {
             trailingContent()
         } else {
-            IconButton(onClick = onShowMenu) {
+            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
@@ -398,12 +408,16 @@ fun YTGridItem(
     enabled: Boolean = true,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
             fontSize = if (largeText) 12.sp else 10.sp,
             lineHeight = if (largeText) 16.sp else 12.sp,
             fontWeight = FontWeight.Medium,
         )
+    // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
+    val inset = gridCellInset()
+    val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
             ?: when (item) {
@@ -416,18 +430,25 @@ fun YTGridItem(
         modifier =
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
+                .artworkMenuActions(onMenuClick)
                 .combinedClickable(
-                    enabled = enabled,
-                    onClick = onClick ?: {},
-                    onLongClick = onLongClick,
-                ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
+                    // Keep the menu reachable when playback is unavailable.
+                    enabled = enabled || onMenuClick != null,
+                    onClick = {
+                        if (enabled && onClick != null) {
+                            CollectionPreviews.record(item)
+                            onClick()
+                        }
+                    },
+                    onLongClick = onLongClick ?: onMenuClick,
+                ).padding(inset)
                 .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
         // up with the titles of the square song covers next to it.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
             contentAlignment = Alignment.Center,
         ) {
             val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
@@ -435,7 +456,7 @@ fun YTGridItem(
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                 } else {
-                    Modifier.width(imageSize).aspectRatio(aspectRatio)
+                    Modifier.width(artworkSize).aspectRatio(aspectRatio)
                 }
 
             Box(
@@ -496,19 +517,18 @@ fun YTGridItem(
                         onClick = onAlbumPlay,
                     )
                 }
-                if (onShowMenu != null) {
-                    IconButton(
-                        onClick = { onShowMenu(item) },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.MoreVert,
-                            contentDescription = stringResource(Res.string.more_options),
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+            }
+            if (item is EpisodeItem) {
+                EpisodePlayedIndicator(
+                    item.id,
+                    item.duration,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
+                        .padding(4.dp),
+                    serverProgressPercent = item.playbackProgressPercent,
+                )
             }
         }
 
@@ -562,7 +582,7 @@ fun YTGridItem(
         if (subtitle.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
             ) {
                 ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
@@ -578,35 +598,30 @@ fun YTGridItem(
                     val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                     if (item is SongItem) {
-                        SongSubtitle(SongMetadataState.apply(item), onArtistClick, clickableMetadata, subtitleStyle, Modifier.weight(1f))
+                        SongSubtitle(
+                            SongMetadataState.apply(item),
+                            onArtistClick,
+                            clickableMetadata,
+                            subtitleStyle,
+                            Modifier.weight(1f),
+                        )
                     } else if (item is AlbumItem) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            val type = item.type ?: stringResource(Res.string.album_type)
-                            Text(
-                                text = "$type • ",
-                                style = subtitleStyle,
-                                color = subtitleColor,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                        val type = item.type ?: stringResource(Res.string.album_type)
+                        val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
+                        SuffixedSubtitle(
+                            fullSuffix = listOfNotNull(type, detail).joinToString(" • "),
+                            compactSuffix = type,
+                            style = subtitleStyle,
+                            color = subtitleColor,
+                            modifier = Modifier.weight(1f),
+                        ) {
                             ArtistSubtitle(
                                 artists = item.artists,
                                 onArtistClick = onArtistClick,
                                 style = subtitleStyle,
                                 color = subtitleColor,
-                                modifier = Modifier.weight(1f, fill = false),
                                 clickable = clickableMetadata,
                             )
-                            val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
-                            if (detail != null) {
-                                Text(
-                                    text = " • $detail",
-                                    style = subtitleStyle,
-                                    color = subtitleColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
                         }
                     }
                 } else {
@@ -620,6 +635,9 @@ fun YTGridItem(
                 }
             }
         }
+
+        // Safe space under the caption so descenders / Arabic marks are never clipped by the cell.
+        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
     }
 }
 
@@ -651,7 +669,10 @@ fun YTListItem(
                 .clip(RoundedCornerShape(4.dp))
                 .combinedClickable(
                     enabled = enabled,
-                    onClick = onClick,
+                    onClick = {
+                        CollectionPreviews.record(item)
+                        onClick()
+                    },
                     onLongClick = onLongClick ?: onShowMenu,
                 ).onSecondaryClick(onLongClick ?: onShowMenu)
                 .padding(contentPadding),
@@ -794,12 +815,13 @@ fun YTListItem(
                     }
                 }
             }
+            if (item is EpisodeItem) EpisodePlayedIndicator(item.id, item.duration, serverProgressPercent = item.playbackProgressPercent)
         }
 
         if (trailingContent != null) {
             trailingContent()
         } else if (onShowMenu != null) {
-            IconButton(onClick = onShowMenu) {
+            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
@@ -819,28 +841,42 @@ private fun SongSubtitle(
     showCount: Boolean = true,
 ) {
     val fullSuffix = song.duration?.let { formatDuration(it * 1000) } ?: song.playCountText.takeIf { showCount }.orEmpty()
-    val compactSuffix = fullSuffix.withoutPlaybackCountLabel()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+    SuffixedSubtitle(fullSuffix, fullSuffix.withoutPlaybackCountLabel(), style, color, modifier) {
+        if (song.artists.isNotEmpty()) {
+            ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
+        } else {
+            Text(
+                stringResource(
+                    when {
+                        song.isOfficialMusicVideo -> Res.string.music_video_type
+                        song.isVideoSong -> Res.string.video_type
+                        else -> Res.string.song_type
+                    },
+                ),
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** One line: [artistLine] ellipsizes first, and [compactSuffix] replaces [fullSuffix] when the full one does not fit. */
+@Composable
+private fun SuffixedSubtitle(
+    fullSuffix: String,
+    compactSuffix: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier,
+    artistLine: @Composable () -> Unit,
+) {
     Layout(
         modifier = modifier,
         content = {
-            if (song.artists.isNotEmpty()) {
-                ArtistSubtitle(song.artists, onArtistClick, style = style, clickable = clickable)
-            } else {
-                Text(
-                    stringResource(
-                        when {
-                            song.isOfficialMusicVideo -> Res.string.music_video_type
-                            song.isVideoSong -> Res.string.video_type
-                            else -> Res.string.song_type
-                        },
-                    ),
-                    style = style,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            artistLine()
             for (suffix in listOf(fullSuffix, compactSuffix)) {
                 Text(
                     if (suffix.isEmpty()) "" else " • $suffix",
@@ -874,9 +910,8 @@ fun GridCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
-    isArtist: Boolean = false,
+    artistId: String? = null,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
@@ -884,7 +919,9 @@ fun GridCard(
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
     artworkAspectRatio: Float = 1f,
+    isPlaylistArtwork: Boolean = false,
 ) {
+    val isArtist = artistId != null
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
@@ -898,10 +935,12 @@ fun GridCard(
                 cover = cover,
                 localArtwork = localArtwork,
                 iconSize = 56.dp,
-                cornerRadius = 12.dp,
-                shape = artworkShape,
+                // Match the rest of the app's grid cells (4.dp, or 12.dp with UI enhancements).
+                cornerRadius = uiEnhanced(ThumbnailCornerRadius, 12.dp),
+                shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)),
                 iconModifier = iconModifier,
                 overlay = artworkOverlay,
+                isPlaylistArtwork = isPlaylistArtwork,
             )
         }
         Text(
@@ -926,6 +965,7 @@ fun GridCard(
                 modifier = subtitleModifier,
             )
         }
+        Spacer(Modifier.height(GridCaptionSafeSpace))
     }
 }
 
@@ -935,9 +975,8 @@ fun ListCard(
     subtitle: String,
     thumbnail: String?,
     icon: ImageVector?,
-    isArtist: Boolean = false,
+    artistId: String? = null,
     artworkModifier: Modifier = Modifier,
-    artworkShape: Shape = if (isArtist) CircleShape else RoundedCornerShape(4.dp),
     titleModifier: Modifier = Modifier,
     subtitleModifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
@@ -945,6 +984,7 @@ fun ListCard(
     localArtwork: List<String>? = null,
     artworkOverlay: (@Composable BoxScope.() -> Unit)? = null,
     artworkAspectRatio: Float = 1f,
+    isPlaylistArtwork: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth().height(48.dp),
@@ -957,10 +997,11 @@ fun ListCard(
             iconSize = 24.dp,
             cover = cover,
             localArtwork = localArtwork,
-            cornerRadius = 4.dp,
-            shape = artworkShape,
+            cornerRadius = ThumbnailCornerRadius,
+            shape = artistId?.let { artistArtworkShape(it) } ?: RoundedCornerShape(ThumbnailCornerRadius),
             iconModifier = iconModifier,
             overlay = artworkOverlay,
+            isPlaylistArtwork = isPlaylistArtwork,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -998,12 +1039,15 @@ fun Artwork(
     cover: DrawableResource? = null,
     localArtwork: List<String>? = null,
     overlay: (@Composable BoxScope.() -> Unit)? = null,
+    isPlaylistArtwork: Boolean = false,
 ) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
         if (cover != null) {
             Image(painterResource(cover), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (localArtwork != null) {
-            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize())
+            LocalPlaylistArtwork(localArtwork, Modifier.fillMaxSize(), fallbackUrl = thumbnail)
+        } else if (isPlaylistArtwork) {
+            PlaylistCoverImage(thumbnail, Modifier.fillMaxSize())
         } else if (thumbnail != null) {
             AsyncImage(thumbnail, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (icon != null) {

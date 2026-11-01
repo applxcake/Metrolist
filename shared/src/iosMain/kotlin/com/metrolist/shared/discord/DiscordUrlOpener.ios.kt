@@ -1,7 +1,7 @@
 package com.metrolist.shared.discord
 
-import platform.Foundation.NSURL
-import platform.UIKit.UIApplication
+import com.metrolist.shared.utils.openUrl
+import com.metrolist.shared.utils.tryOpenUrl
 
 actual fun openDiscordUrl(
     url: String,
@@ -25,12 +25,12 @@ actual fun openDiscordUrl(
             }
         }
 
-    val appUrl = appUrlString?.let { NSURL.URLWithString(it) }
-    if (appUrl != null && UIApplication.sharedApplication.canOpenURL(appUrl)) {
-        UIApplication.sharedApplication.openURL(appUrl)
+    if (appUrlString != null) {
+        tryOpenUrl(appUrlString) { opened ->
+            if (!opened) openUrl(url)
+        }
         return
     }
 
-    val webUrl = NSURL.URLWithString(url) ?: return
-    UIApplication.sharedApplication.openURL(webUrl)
+    openUrl(url)
 }

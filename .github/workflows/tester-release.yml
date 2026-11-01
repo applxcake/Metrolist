@@ -22,7 +22,7 @@ concurrency:
 jobs:
   prepare:
     name: Prepare tester release
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 10
     outputs:
       should-release: ${{ steps.release.outputs.should-release }}
@@ -174,7 +174,7 @@ jobs:
     name: Create package staging release
     if: needs.prepare.outputs.should-release == 'true'
     needs: prepare
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: write
@@ -300,8 +300,10 @@ jobs:
     permissions:
       contents: write
     with:
+      upload-sentry: true
       staging-release-tag: ${{ needs.stage.outputs.tag }}
     secrets:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
@@ -319,7 +321,7 @@ jobs:
       - linux
       - macos
       - ios
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     permissions:
       contents: write
@@ -363,6 +365,7 @@ jobs:
             "release-assets/metrolist-desktop-linux-x64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-linux-arm64-${APP_VERSION}.AppImage"
             "release-assets/metrolist-desktop-macos-arm64-${APP_VERSION}.dmg"
+            "release-assets/metrolist-desktop-macos-x64-${APP_VERSION}.dmg"
             "release-assets/Metrolist.ipa"
           )
           for file in "${expected[@]}"; do
@@ -529,6 +532,14 @@ jobs:
         with:
           file-path: release-assets/metrolist-desktop-macos-arm64-${{ needs.prepare.outputs.version }}.dmg
 
+      - name: Upload macOS x64 DMG to Pixeldrain
+        id: pixeldrain-macos-x64
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: release-assets/metrolist-desktop-macos-x64-${{ needs.prepare.outputs.version }}.dmg
+
       - name: Upload iOS IPA to Pixeldrain
         id: pixeldrain-ios
         uses: ./.github/actions/upload-pixeldrain
@@ -575,6 +586,7 @@ jobs:
           LINUX_URL: ${{ steps.pixeldrain-linux.outputs.pixeldrain_url }}
           LINUX_ARM64_URL: ${{ steps.pixeldrain-linux-arm64.outputs.pixeldrain_url }}
           MACOS_ARM64_URL: ${{ steps.pixeldrain-macos-arm64.outputs.pixeldrain_url }}
+          MACOS_X64_URL: ${{ steps.pixeldrain-macos-x64.outputs.pixeldrain_url }}
           IOS_URL: ${{ steps.pixeldrain-ios.outputs.pixeldrain_url }}
           CHANGELOG_URL: ${{ steps.pixeldrain-changelog.outputs.pixeldrain_url }}
           BUILD_INFO_URL: ${{ steps.pixeldrain-build-info.outputs.pixeldrain_url }}
@@ -589,7 +601,7 @@ jobs:
           downloads="$(printf '%s\n%s\n%s\n%s' \
             "[Android]($ANDROID_URL)" \
             "[Windows x64]($WINDOWS_URL) | [Linux x64]($LINUX_URL) | [Linux ARM64]($LINUX_ARM64_URL)" \
-            "[macOS Apple Silicon]($MACOS_ARM64_URL)" \
+            "[macOS Apple Silicon]($MACOS_ARM64_URL) | [macOS Intel]($MACOS_X64_URL)" \
             "[iOS unsigned IPA]($IOS_URL)")"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           build="$(printf '%s\n%s' \
@@ -654,7 +666,7 @@ jobs:
 
   cleanup-staging:
     name: Clean up package staging release
-    if: always() && needs.prepare.outputs.should-release == 'true'
+    if: always() && needs.prepare.outputs.should-release == 'true' && needs.publish.result == 'success'
     needs:
       - prepare
       - stage
@@ -665,7 +677,7 @@ jobs:
       - ios
       - publish
       - finalize-sentry
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: write

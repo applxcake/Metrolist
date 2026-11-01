@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
 package com.metrolist.shared.ui.settings
@@ -21,17 +21,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,19 +55,24 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.LastFmLoginFailure
+import com.metrolist.shared.api.lastfm.lastFmLoginFailure
 import com.metrolist.shared.api.listenbrainz.ListenBrainz
 import com.metrolist.shared.discord.DiscordActivity
 import com.metrolist.shared.discord.DiscordActivityBuilder
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.DiscordDefaults
 import com.metrolist.shared.discord.DiscordErrorInfo
+import com.metrolist.shared.discord.DiscordPlaybackUpdate
+import com.metrolist.shared.discord.DiscordPresence
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordUser
+import com.metrolist.shared.discord.discordPlaybackTimestamps
+import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.model.SongItem
@@ -69,11 +80,14 @@ import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.playback.wholeSecondPosition
 import com.metrolist.shared.utils.MetrolistClock
 import com.metrolist.shared.utils.formatDuration
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -87,6 +101,8 @@ data class SharedIntegrationsHost(
     val initialPage: SettingsPageId? = null,
     val discordLoginInProgress: Boolean = false,
     val playback: IntegrationPlaybackState? = null,
+    val playbackPosition: StateFlow<Long>? = null,
+    val currentPositionMs: () -> Long = { playback?.positionMs ?: 0L },
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
     val onOpenDeviceConnect: (() -> Unit)? = null,
@@ -103,6 +119,7 @@ data class IntegrationPlaybackState(
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val isPlaying: Boolean = false,
+    val playbackSpeed: Float = 1f,
 )
 
 private enum class ScrobbleLoginProvider {
@@ -115,6 +132,10 @@ fun SharedIntegrationsScreen(
     host: SharedIntegrationsHost,
     modifier: Modifier = Modifier,
 ) {
+    DisposableEffect(host.platform) {
+        discordSettingsVisible = true
+        onDispose { discordSettingsVisible = false }
+    }
     val scope = rememberCoroutineScope()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
     val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
@@ -123,7 +144,8 @@ fun SharedIntegrationsScreen(
     var accountRevision by remember { mutableIntStateOf(0) }
     var loginProvider by remember { mutableStateOf<ScrobbleLoginProvider?>(null) }
 
-    LaunchedEffect(currentUser) {
+    LaunchedEffect(currentUser, accessToken) {
+        if (accessToken.isNullOrBlank()) return@LaunchedEffect
         currentUser?.let { user ->
             Settings.shared.discordUsername = user.username
             Settings.shared.discordName = user.name
@@ -145,7 +167,6 @@ fun SharedIntegrationsScreen(
                     else -> Unit
                 }
             },
-            showIconContainers = false,
         )
 
     SharedSettingsRegistryScreen(
@@ -198,7 +219,7 @@ private fun buildIntegrationsRegistry(
     val settings = Settings.shared
     val builder = SettingsUiRegistryBuilder()
     val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
-    val discordLoggedIn = !accessToken.isNullOrBlank() || discordUsername.isNotBlank()
+    val discordLoggedIn = !accessToken.isNullOrBlank()
     val lastFmAccount = ScrobbleSessions.current(ScrobbleProvider.LAST_FM)
     val listenBrainzAccount = ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)
     val discordStatus =
@@ -226,7 +247,7 @@ private fun buildIntegrationsRegistry(
             SettingsChoice("3", stringResource(Res.string.discord_activity_watching)),
             SettingsChoice("5", stringResource(Res.string.discord_activity_competing)),
         )
-    val refreshSuccess = stringResource(Res.string.discord_refresh_success)
+    val refreshSuccess = stringResource(Res.string.discord_refresh_queued)
     val refreshRateLimited = stringResource(Res.string.discord_refresh_rate_limited)
     val refreshError = stringResource(Res.string.discord_refresh_error)
 
@@ -280,6 +301,7 @@ private fun buildIntegrationsRegistry(
             switch(
                 id = "discordEnabled",
                 title = stringResource(Res.string.discord_enable_rich_presence),
+                description = stringResource(Res.string.discord_presence_status_warning),
                 checked = settings.enableDiscordIntegration,
                 enabled = discordLoggedIn,
             ) {
@@ -288,17 +310,22 @@ private fun buildIntegrationsRegistry(
             }
             host.playback?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
+                    val position =
+                        host.playbackPosition?.let { source ->
+                            remember(source) { source.wholeSecondPosition() }.collectAsState(source.value).value
+                        } ?: playback.positionMs
+                    val previewPlayback = playback.copy(positionMs = position)
                     DiscordPresencePreview(
                         activity =
                             buildDiscordActivity(
-                                playback,
+                                previewPlayback,
                                 settings,
                                 unknownArtist = stringResource(Res.string.unknown_artist),
                                 unknownAlbum = stringResource(Res.string.discord_unknown_album),
                                 button1Default = stringResource(Res.string.discord_button1_text_default),
                                 button2Default = stringResource(Res.string.discord_button2_text_default),
                             ),
-                        playback = playback,
+                        playback = previewPlayback,
                         onOpenUrl = host.onOpenUrl,
                     )
                 }
@@ -313,7 +340,7 @@ private fun buildIntegrationsRegistry(
                 description = stringResource(Res.string.discord_refresh_rpc_description),
                 enabled = discordLoggedIn && settings.enableDiscordIntegration && host.playback != null,
             ) {
-                val playback = host.playback
+                val playback = host.playback?.copy(positionMs = host.currentPositionMs())
                 val result =
                     if (playback == null) {
                         DiscordRpcManager.RefreshResult.NotReady
@@ -333,7 +360,7 @@ private fun buildIntegrationsRegistry(
                     }
                 host.onMessage(
                     when (result) {
-                        DiscordRpcManager.RefreshResult.Success -> refreshSuccess
+                        DiscordRpcManager.RefreshResult.Queued -> refreshSuccess
 
                         DiscordRpcManager.RefreshResult.RateLimited -> refreshRateLimited
 
@@ -489,20 +516,6 @@ private fun buildIntegrationsRegistry(
                     enabled = settings.lastFmEnabled,
                 ) { settings.lastFmUseNowPlaying = it }
             }
-            group("lastFmHome", stringResource(Res.string.lastfm_home_title_short)) {
-                switch(
-                    id = "lastFmShowHome",
-                    title = stringResource(Res.string.lastfm_show_on_home),
-                    description = stringResource(Res.string.lastfm_show_on_home_description),
-                    checked = settings.lastFmShowOnHome,
-                ) { settings.lastFmShowOnHome = it }
-                switch(
-                    id = "lastFmShowFriends",
-                    title = stringResource(Res.string.lastfm_friends_title),
-                    description = stringResource(Res.string.lastfm_friends_description),
-                    checked = settings.lastFmShowFriends,
-                ) { settings.lastFmShowFriends = it }
-            }
             group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
                 slider(
                     id = "lastFmDelay",
@@ -628,26 +641,55 @@ private fun buildIntegrationsRegistry(
     return builder.build()
 }
 
-private fun buildDiscordActivity(
+internal fun buildMobileDiscordPlaybackUpdate(
+    playback: IntegrationPlaybackState?,
+    foreground: Boolean,
+    settings: Settings,
+    unknownArtist: String,
+    unknownAlbum: String,
+    button1Default: String,
+    button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
+    settingsVisible: Boolean = false,
+): DiscordPlaybackUpdate =
+    DiscordPlaybackUpdate(
+        keepConnected =
+            (foreground && settingsVisible) || (settings.enableDiscordIntegration && (foreground || playback?.isPlaying == true)),
+        songId = playback?.song?.id,
+        activity =
+            if (settings.enableDiscordIntegration && playback?.isPlaying == true) {
+                buildDiscordActivity(playback, settings, unknownArtist, unknownAlbum, button1Default, button2Default, now)
+            } else {
+                null
+            },
+    )
+
+internal fun buildDiscordActivity(
     playback: IntegrationPlaybackState,
     settings: Settings,
     unknownArtist: String = "",
     unknownAlbum: String = "",
     button1Default: String,
     button2Default: String,
+    now: Long = MetrolistClock.nowMs(),
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
     val duration = playback.durationMs.takeIf { it > 0 } ?: song.duration?.times(1000L).orEmptyDuration()
-    val now = MetrolistClock.nowMs()
+    val timestamps = discordPlaybackTimestamps(now, playback.positionMs, duration, playback.playbackSpeed, playback.isPlaying)
     return DiscordActivityBuilder.build(
         song = song,
         artistName = artist,
         albumName = song.album?.name,
-        artistThumbnail = playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail,
+        artistThumbnail =
+            if (settings.discordRpcShowArtistIcon) {
+                playback.artistArtworkUrl ?: song.artists.firstOrNull()?.thumbnail
+            } else {
+                null
+            },
         songTitle = song.title,
-        startTimestamp = if (playback.isPlaying) now - playback.positionMs else 0,
-        endTimestamp = if (playback.isPlaying && duration > 0) now + (duration - playback.positionMs).coerceAtLeast(0) else null,
+        startTimestamp = timestamps.start,
+        endTimestamp = timestamps.end,
         advancedMode = settings.discordAdvancedMode,
         activityType = settings.discordActivityType.toIntOrNull() ?: 2,
         activityName = settings.discordActivityName,
@@ -661,6 +703,7 @@ private fun buildDiscordActivity(
         btn2Url = settings.discordButton2Url,
         basicBtn1Label = button1Default,
         basicBtn2Label = button2Default,
+        unknownAlbum = unknownAlbum,
     )
 }
 
@@ -681,11 +724,11 @@ private fun DiscordErrorPanel(
             Icon(MetrolistIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
             Spacer(Modifier.width(12.dp))
             Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            IconButton(onClick = DiscordRpcManager::clearLastError) {
+            IconButton(onClick = DiscordRpcManager::clearLastError, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.Close, stringResource(Res.string.dismiss))
             }
         }
-        TextButton(onClick = { host.onCopyText(errorTitle, message) }) {
+        TextButton(onClick = { host.onCopyText(errorTitle, message) }, shapes = ButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.ContentCopy, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.copy))
@@ -699,6 +742,7 @@ private fun discordErrorMessage(type: String): String =
         when (type) {
             "discord_error_denied" -> Res.string.discord_error_denied
             "discord_error_connection_failed" -> Res.string.discord_error_connection_failed
+            "discord_error_gateway_configuration" -> Res.string.discord_error_gateway_configuration
             "discord_error_no_browser" -> Res.string.discord_error_no_browser
             "discord_error_token_exchange_failed" -> Res.string.discord_error_token_exchange_failed
             "discord_error_token_refresh_failed" -> Res.string.discord_error_token_refresh_failed
@@ -757,18 +801,24 @@ private fun DiscordPresencePreview(
                 )
                 if (playback.durationMs > 0) {
                     Text(
-                        "${formatDuration(playback.positionMs)} / ${formatDuration(playback.durationMs)}",
+                        "${formatDuration(playback.positionMs)} /\u00a0${formatDuration(playback.durationMs)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-        listOfNotNull(
-            activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
-            activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
-        ).forEach { (label, url) ->
-            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+        val configuredButtons =
+            listOfNotNull(
+                activity.button1Label?.let { label -> activity.button1Url?.let { label to it } },
+                activity.button2Label?.let { label -> activity.button2Url?.let { label to it } },
+            ).filter { (label, url) -> label.isNotEmpty() && url.isNotEmpty() }
+        val buttons = DiscordPresence.validatedButtons(configuredButtons)
+        buttons.forEach { (label, url) ->
+            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) { Text(label) }
+        }
+        if (buttons != configuredButtons) {
+            Text(stringResource(Res.string.discord_preview_buttons_adjusted), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -782,11 +832,14 @@ private fun ScrobbleLoginDialog(
 ) {
     val scope = rememberCoroutineScope()
     var username by remember(provider) { mutableStateOf("") }
-    var credential by remember(provider) { mutableStateOf("") }
+    val credentialState = remember(provider) { TextFieldState("") }
+    val credential = credentialState.text.toString()
     var connecting by remember(provider) { mutableStateOf(false) }
     var error by remember(provider) { mutableStateOf<String?>(null) }
     val isLastFm = provider == ScrobbleLoginProvider.LAST_FM
     val invalidLastFm = stringResource(Res.string.lastfm_invalid_credentials)
+    val lastFmConnectionFailed = stringResource(Res.string.scrobble_connection_failed)
+    val lastFmServiceError = stringResource(Res.string.lastfm_service_error)
     val invalidLastFmSession = stringResource(Res.string.lastfm_login_session_invalid)
     val listenBrainzFailed = stringResource(Res.string.listenbrainz_connect_failed)
 
@@ -812,11 +865,10 @@ private fun ScrobbleLoginDialog(
                         enabled = !connecting,
                     )
                 }
-                OutlinedTextField(
-                    value = credential,
+                OutlinedSecureTextField(
+                    state = credentialState,
                     modifier = Modifier.semantics { contentType = ContentType.Password },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    onValueChange = { credential = it },
                     label = {
                         Text(
                             stringResource(
@@ -824,16 +876,31 @@ private fun ScrobbleLoginDialog(
                             ),
                         )
                     },
-                    singleLine = true,
                     enabled = !connecting,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                 )
                 if (!isLastFm) {
-                    TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }) {
+                    TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.listenbrainz_user_token))
                         Spacer(Modifier.width(8.dp))
                         Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
                     }
+                }
+                TextButton(
+                    onClick = {
+                        onOpenUrl(
+                            if (isLastFm) {
+                                "https://www.last.fm/join"
+                            } else {
+                                "https://listenbrainz.org/login/musicbrainz/?login_hint=register"
+                            },
+                        )
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(Res.string.scrobble_create_account))
+                    Spacer(Modifier.width(8.dp))
+                    Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
@@ -857,7 +924,12 @@ private fun ScrobbleLoginDialog(
                                         onConnected()
                                     }
                                 }.onFailure {
-                                    error = invalidLastFm
+                                    error =
+                                        when (it.lastFmLoginFailure()) {
+                                            LastFmLoginFailure.INVALID_CREDENTIALS -> invalidLastFm
+                                            LastFmLoginFailure.CONNECTION -> lastFmConnectionFailed
+                                            LastFmLoginFailure.SERVICE -> lastFmServiceError
+                                        }
                                 }
                         } else {
                             ListenBrainz
@@ -872,16 +944,21 @@ private fun ScrobbleLoginDialog(
                         connecting = false
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 if (connecting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    LoadingIndicator(Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(stringResource(Res.string.connect))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !connecting) { Text(stringResource(Res.string.cancel)) }
+            TextButton(
+                onClick = onDismiss,
+                enabled = !connecting,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }

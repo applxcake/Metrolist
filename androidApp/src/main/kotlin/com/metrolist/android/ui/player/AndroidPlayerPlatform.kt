@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,14 +37,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
+import com.metrolist.android.App
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
-import com.metrolist.android.utils.shareLyricsImage
+import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
@@ -59,6 +62,7 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
@@ -82,7 +86,8 @@ class AndroidPlayerPlatform(
     private val playerConnection: PlayerConnection,
     private val listenTogetherManager: ListenTogetherManager?,
 ) : PlayerPlatform {
-    override val supportsPictureInPicture = true
+    // Phones gained picture-in-picture in Android 8.
+    override val supportsPictureInPicture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
     override val supportsVideoPlayback = true
     override val supportsCasting = true
 
@@ -104,14 +109,30 @@ class AndroidPlayerPlatform(
     @Composable
     override fun isTouchExplorationEnabled(): Boolean {
         val context = LocalContext.current
-        return remember(context) { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
+        val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+        var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
+        DisposableEffect(manager) {
+            val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled = it }
+            manager?.addTouchExplorationStateChangeListener(listener)
+            enabled = manager?.isTouchExplorationEnabled == true
+            onDispose { manager?.removeTouchExplorationStateChangeListener(listener) }
+        }
+        return enabled
     }
 
     @Composable
     override fun artworkCrossfade(currentSongId: String?): PlayerArtworkCrossfade {
-        val crossfade by playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
-        val transition = crossfade?.takeUnless { it.progress >= 1f && it.nextSong.id == currentSongId }
-        return PlayerArtworkCrossfade(nextArtworkUrl = transition?.nextSong?.thumbnail, progress = transition?.progress ?: 0f)
+        val crossfade = playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
+        val nextArtwork by remember(crossfade, currentSongId) {
+            derivedStateOf {
+                crossfade.value
+                    ?.nextSongFor(currentSongId)
+                    ?.thumbnail
+            }
+        }
+        return remember(nextArtwork, crossfade) {
+            PlayerArtworkCrossfade(nextArtworkUrl = nextArtwork, progressProvider = { crossfade.value?.progress ?: 0f })
+        }
     }
 
     @Composable
@@ -177,6 +198,7 @@ class AndroidPlayerPlatform(
         isPlaying: Boolean,
         hasVideo: Boolean,
     ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val activity = activity ?: return
         val videoPlayer = playerConnection.videoPlayer
         PictureInPictureHelper.enterPictureInPicture(
@@ -197,14 +219,16 @@ class AndroidPlayerPlatform(
         onPiPClick: (() -> Unit)?,
     ) {
         val isConnected by playerConnection.isConnected.collectAsState()
+        val song by playerConnection.currentSong.collectAsState()
         MusicVideoSurface(
             player = if (isConnected) playerConnection.videoPlayer else null,
+            artworkUrl = song?.thumbnail,
             modifier = modifier,
             cornerRadius = cornerRadius,
             useSurfaceView = useSurfaceView,
             showControls = showControls,
             onFullscreenClick = onFullscreenClick,
-            onPiPClick = onPiPClick,
+            onPiPClick = onPiPClick.takeIf { supportsPictureInPicture },
         )
     }
 
@@ -300,7 +324,7 @@ class AndroidPlayerPlatform(
                 artist = song.artists.joinToString { it.name },
                 artworkUrl = song.displayThumbnail,
                 exportLabel = stringResource(Res.string.share),
-                onExport = { shareLyricsImage(context, it, shareTitle) },
+                onExport = { shareImage(context, it, shareTitle) },
                 onShareText = { content ->
                     context.startActivity(
                         Intent.createChooser(
@@ -336,7 +360,8 @@ class AndroidPlayerPlatform(
             artworkUrl = currentSong?.displayThumbnail,
             lyricsOffsetMs = uiState.lyricsOffsetMs,
             manualAiTranslationEnabled =
-                uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
+                uiState.manualAiTranslationEnabled ||
+                    uiState.lyrics.any { !it.translatedText.isNullOrBlank() || !it.backgroundTranslatedText.isNullOrBlank() },
             providerResults = uiState.lyricsProviderResults,
             isProviderResultsLoading = uiState.isLyricsProviderResultsLoading,
             onDismiss = onDismiss,
@@ -448,6 +473,7 @@ class AndroidPlayerPlatform(
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)?,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
@@ -458,6 +484,8 @@ class AndroidPlayerPlatform(
         duration = durationText,
         thumbnailUrl = song.thumbnail,
         isLiked = isLiked,
+        isDisliked = SongLikeState.isDisliked(song.id),
+        onDislike = { SongLikeState.toggleDislike(song) },
         onDismiss = onDismiss,
         onRemoveFromQueue = onRemoveFromQueue,
         onPlayNext = onPlayNext,
@@ -467,6 +495,7 @@ class AndroidPlayerPlatform(
         onGoToAlbum = onGoToAlbum,
         onGoToArtist = onGoToArtist,
         onShare = onShare,
+        onAltShare = onAltShare,
         onDownload = onDownload,
         onNavigateToListenTogether = onNavigateToListenTogether,
     )
@@ -475,6 +504,7 @@ class AndroidPlayerPlatform(
         title: String,
         songs: List<SongItem>,
     ) {
-        listenTogetherManager?.prepareQueueImport(title, songs)
+        val manager = listenTogetherManager ?: AndroidListenTogetherManager.initialize(activity ?: App.instance, playerConnection)
+        manager.prepareQueueImport(title, songs)
     }
 }

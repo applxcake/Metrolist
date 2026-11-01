@@ -96,7 +96,11 @@ fun PlaylistOrderControls(
                             sortMenuExpanded = true
                         },
                         enabled = !reorderMode,
-                        modifier = Modifier.focusRequester(leadingFocusRequester).semantics { contentDescription = text.sortOptions },
+                        modifier =
+                            Modifier
+                                .focusRequester(leadingFocusRequester)
+                                .menuAnchorSemantics(sortMenuExpanded)
+                                .semantics { contentDescription = text.sortOptions },
                     ) {
                         Text(text.sortLabels.getValue(sort), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
@@ -171,6 +175,7 @@ fun PlaylistOrderControls(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             },
                     ),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
@@ -199,6 +204,7 @@ fun PlaylistOrderControls(
                                 MaterialTheme.colorScheme.onSecondaryContainer
                             },
                     ),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(text.reorder, maxLines = 1, softWrap = false)
             }

@@ -1,16 +1,20 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.EqualizerProfile
-import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import com.metrolist.shared.equalizer.ParametricEqualizer
+import com.metrolist.shared.playback.testAudioRenderer
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.Control
@@ -25,9 +29,69 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AudioRendererTest {
+    @Test
+    fun deviceWriteFailureStopsPlaybackAndReportsTheRendererFailure() {
+        val failure = IllegalStateException("Audio device disconnected")
+        val audioLine = TestSourceDataLine(writeFailure = failure).apply { availableBytes = 4_096 }
+        val failed = CountDownLatch(1)
+        var reported: Throwable? = null
+        val player =
+            AudioPlayer(onPlaybackFailed = { _, error ->
+                reported = error
+                failed.countDown()
+            })
+        try {
+            val fixture = assertNotNull(javaClass.getResource("/ffmpeg/opus-251.webm"))
+            assertTrue(player.prepareFile(File(fixture.toURI()).path, startPaused = false))
+            AudioPlayer::class.java
+                .getDeclaredField("renderer")
+                .apply { isAccessible = true }
+                .set(player, AudioRenderer(48_000, 2, audioLine.line))
+            player.play()
+            assertTrue(failed.await(5, TimeUnit.SECONDS), "Device failure must reach the playback handler")
+            assertSame(failure, reported)
+            assertEquals(AudioPlayerFailureSource.RENDERER, player.failureSource)
+            assertFalse(player.isPlaying())
+            assertTrue(audioLine.writtenBytes().isEmpty())
+        } finally {
+            player.close()
+        }
+    }
+
+    @Test
+    fun returningToUnityDrainsTempoThenWritesPcmDirectly() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, line.line)
+        val filteredInput = ByteArray(48_000 * 2)
+        val directInput = byteArrayOf(1, 2, 3, 4)
+        val expected = ByteArrayOutputStream()
+        try {
+            renderer.setPlaybackSpeed(1.25f)
+            renderer.writePcmData(filteredInput)
+            renderer.setPlaybackSpeed(1f)
+            renderer.writePcmData(directInput)
+            AudioTempoProcessor(48_000, 1, 1.25f, 1f).use {
+                it.process(filteredInput, expected::write)
+                it.setSpeed(1f)
+                it.process(null, expected::write)
+            }
+            expected.write(directInput)
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+            renderer.writePcmData(directInput)
+            expected.write(directInput)
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+            assertTrue(renderer.drain { true })
+            assertContentEquals(expected.toByteArray(), line.writtenBytes())
+        } finally {
+            renderer.close()
+        }
+    }
+
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -75,6 +139,58 @@ class AudioRendererTest {
     }
 
     @Test
+    fun muteAndFailedHardwareGainUsePcmAttenuation() {
+        for (fails in listOf(false, true)) {
+            val control =
+                object : FloatControl(FloatControl.Type.MASTER_GAIN, -20f, 0f, 0.1f, 1, 0f, "dB") {
+                    override fun setValue(value: Float) {
+                        if (fails) error("Mixer rejected gain")
+                        super.setValue(value)
+                    }
+                }
+            val line = TestSourceDataLine(control).apply { availableBytes = Int.MAX_VALUE }
+            val renderer = AudioRenderer(48_000, 1, line.line)
+            try {
+                renderer.setVolume(0f)
+                renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+                assertContentEquals(byteArrayOf(0, 0), line.writtenBytes())
+                if (fails) {
+                    renderer.setVolume(0.5f)
+                    renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+                    assertEquals(500.toShort(), ByteBuffer.wrap(line.writes.last()).order(ByteOrder.LITTLE_ENDIAN).short)
+                }
+            } finally {
+                renderer.close()
+            }
+        }
+    }
+
+    @Test
+    fun frameInvalidatedWhileWaitingForOutputCannotEnterNewGeneration() {
+        val line = TestSourceDataLine()
+        val renderer = AudioRenderer(48_000, 1, line.line)
+        val current = AtomicBoolean(true)
+        val writer = thread(isDaemon = true) { renderer.writePcmData(byteArrayOf(1, 2)) { current.get() } }
+        try {
+            assertTrue(line.outputBlocked.await(5, TimeUnit.SECONDS))
+            current.set(false)
+            renderer.flush()
+            line.availableBytes = 4096
+            writer.join(5_000)
+            assertFalse(writer.isAlive)
+            assertTrue(line.writtenBytes().isEmpty())
+            // A dequeued old frame arriving after flush must also be rejected.
+            renderer.writePcmData(byteArrayOf(3, 4)) { current.get() }
+            assertTrue(line.writtenBytes().isEmpty())
+            renderer.writePcmData(byteArrayOf(5, 6))
+            assertContentEquals(byteArrayOf(5, 6), line.writtenBytes())
+        } finally {
+            renderer.close()
+            writer.join(5_000)
+        }
+    }
+
+    @Test
     fun hardwareVolumeDoesNotReplaceOrDuplicateThePcmBoost() {
         val control = object : FloatControl(FloatControl.Type.MASTER_GAIN, -80f, 0f, 0.1f, 1, 0f, "dB") {}
         val audioLine = TestSourceDataLine(control).apply { availableBytes = Int.MAX_VALUE }
@@ -85,6 +201,73 @@ class AudioRendererTest {
             renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
             assertEquals(1412.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
             assertEquals(-6.0206f, control.value, 0.0001f)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun audioBoostRaisesDesktopDeviceOutput() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        try {
+            Settings.shared.audioBoostDb = 6f
+            renderer.writePcmData(byteArrayOf(0xE8.toByte(), 0x03))
+
+            assertEquals(1_995.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun audioBoostLimitsNearFullScaleDeviceOutput() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        try {
+            Settings.shared.audioBoostDb = 6f
+            renderer.writePcmData(byteArrayOf(0x30, 0x75))
+
+            assertEquals(32_113.toShort(), ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).short)
+            assertTrue(AudioSpectrumMeter.gainReductionDb > 5f)
+        } finally {
+            renderer.close()
+        }
+    }
+
+    @Test
+    fun boostChangesTakeEffectWithoutReconfiguringAudioPipeline() {
+        val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        val reference = ParametricEqualizer(48_000, 1)
+        val expected = mutableListOf<Short>()
+
+        fun process(sample: Short) {
+            val samples = shortArrayOf(sample)
+            reference.processPcm16(samples, outputGainDb = Settings.shared.audioBoostDb.toDouble())
+            expected += samples.single()
+            renderer.writePcmData(
+                ByteBuffer
+                    .allocate(2)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort(sample)
+                    .array(),
+            )
+        }
+        try {
+            Settings.shared.audioBoostDb = 6f
+            process(30000)
+            Settings.shared.audioBoostDb = 0f
+            repeat(8) { process(1000) }
+            Settings.shared.audioBoostDb = -6f
+            process(5000)
+            Settings.shared.audioBoostDb = 12f
+            process(5000)
+            reference.reset()
+            renderer.flush()
+            process(1000)
+            val actual = ByteBuffer.wrap(audioLine.writtenBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+            assertEquals(expected, List(actual.remaining()) { actual.get() })
         } finally {
             renderer.close()
         }
@@ -113,7 +296,8 @@ class AudioRendererTest {
             val peak = output.get()
             assertTrue(peak in 16_000 until 16_384)
             assertEquals((-peak).toShort(), output.get())
-            assertEquals(500.toShort(), output.get())
+            // Peak protection keeps its held attenuation when normalization is disabled.
+            assertEquals(490.toShort(), output.get())
         } finally {
             renderer.close()
         }
@@ -203,8 +387,7 @@ class AudioRendererTest {
 
     @Test
     fun clockReadsDoNotWaitForBlockingDeviceWrites() {
-        assumeAudioOutputAvailable()
-        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2)
+        val renderer = testAudioRenderer(48_000, 2)
         val writing = CountDownLatch(1)
         val clockRead = CountDownLatch(1)
         val writer =
@@ -229,8 +412,7 @@ class AudioRendererTest {
 
     @Test
     fun controlsDoNotWaitForBlockingDeviceWrites() {
-        assumeAudioOutputAvailable()
-        val renderer = AudioRenderer(sampleRate = 48_000, channelCount = 2)
+        val renderer = testAudioRenderer(48_000, 2)
         val writing = CountDownLatch(1)
         val paused = CountDownLatch(1)
         val writer =
@@ -335,6 +517,7 @@ class AudioRendererTest {
 
 private class TestSourceDataLine(
     private val masterGain: FloatControl? = null,
+    private val writeFailure: RuntimeException? = null,
 ) {
     val availabilityChecks = AtomicInteger()
     val availabilityChecked = CountDownLatch(1)
@@ -413,6 +596,7 @@ private class TestSourceDataLine(
                 }
 
                 "write" -> {
+                    writeFailure?.let { throw it }
                     val data = arguments!![0] as ByteArray
                     val offset = arguments[1] as Int
                     val length = arguments[2] as Int

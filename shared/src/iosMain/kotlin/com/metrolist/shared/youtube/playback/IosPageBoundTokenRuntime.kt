@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
@@ -14,7 +15,11 @@ import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -99,7 +104,8 @@ internal fun CancellableContinuation<String>.completeJavaScriptEvaluation(
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 internal fun IosPageBoundTokenHost() {
-    val delegate = remember { IosPageBoundNavigationDelegate() }
+    val scope = rememberCoroutineScope()
+    val delegate = remember(scope) { IosPageBoundNavigationDelegate(scope) }
     Box(Modifier.size(1.dp).alpha(0f)) {
         UIKitView(
             factory = {
@@ -127,6 +133,7 @@ internal fun IosPageBoundTokenHost() {
             },
             modifier = Modifier.size(1.dp),
             onRelease = {
+                delegate.close()
                 IosPageBoundTokenRuntime.detach(it)
                 it.stopLoading()
                 it.navigationDelegate = null
@@ -134,33 +141,82 @@ internal fun IosPageBoundTokenHost() {
         )
     }
     DisposableEffect(Unit) {
-        onDispose { delegate.onReady = {} }
+        onDispose { delegate.close() }
     }
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private class IosPageBoundNavigationDelegate :
-    NSObject(),
+internal class IosPageBoundNavigationDelegate(
+    private val scope: CoroutineScope,
+) : NSObject(),
     WKNavigationDelegateProtocol {
     var onReady: () -> Unit = {}
+    private var closed = false
+    private val retries = IosTokenNavigationRetry(scope)
+
+    fun close() {
+        closed = true
+        retries.close()
+        onReady = {}
+    }
+
+    private fun retry(view: WKWebView) {
+        if (closed) return
+        IosPageBoundTokenRuntime.detach(view)
+        retries.failed {
+            view.loadRequest(NSURLRequest.requestWithURL(requireNotNull(NSURL.URLWithString(PAGE_BOUND_TOKEN_ORIGIN_URL))))
+        }
+    }
 
     @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFinishNavigation: WKNavigation?,
-    ) = onReady()
+    ) {
+        if (closed) return
+        retries.ready()
+        onReady()
+    }
 
     @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailNavigation: WKNavigation?,
         withError: NSError,
-    ) = Unit
+    ) = retry(webView)
 
     @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailProvisionalNavigation: WKNavigation?,
         withError: NSError,
-    ) = Unit
+    ) = retry(webView)
+}
+
+internal class IosTokenNavigationRetry(
+    private val scope: CoroutineScope,
+) {
+    private var job: Job? = null
+    private var delayMs = 1_000L
+    private var closed = false
+
+    fun failed(reload: () -> Unit) {
+        if (closed || job?.isActive == true) return
+        job =
+            scope.launch {
+                delay(delayMs)
+                delayMs = (delayMs * 2).coerceAtMost(30_000L)
+                reload()
+            }
+    }
+
+    fun ready() {
+        job?.cancel()
+        delayMs = 1_000L
+    }
+
+    fun close() {
+        closed = true
+        job?.cancel()
+    }
 }

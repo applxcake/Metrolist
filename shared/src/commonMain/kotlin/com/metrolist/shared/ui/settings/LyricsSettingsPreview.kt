@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.background
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -123,7 +127,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(noLyrics)
-                        TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.retry)) }
+                        TextButton(onClick = { attempt++ }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
@@ -139,10 +143,12 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                             provider = result?.providerName,
                             currentPosition = position,
                             isPlaying = previewPlaying,
+                            isVisible = lifecycleState == Lifecycle.State.RESUMED,
                             onSeek = { seekPosition = it },
                             textColor = MaterialTheme.colorScheme.onSurface,
                             songId = LYRICS_PREVIEW_VIDEO_ID,
                             modifier = Modifier.fillMaxSize(),
+                            isLiquidBackground = false,
                         )
                     }
                 }

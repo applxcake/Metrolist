@@ -20,7 +20,7 @@ import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.components.ExpressiveSwitch as SharedExpressiveSwitch
 
 @Composable
-fun SwitchSettingsItem(
+fun switchSettingsItem(
     title: String,
     description: String? = null,
     checked: Boolean,
@@ -57,8 +57,8 @@ fun SwitchSettingsItem(
 internal fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
-    enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val isTvRow = LocalSettingsRowIsTv.current
     SharedExpressiveSwitch(
@@ -82,7 +82,7 @@ internal fun ExpressiveSwitch(
  * @param onOptionSelected Callback when an option is selected
  */
 @Composable
-fun <T> ListChooserSettingsItem(
+fun <T> listChooserSettingsItem(
     title: String,
     description: String? = null,
     options: List<T>,

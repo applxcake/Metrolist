@@ -4,15 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.data.HistoryEntry
 import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
-import com.metrolist.shared.model.filterAndSortHistory
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,105 +21,193 @@ import kotlinx.coroutines.withContext
 data class HistoryUiState(
     val entries: List<HistoryEntry> = emptyList(),
     val displayedEntries: List<HistoryEntry> = emptyList(),
+    val uiEntries: List<HistoryEntryUi> = emptyList(),
+    val uiDisplayedEntries: List<HistoryEntryUi> = emptyList(),
     val query: String = "",
     val sortMode: HistorySortMode = HistorySortMode.NEWEST,
     val sortDirection: SortDirection = SortDirection.DESCENDING,
     val selectedIds: Set<Long> = emptySet(),
     val isLoading: Boolean = true,
+    val hasMore: Boolean = false,
     val isDeleting: Boolean = false,
     val canDeleteRemote: Boolean = false,
-    val error: String? = null,
+    val error: HistoryError? = null,
 )
 
-class HistoryViewModel(
-    private val repository: PlayHistoryRepository,
+enum class HistoryError { LOAD, DELETE }
+
+class HistoryViewModel internal constructor(
+    private val readPage: suspend (Int, Int, String, HistorySortMode, SortDirection) -> List<HistoryEntry>,
+    private val readIds: suspend (String) -> Set<Long>,
+    private val delete: suspend (Set<Long>, Boolean) -> Unit,
+    private val update: suspend (Long, String, String, String?) -> Unit,
+    private val sync: suspend () -> Boolean,
+    private val canDeleteRemote: () -> Boolean,
 ) : ViewModel() {
+    constructor(repository: PlayHistoryRepository) : this(
+        repository::getHistoryPage,
+        repository::getHistoryIds,
+        repository::deleteHistoryEntries,
+        repository::updateHistoryEntry,
+        repository::syncFromYouTubeHistory,
+        { GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() },
+    )
+
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
-    private var presentationJob: Job? = null
+    private var pageJob: Job? = null
+    private var selectionJob: Job? = null
+    private val pageSize = 100
+    private var failedDeletion: Pair<Set<Long>, Boolean>? = null
 
     init {
         loadHistory()
     }
 
-    fun loadHistory() {
+    fun loadHistory() = reload(syncRemote = true)
+
+    private suspend fun page(
+        state: HistoryUiState,
+        offset: Int = 0,
+    ) = readPage(pageSize, offset, state.query, state.sortMode, state.sortDirection)
+
+    private suspend fun publish(
+        entries: List<HistoryEntry>,
+        hasMore: Boolean,
+    ) {
+        val rows =
+            withContext(Dispatchers.Default) {
+                entries.map { entry ->
+                    HistoryEntryUi(
+                        entry.id.toString(),
+                        entry.songId,
+                        entry.title,
+                        entry.artists,
+                        entry.album,
+                        entry.thumbnailUrl,
+                        entry.playedAt,
+                        entry.remoteFeedbackToken,
+                        entry.playTimeMs,
+                        entry.remoteDateLabel,
+                        entry.remoteOrder,
+                        hasEstimatedDate = entry.source == "YOUTUBE" && entry.playTimeMs == null,
+                    )
+                }
+            }
+        _uiState.value =
+            _uiState.value.copy(
+                entries = entries,
+                displayedEntries = entries,
+                uiEntries = rows,
+                uiDisplayedEntries = rows,
+                hasMore = hasMore,
+                isLoading = false,
+            )
+    }
+
+    private fun reload(syncRemote: Boolean = false) {
         loadJob?.cancel()
+        pageJob?.cancel()
+        selectionJob?.cancel()
         _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+        val state = _uiState.value
         loadJob =
             viewModelScope.launch {
                 try {
-                    val local = withContext(Dispatchers.IO) { repository.getRecentHistory(Int.MAX_VALUE) }
-                    _uiState.value =
-                        _uiState.value.copy(
-                            entries = local,
-                            selectedIds = _uiState.value.selectedIds.intersect(local.mapTo(mutableSetOf()) { it.id }),
-                            isLoading = false,
-                            canDeleteRemote =
-                                GlobalYouTubeRepository.instance
-                                    .isYouTubeHistoryAvailable(),
-                        )
-                    refreshPresentation()
-                    val synced =
-                        try {
-                            withContext(Dispatchers.IO) {
-                                repository.syncFromYouTubeHistory()
-                                repository.getRecentHistory(Int.MAX_VALUE)
+                    val local = page(state)
+                    publish(local, local.size == pageSize)
+                    _uiState.value = _uiState.value.copy(canDeleteRemote = canDeleteRemote())
+                    if (syncRemote) {
+                        val synced =
+                            try {
+                                sync()
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                false
                             }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (_: Exception) {
-                            return@launch
+                        if (synced) {
+                            pageJob?.cancel()
+                            val refreshed = page(state)
+                            publish(refreshed, refreshed.size == pageSize)
                         }
-                    _uiState.value =
-                        _uiState.value.copy(
-                            entries = synced,
-                            selectedIds = _uiState.value.selectedIds.intersect(synced.mapTo(mutableSetOf()) { it.id }),
-                        )
-                    refreshPresentation()
+                    }
                 } catch (error: CancellationException) {
                     throw error
-                } catch (error: Exception) {
-                    _uiState.value = _uiState.value.copy(isLoading = false, error = error.message ?: "Failed to load history")
+                } catch (_: Exception) {
+                    _uiState.value = _uiState.value.copy(isLoading = false, error = HistoryError.LOAD)
                 }
             }
     }
 
+    fun retry() {
+        val failed = failedDeletion
+        if (_uiState.value.error == HistoryError.DELETE && failed != null) {
+            deleteEntries(failed.first, failed.second)
+        } else {
+            loadHistory()
+        }
+    }
+
     fun setQuery(query: String) {
         if (_uiState.value.query == query) return
-        _uiState.value =
-            _uiState.value.copy(
-                query = query,
-                displayedEntries = emptyList(),
-                selectedIds = emptySet(),
-            )
-        refreshPresentation()
+        _uiState.value = _uiState.value.copy(query = query, selectedIds = emptySet())
+        reload()
     }
 
     fun setSortMode(sortMode: HistorySortMode) {
         if (_uiState.value.sortMode == sortMode) return
-        _uiState.value =
-            _uiState.value.copy(
-                sortMode = sortMode,
-                sortDirection = sortMode.defaultDirection,
-                displayedEntries = emptyList(),
-                selectedIds = emptySet(),
-            )
-        refreshPresentation()
+        _uiState.value = _uiState.value.copy(sortMode = sortMode, sortDirection = sortMode.defaultDirection, selectedIds = emptySet())
+        reload()
     }
 
     fun setSortDirection(direction: SortDirection) {
+        if (_uiState.value.sortDirection == direction) return
         _uiState.value = _uiState.value.copy(sortDirection = direction)
-        refreshPresentation()
+        reload()
     }
 
     fun toggleSelection(id: Long) {
+        selectionJob?.cancel()
         val selected = _uiState.value.selectedIds
         _uiState.value = _uiState.value.copy(selectedIds = if (id in selected) selected - id else selected + id)
     }
 
     fun selectAll(ids: Set<Long>) {
-        _uiState.value = _uiState.value.copy(selectedIds = ids)
+        selectionJob?.cancel()
+        if (ids.isEmpty() || !_uiState.value.hasMore) {
+            _uiState.value = _uiState.value.copy(selectedIds = ids)
+            return
+        }
+        val query = _uiState.value.query
+        selectionJob =
+            viewModelScope.launch {
+                try {
+                    val selected = readIds(query)
+                    _uiState.value = _uiState.value.copy(selectedIds = selected)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    _uiState.value = _uiState.value.copy(error = HistoryError.LOAD)
+                }
+            }
+    }
+
+    fun loadMore() {
+        if (!_uiState.value.hasMore || _uiState.value.isLoading || pageJob?.isActive == true || _uiState.value.isDeleting) return
+        val state = _uiState.value
+        pageJob =
+            viewModelScope.launch {
+                try {
+                    val next = page(state, state.entries.size)
+                    publish(state.entries + next, next.size == pageSize)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    _uiState.value = _uiState.value.copy(error = HistoryError.LOAD)
+                }
+            }
     }
 
     fun deleteEntry(
@@ -132,16 +219,26 @@ class HistoryViewModel(
         ids: Set<Long>,
         deleteRemote: Boolean,
     ) {
-        if (ids.isEmpty()) return
+        if (ids.isEmpty() || _uiState.value.isDeleting) return
+        pageJob?.cancel()
+        selectionJob?.cancel()
+        loadJob?.cancel()
+        _uiState.value = _uiState.value.copy(isDeleting = true, isLoading = false, error = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isDeleting = true)
             try {
-                withContext(Dispatchers.IO) { repository.deleteHistoryEntries(ids, deleteRemote) }
-                val entries = withContext(Dispatchers.IO) { repository.getRecentHistory(Int.MAX_VALUE) }
-                _uiState.value = _uiState.value.copy(entries = entries, selectedIds = emptySet())
-                refreshPresentation()
+                delete(ids, deleteRemote)
+                failedDeletion = null
+                _uiState.value = _uiState.value.copy(selectedIds = emptySet())
+                val remaining = _uiState.value.entries.filterNot { it.id in ids }
+                publish(remaining, _uiState.value.hasMore)
+                if (remaining.isEmpty() && _uiState.value.hasMore) reload()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                failedDeletion = ids to deleteRemote
+                _uiState.value = _uiState.value.copy(error = HistoryError.DELETE)
             } finally {
-                _uiState.value = _uiState.value.copy(isDeleting = false, isLoading = false)
+                _uiState.value = _uiState.value.copy(isDeleting = false)
             }
         }
     }
@@ -153,37 +250,8 @@ class HistoryViewModel(
         album: String?,
     ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repository.updateHistoryEntry(id, title, artists, album) }
-            loadHistory()
+            update(id, title, artists, album)
+            reload()
         }
-    }
-
-    private fun refreshPresentation() {
-        presentationJob?.cancel()
-        val state = _uiState.value
-        presentationJob =
-            viewModelScope.launch {
-                val displayed =
-                    withContext(Dispatchers.Default) {
-                        val job = kotlinx.coroutines.currentCoroutineContext()[Job]
-                        state.entries.filterAndSortHistory(
-                            query = state.query,
-                            sortMode = state.sortMode,
-                            direction = state.sortDirection,
-                            extractTitle = { it.title },
-                            extractArtists = { it.artists },
-                            extractAlbum = { it.album },
-                            extractPlayedAt = { it.playedAt },
-                            extractPlayTimeMs = { it.playTimeMs },
-                            checkCancelled = { job?.ensureActive() },
-                        )
-                    }
-                val current = _uiState.value
-                if (current.entries === state.entries && current.query == state.query && current.sortMode == state.sortMode &&
-                    current.sortDirection == state.sortDirection
-                ) {
-                    _uiState.value = current.copy(displayedEntries = displayed)
-                }
-            }
     }
 }

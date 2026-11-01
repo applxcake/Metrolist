@@ -30,7 +30,7 @@ data class SongEntity(
     val thumbnailUrl: String? = null,
     val albumId: String? = null,
     val albumName: String? = null,
-    @ColumnInfo(defaultValue = false.toString())
+    @ColumnInfo(defaultValue = "0")
     val explicit: Boolean = false,
     val year: Int? = null,
     val date: LocalDateTime? = null, // ID3 tag property
@@ -40,27 +40,27 @@ data class SongEntity(
     val totalPlayTime: Long = 0, // in milliseconds
     val inLibrary: LocalDateTime? = null,
     val dateDownload: LocalDateTime? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     @ColumnInfo(defaultValue = "0")
     val lyricsOffset: Int = 0,
-    @ColumnInfo(defaultValue = true.toString())
+    @ColumnInfo(defaultValue = "1")
     val romanizeLyrics: Boolean = true,
-    @ColumnInfo(defaultValue = false.toString())
+    @ColumnInfo(defaultValue = "0")
     val isDownloaded: Boolean = false,
-    @ColumnInfo(name = "isUploaded", defaultValue = false.toString())
+    @ColumnInfo(name = "isUploaded", defaultValue = "0")
     val isUploaded: Boolean = false,
-    @ColumnInfo(name = "isVideo", defaultValue = false.toString())
+    @ColumnInfo(name = "isVideo", defaultValue = "0")
     val isVideo: Boolean = false,
-    @ColumnInfo(name = "isEpisode", defaultValue = false.toString())
+    @ColumnInfo(name = "isEpisode", defaultValue = "0")
     val isEpisode: Boolean = false,
     @ColumnInfo(name = "playbackPosition", defaultValue = "NULL")
     val playbackPosition: Long? = null,
     @ColumnInfo(name = "uploadEntityId", defaultValue = "NULL")
     val uploadEntityId: String? = null,
-    @ColumnInfo(name = "isCached", defaultValue = false.toString())
+    @ColumnInfo(name = "isCached", defaultValue = "0")
     val isCached: Boolean = false,
     @ColumnInfo(defaultValue = "NULL")
     val explicitness: Boolean? = null,

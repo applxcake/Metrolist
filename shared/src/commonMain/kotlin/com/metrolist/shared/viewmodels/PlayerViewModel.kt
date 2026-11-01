@@ -15,8 +15,10 @@ import com.metrolist.shared.api.artwork.CanvasArtworkState
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
+import com.metrolist.shared.api.isLiveLyricsVideo
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
+import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
 import com.metrolist.shared.api.musicvideo.MusicTrackResult
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
@@ -29,6 +31,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
+import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
@@ -44,6 +49,8 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.localizedQueueSourceTitle
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.isLocalLyricsProvider
+import com.metrolist.shared.repository.prefersLyrics
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -56,6 +63,9 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.ShareUrls
+import com.metrolist.shared.utils.collectLatestWhileVisible
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +75,11 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,12 +87,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -94,6 +110,8 @@ data class PlayerArtworkColors(
 interface PlayerPlatformServices {
     val supportsCanvasPreloading: Boolean get() = false
 
+    val artworkVisible: Flow<Boolean> get() = flowOf(true)
+
     /** Extracts the player background colors from a song's artwork, or null when the artwork cannot be read. */
     suspend fun extractArtworkColors(
         songId: String,
@@ -103,6 +121,8 @@ interface PlayerPlatformServices {
     fun onMemoryPressure(trim: () -> Unit) {}
 
     fun shareText(text: String)
+
+    fun copyText(text: String) {}
 
     /** Looks up a Spotify Canvas clip URL, or null when the platform has no Spotify client. */
     suspend fun spotifyCanvas(
@@ -165,18 +185,15 @@ class PlayerViewModel(
 
     private val gradientColorsCache = linkedMapOf<String, PlayerArtworkColors>()
     private var lastProcessedSongId: String? = null
-    private var originalThumbnailUrl: String? = null
     private var lyricsFetchJob: Job? = null
     private var lyricsProviderResultsJob: Job? = null
-    private var animatedCoverFetchJob: Job? = null
-    private var musicVideoCanvasFetchJob: Job? = null
+    private val animatedCoverFetch = CanvasFetchRequest(viewModelScope)
+    private val musicVideoCanvasFetch = CanvasFetchRequest(viewModelScope)
+    private val canvasVisible = MutableStateFlow(false)
     private var counterpartFetchJob: Job? = null
     private var albumFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
-    private var preloadJob: Job? = null
-    private var colorsJob: Job? = null
-    private var animatedCoverRequestKey: String? = null
     private var lyricsRequestId = 0L
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
@@ -197,11 +214,10 @@ class PlayerViewModel(
             if (isNewSong) {
                 canvasPlaybackRecovery.reset()
                 lastProcessedSongId = song?.id
-                originalThumbnailUrl = song?.thumbnail
                 lyricsFetchJob?.cancel()
                 lyricsProviderResultsJob?.cancel()
-                animatedCoverFetchJob?.cancel()
-                musicVideoCanvasFetchJob?.cancel()
+                animatedCoverFetch.invalidate()
+                musicVideoCanvasFetch.invalidate()
                 counterpartFetchJob?.cancel()
                 albumFetchJob?.cancel()
                 retimeLyricsJob?.cancel()
@@ -210,7 +226,7 @@ class PlayerViewModel(
                 lyricsRequestKey = null
             }
 
-            val preloaded = canvasPreloader.ready.value[song?.id]
+            val preloaded = canvasPreloader.ready.value[song?.id].takeIf { Settings.shared.isAnimatedArtworkAllowedOnNetwork() }
             val isSongLiked = song?.let { SongLikeState.isLiked(it.id) } ?: false
             val previousAlbumId = _uiState.value.currentSong?.albumId
             val previousAlbum = _uiState.value.currentSong?.album
@@ -239,7 +255,7 @@ class PlayerViewModel(
                                 id = it.id,
                                 title = it.title,
                                 artists = it.artists,
-                                thumbnail = originalThumbnailUrl,
+                                thumbnail = it.thumbnail,
                                 duration = it.duration.toDurationMillis(),
                                 albumId = it.album?.id ?: previousAlbumId.takeUnless { isNewSong },
                                 album = it.album?.name ?: previousAlbum.takeUnless { isNewSong },
@@ -267,6 +283,8 @@ class PlayerViewModel(
                     lyricsAgents = if (isNewSong) emptyMap() else _uiState.value.lyricsAgents,
                     lyricsSongwriters = if (isNewSong) emptyList() else _uiState.value.lyricsSongwriters,
                     rawLyrics = if (isNewSong) null else _uiState.value.rawLyrics,
+                    rawLyricsProvider = if (isNewSong) null else _uiState.value.rawLyricsProvider,
+                    lyricsUserSelected = !isNewSong && _uiState.value.lyricsUserSelected,
                     isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
                     lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
                     lyricsQueryTitle = if (isNewSong) null else _uiState.value.lyricsQueryTitle,
@@ -296,7 +314,6 @@ class PlayerViewModel(
                 if (preloaded?.musicVideoCanvas == null) song?.let { fetchMusicVideoCanvas(it) }
                 song?.takeIf { it.isVideoSong }?.let { fetchCounterpart(it) }
                 song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
-                preloadUpcomingThumbnails()
             } else if (
                 Settings.shared.enableAnimatedCovers &&
                 previousSpotifyAnimatedCoverUrl == null &&
@@ -324,20 +341,39 @@ class PlayerViewModel(
                     )
             }.launchIn(viewModelScope)
 
-        combine(
-            playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
-            snapshotFlow { Settings.shared.playerBackgroundStyle },
-        ) { (id, thumbnail), style ->
-            if (id != null) {
-                extractColors(
-                    id,
+        val artworkVisible = platform.artworkVisible.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        viewModelScope.launch {
+            combine(
+                playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
+                snapshotFlow { Settings.shared.playerBackgroundStyle },
+            ) { (id, thumbnail), style ->
+                id to
                     thumbnail.takeIf {
-                        style == PlayerBackgroundStyle.GRADIENT ||
-                            style == PlayerBackgroundStyle.ANIMATED_GRADIENT
-                    },
-                )
+                        style == PlayerBackgroundStyle.GRADIENT || style == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                    }
+            }.distinctUntilChanged().collectLatestWhileVisible(artworkVisible) { (id, thumbnail) ->
+                extractColors(id, thumbnail)
             }
-        }.launchIn(viewModelScope)
+        }
+        viewModelScope.launch {
+            combine(
+                playerConnection.queueState,
+                snapshotFlow { Settings.shared.maxImageCacheSize != 0 },
+            ) { queue, cacheEnabled ->
+                if (cacheEnabled && queue.currentIndex >= 0) {
+                    queue.entries
+                        .asSequence()
+                        .drop(queue.currentIndex + 1)
+                        .take(QUEUE_PRELOAD_COUNT)
+                        .mapNotNull { it.song.thumbnail }
+                        .toList()
+                } else {
+                    emptyList()
+                }
+            }.distinctUntilChanged().collectLatestWhileVisible(artworkVisible) { urls ->
+                preloadUpcomingThumbnails(urls)
+            }
+        }
 
         playerConnection.isPlaying
             .onEach { isPlaying ->
@@ -351,9 +387,10 @@ class PlayerViewModel(
             }.launchIn(viewModelScope)
 
         val queueItems =
-            playerConnection.queueState
-                .map { it.entries }
-                .distinctUntilChanged()
+            combine(
+                playerConnection.queueState.map { it.entries }.distinctUntilChanged(),
+                SongMetadataState.revision,
+            ) { entries, _ -> entries }
                 .mapLatest { entries ->
                     withContext(Dispatchers.Default) {
                         entries to
@@ -384,18 +421,23 @@ class PlayerViewModel(
             playerConnection.queueState,
             playerConnection.currentSong,
             playerConnection.repeatMode,
-            snapshotFlow {
-                listOf(
-                    Settings.shared.isPlayerCanvasEnabled,
-                    Settings.shared.enableAnimatedCovers,
-                    Settings.shared.canvasEnabledSources,
-                    Settings.shared.musicVideoPlaybackEnabled,
-                    Settings.shared.youtubeCanvasMode,
-                    Settings.shared.youtubeCanvasQuality,
-                    Settings.shared.animatedCoverResolution,
-                )
-            },
-        ) { queue, current, repeat, options ->
+            canvasVisible,
+            combine(
+                snapshotFlow {
+                    listOf(
+                        Settings.shared.isPlayerCanvasEnabled,
+                        Settings.shared.enableAnimatedCovers,
+                        Settings.shared.canvasEnabledSources,
+                        Settings.shared.musicVideoPlaybackEnabled,
+                        Settings.shared.youtubeCanvasMode,
+                        Settings.shared.youtubeCanvasQuality,
+                        Settings.shared.animatedCoverResolution,
+                        Settings.shared.disableAnimatedArtworkOnMobileData,
+                    )
+                },
+                PlaybackNetworkStateStore.state,
+            ) { options, network -> options + Settings.shared.isAnimatedArtworkAllowedOnNetwork(network) },
+        ) { queue, current, repeat, visible, options ->
             if (preloadOptions != options) {
                 canvasPreloader.clear()
                 preloadOptions = options
@@ -409,7 +451,7 @@ class PlayerViewModel(
             }
             val next =
                 if (platform.supportsCanvasPreloading && Settings.shared.isPlayerCanvasEnabled && Settings.shared.enableAnimatedCovers &&
-                    current != null
+                    Settings.shared.isAnimatedArtworkAllowedOnNetwork() && current != null
                 ) {
                     queue.entries.getOrNull(queue.currentIndex + 1)?.song
                         ?: queue.entries
@@ -422,7 +464,7 @@ class PlayerViewModel(
             val previous =
                 if (platform.supportsCanvasPreloading && Settings.shared.isPlayerCanvasEnabled &&
                     Settings.shared.enableAnimatedCovers &&
-                    current != null
+                    Settings.shared.isAnimatedArtworkAllowedOnNetwork() && current != null
                 ) {
                     queue.entries.getOrNull(queue.currentIndex - 1)?.song
                         ?: queue.entries
@@ -432,18 +474,19 @@ class PlayerViewModel(
                 } else {
                     null
                 }
-            canvasPreloader.update(current?.id, next, previous)
+            canvasPreloader.update(current?.id, next, previous, enabled = visible && repeat != 1)
             _uiState.value = _uiState.value.copy(nextCanvasSongId = next?.id, previousCanvasSongId = previous?.id)
             _uiState.value.currentSong
                 ?.takeIf {
-                    it.musicVideoCanvas != null || it.spotifyAnimatedCoverUrl != null || it.appleMusicAnimatedCoverUrl != null
+                    Settings.shared.isAnimatedArtworkAllowedOnNetwork() &&
+                        (it.musicVideoCanvas != null || it.spotifyAnimatedCoverUrl != null || it.appleMusicAnimatedCoverUrl != null)
                 }?.let { canvasPreloader.rememberCurrent(it.id, it) }
         }.launchIn(viewModelScope)
         _uiState
             .map { it.currentSong }
             .distinctUntilChanged()
             .onEach { song ->
-                if (song != null && platform.supportsCanvasPreloading &&
+                if (song != null && platform.supportsCanvasPreloading && Settings.shared.isAnimatedArtworkAllowedOnNetwork() &&
                     (song.musicVideoCanvas != null || song.spotifyAnimatedCoverUrl != null || song.appleMusicAnimatedCoverUrl != null)
                 ) {
                     canvasPreloader.rememberCurrent(song.id, song)
@@ -496,19 +539,23 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isVideoModeResolving = isResolving)
             }.launchIn(viewModelScope)
 
-        snapshotFlow {
-            Triple(
-                Settings.shared.isPlayerCanvasEnabled,
-                Settings.shared.enableAnimatedCovers,
-                Settings.shared.animatedCoverResolution,
-            ) to (Settings.shared.canvasEnabledSources to Settings.shared.musicVideoPlaybackEnabled)
-        }.distinctUntilChanged()
-            .onEach { (options, _) ->
-                val (canvasEnabled, enabled, _) = options
+        combine(
+            snapshotFlow {
+                listOf(
+                    Settings.shared.enableAnimatedCovers,
+                    Settings.shared.animatedCoverResolution,
+                    Settings.shared.canvasEnabledSources,
+                    Settings.shared.musicVideoPlaybackEnabled,
+                    Settings.shared.disableAnimatedArtworkOnMobileData,
+                )
+            },
+            PlaybackNetworkStateStore.state,
+        ) { options, network -> options to Settings.shared.isAnimatedArtworkAllowedOnNetwork(network) }
+            .distinctUntilChanged()
+            .onEach { (_, allowed) ->
                 val current = _uiState.value.currentSong ?: return@onEach
-                animatedCoverFetchJob?.cancel()
-                animatedCoverRequestKey = null
-                musicVideoCanvasFetchJob?.cancel()
+                animatedCoverFetch.invalidate()
+                musicVideoCanvasFetch.invalidate()
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
@@ -520,9 +567,9 @@ class PlayerViewModel(
                                 pendingCanvasSources = emptySet(),
                             ),
                     )
-                if (enabled) {
+                if (Settings.shared.enableAnimatedCovers && allowed) {
                     playerConnection.currentSong.value?.let(::fetchAnimatedCover)
-                    if (canvasEnabled) playerConnection.currentSong.value?.let(::fetchMusicVideoCanvas)
+                    playerConnection.currentSong.value?.let(::fetchMusicVideoCanvas)
                 }
             }.launchIn(viewModelScope)
 
@@ -530,8 +577,7 @@ class PlayerViewModel(
             .distinctUntilChanged()
             .drop(1)
             .onEach {
-                animatedCoverFetchJob?.cancel()
-                animatedCoverRequestKey = null
+                animatedCoverFetch.invalidate()
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
@@ -547,7 +593,7 @@ class PlayerViewModel(
             .distinctUntilChanged()
             .onEach {
                 val current = _uiState.value.currentSong ?: return@onEach
-                musicVideoCanvasFetchJob?.cancel()
+                musicVideoCanvasFetch.invalidate()
                 _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
                 playerConnection.currentSong.value?.let(::fetchMusicVideoCanvas)
             }.launchIn(viewModelScope)
@@ -585,9 +631,10 @@ class PlayerViewModel(
                         _uiState.value =
                             _uiState.value.copy(
                                 counterpartTrackId = track.id,
+                                mvVideoId = song.id,
+                                mvPositionMap = result.positionMap?.reversed(),
                                 currentSong =
                                     _uiState.value.currentSong?.copy(
-                                        thumbnail = track.thumbnail ?: _uiState.value.currentSong?.thumbnail,
                                         album = track.album?.name ?: _uiState.value.currentSong?.album,
                                         albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
                                     ),
@@ -604,16 +651,30 @@ class PlayerViewModel(
             }
     }
 
+    fun setCanvasVisible(visible: Boolean) {
+        if (canvasVisible.value == visible) return
+        canvasVisible.value = visible
+        animatedCoverFetch.setVisible(visible)
+        musicVideoCanvasFetch.setVisible(visible)
+        if (!visible) canvasPreloader.pause()
+        if (visible) {
+            playerConnection.currentSong.value?.let { song ->
+                fetchAnimatedCover(song)
+                if (_uiState.value.currentSong?.musicVideoCanvas == null) fetchMusicVideoCanvas(song)
+            }
+        }
+    }
+
     private fun invalidateAnimatedCoverRequest(songId: String) {
         if (_uiState.value.currentSong?.id != songId) return
-        animatedCoverFetchJob?.cancel()
-        animatedCoverRequestKey = null
+        animatedCoverFetch.invalidate()
     }
 
     fun retryMusicVideoCanvas(
         songId: String,
         url: String,
     ) {
+        if (!canvasVisible.value) return
         val current = _uiState.value.currentSong ?: return
         if (current.id != songId || current.musicVideoCanvas?.url != url) return
         val song = playerConnection.currentSong.value?.takeIf { it.id == songId } ?: return
@@ -626,17 +687,18 @@ class PlayerViewModel(
         song: SongItem,
         failedResource: PlaybackResource? = null,
     ) {
-        if (failedResource == null) canvasPlaybackRecovery.reset()
-        musicVideoCanvasFetchJob?.cancel()
-        _uiState.value =
-            _uiState.value.copy(
-                currentSong =
-                    _uiState.value.currentSong?.let {
-                        it.copy(pendingCanvasSources = it.pendingCanvasSources + CanvasContentSource.YOUTUBE_MUSIC_VIDEO)
-                    },
-            )
-        musicVideoCanvasFetchJob =
-            viewModelScope.launchCanvasFetch {
+        if (!canvasVisible.value || !Settings.shared.isAnimatedArtworkAllowedOnNetwork()) return
+        if (failedResource != null) musicVideoCanvasFetch.invalidate()
+        musicVideoCanvasFetch
+            .launch(song.id) {
+                if (failedResource == null) canvasPlaybackRecovery.reset()
+                _uiState.value =
+                    _uiState.value.copy(
+                        currentSong =
+                            _uiState.value.currentSong?.let {
+                                it.copy(pendingCanvasSources = it.pendingCanvasSources + CanvasContentSource.YOUTUBE_MUSIC_VIDEO)
+                            },
+                    )
                 val canvas =
                     try {
                         if (failedResource == null) {
@@ -688,6 +750,7 @@ class PlayerViewModel(
     ): MusicVideoCanvas? {
         if (!Settings.shared.isPlayerCanvasEnabled ||
             !Settings.shared.enableAnimatedCovers ||
+            !Settings.shared.isAnimatedArtworkAllowedOnNetwork() ||
             !Settings.shared.musicVideoPlaybackEnabled ||
             CanvasContentSource.YOUTUBE_MUSIC_VIDEO !in CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
         ) {
@@ -728,16 +791,13 @@ class PlayerViewModel(
                     resolver.resolve(target.id, hints, AudioQuality.AUTO, sourceSong = target)
                 }
             }?.takeIf { it.hasVideo } ?: return null
-        val durationMs =
-            target.duration.toDurationMillis()?.takeIf { it > 0L }
-                ?: resource.durationSeconds.toDurationMillis()?.takeIf { it > 0L }
         val canvas =
             withContext(Dispatchers.IO) {
                 platform.prepareMusicVideoCanvas(
                     songId,
                     MusicVideoCanvas(
                         resource,
-                        youtubeCanvasPlaybackClips(mode, durationMs),
+                        youtubeCanvasPlaybackClips(mode, resource),
                     ),
                     mode,
                     quality,
@@ -748,37 +808,35 @@ class PlayerViewModel(
     }
 
     private fun fetchAnimatedCover(song: SongItem) {
-        if (!Settings.shared.enableAnimatedCovers) return
+        if (!canvasVisible.value || !Settings.shared.enableAnimatedCovers || !Settings.shared.isAnimatedArtworkAllowedOnNetwork()) return
         val enabledSources = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
         if (CanvasContentSource.SPOTIFY_CANVAS !in enabledSources && CanvasContentSource.APPLE_MUSIC !in enabledSources) return
         val artist = song.artists.joinToString(", ") { it.name }
         if (artist.isBlank()) return
         val requestKey =
             listOf(song.id, song.title, artist, song.album?.name, Settings.shared.animatedCoverResolution).joinToString("|")
-        if (animatedCoverRequestKey == requestKey) return
-        animatedCoverRequestKey = requestKey
-        val songId = song.id
-        _uiState.value =
-            _uiState.value.copy(
-                currentSong =
-                    _uiState.value.currentSong?.let {
-                        it.copy(
-                            pendingCanvasSources = it.pendingCanvasSources + (enabledSources - CanvasContentSource.YOUTUBE_MUSIC_VIDEO),
-                            canvasState =
-                                if (it.spotifyAnimatedCoverUrl !=
-                                    null
-                                ) {
-                                    CanvasArtworkState.AVAILABLE
-                                } else {
-                                    CanvasArtworkState.LOADING
-                                },
-                        )
-                    },
-            )
+        animatedCoverFetch
+            .launch(requestKey) {
+                val songId = song.id
+                _uiState.value =
+                    _uiState.value.copy(
+                        currentSong =
+                            _uiState.value.currentSong?.let {
+                                it.copy(
+                                    pendingCanvasSources =
+                                        it.pendingCanvasSources + (enabledSources - CanvasContentSource.YOUTUBE_MUSIC_VIDEO),
+                                    canvasState =
+                                        if (it.spotifyAnimatedCoverUrl !=
+                                            null
+                                        ) {
+                                            CanvasArtworkState.AVAILABLE
+                                        } else {
+                                            CanvasArtworkState.LOADING
+                                        },
+                                )
+                            },
+                    )
 
-        animatedCoverFetchJob?.cancel()
-        animatedCoverFetchJob =
-            viewModelScope.launchCanvasFetch {
                 loadAnimatedCovers(song) { source, url ->
                     val current = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return@loadAnimatedCovers
                     _uiState.value =
@@ -818,7 +876,7 @@ class PlayerViewModel(
         song: SongItem,
         onResult: (CanvasContentSource, String?) -> Unit = { _, _ -> },
     ): Pair<String?, String?> {
-        if (!Settings.shared.enableAnimatedCovers) return null to null
+        if (!Settings.shared.enableAnimatedCovers || !Settings.shared.isAnimatedArtworkAllowedOnNetwork()) return null to null
         val songId = song.id
         val artist = song.artists.joinToString(", ") { it.name }
         if (artist.isBlank()) return null to null
@@ -861,8 +919,8 @@ class PlayerViewModel(
     }
 
     private suspend fun preloadCanvas(song: SongItem): SongUiModel {
-        animatedCoverFetchJob?.join()
-        musicVideoCanvasFetchJob?.join()
+        animatedCoverFetch.join()
+        musicVideoCanvasFetch.join()
         val musicVideo =
             try {
                 loadMusicVideoCanvas(song, preload = true)
@@ -896,43 +954,29 @@ class PlayerViewModel(
 
     // Warm the disk cache without retaining full-size bitmaps for unseen queue entries.
     @OptIn(ExperimentalCoilApi::class)
-    private fun preloadUpcomingThumbnails() {
-        preloadJob?.cancel()
-        if (Settings.shared.maxImageCacheSize == 0) return
-        val songs = playerConnection.queueSongs.value
-        val currentIndex = playerConnection.currentMediaItemIndex.value
-        if (songs.isEmpty() || currentIndex < 0) return
+    private suspend fun preloadUpcomingThumbnails(urls: List<String>) =
+        coroutineScope {
+            urls
+                .map { url ->
+                    async {
+                        val request =
+                            ImageRequest
+                                .Builder(platformContext)
+                                .data(url)
+                                .size(256)
+                                .memoryCachePolicy(CachePolicy.DISABLED)
+                                .decoderFactory(BlackholeDecoder.Factory())
+                                .build()
+                        imageLoader.execute(request)
+                    }
+                }.awaitAll()
+        }
 
-        val startIndex = (currentIndex + 1).coerceAtMost(songs.size)
-        val endIndex = (startIndex + QUEUE_PRELOAD_COUNT).coerceAtMost(songs.size)
-        val urls = (startIndex until endIndex).mapNotNull { songs[it].thumbnail }
-        if (urls.isEmpty()) return
-
-        preloadJob =
-            viewModelScope.launch {
-                urls
-                    .map { url ->
-                        async {
-                            val request =
-                                ImageRequest
-                                    .Builder(platformContext)
-                                    .data(url)
-                                    .size(256)
-                                    .memoryCachePolicy(CachePolicy.DISABLED)
-                                    .decoderFactory(BlackholeDecoder.Factory())
-                                    .build()
-                            imageLoader.execute(request)
-                        }
-                    }.awaitAll()
-            }
-    }
-
-    private fun extractColors(
-        songId: String,
+    private suspend fun extractColors(
+        songId: String?,
         thumbnailUrl: String?,
     ) {
-        colorsJob?.cancel()
-        if (thumbnailUrl == null) {
+        if (songId == null || thumbnailUrl == null) {
             _uiState.value =
                 _uiState.value.copy(
                     dominantColor = DefaultThemeColor,
@@ -942,36 +986,25 @@ class PlayerViewModel(
         }
 
         val cached = gradientColorsCache.remove(thumbnailUrl)?.also { gradientColorsCache[thumbnailUrl] = it }
-        if (cached != null) {
-            _uiState.value =
-                _uiState.value.copy(
-                    dominantColor = cached.dominant,
-                    gradientColors = cached.gradient,
-                )
-            return
-        }
-
-        colorsJob =
-            viewModelScope.launch {
-                val colors =
-                    try {
-                        platform.extractArtworkColors(songId, thumbnailUrl)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (_: Exception) {
-                        null
-                    }
-                if (colors != null) {
-                    gradientColorsCache[thumbnailUrl] = colors
-                    while (gradientColorsCache.size > 32) gradientColorsCache.remove(gradientColorsCache.keys.first())
-                }
-                if (_uiState.value.currentSong?.id != songId) return@launch
-                _uiState.value =
-                    _uiState.value.copy(
-                        dominantColor = colors?.dominant ?: DefaultThemeColor,
-                        gradientColors = colors?.gradient ?: createDefaultGradient(DefaultThemeColor),
-                    )
+        val colors =
+            cached ?: try {
+                platform.extractArtworkColors(songId, thumbnailUrl)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
             }
+        currentCoroutineContext().ensureActive()
+        if (colors != null) {
+            gradientColorsCache[thumbnailUrl] = colors
+            while (gradientColorsCache.size > 32) gradientColorsCache.remove(gradientColorsCache.keys.first())
+        }
+        if (playerConnection.currentSong.value?.let { it.id == songId && it.thumbnail == thumbnailUrl } != true) return
+        _uiState.value =
+            _uiState.value.copy(
+                dominantColor = colors?.dominant ?: DefaultThemeColor,
+                gradientColors = colors?.gradient ?: createDefaultGradient(DefaultThemeColor),
+            )
     }
 
     private fun createDefaultGradient(color: Color): List<Color> =
@@ -1069,7 +1102,7 @@ class PlayerViewModel(
 
     private fun likeQueueSongs(songs: List<SongItem>) {
         val uniqueSongs = songs.distinctBy { it.id }
-        uniqueSongs.forEach(SongLikeState::addLike)
+        SongLikeState.addLikes(uniqueSongs)
         val likedIds = uniqueSongs.mapTo(mutableSetOf()) { it.id }
         _uiState.value =
             _uiState.value.copy(
@@ -1129,17 +1162,43 @@ class PlayerViewModel(
         _uiState.value = _uiState.value.copy(isSubtitleActive = active)
     }
 
-    fun shareSong() {
+    fun shareSong(useMetrolistDomain: Boolean = false) {
         val song = _uiState.value.currentSong ?: return
-        shareSong(song.id)
+        shareSong(song.id, useMetrolistDomain)
     }
 
-    fun shareSong(song: SongItem) {
-        shareSong(song.id)
+    fun shareSong(
+        song: SongItem,
+        useMetrolistDomain: Boolean = false,
+    ) {
+        shareSong(song.id, useMetrolistDomain)
     }
 
-    private fun shareSong(songId: String) {
-        platform.shareText("https://music.youtube.com/watch?v=$songId")
+    private fun shareSong(
+        songId: String,
+        useMetrolistDomain: Boolean = false,
+    ) {
+        val url = ShareUrls.song(songId, useMetrolistDomain)
+        platform.shareText(url)
+    }
+
+    fun copySongLink(useMetrolistDomain: Boolean = false): String? {
+        val song = _uiState.value.currentSong ?: return null
+        return copySongLink(song.id, useMetrolistDomain)
+    }
+
+    fun copySongLink(
+        song: SongItem,
+        useMetrolistDomain: Boolean = false,
+    ): String = copySongLink(song.id, useMetrolistDomain)
+
+    private fun copySongLink(
+        songId: String,
+        useMetrolistDomain: Boolean = false,
+    ): String {
+        val url = ShareUrls.song(songId, useMetrolistDomain)
+        platform.copyText(url)
+        return url
     }
 
     fun toggleShuffle() {
@@ -1191,6 +1250,8 @@ class PlayerViewModel(
         toEntryKey: Long,
     ): Boolean = playerConnection.moveQueueEntry(fromEntryKey, toEntryKey)
 
+    fun reorderQueueEntries(entryKeys: List<Long>): Boolean = playerConnection.reorderQueueEntries(entryKeys)
+
     fun playNextQueueEntry(entryKey: Long) {
         playerConnection.playNextQueueEntry(entryKey)
     }
@@ -1232,6 +1293,7 @@ class PlayerViewModel(
                 title = song.title,
                 artist = song.artists,
                 duration = song.duration,
+                preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
             )
         } catch (error: CancellationException) {
             throw error
@@ -1253,6 +1315,7 @@ class PlayerViewModel(
             album = song.album,
             skipCache = skipCache,
             forceAiTranslation = forceAiTranslation,
+            preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
         )
     }
 
@@ -1264,8 +1327,11 @@ class PlayerViewModel(
         album: String? = null,
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
+        preferVideoProviders: Boolean = false,
     ) {
-        val requestKey = "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation"
+        val requestKey =
+            "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation\u0000" +
+                "${Settings.shared.lyricsProviderOrder}\u0000${Settings.shared.lyricsEnabledProviders}"
         if (!skipCache && lyricsRequestKey == requestKey) return
         lyricsRequestKey = requestKey
         val requestId = ++lyricsRequestId
@@ -1279,9 +1345,74 @@ class PlayerViewModel(
                 previousFetchJob?.join()
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+                _uiState.value = _uiState.value.copy(isLyricsLoading = _uiState.value.lyrics.isEmpty())
                 var loaded = false
                 try {
+                    val currentSong = _uiState.value.currentSong
+                    val isVideo = _uiState.value.isVideoModeActive || currentSong?.isVideoSong == true
+                    val publicationContext = currentCoroutineContext()
+                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
+                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
+
+                    var publishedResult: LyricsWithProvider? = null
+                    var publishedDocument: MlxDocument? = null
+
+                    suspend fun publishLyrics(result: LyricsWithProvider?): MlxDocument? {
+                        if (result != null && result == publishedResult) return publishedDocument
+                        if (!isCurrentLyricsRequest(songId, requestId)) return null
+                        val rawLyrics = result?.lyrics
+                        val lyricsDoc =
+                            withContext(Dispatchers.Default) {
+                                rawLyrics?.let(LyricsUtils::parseMlxDocument)
+                            }
+                        val parsedLyrics = lyricsDoc?.lines.orEmpty()
+                        var published = false
+
+                        fun publishEntries(entries: List<LyricsEntry>) {
+                            if (!isCurrentLyricsRequest(songId, requestId)) return
+                            if (published) {
+                                // Video retiming owns the displayed timeline once it has published.
+                                if (!_uiState.value.mvLyricsRetimed) _uiState.value = _uiState.value.copy(lyrics = entries)
+                                return
+                            }
+                            published = true
+                            publishedResult = result
+                            publishedDocument = lyricsDoc
+                            retimeLyricsJob?.cancel()
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    lyrics = entries,
+                                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                                    lyricsSongwriters = lyricsDoc?.song?.songwriters.orEmpty(),
+                                    rawLyrics = rawLyrics,
+                                    rawLyricsProvider = result?.provider,
+                                    lyricsUserSelected = result?.isUserSelected == true,
+                                    lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
+                                    lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
+                                    isLyricsLoading = false,
+                                    manualAiTranslationEnabled = forceAiTranslation,
+                                    mvLyricsRetimed = false,
+                                )
+                            loaded = entries.isNotEmpty()
+                        }
+                        val enriched =
+                            enrichLyrics(
+                                songId,
+                                parsedLyrics,
+                                requestId,
+                                forceAiTranslation,
+                                allowRemoteTranslation = false,
+                                onDictionaryPreparation = {
+                                    // Keep existing enrichment and timing until the replacement is ready.
+                                    if (!published && _uiState.value.lyrics.isEmpty()) publishEntries(parsedLyrics)
+                                },
+                            )
+                        publishEntries(enriched)
+                        return lyricsDoc
+                    }
+                    val onLyricsAvailable: suspend (LyricsWithProvider) -> Unit = { candidate ->
+                        withContext(publicationContext) { publishLyrics(candidate) }
+                    }
                     val result =
                         withContext(Dispatchers.Default) {
                             lyricsRepository.getLyrics(
@@ -1291,45 +1422,28 @@ class PlayerViewModel(
                                 duration = duration,
                                 album = album,
                                 skipCache = skipCache,
+                                onLyricsAvailable = onLyricsAvailable,
+                                isVideoContext = isVideo,
+                                preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
                             )
                         }
-                    val isVideo = _uiState.value.isVideoModeActive
-                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
-                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
-                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-
-                    val rawLyrics = result?.lyrics
-                    val lyricsDoc =
-                        withContext(Dispatchers.Default) {
-                            rawLyrics?.let(LyricsUtils::parseMlxDocument)
-                        }
+                    val lyricsDoc = publishLyrics(result)
                     val parsedLyrics = lyricsDoc?.lines.orEmpty()
-                    loaded = parsedLyrics.isNotEmpty()
-                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
-                    _uiState.value =
-                        _uiState.value.copy(
-                            lyrics = parsedLyrics,
-                            lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                            lyricsSongwriters = mlxSongwriters,
-                            rawLyrics = rawLyrics,
-                            lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
-                            lyricsOffsetMs = lyricsOffsetMs,
-                            manualAiTranslationEnabled = forceAiTranslation,
-                            mvLyricsRetimed = false,
-                        )
+                    if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                     if (mlxSongwriters.isEmpty()) {
-                        val ytWriters = lyricsRepository.getSongwriters(songId)
-                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        launch {
+                            val ytWriters = lyricsRepository.getSongwriters(songId)
+                            if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                                _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                            }
                         }
                     }
                     if (parsedLyrics.isEmpty()) return@launch
 
                     val enrichedLyrics = enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                    if (enrichedLyrics != parsedLyrics) {
+                    if (enrichedLyrics != parsedLyrics && !_uiState.value.mvLyricsRetimed) {
                         _uiState.value =
                             _uiState.value.copy(
                                 lyrics = enrichedLyrics,
@@ -1337,7 +1451,7 @@ class PlayerViewModel(
                             )
                     }
 
-                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId)
+                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId, skipCache)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         if (!loaded) lyricsRequestKey = null
@@ -1356,11 +1470,16 @@ class PlayerViewModel(
         songId: String,
         forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
         requestId: Long = lyricsRequestId,
+        skipCache: Boolean = false,
     ) {
         if (!isCurrentLyricsRequest(songId, requestId)) return
         val currentSong = _uiState.value.currentSong ?: return
         val rawLyrics = _uiState.value.rawLyrics ?: return
         val isVideoContext = _uiState.value.isVideoModeActive || currentSong.isVideoSong
+        val isUserSelected = _uiState.value.lyricsUserSelected
+        retimeLyricsJob?.cancel()
+        // Native-video selections are already on this video's timeline.
+        if (isUserSelected && currentSong.isVideoSong) return
 
         Logger.d(
             TAG,
@@ -1375,7 +1494,6 @@ class PlayerViewModel(
                     TAG,
                     "[LyricsRetimer] restoring original studio lyrics timing for $songId",
                 )
-                retimeLyricsJob?.cancel()
                 retimeLyricsJob =
                     viewModelScope.launch {
                         val lyricsDoc =
@@ -1385,10 +1503,12 @@ class PlayerViewModel(
                         val parsedLyrics = lyricsDoc.lines
                         val enrichedLyrics =
                             enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
+                        currentCoroutineContext().ensureActive()
                         if (isCurrentLyricsRequest(songId, requestId)) {
                             _uiState.value =
                                 _uiState.value.copy(
                                     lyrics = enrichedLyrics,
+                                    lyricsProvider = lyricsProviderLabel(_uiState.value.rawLyricsProvider, lyricsDoc),
                                     lyricsAgents = lyricsDoc.agents,
                                     lyricsSongwriters =
                                         lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
@@ -1400,13 +1520,16 @@ class PlayerViewModel(
             return
         }
 
-        retimeLyricsJob?.cancel()
         retimeLyricsJob =
             viewModelScope.launch {
                 val lyricsDoc =
                     withContext(Dispatchers.Default) {
                         LyricsUtils.parseMlxDocument(rawLyrics)
                     } ?: return@launch
+                if (lyricsDoc.meta.ignoreRetiming) {
+                    Logger.d(TAG, "[LyricsRetimer] skipping retiming because ignoreRetiming is true")
+                    return@launch
+                }
                 var positionMap = _uiState.value.mvPositionMap
                 if (positionMap == null && _uiState.value.mvVideoId == null && !currentSong.isVideoSong) {
                     val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong.toSongItem()) }.getOrNull()
@@ -1425,7 +1548,57 @@ class PlayerViewModel(
                     }
                 }
 
-                val retimedDoc =
+                val videoId =
+                    if (currentSong.isVideoSong) {
+                        currentSong.id
+                    } else {
+                        _uiState.value.mvVideoId ?: currentSong.id
+                    }
+                // An explicit source owns the text; only its timing may follow the video.
+                val videoLyrics =
+                    if (isUserSelected) {
+                        null
+                    } else {
+                        lyricsRepository.getVideoSpecificLyrics(
+                            videoId = videoId,
+                            title = currentSong.title,
+                            artist = currentSong.artists.joinToString { it.name },
+                            duration = currentSong.duration,
+                            album = currentSong.album,
+                            skipCache = skipCache,
+                        )
+                    }
+                val videoLyricsDoc =
+                    videoLyrics?.let { result ->
+                        withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
+                    }
+                if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true &&
+                    (
+                        videoLyrics.isUserSelected || isLocalLyricsProvider(videoLyrics.provider) ||
+                            (videoLyrics.lyrics == rawLyrics && videoLyrics.provider == _uiState.value.rawLyricsProvider) ||
+                            prefersLyrics(videoLyrics, LyricsWithProvider(rawLyrics, _uiState.value.rawLyricsProvider.orEmpty()))
+                    )
+                ) {
+                    val enrichedVideoLyrics = enrichLyrics(songId, videoLyricsDoc.lines, requestId, forceAiTranslation)
+                    currentCoroutineContext().ensureActive()
+                    if (isCurrentLyricsRequest(songId, requestId)) {
+                        _uiState.value =
+                            _uiState.value.copy(
+                                lyrics = enrichedVideoLyrics,
+                                lyricsAgents = videoLyricsDoc.agents,
+                                lyricsSongwriters =
+                                    videoLyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                                lyricsProvider = lyricsProviderLabel(videoLyrics.provider, videoLyricsDoc),
+                                mvLyricsRetimed = true,
+                            )
+                    }
+                    Logger.d(TAG, "[LyricsRetimer] using video-specific lyrics from ${videoLyrics.provider} for $videoId")
+                    return@launch
+                }
+
+                if (lyricsTimingKind(lyricsDoc.lines) == LyricsTimingKind.UNSYNCED) return@launch
+
+                val mapRetimedDoc =
                     positionMap?.let {
                         Logger.d(
                             TAG,
@@ -1436,30 +1609,60 @@ class PlayerViewModel(
                         }
                     }
 
-                if (retimedDoc != null && isCurrentLyricsRequest(songId, requestId)) {
-                    Logger.d(
-                        TAG,
-                        "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
+                if (mapRetimedDoc != null) {
+                    applyRetimedLyrics(songId, requestId, forceAiTranslation, mapRetimedDoc)
+                }
+
+                val subtitleRetimedDoc =
+                    lyricsRepository.getRetimedMvLyrics(
+                        videoId = videoId,
+                        richLyrics = lyricsDoc,
+                        title = currentSong.title,
+                        artist = currentSong.artists.joinToString { it.name },
+                        duration = currentSong.duration,
+                        album = currentSong.album,
+                        minimumScore =
+                            if (mapRetimedDoc != null) {
+                                MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE
+                            } else {
+                                MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE
+                            },
                     )
-                    val enrichedRetimed =
-                        enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyrics = enrichedRetimed,
-                                lyricsAgents = retimedDoc.agents,
-                                lyricsSongwriters =
-                                    retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
-                                mvLyricsRetimed = true,
-                            )
-                    }
-                } else {
+
+                if (subtitleRetimedDoc != null) {
+                    applyRetimedLyrics(songId, requestId, forceAiTranslation, subtitleRetimedDoc)
+                } else if (mapRetimedDoc == null) {
                     Logger.d(
                         TAG,
                         "[LyricsRetimer] retimedDoc is null or song changed (currentSong=${_uiState.value.currentSong?.id})",
                     )
                 }
             }
+    }
+
+    private suspend fun applyRetimedLyrics(
+        songId: String,
+        requestId: Long,
+        forceAiTranslation: Boolean,
+        retimedDoc: MlxDocument,
+    ) {
+        if (!isCurrentLyricsRequest(songId, requestId)) return
+        Logger.d(
+            TAG,
+            "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
+        )
+        val enrichedRetimed = enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
+        currentCoroutineContext().ensureActive()
+        if (isCurrentLyricsRequest(songId, requestId)) {
+            _uiState.value =
+                _uiState.value.copy(
+                    lyrics = enrichedRetimed,
+                    lyricsAgents = retimedDoc.agents,
+                    lyricsSongwriters =
+                        retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
+                    mvLyricsRetimed = true,
+                )
+        }
     }
 
     fun loadLyricsProviderResults(
@@ -1553,14 +1756,18 @@ class PlayerViewModel(
                         lyricsAgents = document?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         rawLyrics = result.lyrics,
+                        rawLyricsProvider = result.providerName,
+                        lyricsUserSelected = true,
                         lyricsProvider = lyricsProviderLabel(result.providerName, document),
                         manualAiTranslationEnabled = false,
                         mvLyricsRetimed = false,
                     )
                 if (mlxSongwriters.isEmpty()) {
-                    val ytWriters = lyricsRepository.getSongwriters(songId)
-                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    launch {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
                     }
                 }
                 val enriched = enrichLyrics(songId, parsed, requestId)
@@ -1577,9 +1784,18 @@ class PlayerViewModel(
         entries: List<LyricsEntry>,
         requestId: Long,
         forceAiTranslation: Boolean = false,
+        allowRemoteTranslation: Boolean = true,
+        onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         var failed = false
-        val enriched = lyricsRepository.enrichLyricsEntries(songId, entries, forceAiTranslation) { failed = true }
+        val enriched =
+            lyricsRepository.enrichLyricsEntries(
+                songId,
+                entries,
+                forceAiTranslation,
+                allowRemoteTranslation,
+                onDictionaryPreparation,
+            ) { failed = true }
         if (isCurrentLyricsRequest(songId, requestId)) {
             _uiState.value = _uiState.value.copy(lyricsTranslationFailed = failed)
         }
@@ -1591,10 +1807,12 @@ class PlayerViewModel(
         isVideoActive: Boolean,
     ): String {
         val currentSong = _uiState.value.currentSong
-        return if (isVideoActive) {
-            if (currentSong?.isVideoSong == true) currentSong.id else (_uiState.value.mvVideoId ?: songId)
+        return if (currentSong?.isVideoSong == true) {
+            currentSong.id
+        } else if (isVideoActive) {
+            _uiState.value.mvVideoId ?: songId
         } else {
-            if (currentSong?.isVideoSong == true) (_uiState.value.counterpartTrackId ?: songId) else songId
+            songId
         }
     }
 
@@ -1664,13 +1882,17 @@ class PlayerViewModel(
                         lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
                         lyricsSongwriters = mlxSongwriters,
                         rawLyrics = lyricsText,
+                        rawLyricsProvider = LOCAL_LYRICS_PROVIDER,
+                        lyricsUserSelected = true,
                         lyricsProvider = LOCAL_LYRICS_PROVIDER,
                         mvLyricsRetimed = false,
                     )
                 if (mlxSongwriters.isEmpty()) {
-                    val ytWriters = lyricsRepository.getSongwriters(songId)
-                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    launch {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
                     }
                 }
                 val enriched = enrichLyrics(songId, parsed, requestId)
@@ -1705,6 +1927,8 @@ class PlayerViewModel(
         val lyricsSongwriters: List<String> = emptyList(),
         /** Raw lyrics string exactly as stored in the database (LRC/MLX/plain). Used for the edit dialog. */
         val rawLyrics: String? = null,
+        val rawLyricsProvider: String? = null,
+        val lyricsUserSelected: Boolean = false,
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
         val lyricsQueryTitle: String? = null,
@@ -1804,22 +2028,26 @@ class PlayerViewModel(
         val sourceTitle: String? = null,
         val isSuggested: Boolean = false,
         val thumbnailAspectRatio: Float = 1f,
+        val musicVideoType: String? = null,
     )
 
     private suspend fun SongItem.toQueueItemUiModel(isSuggested: Boolean): QueueItemUiModel =
-        QueueItemUiModel(
-            id = id,
-            title = title,
-            artists = artists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown) },
-            thumbnail = thumbnail,
-            duration = duration.toDurationMillis(),
-            isExplicit = isExplicit,
-            isLiked = false,
-            isSaved = libraryRemoveToken != null,
-            sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
-            isSuggested = isSuggested,
-            thumbnailAspectRatio = previewAspectRatio,
-        )
+        with(SongMetadataState.apply(this)) {
+            QueueItemUiModel(
+                id = id,
+                title = title,
+                artists = artists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown) },
+                thumbnail = thumbnail,
+                duration = duration.toDurationMillis(),
+                isExplicit = isExplicit,
+                isLiked = false,
+                isSaved = libraryRemoveToken != null,
+                sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
+                isSuggested = isSuggested,
+                thumbnailAspectRatio = previewAspectRatio,
+                musicVideoType = musicVideoType,
+            )
+        }
 
     private fun Long?.toDurationMillis(): Long? = this?.coerceAtLeast(0L)?.times(1000L)
 

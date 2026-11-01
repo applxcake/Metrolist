@@ -94,6 +94,7 @@ fun SearchResultsList(
             onItemLongClick = { item ->
                 selectedItemForMenu = item
             },
+            onSongSave = { PlayerState.showAddToPlaylistSong = it },
             onHistoryItemClick = { query ->
                 SearchState.search(query)
             },
@@ -106,6 +107,7 @@ fun SearchResultsList(
             onFilterSelected = { filter ->
                 SearchState.updateSearchFilter(filter)
             },
+            onRetryLoadMore = SearchState::retryLoadMoreFilteredResults,
             onLoadMore = {
                 SearchState.loadMoreFilteredResults()
             },

@@ -38,6 +38,7 @@ import com.metrolist.shared.ui.listentogether.ListenTogetherSettingsScreen as Sh
 fun ListenTogetherScreen(
     onNavigateBack: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    initialRoomCode: String? = null,
 ) {
     val context = LocalContext.current
     val manager = LocalListenTogetherManager.current
@@ -49,6 +50,7 @@ fun ListenTogetherScreen(
     val uploadFailedMessage = stringResource(Res.string.listen_together_debug_upload_failed)
     val clipLabel = stringResource(Res.string.listen_together_debug_clip_label)
     SharedListenTogetherScreen(
+        initialRoomCode = initialRoomCode,
         manager = manager,
         onNavigateBack = onNavigateBack,
         onNavigateToSettings = onNavigateToSettings,

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
@@ -33,11 +35,13 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -78,8 +82,8 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.onboarding_notification_downloads
-import com.metrolist.shared.generated.resources.onboarding_notification_new_releases
 import com.metrolist.shared.generated.resources.onboarding_notification_playback
+import com.metrolist.shared.generated.resources.onboarding_privacy_open_failed
 import com.metrolist.shared.generated.resources.onboarding_privacy_policy
 import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
@@ -89,6 +93,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 enum class OnboardingPage {
@@ -171,7 +176,7 @@ fun OnboardingContent(
                                 welcomeContent(Modifier.size(24.dp))
                                 Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { paused = !paused }) {
+                                IconButton(onClick = { paused = !paused }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
                                         contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
@@ -184,7 +189,7 @@ fun OnboardingContent(
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .verticalScroll(scrollState)
+                                    .verticalScrollWithDrag(scrollState)
                                     .heightIn(min = viewportHeight)
                                     .padding(horizontal = gutter, vertical = if (availableHeight < 500.dp) 16.dp else 32.dp),
                                 verticalArrangement = if (pageWelcome) Arrangement.Bottom else Arrangement.Top,
@@ -198,6 +203,12 @@ fun OnboardingContent(
                                     )
                                     Spacer(Modifier.height(24.dp))
                                 }
+                                Text(
+                                    stringResource(Res.string.onboarding_step_of, pageContent.step, pageContent.stepCount),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                )
                                 Text(
                                     pageContent.title,
                                     style = MaterialTheme.typography.headlineLarge,
@@ -228,8 +239,6 @@ fun OnboardingContent(
                                                     stringResource(Res.string.onboarding_notification_playback),
                                                 MetrolistIcons.Outlined.Download to
                                                     stringResource(Res.string.onboarding_notification_downloads),
-                                                MetrolistIcons.Outlined.NewReleases to
-                                                    stringResource(Res.string.onboarding_notification_new_releases),
                                             )
                                         }
 
@@ -275,7 +284,7 @@ fun OnboardingContent(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = availableHeight * 0.45f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(horizontal = gutter, vertical = 16.dp),
                 )
             }
@@ -286,8 +295,23 @@ fun OnboardingContent(
 @Composable
 private fun PrivacyLink() {
     val uriHandler = LocalUriHandler.current
-    TextButton(onClick = { runCatching { uriHandler.openUri("https://metrolist.cc/privacy") } }) {
-        Text(stringResource(Res.string.onboarding_privacy_policy))
+    val privacyUrl = "https://metrolist.cc/privacy"
+    var openFailed by remember { mutableStateOf(false) }
+    Column {
+        TextButton(
+            onClick = { openFailed = runCatching { uriHandler.openUri(privacyUrl) }.isFailure },
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(Res.string.onboarding_privacy_policy))
+        }
+        if (openFailed) {
+            Text(
+                stringResource(Res.string.onboarding_privacy_open_failed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            SelectionContainer { Text(privacyUrl) }
+        }
     }
 }
 
@@ -304,7 +328,7 @@ private fun OnboardingBottomActions(
     )
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         content.onBack?.let { back ->
-            IconButton(onClick = back, enabled = !content.isWorking) {
+            IconButton(onClick = back, enabled = !content.isWorking, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
             }
         }
@@ -314,6 +338,7 @@ private fun OnboardingBottomActions(
                     onClick = content.onSecondary ?: {},
                     enabled = !content.isWorking,
                     modifier = preferredActionModifier.weight(secondaryWeight.coerceAtLeast(0.001f)).heightIn(min = 56.dp),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(secondary) }
             } ?: run {
                 if (secondaryWeight > 0f) Spacer(Modifier.weight(secondaryWeight))
@@ -326,11 +351,12 @@ private fun OnboardingBottomActions(
                 (if (content.secondaryLabel == null) preferredActionModifier else Modifier)
                     .weight(if (content.page == OnboardingPage.WELCOME) 1f else 3f - secondaryWeight)
                     .heightIn(min = if (content.page == OnboardingPage.WELCOME) 64.dp else 56.dp),
+            shapes = ButtonDefaults.shapes(),
         ) {
+            Text(content.primaryLabel)
             if (content.page == OnboardingPage.WELCOME) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = content.primaryLabel)
-            } else {
-                Text(content.primaryLabel)
+                Spacer(Modifier.width(8.dp))
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
         }
     }

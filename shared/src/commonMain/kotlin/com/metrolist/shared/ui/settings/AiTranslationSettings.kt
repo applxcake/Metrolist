@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @file:Suppress("FunctionName", "ktlint:standard:no-wildcard-imports")
 
 package com.metrolist.shared.ui.settings
@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -51,9 +51,11 @@ import com.metrolist.shared.api.lyrics.AiProviderGroup
 import com.metrolist.shared.api.lyrics.AiProviderPreset
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.math.pow
@@ -206,7 +208,7 @@ internal fun AiModelPicker(
         Column(Modifier.padding(top = 24.dp)) {
             Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton({ reload++ }) { Text(stringResource(Res.string.refresh)) }
+                TextButton({ reload++ }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.refresh)) }
             }
             OutlinedTextField(
                 value = query,
@@ -215,7 +217,7 @@ internal fun AiModelPicker(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+            DragScrollableColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                 if (allowBlank && query.isBlank()) {
                     item(key = "blank") {
                         AiChoiceRow(model.isBlank(), { pick("") }) { Text(blankLabel, style = MaterialTheme.typography.bodyLarge) }
@@ -250,7 +252,7 @@ internal fun AiModelPicker(
                                     ),
                                     color = MaterialTheme.colorScheme.error,
                                 )
-                                TextButton({ reload++ }) { Text(stringResource(Res.string.retry)) }
+                                TextButton({ reload++ }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                             }
                         }
                     }
@@ -280,7 +282,7 @@ internal fun AiModelPicker(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
-                TextButton({ open = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton({ open = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             }
         }
     }
@@ -338,7 +340,7 @@ private fun AiModelDetails(
             }
         val tps = speed?.let { stringResource(Res.string.ai_model_speed, it.roundToInt().toString()) }
         listOfNotNull(price, tps).takeIf { it.isNotEmpty() }?.let {
-            Text(it.joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(it.joinToString("  ·\u00a0\u00a0"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

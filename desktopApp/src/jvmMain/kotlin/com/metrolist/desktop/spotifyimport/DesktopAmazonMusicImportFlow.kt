@@ -54,9 +54,9 @@ internal fun DesktopAmazonMusicImportFlow(
         onStatus = onStatus,
         onClose = manager::close,
         loginContent = { onCredentials ->
-            AmazonMusicLoginDialog(onDismissRequest) { cookie ->
+            AmazonMusicLoginDialog(onDismissRequest) { cookie, host ->
                 onCredentials(
-                    { manager.authenticate(cookie) },
+                    { manager.authenticate(cookie, host) },
                     {
                         amazonPlaylists =
                             manager.loadPlaylists(likedSongsName = getString(Res.string.liked_songs))
@@ -91,7 +91,15 @@ internal fun DesktopAmazonMusicImportFlow(
                             uri = playlist.id,
                             name = playlist.name,
                             image = playlist.image,
-                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            tracks =
+                                importedData.tracks.map {
+                                    SpotifyImportManager.ImportTrack(
+                                        it.title,
+                                        it.artist,
+                                        it.album,
+                                        it.durationSeconds,
+                                    )
+                                },
                             reachedTrackLimit = false,
                         ),
                     )

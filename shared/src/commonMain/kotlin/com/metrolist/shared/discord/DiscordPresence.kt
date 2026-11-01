@@ -139,15 +139,17 @@ object DiscordPresence {
         }.toString()
     }
 
-    private fun activityToJson(activity: ActivityPayload): JsonObject {
-        val buttons =
-            activity.buttons
-                .take(MAX_ACTIVITY_BUTTONS)
-                .mapNotNull { (label, url) ->
-                    url.takeIfWithinDiscordFieldLimit(MAX_ACTIVITY_URL_CODE_UNITS)?.let {
-                        label.truncateDiscordField(MAX_BUTTON_LABEL_CODE_UNITS) to it
-                    }
+    fun validatedButtons(buttons: List<Pair<String, String>>): List<Pair<String, String>> =
+        buttons
+            .take(MAX_ACTIVITY_BUTTONS)
+            .mapNotNull { (label, url) ->
+                url.takeIfWithinDiscordFieldLimit(MAX_ACTIVITY_URL_CODE_UNITS)?.let {
+                    label.truncateDiscordField(MAX_BUTTON_LABEL_CODE_UNITS) to it
                 }
+            }
+
+    private fun activityToJson(activity: ActivityPayload): JsonObject {
+        val buttons = validatedButtons(activity.buttons)
         val activityUrl = activity.url.takeIfWithinDiscordFieldLimit(MAX_ACTIVITY_URL_CODE_UNITS)
         val largeImage = activity.largeImage.takeIfWithinDiscordFieldLimit(MAX_ASSET_IMAGE_CODE_UNITS)
         val largeUrl = activity.largeUrl.takeIfWithinDiscordFieldLimit(MAX_ASSET_URL_CODE_UNITS)

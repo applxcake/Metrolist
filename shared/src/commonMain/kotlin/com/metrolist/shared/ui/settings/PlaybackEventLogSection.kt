@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -34,11 +35,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.devtools_playback_log_count
-import com.metrolist.shared.generated.resources.devtools_playback_log_description
-import com.metrolist.shared.generated.resources.devtools_playback_log_empty
 import com.metrolist.shared.generated.resources.devtools_playback_log_title
+import com.metrolist.shared.generated.resources.playback_event_log_raw_description
+import com.metrolist.shared.generated.resources.playback_event_log_raw_empty
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.youtube.playback.PlaybackEvent
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import org.jetbrains.compose.resources.stringResource
@@ -59,13 +61,13 @@ fun PlaybackEventLogSection(
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Playback event log",
+            text = stringResource(Res.string.devtools_playback_log_title),
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 32.dp, bottom = 4.dp),
         )
         Text(
-            text = "Always-on playback diagnostics. Copy or export this raw log when playback breaks.",
+            text = stringResource(Res.string.playback_event_log_raw_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 24.dp, bottom = 4.dp),
@@ -121,6 +123,7 @@ fun PlaybackEventLogSection(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.Delete, contentDescription = stringResource(Res.string.clear))
             }
@@ -132,12 +135,12 @@ fun PlaybackEventLogSection(
             color = Color.Black,
         ) {
             Text(
-                text = rawLog.ifEmpty { "No playback events recorded yet. Play a track to capture diagnostics." },
+                text = rawLog.ifEmpty { stringResource(Res.string.playback_event_log_raw_empty) },
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .height(380.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(12.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

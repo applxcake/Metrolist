@@ -75,7 +75,7 @@ class LiveYouTubeRepositorySmokeTest {
                     repository.getBrowsePageData(mix.id, mix.params).sections.any { it.items.isNotEmpty() }
                 }
                 check("searchSummary") { repository.getSearchSummary(LiveInnerTubeSuite.SEARCH_QUERY).summaries.isNotEmpty() }
-                check("searchSuggestions") { repository.getSearchSuggestions("never gonna").queries.isNotEmpty() }
+                check("searchSuggestions") { repository.getSearchSuggestions("never gonna")?.queries?.isNotEmpty() == true }
                 check("filteredSongSearch") {
                     song =
                         repository

@@ -4,13 +4,18 @@ import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackErrorContext
+import com.metrolist.shared.utils.redactDiagnosticText
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.shouldReportPlaybackFailure
+import io.sentry.Attachment
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
 
 internal object PlaybackErrorReporter {
+    private const val PLAYBACK_LOG_EVENTS = 200
+    private const val PLAYBACK_LOG_CHARS = 64 * 1024
     private var lastPlaybackBreadcrumbKey: String? = null
 
     private val resourceExtraKeys =
@@ -96,6 +101,13 @@ internal object PlaybackErrorReporter {
             context.resource?.let { resource -> setResourceExtras(resource, scope::setExtra) }
             val diagnostics = error.streamDiagnostics() ?: context.resource?.streamDiagnostics
             diagnostics?.let { setDiagnosticsExtras(it, scope::setExtra) }
+            scope.addAttachment(
+                Attachment(
+                    redactDiagnosticText(PlaybackEventLog.exportText(PLAYBACK_LOG_EVENTS, PLAYBACK_LOG_CHARS)).encodeToByteArray(),
+                    "playback-log.txt",
+                    "text/plain",
+                ),
+            )
         }
     }
 

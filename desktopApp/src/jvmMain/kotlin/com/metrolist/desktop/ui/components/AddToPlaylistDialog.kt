@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
@@ -13,15 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.desktop.state.content.LibraryContentState
@@ -43,6 +46,7 @@ import com.metrolist.desktop.state.playback.PlaylistAdditionStopped
 import com.metrolist.desktop.ui.screens.PlaylistNameDialog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_playlist
+import com.metrolist.shared.generated.resources.added_songs_to_playlist
 import com.metrolist.shared.generated.resources.already_in_playlist_name
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.could_not_add_to_playlist
@@ -55,14 +59,36 @@ import com.metrolist.shared.generated.resources.playlist_add_uncertain
 import com.metrolist.shared.generated.resources.playlist_create_action
 import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
+import com.metrolist.shared.model.sortedForPlaylistPicker
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.MdSpacing
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AddToPlaylistDialog() {
     val songs = PlayerState.showAddToPlaylistSongs
     if (songs.isEmpty()) return
+    val playlists = PlayerState.userPlaylists
+    val sort = Settings.shared.playlistPickerSort
+    val direction = Settings.shared.playlistPickerSortDirection
+    val sortedPlaylists =
+        remember(playlists, sort, direction) {
+            playlists.sortedForPlaylistPicker(
+                sort,
+                direction,
+                name = { it.title },
+                addedAt = { it.libraryAddedAt },
+                lastUpdated = { it.libraryUpdatedAt },
+                songCount = { it.songCount?.toIntOrNull() },
+            )
+        }
     var addErrorPlaylist by remember(songs) { mutableStateOf<String?>(null) }
     var additionStopped by remember(songs) { mutableStateOf<PlaylistAdditionStopped?>(null) }
     var addInProgress by remember(songs) { mutableStateOf(false) }
@@ -79,11 +105,22 @@ fun AddToPlaylistDialog() {
         PlayerState.dismissAddToPlaylist()
     }
 
+    fun onAdded(playlistName: String) {
+        PlayerState.dismissAddToPlaylist()
+        AppState.scope.launch {
+            AppState.snackbarHostState.showSnackbar(
+                getPluralString(Res.plurals.added_songs_to_playlist, songs.size, songs.size, playlistName),
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
+
     AlertDialog(
         onDismissRequest = ::dismiss,
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             Column {
+                PlaylistPickerOrderControls(Modifier.padding(bottom = MdSpacing.xs))
                 if (addInProgress && PlayerState.playlistAddTotal > 0) {
                     Text(stringResource(Res.string.playlist_add_progress, PlayerState.playlistAddCompleted, PlayerState.playlistAddTotal))
                 }
@@ -104,9 +141,9 @@ fun AddToPlaylistDialog() {
                 when {
                     !AuthState.isSignedIn && !PlayerState.isUserPlaylistsLoading && PlayerState.userPlaylists.isEmpty() -> {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = MdSpacing.sm),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.AccountCircle,
@@ -115,11 +152,14 @@ fun AddToPlaylistDialog() {
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                             )
                             Text(stringResource(Res.string.sign_in_to_add_playlists), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = {
-                                dismiss()
-                                UiState.showSignIn = true
-                                UiState.showSwitchChannel = false
-                            }) {
+                            Button(
+                                onClick = {
+                                    dismiss()
+                                    UiState.showSignIn = true
+                                    UiState.showSwitchChannel = false
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
                                 Text(stringResource(Res.string.sign_in))
                             }
                         }
@@ -138,12 +178,12 @@ fun AddToPlaylistDialog() {
                     }
 
                     else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LazyColumn(
+                        Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
+                            DragScrollableColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(MdSpacing.xxs),
                             ) {
-                                items(PlayerState.userPlaylists, key = { it.id }) { playlist ->
+                                items(sortedPlaylists, key = { it.id }) { playlist ->
                                     val normalizedId = playlist.id.removePrefix("VL")
                                     val containsSong = normalizedId in PlayerState.userPlaylistMembership
                                     Surface(
@@ -154,7 +194,7 @@ fun AddToPlaylistDialog() {
                                             PlayerState.addToPlaylist(playlist.id, songs) { result ->
                                                 addInProgress = false
                                                 result.fold(
-                                                    onSuccess = { PlayerState.dismissAddToPlaylist() },
+                                                    onSuccess = { onAdded(playlist.title) },
                                                     onFailure = {
                                                         additionStopped = it as? PlaylistAdditionStopped
                                                         addErrorPlaylist = playlist.title
@@ -163,7 +203,7 @@ fun AddToPlaylistDialog() {
                                             }
                                         },
                                         enabled = !containsSong && !addInProgress,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
                                         color =
                                             if (containsSong) {
                                                 MaterialTheme.colorScheme.secondaryContainer
@@ -172,7 +212,6 @@ fun AddToPlaylistDialog() {
                                             },
                                     ) {
                                         ListItem(
-                                            headlineContent = { Text(playlist.title) },
                                             supportingContent =
                                                 if (containsSong) {
                                                     { Text(stringResource(Res.string.already_in_playlist_name, playlist.title)) }
@@ -189,7 +228,7 @@ fun AddToPlaylistDialog() {
                                                     }
                                                 },
                                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                                        )
+                                        ) { Text(playlist.title) }
                                     }
                                 }
                             }
@@ -199,12 +238,15 @@ fun AddToPlaylistDialog() {
             }
         },
         confirmButton = {
-            TextButton(enabled = !addInProgress, onClick = { creating = true }) {
+            TextButton(enabled = !addInProgress, onClick = { creating = true }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.playlist_create_action))
             }
         },
         dismissButton = {
-            TextButton(onClick = { if (addInProgress) PlayerState.cancelPlaylistAddition() else dismiss() }) {
+            TextButton(
+                onClick = { if (addInProgress) PlayerState.cancelPlaylistAddition() else dismiss() },
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(Res.string.cancel))
             }
         },
@@ -224,7 +266,7 @@ fun AddToPlaylistDialog() {
                     PlayerState.addToPlaylist(id, songs) { result ->
                         addInProgress = false
                         result
-                            .onSuccess { PlayerState.dismissAddToPlaylist() }
+                            .onSuccess { onAdded(name) }
                             .onFailure {
                                 creating = false
                                 additionStopped = it as? PlaylistAdditionStopped

@@ -31,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -53,12 +53,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -69,19 +66,22 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Scale
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.LiquidBackground
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
+import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.uiEnhanced
-import com.metrolist.shared.ui.utils.nativeBlurCompat
-import com.metrolist.shared.ui.utils.offscreenCompat
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -146,7 +146,7 @@ internal fun LyricsPlayerBackground(
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
             if (thumbnailUrl != null) {
                 PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-                    LyricsBlurredArtworkBackground(
+                    PlayerBlurredArtworkBackground(
                         thumbnailUrl = currentUrl,
                         alpha = alpha,
                     )
@@ -221,40 +221,21 @@ internal fun LyricsPlayerBackground(
 }
 
 @Composable
-private fun LyricsBlurredArtworkBackground(
+internal fun PlayerBlurredArtworkBackground(
     thumbnailUrl: String,
     alpha: Float,
+    isLyricsVisible: Boolean = true,
 ) {
-    val nativeBlur = supportsNativeBlur()
-    val blurRadiusPx = LYRICS_BACKGROUND_BLUR_RADIUS_PX
-    AsyncImage(
+    val density = LocalDensity.current
+    val playerBackgroundBlurRadiusPx = with(density) { 150.dp.toPx() }
+    val lyricsBackgroundBlurRadiusPx = with(density) { 180.dp.toPx() }
+    BlurredArtworkBackground(
         url = thumbnailUrl,
-        contentDescription = null,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .alpha(alpha * if (nativeBlur) 1f else 0.42f)
-                .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Color.Black.copy(
-                            alpha = if (nativeBlur) BLURRED_ARTWORK_FULL_SCRIM_ALPHA else LEGACY_BLUR_FALLBACK_SCRIM_ALPHA,
-                        ),
-                    )
-                    drawRect(
-                        brush =
-                            Brush.verticalGradient(
-                                colorStops =
-                                    arrayOf(
-                                        0.0f to Color.White.copy(alpha = 0.12f),
-                                        0.52f to Color.Transparent,
-                                        1.0f to Color.Black.copy(alpha = 0.42f),
-                                    ),
-                            ),
-                    )
-                },
-        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+        blurRadiusPx = if (isLyricsVisible) lyricsBackgroundBlurRadiusPx else playerBackgroundBlurRadiusPx,
+        scrimAlpha = 0.3f,
+        lyricsGradient = isLyricsVisible,
+        pendingScrimAlpha = 0.5f,
     )
 }
 
@@ -276,6 +257,7 @@ internal fun FullscreenThumbnailBackground(
     onAnimatedCoverError: (String) -> Unit = {},
     canvasContent: (@Composable (Modifier, ((ImageBitmap?) -> Unit)?) -> Unit)? = null,
     canvasReady: Boolean = false,
+    canvasKey: Pair<String, String>? = null,
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
     if (isLandscape) {
@@ -291,6 +273,7 @@ internal fun FullscreenThumbnailBackground(
     }
 
     var coverReady by remember(animatedCoverUrl) { mutableStateOf(false) }
+    var canvasFrame by remember(thumbnailUrl, animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
     val videoVisible by animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     val hasVideo = animatedCoverUrl != null || canvasContent != null
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
@@ -312,23 +295,18 @@ internal fun FullscreenThumbnailBackground(
                     1.0f to Color.Transparent,
                 ),
         )
-    val mirrorRevealMask =
-        Brush.verticalGradient(
-            colorStops =
-                arrayOf(
-                    0.0f to Color.Transparent,
-                    fadeStart to Color.Transparent,
-                    mirrorSeam to Color.Black,
-                    1.0f to Color.Black,
-                ),
-        )
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
                 .clipToBounds()
                 .alpha(alpha),
     ) {
+        val density = LocalDensity.current
+        val artworkSize =
+            with(density) {
+                IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * mirrorSeam).roundToPx().coerceAtLeast(1))
+            }
         when (playerBackground) {
             PlayerBackgroundStyle.GRADIENT,
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
@@ -357,16 +335,16 @@ internal fun FullscreenThumbnailBackground(
         }
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
-            val backdropBitmap = artworkBitmap
-            if (artworkBitmap != null) {
-                if ((hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) && backdropBitmap != null) {
-                    FullscreenBlurredBackdropCanvas(
-                        artwork = backdropBitmap,
-                        scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
-                    )
-                }
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
+            val backdropBitmap = canvasFrame ?: artworkBitmap
+            if (backdropBitmap != null && (hasVideo || playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK)) {
+                FullscreenBlurredBackdropCanvas(
+                    artwork = backdropBitmap,
+                    scrimAlpha = BLURRED_ARTWORK_SCRIM_ALPHA,
+                )
+            }
 
+            if (artworkBitmap != null) {
                 Box(Modifier.fillMaxSize().graphicsLayer { this.alpha = 1f - videoVisible }) {
                     FullscreenSharpArtworkCanvas(
                         artwork = artworkBitmap,
@@ -397,16 +375,16 @@ internal fun FullscreenThumbnailBackground(
                     )
                 }
 
-                if (!hasVideo && backdropBitmap != null && (
+                if (!hasVideo && (
                         playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
                             playerBackground == PlayerBackgroundStyle.GRADIENT ||
                             playerBackground == PlayerBackgroundStyle.LIQUID
                     )
                 ) {
                     FullscreenMirroredBlurCanvas(
-                        artwork = backdropBitmap,
+                        artwork = artworkBitmap,
                         mirrorSeamFraction = mirrorSeam,
-                        mirrorRevealMask = mirrorRevealMask,
+                        mirrorFadeStart = fadeStart,
                         scrimAlpha =
                             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                                 BLURRED_ARTWORK_SCRIM_ALPHA
@@ -415,6 +393,20 @@ internal fun FullscreenThumbnailBackground(
                             },
                     )
                 }
+            } else {
+                AsyncImage(
+                    url = currentUrl,
+                    contentDescription = null,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
+                            },
+                    contentScale = ContentScale.Crop,
+                )
             }
         }
 
@@ -430,7 +422,7 @@ internal fun FullscreenThumbnailBackground(
                         drawRect(brush = artworkFadeMask, blendMode = BlendMode.DstIn)
                     }
             if (canvasContent != null) {
-                canvasContent(videoModifier, null)
+                canvasContent(videoModifier) { canvasFrame = it }
             } else if (animatedCoverUrl != null) {
                 AnimatedCoverVideo(
                     url = animatedCoverUrl,
@@ -441,9 +433,14 @@ internal fun FullscreenThumbnailBackground(
                     clips = animatedCoverClips,
                     onError = {
                         coverReady = false
+                        canvasFrame = null
                         onAnimatedCoverError(animatedCoverUrl)
                     },
-                    onReadyChanged = { coverReady = it },
+                    onReadyChanged = {
+                        coverReady = it
+                        if (!it) canvasFrame = null
+                    },
+                    onFrame = { canvasFrame = it },
                     modifier = videoModifier,
                 )
             }
@@ -480,7 +477,7 @@ private fun LandscapeFullscreenThumbnailBackground(
 ) {
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
 
-    Box(
+    BoxWithConstraints(
         modifier =
             Modifier
                 .fillMaxSize()
@@ -488,6 +485,11 @@ private fun LandscapeFullscreenThumbnailBackground(
                 .alpha(alpha)
                 .background(backgroundColor),
     ) {
+        val density = LocalDensity.current
+        val artworkSize =
+            with(density) {
+                IntSize(maxWidth.roundToPx().coerceAtLeast(1), maxHeight.roundToPx().coerceAtLeast(1))
+            }
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
             val stops = rememberAnimatedGradientStops(gradientColorStops, playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
             if (gradientColorStops.isNotEmpty()) {
@@ -506,7 +508,7 @@ private fun LandscapeFullscreenThumbnailBackground(
         }
 
         PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
-            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl)
+            val artworkBitmap = rememberFullscreenArtworkBitmap(currentUrl, artworkSize)
             if (artworkBitmap != null) {
                 if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
                     FullscreenBlurredBackdropCanvas(
@@ -599,20 +601,26 @@ private fun FullscreenArtworkBackdropCanvas(
 }
 
 @Composable
-private fun rememberFullscreenArtworkBitmap(thumbnailUrl: String): ImageBitmap? {
+private fun rememberFullscreenArtworkBitmap(
+    thumbnailUrl: String,
+    targetSize: IntSize,
+): ImageBitmap? {
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(thumbnailUrl) {
-        val targetSize = 720
+    val request =
+        remember(context, thumbnailUrl, targetSize) {
+            ImageRequest
+                .Builder(context)
+                .data(thumbnailUrl)
+                .size(targetSize.width, targetSize.height)
+                .scale(Scale.FILL)
+                .build()
+        }
+    PrefetchPlayerArtwork(request, targetSize)
+    LaunchedEffect(request) {
         val loaded =
             withContext(Dispatchers.IO) {
-                val request =
-                    ImageRequest
-                        .Builder(context)
-                        .data(thumbnailUrl)
-                        .size(targetSize, targetSize)
-                        .build()
                 val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
                 (result as? SuccessResult)?.image?.toImageBitmap()
             }
@@ -630,22 +638,6 @@ private data class FullscreenCropTransform(
     val width: Float,
     val height: Float,
 )
-
-private fun calculateFullscreenFillHeightTransform(
-    imageWidth: Float,
-    imageHeight: Float,
-    dstWidth: Float,
-    zoneHeight: Float,
-): FullscreenCropTransform {
-    val scale = zoneHeight / imageHeight
-    val width = imageWidth * scale
-    return FullscreenCropTransform(
-        offsetX = (dstWidth - width) / 2f,
-        offsetY = 0f,
-        width = width,
-        height = zoneHeight,
-    )
-}
 
 private fun calculateFullscreenCropTransform(
     imageWidth: Float,
@@ -681,103 +673,30 @@ private fun FullscreenBlurredBackdropCanvas(
     blurRadius: Dp = FullscreenBackdropBlurRadius,
     scrimAlpha: Float = 0f,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val fullWidthPx = with(density) { maxWidth.toPx() }
-        val fullHeightPx = with(density) { maxHeight.toPx() }
-        val artworkTransform =
-            remember(artwork, fullWidthPx, fullHeightPx) {
-                calculateFullscreenCropTransform(
-                    imageWidth = artwork.width.toFloat(),
-                    imageHeight = artwork.height.toFloat(),
-                    dstWidth = fullWidthPx,
-                    dstHeight = fullHeightPx,
-                )
-            }
-        val effectiveBlurRadius = blurRadius
-        val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur()
-
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur)
-                    .drawWithContent {
-                        drawContent()
-                        val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.34f)
-                        if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
-                    },
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawFullscreenCrop(artwork, artworkTransform)
-            }
-        }
-    }
+    BlurredArtworkBackground(
+        artwork = artwork,
+        modifier = Modifier.fillMaxSize(),
+        blurRadiusPx = with(LocalDensity.current) { blurRadius.toPx() },
+        scrimAlpha = if (supportsNativeBlur()) scrimAlpha else max(scrimAlpha, 0.34f),
+    )
 }
 
 @Composable
 private fun FullscreenMirroredBlurCanvas(
     artwork: ImageBitmap,
     mirrorSeamFraction: Float,
-    mirrorRevealMask: Brush,
+    mirrorFadeStart: Float,
     blurRadius: Dp = FullscreenBottomBlurRadius,
     scrimAlpha: Float = 0f,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val fullWidthPx = with(density) { maxWidth.toPx() }
-        val fullHeightPx = with(density) { maxHeight.toPx() }
-        val seamPx = fullHeightPx * mirrorSeamFraction
-        val artworkTransform =
-            remember(artwork, fullWidthPx, seamPx) {
-                calculateFullscreenFillHeightTransform(
-                    imageWidth = artwork.width.toFloat(),
-                    imageHeight = artwork.height.toFloat(),
-                    dstWidth = fullWidthPx,
-                    zoneHeight = seamPx,
-                )
-            }
-        val effectiveBlurRadius = blurRadius
-        val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur()
-
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (nativeBlur) {
-                            Modifier.nativeBlurCompat(blurRadiusPx, offscreen = true)
-                        } else {
-                            Modifier.offscreenCompat()
-                        },
-                    ).drawWithContent {
-                        drawContent()
-                        val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.24f)
-                        if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
-                        drawRect(
-                            brush = mirrorRevealMask,
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                clipRect(
-                    left = 0f,
-                    top = seamPx,
-                    right = size.width,
-                    bottom = size.height,
-                ) {
-                    withTransform({
-                        scale(scaleX = 1f, scaleY = -1f, pivot = Offset(size.width / 2f, seamPx))
-                    }) {
-                        drawFullscreenCrop(artwork, artworkTransform)
-                    }
-                }
-            }
-        }
-    }
+    BlurredArtworkBackground(
+        artwork = artwork,
+        modifier = Modifier.fillMaxSize(),
+        blurRadiusPx = with(LocalDensity.current) { blurRadius.toPx() },
+        scrimAlpha = if (supportsNativeBlur()) scrimAlpha else max(scrimAlpha, 0.24f),
+        mirrorSeam = mirrorSeamFraction,
+        mirrorFadeStart = mirrorFadeStart,
+    )
 }
 
 @Composable
@@ -829,12 +748,10 @@ internal const val LANDSCAPE_ARTWORK_HEIGHT_FRACTION = 0.82f
 internal const val LANDSCAPE_ARTWORK_CONTROLS_WIDTH_FRACTION = 0.85f
 internal val LandscapePlayerArtworkCornerRadius get() = uiEnhanced(16.dp, 28.dp)
 private const val LANDSCAPE_FULLSCREEN_ARTWORK_BACKDROP_SCRIM_ALPHA = 0.48f
-internal const val PLAYER_BACKGROUND_BLUR_RADIUS_PX = 100f
-private const val LYRICS_BACKGROUND_BLUR_RADIUS_PX = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private const val BLURRED_ARTWORK_SCRIM_ALPHA = 0.12f
-internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.30f
+internal const val BLURRED_ARTWORK_FULL_SCRIM_ALPHA = 0.5f
 internal const val LEGACY_BLUR_FALLBACK_SCRIM_ALPHA = 0.56f
 
 /** Vertical gradient behind the player; [animate] slowly cycles through [colors]. */
@@ -843,9 +760,10 @@ fun PlayerGradientBackground(
     colors: List<Color>,
     animate: Boolean,
     modifier: Modifier = Modifier,
+    active: Boolean = true,
     content: @Composable () -> Unit = {},
 ) {
-    val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate)
+    val stops = rememberAnimatedGradientStops(remember(colors) { playerGradientStops(colors) }, animate, active)
     Box(
         modifier.fillMaxSize().drawBehind {
             val colorStops = stops()
@@ -867,6 +785,7 @@ internal fun playerGradientStops(colors: List<Color>): Array<Pair<Float, Color>>
 internal fun rememberAnimatedGradientStops(
     gradientColorStops: Array<Pair<Float, Color>>,
     animate: Boolean,
+    active: Boolean = true,
 ): () -> Array<Pair<Float, Color>> {
     val transitioningStops =
         gradientColorStops
@@ -875,20 +794,23 @@ internal fun rememberAnimatedGradientStops(
                 position to animatedColor
             }.toTypedArray()
     if (!animate || transitioningStops.size < 2) return { transitioningStops }
-    val motionEnabled = LocalPlayerBackgroundAnimating.current
+    val motionEnabled = LocalPlayerBackgroundAnimating.current && active
+    val visibility = LocalVisualWorkActive.current
 
     val colors = transitioningStops.map { it.second }
     var gradientPhase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(colors.size, motionEnabled) {
+    LaunchedEffect(colors.size, motionEnabled, visibility) {
         if (!motionEnabled) return@LaunchedEffect
-        var lastUpdateTime = withFrameMillis { it }
-        while (true) {
-            delay(50.milliseconds)
-            // Frame clock suspends while the activity is stopped, so the loop idles in the background.
-            val updateTime = withFrameMillis { it }
-            val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
-            gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
-            lastUpdateTime = updateTime
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            var lastUpdateTime = withFrameMillis { it }
+            while (true) {
+                delay(50.milliseconds)
+                val updateTime = withFrameMillis { it }
+                val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)
+                gradientPhase = (gradientPhase + elapsedMillis * 0.00025f) % colors.size
+                lastUpdateTime = updateTime
+            }
         }
     }
 

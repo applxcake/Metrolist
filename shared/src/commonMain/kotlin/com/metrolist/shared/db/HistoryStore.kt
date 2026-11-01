@@ -1,7 +1,6 @@
 package com.metrolist.shared.db
 
-import androidx.room.deferredTransaction
-import androidx.room.useReaderConnection
+import androidx.room.RoomRawQuery
 import com.metrolist.shared.api.YouTubeHistoryEntry
 import com.metrolist.shared.db.daos.HistoryRow
 import com.metrolist.shared.db.entities.Event
@@ -11,17 +10,27 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+/** A server date bucket, never an exact playback time. Labels contain absolute dates in the request locale. */
+data class RemoteHistoryDate(
+    val startMs: Long,
+    val label: String,
+)
 
 data class StoredHistoryPlay(
     val legacyId: Long,
@@ -51,6 +60,8 @@ data class StoredHistoryRow(
     val playTimeMs: Long?,
     val artistNames: List<String>? = null,
     val albumId: String? = null,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 data class HistoryTotals(
@@ -62,99 +73,181 @@ private fun Long.historyTimestamp() = Instant.fromEpochMilliseconds(this).toLoca
 
 private val historySyncMutex = Mutex()
 private var lastHistorySyncMs = 0L
-private const val HISTORY_DAY_MS = 86_400_000L
+
+private fun Long.historyDay(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 // Quoted JSON elements have exact boundaries; older display-only snapshots are indivisible credits.
 const val HISTORY_SNAPSHOT_ARTIST_MATCH_SQL =
     "((blocked_snapshot.artistNamesJson IS NOT NULL AND instr(lower(blocked_snapshot.artistNamesJson), lower(?)) > 0) " +
         "OR (blocked_snapshot.artistNamesJson IS NULL AND lower(trim(blocked_snapshot.artists)) = lower(trim(?))))"
 
+data class HistorySyncRow(
+    val id: Long,
+    val songId: String,
+    val playedAt: Long,
+    val source: String,
+    val remoteFeedbackToken: String?,
+    val playTimeMs: Long?,
+    val remoteSynced: Boolean,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
+)
+
 internal class HistorySyncIndex(
-    rows: List<StoredHistoryRow>,
+    rows: List<HistorySyncRow>,
 ) {
-    private val tokens = mutableMapOf<String, StoredHistoryRow>()
-    private val days = mutableMapOf<Pair<String, Long>, Int>()
+    private val tokens = mutableMapOf<String, HistorySyncRow>()
+    private val days = mutableMapOf<Pair<String, LocalDate>, MutableMap<Long, HistorySyncRow>>()
 
     init {
         rows.forEach(::add)
     }
 
-    fun find(token: String?): StoredHistoryRow? = token?.let(tokens::get)
+    fun find(token: String?): HistorySyncRow? = token?.takeIf(String::isNotBlank)?.let(tokens::get)
 
-    fun containsDay(
+    fun findDay(
         songId: String,
         playedAt: Long,
-    ): Boolean = (songId to playedAt / HISTORY_DAY_MS) in days
+    ): HistorySyncRow? = days[songId to playedAt.historyDay()]?.values?.firstOrNull()
 
-    fun add(row: StoredHistoryRow) {
-        row.remoteFeedbackToken?.let { token ->
+    fun add(row: HistorySyncRow) {
+        row.remoteFeedbackToken?.takeIf(String::isNotBlank)?.let { token ->
             val previous = tokens[token]
             if (previous == null || (previous.playTimeMs != null && row.playTimeMs == null) || previous.id == row.id) tokens[token] = row
         }
         if (row.source == "YOUTUBE") {
-            val key = row.songId to row.playedAt / HISTORY_DAY_MS
-            days[key] = (days[key] ?: 0) + 1
+            val key = row.songId to row.playedAt.historyDay()
+            days.getOrPut(key) { mutableMapOf() }[row.id] = row
         }
     }
 
     fun update(
-        row: StoredHistoryRow,
-        playedAt: Long,
+        row: HistorySyncRow,
+        date: RemoteHistoryDate,
+        remoteOrder: Int,
     ) {
         if (row.source == "YOUTUBE") {
-            val key = row.songId to row.playedAt / HISTORY_DAY_MS
-            val count = days.getValue(key) - 1
-            if (count == 0) days.remove(key) else days[key] = count
+            val key = row.songId to row.playedAt.historyDay()
+            val matches = days.getValue(key)
+            matches.remove(row.id)
+            if (matches.isEmpty()) days.remove(key)
         }
-        add(row.copy(playedAt = playedAt, source = "YOUTUBE"))
+        add(
+            row.copy(
+                playedAt = date.startMs,
+                source = "YOUTUBE",
+                remoteSynced = true,
+                remoteDateLabel = date.label,
+                remoteOrder = remoteOrder,
+            ),
+        )
     }
 }
 
-suspend fun MusicDatabase.syncYouTubeHistory(estimate: (String, Int) -> Long?) {
+internal suspend fun MusicDatabase.historySyncIndex(entries: List<Pair<YouTubeHistoryEntry, RemoteHistoryDate?>>): HistorySyncIndex {
+    val rows = mutableMapOf<Long, HistorySyncRow>()
+
+    suspend fun read(
+        where: String,
+        args: List<Any>,
+    ) {
+        val query =
+            RoomRawQuery(
+                "SELECT e.id, e.songId, e.timestamp AS playedAt, e.source, e.remoteSynced, e.remoteDateLabel, e.remoteOrder, " +
+                    "COALESCE(h.remoteFeedbackToken, e.remoteFeedbackToken) AS remoteFeedbackToken, " +
+                    "CASE WHEN e.playTimeKnown THEN e.playTime ELSE NULL END AS playTimeMs " +
+                    "FROM event e LEFT JOIN history_snapshot h ON h.eventId = e.id WHERE $where ORDER BY e.timestamp DESC, e.id DESC",
+            ) { statement ->
+                args.forEachIndexed { index, value ->
+                    when (value) {
+                        is String -> statement.bindText(index + 1, value)
+                        is Long -> statement.bindLong(index + 1, value)
+                    }
+                }
+            }
+        dao().historySyncRows(query).forEach { rows[it.id] = it }
+    }
+    entries.mapNotNull { it.first.feedbackToken }.distinct().chunked(400).forEach { tokens ->
+        val placeholders = tokens.joinToString { "?" }
+        read(
+            "e.id IN (SELECT id FROM event WHERE remoteFeedbackToken IN ($placeholders) UNION SELECT eventId FROM history_snapshot WHERE remoteFeedbackToken IN ($placeholders))",
+            tokens + tokens,
+        )
+    }
+    entries
+        .filter { it.second != null && it.second!!.startMs > 0 }
+        .groupBy { it.second!!.startMs.historyDay() }
+        .forEach { (day, matches) ->
+            matches.map { it.first.song.id }.distinct().chunked(500).forEach { ids ->
+                read(
+                    "e.source = 'YOUTUBE' AND e.timestamp >= ? AND e.timestamp < ? AND e.songId IN (${ids.joinToString { "?" }})",
+                    listOf(
+                        day.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                        day.plus(DatePeriod(days = 1)).atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                    ) + ids,
+                )
+            }
+        }
+    return HistorySyncIndex(rows.values.sortedWith(compareByDescending<HistorySyncRow> { it.playedAt }.thenByDescending { it.id }))
+}
+
+suspend fun MusicDatabase.syncYouTubeHistory(parseDate: (String, Long, String) -> RemoteHistoryDate?): Boolean =
     historySyncMutex.withLock {
         val repository = GlobalYouTubeRepository.instance
-        if (!repository.isHistorySyncEnabled()) return
+        if (!repository.isHistorySyncEnabled()) return@withLock false
         val now = Clock.System.now().toEpochMilliseconds()
-        if (now - lastHistorySyncMs < 5 * 60_000L) return
+        if (now - lastHistorySyncMs < 5 * 60_000L) return@withLock false
+        val contentLanguage = GlobalInnerTube.instance.locale.hl
         val result = repository.getHistoryResult()
-        val known = HistorySyncIndex(history())
-        result.entries.forEachIndexed { index, entry -> applyYouTubeHistoryEntry(entry, estimate(entry.playedText, index), known) }
+        val dates = mutableMapOf<String, RemoteHistoryDate?>()
+        val entries =
+            result.entries.map { entry ->
+                entry to dates.getOrPut(entry.playedText) { parseDate(entry.playedText, now, contentLanguage) }
+            }
+        val known = historySyncIndex(entries)
+        var changed = false
+        entries.forEachIndexed { index, (entry, date) ->
+            if (applyYouTubeHistoryEntry(entry, date, known, -index)) changed = true
+        }
         if (result.complete) lastHistorySyncMs = Clock.System.now().toEpochMilliseconds()
+        changed
     }
-}
 
 internal suspend fun MusicDatabase.applyYouTubeHistoryEntry(
     entry: YouTubeHistoryEntry,
-    playedAt: Long?,
+    date: RemoteHistoryDate?,
     known: HistorySyncIndex? = null,
-) {
-    if (entry.song.id.isBlank() || playedAt == null || playedAt <= 0L) return
-    val rows = known ?: HistorySyncIndex(history())
-    val existing = rows.find(entry.feedbackToken)
-    if (existing != null && entry.playedText.isNotBlank()) {
-        dao().updateHistoryTimestamp(existing.id, playedAt.historyTimestamp())
-        rows.update(existing, playedAt)
-        return
+    remoteOrder: Int = 0,
+): Boolean {
+    if (entry.song.id.isBlank() || date == null || date.startMs <= 0L) return false
+    val rows = known ?: historySyncIndex(listOf(entry to date))
+    val existing =
+        rows.find(entry.feedbackToken)
+            ?: if (entry.feedbackToken.isNullOrBlank()) rows.findDay(entry.song.id, date.startMs) else null
+    if (existing != null) {
+        // A coarse server bucket must never overwrite a measured local playback timestamp.
+        if (existing.source != "YOUTUBE") return false
+        if (existing.playedAt == date.startMs && existing.remoteDateLabel == date.label &&
+            existing.remoteOrder == remoteOrder && existing.remoteSynced
+        ) {
+            return false
+        }
+        dao().updateHistoryTimestamp(existing.id, date.startMs.historyTimestamp(), date.label, remoteOrder)
+        rows.update(existing, date, remoteOrder)
+        return true
     }
-    if (existing != null || rows.containsDay(entry.song.id, playedAt)) return
-    val id = recordHistoryPlay(entry.song, playedAt, "YOUTUBE", entry.feedbackToken, remoteSynced = true) ?: return
-    rows.add(
-        StoredHistoryRow(
-            id,
-            entry.song.id,
-            entry.song.title,
-            entry.song.artists.joinToString(", ") {
-                it.name
-            },
-            entry.song.album?.name,
-            entry.song.duration,
-            entry.song.thumbnail,
-            playedAt,
+    val id =
+        recordHistoryPlay(
+            entry.song,
+            date.startMs,
             "YOUTUBE",
-            entry.feedbackToken,
-            null,
-        ),
-    )
+            entry.feedbackToken?.takeIf(String::isNotBlank),
+            remoteSynced = true,
+            remoteDateLabel = date.label,
+            remoteOrder = remoteOrder,
+        ) ?: return false
+    rows.add(HistorySyncRow(id, entry.song.id, date.startMs, "YOUTUBE", entry.feedbackToken, null, true, date.label, remoteOrder))
+    return true
 }
 
 suspend fun MusicDatabase.importHistorySources(
@@ -248,6 +341,8 @@ suspend fun MusicDatabase.recordHistoryPlay(
     token: String? = null,
     remoteSynced: Boolean = false,
     playTimeMs: Long? = null,
+    remoteDateLabel: String? = null,
+    remoteOrder: Int = 0,
 ): Long? {
     if (song.id.isBlank()) return null
     return withDatabaseTransaction {
@@ -267,9 +362,14 @@ suspend fun MusicDatabase.recordHistoryPlay(
                     source = source,
                     remoteFeedbackToken = token,
                     remoteSynced = remoteSynced,
+                    remoteDateLabel = remoteDateLabel,
+                    remoteOrder = remoteOrder,
                 ),
             )
         if (id > 0) {
+            if (source == "LOCAL" && playTimeMs != null && playTimeMs > 0) {
+                dao.incrementTotalPlayTime(song.id, playTimeMs)
+            }
             dao.insert(
                 HistorySnapshot(
                     id,
@@ -292,7 +392,7 @@ suspend fun MusicDatabase.recordHistoryPlay(
 
 suspend fun MusicDatabase.history(): List<StoredHistoryRow> = dao().historyRows().map { it.toStoredHistoryRow() }
 
-private fun HistoryRow.toStoredHistoryRow(): StoredHistoryRow {
+internal fun HistoryRow.toStoredHistoryRow(): StoredHistoryRow {
     val row = this
     val event = row.event
     val hasSnapshot = row.snapshotEventId != null
@@ -306,6 +406,8 @@ private fun HistoryRow.toStoredHistoryRow(): StoredHistoryRow {
         thumbnailUrl = if (hasSnapshot) row.snapshotThumbnailUrl else row.thumbnailUrl,
         playedAt = event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds(),
         source = event.source,
+        remoteDateLabel = event.remoteDateLabel,
+        remoteOrder = event.remoteOrder,
         remoteFeedbackToken = row.snapshotToken ?: event.remoteFeedbackToken,
         playTimeMs = event.playTime.takeIf { event.playTimeKnown },
         artistNames =
@@ -330,29 +432,35 @@ fun List<StoredHistoryRow>.visibleHistory(): List<StoredHistoryRow> {
     }
 }
 
+data class HistoryCursor(
+    val playedAt: Long,
+    val id: Long,
+    val remoteOrder: Int = 0,
+)
+
 suspend fun MusicDatabase.recentVisibleHistory(
     limit: Int,
     sinceMs: Long? = null,
     untilMs: Long? = null,
-): List<StoredHistoryRow> {
-    require(limit >= 0)
-    if (limit == 0) return emptyList()
-    return useReaderConnection { connection ->
-        connection.deferredTransaction {
-            val result = mutableListOf<StoredHistoryRow>()
-            var before: LocalDateTime? = null
-            var beforeId = Long.MAX_VALUE
-            val since = sinceMs?.takeUnless { it == Long.MIN_VALUE }?.historyTimestamp()
-            val until = untilMs?.takeUnless { it == Long.MAX_VALUE }?.historyTimestamp()
-            while (result.size < limit) {
-                val pageSize = 256
-                val page = dao().historyRowsPage(since, until, before, beforeId, pageSize)
-                result += page.map { it.toStoredHistoryRow() }.visibleHistory().take(limit - result.size)
-                if (page.size < pageSize) break
-                before = page.last().event.timestamp
-                beforeId = page.last().event.id
-            }
-            result
-        }
+    before: HistoryCursor? = null,
+    catalogArtistIds: Boolean = false,
+): List<StoredHistoryRow> = visibleHistoryRows(limit, sinceMs, untilMs, before, catalogArtistIds)
+
+suspend fun MusicDatabase.deleteHistoryEntries(
+    ids: Set<Long>,
+    removeRemote: (suspend (List<String>) -> Unit)? = null,
+) {
+    if (ids.isEmpty()) return
+    val chunks = ids.toList().chunked(500)
+    if (removeRemote != null) {
+        val tokens =
+            chunks
+                .flatMap { dao().historyTokens(it) }
+                .filter(String::isNotBlank)
+                .distinct()
+        removeRemote(tokens)
+    }
+    withDatabaseTransaction {
+        chunks.forEach { dao().deleteHistoryIds(it) }
     }
 }

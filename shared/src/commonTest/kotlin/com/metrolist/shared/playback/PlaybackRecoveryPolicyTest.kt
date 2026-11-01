@@ -10,6 +10,45 @@ import kotlin.test.assertTrue
 
 class PlaybackRecoveryPolicyTest {
     @Test
+    fun repeatedFailuresAfterSuccessfulPreparationShareTheBudgetUntilPlaybackAdvances() {
+        var budget = PlaybackRecoveryBudget.starting(0L)
+        repeat(3) { attempt ->
+            budget = budget.forPlaybackFailure(50_000L, attempt * 1_000L)
+            val decision = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.RENDERER, budget, attempt * 1_000L)
+            assertEquals(PlaybackRecoveryAction.REBUILD_RENDERER, decision.action)
+            budget = decision.budget
+        }
+        val stalled = budget.forPlaybackFailure(50_000L, 3_000L)
+        assertEquals(PlaybackRecoveryAction.NONE, PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.RENDERER, stalled, 3_000L).action)
+        val healthy = budget.forPlaybackFailure(80_000L, 60_000L)
+        assertEquals(3, healthy.attemptsRemaining)
+        assertEquals(90_000L, healthy.deadlineAtMs)
+        assertEquals(
+            PlaybackRecoveryAction.REBUILD_RENDERER,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.RENDERER, healthy, 60_000L).action,
+        )
+        assertEquals(0, budget.forPlaybackFailure(20_000L, 60_000L).attemptsRemaining)
+    }
+
+    @Test
+    fun outputFailuresReachBoundedRendererRecoveryWithoutBlamingTheSource() {
+        for (category in listOf(PlaybackFailureCategory.DECODER, PlaybackFailureCategory.RENDERER)) {
+            val failure = PlaybackFailure("audio_stream", "output failed", isMediaSourceFailure = false, category = category)
+            assertTrue(PlaybackRecoveryPolicy.canRecover(failure))
+            assertFalse(failure.shouldExcludePlaybackProfile)
+            var budget = PlaybackRecoveryBudget.starting(0L)
+            repeat(3) {
+                val decision = PlaybackRecoveryPolicy.decide(failure.category, budget, 1L)
+                assertEquals(PlaybackRecoveryAction.REBUILD_RENDERER, decision.action)
+                budget = decision.budget
+            }
+            assertEquals(PlaybackRecoveryAction.NONE, PlaybackRecoveryPolicy.decide(failure.category, budget, 1L).action)
+            assertEquals(2, budget.requestsRemaining)
+        }
+        assertFalse(PlaybackRecoveryPolicy.canRecover(PlaybackFailure("control", "failed", isMediaSourceFailure = false)))
+    }
+
+    @Test
     fun categoriesChooseSpecificRecoveryActions() {
         val budget = PlaybackRecoveryBudget.starting(1_000L)
 

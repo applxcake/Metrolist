@@ -9,7 +9,7 @@ import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ThreadLocalRandom
 
-internal data class OpusMetadata(
+internal data class AudioExportMetadata(
     val title: String,
     val artist: String,
     val album: String?,
@@ -19,25 +19,32 @@ internal fun prepareStoredAudio(
     source: File,
     mimeType: String?,
     publicStorage: Boolean,
-    metadata: OpusMetadata,
-    export: (File, File, OpusMetadata) -> Boolean = ::exportWebmOpus,
+    metadata: AudioExportMetadata,
+    exportAac: (File, File, AudioExportMetadata) -> Boolean = ::exportAacM4a,
+    export: (File, File, AudioExportMetadata) -> Boolean = ::exportWebmOpus,
 ): Pair<File, String?> {
-    if (!publicStorage || !mimeType?.substringBefore(';')?.trim().equals("audio/webm", ignoreCase = true)) {
-        return source to mimeType
+    if (!publicStorage) return source to mimeType
+    val (extension, storedMimeType, exporter) =
+        when (mimeType?.substringBefore(';')?.trim()?.lowercase()) {
+            "audio/webm" -> Triple("opus", "audio/ogg", export)
+            "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> Triple("m4a", "audio/mp4", exportAac)
+            else -> return source to mimeType
+        }
+    val target = File(source.parentFile, "${source.nameWithoutExtension}.$extension.tmp")
+    try {
+        check(exporter(source, target, metadata) && target.length() > 0L) { "Audio export failed" }
+    } catch (error: Exception) {
+        target.delete()
+        throw error
     }
-    val target = File(source.parentFile, "${source.nameWithoutExtension}.opus.tmp")
-    if (export(source, target, metadata)) {
-        source.delete()
-        return target to "audio/ogg"
-    }
-    target.delete()
-    return source to mimeType
+    source.delete()
+    return target to storedMimeType
 }
 
 internal fun exportWebmOpus(
     source: File,
     target: File,
-    metadata: OpusMetadata,
+    metadata: AudioExportMetadata,
 ): Boolean =
     runCatching {
         val extractor = MediaExtractor()
@@ -48,7 +55,8 @@ internal fun exportWebmOpus(
                     extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_OPUS
                 } ?: return false
             val format = extractor.getTrackFormat(trackIndex)
-            val opusHead = format.getByteBuffer("csd-0")?.remainingBytes()?.takeIf { it.startsWith(OPUS_HEAD) } ?: return false
+            val opusHead =
+                format.getByteBuffer("csd-0")?.remainingBytes()?.takeIf { it.size >= 19 && it.startsWith(OPUS_HEAD) } ?: return false
             val preSkip = (opusHead[10].toInt() and 0xff) or ((opusHead[11].toInt() and 0xff) shl 8)
             val durationUs = format.getLongOrDefault(MediaFormat.KEY_DURATION, 0L)
             val maxPacketBytes = format.getIntegerOrDefault(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024).coerceIn(4 * 1024, 1024 * 1024)
@@ -84,6 +92,7 @@ internal fun exportWebmOpus(
                     writer.writePacket(packet, granulePosition = granule, endOfStream = nextTimeUs < 0L)
                     previousTimeUs = sampleTimeUs
                 }
+                check(firstTimeUs >= 0L) { "No Opus samples to export" }
             }
             check(target.length() > 0L)
             true
@@ -92,7 +101,7 @@ internal fun exportWebmOpus(
         }
     }.getOrDefault(false)
 
-internal fun opusTagsPacket(metadata: OpusMetadata): ByteArray {
+internal fun opusTagsPacket(metadata: AudioExportMetadata): ByteArray {
     val vendor = "Metrolist".encodeToByteArray()
     val comments =
         buildList {

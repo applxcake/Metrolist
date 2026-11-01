@@ -5,6 +5,8 @@
 
 package com.metrolist.android.ui.theme
 
+import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -12,31 +14,41 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.Color
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
 
 /**
  * Builds the color scheme from the device wallpaper (Material You / dynamic colors).
  *
- * On Android 14+ the platform publishes the already-resolved Material 3 roles
- * (`android.R.color.system_primary_light`, `system_surface_container_dark`, ...), computed by the OS
- * with the scheme variant and spec the user picked in the wallpaper settings. Reading those roles
- * directly gives the exact colors the system and Google apps show.
- *
- * `dynamicLightColorScheme` / `dynamicDarkColorScheme` instead re-derive the roles from the raw tonal
- * palettes (`system_accent1_*`, `system_neutral1_*`, ...) and approximate the in-between surface tones,
- * which is why they can drift from the system look. They remain the source on Android 12-13, where the
- * platform has no role resources, and the per-role fallback if a resource is ever missing.
+ * Use exact system roles on Android 14+, except on Samsung where those roles can be stale across
+ * One UI releases. Compose also reads those roles on Android 14+, so Samsung schemes must be built
+ * from the five wallpaper tonal palettes instead. Android 12-13 keep Compose's palette mappings.
  */
 @RequiresApi(Build.VERSION_CODES.S)
 internal fun systemDynamicColorScheme(
     context: Context,
     darkTheme: Boolean,
 ): ColorScheme {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+        return dynamicColorScheme(
+            primary = Color(context.getColor(android.R.color.system_accent1_500)),
+            secondary = Color(context.getColor(android.R.color.system_accent2_500)),
+            tertiary = Color(context.getColor(android.R.color.system_accent3_500)),
+            neutral = Color(context.getColor(android.R.color.system_neutral1_500)),
+            neutralVariant = Color(context.getColor(android.R.color.system_neutral2_500)),
+            isDark = darkTheme,
+            contrastLevel = context.getSystemService(UiModeManager::class.java).contrast.toDouble(),
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
+    }
+
     val base = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return base
 
     val suffix = if (darkTheme) "dark" else "light"
 
     // Looked up by name so one missing role degrades to the Compose value instead of breaking the theme.
+    @SuppressLint("DiscouragedApi") // OEMs can omit system color roles; resolve each name before using the Compose fallback.
     fun role(
         name: String,
         fallback: Color,

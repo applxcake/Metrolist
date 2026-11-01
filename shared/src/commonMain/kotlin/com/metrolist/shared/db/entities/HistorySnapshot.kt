@@ -29,7 +29,7 @@ data class HistorySnapshot(
     tableName = "history_provenance",
     primaryKeys = ["source", "legacyId"],
     foreignKeys = [ForeignKey(entity = Event::class, parentColumns = ["id"], childColumns = ["eventId"], onDelete = ForeignKey.SET_NULL)],
-    indices = [Index("eventId")],
+    indices = [Index("eventId"), Index("legacyId", "songId")],
 )
 data class HistoryProvenance(
     val source: String,

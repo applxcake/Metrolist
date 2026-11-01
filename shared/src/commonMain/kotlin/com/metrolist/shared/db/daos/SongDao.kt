@@ -17,6 +17,7 @@ import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.Artist
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.EpisodeListeningProgress
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.Song
@@ -39,6 +40,15 @@ private const val SQLITE_MAX_BIND_PARAMETERS = 999
 @Dao
 @Suppress(RoomWarnings.QUERY_MISMATCH)
 interface SongDao {
+    @Query(
+        """
+        SELECT id, duration, playbackPosition,
+            (totalPlayTime > 0 OR EXISTS (SELECT 1 FROM event WHERE songId = song.id AND timestamp > 0)) AS played
+        FROM song WHERE isEpisode = 1
+        """,
+    )
+    fun episodeListeningProgress(): Flow<List<EpisodeListeningProgress>>
+
     // ==================== SONG QUERIES ====================
 
     fun songs(
@@ -61,8 +71,11 @@ interface SongDao {
     fun songsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY title")
-    fun songsByNameAsc(): Flow<List<Song>>
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY COALESCE(customTitle, title), id LIMIT :limit OFFSET :offset")
+    fun songsByNameAsc(
+        limit: Int = Int.MAX_VALUE,
+        offset: Int = 0,
+    ): Flow<List<Song>>
 
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY totalPlayTime")
@@ -72,12 +85,25 @@ interface SongDao {
     @Query("SELECT * FROM song WHERE liked ORDER BY rowId")
     fun likedSongsByRowIdAsc(): Flow<List<Song>>
 
+    @Query("SELECT id, thumbnailUrl FROM song WHERE liked ORDER BY likedDate LIMIT 1")
+    fun likedWidgetSong(): Flow<List<WidgetSong>>
+
+    @Query(
+        "SELECT id, thumbnailUrl FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload LIMIT 1",
+    )
+    fun downloadedWidgetSong(): Flow<List<WidgetSong>>
+
+    @Query(
+        "SELECT s.id, s.thumbnailUrl FROM (SELECT songId, SUM(CASE WHEN playTimeKnown THEN playTime ELSE 0 END) AS total FROM event WHERE timestamp > 0 GROUP BY songId ORDER BY total DESC LIMIT 1) p JOIN song s ON s.id = p.songId",
+    )
+    fun topWidgetSong(): Flow<List<WidgetSong>>
+
     @Transaction
     @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY title")
+    @Query("SELECT * FROM song WHERE liked ORDER BY COALESCE(customTitle, title), id")
     fun likedSongsByNameAsc(): Flow<List<Song>>
 
     @Transaction
@@ -107,7 +133,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song LEFT JOIN song_album_map ON song.id = song_album_map.songId AND song_album_map.albumId = :albumId WHERE (song_album_map.albumId = :albumId OR (song.albumId = :albumId AND song_album_map.songId IS NULL)) ORDER BY song_album_map.`index` IS NULL, song_album_map.`index`, song.rowid",
+        "SELECT song.* FROM (SELECT songId, `index` AS trackIndex FROM song_album_map WHERE albumId = :albumId UNION ALL SELECT id AS songId, NULL AS trackIndex FROM song WHERE albumId = :albumId AND NOT EXISTS (SELECT 1 FROM song_album_map m WHERE m.albumId = :albumId AND m.songId = song.id)) tracks JOIN song ON song.id = tracks.songId ORDER BY tracks.trackIndex IS NULL, tracks.trackIndex, song.rowid",
     )
     fun storedAlbumSongs(albumId: String): Flow<List<Song>>
 
@@ -140,7 +166,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY title",
+        "SELECT song.* FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = :artistId AND inLibrary IS NOT NULL ORDER BY COALESCE(customTitle, title), song.id",
     )
     fun artistSongsByNameAsc(artistId: String): Flow<List<Song>>
 
@@ -180,26 +206,16 @@ interface SongDao {
     @Transaction
     @Query(
         """
-        SELECT song.*,
-               (SELECT COUNT(1)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCountListened,
-               (SELECT SUM(CASE WHEN event.playTimeKnown = 1 THEN event.playTime ELSE 0 END)
-                FROM event
-                WHERE songId = song.id
-                  AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS timeListened
-        FROM song
-        JOIN (SELECT songId
-                     FROM event
-                      WHERE timestamp > :fromTimeStamp
-                      AND timestamp <= :toTimeStamp
-                      GROUP BY songId
-                      ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
-                      LIMIT :limit
-                      OFFSET :offset)
-        ON song.id = songId
-        ORDER BY timeListened DESC
+        SELECT song.*, plays.songCountListened, plays.timeListened
+        FROM (SELECT songId, COUNT(*) AS songCountListened,
+                     SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) AS timeListened
+              FROM event
+              WHERE timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp
+              GROUP BY songId
+              ORDER BY timeListened DESC
+              LIMIT :limit OFFSET :offset) plays
+        JOIN song ON song.id = plays.songId
+        ORDER BY plays.timeListened DESC
     """,
     )
     fun mostPlayedSongs(
@@ -250,6 +266,31 @@ interface SongDao {
     suspend fun getSongsByIds(songIds: List<String>): List<Song> =
         songIds.distinct().chunked(SQLITE_MAX_BIND_PARAMETERS).flatMap { getSongsByIdsChunk(it) }
 
+    @Query("SELECT * FROM song WHERE id IN (:ids)")
+    suspend fun songEntitiesByIds(ids: List<String>): List<SongEntity>
+
+    @Query("SELECT * FROM artist WHERE id IN (:ids)")
+    suspend fun artistEntitiesByIds(ids: List<String>): List<ArtistEntity>
+
+    @Query("SELECT * FROM album WHERE id IN (:ids)")
+    suspend fun albumEntitiesByIds(ids: List<String>): List<AlbumEntity>
+
+    // Callers must merge existing metadata within the same transaction before these batch writes.
+    @Upsert
+    suspend fun upsertSongEntities(songs: List<SongEntity>)
+
+    @Upsert
+    suspend fun upsertArtistEntities(artists: List<ArtistEntity>)
+
+    @Upsert
+    suspend fun upsertAlbumEntities(albums: List<AlbumEntity>)
+
+    @Upsert
+    suspend fun upsertSongArtists(maps: List<SongArtistMap>)
+
+    @Upsert
+    suspend fun upsertAlbumArtists(maps: List<AlbumArtistMap>)
+
     @Transaction
     @Query("SELECT * FROM song_artist_map WHERE songId = :songId")
     suspend fun songArtistMap(songId: String): List<SongArtistMap>
@@ -268,9 +309,9 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE songCount > 0 ORDER BY name",
+        "SELECT *, (SELECT COUNT(1) FROM song_artist_map JOIN song ON song_artist_map.songId = song.id WHERE artistId = artist.id AND song.inLibrary IS NOT NULL) AS songCount FROM artist WHERE songCount > 0 OR (:includeBookmarked AND bookmarkedAt IS NOT NULL) ORDER BY name",
     )
-    fun artistsByNameAsc(): Flow<List<Artist>>
+    fun artistsByNameAsc(includeBookmarked: Boolean = false): Flow<List<Artist>>
 
     @Transaction
     @Query(
@@ -339,6 +380,9 @@ interface SongDao {
     )
     fun artist(id: String): Flow<Artist?>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM artist WHERE id = :id AND bookmarkedAt IS NOT NULL)")
+    fun isArtistBookmarked(id: String): Flow<Boolean>
+
     @Query("SELECT * FROM artist WHERE id = :id LIMIT 1")
     suspend fun getArtistById(id: String): ArtistEntity?
 
@@ -352,9 +396,9 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM album WHERE EXISTS(SELECT * FROM song WHERE song.albumId = album.id AND song.inLibrary IS NOT NULL) ORDER BY title",
+        "SELECT * FROM album WHERE EXISTS(SELECT * FROM song WHERE song.albumId = album.id AND song.inLibrary IS NOT NULL) OR (:includeBookmarked AND bookmarkedAt IS NOT NULL) ORDER BY title",
     )
-    fun albumsByNameAsc(): Flow<List<Album>>
+    fun albumsByNameAsc(includeBookmarked: Boolean = false): Flow<List<Album>>
 
     @Transaction
     @Query(
@@ -421,7 +465,9 @@ interface SongDao {
     fun album(id: String): Flow<Album?>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE title LIKE '%' || :query || '%' AND inLibrary IS NOT NULL LIMIT :previewSize")
+    @Query(
+        "SELECT * FROM song WHERE (title LIKE '%' || :query || '%' OR customTitle LIKE '%' || :query || '%' OR customArtist LIKE '%' || :query || '%') AND inLibrary IS NOT NULL LIMIT :previewSize",
+    )
     fun searchSongs(
         query: String,
         previewSize: Int = Int.MAX_VALUE,
@@ -432,23 +478,31 @@ interface SongDao {
     @Transaction
     @Query(
         """
-        SELECT DISTINCT song.id
-        FROM song
-        LEFT JOIN song_artist_map sam ON sam.songId = song.id
-        LEFT JOIN artist a ON a.id = sam.artistId
+        SELECT song.* FROM song
         WHERE song.inLibrary IS NOT NULL
           AND (
               song.title LIKE '%' || :query || '%'
+              OR song.customTitle LIKE '%' || :query || '%'
+              OR song.customArtist LIKE '%' || :query || '%'
               OR song.albumName LIKE '%' || :query || '%'
-              OR a.name LIKE '%' || :query || '%'
+              OR EXISTS (
+                  SELECT 1 FROM song_artist_map sam JOIN artist a ON a.id = sam.artistId
+                  WHERE sam.songId = song.id AND a.name LIKE '%' || :query || '%'
+              )
           )
-        LIMIT :limit
+        ORDER BY
+            CASE WHEN :descending = 0 THEN COALESCE(song.customTitle, song.title) END COLLATE NOCASE ASC,
+            CASE WHEN :descending = 1 THEN COALESCE(song.customTitle, song.title) END COLLATE NOCASE DESC,
+            song.id
+        LIMIT :limit OFFSET :offset
         """,
     )
-    suspend fun contentMatchedSongIds(
+    suspend fun contentMatchedSongs(
         query: String,
         limit: Int,
-    ): List<String>
+        offset: Int,
+        descending: Boolean,
+    ): List<Song>
 
     // ==================== DOWNLOADED/UPLOADED SONGS ====================
 
@@ -471,7 +525,7 @@ interface SongDao {
 
     @Transaction
     @Query(
-        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY title",
+        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY COALESCE(customTitle, title), id",
     )
     fun downloadedSongsByNameAsc(): Flow<List<Song>>
 
@@ -498,10 +552,10 @@ interface SongDao {
     suspend fun updatePlaybackPosition(
         songId: String,
         position: Long?,
-    )
+    ): Int
 
     @Transaction
-    @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY title")
+    @Query("SELECT * FROM song WHERE isUploaded = 1 ORDER BY COALESCE(customTitle, title), id")
     fun uploadedSongsByNameAsc(): Flow<List<Song>>
 
     // ==================== PODCAST QUERIES ====================
@@ -644,3 +698,8 @@ interface SongDao {
     @Delete
     suspend fun delete(albumArtistMap: AlbumArtistMap)
 }
+
+data class WidgetSong(
+    val id: String,
+    val thumbnailUrl: String?,
+)

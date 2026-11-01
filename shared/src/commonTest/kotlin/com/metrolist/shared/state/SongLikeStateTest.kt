@@ -1,6 +1,9 @@
 package com.metrolist.shared.state
 
+import com.metrolist.shared.api.ContinuationBranch
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.SongVote
+import com.metrolist.shared.api.reconcileSongVotes
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
@@ -12,10 +15,18 @@ import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -23,14 +34,227 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.russhwolf.settings.Settings as KmpSettings
 
 class SongLikeStateTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun overlappingRefreshesShareOneRequestAndKeepRemoteOrder() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<SongItem>>()
+            var duplicateCalls = 0
+            val first =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        started.complete(Unit)
+                        response.await()
+                    }
+                }
+            started.await()
+            assertTrue(SongLikeState.isRefreshing)
+            val second =
+                async {
+                    SongLikeState.refreshLikesFromRemote {
+                        duplicateCalls++
+                        emptyList()
+                    }
+                }
+            runCurrent()
+            val remote = (1..1500).map { testSong.copy(id = "song-$it") }
+            response.complete(remote)
+            assertTrue(first.await())
+            assertTrue(second.await())
+            assertEquals(0, duplicateCalls)
+            assertEquals(remote, SongLikeState.likedSongs)
+            assertFalse(SongLikeState.isRefreshing)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun cancellingRefreshClearsLoadingAndReleasesJoinedCallers() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val response = CompletableDeferred<List<SongItem>>()
+            val first =
+                async {
+                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                        onProgress(listOf(testSong))
+                        started.complete(Unit)
+                        response.await()
+                    }
+                }
+            started.await()
+            val second = async { SongLikeState.refreshLikesFromRemote { error("Duplicate request") } }
+            runCurrent()
+            assertTrue(SongLikeState.hasPartialLikes)
+            val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
+            runCurrent()
+            first.cancelAndJoin()
+            assertEquals(null, completeSongs.await())
+            assertFalse(SongLikeState.hasPartialLikes)
+            assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+            assertFalse(second.await())
+            assertFalse(SongLikeState.isRefreshing)
+            assertTrue(SongLikeState.refreshLikesFromRemote { listOf(testSong) })
+        }
+
+    @Test
+    fun failedRefreshClearsLoadingAndPreservesSnapshot() =
+        runTest {
+            SongLikeState.replaceLikesLocally(listOf(testSong))
+            assertFalse(SongLikeState.refreshLikesFromRemote { error("Offline") })
+            assertFalse(SongLikeState.isRefreshing)
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun uncachedLikesPublishPagesBeforeSavingCompleteMembership() =
+        runTest {
+            val remote = (1..1500).map { testSong.copy(id = "song-$it") }
+            val firstPageLoaded = CompletableDeferred<Unit>()
+            val continueLoading = CompletableDeferred<Unit>()
+            val refresh =
+                async {
+                    SongLikeState.refreshLikesFromRemote { onProgress ->
+                        loadLikedSongPages(
+                            flow {
+                                emit(likesPage(remote.take(100), hasMore = true))
+                                firstPageLoaded.complete(Unit)
+                                continueLoading.await()
+                                emit(likesPage(remote.drop(99)))
+                            },
+                            onProgress,
+                        )
+                    }
+                }
+            firstPageLoaded.await()
+            assertTrue(SongLikeState.isRefreshing)
+            assertTrue(SongLikeState.hasPartialLikes)
+            assertEquals(remote.take(100), SongLikeState.likedSongsForDisplay)
+            assertTrue(SongLikeState.isLiked(remote.first().id))
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+            assertTrue(SongLikeState.likedSongsFlow.value.isEmpty())
+            assertTrue(SongLikeState.likedSongIds.isEmpty())
+            SongLikeState.awaitPersistence()
+            assertEquals("[]", Settings.shared.likedSongsJson)
+
+            val completeSongs = async(start = CoroutineStart.UNDISPATCHED) { SongLikeState.awaitCompleteLikes() }
+            assertFalse(completeSongs.isCompleted)
+            continueLoading.complete(Unit)
+            assertTrue(refresh.await())
+            assertEquals(remote, completeSongs.await())
+            assertEquals(remote, SongLikeState.likedSongsForDisplay)
+            assertEquals(remote, SongLikeState.likedSongsFlow.value)
+            assertFalse(SongLikeState.hasPartialLikes)
+            SongLikeState.awaitPersistence()
+            assertEquals(remote, Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))
+        }
+
+    @Test
+    fun cachedLikesStayVisibleWhenAContinuationFails() =
+        runTest {
+            SongLikeState.replaceLikesLocally(listOf(testSong))
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(
+                        flow {
+                            emit(likesPage(listOf(testSong.copy(id = "remote")), hasMore = true))
+                            assertEquals(listOf(testSong), SongLikeState.likedSongsForDisplay)
+                            assertFalse(SongLikeState.hasPartialLikes)
+                            assertEquals(listOf(testSong), SongLikeState.awaitCompleteLikes())
+                            error("Continuation failed")
+                        },
+                        onProgress,
+                    )
+                },
+            )
+            assertEquals(listOf(testSong), SongLikeState.likedSongsForDisplay)
+            SongLikeState.awaitPersistence()
+            assertEquals(listOf(testSong), Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))
+        }
+
+    @Test
+    fun incompleteRefreshDiscardsPreviewWithoutSavingIt() =
+        runTest {
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(flowOf(likesPage(listOf(testSong), hasMore = true)), onProgress)
+                },
+            )
+            assertFalse(SongLikeState.hasPartialLikes)
+            assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+            SongLikeState.awaitPersistence()
+            assertEquals("[]", Settings.shared.likedSongsJson)
+            assertTrue(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    loadLikedSongPages(flowOf(likesPage(listOf(testSong))), onProgress)
+                },
+            )
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun votesDuringPreviewSurviveLaterPagesAndAcknowledgement() =
+        runTest {
+            val remote = (1..4).map { testSong.copy(id = "song-$it") }
+            val added = testSong.copy(id = "local-addition")
+            assertTrue(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    onProgress(remote)
+                    assertFalse(SongLikeState.toggleLike(remote[0]))
+                    assertEquals(1, SongLikeState.removeLikes(listOf(remote[1].id)))
+                    assertTrue(SongLikeState.dislike(remote[2]))
+                    assertFalse(SongLikeState.toggleLike(remote[3]))
+                    assertTrue(SongLikeState.toggleLike(remote[3]))
+                    SongLikeState.addLike(added)
+                    // Acknowledgement can arrive before the already-requested continuation.
+                    Settings.shared.pendingSongVotesJson = "{}"
+                    onProgress(remote)
+                    assertEquals(listOf(added, remote[3]), SongLikeState.likedSongsForDisplay)
+                    remote
+                },
+            )
+            assertEquals(listOf(added, remote[3]), SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun accountChangeRejectsFurtherPreviewPages() =
+        runTest {
+            Settings.shared.dataSyncId = "account-a"
+            assertFalse(
+                SongLikeState.refreshLikesFromRemote { onProgress ->
+                    onProgress(listOf(testSong))
+                    assertTrue(SongLikeState.hasPartialLikes)
+                    Settings.shared.dataSyncId = "account-b"
+                    SongLikeState.activateCurrentAccount()
+                    assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+                    onProgress(listOf(testSong, testSong.copy(id = "late-page")))
+                    assertTrue(SongLikeState.likedSongsForDisplay.isEmpty())
+                    listOf(testSong)
+                },
+            )
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+            assertFalse(SongLikeState.hasPartialLikes)
+        }
+
+    private fun likesPage(
+        songs: List<SongItem>,
+        hasMore: Boolean = false,
+    ) = PlaylistPage(
+        sections = mapOf("songs" to songs),
+        pending = if (hasMore) listOf(ContinuationBranch("next")) else emptyList(),
+        seen = emptySet(),
+        session = GlobalInnerTube.instance.sessionSnapshot(),
+    )
+
     private lateinit var backing: MapSettings
     private val testSong =
         SongItem(
@@ -60,27 +284,29 @@ class SongLikeStateTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun refreshFromSettingsReplacesSnapshotsAndInvalidatesPendingRefresh() {
-        val previous = testSong.copy(id = "previous-account-song")
-        SongLikeState.replaceLikesLocally(listOf(previous))
-        val (pendingGeneration, pendingSnapshot) = SongLikeState.beginRemoteRefresh()
-        val restored = testSong.copy(id = "restored-account-song")
-        Settings.shared.likedSongsJson = Json.encodeToString(listOf(restored))
-        Settings.shared.dislikedSongIds = "restored-disliked-song"
+    fun refreshFromSettingsReplacesSnapshotsAndInvalidatesPendingRefresh() =
+        runTest {
+            val previous = testSong.copy(id = "previous-account-song")
+            SongLikeState.replaceLikesLocally(listOf(previous))
+            SongLikeState.awaitPersistence()
+            val (pendingGeneration, pendingSnapshot) = SongLikeState.beginRemoteRefresh()
+            val restored = testSong.copy(id = "restored-account-song")
+            Settings.shared.likedSongsJson = Json.encodeToString(listOf(restored))
+            Settings.shared.dislikedSongIds = "restored-disliked-song"
 
-        SongLikeState.refreshFromSettings()
+            SongLikeState.refreshFromSettings()
 
-        assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
-        assertEquals(setOf(restored.id), SongLikeState.likedSongIds)
-        assertTrue(SongLikeState.isLiked(restored.id))
-        assertFalse(SongLikeState.isLiked(previous.id))
-        assertEquals(setOf("restored-disliked-song"), SongLikeState.dislikedSongIds)
-        assertFalse(SongLikeState.applyRemoteRefresh(pendingGeneration, listOf(previous), pendingSnapshot))
-        assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
+            assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
+            assertEquals(setOf(restored.id), SongLikeState.likedSongIds)
+            assertTrue(SongLikeState.isLiked(restored.id))
+            assertFalse(SongLikeState.isLiked(previous.id))
+            assertEquals(setOf("restored-disliked-song"), SongLikeState.dislikedSongIds)
+            assertFalse(SongLikeState.applyRemoteRefresh(pendingGeneration, listOf(previous), pendingSnapshot))
+            assertEquals(listOf(restored), SongLikeState.likedSongsFlow.value)
 
-        Settings.shared.dislikedSongIds = ""
-        SongLikeState.refreshFromSettings()
-    }
+            Settings.shared.dislikedSongIds = ""
+            SongLikeState.refreshFromSettings()
+        }
 
     @Test
     fun cachedLikeIdsFollowReplacementRemovalAndEmptySnapshots() {
@@ -95,26 +321,91 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun dateSortPreservesRemoteRecencyAfterRestartAndNewLocalLike() {
-        val newestRemote = testSong.copy(id = "newest-remote")
-        val oldestRemote = testSong.copy(id = "oldest-remote")
-        SongLikeState.replaceLikesFromRemote(listOf(newestRemote, oldestRemote))
-        SongLikeState.refreshFromSettings()
-        val localLike = testSong.copy(id = "new-local-like")
-        SongLikeState.addLike(localLike)
-        SongLikeState.refreshFromSettings()
+    fun recencySurvivesStaleRefreshManualOrderRestartAndReliking() =
+        runTest {
+            val older = testSong.copy(id = "older")
+            val newest = testSong.copy(id = "newest")
+            SongLikeState.replaceLikesFromRemote(listOf(testSong, older))
+            SongLikeState.addLike(newest)
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong, newest))
+            SongLikeState.moveLike(newest.id, older.id)
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong, newest))
 
-        assertEquals(
-            listOf(localLike, newestRemote, oldestRemote),
-            SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
-        )
-        assertEquals(
-            listOf(oldestRemote, newestRemote, localLike),
-            SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING),
-        )
+            val manualOrder = SongLikeState.likedSongs
+            val expected = listOf(newest, testSong, older)
+            assertEquals(
+                expected,
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING, SongLikeState.likedSongRecency),
+            )
+            assertEquals(
+                expected.reversed(),
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING, SongLikeState.likedSongRecency),
+            )
+            assertEquals(
+                manualOrder,
+                manualOrder.sortedForLikedPlaylist(PlaylistSongSort.ORIGINAL, SortDirection.DESCENDING, SongLikeState.likedSongRecency),
+            )
+            SongLikeState.removeLike(older.id)
+            SongLikeState.addLike(older)
+            assertEquals(listOf(older.id, newest.id, testSong.id), SongLikeState.likedSongRecency)
+        }
+
+    @Test
+    fun likeDuringRefreshPrecedesNewlyDiscoveredRemoteRows() {
+        SongLikeState.replaceLikesFromRemote(listOf(testSong))
+        val (generation, snapshot) = SongLikeState.beginRemoteRefresh()
+        val newest = testSong.copy(id = "newest")
+        val discovered = testSong.copy(id = "discovered")
+        SongLikeState.addLike(newest)
+        assertTrue(SongLikeState.applyRemoteRefresh(generation, listOf(discovered, testSong, newest), snapshot))
+        assertEquals(listOf(newest.id, discovered.id, testSong.id), SongLikeState.likedSongRecency)
     }
 
     @Test
+    fun recencySeedsLegacySnapshotsAndResetsForAnotherAccount() =
+        runTest {
+            SongLikeState.awaitPersistence()
+            val older = testSong.copy(id = "older")
+            Settings.shared.likedSongsJson = Json.encodeToString(listOf(testSong, older))
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong))
+            assertEquals(listOf(testSong.id, older.id), SongLikeState.likedSongRecency)
+            Settings.shared.dataSyncId = "other-account"
+            SongLikeState.activateCurrentAccount()
+            assertTrue(SongLikeState.likedSongRecency.isEmpty())
+            SongLikeState.replaceLikesFromRemote(listOf(older, testSong))
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            assertEquals(listOf(older.id, testSong.id), SongLikeState.likedSongRecency)
+        }
+
+    @Test
+    fun dateSortPreservesRemoteRecencyAfterRestartAndNewLocalLike() =
+        runTest {
+            val newestRemote = testSong.copy(id = "newest-remote")
+            val oldestRemote = testSong.copy(id = "oldest-remote")
+            SongLikeState.replaceLikesFromRemote(listOf(newestRemote, oldestRemote))
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            val localLike = testSong.copy(id = "new-local-like")
+            SongLikeState.addLike(localLike)
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+
+            assertEquals(
+                listOf(localLike, newestRemote, oldestRemote),
+                SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+            )
+            assertEquals(
+                listOf(oldestRemote, newestRemote, localLike),
+                SongLikeState.likedSongsFlow.value.sortedForLikedPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING),
+            )
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun testIsLikedTogglesCorrectly() =
         runTest {
             val changes = mutableListOf<List<String>>()
@@ -146,6 +437,7 @@ class SongLikeStateTest {
 
             assertEquals(listOf(testSong), SongLikeState.likedSongs)
             assertEquals(listOf(testSong), SongLikeState.likedSongsFlow.value)
+            SongLikeState.awaitPersistence()
             assertTrue(Settings.shared.likedSongsJson.contains(testSong.id))
         }
 
@@ -154,11 +446,112 @@ class SongLikeStateTest {
         SongLikeState.replaceLikesFromRemote(listOf(testSong))
         val added = testSong.copy(id = "new-song")
         val selected = listOf(testSong, added, added)
-        assertEquals(listOf(false, true, false), selected.map(SongLikeState::addLike))
+        assertEquals(1, SongLikeState.addLikes(selected))
         assertEquals(listOf(added, testSong), SongLikeState.likedSongsFlow.value)
-        assertEquals(listOf(false, false, false), selected.map(SongLikeState::addLike))
+        assertEquals(0, SongLikeState.addLikes(selected))
         assertEquals(listOf(added, testSong), SongLikeState.likedSongsFlow.value)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun bulkLikesPublishAndPersistOnceAndDeliverEveryNewLike() =
+        runTest {
+            val existing = testSong.copy(id = "existing")
+            SongLikeState.replaceLikesLocally(listOf(existing), orderCustomized = true)
+            SongLikeState.awaitPersistence()
+            val added = (1..100).map { testSong.copy(id = "added-$it") }
+            Settings.shared.dislikedSongIds = added.first().id
+            SongLikeState.refreshFromSettings()
+            val writes = mutableMapOf<String, Int>()
+            val writeLock = SynchronizedObject()
+            Settings.replaceSharedForTest(
+                Settings(
+                    object : KmpSettings by backing {
+                        override fun putString(
+                            key: String,
+                            value: String,
+                        ) {
+                            synchronized(writeLock) {
+                                writes[key] = (writes[key] ?: 0) + 1
+                                backing.putString(key, value)
+                            }
+                        }
+                    },
+                ),
+            )
+            val snapshots = mutableListOf<List<SongItem>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                SongLikeState.likedSongsFlow.collect { snapshots.add(it) }
+            }
+            val events = async(UnconfinedTestDispatcher(testScheduler)) { SongLikeState.newLikes.take(added.size).toList() }
+
+            assertEquals(100, SongLikeState.addLikes(listOf(existing) + added + added))
+            assertEquals(added, events.await())
+            assertEquals(listOf(listOf(existing), added.asReversed() + existing), snapshots)
+            SongLikeState.awaitPersistence()
+            assertEquals(1, writes["likedSongsJson"])
+            assertEquals(1, writes["pendingSongVotesJson"])
+            assertEquals(1, writes[LikedSongsCustomOrdersJsonKey])
+            assertFalse(SongLikeState.isDisliked(added.first().id))
+            assertEquals(added.associate { it.id to SongVote.LIKE }, pendingVotes())
+            SongLikeState.refreshFromSettings()
+            assertEquals(added.asReversed() + existing, SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun bulkUnlikePersistsOnceAndKeepsOtherPendingVotes() =
+        runTest {
+            val songs = (1..100).map { testSong.copy(id = "liked-$it") }
+            SongLikeState.replaceLikesLocally(songs, orderCustomized = true)
+            SongLikeState.awaitPersistence()
+            Settings.shared.pendingSongVotesJson = Json.encodeToString(mapOf("other" to SongVote.DISLIKE))
+            val writes = mutableMapOf<String, Int>()
+            val writeLock = SynchronizedObject()
+            Settings.replaceSharedForTest(
+                Settings(
+                    object : KmpSettings by backing {
+                        override fun putString(
+                            key: String,
+                            value: String,
+                        ) {
+                            synchronized(writeLock) {
+                                writes[key] = (writes[key] ?: 0) + 1
+                                backing.putString(key, value)
+                            }
+                        }
+                    },
+                ),
+            )
+            val removed = songs.dropLast(1)
+            assertEquals(removed.size, SongLikeState.removeLikes(removed.map { it.id } + removed.first().id + "missing"))
+            assertEquals(listOf(songs.last()), SongLikeState.likedSongs)
+            SongLikeState.awaitPersistence()
+            assertEquals(1, writes["likedSongsJson"])
+            assertEquals(1, writes["pendingSongVotesJson"])
+            assertEquals(1, writes[LikedSongsCustomOrdersJsonKey])
+            assertEquals(removed.associate { it.id to SongVote.INDIFFERENT } + ("other" to SongVote.DISLIKE), pendingVotes())
+            writes.clear()
+            assertEquals(0, SongLikeState.removeLikes(removed.map { it.id }))
+            assertTrue(writes.isEmpty())
+        }
+
+    @Test
+    fun bulkMutationsPreserveRefreshAndAccountGuards() {
+        val original = testSong.copy(id = "original")
+        Settings.shared.dataSyncId = "account-a"
+        SongLikeState.replaceLikesFromRemote(listOf(original))
+        val (generation, snapshot) = SongLikeState.beginRemoteRefresh()
+        SongLikeState.addLikes(listOf(testSong))
+        SongLikeState.removeLikes(listOf(original.id))
+        assertTrue(SongLikeState.applyRemoteRefresh(generation, listOf(original), snapshot))
+        assertEquals(listOf(testSong), SongLikeState.likedSongs)
+        Settings.shared.dataSyncId = "account-b"
+        SongLikeState.addLikes(listOf(original))
+        assertEquals(listOf(original), SongLikeState.likedSongs)
+        assertEquals(mapOf(original.id to SongVote.LIKE), pendingVotes())
+    }
+
+    private fun pendingVotes(): Map<String, SongVote> = Json.decodeFromString(Settings.shared.pendingSongVotesJson)
 
     @Test
     fun importedLikesAppendWithoutReorderingExistingLikes() {
@@ -179,44 +572,61 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun draggingAcrossMultiplePositionsPersistsTheFinalLikedOrder() {
-        val songs = (0..7).map { testSong.copy(id = "song-$it") }
-        SongLikeState.replaceLikesFromRemote(songs)
-        val moving = songs[1]
-
-        for (target in songs.drop(2)) {
-            SongLikeState.moveLike(moving.id, target.id)
-            assertEquals(moving, SongLikeState.likedSongs[SongLikeState.likedSongs.indexOf(target) + 1])
+    fun selectedLikedSongsKeepTheirOrderAfterPersistenceAndRemoteRefresh() =
+        runTest {
+            val songs = (0..4).map { testSong.copy(id = "batch-$it") }
+            SongLikeState.replaceLikesFromRemote(songs)
+            SongLikeState.moveLike(songs[1].id, songs[4].id, setOf(songs[1].id, songs[3].id))
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(songs)
+            assertEquals(listOf(0, 2, 4, 1, 3).map(songs::get), SongLikeState.likedSongs)
+            assertTrue(Settings.shared.likedSongsOrderCustomized)
         }
-        assertEquals(songs.filterNot { it == moving } + moving, SongLikeState.likedSongs)
-
-        SongLikeState.moveLike(moving.id, songs.first().id)
-        SongLikeState.refreshFromSettings()
-        SongLikeState.replaceLikesFromRemote(songs)
-
-        assertEquals(listOf(moving) + songs.filterNot { it == moving }, SongLikeState.likedSongs)
-    }
 
     @Test
-    fun consecutiveDragMovesPersistAndSurviveRemoteRefresh() {
-        val first = testSong.copy(id = "first")
-        val second = testSong.copy(id = "second")
-        val third = testSong.copy(id = "third")
-        val original = listOf(first, second, third)
-        SongLikeState.replaceLikesFromRemote(original)
+    fun draggingAcrossMultiplePositionsPersistsTheFinalLikedOrder() =
+        runTest {
+            val songs = (0..7).map { testSong.copy(id = "song-$it") }
+            SongLikeState.replaceLikesFromRemote(songs)
+            val moving = songs[1]
 
-        SongLikeState.moveLike(first.id, second.id)
-        assertEquals(listOf(second, first, third), SongLikeState.likedSongsFlow.value)
-        SongLikeState.moveLike(first.id, third.id)
-        assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
+            for (target in songs.drop(2)) {
+                SongLikeState.moveLike(moving.id, target.id)
+                assertEquals(moving, SongLikeState.likedSongs[SongLikeState.likedSongs.indexOf(target) + 1])
+            }
+            assertEquals(songs.filterNot { it == moving } + moving, SongLikeState.likedSongs)
 
-        Settings.replaceSharedForTest(Settings(backing))
-        SongLikeState.refreshFromSettings()
-        SongLikeState.replaceLikesFromRemote(original)
+            SongLikeState.moveLike(moving.id, songs.first().id)
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(songs)
 
-        assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
-        assertTrue(Settings.shared.likedSongsOrderCustomized)
-    }
+            assertEquals(listOf(moving) + songs.filterNot { it == moving }, SongLikeState.likedSongs)
+        }
+
+    @Test
+    fun consecutiveDragMovesPersistAndSurviveRemoteRefresh() =
+        runTest {
+            val first = testSong.copy(id = "first")
+            val second = testSong.copy(id = "second")
+            val third = testSong.copy(id = "third")
+            val original = listOf(first, second, third)
+            SongLikeState.replaceLikesFromRemote(original)
+
+            SongLikeState.moveLike(first.id, second.id)
+            assertEquals(listOf(second, first, third), SongLikeState.likedSongsFlow.value)
+            SongLikeState.moveLike(first.id, third.id)
+            assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
+
+            SongLikeState.awaitPersistence()
+            Settings.replaceSharedForTest(Settings(backing))
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(original)
+
+            assertEquals(listOf(second, third, first), SongLikeState.likedSongsFlow.value)
+            assertTrue(Settings.shared.likedSongsOrderCustomized)
+        }
 
     @Test
     fun remoteRefreshPreservesPersistedManualOrder() {
@@ -232,23 +642,25 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun firstRefreshUsesServerOrderForLegacySnapshots() {
-        val first = testSong.copy(id = "first")
-        val second = testSong.copy(id = "second")
-        val added = testSong.copy(id = "added")
-        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = false)
-        listOf(
-            LikedSongsOrderCustomizedKey,
-            LikedSongsOrderAccountKey,
-            LikedSongsCustomOrdersJsonKey,
-        ).forEach(backing::remove)
-        Settings.replaceSharedForTest(Settings(backing))
+    fun firstRefreshUsesServerOrderForLegacySnapshots() =
+        runTest {
+            val first = testSong.copy(id = "first")
+            val second = testSong.copy(id = "second")
+            val added = testSong.copy(id = "added")
+            SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = false)
+            SongLikeState.awaitPersistence()
+            listOf(
+                LikedSongsOrderCustomizedKey,
+                LikedSongsOrderAccountKey,
+                LikedSongsCustomOrdersJsonKey,
+            ).forEach(backing::remove)
+            Settings.replaceSharedForTest(Settings(backing))
 
-        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+            SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
 
-        assertEquals(listOf("added", "first", "second"), SongLikeState.likedSongs.map(SongItem::id))
-        assertFalse(Settings.shared.likedSongsOrderCustomized)
-    }
+            assertEquals(listOf("added", "first", "second"), SongLikeState.likedSongs.map(SongItem::id))
+            assertFalse(Settings.shared.likedSongsOrderCustomized)
+        }
 
     @Test
     fun firstRefreshOnANewInstallUsesServerOrder() {
@@ -264,24 +676,99 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun manualOrderIsScopedAndRestoredAcrossAccountSwitches() {
-        val first = testSong.copy(id = "first")
-        val second = testSong.copy(id = "second")
-        val added = testSong.copy(id = "added")
-        Settings.shared.dataSyncId = "account-a"
-        SongLikeState.replaceLikesFromRemote(listOf(first, second))
-        SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
+    fun manualOrderIsScopedAndRestoredAcrossAccountSwitches() =
+        runTest {
+            val first = testSong.copy(id = "first")
+            val second = testSong.copy(id = "second")
+            val added = testSong.copy(id = "added")
+            Settings.shared.dataSyncId = "account-a"
+            SongLikeState.replaceLikesFromRemote(listOf(first, second))
+            SongLikeState.replaceLikesLocally(listOf(second, first), orderCustomized = true)
 
-        Settings.shared.dataSyncId = "account-b"
-        SongLikeState.replaceLikesFromRemote(listOf(first, second))
-        assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map(SongItem::id))
-        assertFalse(Settings.shared.likedSongsOrderCustomized)
+            Settings.shared.dataSyncId = "account-b"
+            SongLikeState.replaceLikesFromRemote(listOf(first, second))
+            assertEquals(listOf("first", "second"), SongLikeState.likedSongs.map(SongItem::id))
+            assertFalse(Settings.shared.likedSongsOrderCustomized)
+            SongLikeState.replaceLikesLocally(listOf(first, second), orderCustomized = true)
 
-        Settings.shared.dataSyncId = "account-a"
-        SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
-        assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
-        assertTrue(Settings.shared.likedSongsOrderCustomized)
-    }
+            Settings.shared.dataSyncId = "account-a"
+            SongLikeState.replaceLikesFromRemote(listOf(added, first, second))
+            assertEquals(listOf("added", "second", "first"), SongLikeState.likedSongs.map(SongItem::id))
+            assertEquals(listOf("added", "first", "second"), SongLikeState.likedSongRecency)
+            assertTrue(Settings.shared.likedSongsOrderCustomized)
+            SongLikeState.awaitPersistence()
+            assertEquals(listOf(added, second, first), Json.decodeFromString<List<SongItem>>(Settings.shared.likedSongsJson))
+            assertEquals("added,second,first", Settings.shared.likedSongIds)
+            assertEquals(
+                mapOf("account-a|0" to listOf("added", "second", "first"), "account-b|0" to listOf("first", "second")),
+                Json.decodeFromString<Map<String, List<String>>>(Settings.shared.likedSongsCustomOrdersJson),
+            )
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun snapshotWriterFinishesAnActiveWriteBeforeWritingTheLatestQueuedSnapshot() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val writes = mutableListOf<Long>()
+            val writer =
+                SongLikeSnapshotWriter(backgroundScope) { snapshot ->
+                    if (snapshot.revision == 1L) {
+                        started.complete(Unit)
+                        release.await()
+                    }
+                    writes.add(snapshot.revision)
+                }
+            val snapshot = SongLikeSnapshot(Settings.shared, "account", 1L, listOf(testSong), emptyMap(), emptyMap())
+            val first = writer.submit(snapshot)
+            runCurrent()
+            started.await()
+            val second = writer.submit(snapshot.copy(revision = 2L))
+            val latest = writer.submit(snapshot.copy(revision = 3L, songs = emptyList()))
+            runCurrent()
+
+            assertTrue(writes.isEmpty())
+            assertFalse(first.isCompleted)
+            assertTrue(second.isCompleted)
+            assertFalse(latest.isCompleted)
+            release.complete(Unit)
+            runCurrent()
+            latest.await()
+
+            assertEquals(listOf(1L, 3L), writes)
+            assertTrue(first.isCompleted)
+        }
+
+    @Test
+    fun restoredAndChangedAccountOrdersInvalidateTheDecodedCache() =
+        runTest {
+            val second = testSong.copy(id = "second")
+            val songs = listOf(testSong, second)
+            Settings.shared.dataSyncId = "account-a"
+            SongLikeState.replaceLikesLocally(songs, orderCustomized = true)
+            SongLikeState.awaitPersistence()
+            val accountA = Settings.shared.likedSongsOrderAccount
+            val restoredOrders = mapOf(accountA to listOf(second.id, testSong.id))
+            Settings.shared.likedSongsJson = "[]"
+            Settings.shared.likedSongsCustomOrdersJson = Json.encodeToString(restoredOrders)
+
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(songs)
+            assertEquals(songs.asReversed(), SongLikeState.likedSongs)
+            SongLikeState.awaitPersistence()
+
+            val accountBOrders = restoredOrders + ("account-b|0" to listOf(second.id, testSong.id))
+            Settings.shared.likedSongsCustomOrdersJson = Json.encodeToString(accountBOrders)
+            Settings.shared.dataSyncId = "account-b"
+            SongLikeState.replaceLikesFromRemote(songs)
+            assertEquals(songs.asReversed(), SongLikeState.likedSongs)
+            SongLikeState.awaitPersistence()
+            assertEquals(
+                accountBOrders,
+                Json.decodeFromString<Map<String, List<String>>>(Settings.shared.likedSongsCustomOrdersJson),
+            )
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
@@ -449,6 +936,28 @@ class SongLikeStateTest {
     }
 
     @Test
+    fun queueDislikeTogglePersistsMetadataAndFiltersEveryOccurrence() =
+        runTest {
+            val other = testSong.copy(id = "other")
+            val queue = listOf(testSong, other, testSong)
+            SongLikeState.replaceLikesLocally(listOf(testSong))
+            val previousVersion = BlockedContent.version.value
+
+            assertTrue(SongLikeState.toggleDislike(testSong))
+            assertFalse(SongLikeState.isLiked(testSong.id))
+            assertEquals(listOf(other), BlockedContent.filterSongs(queue))
+            assertTrue(BlockedContent.version.value > previousVersion)
+            assertEquals(testSong.title, BlockedContent.songs().single { it.id == testSong.id }.title)
+
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            assertTrue(SongLikeState.isDisliked(testSong.id))
+            assertFalse(SongLikeState.toggleDislike(testSong))
+            assertEquals(queue, BlockedContent.filterSongs(queue))
+            assertFalse(SongLikeState.isLiked(testSong.id))
+        }
+
+    @Test
     fun remoteLikeClearsAnOldDislikeButPreservesAnUnsentLocalDislike() {
         Settings.shared.dislikedSongIds = testSong.id
         SongLikeState.refreshFromSettings()
@@ -461,15 +970,17 @@ class SongLikeStateTest {
     }
 
     @Test
-    fun pendingLikeSurvivesRestartAndEmptyRefreshUntilRemoteAcknowledgesIt() {
-        SongLikeState.addLike(testSong)
-        SongLikeState.refreshFromSettings()
-        SongLikeState.replaceLikesFromRemote(emptyList())
-        assertEquals(listOf(testSong), SongLikeState.likedSongs)
-        SongLikeState.replaceLikesFromRemote(listOf(testSong))
-        SongLikeState.replaceLikesFromRemote(emptyList())
-        assertTrue(SongLikeState.likedSongs.isEmpty())
-    }
+    fun pendingLikeSurvivesRestartAndEmptyRefreshUntilRemoteAcknowledgesIt() =
+        runTest {
+            SongLikeState.addLike(testSong)
+            SongLikeState.awaitPersistence()
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(emptyList())
+            assertEquals(listOf(testSong), SongLikeState.likedSongs)
+            SongLikeState.replaceLikesFromRemote(listOf(testSong))
+            SongLikeState.replaceLikesFromRemote(emptyList())
+            assertTrue(SongLikeState.likedSongs.isEmpty())
+        }
 
     @Test
     fun emptyRefreshPreservesLikeAddedDuringRequest() {
@@ -511,6 +1022,33 @@ class SongLikeStateTest {
         SongLikeState.reconcileRemoteVotes(mapOf(testSong.id to SongVote.LIKE), SongLikeState.voteObservationRevision())
         assertTrue(BlockedContent.version.value > dislikedVersion)
         assertFalse(BlockedContent.isSongBlocked(testSong.id))
+    }
+
+    @Test
+    fun observedRemoteDislikeStoresRowMetadataForSettingsAndFiltering() {
+        val response =
+            Json
+                .parseToJsonElement(
+                    """{"contents":[{"musicResponsiveListItemRenderer":{
+                    "playlistItemData":{"videoId":"remote-disliked"},
+                    "flexColumns":[
+                        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Remote Song"}]}}},
+                        {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Remote Artist"}]}}}
+                    ],
+                    "menu":{"likeButtonRenderer":{"likeStatus":"DISLIKE"}}
+                }}]}""",
+                ).jsonObject
+
+        reconcileSongVotes(response, SongLikeState.voteObservationRevision())
+
+        assertTrue(SongLikeState.isDisliked("remote-disliked"))
+        assertEquals("remote-disliked", Settings.shared.dislikedSongIds)
+        assertEquals("Remote Song", BlockedContent.songs().single().title)
+        assertEquals(listOf("Remote Artist"), BlockedContent.songs().single().artistNames)
+        assertTrue(BlockedContent.isSongBlocked("remote-disliked"))
+        val version = BlockedContent.version.value
+        reconcileSongVotes(response, SongLikeState.voteObservationRevision())
+        assertEquals(version, BlockedContent.version.value)
     }
 
     @Test

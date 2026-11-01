@@ -22,11 +22,13 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.desktop.utils.saveImage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.listening_times
+import com.metrolist.shared.generated.resources.statistics_load_failed
+import com.metrolist.shared.generated.resources.statistics_save_image
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -36,21 +38,24 @@ import com.metrolist.shared.ui.screens.StatisticsItem
 import com.metrolist.shared.ui.screens.StatisticsPeriod
 import com.metrolist.shared.ui.screens.StatisticsScreen
 import com.metrolist.shared.ui.screens.StatisticsUiState
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
+import com.metrolist.shared.ui.statistics.epochRange
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.pluralStringResource
-import java.time.ZonedDateTime
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun StatsScreen() {
+    val exportLabel = stringResource(Res.string.statistics_save_image)
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var period by remember { mutableStateOf(StatisticsPeriod.WEEK) }
+    var dateRange by remember { mutableStateOf<StatisticsDateRange?>(null) }
     var refreshKey by remember { mutableStateOf(0) }
+    var songItems by remember { mutableStateOf<Map<String, SongItem>>(emptyMap()) }
     var topSongs by remember { mutableStateOf<List<HistoryStat>>(emptyList()) }
     var topArtists by remember { mutableStateOf<List<ArtistStat>>(emptyList()) }
     var topAlbums by remember { mutableStateOf<List<AlbumStat>>(emptyList()) }
@@ -61,70 +66,46 @@ fun StatsScreen() {
     var dailyStats by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var hourlyStats by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
+    var hasLoaded by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
     val artistThumbnails = remember { mutableStateMapOf<String, String?>() }
     val artistIds = remember { mutableStateMapOf<String, String>() }
+    var artistFallbacks by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
 
-    LaunchedEffect(period, refreshKey) {
+    LaunchedEffect(period, dateRange, refreshKey) {
         isLoading = true
-        val (sinceMs, untilMs) = period.range()
-        val songs = withContext(Dispatchers.IO) { HistoryRepository.getMostPlayed(500, sinceMs, untilMs) }
-        val artists = withContext(Dispatchers.IO) { HistoryRepository.getArtistStats(Int.MAX_VALUE, sinceMs, untilMs) }
-        val albums = withContext(Dispatchers.IO) { HistoryRepository.getAlbumStats(Int.MAX_VALUE, sinceMs, untilMs) }
-        val totals = withContext(Dispatchers.IO) { HistoryRepository.getHistoryTotals(sinceMs, untilMs) }
-        topSongs = songs
-        topArtists = artists.take(500)
-        topAlbums = albums.take(500)
-        artistCount = artists.size
-        albumCount = albums.size
-        totalScrobbles = totals.playCount
-        totalTimeMs = totals.playTimeMs
-        dailyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerDay(sinceMs, untilMs) }
-        hourlyStats = withContext(Dispatchers.IO) { HistoryRepository.getScrobblesPerHour(sinceMs, untilMs) }
-        isLoading = false
-    }
-
-    LaunchedEffect(topArtists, topSongs) {
-        withContext(Dispatchers.IO) {
-            topArtists
-                .filter { artistThumbnails[it.name] == null }
-                .take(50)
-                .chunked(6)
-                .forEach { chunk ->
-                    chunk
-                        .map { artist ->
-                            async {
-                                val (thumb, id) =
-                                    runCatching {
-                                        val filtered =
-                                            GlobalYouTubeRepository.instance
-                                                .searchFiltered(artist.name, SearchFilter.ARTIST)
-                                                .items
-                                                .filterIsInstance<ArtistItem>()
-                                        val bestMatch =
-                                            filtered.firstOrNull { it.title.equals(artist.name, ignoreCase = true) }
-                                                ?: filtered.firstOrNull()
-                                                ?: GlobalYouTubeRepository.instance
-                                                    .search(artist.name)
-                                                    .filterIsInstance<ArtistItem>()
-                                                    .firstOrNull()
-                                        val thumbUrl =
-                                            bestMatch?.thumbnail
-                                                ?: topSongs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
-                                        thumbUrl to bestMatch?.id
-                                    }.getOrElse {
-                                        val fallbackThumb = topSongs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
-                                        fallbackThumb to null
-                                    }
-
-                                if (thumb != null) {
-                                    artistThumbnails[artist.name] = thumb
-                                }
-                                if (id != null) {
-                                    artistIds[artist.name] = id
-                                }
-                            }
-                        }.awaitAll()
+        loadFailed = false
+        try {
+            val (sinceMs, untilMs) = period.epochRange(dateRange)
+            val snapshot = withContext(Dispatchers.IO) { HistoryRepository.getStatisticsSnapshot(sinceMs, untilMs) }
+            val songs =
+                snapshot.songs.take(500).map {
+                    HistoryStat(it.songId, it.title, it.artists, it.album, it.thumbnailUrl, it.playCount, it.lastPlayedAt)
                 }
+            val artists = snapshot.artists.map { ArtistStat(it.name, it.playCount) }
+            val albums = snapshot.albums.map { AlbumStat(it.name, it.artists, it.thumbnailUrl, it.playCount) }
+            val totals = snapshot.totals
+            topSongs = songs
+            songItems = snapshot.songItems.associateBy { it.id }
+            topArtists = artists.take(500)
+            artistFallbacks =
+                topArtists.associate { artist ->
+                    artist.name to snapshot.songs.firstOrNull { it.artists.contains(artist.name) }?.thumbnailUrl
+                }
+            topAlbums = albums.take(500)
+            artistCount = artists.size
+            albumCount = albums.size
+            totalScrobbles = totals.playCount
+            totalTimeMs = totals.playTimeMs
+            dailyStats = snapshot.daily.associate { it.bucket to it.playCount }
+            hourlyStats = snapshot.hourly.associate { it.bucket.toInt() to it.playCount }
+            hasLoaded = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            loadFailed = true
+        } finally {
+            isLoading = false
         }
     }
 
@@ -136,10 +117,13 @@ fun StatsScreen() {
         })
     }
     StatisticsScreen(
+        exportLabel = exportLabel,
+        onExport = { saveImage(it, exportLabel, "metrolist-statistics.png") },
         modifier = Modifier.cursorContextMenu(songMenu, openOnSecondaryClick = false),
         state =
             StatisticsUiState(
                 period = period,
+                dateRange = dateRange,
                 totalTracks = totalScrobbles,
                 totalTimeMs = totalTimeMs,
                 artistCount = artistCount,
@@ -160,7 +144,7 @@ fun StatsScreen() {
                         StatisticsItem(
                             id = "album:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
-                            subtitle = "${item.artists} · ${pluralStringResource(
+                            subtitle = "${item.artists} ·\u00a0${pluralStringResource(
                                 Res.plurals.listening_times,
                                 item.playCount,
                                 item.playCount,
@@ -174,29 +158,54 @@ fun StatsScreen() {
                             id = "artist:$index:${item.name}",
                             title = "${index + 1}. ${item.name}",
                             subtitle = pluralStringResource(Res.plurals.listening_times, item.playCount, item.playCount),
-                            thumbnailUrl = artistThumbnails[item.name],
+                            thumbnailUrl = artistThumbnails[item.name] ?: artistFallbacks[item.name],
                             circularArtwork = true,
                         )
                     },
                 isLoading = isLoading,
+                hasLoaded = hasLoaded,
+                errorMessage = if (loadFailed) stringResource(Res.string.statistics_load_failed) else null,
             ),
+        onArtistVisible = { item ->
+            val artistName = statisticsArtistName(item.id)
+            if (!artistThumbnails.containsKey(artistName)) {
+                val match =
+                    withContext(Dispatchers.IO) {
+                        try {
+                            GlobalYouTubeRepository.instance
+                                .searchFiltered(artistName, SearchFilter.ARTIST)
+                                .items
+                                .filterIsInstance<ArtistItem>()
+                                .firstOrNull { it.title.equals(artistName, ignoreCase = true) }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                artistThumbnails[artistName] = match?.thumbnail
+                match?.let { artistIds[artistName] = it.id }
+            }
+        },
         onSongMenu = { item ->
-            topSongs.firstOrNull { it.songId == item.id.removePrefix("track:") }?.let { stat ->
-                menuSong =
-                    SongItem(
-                        id = stat.songId,
-                        title = stat.title,
-                        artists =
-                            stat.artists.split(", ").map {
-                                ArtistTiny(null, it)
-                            },
-                        thumbnail = stat.thumbnailUrl,
-                        album = null,
-                    )
+            songItems[item.id.removePrefix("track:")]?.let { song ->
+                menuSong = song
                 songMenu.open()
             }
         },
-        onPeriodSelected = { period = it },
+        onPeriodSelected = {
+            if (period != it || dateRange != null) {
+                isLoading = true
+                period = it
+                dateRange = null
+            }
+        },
+        onDateRangeSelected = {
+            if (dateRange != it) {
+                isLoading = true
+                dateRange = it
+            }
+        },
         onRefresh = { refreshKey++ },
         showHeader = false,
         onItemClick = { item ->
@@ -206,14 +215,13 @@ fun StatsScreen() {
                 }
 
                 item.id.startsWith("album:") -> {
-                    val rawInfo = item.id.removePrefix("album:")
-                    val albumName = rawInfo.substringAfter(':')
-                    val artistName =
-                        item.subtitle
-                            .substringBefore(" ·")
-                            .substringBefore(" •")
-                            .trim()
-                    val query = if (artistName.isNotBlank()) "$albumName $artistName" else albumName
+                    val index =
+                        item.id
+                            .removePrefix("album:")
+                            .substringBefore(':')
+                            .toIntOrNull()
+                    val album = index?.let(topAlbums::getOrNull) ?: return@StatisticsScreen
+                    val query = "${album.name} ${album.artists}".trim()
                     AppState.scope.launch {
                         val foundId =
                             withContext(Dispatchers.IO) {
@@ -221,7 +229,7 @@ fun StatsScreen() {
                                     GlobalYouTubeRepository.instance
                                         .search(query)
                                         .filterIsInstance<AlbumItem>()
-                                        .firstOrNull()
+                                        .matchingStatisticsAlbum(album)
                                         ?.id
                                 }.getOrNull()
                             }
@@ -232,7 +240,7 @@ fun StatsScreen() {
                 }
 
                 item.id.startsWith("artist:") -> {
-                    val artistName = item.id.substringAfterLast(':')
+                    val artistName = statisticsArtistName(item.id)
                     val cachedId = artistIds[artistName]
                     if (cachedId != null) {
                         ArtistState.fetchArtistData(cachedId)
@@ -272,18 +280,4 @@ fun StatsScreen() {
             }
         },
     )
-}
-
-private fun StatisticsPeriod.range(): Pair<Long, Long> {
-    val now = ZonedDateTime.now()
-    val start =
-        when (this) {
-            StatisticsPeriod.WEEK -> now.minusWeeks(1)
-            StatisticsPeriod.MONTH -> now.minusMonths(1)
-            StatisticsPeriod.THREE_MONTHS -> now.minusMonths(3)
-            StatisticsPeriod.SIX_MONTHS -> now.minusMonths(6)
-            StatisticsPeriod.YEAR -> now.minusYears(1)
-            StatisticsPeriod.ALL -> null
-        }
-    return (start?.toInstant()?.toEpochMilli() ?: 0L) to now.toInstant().toEpochMilli()
 }

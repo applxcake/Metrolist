@@ -10,10 +10,11 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.distinctPlaylistItems
-import com.metrolist.shared.db.localPlaylists
 import com.metrolist.shared.db.preserveKnownPlaylistEditability
+import com.metrolist.shared.db.selectablePlaylistItems
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
@@ -38,21 +39,14 @@ internal class DesktopPlaybackLibrary(
     database: () -> MusicDatabase,
     private val loadPlaylists: suspend (Boolean, (List<PlaylistItem>) -> Unit) -> List<PlaylistItem> = { signedIn, publishLocal ->
         val local =
-            database()
-                .dao()
-                .allPlaylists()
-                .first()
-                .localPlaylists()
-                .map {
-                    PlaylistItem(
-                        it.id,
-                        it.name,
-                        it.customThumbnailUrl ?: it.thumbnailUrl,
-                        isEditable = true,
-                        isLocal = true,
-                        customThumbnail = it.customThumbnailUrl,
-                    )
-                }
+            withContext(Dispatchers.IO) {
+                database()
+                    .dao()
+                    .editablePlaylistsByCreateDateAsc()
+                    .first()
+                    .selectablePlaylistItems(signedIn)
+                    .filterNot { LibraryDeletionTracker.isDeleted(it) }
+            }
         publishLocal(local)
         if (!signedIn) {
             local
@@ -141,7 +135,7 @@ internal class DesktopPlaybackLibrary(
         fetchUserPlaylistsJob =
             scope.launch {
                 try {
-                    // Local playlists are usable right away; the remote account list can take a long time to load.
+                    // Stored local and synced playlists are usable while the account list refreshes.
                     val playlists =
                         withTimeoutOrNull(PLAYLIST_LOAD_TIMEOUT) {
                             loadPlaylists(signedIn) { local ->
@@ -178,7 +172,6 @@ internal class DesktopPlaybackLibrary(
                     throw e
                 } catch (_: Exception) {
                     if (isCurrent()) {
-                        userPlaylists = emptyList()
                         userPlaylistMembership = emptySet()
                     }
                 } finally {

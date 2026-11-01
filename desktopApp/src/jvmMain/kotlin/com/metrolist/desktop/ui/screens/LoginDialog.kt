@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -35,12 +37,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
+import com.metrolist.desktop.auth.readWindowsLoginHelperOutput
 import com.metrolist.desktop.ui.WaylandDensityProvider
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_picker_subtitle
 import com.metrolist.shared.generated.resources.account_picker_title
@@ -70,7 +75,10 @@ import com.metrolist.shared.generated.resources.youtube_login_webview_unwritable
 import com.metrolist.shared.generated.resources.youtube_signin_unavailable
 import com.metrolist.shared.playlistimport.awaitProviderCredentials
 import com.metrolist.shared.ui.components.AccountPickerList
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.hasAuthCookie
+import com.metrolist.shared.ui.sanitizeDataSyncId
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.clearWebCookies
 import io.github.kdroidfilter.webview.cookie.Cookie
@@ -94,10 +102,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.stringResource
+import java.io.File
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
-
-private const val MAX_HELPER_OUTPUT_BYTES = 1024 * 1024
 
 private enum class LoginStage {
     Authenticating,
@@ -197,6 +204,7 @@ fun LoginDialog(
                                         cleanupError = null
                                         cleanupAttempt++
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.retry_cleanup))
                                 }
@@ -218,6 +226,8 @@ fun LoginDialog(
                             },
                             onDismissRequest = requestDismiss,
                         )
+                    } else if (webKitAvailable == null) {
+                        WebViewAvailabilityLoading()
                     } else if (!webKitAvailable) {
                         WebViewUnavailableContent(
                             title =
@@ -262,15 +272,15 @@ private fun WindowsAccountContent(
     var busy by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var needsLogin by remember { mutableStateOf(!authManager.isLoggedIn) }
+    var loginUrl by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         if (!needsLogin) {
             try {
-                // Accounts that only expose a sign-in URL cannot be switched to from the existing session.
                 accounts =
                     authManager
                         .fetchAccounts(authData.cookie, authData.visitorData, authData.dataSyncId, authData.authUser)
-                        .filter { authData.forAccount(it) != null }
+                        .filter { authData.forAccount(it) != null || !it.signinUrl.isNullOrBlank() }
                 selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
                 failed = accounts.isEmpty()
             } catch (e: CancellationException) {
@@ -284,21 +294,27 @@ private fun WindowsAccountContent(
     }
 
     if (needsLogin) {
-        WindowsHelperContent(onAuthDataExtracted, onDismissRequest)
+        WindowsHelperContent(onAuthDataExtracted, onDismissRequest, loginUrl)
         return
     }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(Res.string.account_picker_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(Res.string.account_picker_subtitle))
-        if (busy) CircularProgressIndicator()
+        if (busy) ContainedLoadingIndicator()
         if (failed) Text(stringResource(Res.string.channel_switch_unavailable))
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScrollWithDrag(rememberScrollState())) {
             AccountPickerList(accounts, selectedAccount, onAccountSelected = { if (!busy) selectedAccount = it })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
-            OutlinedButton(onClick = { needsLogin = true }) { Text(stringResource(Res.string.start_login_process)) }
+            OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            OutlinedButton(
+                onClick = {
+                    loginUrl = null
+                    needsLogin = true
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.start_login_process)) }
             Button(
                 enabled = !busy && selectedAccount != null,
                 onClick = {
@@ -307,19 +323,34 @@ private fun WindowsAccountContent(
                         busy = true
                         failed = false
                         try {
-                            val candidate = authData.forAccount(selected)
-                            if (candidate != null &&
-                                authManager.validateAndSaveCredentials(
-                                    candidate.cookie,
-                                    candidate.visitorData,
-                                    candidate.dataSyncId,
-                                    candidate.authUser,
+                            val handled =
+                                selectWebViewAccount(
+                                    authData,
+                                    selected,
+                                    validateAndComplete = { candidate ->
+                                        if (authManager.validateAndSaveCredentials(
+                                                candidate.cookie,
+                                                candidate.visitorData,
+                                                candidate.dataSyncId,
+                                                candidate.authUser,
+                                            )
+                                        ) {
+                                            onAuthDataExtracted(
+                                                candidate.cookie,
+                                                candidate.visitorData,
+                                                candidate.dataSyncId,
+                                                candidate.authUser,
+                                            )
+                                        } else {
+                                            failed = true
+                                        }
+                                    },
+                                    navigate = { url ->
+                                        loginUrl = url
+                                        needsLogin = true
+                                    },
                                 )
-                            ) {
-                                onAuthDataExtracted(candidate.cookie, candidate.visitorData, candidate.dataSyncId, candidate.authUser)
-                            } else {
-                                failed = true
-                            }
+                            if (!handled) failed = true
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
@@ -329,6 +360,7 @@ private fun WindowsAccountContent(
                         }
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.continue_action)) }
         }
     }
@@ -338,6 +370,7 @@ private fun WindowsAccountContent(
 private fun WindowsHelperContent(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String, authUser: String) -> Unit,
     onDismissRequest: () -> Unit,
+    loginUrl: String? = null,
 ) {
     val coroutineScope = rememberCoroutineScope()
     var status by remember { mutableStateOf<WindowsLoginStatus>(WindowsLoginStatus.Ready) }
@@ -354,14 +387,14 @@ private fun WindowsHelperContent(
                 val resourcesDir = System.getProperty("compose.application.resources.dir")
                 val helperExe =
                     if (resourcesDir != null) {
-                        val dir = java.io.File(resourcesDir)
+                        val dir = File(resourcesDir)
                         // Try resources/windows/ or resources/ directly
-                        java.io.File(dir, "windows/$helperExeName").takeIf { it.exists() }
-                            ?: java.io.File(dir, helperExeName)
+                        File(dir, "windows/$helperExeName").takeIf { it.exists() }
+                            ?: File(dir, helperExeName)
                     } else {
                         // Dev mode fallback
-                        java.io.File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
-                            ?: java.io.File("src/desktopMain/resources/windows/$helperExeName")
+                        File("desktopApp/src/desktopMain/resources/windows/$helperExeName").takeIf { it.exists() }
+                            ?: File("src/desktopMain/resources/windows/$helperExeName")
                     }
 
                 if (!helperExe.exists()) {
@@ -370,14 +403,12 @@ private fun WindowsHelperContent(
                     return@launch
                 }
 
-                val process = ProcessBuilder(helperExe.absolutePath).redirectErrorStream(true).start()
-                val content =
-                    withContext(Dispatchers.IO) {
-                        val bytes = process.inputStream.use { it.readNBytes(MAX_HELPER_OUTPUT_BYTES + 1) }
-                        check(bytes.size <= MAX_HELPER_OUTPUT_BYTES) { "Login helper output exceeded the size limit" }
-                        process.waitFor()
-                        bytes.decodeToString()
+                val command =
+                    buildList {
+                        add(helperExe.absolutePath)
+                        if (loginUrl != null) addAll(listOf("--login-url", loginUrl))
                     }
+                val content = readWindowsLoginHelperOutput(ProcessBuilder(command))
 
                 if (content.isNotBlank()) {
                     val json = Json.parseToJsonElement(content).jsonObject
@@ -442,15 +473,15 @@ private fun WindowsHelperContent(
         Spacer(Modifier.height(32.dp))
 
         if (!isRunning) {
-            Button(onClick = { launchHelper() }) {
+            Button(onClick = { launchHelper() }, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.start_login_process))
             }
         } else {
-            CircularProgressIndicator()
+            ContainedLoadingIndicator()
         }
 
         Spacer(Modifier.height(16.dp))
-        OutlinedButton(onClick = onDismissRequest) {
+        OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
             Text(stringResource(Res.string.cancel))
         }
     }
@@ -470,7 +501,7 @@ private fun WebViewContent(
         Column(Modifier.fillMaxSize().padding(24.dp)) {
             Text(stringResource(Res.string.youtube_login_webview_unwritable))
             Text(error.message ?: error::class.simpleName.orEmpty())
-            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.close)) }
+            Button(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.close)) }
         }
         return
     }
@@ -592,7 +623,7 @@ private fun WebViewContent(
             title = stringResource(Res.string.error),
             text = { Text(stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error))) },
             confirmButton = {
-                Button(onClick = { validationFailed = false }) {
+                Button(onClick = { validationFailed = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.close))
                 }
             },
@@ -611,11 +642,12 @@ private fun WebViewContent(
             horizontalArrangement = Arrangement.End,
         ) {
             if (loginStage == LoginStage.CheckingAccounts || loginStage == LoginStage.Completing) {
-                CircularProgressIndicator()
+                ContainedLoadingIndicator()
             } else {
                 Button(
                     onClick = { completionAttempt++ },
                     enabled = loginStage != LoginStage.SelectingAccount,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.complete_sign_in))
                 }
@@ -632,7 +664,7 @@ private fun WebViewContent(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(Res.string.account_picker_subtitle))
-                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScrollWithDrag(rememberScrollState())) {
                             AccountPickerList(accounts, selectedAccount, onAccountSelected = { selectedAccount = it })
                         }
                     }
@@ -660,10 +692,11 @@ private fun WebViewContent(
                                 }
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.continue_action)) }
                 },
                 dismissButton = {
-                    OutlinedButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                    OutlinedButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }
@@ -724,11 +757,7 @@ internal data class AuthData(
 )
 
 internal fun AuthData.forAccount(account: AccountsListResponse.Account): AuthData? {
-    if (account.isSelected) return this
-    val selectedDataSyncId =
-        account.dataSyncId?.substringBefore("||")?.takeIf(String::isNotBlank)
-            ?: account.pageId?.takeIf(String::isNotBlank)
-            ?: return null
+    val selectedDataSyncId = account.selectionDataSyncId(dataSyncId) ?: return null
     return copy(dataSyncId = selectedDataSyncId)
 }
 
@@ -839,7 +868,7 @@ internal suspend fun readWebViewAuthData(
     return AuthData(
         cookie = cookie,
         visitorData = config.visitorData,
-        dataSyncId = config.dataSyncId.substringBefore("||"),
+        dataSyncId = sanitizeDataSyncId(config.dataSyncId),
         authUser = config.authUser,
     )
 }

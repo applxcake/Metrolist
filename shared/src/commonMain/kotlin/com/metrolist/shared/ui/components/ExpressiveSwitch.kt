@@ -7,17 +7,13 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
-/**
- * Material 3 Expressive Switch with custom thumb content and Android 16-style colors.
- * Shows a checkmark when enabled and a close icon when disabled.
- */
+/** Material 3 switch with checked/unchecked icons using the component's state-aware colors. */
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
@@ -30,29 +26,18 @@ fun ExpressiveSwitch(
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        colors =
-            SwitchDefaults.colors(
-                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
         thumbContent = {
             if (checked) {
                 Icon(
                     imageVector = MetrolistIcons.Filled.Check,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
-                    tint = MaterialTheme.colorScheme.primary,
                 )
             } else {
                 Icon(
                     imageVector = MetrolistIcons.Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

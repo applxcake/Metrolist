@@ -101,6 +101,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 title = stringResource(Res.string.hide_explicit),
                 description = stringResource(Res.string.hide_explicit_desc),
                 checked = settings.hideExplicit,
+                enabled = !settings.explicitOnly,
             ) {
                 settings.hideExplicit = it
                 if (it) settings.explicitOnly = false
@@ -112,6 +113,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 title = stringResource(Res.string.explicit_only),
                 description = stringResource(Res.string.explicit_only_desc),
                 checked = settings.explicitOnly,
+                enabled = !settings.hideExplicit,
             ) {
                 settings.explicitOnly = it
                 if (it) settings.hideExplicit = false
@@ -160,21 +162,25 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
-            if (settings.hideShortSongs) {
-                slider(
-                    id = "minimumDuration",
-                    title = stringResource(Res.string.minimum_song_duration),
-                    description = stringResource(Res.string.minimum_song_duration_desc, settings.minimumSongDurationSeconds),
-                    valueLabel = "${settings.minimumSongDurationSeconds} s",
-                    value = settings.minimumSongDurationSeconds.toFloat(),
-                    range = 15f..180f,
-                    steps = 10,
-                    valueFormatter = { "${it.roundToInt()} s" },
-                ) {
-                    settings.minimumSongDurationSeconds = it.roundToInt()
-                    BlockedContent.contentFiltersChanged()
-                    host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
-                }
+            slider(
+                id = "minimumDuration",
+                title = stringResource(Res.string.minimum_song_duration),
+                description =
+                    if (settings.hideShortSongs) {
+                        stringResource(Res.string.minimum_song_duration_desc, settings.minimumSongDurationSeconds)
+                    } else {
+                        stringResource(Res.string.settings_requires_enabled, stringResource(Res.string.hide_short_songs))
+                    },
+                enabled = settings.hideShortSongs,
+                valueLabel = stringResource(Res.string.settings_seconds_value, settings.minimumSongDurationSeconds),
+                value = settings.minimumSongDurationSeconds.toFloat(),
+                range = 15f..180f,
+                steps = 10,
+                valueFormatter = { stringResource(Res.string.settings_seconds_value, it.roundToInt()) },
+            ) {
+                settings.minimumSongDurationSeconds = it.roundToInt()
+                BlockedContent.contentFiltersChanged()
+                host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
             switch(
                 id = "hidePodcasts",
@@ -186,20 +192,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
-        }
-        group("artistDisplay", stringResource(Res.string.content_filters_artist_display)) {
-            switch(
-                id = "subscriberCount",
-                title = stringResource(Res.string.show_subscriber_count),
-                description = stringResource(Res.string.show_subscriber_count_desc),
-                checked = settings.showArtistSubscriberCount,
-            ) { settings.showArtistSubscriberCount = it }
-            switch(
-                id = "monthlyListeners",
-                title = stringResource(Res.string.show_monthly_listeners),
-                description = stringResource(Res.string.show_monthly_listeners_desc),
-                checked = settings.showMonthlyListeners,
-            ) { settings.showMonthlyListeners = it }
         }
         val artistIconSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_ICON_SOURCE].orEmpty()
         val artistBannerSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_BANNER_SOURCE].orEmpty()
@@ -225,6 +217,27 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                         selectedChoiceId = settings.artistBannerSource,
                     ) { host.onHostChoiceSelected(SettingsHostChoice.ARTIST_BANNER_SOURCE, it) }
                 }
+            }
+        }
+        group("autoPlaylists", stringResource(Res.string.appearance_auto_playlists)) {
+            switch("showLiked", stringResource(Res.string.appearance_show_liked_playlist), checked = settings.showLikedPlaylist) {
+                settings.showLikedPlaylist = it
+            }
+            switch(
+                "showDownloaded",
+                stringResource(Res.string.appearance_show_downloaded_playlist),
+                checked = settings.showDownloadedPlaylist,
+            ) {
+                settings.showDownloadedPlaylist = it
+            }
+            switch("showTop", stringResource(Res.string.appearance_show_top_playlist), checked = settings.showTopPlaylist) {
+                settings.showTopPlaylist = it
+            }
+            switch("showUploaded", stringResource(Res.string.appearance_show_uploaded_playlist), checked = settings.showUploadedPlaylist) {
+                settings.showUploadedPlaylist = it
+            }
+            switch("showCached", stringResource(Res.string.appearance_show_cached_playlist), checked = settings.showCachedPlaylist) {
+                settings.showCachedPlaylist = it
             }
         }
         if (host.homeSections.isNotEmpty()) {

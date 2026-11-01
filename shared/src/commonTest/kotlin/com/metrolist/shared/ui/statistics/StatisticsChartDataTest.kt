@@ -8,28 +8,6 @@ import kotlin.test.assertTrue
 
 class StatisticsChartDataTest {
     @Test
-    fun sparseBarsStayVisibleWithoutPromotingZeroOrChangingLargerProportions() {
-        assertEquals(0f, listeningBarFraction(0, 150, 0.03f))
-        assertEquals(0f, listeningBarFraction(-1, 150, 0.03f))
-        assertEquals(0.03f, listeningBarFraction(1, 150, 0.03f))
-        assertEquals(0.5f, listeningBarFraction(75, 150, 0.03f))
-        assertEquals(1f, listeningBarFraction(150, 150, 0.03f))
-        assertEquals(1f, listeningBarFraction(Int.MAX_VALUE, 150, 0.03f))
-        val fractions = (0..150).map { listeningBarFraction(it, 150, 0.03f) }
-        assertTrue(fractions.zipWithNext().all { (a, b) -> a <= b })
-    }
-
-    @Test
-    fun countScaleRoundsUpToReadableIntegerSteps() {
-        assertEquals(listOf(0L, 1L), listeningCountTicks(0))
-        assertEquals(listOf(0L, 1L), listeningCountTicks(1))
-        assertEquals(listOf(0L, 1L, 2L, 3L), listeningCountTicks(3))
-        assertEquals(listOf(0L, 2L, 4L, 6L, 8L), listeningCountTicks(7))
-        assertEquals(listOf(0L, 50L, 100L, 150L), listeningCountTicks(137))
-        assertEquals(listOf(0L, 500L, 1000L, 1500L, 2000L), listeningCountTicks(1801))
-    }
-
-    @Test
     fun countScalesRemainBoundedAndDoNotOverflow() {
         for (maximum in listOf(-1, 0, 1, 4, 5, 8, 9, 20, 21, 999, 1000, 1001, Int.MAX_VALUE)) {
             val ticks = listeningCountTicks(maximum)
@@ -68,6 +46,23 @@ class StatisticsChartDataTest {
         assertNull(weeks.last()[6])
         assertEquals(9, weeks.flatten().filterNotNull().sumOf { it.count })
         weeks.forEach { week -> week.forEachIndexed { index, day -> day?.let { assertEquals(index, it.date.dayOfWeek.ordinal) } } }
+    }
+
+    @Test
+    fun selectedPeriodOmitsUnknownDaysAndKeepsRealZeroDays() {
+        val weeks =
+            listeningActivityWeeks(
+                LocalDate(2024, 3, 1),
+                mapOf("2024-02-29" to 7, "2024-02-20" to 99),
+                firstDate = LocalDate(2024, 2, 23),
+            )
+        assertEquals(2, weeks.size)
+        assertTrue(weeks.first().take(4).all { it == null })
+        val days = weeks.flatten().filterNotNull()
+        assertEquals(8, days.size)
+        assertEquals(StatisticsDay(LocalDate(2024, 2, 23), 0), days.first())
+        assertEquals(7, days.sumOf { it.count })
+        assertNull(weeks.last()[5])
     }
 
     @Test

@@ -64,6 +64,58 @@ class CastSettingsTest {
         }
 
     @Test
+    fun restartingDiscoveryDropsOldDevicesAndRetainsPendingErrors() =
+        runBlocking {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            var found: ((CastDevice) -> Unit)? = null
+            val discovery =
+                object : MdnsCastDiscovery {
+                    override fun start(
+                        onDeviceFound: (CastDevice) -> Unit,
+                        onDeviceLost: (String) -> Unit,
+                        onError: (CastError) -> Unit,
+                    ) {
+                        found = onDeviceFound
+                        onDeviceFound(CastDevice("new", "New", CastProtocol.FCAST, "invalid", 0))
+                    }
+
+                    override fun stop() = Unit
+                }
+            val manager = JvmCastManager(scope, { discovery }, { emptyList() }, "test", Settings(MapSettings()))
+            try {
+                manager.showError(CastError.UNSUPPORTED_STREAM)
+                manager.startDiscovery()
+                withTimeout(5_000L) { manager.devices.first { it.isNotEmpty() } }
+                found!!(CastDevice("old", "Old", CastProtocol.GOOGLE_CAST, "invalid", 0))
+                assertEquals(2, manager.devices.value.size)
+                val oldCallback = checkNotNull(found)
+                manager.stopDiscovery()
+                found(CastDevice("late", "Late", CastProtocol.FCAST, "invalid", 0))
+                assertTrue(manager.devices.value.isEmpty())
+                manager.startDiscovery()
+                withTimeout(5_000L) { manager.devices.first { it.isNotEmpty() } }
+                oldCallback(CastDevice("stale", "Stale", CastProtocol.FCAST, "invalid", 0))
+                assertEquals(listOf("new"), manager.devices.value.map { it.id })
+                assertEquals(CastError.UNSUPPORTED_STREAM, manager.state.value.error)
+            } finally {
+                manager.release()
+                scope.cancel()
+            }
+        }
+
+    @Test
+    fun dlnaRoundsRemoveMissingReceiversWithoutRemovingMdnsDevices() {
+        val google = CastDevice("cast", "Cast", CastProtocol.GOOGLE_CAST, "host", 8009)
+        val old = CastDevice("old", "Old", CastProtocol.SONOS, "host", 1400)
+        val replacement = old.copy(id = "new", name = "New", protocol = CastProtocol.DLNA)
+        val devices = linkedMapOf(google.id to google, old.id to old)
+        devices.replaceDlnaDevices(listOf(replacement))
+        assertEquals(listOf(google, replacement), devices.values.toList())
+        devices.replaceDlnaDevices(emptyList())
+        assertEquals(listOf(google), devices.values.toList())
+    }
+
+    @Test
     fun disablingStopsDiscoveryClearsDevicesAndAllowsLaterReenable() =
         runBlocking {
             val settings = Settings(MapSettings())
@@ -75,8 +127,9 @@ class CastSettingsTest {
                     override fun start(
                         onDeviceFound: (CastDevice) -> Unit,
                         onDeviceLost: (String) -> Unit,
+                        onError: (CastError) -> Unit,
                     ) {
-                        onDeviceFound(CastDevice("id", "test", CastProtocol.SONOS, "invalid", 0))
+                        onDeviceFound(CastDevice("id", "test", CastProtocol.FCAST, "invalid", 0))
                         started.complete(Unit)
                     }
 

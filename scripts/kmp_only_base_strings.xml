@@ -3,13 +3,123 @@
     <!-- Translators: Option or section label for a custom download folder in the storage settings. -->
     <string name="song_cache_location_custom">Custom folder</string>
     <!-- Translators: Supporting text beneath the custom download folder option in the storage settings. -->
-    <string name="song_cache_location_custom_desc">Custom folder selected via Storage Access Framework</string>
-    <string name="bitrate_value">%1$d kbps</string>
-    <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirm pairing</string>
-    <string name="device_connect_pairing_code">Code: %1$s</string>
-    <string name="device_connect_confirm">Codes match</string>
+    <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
+    <string name="bitrate_value">%1$d kbps</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">This playlist contains local files or direct URLs that Android cannot access. Import a playlist containing YouTube links, or choose the local files on desktop.</string>
     <string name="import_error_local_files_require_local_playlist">Local audio files can only be imported into a local playlist.</string>
     <string name="import_error_file_read_failed">Could not read the playlist file. Choose it again and grant file access.</string>
+    <string name="credits_multiplatform_developer">Multiplatform developer</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="credits_leads_section">Leads</string>
+    <string name="credits_creator_section">Creator</string>
+    <string name="import_error_playlist_tracks_unavailable">Could not load the playlist's tracks from %1$s. Export the playlist and paste the track list.</string>
+    <string name="import_error_album_tracks_unavailable">Could not load the album's tracks from %1$s. Export the album and paste the track list.</string>
+<string name="device_connect_confirm_pairing">Confirm pairing</string>
+<string name="device_connect_pairing_code">Code: %1$s</string>
+<string name="device_connect_confirm">Codes match</string>
+<string name="audio_boost">Preamp</string>
+<string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
+<string name="equalizer_create_custom">Create custom EQ</string>
+<string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
+<string name="metroeq_q_value">Q: %1$s</string>
+<string name="metroeq_frequency_value">%1$s Hz</string>
+<string name="metroeq_profiles">Saved profiles</string>
+<string name="metroeq_preset_treble">Treble boost</string>
+<string name="metroeq_preset_flat">Flat</string>
+<string name="metroeq_unsaved_changes">Unsaved changes</string>
+<string name="metroeq_preset_v_shape">V-shaped</string>
+<string name="metroeq_profile_name">Profile name</string>
+<string name="metroeq_custom_profile">Custom profile</string>
+<string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
+<string name="metroeq_preset_vocal">Vocals</string>
+<string name="metroeq">MetroEQ</string>
+<string name="metroeq_preset_rock">Rock</string>
+<string name="metroeq_save_as">Save as</string>
+<string name="metroeq_preset_bass">Bass boost</string>
+<string name="metroeq_presets">Presets</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcasts)</string>
+    <string name="sponsorblock_podcasts_description">Skip sponsors, self-promotion and interaction reminders in podcast episodes only. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Skipped promotional segment</string>
+    <string name="episode_played">Played</string>
+    <string name="lastfm_service_error">Last.fm sign-in is unavailable. Please try again later.</string>
+    <string name="crash_logs">Crash logs</string>
+    <string name="crash_restart">Restart app</string>
+    <string name="database_downgrade">Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.</string>
+    <string name="crash_imminent_title">Metrolist is about to crash</string>
+    <string name="crash_imminent_message">What would you like to do?</string>
+    <string name="crash_let_it_crash">Let it crash</string>
+    <string name="token_login_sensitive_warning_generic">This token can grant access to your YouTube account. Keep it private.</string>
+    <string name="chip_content_description">%1$s, chip</string>
+    <string name="global_lyrics_offset">Global lyrics offset</string>
+    <string name="global_lyrics_offset_description">Applies to all songs in addition to each song’s adjustment. Positive values show lyrics earlier; negative values show them later.</string>
+    <string name="tempo_pitch_presets">Saved presets</string>
+    <string name="tempo_pitch_save_preset">Save preset</string>
+    <string name="tempo_pitch_preset_name">Preset name</string>
+    <string name="tempo_pitch_delete_preset">Delete preset “%1$s”?</string>
+    <!-- Translators: Privacy switch that hides songs played from search without deleting them. -->
+    <string name="hide_recent_searches">Hide “From recent searches”</string>
+    <string name="scroll_carousel">Scroll carousel</string>
+    <string name="back_again_to_exit">Press back again to exit</string>
+    <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
+    <string name="download_filter_in_playlist">In playlist</string>
+    <string name="download_filter_not_in_playlist">Not in playlist</string>
+    <string name="download_filter_unavailable">Could not load the complete playlist. Showing all downloads. Retry to apply the playlist filter.</string>
+    <string name="remove_all_downloads">Remove all downloads</string>
+    <string name="scrobble_create_account">Create account</string>
+    <string name="statistics_share">Share listening statistics</string>
+    <string name="statistics_save_image">Save statistics image</string>
+    <string name="statistics_share_failed">Could not create or share the statistics image. Please try again.</string>
+    <string name="queue_move">Move</string>
+    <string name="queue_multi_select">Multi-select</string>
+    <string name="queue_move_hint">Move: press OK to pick up or place a track, Up/Down to move it, and Back to finish.</string>
+    <string name="queue_select_hint">Multi-select: press OK to select tracks. Press Right or hold OK to open actions.</string>
+    <string name="device_connect_direct_title">Connect by IP address</string>
+    <string name="device_connect_direct_address">IP address and port</string>
+    <string name="device_connect_direct_hint">This device listens on port %1$d. Enter the other device’s LAN or VPN IP and its listening port as IPv4:port or [IPv6]:port. Compare the pairing code on both devices.</string>
+    <string name="device_connect_direct_failed">Could not connect or complete pairing. Check the address, listening port, VPN access and pairing approval, then try again.</string>
+    <string name="device_connect_default_device">Default playback device</string>
+    <string name="device_connect_default_device_description">Start playback on this paired device when it is connected. Choose None to clear the default.</string>
+    <string name="listen_together_suggestion_auto_approved">Song suggestion auto-approved</string>
+    <string name="device_connect_account_unresolved">Account identity unavailable. Sign in again on both devices and select the same YouTube channel.</string>
+    <string name="album_save_to_account">Save to YouTube Music</string>
+    <string name="album_saved_to_account">Album saved to the selected YouTube Music account.</string>
+    <string name="statistics_choose_dates">Choose dates</string>
+    <string name="statistics_custom_dates">Custom range</string>
+    <string name="statistics_monday_week">Week (Monday–Sunday)</string>
+    <string name="statistics_friday_week">Week (Friday–Thursday)</string>
+    <string name="statistics_calendar_month">Calendar month</string>
+    <string name="statistics_calendar_year">Calendar year</string>
+    <string name="statistics_calendar_hint">Select any day in the week, month or year.</string>
+    <string name="statistics_date_range">%1$s – %2$s</string>
+    <string name="choose_cover_image">Choose image</string>
+    <string name="tempo_pitch_decrease">Decrease %1$s</string>
+    <string name="tempo_pitch_increase">Increase %1$s</string>
+    <string name="tempo_pitch_input_range">Enter a number from %1$s to %2$s.</string>
+    <string name="settings_more_options">More settings</string>
+    <string name="settings_navigation_gestures">Navigation and gestures</string>
+    <string name="settings_navigation_gestures_description">Start page, navigation tabs and swipe actions</string>
+    <string name="settings_queue_description">Queue restoration, shuffle and automatic downloads</string>
+    <string name="settings_home_library">Home and library</string>
+    <string name="settings_home_library_description">Home sections and automatic playlist shortcuts</string>
+    <!-- Translators: Short heading and switch label for TV and speaker playback in the Player settings. -->
+    <string name="settings_cast_title">Cast</string>
+    <!-- Translators: Heading for loudness normalization, MetroEQ and crossfade in the Player settings. -->
+    <string name="settings_sound">Sound</string>
+    <!-- Translators: Content description of the icon button that restores a setting's default value. -->
+    <string name="settings_reset_to_default">Reset to default</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown before the music. -->
+    <string name="lyrics_offset_earlier">%1$d ms earlier</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown after the music. -->
+    <string name="lyrics_offset_later">%1$d ms later</string>
+    <!-- Translators: Status under the lyrics offset value when no offset is applied. -->
+    <string name="lyrics_offset_in_sync">In sync</string>
+    <!-- Translators: Note at the top of the Disliked songs settings page. -->
+    <string name="blocked_songs_ytm_note">YouTube Music still uses all your dislikes to tune recommendations, but it can’t list them, so some may be missing here.</string>
+    <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
+    <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
+    <!-- Translators: Switch label for sending crash and performance reports to Sentry in the Privacy settings. -->
+    <string name="sentry_reporting">Crash and performance reports</string>
+    <!-- Translators: Supporting text beneath the crash and performance reports switch in the Privacy settings. -->
+    <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
 </resources>

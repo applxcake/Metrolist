@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 
 // Match Android's four bounded requests without buffering entire chunks in memory.
 private const val PARALLEL_AUDIO_RANGES = 4
-private const val AUDIO_RANGE_BYTES = 1_048_576L
+internal const val AUDIO_RANGE_BYTES = 1_048_576L
 private val AUDIO_CONTENT_RANGE = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 
 internal suspend fun downloadAudioWithRanges(
@@ -35,86 +35,10 @@ internal suspend fun downloadAudioWithRanges(
     suspend fun fetch(
         start: Long,
         totalBytes: Long?,
-    ): AudioRangeResult {
-        val end = start + minOf(chunkSize, (totalBytes ?: Long.MAX_VALUE) - start) - 1L
-        var url = resource.url
-        var redirects = 0
-        while (true) {
-            var redirect: String? = null
-            val result =
-                client
-                    .prepareGet(url) {
-                        if (redirects == 0) resource.headers.forEach { (name, value) -> headers.append(name, value) }
-                        headers[HttpHeaders.Range] = "bytes=$start-$end"
-                        headers[HttpHeaders.AcceptEncoding] = "identity"
-                    }.execute { response ->
-                        val channel = response.bodyAsChannel()
-                        try {
-                            if (response.status.value in 300..399) {
-                                val location = response.headers[HttpHeaders.Location] ?: error("Audio redirect location is missing")
-                                redirect = URLBuilder(url).takeFrom(location).buildString()
-                                return@execute null
-                            }
-                            val partial = response.status == HttpStatusCode.PartialContent
-                            check(partial || (start == 0L && response.status == HttpStatusCode.OK)) {
-                                "Audio request failed with HTTP ${response.status.value}"
-                            }
-                            val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-                            val responseBytes: Long?
-                            val size: Long?
-                            if (partial) {
-                                val range = AUDIO_CONTENT_RANGE.matchEntire(response.headers[HttpHeaders.ContentRange].orEmpty())
-                                checkNotNull(range) { "Missing or invalid audio Content-Range" }
-                                val rangeStart = range.groupValues[1].toLongOrNull()
-                                val rangeEnd = range.groupValues[2].toLongOrNull()
-                                size = range.groupValues[3].toLongOrNull()
-                                check(size != null && size > start && (totalBytes == null || size == totalBytes)) {
-                                    "Audio range total does not match the resource"
-                                }
-                                check(rangeStart == start && rangeEnd == minOf(end, size - 1L)) { "Audio range does not match the request" }
-                                responseBytes = rangeEnd - start + 1L
-                                check(contentLength == null || contentLength == responseBytes) { "Audio range length does not match" }
-                            } else {
-                                check(totalBytes == null || contentLength == null || totalBytes == contentLength) {
-                                    "Audio length does not match the resource"
-                                }
-                                size = totalBytes ?: contentLength
-                                responseBytes = size
-                            }
-                            check(
-                                size == null || size in MINIMUM_AUDIO_BYTES..maxBytes,
-                            ) { "Audio file exceeds available storage or is too small" }
-                            val mimeType =
-                                response.headers[HttpHeaders.ContentType]
-                                    ?.substringBefore(';')
-                                    ?.trim()
-                                    ?.lowercase()
-                                    ?.takeIf(String::isNotBlank)
-                            val buffer = ByteArray(64 * 1024)
-                            var received = 0L
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val count = channel.readAvailable(buffer, 0, buffer.size)
-                                if (count < 0) break
-                                if (count == 0) continue
-                                check(canWriteAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
-                                    "Audio response exceeds expected size"
-                                }
-                                writerMutex.withLock { write(start + received, buffer, count) }
-                                received += count
-                            }
-                            check(responseBytes == null || received == responseBytes) { "Downloaded audio is incomplete" }
-                            AudioRangeResult(mimeType, size ?: received, received, partial)
-                        } finally {
-                            channel.cancel(null)
-                        }
-                    }
-            val target = redirect ?: return requireNotNull(result)
-            check(canFollowAudioDownloadRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
-            redirects++
-            url = target
+    ): AudioRangeResult =
+        fetchAudioRange(client, resource, start, totalBytes, maxBytes) { offset, bytes, length ->
+            writerMutex.withLock { write(offset, bytes, length) }
         }
-    }
 
     val expectedBytes = resource.contentLengthBytes?.takeIf { it > 0L }
     check(
@@ -144,7 +68,99 @@ internal suspend fun downloadAudioWithRanges(
     return first.mimeType to written
 }
 
-private data class AudioRangeResult(
+internal suspend fun fetchAudioRange(
+    client: HttpClient,
+    resource: PlaybackResource,
+    start: Long,
+    totalBytes: Long?,
+    maxBytes: Long,
+    onResponse: suspend (String?, Long?, Boolean) -> Unit = { _, _, _ -> },
+    write: suspend (Long, ByteArray, Int) -> Unit,
+): AudioRangeResult {
+    require(resource.isDirectFile && isTrustedAudioDownloadUrl(resource.url)) { "Audio resource is not a trusted media file" }
+    val chunkSize = resource.rangeChunkSizeBytes.coerceIn(1L, AUDIO_RANGE_BYTES)
+    val end = start + minOf(chunkSize, (totalBytes ?: Long.MAX_VALUE) - start) - 1L
+    var url = resource.url
+    var redirects = 0
+    while (true) {
+        var redirect: String? = null
+        val result =
+            client
+                .prepareGet(url) {
+                    if (redirects == 0) resource.headers.forEach { (name, value) -> headers.append(name, value) }
+                    headers[HttpHeaders.Range] = "bytes=$start-$end"
+                    headers[HttpHeaders.AcceptEncoding] = "identity"
+                }.execute { response ->
+                    val channel = response.bodyAsChannel()
+                    try {
+                        if (response.status.value in 300..399) {
+                            val location = response.headers[HttpHeaders.Location] ?: error("Audio redirect location is missing")
+                            redirect = URLBuilder(url).takeFrom(location).buildString()
+                            return@execute null
+                        }
+                        val partial = response.status == HttpStatusCode.PartialContent
+                        check(partial || (start == 0L && response.status == HttpStatusCode.OK)) {
+                            "Audio request failed with HTTP ${response.status.value}"
+                        }
+                        val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                        val responseBytes: Long?
+                        val size: Long?
+                        if (partial) {
+                            val range = AUDIO_CONTENT_RANGE.matchEntire(response.headers[HttpHeaders.ContentRange].orEmpty())
+                            checkNotNull(range) { "Missing or invalid audio Content-Range" }
+                            val rangeStart = range.groupValues[1].toLongOrNull()
+                            val rangeEnd = range.groupValues[2].toLongOrNull()
+                            size = range.groupValues[3].toLongOrNull()
+                            check(size != null && size > start && (totalBytes == null || size == totalBytes)) {
+                                "Audio range total does not match the resource"
+                            }
+                            check(rangeStart == start && rangeEnd == minOf(end, size - 1L)) { "Audio range does not match the request" }
+                            responseBytes = rangeEnd - start + 1L
+                            check(contentLength == null || contentLength == responseBytes) { "Audio range length does not match" }
+                        } else {
+                            check(totalBytes == null || contentLength == null || totalBytes == contentLength) {
+                                "Audio length does not match the resource"
+                            }
+                            size = totalBytes ?: contentLength
+                            responseBytes = size
+                        }
+                        check(
+                            size == null || size in MINIMUM_AUDIO_BYTES..maxBytes,
+                        ) { "Audio file exceeds available storage or is too small" }
+                        val mimeType =
+                            response.headers[HttpHeaders.ContentType]
+                                ?.substringBefore(';')
+                                ?.trim()
+                                ?.lowercase()
+                                ?.takeIf(String::isNotBlank)
+                        onResponse(mimeType, size, partial)
+                        val buffer = ByteArray(64 * 1024)
+                        var received = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = channel.readAvailable(buffer, 0, buffer.size)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            check(canWriteAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
+                                "Audio response exceeds expected size"
+                            }
+                            write(start + received, buffer, count)
+                            received += count
+                        }
+                        check(responseBytes == null || received == responseBytes) { "Downloaded audio is incomplete" }
+                        AudioRangeResult(mimeType, size ?: received, received, partial)
+                    } finally {
+                        channel.cancel(null)
+                    }
+                }
+        val target = redirect ?: return requireNotNull(result)
+        check(canFollowAudioDownloadRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
+        redirects++
+        url = target
+    }
+}
+
+internal data class AudioRangeResult(
     val mimeType: String?,
     val total: Long,
     val received: Long,

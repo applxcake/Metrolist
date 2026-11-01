@@ -1,6 +1,10 @@
 package com.metrolist.shared.youtube.playback
 
 import com.metrolist.innertubex.extraction.StreamResolveException
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.request.HttpRequestBuilder
 import kotlinx.coroutines.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -10,10 +14,17 @@ class PlaybackReportingPolicyTest {
     @Test
     fun expectedAvailabilityFailuresAreNotReported() {
         assertFalse(streamFailure(StreamResolveException.Reason.UNAVAILABLE).shouldReportPlaybackFailure())
+        assertFalse(streamFailure(StreamResolveException.Reason.EXPLICIT_UNSUPPORTED).shouldReportPlaybackFailure())
         assertFalse(streamFailure(StreamResolveException.Reason.AGE_RESTRICTED).shouldReportPlaybackFailure())
         assertFalse(streamFailure(StreamResolveException.Reason.NO_MUSIC_VIDEO).shouldReportPlaybackFailure())
         assertFalse(
             IllegalStateException("wrapper", streamFailure(StreamResolveException.Reason.UNAVAILABLE)).shouldReportPlaybackFailure(),
+        )
+        assertFalse(
+            IllegalStateException(
+                "wrapper",
+                streamFailure(StreamResolveException.Reason.EXPLICIT_UNSUPPORTED),
+            ).shouldReportPlaybackFailure(),
         )
     }
 
@@ -28,12 +39,13 @@ class PlaybackReportingPolicyTest {
     @Test
     fun transientConnectivityFailuresAreNotReported() {
         assertFalse(UnknownHostException().shouldReportPlaybackFailure())
-        assertFalse(IllegalStateException("source error", SocketTimeoutException()).shouldReportPlaybackFailure())
+        assertFalse(IllegalStateException("source error", SocketTimeoutException("socket timeout")).shouldReportPlaybackFailure())
+        assertFalse(IllegalStateException("source error", ConnectTimeoutException("connect timeout")).shouldReportPlaybackFailure())
         assertFalse(
             StreamResolveException(
                 StreamResolveException.Reason.NETWORK,
                 "Unable to fetch stream data from YouTube.",
-                HttpRequestTimeoutException(),
+                HttpRequestTimeoutException(HttpRequestBuilder()),
             ).shouldReportPlaybackFailure(),
         )
     }
@@ -42,7 +54,3 @@ class PlaybackReportingPolicyTest {
 }
 
 private class UnknownHostException : Exception()
-
-private class SocketTimeoutException : Exception()
-
-private class HttpRequestTimeoutException : Exception()

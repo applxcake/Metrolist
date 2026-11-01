@@ -1,27 +1,151 @@
 package com.metrolist.desktop.storage
 
+import com.metrolist.desktop.ui.screens.downloadedCollectionSnapshot
+import com.metrolist.shared.api.lyrics.LyricsFetcher
+import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.model.LyricsWithProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.russhwolf.settings.PropertiesSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.nio.file.DirectoryNotEmptyException
 import java.nio.file.Files
+import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DownloadStorageTest {
+    @Test
+    fun downloadSnapshotIncludesAudioAndArtworkSizesAndRefreshesAfterRemoval() {
+        val root = Files.createTempDirectory("download-snapshot").toFile()
+        try {
+            val audio = root.resolve("song.m4a").apply { writeBytes(ByteArray(2048)) }
+            val art = root.resolve("song.jpg").apply { writeBytes(ByteArray(512)) }
+            val entry = DownloadedFile("song", "Song", "Artist", null, audio.path, art.path, 60, 1234)
+            val (songs, metadata) = downloadedCollectionSnapshot(listOf(entry))
+            assertEquals(listOf("song"), songs.map { it.id })
+            assertEquals(2560L, metadata.getValue("song").fileSize)
+            art.delete()
+            assertEquals(2048L, downloadedCollectionSnapshot(listOf(entry)).second.getValue("song").fileSize)
+            assertTrue(downloadedCollectionSnapshot(emptyList()).first.isEmpty())
+            assertTrue(downloadedCollectionSnapshot(emptyList()).second.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun offlineLyricsWaitForPersistenceAndFailedFetchesRemainRetryable() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val path = Files.createTempFile("download-lyrics", ".db")
+            Files.delete(path)
+            val database = getDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(CIO)
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            var fail = true
+            var calls = 0
+            val fetchedLyrics = LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        calls++
+                        if (fail) throw IOException("Offline")
+                        entered.complete(Unit)
+                        release.await()
+                        return fetchedLyrics
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                val song = SongItem("download", "Song", null, emptyList(), null, duration = 123)
+                assertNull(repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertNull(database.dao().cachedLyrics(song.id))
+                assertTrue(database.dao().cachedLyricsIds(listOf(song.id, "missing")).isEmpty())
+                fail = false
+                val pending = async { repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)) }
+                entered.await()
+                assertFalse(pending.isCompleted)
+                assertNull(database.dao().cachedLyrics(song.id))
+                release.complete(Unit)
+                assertEquals(fetchedLyrics, pending.await())
+                val saved = assertNotNull(database.dao().cachedLyrics(song.id))
+                assertEquals(fetchedLyrics.lyrics, saved.lyrics)
+                assertEquals(listOf(song.id), database.dao().cachedLyricsIds(listOf(song.id, "missing")))
+                assertEquals(2, calls)
+                fail = true
+                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
+                assertEquals(saved, database.dao().cachedLyrics(song.id))
+                assertEquals(2, calls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
+    fun downloadLyricsUseMillisecondsAndPreserveUnknownDuration() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val durations = mutableListOf<Long?>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        durations += duration
+                        return null
+                    }
+                }
+            val client = HttpClient(CIO)
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val song = SongItem("download", "Song", null, emptyList(), null, duration = 123)
+                repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB))
+                repository.prefetchDownloadLyrics(song.copy(duration = null), listOf(LyricsProvider.LRCLIB))
+                assertEquals(listOf(123_000L, null), durations)
+            } finally {
+                client.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     @Test
     fun offlineAvailabilityKeepsBothSourcesAndDropsDeletedFiles() =
         runBlocking {
@@ -128,8 +252,8 @@ class DownloadStorageTest {
             DownloadedFile("song", "Title", "Artist", null, "/audio", null, null, 0, loudnessDb = 2.0, perceptualLoudnessDb = -17.0)
         val resources =
             listOf(
-                Json.decodeFromString<CachedSongEntry>(Json.encodeToString(cached)).toPlaybackResource(),
-                Json.decodeFromString<DownloadedFile>(Json.encodeToString(download)).toPlaybackResource(),
+                Json.decodeFromString<CachedSongEntry>(Json.encodeToString(cached)).toPlaybackResource(song = null),
+                Json.decodeFromString<DownloadedFile>(Json.encodeToString(download)).toPlaybackResource(song = null),
             )
         resources.forEach {
             assertEquals(2.0, it.loudnessDb)
@@ -140,8 +264,8 @@ class DownloadStorageTest {
         val oldDownloadJson = Json.encodeToString(download.copy(loudnessDb = null, perceptualLoudnessDb = null))
         assertFalse(oldCacheJson.contains("loudnessDb"))
         assertFalse(oldDownloadJson.contains("loudnessDb"))
-        assertEquals(null, Json.decodeFromString<CachedSongEntry>(oldCacheJson).toPlaybackResource().perceptualLoudnessDb)
-        assertEquals(null, Json.decodeFromString<DownloadedFile>(oldDownloadJson).toPlaybackResource().perceptualLoudnessDb)
+        assertEquals(null, Json.decodeFromString<CachedSongEntry>(oldCacheJson).toPlaybackResource(song = null).perceptualLoudnessDb)
+        assertEquals(null, Json.decodeFromString<DownloadedFile>(oldDownloadJson).toPlaybackResource(song = null).perceptualLoudnessDb)
     }
 
     @Test

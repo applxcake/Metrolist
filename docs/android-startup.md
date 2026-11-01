@@ -1,0 +1,65 @@
+# Android startup and playback binding
+
+Start with `App`, `playback/PlayerConnection.kt` and `playback/MusicService.kt` under `androidApp/src/main/kotlin/com/metrolist/android/`.
+
+## Startup order
+
+Android starts navigation at the configured default tab when opening a fresh task or restoring an activity after process death. Saved navigation stacks are restored across activity recreation in the same process, including rotation. A library startup tab also resets the prior library filter so its configured category opens. Explicit incoming destinations still take precedence over the default tab.
+
+Crash handling is installed during `attachBaseContext`, before locale and provider initialization. Pending fatal reports bypass ordinary startup before locale preferences are read. App-controlled startup failures are recorded without escaping the application or Activity initialization boundary; database readers waiting for failed startup are cancelled. The launcher releases its splash and opens recovery only after its window gains focus. Recovery then terminates the partially initialized main process, so Restart starts fresh. The `:crash` process skips ordinary startup; its report, launcher shortcut and recovery update flow are described in [Crash recovery](crash-recovery.md).
+
+Every process initializes the Compose resource reader with its application context. The `:crash` process exits ordinary startup early, but still needs shared strings because Android does not run the resource content provider there.
+
+`App.infrastructureReady` permits construction of platform/session objects after Koin, locale, migration checks and notification channels are ready. `App.startup.await()` also waits for liked-song loading, saved account restoration and database-dependent setup. Modern controllers, browse requests, queue restoration, downloads, widgets and activity content must wait for that completion.
+
+Backup restore finishes before infrastructure and database readers initialize. While a restore is pending, the activity replaces the splash with a restore indicator that does not read settings or the database. Keep legacy migration recovery and SQLite identity checks synchronous until an alternative preserves Android's service-binding requirements. An onboarding flag cannot detect a database replaced by a legacy install.
+
+Saved account restoration runs on IO because the first credential read decrypts through Android Keystore. Startup readers remain gated until the saved session is installed. Account-restoration requests may apply visitor data only if their original credentials and visitor data are unchanged. Login, logout or another update invalidates the result; cancellation stops restoration.
+
+Preference writes update the in-memory snapshot immediately and persist on one ordered background worker. Pending writes coalesce into the latest snapshot, including clears and removals, so slow or failed storage does not retain an unbounded queue of obsolete values. `Settings.flush()` blocks until earlier blob and preference writes are durable, retrying pending preference changes and propagating persistence failures. Backup, restore completion and app restart use this boundary. Crash handoff attempts it for up to 500 ms after opening recovery, then terminates even if the writer is stuck. Ordinary writes can still be lost if Android kills the process before persistence completes.
+
+Last.fm API credentials are initialized by `App` before settings can open, independently of playback service creation. Only Last.fm authentication error 4 is reported as invalid credentials; transport and service/API failures have separate messages.
+
+The default-network monitor allows online requests when Android reports an internet-capable network that is not blocked. It does not require successful system validation probes, which can fail while YouTube remains reachable. Network loss, missing internet capability and blocked access still mark the app offline; individual requests handle unreachable services and captive portals.
+
+## Service binding
+
+Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.
+
+Playback commands request one `BIND_AUTO_CREATE` connection and keep their order until queue restoration finishes. Android Auto, Media3, active room recovery and authenticated Device Connect peers can also require binding. A saved queue alone never starts playback. Preserve the selected position and the latest seek/play/pause intent while resolving media.
+
+Android Auto library-root requests refresh the active account's liked songs after startup, independently of the phone UI. Browsing keeps using the cached snapshot while the refresh runs; offline or failed refreshes preserve it. The service notifies Liked Songs subscribers when the displayed songs change, including signed-out legacy Room likes.
+
+Android Auto projection disconnection pauses local playback even when the route change does not send `ACTION_AUDIO_BECOMING_NOISY`. The service observes the public CarConnection provider contract for its lifetime, queries off the main thread, and invalidates pending automotive playback requests on a confirmed projection-to-disconnected transition. Initial disconnected state and unavailable provider results do not pause playback. Cast and Device Connect remote playback are unaffected. Pausing also cancels delayed audio-focus recovery and mute-triggered resume. Every primary, secondary and replacement ExoPlayer retains noisy-audio handling through the common player factory.
+
+Startup shuffle uses the remembered shuffle preference even when Persistent queue is disabled or no queue can be restored. Remember shuffle and repeat controls restoring this mode; Persistent shuffle across queues controls carrying it into a newly selected queue. Saving an empty queue does not erase the remembered shuffle preference.
+
+Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.
+
+Outside the trusted and Android Auto groups, controllers with a verified package identity may use playback transport, select queue items, change volume, rate the current song and use the notification's like, shuffle and repeat actions without library browsing or queue replacement. Legacy platform controllers, including Wear OS and Bluetooth bridges, may use transport, queue selection and volume even when Android cannot verify their package/UID. This fallback does not grant library browsing, queue replacement, ratings or custom actions. Unverified modern controllers receive read-only session access. Listen Together guests remain unable to change playback; volume stays available. Local phone volume uses Android's system stream, while Cast volume uses the player's advertised device-volume commands.
+
+Podcast episode positions are saved through shared `PodcastLibrary` on pause, track change, service shutdown and every five seconds during playback, independently of queue persistence and listening-history settings. Shutdown flushes ordered background writes. Episode rows show partial progress until the saved position reaches 95% or less than 30 seconds remain, matching desktop resume behavior. Completed checkpoints remain stored for the Played indicator but are excluded from resume lookup; history without a position does not establish completion.
+
+## Optional work and maintenance
+
+Reading the Listen Together guest-lock state must not create its network client. Create its full manager for room screens, invitations or persisted sessions. Restore Spotify only when an import needs it. Keep file/font validation and large decoding work off the main thread. Download queues restore on IO independently of activity startup; queue mutations and service draining wait for that restoration.
+
+Cast browsing runs only while the player device picker is open and its activity is started. Backgrounding or dismissing the picker stops mDNS and repeated DLNA searches; returning refreshes the device list without disconnecting established Cast playback. Android NSD manages foreground multicast reception from [T extension 7](https://developer.android.com/reference/android/net/nsd/NsdManager) onward, so only older implementations take an app-owned multicast lock. That lock is released on stop or once all mDNS searches, retries and pending resolutions finish, including total discovery failure.
+
+Pending NSD resolutions are cancelled on Android 14 or T extension 7 and newer. Resolution stays serialized across picker restarts until cancellation or the old request completes; older Android versions must wait for completion. Old callbacks release the resolution slot without publishing stale receivers.
+
+Startup skips the legacy equalizer preferences file when portable profiles already exist. Music and turntable widget updates load artwork only when either widget type is installed, and prepare circular artwork only for turntables. The widget manager serializes updates across IO work so older artwork cannot overwrite a newer snapshot.
+
+Successful storage reconciliation is reused for a day and tracked-playlist reconciliation for an hour. Offline or failed checks do not advance their timestamps; storage changes and backup restore invalidate them. These are launch-triggered checks. Per-playback file validation still detects missing media between checks.
+
+Recognition widget status is observed in the application scope after database initialization, so in-app sessions refresh installed widgets too. Widget microphone taps pass through the recognition launch activity to recheck permission before starting the microphone foreground service. Identified songs are published before optional playback lookup; history is saved before the recognition service ends, and playback enrichment continues in the application scope. A failed history write leaves the match visible with a warning.
+
+## Verification
+
+Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.
+
+For Android Auto, turn the car off during playback through AAWireless, wired USB and Bluetooth A2DP, including during crossfade, buffering and with the screen off. Confirm playback stays paused on the phone, the queue and position remain available, and reconnecting does not resume without a play request. Capture `AndroidAutoConnection` and player logs to establish whether the host reports projection disconnection and whether Android sends the noisy-audio broadcast. Also verify ordinary headphone disconnection, service recreation and remote playback while a car disconnects.
+
+For Cast discovery, leave the picker open, background the app, then return and dismiss it. Verify browsing and any legacy multicast lock stop in the background, the device list refreshes on return, and an already connected receiver keeps playing. Cover both legacy NSD and T extension 7 or newer devices.
+
+Storage audit failures are logged without interrupting startup. The last successful audit time and location remain unchanged so the next startup retries; cancellation still propagates.

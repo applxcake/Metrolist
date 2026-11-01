@@ -1,9 +1,13 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.db.JdbcSQLiteDriver
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.withDatabaseTransaction
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -59,6 +63,55 @@ class AudioReplacementTest {
                 assertFalse(matchesAudioFile(published, previous.path))
                 assertFalse(previous.exists())
                 assertTrue(replacement.exists())
+            } finally {
+                database.close()
+                directory.deleteRecursively()
+            }
+        }
+
+    @Test
+    fun cancellationAroundCommitKeepsPublishedFileAndCompletesOldFileCleanup() =
+        runTest {
+            val directory = createTempDirectory().toFile()
+            val driver = CommitBoundaryDriver(JdbcSQLiteDriver())
+            val database = getDesktopDatabaseBuilder(File(directory, "audio.db")).setDriver(driver).build()
+            try {
+                for (cancelBeforeCommit in listOf(true, false)) {
+                    val previous = File(directory, "previous.m4a").apply { writeText("old audio") }
+                    val published = File(directory, "replacement.m4a").apply { writeText("new audio") }
+                    database.dao().upsert(downloadEntry(previous.path))
+                    var cancelledAtCommit = false
+                    val saving =
+                        launch {
+                            val caller = currentCoroutineContext().job
+                            val cancel = {
+                                cancelledAtCommit = true
+                                caller.cancel()
+                            }
+                            var committed = false
+                            try {
+                                replaceAudioAfterCommit(previous.path, {
+                                    database.withDatabaseTransaction {
+                                        database.dao().upsert(downloadEntry(published.path))
+                                        if (cancelBeforeCommit) driver.beforeCommit = cancel else driver.afterCommit = cancel
+                                    }
+                                    committed = true
+                                    published.path to Unit
+                                }, { File(it).delete() })
+                            } catch (error: Exception) {
+                                if (!committed) published.delete()
+                                throw error
+                            }
+                        }
+                    saving.join()
+                    driver.beforeCommit = {}
+                    driver.afterCommit = {}
+                    assertTrue(cancelledAtCommit)
+                    assertTrue(saving.isCancelled)
+                    assertEquals(published.path, database.dao().cachedAudio("song")?.filePath)
+                    assertTrue(published.exists())
+                    assertFalse(previous.exists())
+                }
             } finally {
                 database.close()
                 directory.deleteRecursively()

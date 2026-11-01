@@ -1,16 +1,20 @@
 package com.metrolist.shared.utils
 
+import android.app.LocaleManager
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
 
 actual fun restartApp() {
     val context = AndroidContextProvider.applicationContext
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+    Settings.shared.flush()
     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     context.startActivity(launchIntent)
 }
@@ -63,18 +67,29 @@ actual val isPullToRefreshSupported: Boolean = true
 actual val isDesktop: Boolean = false
 
 actual fun openUrl(url: String) {
-    tryOpenUrl(url)
+    tryOpenUrl(url) {}
 }
 
-actual fun tryOpenUrl(url: String): Boolean =
-    runCatching {
-        val context = AndroidContextProvider.applicationContext
-        val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
+actual fun tryOpenUrl(
+    url: String,
+    onResult: (Boolean) -> Unit,
+) {
+    val opened =
+        runCatching {
+            val context = AndroidContextProvider.applicationContext
+            val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    onResult(opened)
+}
 
-actual fun getSystemLanguage(): String =
-    java.util.Locale
-        .getDefault()
-        .language
+actual fun getSystemLanguage(): String {
+    val systemLocales =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AndroidContextProvider.applicationContext.getSystemService(LocaleManager::class.java)?.systemLocales
+        } else {
+            null
+        }
+    return (systemLocales?.takeUnless { it.isEmpty } ?: Resources.getSystem().configuration.locales)[0].language
+}

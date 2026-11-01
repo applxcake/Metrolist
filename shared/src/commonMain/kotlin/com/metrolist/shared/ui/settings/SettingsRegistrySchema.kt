@@ -14,6 +14,7 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
@@ -28,8 +29,11 @@ enum class SettingsPlatform {
 
 enum class SettingsPageId {
     APPEARANCE,
+    APPEARANCE_NAVIGATION,
     PLAYER,
+    PLAYER_QUEUE,
     CONTENT,
+    CONTENT_HOME,
     LYRICS,
     PRIVACY,
     ANDROID_AUTO,
@@ -54,6 +58,7 @@ enum class SettingsPageId {
     LISTEN_BRAINZ,
     DEVICE_CONNECT,
     LISTEN_TOGETHER,
+    EQUALIZER,
 }
 
 enum class SettingsChangeEffect {
@@ -99,16 +104,15 @@ data class SharedSettingsHost(
     val availablePages: Set<SettingsPageId> = emptySet(),
     val inlinePages: Set<SettingsPageId> = emptySet(),
     val initialPage: SettingsPageId? = null,
+    val onPageChanged: (SettingsPageId?) -> Unit = {},
     val onOpenPage: (SettingsPageId) -> Unit = {},
     val onSettingChanged: (SettingsChangeEffect, Boolean?) -> Unit = { _, _ -> },
     val onFloatSettingChanged: (SettingsChangeEffect, Float) -> Unit = { _, _ -> },
     val hostChoices: Map<SettingsHostChoice, List<SettingsChoice>> = emptyMap(),
     val onHostChoiceSelected: (SettingsHostChoice, String) -> Unit = { _, _ -> },
-    val currentSeedColor: Long? = null,
     val onSeedColorSelected: (Long) -> Unit = {},
-    val paletteStyleEnabled: Boolean = true,
-    val paletteStyleDescription: String? = null,
     val playbackSpeedEnabled: Boolean = true,
+    val isAudioProcessingAvailable: Boolean = true,
     val playbackSpeedOverride: Float? = null,
     val playbackSpeedDescription: String? = null,
     val homeSections: List<SettingsHomeSection> = emptyList(),
@@ -119,8 +123,8 @@ data class SharedSettingsHost(
     val onClearSearchHistory: (() -> Unit)? = null,
     val onSpotifySignIn: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
-    val showIconContainers: Boolean = true,
     val pageContent: @Composable (SettingsPageId) -> Unit = {},
+    val rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
 )
 
 enum class SettingsControl {
@@ -161,6 +165,7 @@ data class SettingsItemRegistration(
     val sliderRange: ClosedFloatingPointRange<Float>? = null,
     val sliderSteps: Int = 0,
     val sliderValueFormatter: (@Composable (Float) -> String)? = null,
+    val sliderPreview: (@Composable (Float) -> Unit)? = null,
     val textValue: String? = null,
     val textPlaceholder: String? = null,
     val secret: Boolean = false,
@@ -192,6 +197,7 @@ data class SettingsPageRegistration(
     val tone: SettingsTone,
     val groups: List<SettingsGroupRegistration>,
     val custom: Boolean = false,
+    val searchTerms: List<String> = emptyList(),
 )
 
 data class SettingsRootGroupRegistration(
@@ -302,6 +308,7 @@ class SettingsGroupRegistryBuilder internal constructor(
         steps: Int,
         enabled: Boolean = true,
         valueFormatter: (@Composable (Float) -> String)? = null,
+        preview: (@Composable (Float) -> Unit)? = null,
         onValueChange: (Float) -> Unit,
     ) {
         items +=
@@ -316,6 +323,7 @@ class SettingsGroupRegistryBuilder internal constructor(
                 sliderRange = range,
                 sliderSteps = steps,
                 sliderValueFormatter = valueFormatter,
+                sliderPreview = preview,
                 onSliderChanged = onValueChange,
             )
     }
@@ -406,6 +414,10 @@ class SettingsGroupRegistryBuilder internal constructor(
             )
     }
 
+    fun items(registrations: List<SettingsItemRegistration>) {
+        items.addAll(registrations)
+    }
+
     internal fun build() = SettingsGroupRegistration(id, title, description, items.toList(), enabled)
 }
 
@@ -424,7 +436,9 @@ internal class SettingsUiRegistryBuilder {
     ) {
         val builder = SettingsPageRegistryBuilder()
         builder.content()
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, builder.build().prioritized(id))
+        val groups = builder.build()
+        val orderedGroups = remember(id, groups) { groups.prioritized(id) }
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, orderedGroups)
     }
 
     fun customPage(
@@ -433,8 +447,9 @@ internal class SettingsUiRegistryBuilder {
         subtitle: String,
         icon: ImageVector,
         tone: SettingsTone,
+        searchTerms: List<String> = emptyList(),
     ) {
-        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, emptyList(), custom = true)
+        pages += SettingsPageRegistration(id, title, subtitle, icon, tone, emptyList(), custom = true, searchTerms = searchTerms)
     }
 
     fun rootGroup(

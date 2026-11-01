@@ -2,6 +2,7 @@ package com.metrolist.shared.model
 
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -27,10 +28,11 @@ data class SongItem(
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     val musicVideoType: String? = null,
-    val isUploaded: Boolean = false,
+    val isUploaded: Boolean = isUploadedType(musicVideoType),
     val isLocal: Boolean = false,
     val uploadEntityId: String? = null,
     val playlistSetVideoId: String? = null,
+    val playlistAddedOrder: Int? = null,
     val podcastId: String? = null,
     val year: Int? = null,
     val trackNumber: Int? = null,
@@ -46,10 +48,20 @@ data class SongItem(
     val explicitness: Boolean? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val playlistLocalMappingId: Int? = null,
 ) : YTItem()
 
 val SongItem.artworkExplicitness: Boolean?
     get() = if (isExplicit) true else explicitness
+
+fun SongItem.matchesSongQuery(term: String): Boolean {
+    val displayed = SongMetadataState.apply(this)
+    return displayed.title.contains(term, ignoreCase = true) ||
+        displayed.artists.any { it.name.contains(term, ignoreCase = true) } ||
+        displayed.canonicalTitle?.contains(term, ignoreCase = true) == true ||
+        displayed.canonicalArtists?.any { it.name.contains(term, ignoreCase = true) } == true ||
+        album?.name?.contains(term, ignoreCase = true) == true
+}
 
 @Serializable
 data class AlbumItem(
@@ -69,6 +81,15 @@ data class AlbumItem(
     override val libraryUpdatedAt: Long? = null,
     val isDownloaded: Boolean = false,
 ) : YTItem()
+
+fun albumTotalDuration(
+    album: AlbumItem,
+    songs: List<SongItem>,
+): Long? =
+    album.duration?.takeIf { it > 0 } ?: songs
+        .takeIf { album.songCount != null && it.size == album.songCount && it.isNotEmpty() }
+        ?.takeIf { it.all { song -> song.duration != null && song.duration > 0 } }
+        ?.sumOf { requireNotNull(it.duration) }
 
 @Serializable
 data class ArtistItem(
@@ -154,9 +175,13 @@ data class EpisodeItem(
     val playlistSetVideoId: String? = null,
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
+    val subtitle: String? = null,
+    val durationText: String? = null,
+    /** Account-wide progress reported by YouTube Music, 0-100. */
+    val playbackProgressPercent: Int? = null,
 ) : YTItem()
 
-internal fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
+fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
     when (this) {
         is SongItem -> isLocal || id in cachedSongIds
         is EpisodeItem -> id in cachedSongIds
@@ -233,8 +258,11 @@ data class PodcastPage(
     val episodes: List<EpisodeItem>,
     val description: String? = null,
     val saved: Boolean = false,
-    val continuation: String? = null,
-)
+    val continuations: List<String> = emptyList(),
+    internal val consumedContinuations: Set<String> = emptySet(),
+) {
+    val continuation: String? get() = continuations.firstOrNull()
+}
 
 /** Result of loading an artist page, including per-section "view all" browse IDs. */
 data class ArtistPageResult(
@@ -286,11 +314,13 @@ data class BrowsePageData(
 data class SearchSummary(
     val title: String,
     val items: List<YTItem>,
+    val isTopResult: Boolean = false,
 )
 
 @Serializable
 data class SearchSummaryPage(
     val summaries: List<SearchSummary>,
+    val onlineSearchFailed: Boolean = false,
 )
 
 @Serializable
@@ -329,6 +359,7 @@ fun List<YTItem>.filterEpisodeSearchResults(filter: SearchFilter): List<YTItem> 
 data class SearchResultPage(
     val items: List<YTItem>,
     val continuation: String? = null,
+    val onlineSearchFailed: Boolean = false,
 )
 
 @Serializable
@@ -341,9 +372,10 @@ data class SearchSuggestions(
 const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
 const val MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO = "MUSIC_VIDEO_TYPE_UNSPECIFIED_VIDEO"
 const val MUSIC_VIDEO_TYPE_VIDEO = "MUSIC_VIDEO_TYPE_VIDEO"
+const val MUSIC_VIDEO_TYPE_LIVE = "MUSIC_VIDEO_TYPE_LIVE"
 
 val SongItem.isVideoSong: Boolean
-    get() = isVideoType(musicVideoType)
+    get() = !isUploaded && isVideoType(musicVideoType)
 
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
@@ -359,6 +391,7 @@ val SongItem.canSwitchToMusicVideo: Boolean
     get() =
         !isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -367,6 +400,7 @@ val SongItem.canSwitchToAudioTrack: Boolean
     get() =
         isVideoSong &&
             !isUploaded &&
+            !isUploadedType(musicVideoType) &&
             !isLocal &&
             !id.startsWith("local_") &&
             !isPodcast
@@ -378,19 +412,15 @@ val SongItem.canSwitchToAudioTrack: Boolean
 val SongItem.previewThumbnailUrl: String?
     get() =
         if (isVideoSong && id.isNotBlank() && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            "https://i.ytimg.com/vi/$id/${if (Settings.shared.uiEnhancements) "mqdefault" else "hqdefault"}.jpg"
+            "https://i.ytimg.com/vi/$id/mqdefault.jpg"
         } else {
             thumbnail
         }
 
-/** Aspect ratio for preview cards/lists: 16:9 for video songs unless UI enhancements is on (square like songs), 1:1 otherwise. */
+/** Aspect ratio for preview cards/lists: 16:9 for video songs and 1:1 for other items. */
 val SongItem.previewAspectRatio: Float
     get() =
-        if (!Settings.shared.uiEnhancements && isVideoSong && (thumbnail == null || thumbnail.contains("i.ytimg.com/vi/"))) {
-            16f / 9f
-        } else {
-            1f
-        }
+        if (isVideoSong) 16f / 9f else 1f
 
 /** Aspect ratio of an item's artwork in cards and lists: 16:9 for videos, 1:1 for everything else. */
 val YTItem.thumbnailAspectRatio: Float
@@ -525,12 +555,16 @@ enum class LyricsProvider {
         fun preferredProvidersForFetch(
             userOrder: List<LyricsProvider>,
             enabled: Set<LyricsProvider>,
+            preferVideoProviders: Boolean = false,
         ): List<LyricsProvider> {
             val userEnabled = userOrder.filter { it in enabled }
             if (userEnabled.isEmpty()) {
                 return afterUserLyricsFallbacks
             }
-            return userEnabled + afterUserLyricsFallbacks
+            if (!preferVideoProviders) {
+                return userEnabled + afterUserLyricsFallbacks
+            }
+            return (afterUserLyricsFallbacks + userEnabled).distinct()
         }
     }
 }

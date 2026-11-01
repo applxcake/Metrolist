@@ -2,13 +2,69 @@ package com.metrolist.shared.playback
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SleepTimerControllerTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun lateSongFadeStartsAtFullGainAndUsesRemainingDuration() =
+        runTest {
+            val player = FakeSleepTimerPlayer(durationMs = 120_000, currentPositionMs = 105_000)
+            val controller = SleepTimerController(backgroundScope, player)
+            controller.stopAfterCurrentSong(fadeOut = true)
+            runCurrent()
+            assertEquals(1f, player.gain)
+            player.playbackProgress.value = 112_500L to 120_000L
+            runCurrent()
+            assertEquals(0.5f, player.gain)
+            player.playbackProgress.value = 120_000L to 120_000L
+            runCurrent()
+            assertEquals(0f, player.gain)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun unobservedTimerWaitsUntilFadeAndPausedTrackDoesNotRepeatGainWrites() =
+        runTest {
+            val player = FakeSleepTimerPlayer(durationMs = 120_000, currentPositionMs = 30_000)
+            var clockReads = 0
+            val controller =
+                SleepTimerController(backgroundScope, player, {
+                    clockReads++
+                    testScheduler.currentTime
+                })
+            controller.start(3_600_000, fadeOut = true)
+            runCurrent()
+            val reads = clockReads
+            advanceTimeBy(3_539_999)
+            runCurrent()
+            assertEquals(reads, clockReads)
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertTrue(player.gain < 1f)
+            controller.stopAfterCurrentSong(fadeOut = true)
+            runCurrent()
+            val writes = player.gainWrites
+            advanceTimeBy(3_600_000)
+            runCurrent()
+            assertEquals(writes, player.gainWrites)
+            player.playbackProgress.value = 90_000L to 120_000L
+            runCurrent()
+            assertEquals(0.5f, player.gain)
+            controller.onEndOfMediaItem()
+            assertTrue(player.paused)
+            assertEquals(1f, player.gain)
+        }
+
     @Test
     fun startTimerPublishesStateAndReplacesPreviousTimer() {
         val player = FakeSleepTimerPlayer()
@@ -52,7 +108,7 @@ class SleepTimerControllerTest {
         assertTrue(player.pauseAtEndOfMediaItems)
         assertEquals(30_000L, controller.state.value.remainingMs)
         assertTrue(controller.state.value.stopAfterCurrentSong)
-        assertEquals(0.5f, player.gain)
+        assertEquals(1f, player.gain)
     }
 
     @Test
@@ -108,8 +164,10 @@ class SleepTimerControllerTest {
         override val durationMs: Long = 0L,
         override val currentPositionMs: Long = 0L,
     ) : SleepTimerPlayer {
+        override val playbackProgress = MutableStateFlow(currentPositionMs to durationMs)
         override var pauseAtEndOfMediaItems = false
         var gain = 1f
+        var gainWrites = 0
         var crossfadeCancelled = false
         var paused = false
 
@@ -122,6 +180,7 @@ class SleepTimerControllerTest {
         }
 
         override fun setSleepTimerGain(gain: Float) {
+            gainWrites++
             this.gain = gain
         }
     }

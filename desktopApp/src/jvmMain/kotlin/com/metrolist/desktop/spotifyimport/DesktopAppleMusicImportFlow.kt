@@ -88,7 +88,15 @@ internal fun DesktopAppleMusicImportFlow(
                             uri = meta.uri,
                             name = meta.name,
                             image = meta.image,
-                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            tracks =
+                                importedData.tracks.map {
+                                    SpotifyImportManager.ImportTrack(
+                                        it.title,
+                                        it.artist,
+                                        it.album,
+                                        it.durationSeconds,
+                                    )
+                                },
                             reachedTrackLimit = false,
                         ),
                     )

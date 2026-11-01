@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.statistics
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 
 /** Integer ticks with a 1/2/5 step; Long keeps the rounded ceiling safe for Int.MAX_VALUE. */
@@ -39,15 +40,30 @@ internal data class StatisticsDay(
     val count: Int,
 )
 
-/** Fifteen Monday-first weeks, with future slots absent rather than represented as zero listens. */
+/** Rolling views show fifteen weeks; explicit date selections show their full calendar. */
 internal fun listeningActivityWeeks(
     today: LocalDate,
     counts: Map<String, Int>,
+    firstDate: LocalDate? = null,
+    showFullRange: Boolean = false,
 ): List<List<StatisticsDay?>> {
-    val start = today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY)
-    return (0 until 15 * 7)
+    val start =
+        if (showFullRange && firstDate != null) {
+            firstDate.plus(-firstDate.dayOfWeek.ordinal, DateTimeUnit.DAY)
+        } else {
+            today.plus(-(today.dayOfWeek.ordinal + 14 * 7), DateTimeUnit.DAY)
+        }
+    val dayCount = start.daysUntil(today) + 7 - today.dayOfWeek.ordinal
+    return (0 until dayCount)
         .map { offset ->
             val date = start.plus(offset, DateTimeUnit.DAY)
-            if (date <= today) StatisticsDay(date, counts[date.toString()]?.coerceAtLeast(0) ?: 0) else null
+            if (date <= today &&
+                (firstDate == null || date >= firstDate)
+            ) {
+                StatisticsDay(date, counts[date.toString()]?.coerceAtLeast(0) ?: 0)
+            } else {
+                null
+            }
         }.chunked(7)
+        .dropWhile { week -> week.all { it == null } }
 }

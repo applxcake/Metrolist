@@ -9,6 +9,27 @@ import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
+val MIGRATION_59_60 =
+    object : Migration(59, 60) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_59_60_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_58_59 =
+    object : Migration(58, 59) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_58_59_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_57_58 =
+    object : Migration(57, 58) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_57_58_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
 val MIGRATION_45_46 =
     object : Migration(45, 46) {
         override fun migrate(connection: SQLiteConnection) {
@@ -48,6 +69,20 @@ val MIGRATION_52_53 =
     object : Migration(52, 53) {
         override fun migrate(connection: SQLiteConnection) {
             MIGRATION_52_53_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_56_57 =
+    object : Migration(56, 57) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_56_57_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_55_56 =
+    object : Migration(55, 56) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_55_56_SQL.forEach { connection.execSQL(it) }
         }
     }
 
@@ -155,7 +190,25 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             name = dbFile.absolutePath,
         ).setDriver(JdbcSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(
+        .addCallback(
+            object : RoomDatabase.Callback() {
+                override fun onOpen(connection: SQLiteConnection) {
+                    // Imported totals may include this history or deleted plays; only repair a provable shortfall.
+                    connection.execSQL(
+                        """
+                        UPDATE song SET totalPlayTime = measured.total
+                        FROM (
+                            SELECT songId, SUM(playTime) AS total
+                            FROM event
+                            WHERE playTimeKnown = 1 AND playTime > 0
+                            GROUP BY songId
+                        ) AS measured
+                        WHERE song.id = measured.songId AND song.totalPlayTime < measured.total
+                        """.trimIndent(),
+                    )
+                }
+            },
+        ).addMigrations(
             MIGRATION_36_37,
             MIGRATION_37_38,
             MIGRATION_38_39,
@@ -175,5 +228,10 @@ internal fun getDesktopDatabaseBuilder(dbFile: File): RoomDatabase.Builder<Music
             MIGRATION_52_53,
             MIGRATION_53_54,
             MIGRATION_54_55,
+            MIGRATION_55_56,
+            MIGRATION_56_57,
+            MIGRATION_57_58,
+            MIGRATION_58_59,
+            MIGRATION_59_60,
         )
 }

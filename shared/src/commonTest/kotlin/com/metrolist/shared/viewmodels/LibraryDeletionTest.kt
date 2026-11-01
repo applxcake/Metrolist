@@ -14,6 +14,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LibraryDeletionTest {
+    @Test
+    fun sparseRemoteAlbumKeepsKnownArtists() {
+        val local = AlbumItem("album", "Album", null, listOf(ArtistTiny(null, "Unlinked artist")))
+        val sparse = local.copy(artists = emptyList())
+        assertEquals(local.artists, (mergeLibraryItems(listOf(local), listOf(sparse)).single() as AlbumItem).artists)
+        val refreshed = local.copy(artists = listOf(ArtistTiny("artist", "Updated artist")))
+        assertEquals(refreshed.artists, (mergeLibraryItems(listOf(local), listOf(refreshed)).single() as AlbumItem).artists)
+    }
+
     @AfterTest
     fun tearDown() {
         LibraryDeletionTracker.clear()
@@ -60,6 +69,46 @@ class LibraryDeletionTest {
         assertEquals(1200, merged.playtime)
         assertEquals(100, merged.libraryAddedAt)
         assertEquals(200, merged.libraryUpdatedAt)
+    }
+
+    @Test
+    fun mergeLibraryItemsKeepsLocalPlaylistArtworkState() {
+        val local =
+            PlaylistItem(
+                id = "PL1",
+                title = "Local playlist",
+                thumbnail = null,
+                isLocal = true,
+                artworkThumbnails = listOf("track-1", "track-2", "track-3", "track-4"),
+            )
+        val remote = PlaylistItem(id = "PL1", title = "Remote playlist", thumbnail = "generated-collage")
+
+        val merged = mergeLibraryItems(listOf(local), listOf(remote)).single() as PlaylistItem
+
+        assertTrue(merged.isLocal)
+        assertEquals("generated-collage", merged.thumbnail)
+        assertEquals(local.artworkThumbnails, merged.artworkThumbnails)
+        assertEquals(null, merged.customThumbnail)
+
+        val explicitCover = local.copy(thumbnail = "cover.jpg", customThumbnail = "cover.jpg")
+        val mergedExplicitCover = mergeLibraryItems(listOf(explicitCover), listOf(remote)).single() as PlaylistItem
+        assertEquals("cover.jpg", mergedExplicitCover.thumbnail)
+        assertEquals("cover.jpg", mergedExplicitCover.customThumbnail)
+    }
+
+    @Test
+    fun mergeLibraryItemsKeepsFreshRemoteCoversAndFallsBackToStoredArtwork() {
+        val stored = PlaylistItem("PL1", "Stored", "stored-cover")
+        val remote = stored.copy(thumbnail = "https://mosaic.scdn.co/640/current.jpg")
+
+        fun merged(
+            local: PlaylistItem,
+            account: PlaylistItem,
+        ) = (mergeLibraryItems(listOf(local), listOf(account)).single() as PlaylistItem).thumbnail
+
+        assertEquals(remote.thumbnail, merged(stored, remote))
+        assertEquals(stored.thumbnail, merged(stored, remote.copy(thumbnail = null)))
+        assertEquals("custom-cover", merged(stored.copy(customThumbnail = "custom-cover"), remote))
     }
 
     @Test
@@ -144,6 +193,32 @@ class LibraryDeletionTest {
 
                 assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local_2"))
                 assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local_2"))
+            } finally {
+                job.cancel()
+            }
+        }
+
+    @Test
+    fun staleRefreshCannotRepublishDeletedPlaylist() =
+        runTest {
+            val job = Job()
+            val testScope = CoroutineScope(coroutineContext + job)
+            try {
+                val viewModel = LibraryViewModel(testScope, database = null)
+                val deleted = PlaylistItem(id = "VLPL_deleted", title = "Deleted", thumbnail = null)
+                val retained = PlaylistItem(id = "VLPL_retained", title = "Retained", thumbnail = null)
+                val staleItems = listOf(deleted, retained)
+
+                assertTrue(viewModel.publishRefreshedItems(staleItems, 0L))
+                viewModel.onPlaylistDeleted(deleted.id)
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
+
+                assertFalse(viewModel.publishRefreshedItems(staleItems, 0L))
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
+
+                LibraryDeletionTracker.trackDeletedPlaylist(deleted.id)
+                assertTrue(viewModel.publishRefreshedItems(staleItems, 1L))
+                assertEquals(listOf(retained), viewModel.uiState.value.items)
             } finally {
                 job.cancel()
             }

@@ -1,0 +1,406 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SearchViewModelTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Settings.shared.pauseSearchHistory = true
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun failedSearchIsDistinctFromSuccessfulEmptySearchAndCanBeRetried() =
+        runTest {
+            val fail = MutableStateFlow(true)
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            "{}",
+                            if (fail.value) HttpStatusCode.TooManyRequests else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.searchQuery("query")
+                val failed = viewModel.uiState.first { it.searchFailed && !it.isSearching }
+                assertTrue(failed.searchFailed)
+                assertTrue(
+                    failed.searchSummary
+                        ?.summaries
+                        .orEmpty()
+                        .isEmpty(),
+                )
+                fail.value = false
+                viewModel.searchQuery("query")
+                val retried = viewModel.uiState.first { !it.searchFailed && !it.isSearching }
+                assertTrue(retried.searchSummary!!.summaries.isEmpty())
+                viewModel.close()
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun suggestionFailureKeepsIdleContentAvailable() =
+        runTest {
+            val client = HttpClient(MockEngine { throw IllegalStateException("offline") })
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                assertNull(repository.getSearchSuggestions("query"))
+                val viewModel = SearchViewModel(backgroundScope, repository)
+                viewModel.onQueryChange("query")
+                advanceTimeBy(301)
+                runCurrent()
+                val state = viewModel.uiState.value
+                assertEquals(
+                    SearchPresentation.IDLE,
+                    searchPresentation(
+                        state.query,
+                        state.isQuerySubmitted,
+                        state.searchSuggestions != null,
+                    ),
+                )
+                assertNull(state.searchSuggestions)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun failedContinuationPreservesCursorAndItemsForExplicitRetry() =
+        runTest {
+            val fail = MutableStateFlow(true)
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val continuation = request.url.parameters["continuation"] == "cursor"
+                        if (continuation && fail.value) {
+                            respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.ContentType, "application/json"))
+                        } else {
+                            val id = if (continuation) "two" else "one"
+                            val tracks = """[{"musicResponsiveListItemRenderer":{
+                        "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id"}]}}}],
+                        "playlistItemData":{"videoId":"$id"}
+                    }}]"""
+                            val response =
+                                if (continuation) {
+                                    """{"continuationContents":{"musicShelfContinuation":{"contents":$tracks}}}"""
+                                } else {
+                                    """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{
+                            "title":{"runs":[{"text":"Songs"}]}, "contents":$tracks,
+                            "continuations":[{"nextContinuationData":{"continuation":"cursor"}}]
+                        }}]}}}"""
+                                }
+                            respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        }
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.searchQuery("query")
+                val summary = viewModel.uiState.first { it.searchSummary != null && !it.isSearching }.searchSummary!!
+                assertFalse(summary.summaries.first().isTopResult)
+                viewModel.searchFiltered(SearchFilter.SONG)
+                viewModel.uiState.first { it.filteredResults?.continuation == "cursor" && !it.isSearching }
+                viewModel.loadMoreFilteredResults()
+                val failed = viewModel.uiState.first { it.loadMoreFailed && !it.isLoadingMore }
+                assertEquals("cursor", failed.filteredResults!!.continuation)
+                assertEquals(listOf("one"), failed.filteredResults.items.map { it.id })
+                val failedRequests = (client.engine as MockEngine).requestHistory.size
+                viewModel.loadMoreFilteredResults()
+                runCurrent()
+                assertEquals(failedRequests, (client.engine as MockEngine).requestHistory.size)
+                fail.value = false
+                viewModel.retryLoadMoreFilteredResults()
+                val retried = viewModel.uiState.first { it.filteredResults?.items?.size == 2 && !it.isLoadingMore }
+                assertFalse(retried.loadMoreFailed)
+                assertNull(retried.filteredResults!!.continuation)
+                assertEquals(listOf("one", "two"), retried.filteredResults.items.map { it.id })
+                assertEquals(failedRequests + 1, (client.engine as MockEngine).requestHistory.size)
+                viewModel.close()
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun clearHistoryPreservesEntriesWhenRemoteReadFails() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("keep me"))
+            val client = HttpClient(MockEngine { throw IllegalStateException("offline") })
+            try {
+                val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(innerTube))
+                viewModel.clearSearchHistory()
+                runCurrent()
+                assertEquals(listOf("keep me"), viewModel.uiState.value.searchHistory)
+                assertEquals(listOf("keep me"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun failedAccountClearPreservesHistoryAndReportsFailure() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("local"))
+            val engine = MockEngine { respond("unavailable", HttpStatusCode.ServiceUnavailable) }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val tube = InnerTube(client, retryDelay = {})
+                tube.cookie = "SAPISID=session"
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                viewModel.clearSearchHistory()
+                viewModel.uiState.first { it.historyMutationFailures > 0 }
+                assertEquals(listOf("local"), viewModel.uiState.value.searchHistory)
+                assertEquals(listOf("local"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun editingQueryClearsSuggestionsDuringDebounce() =
+        runTest {
+            val client =
+                HttpClient(MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.onQueryChange("first")
+                advanceTimeBy(300)
+                viewModel.uiState.first { it.searchSuggestions != null }
+                viewModel.onQueryChange("second")
+                assertNull(viewModel.uiState.value.searchSuggestions)
+                advanceTimeBy(299)
+                assertNull(viewModel.uiState.value.searchSuggestions)
+                advanceTimeBy(1)
+                viewModel.uiState.first { it.searchSuggestions != null }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun failedSearchIsDistinctFromAnEmptySearchAndCanRetryTheFilter() =
+        runTest {
+            var fail = true
+            val client =
+                HttpClient(
+                    MockEngine {
+                        if (fail) error("Unavailable")
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.searchQuery("query")
+                viewModel.uiState.first { it.searchFailed && !it.isSearching }
+                viewModel.searchFiltered(SearchFilter.SONG)
+                viewModel.uiState.first { it.searchFailed && it.selectedFilter == SearchFilter.SONG && !it.isSearching }
+                fail = false
+                viewModel.searchFiltered(SearchFilter.SONG)
+                val retried = viewModel.uiState.first { !it.searchFailed && !it.isSearching }
+                assertEquals(SearchFilter.SONG, retried.selectedFilter)
+                assertEquals(emptyList(), retried.filteredResults?.items)
+                viewModel.clearFilter()
+                val summary =
+                    viewModel.uiState.first {
+                        it.selectedFilter == null && !it.isSearching &&
+                            it.searchSummary?.onlineSearchFailed == false
+                    }
+                assertFalse(summary.searchFailed)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun accountHistoryNeverOverwritesDeviceSearches() =
+        runTest {
+            Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("device search"))
+            val remote =
+                (1..10).joinToString(",") { index ->
+                    """{"historySuggestionRenderer":{"suggestion":{"runs":[{"text":"remote $index"}]},"serviceEndpoint":{"feedbackEndpoint":{"feedbackToken":"token-$index"}}}}"""
+                }
+            var response = """{"contents":[$remote]}"""
+            val client =
+                HttpClient(MockEngine { respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                val tube = InnerTube(client, retryDelay = {})
+                tube.cookie = "SAPISID=session"
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(tube))
+                viewModel.refreshSearchHistory()
+                viewModel.uiState.first { it.remoteSearchHistoryFeedbackTokens.size == 10 }
+                assertEquals(listOf("device search"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+                response = "{}"
+                viewModel.refreshSearchHistory()
+                val refreshed = viewModel.uiState.first { it.remoteSearchHistoryFeedbackTokens.isEmpty() }
+                assertEquals(listOf("device search"), refreshed.searchHistory)
+                assertEquals(listOf("device search"), SearchHistoryCodec.decode(Settings.shared.searchHistory))
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun typingLoadsOnlySuggestionsAndSubmittingLoadsOneSummary() =
+        runTest {
+            val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.onQueryChange("partial")
+                advanceTimeBy(200)
+                viewModel.onQueryChange("complete")
+                advanceTimeBy(300)
+                val suggestions = viewModel.uiState.first { it.searchSuggestions != null }
+                runCurrent()
+                assertFalse(suggestions.isQuerySubmitted)
+                assertNull(suggestions.searchSummary)
+                assertEquals(listOf("get_search_suggestions"), engine.requestHistory.map { it.url.encodedPath.substringAfterLast('/') })
+
+                viewModel.searchQuery("complete")
+                val submitted = viewModel.uiState.first { it.searchSummary != null && !it.isSearching }
+                assertTrue(submitted.isQuerySubmitted)
+                assertNull(submitted.searchSuggestions)
+                assertEquals(
+                    listOf("get_search_suggestions", "search"),
+                    engine.requestHistory.map { it.url.encodedPath.substringAfterLast('/') },
+                )
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun explicitPreviewCancelsDebounceAndStillLoadsResults() =
+        runTest {
+            val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
+                viewModel.onQueryChange("preview")
+                advanceTimeBy(100)
+                viewModel.previewSearchQuery("preview")
+                val preview = viewModel.uiState.first { it.searchSummary != null && !it.isSearching }
+                advanceTimeBy(500)
+                runCurrent()
+                assertTrue(preview.isQuerySubmitted)
+                assertEquals(listOf("search"), engine.requestHistory.map { it.url.encodedPath.substringAfterLast('/') })
+                assertTrue(Settings.shared.searchHistory.isBlank())
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun recentSongsRespectBlocksBeforeAndAfterRestoringHistory() =
+        runTest {
+            val client = HttpClient(MockEngine { error("Recent songs must not fetch the network") })
+            try {
+                val repository = YouTubeRepository(InnerTube(client))
+                val blocked = SongItem("blocked", "Blocked", null, emptyList(), null)
+                val clean = blocked.copy(id = "clean", title = "Clean")
+                val viewModel = SearchViewModel(backgroundScope, repository)
+                runCurrent()
+                viewModel.addPlayedSearchSong(blocked)
+                viewModel.addPlayedSearchSong(clean)
+                val persisted = Settings.shared.recentPlayedSearchSongsJson
+
+                BlockedContent.rememberDislikedSong(blocked)
+                runCurrent()
+                assertEquals(listOf(clean), viewModel.uiState.value.recentSearchItems)
+                viewModel.close()
+
+                val restored = SearchViewModel(backgroundScope, repository)
+                runCurrent()
+                assertEquals(listOf(clean), restored.uiState.value.recentSearchItems)
+                BlockedContent.unblockSong(blocked.id)
+                runCurrent()
+                assertEquals(listOf(clean, blocked), restored.uiState.value.recentSearchItems)
+                assertEquals(persisted, Settings.shared.recentPlayedSearchSongsJson)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun editingVisibleRecentSongsPreservesHiddenHistoryUntilExplicitlyCleared() =
+        runTest {
+            val client = HttpClient(MockEngine { error("Recent songs must not fetch the network") })
+            try {
+                val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client)))
+                val blocked = SongItem("blocked", "Blocked", null, emptyList(), null)
+                val clean = blocked.copy(id = "clean", title = "Clean")
+                runCurrent()
+                viewModel.addPlayedSearchSong(blocked)
+                BlockedContent.rememberDislikedSong(blocked)
+                runCurrent()
+                viewModel.addPlayedSearchSong(clean)
+                assertEquals(listOf(clean), viewModel.uiState.value.recentSearchItems)
+                viewModel.removeRecentPlayedSearchSong(clean)
+                assertTrue(
+                    viewModel.uiState.value.recentSearchItems
+                        .isEmpty(),
+                )
+
+                BlockedContent.unblockSong(blocked.id)
+                runCurrent()
+                assertEquals(listOf(blocked), viewModel.uiState.value.recentSearchItems)
+                BlockedContent.rememberDislikedSong(blocked)
+                runCurrent()
+                viewModel.clearRecentPlayedSearchSongs()
+                BlockedContent.unblockSong(blocked.id)
+                runCurrent()
+                assertTrue(
+                    viewModel.uiState.value.recentSearchItems
+                        .isEmpty(),
+                )
+                assertTrue(Settings.shared.recentPlayedSearchSongsJson.isBlank())
+            } finally {
+                client.close()
+            }
+        }
+}

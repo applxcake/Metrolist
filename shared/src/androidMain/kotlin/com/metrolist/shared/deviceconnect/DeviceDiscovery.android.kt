@@ -28,6 +28,7 @@ actual class DeviceDiscoveryController actual constructor(
     context: Any,
     onError: (message: String, throwable: Throwable?) -> Unit,
     onClosed: () -> Unit,
+    onFailure: () -> Unit,
 ) {
     private val ctx = context as Context
     private val nsd = ctx.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -41,6 +42,7 @@ actual class DeviceDiscoveryController actual constructor(
     // Discovery and service-info callbacks can use different executors.
     private val reportError = onError
     private val reportClosed = onClosed
+    private val reportFailure = onFailure
     private val closeLock = Any()
     private var closeRequested = false
     private var closeReported = false
@@ -78,6 +80,7 @@ actual class DeviceDiscoveryController actual constructor(
                 ) {
                     finishRegistration(listener, shutdown)
                     reportError("mDNS register failed: ${nsdErrorName(errorCode)}", null)
+                    reportFailure()
                 }
 
                 override fun onUnregistrationFailed(
@@ -138,6 +141,7 @@ actual class DeviceDiscoveryController actual constructor(
                 ) {
                     finishDiscovery(listener, shutdown)
                     reportError("mDNS discovery start failed: ${nsdErrorName(errorCode)}", null)
+                    reportFailure()
                 }
 
                 override fun onStopDiscoveryFailed(

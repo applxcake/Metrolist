@@ -6,6 +6,8 @@ import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
@@ -16,6 +18,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -124,7 +127,7 @@ val platformSqliteJdbc =
         }
     }
 
-// JNA, QuickJS and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
+// JNA and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
 // library versions resolved; ProGuard output feeds every release package.
 val jnaPlatform =
     when (platform) {
@@ -132,18 +135,11 @@ val jnaPlatform =
         "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
         else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
     }
-val quickJsPlatform =
-    when (platform) {
-        "win" -> "windows_x64"
-        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
-        else -> if (isArm64) "linux_aarch64" else "linux_x64"
-    }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     // Jar name prefix -> the only native directory to keep. JNA and WRY share platform names.
     val keptNatives =
         mapOf(
             "jna-5" to "com/sun/jna/$jnaPlatform/",
-            "quickjs-jvm-" to "jni/$quickJsPlatform/",
             "wrywebview-" to "$jnaPlatform/",
         )
     val outputFiles = outputs.files
@@ -212,6 +208,7 @@ kotlin {
                 implementation(libs.foundation)
                 implementation(libs.material3)
                 implementation(libs.material3.adaptive)
+                implementation(libs.material3.adaptive.layout)
                 implementation(libs.ui)
                 implementation(libs.components.resources)
             }
@@ -222,7 +219,7 @@ kotlin {
                 implementation(project(":shared")) {
                     exclude(group = "org.xerial", module = "sqlite-jdbc")
                 }
-                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.desktop)
                 implementation("io.coil-kt.coil3:coil-compose:${libs.versions.coil.get()}") {
                     exclude(group = "org.jetbrains.skiko", module = "skiko")
                 }
@@ -270,6 +267,7 @@ kotlin {
         getByName("jvmTest") {
             dependencies {
                 implementation(kotlin("test"))
+                implementation(libs.ktor.client.mock)
                 // Only the transcoder test reads M4A tags back through JavaCV.
                 implementation("org.bytedeco:javacv:${libs.versions.javacv.get()}") {
                     isTransitive = false
@@ -409,7 +407,7 @@ tasks.withType<JavaExec>().configureEach {
         environment("LC_NUMERIC", "C")
         environment(
             "GDK_BACKEND",
-            providers.environmentVariable("GDK_BACKEND").orNull ?: "wayland",
+            providers.environmentVariable("GDK_BACKEND").orNull ?: "x11",
         )
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
         // Use OpenGL rendering by default, but allow user override (e.g. SOFTWARE)
@@ -437,118 +435,66 @@ tasks.withType<JavaExec>().configureEach {
         // Detect cursor theme/size so Skiko (native code) picks them up from the
         // process environment at JVM startup — injecting later via libc.setenv or
         // Java reflection is too late because Skiko caches them during JNI_OnLoad.
-        fun detectCursorTheme(): String? {
-            // 1. Already set in the shell?
-            System.getenv("XCURSOR_THEME")?.takeIf { it.isNotBlank() }?.let { return it }
-            // 2. GNOME / gsettings
-            try {
-                val p =
-                    ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
-                        .redirectErrorStream(true)
-                        .start()
-                val value =
-                    p.inputStream
-                        .bufferedReader()
-                        .readText()
-                        .trim()
-                        .removePrefix("'")
-                        .removeSuffix("'")
-                p.waitFor()
-                if (value.isNotBlank() && value != "''" && value != "''") return value
-            } catch (_: Exception) {
-            }
-            // 3. Hyprland (hyprctl)
-            try {
-                val p =
-                    ProcessBuilder("hyprctl", "getoption", "cursor:theme")
-                        .redirectErrorStream(true)
-                        .start()
-                val text = p.inputStream.bufferedReader().readText()
-                p.waitFor()
-                Regex("""string:\s*(.+)""")
-                    .find(text)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { return it }
-            } catch (_: Exception) {
-            }
-            return null
-        }
-
-        fun detectCursorSize(): String? {
-            System.getenv("XCURSOR_SIZE")?.takeIf { it.isNotBlank() }?.let { return it }
-            try {
-                val p =
-                    ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
-                        .redirectErrorStream(true)
-                        .start()
-                val value =
-                    p.inputStream
-                        .bufferedReader()
-                        .readText()
-                        .trim()
-                p.waitFor()
-                value.toIntOrNull()?.let { return it.toString() }
-            } catch (_: Exception) {
-            }
-            try {
-                val p =
-                    ProcessBuilder("hyprctl", "getoption", "cursor:size")
-                        .redirectErrorStream(true)
-                        .start()
-                val text = p.inputStream.bufferedReader().readText()
-                p.waitFor()
-                Regex("""int:\s*(\d+)""")
-                    .find(text)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.let { return it }
-            } catch (_: Exception) {
-            }
-            return null
-        }
-
-        fun detectDisplay(): String {
-            val envDisplay = System.getenv("DISPLAY")?.trim()
-            if (!envDisplay.isNullOrEmpty()) return envDisplay
-
-            val x11Dir = File("/tmp/.X11-unix")
-            if (x11Dir.isDirectory) {
-                val socket =
-                    x11Dir
-                        .listFiles()
-                        ?.filter { it.name.startsWith("X") }
-                        ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                        ?.minOrNull()
-                if (socket != null) return ":$socket"
-            }
-            val runtimeDir = System.getenv("XDG_RUNTIME_DIR")?.let(::File)
-            if (runtimeDir?.isDirectory == true) {
-                val runtimeX11Dir = File(runtimeDir, "X11")
-                if (runtimeX11Dir.isDirectory) {
-                    val socket =
-                        runtimeX11Dir
-                            .listFiles()
-                            ?.filter { it.name.startsWith("X") }
-                            ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
-                            ?.minOrNull()
-                    if (socket != null) return ":$socket"
+        fun probeCursor(vararg command: String): String? {
+            val process = runCatching { ProcessBuilder(*command).redirectErrorStream(true).start() }.getOrNull() ?: return null
+            val output = StringBuilder()
+            val reader =
+                Thread {
+                    runCatching {
+                        process.inputStream.bufferedReader().use { stream ->
+                            val buffer = CharArray(1_024)
+                            while (true) {
+                                val count = stream.read(buffer)
+                                if (count < 0) break
+                                val remaining = 4_096 - output.length
+                                if (remaining > 0) output.appendRange(buffer, 0, minOf(count, remaining))
+                            }
+                        }
+                    }
+                }.apply {
+                    isDaemon = true
+                    start()
                 }
-                val x11DisplayFile = File(runtimeDir, "x11-display")
-                if (x11DisplayFile.isFile) {
-                    val text = runCatching { x11DisplayFile.readText().trim() }.getOrNull()
-                    if (!text.isNullOrBlank()) return text
-                }
+            return try {
+                if (!process.waitFor(2, TimeUnit.SECONDS)) return null
+                reader.join(100)
+                if (reader.isAlive || process.exitValue() != 0) null else output.toString().trim()
+            } finally {
+                if (process.isAlive) process.destroyForcibly()
             }
-            return ":0"
         }
+
+        fun detectCursorTheme(): String? =
+            System.getenv("XCURSOR_THEME")?.takeIf(String::isNotBlank)
+                ?: probeCursor("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
+                    ?.removeSurrounding("'")
+                    ?.takeIf(String::isNotBlank)
+                ?: probeCursor("hyprctl", "getoption", "cursor:theme")?.let { text ->
+                    Regex("""string:\s*(.+)""")
+                        .find(text)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.trim()
+                        ?.takeIf(String::isNotBlank)
+                }
+
+        fun detectCursorSize(): String? =
+            System.getenv("XCURSOR_SIZE")?.takeIf(String::isNotBlank)
+                ?: probeCursor("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")
+                    ?.toIntOrNull()
+                    ?.takeIf { it > 0 }
+                    ?.toString()
+                ?: probeCursor("hyprctl", "getoption", "cursor:size")?.let { text ->
+                    Regex("""int:\s*(\d+)""")
+                        .find(text)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.toIntOrNull()
+                        ?.takeIf { it > 0 }
+                        ?.toString()
+                }
 
         doFirst {
-            val display = detectDisplay()
-            environment("DISPLAY", display)
-            systemProperty("DISPLAY", display)
             systemProperty("java.awt.headless", "false")
             detectTerminalLocale()?.let { locale ->
                 systemProperty("user.language", locale.language)
@@ -566,10 +512,15 @@ tasks.withType<JavaExec>().configureEach {
             detectCursorSize()?.let { size ->
                 environment("XCURSOR_SIZE", size)
             }
+            environment("METROLIST_CURSOR_CONFIGURED", "1")
         }
     }
 
     jvmArgs(desktopMemoryJvmArgs)
+    if (System.getProperty("os.name").contains("Linux")) {
+        jvmArgs("--add-opens=java.desktop/sun.awt=ALL-UNNAMED")
+        jvmArgs("--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED")
+    }
     if (System.getProperty("os.name").contains("Mac")) {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
@@ -610,12 +561,38 @@ tasks.named<ProcessResources>("jvmProcessResources") {
     dependsOn(generateSentryDebugMetaProperties)
     from(sentryDebugMetaProperties)
     from(layout.projectDirectory.dir("src/desktopMain/resources")) {
-        include("logo.svg", "logo.png", "logo_dark.png", "logo.icns")
+        include("logo.svg", "logo.png", "logo_dark.png", "logo.icns", "nucleus/nucleus-app.properties")
     }
 }
 
 compose.resources {
     packageOfResClass = "com.metrolist.desktop.generated.resources"
+}
+
+// Compose strips command-line tools from its runtime; temporarily restore java to generate the base CDS archive.
+tasks.withType<AbstractJLinkTask>().configureEach {
+    val cdsOptions = desktopMemoryJvmArgs.toList()
+    val runtimeDirectory = destinationDir
+    val toolchainHome = javaHome
+    val javaName = if (platform == "win") "java.exe" else "java"
+    inputs.property("baseCdsJvmArgs", cdsOptions)
+    doLast {
+        val runtime = runtimeDirectory.get().asFile
+        val java = runtime.resolve("bin/$javaName")
+        java.parentFile.mkdirs()
+        File(toolchainHome.get(), "bin/$javaName").copyTo(java, overwrite = true)
+        java.setExecutable(true)
+        try {
+            val process = ProcessBuilder(listOf(java.absolutePath) + cdsOptions + "-Xshare:dump").inheritIO().start()
+            if (!process.waitFor(2, TimeUnit.MINUTES)) {
+                process.destroyForcibly()
+                error("Timed out generating the runtime CDS archive")
+            }
+            check(process.exitValue() == 0) { "Failed to generate the runtime CDS archive" }
+        } finally {
+            java.delete()
+        }
+    }
 }
 
 compose.desktop {
@@ -713,7 +690,7 @@ compose.desktop {
                 } else {
                     versionComponents.joinToString(".")
                 }
-            description = "Metrolist Music Player"
+            description = "Metrolist music player"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"
 
@@ -772,12 +749,44 @@ compose.desktop {
                             <string>_fcast._tcp</string>
                             <string>_googlecast._tcp</string>
                         </array>
+                        <key>CFBundleURLTypes</key>
+                        <array>
+                            <dict>
+                                <key>CFBundleURLName</key>
+                                <string>Metrolist URL</string>
+                                <key>CFBundleURLSchemes</key>
+                                <array>
+                                    <string>metrolist</string>
+                                </array>
+                            </dict>
+                        </array>
                         """.trimIndent()
                 }
                 iconFile.set(project.file("src/desktopMain/resources/logo.icns"))
                 dmgPackageVersion = packageVersion
                 dockName = "Metrolist"
             }
+        }
+    }
+}
+
+val cdsCache =
+    when (platform) {
+        "win" -> "\$LOCALAPPDATA/Metrolist/cache"
+        "mac" -> "\$HOME/Library/Caches/com.metrolist.desktop"
+        else -> "\$METROLIST_CDS_CACHE"
+    }
+// Compose assigns launcherJvmArgs while registering its tasks after project evaluation.
+afterEvaluate {
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        if (name.startsWith("createReleaseDistributable") || name.startsWith("packageRelease")) {
+            launcherJvmArgs.addAll(
+                "-Dmetrolist.cds.cache=$cdsCache",
+                "-Xshare:auto",
+                "-XX:+VerifySharedSpaces",
+                "-XX:+AutoCreateSharedArchive",
+                "-XX:SharedArchiveFile=$cdsCache/appcds-$sentryBundleId.jsa",
+            )
         }
     }
 }

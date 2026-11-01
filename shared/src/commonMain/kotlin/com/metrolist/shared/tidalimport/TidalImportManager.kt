@@ -2,6 +2,8 @@ package com.metrolist.shared.tidalimport
 
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
 import io.ktor.client.HttpClient
@@ -20,7 +22,8 @@ class TidalImportManager internal constructor(
 ) : AutoCloseable {
     constructor() : this(::createHttpClient)
 
-    private val httpClient: HttpClient by lazy(createClient)
+    private val clientDelegate = lazy(createClient)
+    private val httpClient: HttpClient by clientDelegate
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -58,12 +61,12 @@ class TidalImportManager internal constructor(
                         header("x-tidal-session-id", sid)
                     }
                 }
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
-            if (!response.status.isSuccess()) break
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: throw ImportException(ImportErrorKey.Generic)
+            if (!response.status.isSuccess()) throw ImportException(ImportErrorKey.Generic)
 
             val root = json.parseToJsonElement(body).jsonObject
-            if (root.containsKey("errorCode")) break
-            val items = root["items"]?.jsonArray ?: break
+            if (root.containsKey("errorCode")) throw ImportException(ImportErrorKey.Generic)
+            val items = root["items"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
             if (items.isEmpty()) break
             for (item in items) {
                 val obj = item.jsonObject
@@ -113,7 +116,7 @@ class TidalImportManager internal constructor(
         var offset = 0
         val limit = 50
 
-        while (tracks.size < PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+        while (true) {
             val response =
                 withTimeout(15_000.milliseconds) {
                     httpClient.get("https://api.tidal.com/v1/$path?offset=$offset&limit=$limit") {
@@ -121,13 +124,14 @@ class TidalImportManager internal constructor(
                         header("x-tidal-session-id", sid)
                     }
                 }
-            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: break
-            if (!response.status.isSuccess()) break
+            val body = response.bodyAsTextLimited(MAX_JSON_RESPONSE_BYTES) ?: throw ImportException(ImportErrorKey.Generic)
+            if (!response.status.isSuccess()) throw ImportException(ImportErrorKey.Generic)
 
             val root = json.parseToJsonElement(body).jsonObject
-            if (root.containsKey("errorCode")) break
-            val items = root["items"]?.jsonArray ?: break
+            if (root.containsKey("errorCode")) throw ImportException(ImportErrorKey.Generic)
+            val items = root["items"]?.jsonArray ?: throw ImportException(ImportErrorKey.Generic)
             if (items.isEmpty()) break
+            if (tracks.size == PlaylistImportManager.MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
             for (item in items) {
                 val obj = item.jsonObject
                 val title = obj["title"]?.jsonPrimitive?.content?.trim() ?: continue
@@ -138,15 +142,14 @@ class TidalImportManager internal constructor(
                         ?.jsonPrimitive
                         ?.content
                         ?.trim() ?: ""
+                if (tracks.size == PlaylistImportManager.MAX_PLAYLIST_TRACKS) throw ImportException(ImportErrorKey.TooManyTracks)
                 tracks += PlaylistImportManager.CsvTrack(title, artistName, null)
             }
             onProgress(tracks.size, null)
             offset += limit
         }
 
-        check(tracks.isNotEmpty()) {
-            if (favorites) "No liked tracks found in Tidal" else "No tracks found in this Tidal playlist"
-        }
+        if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksToImport)
         return ImportedPlaylistData(title = playlistName, tracks = tracks, source = "Tidal")
     }
 
@@ -154,6 +157,7 @@ class TidalImportManager internal constructor(
         closed = true
         sessionId = null
         userId = null
+        if (clientDelegate.isInitialized()) httpClient.close()
     }
 
     enum class PlaylistType { PLAYLIST, FAVORITES }

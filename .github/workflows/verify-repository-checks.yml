@@ -4,24 +4,66 @@ on:
   push:
     branches: [ main ]
     paths:
+      - 'flatpak/**'
+      - 'packaging/**'
+      - 'flake.nix'
+      - 'scripts/generate_distribution.py'
+      - 'scripts/propose_distribution.py'
+      - 'scripts/test_distribution.py'
+      - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
+      - '.github/actions/upload-desktop-sentry/**'
+      - '.github/tests/**'
+      - 'scripts/test_tester_release_version.py'
+      - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/check_translation_mechanics.py'
+      - 'scripts/test_translation_mechanics.py'
+      - 'shared/src/commonMain/composeResources/values*/strings.xml'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
+      - 'scripts/ios_version.sh'
+      - 'scripts/import_official_translations.py'
+      - 'scripts/test_import_official_translations.py'
+      - 'scripts/kmp_only_base_strings.xml'
+      - 'scripts/kmp_translations.json'
+      - 'scripts/metromem'
+      - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
       - 'scripts/build_appimage.sh'
   pull_request:
     branches: [ main ]
     paths:
+      - 'flatpak/**'
+      - 'packaging/**'
+      - 'flake.nix'
+      - 'scripts/generate_distribution.py'
+      - 'scripts/propose_distribution.py'
+      - 'scripts/test_distribution.py'
+      - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
+      - '.github/actions/upload-desktop-sentry/**'
+      - '.github/tests/**'
+      - 'scripts/test_tester_release_version.py'
+      - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/check_translation_mechanics.py'
+      - 'scripts/test_translation_mechanics.py'
+      - 'shared/src/commonMain/composeResources/values*/strings.xml'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
+      - 'scripts/ios_version.sh'
+      - 'scripts/import_official_translations.py'
+      - 'scripts/test_import_official_translations.py'
+      - 'scripts/kmp_only_base_strings.xml'
+      - 'scripts/kmp_translations.json'
+      - 'scripts/metromem'
+      - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
       - 'scripts/build_ios.sh'
       - 'scripts/build_appimage.sh'
@@ -32,7 +74,7 @@ concurrency:
 
 jobs:
   checks:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: read
@@ -46,6 +88,36 @@ jobs:
           bash -n scripts/build_ios.sh
           python3 scripts/check_compose_resource_escapes.py
           python3 scripts/test_compose_resource_escapes.py
+          python3 scripts/check_translation_mechanics.py
+          python3 scripts/test_translation_mechanics.py
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
+          python3 scripts/test_import_official_translations.py
+          python3 scripts/test_metromem.py
+          python3 .github/tests/test_repository_checks.py
           python3 scripts/test_build_appimage.py
+          python3 scripts/test_distribution.py
+          python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+          python3 .github/tests/test_desktop_launcher.py
+          python3 .github/tests/test_release_workflows.py
+          python3 scripts/test_tester_release_version.py
+
+  flatpak:
+    name: Validate Flatpak manifest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Flatpak builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak-builder
+      - name: Validate manifest and packaging targets
+        run: |
+          flatpak-builder --show-manifest flatpak/com.metrolist.desktop.yaml > /dev/null
+          make --dry-run flatpak-deps flatpak-build flatpak-install flatpak-bundle

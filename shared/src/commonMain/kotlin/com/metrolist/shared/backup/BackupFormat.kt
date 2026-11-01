@@ -57,8 +57,25 @@ object BackupArchiveLimits {
     const val TOTAL_UNCOMPRESSED_BYTES = 600L * 1024L * 1024L
 }
 
+enum class BackupValidationFailure { UNSUPPORTED_FORMAT, UNSUPPORTED_DATABASE, TOO_LARGE, INVALID_DATA }
+
+class BackupValidationException(
+    val reason: BackupValidationFailure,
+    cause: Throwable? = null,
+    message: String = reason.name,
+) : IllegalArgumentException(message, cause)
+
+fun requireBackupSize(
+    size: Long,
+    limit: Long,
+) {
+    if (size > limit) throw BackupValidationException(BackupValidationFailure.TOO_LARGE)
+}
+
 fun BackupManifest.requireSupportedFormat() {
-    require(formatVersion in 1..BackupManifest.CURRENT_FORMAT_VERSION) { "Unsupported backup format" }
+    if (formatVersion !in 1..BackupManifest.CURRENT_FORMAT_VERSION) {
+        throw BackupValidationException(BackupValidationFailure.UNSUPPORTED_FORMAT, message = "Unsupported backup format")
+    }
 }
 
 fun shouldMigrateDatabaseLikes(settingKeys: Set<String>?): Boolean = LIKED_SONGS_SETTING_KEY !in settingKeys.orEmpty()
@@ -67,7 +84,12 @@ fun requireSupportedBackupDatabaseVersion(
     version: Int,
     currentVersion: Int,
 ) {
-    require(version == 1 || version in 36..currentVersion) { "Backup database version $version is not supported" }
+    if (version != 1 && version !in 36..currentVersion) {
+        throw BackupValidationException(
+            BackupValidationFailure.UNSUPPORTED_DATABASE,
+            message = "Backup database version $version is not supported",
+        )
+    }
 }
 
 // Holds per-query scratch rows only, so its presence says nothing about the backup's version.
@@ -86,7 +108,7 @@ fun requireSupportedBackupDatabaseTables(
             version < 50 -> ROOM_DATA_TABLES
             version < 51 -> ROOM_DATA_TABLES + "import_track_match"
             else -> ROOM_DATA_TABLES + setOf("import_track_match", "history_snapshot", "history_provenance", "history_import_policy")
-        }
+        } + (if (version >= 58) setOf("pending_scrobble") else emptySet())
     val supported =
         when {
             version == 1 -> {
@@ -100,7 +122,8 @@ fun requireSupportedBackupDatabaseTables(
             else -> {
                 ROOM_DATA_TABLES + "cached_audio" +
                     (if (version >= 50) setOf("import_track_match") else emptySet()) +
-                    (if (version >= 51) setOf("history_snapshot", "history_provenance", "history_import_policy") else emptySet())
+                    (if (version >= 51) setOf("history_snapshot", "history_provenance", "history_import_policy") else emptySet()) +
+                    (if (version >= 58) setOf("pending_scrobble") else emptySet())
             }
         }
     val speedDialTables = tables.intersect(setOf("speed_dial", "speed_dial_item"))

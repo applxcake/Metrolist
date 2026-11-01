@@ -23,6 +23,7 @@ enum class CastConnectionStatus {
 }
 
 enum class CastError {
+    DISCOVERY_FAILED,
     NO_MEDIA,
     UNSUPPORTED_STREAM,
     CONNECTION_FAILED,

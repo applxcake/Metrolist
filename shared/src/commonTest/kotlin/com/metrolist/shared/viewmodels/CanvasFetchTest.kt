@@ -15,6 +15,79 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CanvasFetchTest {
     @Test
+    fun hiddenCanvasNeverFetchesAndCompletedLookupsSurviveRepeatsAndReopening() =
+        runTest {
+            val request = CanvasFetchRequest(backgroundScope)
+            var fetches = 0
+            request.launch("downloaded-song") { fetches++ }
+            runCurrent()
+            assertEquals(0, fetches)
+
+            request.setVisible(true)
+            request.launch("downloaded-song") { fetches++ }
+            runCurrent()
+            repeat(10) {
+                request.launch("downloaded-song") { fetches++ }
+                request.setVisible(false)
+                request.setVisible(true)
+                request.launch("downloaded-song") { fetches++ }
+                runCurrent()
+            }
+            assertEquals(1, fetches)
+            request.invalidate()
+            request.launch("downloaded-song") { fetches++ }
+            runCurrent()
+            assertEquals(2, fetches)
+        }
+
+    @Test
+    fun hidingCancelsNetworkRetriesAndReopeningRestartsOnlyUnfinishedWork() =
+        runTest {
+            val request = CanvasFetchRequest(backgroundScope)
+            var fetches = 0
+            request.setVisible(true)
+            request.launch("song") {
+                retryCanvasLookup<String> {
+                    fetches++
+                    error("Network failure")
+                }
+            }
+            runCurrent()
+            request.setVisible(false)
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(1, fetches)
+            request.setVisible(true)
+            request.launch("song") { fetches++ }
+            runCurrent()
+            assertEquals(2, fetches)
+        }
+
+    @Test
+    fun switchingRequestsCancelsOldDownloadAndUnavailableResultIsRemembered() =
+        runTest {
+            val request = CanvasFetchRequest(backgroundScope)
+            val pending = CompletableDeferred<Unit>()
+            var publishedOld = false
+            var lookups = 0
+            request.setVisible(true)
+            request.launch("old") {
+                pending.await()
+                publishedOld = true
+            }
+            runCurrent()
+            request.launch("new") { lookups++ }
+            pending.complete(Unit)
+            runCurrent()
+            request.setVisible(false)
+            request.setVisible(true)
+            request.launch("new") { lookups++ }
+            runCurrent()
+            assertFalse(publishedOld)
+            assertEquals(1, lookups)
+        }
+
+    @Test
     fun playbackFailureIsReportedBeforeRefreshAndRepeatedFailureFallsBack() =
         runTest {
             val recovery = CanvasPlaybackRecovery()

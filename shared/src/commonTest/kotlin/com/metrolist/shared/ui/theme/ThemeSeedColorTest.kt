@@ -20,4 +20,19 @@ class ThemeSeedColorTest {
             assertFalse(color.blue.isNaN())
         }
     }
+
+    @Test
+    fun disablingMaterialYouAlwaysUsesTheSavedPalette() {
+        for (artworkEnabled in listOf(false, true)) {
+            assertEquals(Color(0xFF336699), resolveThemeSeedColor(false, artworkEnabled, 0xFF336699, Color.Red))
+        }
+        assertEquals(DefaultThemeColor, resolveThemeSeedColor(false, false, 0L, Color.Red))
+    }
+
+    @Test
+    fun materialYouUsesArtworkThenTheDefaultSeedInsteadOfTheSavedPalette() {
+        assertEquals(Color.Red, resolveThemeSeedColor(true, true, 0xFF336699, Color.Red))
+        assertEquals(DefaultThemeColor, resolveThemeSeedColor(true, true, 0xFF336699, null))
+        assertEquals(DefaultThemeColor, resolveThemeSeedColor(true, false, 0xFF336699, Color.Red))
+    }
 }

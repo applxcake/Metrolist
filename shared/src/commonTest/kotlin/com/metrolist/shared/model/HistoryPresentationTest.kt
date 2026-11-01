@@ -3,9 +3,41 @@ package com.metrolist.shared.model
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class HistoryPresentationTest {
+    @Test
+    fun remoteBucketsNeverBecomeExactPlaybackTimesOrDifferentMonthGroups() {
+        val entry =
+            HistoryEntryUi(
+                "remote",
+                "song",
+                "Title",
+                "Artist",
+                null,
+                null,
+                now,
+                null,
+                remoteDateLabel = "September 2026",
+            )
+        assertEquals("September 2026", historyEntryTimeText(entry, HistorySortMode.NEWEST) { error("Remote time was estimated") })
+        val groups = groupHistory(listOf(entry), now, emptyMap(), { error("Remote month was inferred") }, utc)
+        assertEquals(listOf("September 2026"), groups.keys.toList())
+        assertEquals("local time", historyEntryTimeText(entry.copy(remoteDateLabel = null), HistorySortMode.NEWEST) { "local time" })
+        val legacy = entry.copy(remoteDateLabel = null, hasEstimatedDate = true)
+        assertNull(historyEntryTimeText(legacy, HistorySortMode.NEWEST) { error("Legacy import was shown as recent playback") })
+        assertEquals(
+            "September 2026",
+            historyEntryTimeText(legacy.copy(remoteDateLabel = entry.remoteDateLabel), HistorySortMode.NEWEST) { error("Date label lost") },
+        )
+        val measured = legacy.copy(playTimeMs = 30_000)
+        assertEquals(
+            "0:30",
+            historyEntryTimeText(measured, HistorySortMode.PLAY_TIME) { error("Duration lost") },
+        )
+    }
+
     @Test
     fun groupingFormatsEachLocalMonthOnce() {
         val dates = listOf("2026-07-01T00:00:00Z", "2026-07-02T00:00:00Z", "2025-07-01T00:00:00Z")
@@ -42,32 +74,12 @@ class HistoryPresentationTest {
     }
 
     @Test
-    fun formatsTimeTextBasedOnSortMode() {
-        val entry =
-            HistoryEntryUi(
-                id = "1",
-                songId = "song-1",
-                title = "Song",
-                artists = "Artist",
-                album = null,
-                thumbnailUrl = null,
-                playedAt = now,
-                remoteFeedbackToken = null,
-                playTimeMs = 123_000L,
-            )
-
-        assertEquals("2:03", historyEntryTimeText(entry, HistorySortMode.PLAY_TIME) { "5 minutes ago" })
-        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.NEWEST) { "5 minutes ago" })
-        assertEquals("5 minutes ago", historyEntryTimeText(entry, HistorySortMode.TITLE) { "5 minutes ago" })
-    }
-
-    @Test
-    fun selectingAndDeselectingDisplayedHistoryPreservesHiddenSelections() {
+    fun deselectingAllHistoryClearsHiddenSelections() {
         val selected = setOf("hidden", "first")
         val displayed = setOf("first", "second")
         val all = toggleDisplayedHistorySelection(selected, displayed)
         assertEquals(setOf("hidden", "first", "second"), all)
-        assertEquals(setOf("hidden"), toggleDisplayedHistorySelection(all, displayed))
+        assertEquals(emptySet<String>(), toggleDisplayedHistorySelection(all, displayed))
         assertEquals(emptySet<String>(), toggleDisplayedHistorySelection(emptySet(), emptySet()))
     }
 

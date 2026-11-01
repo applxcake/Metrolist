@@ -9,8 +9,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
@@ -45,24 +48,38 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,15 +94,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import org.jetbrains.compose.resources.stringResource
 
 @Stable
 class CursorContextMenuState {
     var expanded by mutableStateOf(false)
         private set
     var offset by mutableStateOf(DpOffset.Zero)
+        private set
+
+    var isMouseInput by mutableStateOf(false)
         private set
 
     fun open() {
@@ -104,7 +128,9 @@ class CursorContextMenuState {
     internal fun updateCursor(
         position: Offset,
         density: Density,
+        pointerType: PointerType,
     ) {
+        isMouseInput = pointerType == PointerType.Mouse
         with(density) { offset = DpOffset(position.x.toDp(), position.y.toDp()) }
     }
 }
@@ -112,48 +138,90 @@ class CursorContextMenuState {
 @Composable
 fun rememberCursorContextMenuState(): CursorContextMenuState = remember { CursorContextMenuState() }
 
-fun Modifier.cursorContextMenu(
-    state: CursorContextMenuState,
-    openOnSecondaryClick: Boolean = true,
-): Modifier =
+val LocalContextMenuAnchor = staticCompositionLocalOf { CursorContextMenuState() }
+
+fun Modifier.contextMenuAnchor(state: CursorContextMenuState): Modifier =
     composed {
         val density = LocalDensity.current
-        var windowOrigin by remember(state) { mutableStateOf(Offset.Zero) }
-        onGloballyPositioned { coordinates -> windowOrigin = coordinates.localToWindow(Offset.Zero) }
-            .onPreviewKeyEvent { event ->
-                val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
-                if (event.type == KeyEventType.KeyDown && opensMenu) {
-                    state.openAnchored()
-                    true
-                } else {
-                    false
-                }
-            }.pointerInput(state, density, windowOrigin) {
+        var origin by remember { mutableStateOf(Offset.Zero) }
+        onGloballyPositioned { origin = it.localToWindow(Offset.Zero) }
+            .pointerInput(state, density, origin) {
                 awaitPointerEventScope {
                     while (true) {
-                        val event = awaitPointerEvent()
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            event.changes.firstOrNull()?.let { state.updateCursor(windowOrigin + it.position, density) }
-                            if (openOnSecondaryClick && event.buttons.isSecondaryPressed) state.open()
+                            event.changes.firstOrNull()?.let { state.updateCursor(origin + it.position, density, it.type) }
                         }
                     }
                 }
             }
     }
 
+fun Modifier.cursorContextMenu(
+    state: CursorContextMenuState,
+    openOnSecondaryClick: Boolean = true,
+): Modifier =
+    // Let focused cards select their menu item before the container handles the key.
+    onKeyEvent { event ->
+        val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
+        if (event.type == KeyEventType.KeyDown && opensMenu) {
+            state.openAnchored()
+            true
+        } else {
+            false
+        }
+    }.contextMenuAnchor(state)
+        .onSecondaryClick(if (openOnSecondaryClick) state::open else null)
+
+@Composable
+fun Modifier.artworkMenuActions(onShowMenu: (() -> Unit)?): Modifier {
+    if (onShowMenu == null) return this
+    val label = stringResource(Res.string.more_options)
+    return onPreviewKeyEvent { event ->
+        val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
+        if (event.type == KeyEventType.KeyDown && opensMenu) {
+            onShowMenu()
+            true
+        } else {
+            false
+        }
+    }.semantics {
+        customActions =
+            listOf(
+                CustomAccessibilityAction(label) {
+                    onShowMenu()
+                    true
+                },
+            )
+    }.onSecondaryClick(onShowMenu)
+}
+
 fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
     if (onClick == null) {
         this
     } else {
         pointerInput(onClick) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) onClick()
-                }
+            awaitEachGesture {
+                val down = awaitSecondaryDown()
+                down.consume()
+                onClick()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
             }
         }
     }
+
+internal suspend fun AwaitPointerEventScope.awaitSecondaryDown(): PointerInputChange {
+    // Compose's awaitFirstDown accepts only the primary mouse button on desktop.
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        if (event.buttons.isSecondaryPressed) {
+            event.changes.firstOrNull { it.changedToDown() }?.let { return it }
+        }
+    }
+}
 
 @Composable
 fun CursorDropdownMenu(
@@ -235,7 +303,7 @@ fun CursorDropdownMenu(
                         modifier
                             .widthIn(min = 200.dp, max = 400.dp)
                             .heightIn(max = 720.dp)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScrollWithDrag(rememberScrollState())
                             .padding(vertical = 8.dp),
                     content = content,
                 )
@@ -315,6 +383,43 @@ fun MediaContextMenu(
 }
 
 @Composable
+fun MediaContextMenu(
+    expanded: Boolean,
+    offset: DpOffset,
+    onDismiss: () -> Unit,
+    model: @Composable () -> MediaMenuModel,
+) {
+    CursorDropdownMenu(expanded, offset, onDismiss) {
+        val menu = model()
+        val topActions = menu.headerActions + menu.primaryActions
+        val groups =
+            (
+                if (topActions.size <=
+                    3
+                ) {
+                    menu.actionGroups
+                } else {
+                    listOf(menu.headerActions) + menu.actionGroups
+                }
+            ).filter { it.isNotEmpty() }
+        Column(Modifier.width(360.dp).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MediaContextMenuHeader(
+                menu.title,
+                menu.subtitle,
+                menu.thumbnail,
+                menu.fallbackIcon,
+                Modifier.size(52.dp),
+                menu.isExplicit,
+                menu.subtitleLinks,
+                menu.thumbnailAspectRatio,
+            )
+            ExpressiveMenuPrimaryActions(if (topActions.size <= 3) topActions else menu.primaryActions)
+            groups.forEachIndexed { index, actions -> ExpressiveMenuActionGroup(actions, index, groups.size) }
+        }
+    }
+}
+
+@Composable
 private fun MediaContextMenuHeader(
     title: String,
     subtitle: String?,
@@ -391,10 +496,12 @@ private fun MediaContextMenuHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
     val visibleActions = actions.take(3)
     if (visibleActions.isEmpty()) return
+    val hapticFeedback = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -424,12 +531,32 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
                     }
                 }
             Surface(
-                onClick = action.onClick,
-                enabled = action.enabled,
-                modifier = Modifier.weight(1f).heightIn(min = 76.dp),
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 76.dp)
+                        .semantics { role = Role.Button }
+                        .clip(shape)
+                        .then(
+                            if (action.enabled) {
+                                if (action.onLongClick != null) {
+                                    Modifier.combinedClickable(
+                                        onClick = action.onClick,
+                                        onLongClick = {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            action.onLongClick.invoke()
+                                        },
+                                    )
+                                } else {
+                                    Modifier.clickable(onClick = action.onClick)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 10.dp),

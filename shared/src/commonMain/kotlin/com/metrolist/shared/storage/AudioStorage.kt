@@ -4,6 +4,8 @@ import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 internal const val IOS_QUARANTINED_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT_QUARANTINED"
@@ -22,6 +24,12 @@ internal fun canUseDownloadedAudio(
     entry: CachedAudioEntity,
     fileIsValid: Boolean,
 ): Boolean = isAvailableDownload(entry) && fileIsValid
+
+/** iOS moves the app container on every update or reinstall; the files survive but stored absolute paths go stale. */
+internal fun rebasedAudioPath(
+    filePath: String,
+    directory: String,
+): String? = filePath.takeUnless { it.startsWith("$directory/") }?.let { "$directory/${it.substringAfterLast('/')}" }
 
 internal fun shouldRetainAudioFile(
     entry: CachedAudioEntity,
@@ -42,11 +50,12 @@ internal suspend fun <T> replaceAudioAfterCommit(
     previousPath: String?,
     commit: suspend () -> Pair<String, T>,
     deleteFile: (String) -> Unit,
-): T {
-    val (publishedPath, result) = commit()
-    if (previousPath != null && previousPath != publishedPath) deleteFile(previousPath)
-    return result
-}
+): T =
+    withContext(NonCancellable) {
+        val (publishedPath, result) = commit()
+        if (previousPath != null && previousPath != publishedPath) deleteFile(previousPath)
+        result
+    }
 
 internal suspend fun removeAudioAfterFileDeletion(
     entry: CachedAudioEntity,

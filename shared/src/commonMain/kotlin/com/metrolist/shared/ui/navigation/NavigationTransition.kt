@@ -1,24 +1,32 @@
 package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 
-fun navigationEnterTransition(): EnterTransition {
-    val spec = tween<Float>(durationMillis = 200)
-    return scaleIn(initialScale = 0.9f, animationSpec = spec) + fadeIn(animationSpec = spec)
+/** The one screen transition used for every push, pop and predictive back, driven by the theme's Expressive [MotionScheme]. */
+@Immutable
+class NavigationMotion internal constructor(
+    private val scheme: MotionScheme,
+) {
+    fun transition(): ContentTransform =
+        (scaleIn(scheme.fastSpatialSpec(), initialScale = 0.96f) + fadeIn(scheme.fastEffectsSpec()))
+            .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(scheme.fastEffectsSpec()))
 }
 
-fun navigationExitTransition(): ExitTransition {
-    val spec = tween<Float>(durationMillis = 200)
-    return scaleOut(targetScale = 0.9f, animationSpec = spec) + fadeOut(animationSpec = spec)
+@Composable
+fun rememberNavigationMotion(): NavigationMotion {
+    val scheme = MaterialTheme.motionScheme
+    return remember(scheme) { NavigationMotion(scheme) }
 }
 
 @Composable
@@ -26,11 +34,10 @@ fun NavigationTransition(
     route: Screen,
     content: @Composable (Screen) -> Unit,
 ) {
-    val enter = navigationEnterTransition()
-    val exit = navigationExitTransition()
+    val motion = rememberNavigationMotion()
     AnimatedContent(
         targetState = route,
-        transitionSpec = { enter togetherWith exit },
+        transitionSpec = { motion.transition() },
         label = "navigationTransition",
     ) { destination ->
         content(destination)

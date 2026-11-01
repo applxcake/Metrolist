@@ -8,6 +8,48 @@ import kotlin.test.assertTrue
 
 class DeviceConnectUrlTest {
     @Test
+    fun parsesManualLanAndVpnEndpoints() {
+        for (host in listOf("10.1.2.3", "172.16.0.1", "192.168.1.4", "100.64.0.1", "100.127.255.254")) {
+            assertEquals(DeviceConnectEndpoint(host, 43210), parseDeviceConnectEndpoint(" $host:43210 "))
+            assertTrue(isDeviceConnectLanHost(host))
+        }
+        for (host in listOf("fd7a:115c:a1e0::1", "fe80::1%wlan0")) {
+            assertEquals(DeviceConnectEndpoint(host, 65535), parseDeviceConnectEndpoint("[$host]:65535"))
+        }
+    }
+
+    @Test
+    fun rejectsMalformedOrNonlocalManualEndpoints() {
+        listOf(
+            "100.63.255.255:80",
+            "100.128.0.1:80",
+            "8.8.8.8:80",
+            "127.0.0.1:80",
+            "[2001:db8::1]:80",
+            "[::1]:80",
+            "[ff02::1]:80",
+            "example.com:80",
+            "100.64.0.1",
+            "100.64.0.1:0",
+            "100.64.0.1:65536",
+            "100.64.0.1:-1",
+            "100.64.0.1:+80",
+            "100.64.0.1:999999999999",
+            "100.64.0.1:",
+            "100.64.0.1:80/connect",
+            "user@100.64.0.1:80",
+            "ws://100.64.0.1:80",
+            "100.064.0.1:80",
+            "100.64.0.256:80",
+            "[100.64.0.1]:80",
+            "fd00::1:80",
+            "[fd00::1]80",
+            "[fd00::1]:80:90",
+            "[fd00::1%]@example.com]:80",
+        ).forEach { assertNull(parseDeviceConnectEndpoint(it), it) }
+    }
+
+    @Test
     fun formatsIpv4Host() {
         assertEquals("ws://192.168.1.20:8765/connect", deviceConnectWebSocketUrl("192.168.1.20", 8765))
     }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.background
@@ -14,19 +16,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +56,8 @@ import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.available_devices
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.connected_devices
+import com.metrolist.shared.generated.resources.device_connect_default_device
+import com.metrolist.shared.generated.resources.device_connect_default_device_description
 import com.metrolist.shared.generated.resources.device_connect_enable
 import com.metrolist.shared.generated.resources.device_connect_grant_permission
 import com.metrolist.shared.generated.resources.device_connect_pair_hint
@@ -55,9 +67,11 @@ import com.metrolist.shared.generated.resources.no_compatible_devices
 import com.metrolist.shared.generated.resources.no_device_connected
 import com.metrolist.shared.generated.resources.no_device_found
 import com.metrolist.shared.generated.resources.no_other_devices_nearby
+import com.metrolist.shared.generated.resources.none
 import com.metrolist.shared.generated.resources.scrobble_connecting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -84,7 +98,7 @@ fun ConnectedDevicesContent(
     val empty = activeCast == null && activePeer == null && availableCast.isEmpty() && availablePeers.isEmpty()
     val connectingLabel = stringResource(Res.string.scrobble_connecting)
     Column(
-        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -98,7 +112,7 @@ fun ConnectedDevicesContent(
                         heading()
                     },
             )
-            FilledTonalIconButton(onClick = onClose, modifier = closeButtonModifier) {
+            FilledTonalIconButton(onClick = onClose, modifier = closeButtonModifier, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
             }
         }
@@ -201,8 +215,42 @@ fun ConnectedDevicesContent(
             }?.let { Text(stringResource(it.stringResource), color = MaterialTheme.colorScheme.error) }
         if (syncState.error != null || syncState.controllerIds.isNotEmpty()) DeviceConnectPlaybackStatus(syncState)
         if (deviceState != null) {
+            val pairedDevices = deviceState.pairedDevices
+            if (pairedDevices.isNotEmpty()) {
+                var defaultDeviceId by Settings.shared::deviceConnectDefaultDeviceId
+                var showDefaults by remember { mutableStateOf(false) }
+                DeviceSectionTitle(stringResource(Res.string.device_connect_default_device))
+                Text(
+                    stringResource(Res.string.device_connect_default_device_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box {
+                    TextButton(onClick = { showDefaults = true }, shapes = ButtonDefaults.shapes()) {
+                        Text(pairedDevices.firstOrNull { it.deviceId == defaultDeviceId }?.deviceName ?: stringResource(Res.string.none))
+                    }
+                    DropdownMenu(expanded = showDefaults, onDismissRequest = { showDefaults = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.none)) },
+                            onClick = {
+                                defaultDeviceId = ""
+                                showDefaults = false
+                            },
+                        )
+                        pairedDevices.forEach { device ->
+                            DropdownMenuItem(
+                                text = { Text(device.deviceName) },
+                                onClick = {
+                                    defaultDeviceId = device.deviceId
+                                    showDefaults = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             if (!deviceState.enabled && onEnableDeviceConnect != null) {
-                Button(onClick = onEnableDeviceConnect, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onEnableDeviceConnect, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                     Text(
                         stringResource(
                             if (permissionRequired) Res.string.device_connect_grant_permission else Res.string.device_connect_enable,
@@ -309,8 +357,12 @@ private fun ConnectedDeviceRow(
                 Text(name, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (connecting) CircularProgressIndicator(Modifier.size(20.dp))
-            if (connected) IconButton(onClick = onClick) { Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.disconnect_cast)) }
+            if (connecting) LoadingIndicator(Modifier.size(20.dp))
+            if (connected) {
+                IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+                    Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.disconnect_cast))
+                }
+            }
         }
     }
 }

@@ -83,7 +83,7 @@ internal suspend fun <T> collectPageBranches(
 
     while (pending.isNotEmpty()) {
         val batch = mutableListOf<ContinuationBranch>()
-        while (pending.isNotEmpty() && requests + batch.size < maxRequests) {
+        while (pending.isNotEmpty() && batch.size < 4 && requests + batch.size < maxRequests) {
             val branch = pending.removeFirst()
             if (seen.add(branch.token)) {
                 batch.add(branch)
@@ -139,7 +139,11 @@ internal suspend fun <T> collectPageBranches(
     return PaginationResult(items, complete = visited == scheduled.size)
 }
 
-internal fun JsonElement?.findContinuationToken(): String? = findContinuationTokens().singleOrNull()
+internal fun JsonElement?.findContinuationToken(): String? {
+    val tokens = mutableSetOf<String>()
+    collectContinuationTokens(tokens, limit = 2)
+    return tokens.singleOrNull()
+}
 
 internal fun JsonElement?.findContinuationTokens(): Set<String> {
     val tokens = mutableSetOf<String>()
@@ -147,30 +151,36 @@ internal fun JsonElement?.findContinuationTokens(): Set<String> {
     return tokens
 }
 
-private fun JsonElement?.collectContinuationTokens(tokens: MutableSet<String>) {
+private fun JsonElement?.collectContinuationTokens(
+    tokens: MutableSet<String>,
+    limit: Int = Int.MAX_VALUE,
+) {
+    if (tokens.size >= limit) return
     when (this) {
         null -> {
             return
         }
 
         is JsonArray -> {
-            forEach { it.collectContinuationTokens(tokens) }
+            forEach { if (tokens.size >= limit) return else it.collectContinuationTokens(tokens, limit) }
         }
 
         is JsonObject -> {
-            listOfNotNull(
-                this["nextContinuationData"]
-                    ?.jsonObject
-                    ?.get("continuation")
-                    ?.jsonPrimitive
-                    ?.contentOrNull,
-                this["continuationCommand"]
-                    ?.jsonObject
-                    ?.get("token")
-                    ?.jsonPrimitive
-                    ?.contentOrNull,
-            ).mapNotNull(String::normalizedContinuation).forEach(tokens::add)
-            values.forEach { it.collectContinuationTokens(tokens) }
+            this["nextContinuationData"]
+                ?.jsonObject
+                ?.get("continuation")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                .normalizedContinuation()
+                ?.let(tokens::add)
+            this["continuationCommand"]
+                ?.jsonObject
+                ?.get("token")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                .normalizedContinuation()
+                ?.let(tokens::add)
+            values.forEach { if (tokens.size >= limit) return else it.collectContinuationTokens(tokens, limit) }
         }
 
         else -> {

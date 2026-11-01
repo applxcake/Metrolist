@@ -1,6 +1,7 @@
 package com.metrolist.android.update
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -19,6 +20,7 @@ import com.metrolist.shared.generated.resources.updates_notification_text
 import com.metrolist.shared.generated.resources.updates_notification_title
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.update.ReleaseVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -146,8 +148,7 @@ object AppUpdateManager {
             return check(context, notify = Settings.shared.updateNotifications)
         }
 
-        val cached = cachedAvailableRelease()
-        mutableReleases.value = cachedReleases().ifEmpty { listOfNotNull(cached) }
+        val cached = withContext(Dispatchers.IO) { cachedAvailableRelease() }
         mutableState.value =
             if (cached == null) {
                 AppUpdateState.UpToDate(Settings.shared.lastUpdateCheckTimestamp)
@@ -157,9 +158,17 @@ object AppUpdateManager {
         return cached
     }
 
+    suspend fun loadReleaseHistory() =
+        withContext(Dispatchers.IO) {
+            operationMutex.withLock {
+                if (mutableReleases.value.isEmpty()) mutableReleases.value = cachedReleases()
+            }
+        }
+
     suspend fun check(
         context: Context,
         notify: Boolean = false,
+        crashRecovery: Boolean = false,
     ): GitHubRelease? =
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
@@ -169,7 +178,7 @@ object AppUpdateManager {
                     else -> Unit
                 }
                 mutableState.value = AppUpdateState.Checking
-                Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
+                if (!crashRecovery) Settings.shared.lastUpdateCheckAttemptTimestamp = System.currentTimeMillis()
                 runCatching {
                     val request =
                         Request
@@ -184,29 +193,32 @@ object AppUpdateManager {
                             check(response.isSuccessful) { "GitHub returned ${response.code}" }
                             json
                                 .decodeFromString<List<GitHubRelease>>(checkNotNull(response.body).string())
-                                .filter { release -> !release.draft && SemanticVersion.parse(release.tagName) != null }
+                                .filter { release -> !release.draft && ReleaseVersion.parse(release.tagName) != null }
                                 .sortedWith { left, right -> compareVersions(right.version, left.version) }
                         }
                     mutableReleases.value = publicReleases
-                    Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
+                    if (!crashRecovery) Settings.shared.cachedUpdateReleasesJson = json.encodeToString(publicReleases)
                     val now = System.currentTimeMillis()
-                    Settings.shared.lastUpdateCheckTimestamp = now
+                    if (!crashRecovery) Settings.shared.lastUpdateCheckTimestamp = now
                     val update = publicReleases.firstOrNull { compareVersions(it.version, currentVersion) > 0 }
-                    Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
+                    if (!crashRecovery) Settings.shared.cachedAvailableUpdateJson = update?.let { json.encodeToString(it) }.orEmpty()
                     mutableState.value = if (update == null) AppUpdateState.UpToDate(now) else AppUpdateState.Available(update)
-                    if (update != null && notify) notifyAvailable(context, update)
+                    if (update != null && notify && !crashRecovery) notifyAvailable(context, update)
                     update
                 }.getOrElse {
-                    val cached = cachedAvailableRelease()
+                    val cached = if (crashRecovery) null else cachedAvailableRelease()
                     mutableState.value = cached?.let(AppUpdateState::Available) ?: AppUpdateState.Error(UpdateFailure.CHECK)
                     cached
                 }
             }
         }
 
+    // Keep the physical free-space reserve without reclaiming other apps' caches for an update.
+    @SuppressLint("UsableSpace")
     suspend fun download(
         context: Context,
         release: GitHubRelease,
+        crashRecovery: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         operationMutex.withLock {
             when (val active = mutableState.value) {
@@ -269,7 +281,7 @@ object AppUpdateManager {
                     mutableState.value = AppUpdateState.Error(UpdateFailure.DIGEST, release)
                     return@runCatching
                 }
-                Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
+                if (!crashRecovery) Settings.shared.pendingUpdateReleaseJson = json.encodeToString(release)
                 mutableState.value = AppUpdateState.Downloaded(release, output)
             }.onFailure {
                 mutableState.value =
@@ -287,51 +299,56 @@ object AppUpdateManager {
         activeDownload?.cancel()
     }
 
-    fun canInstallPackages(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
+    // Before Android 8 unknown sources is a global setting checked by the installer prompt itself.
+    fun canInstallPackages(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
-    fun install(
+    suspend fun install(
         context: Context,
         downloaded: AppUpdateState.Downloaded,
-    ): Boolean {
-        val installer = context.packageManager.packageInstaller
-        var sessionId = -1
-        return runCatching {
-            if (!verifyApkIdentity(context, downloaded.file)) {
-                downloaded.file.delete()
-                error("Update package identity does not match the installed app")
-            }
-            val params =
-                PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                    setAppPackageName(context.packageName)
-                    setSize(downloaded.file.length())
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                    }
+        crashRecovery: Boolean = false,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            mutableState.value = downloaded.copy(installing = true)
+            val installer = context.packageManager.packageInstaller
+            var sessionId = -1
+            runCatching {
+                if (!verifyApkIdentity(context, downloaded.file)) {
+                    downloaded.file.delete()
+                    error("Update package identity does not match the installed app")
                 }
-            sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                downloaded.file.inputStream().use { input ->
-                    session.openWrite("base.apk", 0, downloaded.file.length()).use { output ->
-                        input.copyTo(output)
-                        session.fsync(output)
+                val params =
+                    PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                        setAppPackageName(context.packageName)
+                        setSize(downloaded.file.length())
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                        }
                     }
+                sessionId = installer.createSession(params)
+                installer.openSession(sessionId).use { session ->
+                    downloaded.file.inputStream().use { input ->
+                        session.openWrite("base.apk", 0, downloaded.file.length()).use { output ->
+                            input.copyTo(output)
+                            session.fsync(output)
+                        }
+                    }
+                    val receiver = if (crashRecovery) CrashUpdateInstallReceiver::class.java else UpdateInstallReceiver::class.java
+                    // FLAG_MUTABLE: the installer fills in the status extras.
+                    val callback =
+                        PendingIntent.getBroadcast(
+                            context,
+                            sessionId,
+                            Intent(context, receiver),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                        )
+                    session.commit(callback.intentSender)
                 }
-                // FLAG_MUTABLE: the installer fills in the status extras.
-                val callback =
-                    PendingIntent.getBroadcast(
-                        context,
-                        sessionId,
-                        Intent(context, UpdateInstallReceiver::class.java),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                    )
-                mutableState.value = downloaded.copy(installing = true)
-                session.commit(callback.intentSender)
-            }
-        }.onFailure {
-            if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
-            mutableState.value = downloaded.copy(installing = false)
-        }.isSuccess
-    }
+            }.onFailure {
+                if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
+                mutableState.value = downloaded.copy(installing = false)
+            }.isSuccess
+        }
 
     internal fun onInstallFinished(success: Boolean) {
         val current = mutableState.value as? AppUpdateState.Downloaded ?: return
@@ -426,7 +443,13 @@ object AppUpdateManager {
     ): Boolean =
         runCatching {
             val packageManager = context.packageManager
-            val flags = PackageManager.GET_SIGNING_CERTIFICATES
+            val flags =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    PackageManager.GET_SIGNING_CERTIFICATES
+                } else {
+                    @Suppress("DEPRECATION")
+                    PackageManager.GET_SIGNATURES
+                }
             val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
             if (archive.packageName != context.packageName) return false
             val installed = packageManager.getPackageInfo(context.packageName, flags)
@@ -437,10 +460,21 @@ object AppUpdateManager {
             )
         }.getOrDefault(false)
 
-    private fun PackageInfo.currentSignerBytes(): List<ByteArray> = signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+    private fun PackageInfo.currentSignerBytes(): List<ByteArray> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.apkContentsSigners.orEmpty().map { it.toByteArray() }
+        } else {
+            @Suppress("DEPRECATION")
+            signatures.orEmpty().map { it.toByteArray() }
+        }
 
+    // Signing key rotation history only exists from Android 9.
     private fun PackageInfo.signerHistoryBytes(): List<ByteArray> =
-        signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }
+        } else {
+            emptyList()
+        }
 
     internal fun signerDigestsMatch(
         installedCurrentSigners: List<ByteArray>,
@@ -460,8 +494,8 @@ object AppUpdateManager {
         left: String,
         right: String,
     ): Int {
-        val parsedLeft = SemanticVersion.parse(left) ?: return 0
-        val parsedRight = SemanticVersion.parse(right) ?: return 0
+        val parsedLeft = ReleaseVersion.parse(left) ?: return 0
+        val parsedRight = ReleaseVersion.parse(right) ?: return 0
         return parsedLeft.compareTo(parsedRight)
     }
 }
@@ -477,51 +511,3 @@ private val PREFERRED_APK_NAMES =
         "nightly-Metrolist-Android-release.apk",
     )
 private val BLOCKED_APK_MARKERS = listOf("debug", "unsigned", "unaligned", "test", "benchmark")
-
-private data class SemanticVersion(
-    val major: Int,
-    val minor: Int,
-    val patch: Int,
-    val prerelease: List<String>,
-) : Comparable<SemanticVersion> {
-    override fun compareTo(other: SemanticVersion): Int {
-        major.compareTo(other.major).takeIf { it != 0 }?.let { return it }
-        minor.compareTo(other.minor).takeIf { it != 0 }?.let { return it }
-        patch.compareTo(other.patch).takeIf { it != 0 }?.let { return it }
-        if (prerelease.isEmpty() && other.prerelease.isNotEmpty()) return 1
-        if (prerelease.isNotEmpty() && other.prerelease.isEmpty()) return -1
-        repeat(maxOf(prerelease.size, other.prerelease.size)) { index ->
-            val left = prerelease.getOrNull(index) ?: return -1
-            val right = other.prerelease.getOrNull(index) ?: return 1
-            val leftNumber = left.toIntOrNull()
-            val rightNumber = right.toIntOrNull()
-            val comparison =
-                when {
-                    leftNumber != null && rightNumber != null -> leftNumber.compareTo(rightNumber)
-                    leftNumber != null -> -1
-                    rightNumber != null -> 1
-                    else -> left.compareTo(right)
-                }
-            if (comparison != 0) return comparison
-        }
-        return 0
-    }
-
-    companion object {
-        private val pattern = Regex("^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$")
-
-        fun parse(value: String): SemanticVersion? {
-            val match = pattern.matchEntire(value) ?: return null
-            return SemanticVersion(
-                major = match.groupValues[1].toIntOrNull() ?: return null,
-                minor = match.groupValues[2].toIntOrNull() ?: return null,
-                patch = match.groupValues[3].toIntOrNull() ?: return null,
-                prerelease =
-                    match.groupValues[4]
-                        .takeIf(String::isNotEmpty)
-                        ?.split('.')
-                        .orEmpty(),
-            )
-        }
-    }
-}

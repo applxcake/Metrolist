@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Box
@@ -8,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.desktop.ui.components.WebViewAvailabilityLoading
 import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.shared.generated.resources.Res
@@ -52,7 +57,9 @@ internal fun <T : Any> ProviderLoginDialog(
 ) {
     ProviderLoginWindow(title, onDismissRequest) {
         val webKitAvailable = rememberLinuxWebKitAvailable()
-        if (!webKitAvailable && !OsUtil.isWindows && !OsUtil.isMac) {
+        if (webKitAvailable == null) {
+            WebViewAvailabilityLoading()
+        } else if (!webKitAvailable && !OsUtil.isWindows && !OsUtil.isMac) {
             WebViewUnavailableContent(
                 title = title,
                 onDismissRequest = onDismissRequest,
@@ -104,7 +111,7 @@ private fun <T : Any> ProviderLoginContent(
 
     Column(Modifier.fillMaxSize()) {
         if (webViewState.loadingState is LoadingState.Loading) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         WebView(
             state = webViewState,
@@ -124,7 +131,7 @@ private fun <T : Any> ProviderLoginContent(
                     modifier = Modifier.weight(1f),
                     color = if (extractionFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             }
         }
     }

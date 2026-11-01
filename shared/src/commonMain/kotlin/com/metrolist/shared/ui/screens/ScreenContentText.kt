@@ -8,6 +8,7 @@ import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
@@ -21,7 +22,6 @@ import com.metrolist.shared.generated.resources.collection_sort_oldest
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.delete_all_recent_from_searches_question
 import com.metrolist.shared.generated.resources.delete_all_recent_searches_question
-import com.metrolist.shared.generated.resources.deselect_all
 import com.metrolist.shared.generated.resources.duration
 import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.file_size
@@ -56,6 +56,7 @@ import com.metrolist.shared.generated.resources.most_viewed_videos
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.my_top_100
+import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.new_label
 import com.metrolist.shared.generated.resources.new_releases
 import com.metrolist.shared.generated.resources.other_versions
@@ -83,14 +84,12 @@ import com.metrolist.shared.generated.resources.remove_recent_search_description
 import com.metrolist.shared.generated.resources.remove_recent_search_item_action
 import com.metrolist.shared.generated.resources.remove_recent_search_item_description
 import com.metrolist.shared.generated.resources.remove_recent_search_question
-import com.metrolist.shared.generated.resources.remove_selected_count
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_library
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.generated.resources.search_songs_artists_podcasts
-import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
 import com.metrolist.shared.generated.resources.shuffle
@@ -113,6 +112,7 @@ import com.metrolist.shared.generated.resources.tracks
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.generated.resources.use_search_text
 import com.metrolist.shared.generated.resources.use_suggestion
+import com.metrolist.shared.generated.resources.verified_artists
 import com.metrolist.shared.generated.resources.voice_search
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
@@ -163,6 +163,7 @@ fun libraryContentText() =
     LibraryContentText(
         filterLabels =
             mapOf(
+                LibraryFilter.TRACKS to stringResource(Res.string.tracks),
                 LibraryFilter.PLAYLISTS to stringResource(Res.string.playlists),
                 LibraryFilter.OWNED to stringResource(Res.string.library_filter_owned),
                 LibraryFilter.ARTISTS to stringResource(Res.string.artists),
@@ -258,8 +259,7 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
         searchLabel = stringResource(Res.string.stored_search_songs),
         sortLabels =
             mapOf(
-                CollectionSort.NEWEST to stringResource(Res.string.collection_sort_newest),
-                CollectionSort.OLDEST to stringResource(Res.string.collection_sort_oldest),
+                CollectionSort.NEWEST to stringResource(Res.string.sort_by_create_date),
                 CollectionSort.TITLE to stringResource(Res.string.title),
                 CollectionSort.ARTIST to stringResource(Res.string.artist),
                 CollectionSort.SIZE to stringResource(Res.string.file_size),
@@ -267,18 +267,17 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
                 CollectionSort.MOST_PLAYED to stringResource(Res.string.collection_sort_most_played),
             ),
         sortOptions = stringResource(Res.string.sort_options),
-        selectAll = stringResource(Res.string.select_all),
-        deselectAll = stringResource(Res.string.deselect_all),
-        removeSelected = { count -> stringResource(Res.string.remove_selected_count, count) },
         clear = stringResource(Res.string.clear).takeIf { includeClear },
     )
 
 @Composable
-fun playlistContentText() =
+fun playlistContentText(useTrackCount: Boolean = false) =
     PlaylistContentText(
         play = stringResource(Res.string.play),
         shuffle = stringResource(Res.string.shuffle),
-        songCount = { count -> pluralStringResource(Res.plurals.song_count, count, count) },
+        songCount = { count ->
+            pluralStringResource(if (useTrackCount) Res.plurals.n_track else Res.plurals.song_count, count, count)
+        },
         suggestions = stringResource(Res.string.suggestions),
     )
 
@@ -321,6 +320,8 @@ fun searchContentText() =
         filterPlaylists = stringResource(Res.string.playlists),
         filterVideos = stringResource(Res.string.filter_videos),
         filterPodcasts = stringResource(Res.string.podcasts),
+        browse = stringResource(Res.string.browse),
+        verifiedArtists = stringResource(Res.string.verified_artists),
         filterEpisodes = stringResource(Res.string.filter_episodes),
         filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
         filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),

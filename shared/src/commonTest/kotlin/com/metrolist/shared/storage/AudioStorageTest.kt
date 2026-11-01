@@ -17,6 +17,19 @@ class AudioStorageTest {
     }
 
     @Test
+    fun pathsFromAPreviousAppContainerMoveIntoTheCurrentDirectory() {
+        val current = "/var/mobile/Containers/Data/Application/NEW/Library/Application Support/metrolist/downloads"
+        assertEquals(
+            "$current/song.m4a",
+            rebasedAudioPath(
+                "/var/mobile/Containers/Data/Application/OLD/Library/Application Support/metrolist/downloads/song.m4a",
+                current,
+            ),
+        )
+        assertEquals(null, rebasedAudioPath("$current/song.m4a", current))
+    }
+
+    @Test
     fun streamedChunksRespectAvailableSpaceAndReserve() {
         assertTrue(canWriteAudioChunk(0, 4, 16, 8))
         assertTrue(canWriteAudioChunk(4, 4, 16, 8))

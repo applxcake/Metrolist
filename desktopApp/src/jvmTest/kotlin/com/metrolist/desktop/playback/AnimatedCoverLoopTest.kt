@@ -14,6 +14,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -22,6 +23,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -42,10 +44,12 @@ class AnimatedCoverLoopTest {
         try {
             writeTestVideo(video)
             val looped = CountDownLatch(1)
+            val frames = LinkedBlockingQueue<Long>()
             val previousTimestampMs = AtomicLong(-1L)
             val player =
                 VideoPlayer(
                     onFrame = { frame ->
+                        frames.offer(frame.timestampMs)
                         val previous = previousTimestampMs.getAndSet(frame.timestampMs)
                         if (previous >= 200L && frame.timestampMs < previous) {
                             looped.countDown()
@@ -80,8 +84,15 @@ class AnimatedCoverLoopTest {
                     }
                 try {
                     player.setVolume(0f)
-                    player.play()
+                    player.resume()
                     assertTrue(looped.await(8, TimeUnit.SECONDS), "Animated cover did not render a second cycle")
+                    player.pause()
+                    Thread.sleep(200) // Let any frame already being delivered finish.
+                    frames.clear()
+                    assertNull(frames.poll(300, TimeUnit.MILLISECONDS), "Hidden artwork kept decoding")
+                    player.resume()
+                    assertNotNull(frames.poll(2, TimeUnit.SECONDS), "Artwork did not resume after showing")
+                    assertEquals(videoPath, player.currentUrl)
                     player.close()
                 } finally {
                     readingStats.set(false)

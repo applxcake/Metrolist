@@ -39,6 +39,43 @@ class YouTubeSubtitleLyricsProviderTest {
         }
 
     @Test
+    fun transcriptWordTimingIsPreservedInLyrics() =
+        runBlocking {
+            val api =
+                object : YouTubeLyricsApi {
+                    override suspend fun watchNext(videoId: String) = JsonObject(emptyMap())
+
+                    override suspend fun browse(browseId: String) = JsonObject(emptyMap())
+
+                    override suspend fun player(videoId: String) = JsonObject(emptyMap())
+
+                    override suspend fun transcript(videoId: String) =
+                        listOf(
+                            YouTubeTranscriptCue(
+                                text = "hello world",
+                                startMs = 1_000L,
+                                durationMs = 1_000L,
+                                words =
+                                    listOf(
+                                        YouTubeTranscriptWord("hello", 1_000L),
+                                        YouTubeTranscriptWord("world", 1_500L),
+                                    ),
+                            ),
+                        )
+
+                    override suspend fun getText(url: String) = ""
+                }
+
+            val lyrics = YouTubeSubtitleLyricsProvider(api).getLyricsOrNull("video")
+            val entry = LyricsUtils.parseLyrics(requireNotNull(lyrics)).single()
+
+            assertEquals("hello world", entry.text)
+            assertEquals(1.0, entry.words?.first()?.startTime)
+            assertEquals(1.5, entry.words?.last()?.startTime)
+            assertEquals(2.0, entry.words?.last()?.endTime)
+        }
+
+    @Test
     fun captionTracksAndCueTextAreBounded() =
         runBlocking {
             var captionFetches = 0

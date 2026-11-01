@@ -37,29 +37,38 @@ fun Material3MenuGroup(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items.forEachIndexed { index, item ->
-            val shape =
-                when {
-                    items.size == 1 -> ComponentShapes.MenuGroupShape
-                    index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-                    index == items.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
-                    else -> RoundedCornerShape(5.dp)
-                }
-
-            Card(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
-                shape = shape,
-                colors =
-                    item.cardColors ?: CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            ) {
-                Material3MenuItemRow(item = item)
-            }
+            Material3MenuGroupItem(item, index, items.size)
         }
+    }
+}
+
+@Composable
+internal fun Material3MenuGroupItem(
+    item: Material3MenuItemData,
+    index: Int,
+    count: Int,
+) {
+    val shape =
+        when {
+            count == 1 -> ComponentShapes.MenuGroupShape
+            index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+            index == count - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+            else -> RoundedCornerShape(5.dp)
+        }
+
+    Card(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize(),
+        shape = shape,
+        colors =
+            item.cardColors ?: CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Material3MenuItemRow(item = item)
     }
 }
 

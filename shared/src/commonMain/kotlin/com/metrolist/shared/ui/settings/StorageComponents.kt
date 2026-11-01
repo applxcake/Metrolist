@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.background
@@ -17,13 +19,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +53,7 @@ import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,7 +74,7 @@ fun StorageContent(
 @Composable
 fun StorageSummary(
     usedBytes: Long,
-    totalBytes: Long,
+    totalBytes: Long? = null,
     loading: Boolean,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
@@ -107,7 +112,7 @@ fun StorageSummary(
                     style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.displayLarge.lineHeight),
                     modifier = Modifier.align(Alignment.Bottom),
                 )
-                if (totalBytes > 0) {
+                if (totalBytes != null && totalBytes > 0) {
                     Text(
                         stringResource(Res.string.storage_in_total, formatFileSize(totalBytes)),
                         style = MaterialTheme.typography.bodyMedium,
@@ -116,12 +121,14 @@ fun StorageSummary(
                 }
             }
         }
-        LinearProgressIndicator(
-            progress = { storageUsageFraction(usedBytes, totalBytes) },
-            modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(16.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.secondaryContainer,
-        )
+        if (totalBytes != null && totalBytes > 0) {
+            LinearProgressIndicator(
+                progress = { storageUsageFraction(usedBytes, totalBytes) },
+                modifier = Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(16.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.secondaryContainer,
+            )
+        }
     }
 }
 
@@ -145,6 +152,7 @@ private fun StorageTile(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     checked: Boolean? = null,
+    onClickLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val shape =
@@ -160,7 +168,7 @@ private fun StorageTile(
                 when {
                     onClick == null -> Modifier
                     checked != null -> Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { onClick() }
-                    else -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                    else -> Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                 },
             ),
         shape = shape,
@@ -179,8 +187,9 @@ fun StorageUsageRow(
     isFirst: Boolean = false,
     isLast: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
-    StorageTile(isFirst, isLast, onClick) {
+    StorageTile(isFirst, isLast, onClick, onClickLabel = onClickLabel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -239,12 +248,12 @@ fun StorageSliderRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             key(value, revision) {
                 var draft by remember { mutableStateOf(value) }
+                val sliderState = remember(steps) { SliderState(value = draft, trackRange = 0f..steps.toFloat(), steps = steps - 1) }
+                sliderState.value = draft
                 Slider(
-                    value = draft,
+                    state = sliderState,
                     onValueChange = { draft = it },
                     onValueChangeFinished = { onValueChangeFinished(draft) },
-                    valueRange = 0f..steps.toFloat(),
-                    steps = steps - 1,
                     enabled = enabled,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
                 )
@@ -265,8 +274,13 @@ fun StorageConfirmationDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },
-        confirmButton = { Button(onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        confirmButton = { Button(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) } },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.cancel)) }
+        },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(24.dp),
     )

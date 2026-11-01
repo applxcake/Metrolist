@@ -12,6 +12,21 @@ import org.junit.Test
 
 class MusicVideoPlaybackPolicyTest {
     @Test
+    fun replacementClosesPersistentGapAfterFirstSeekAtDoubleSpeed() {
+        val sourceSpeed = 2f
+        var sourcePosition = 12_000L
+        var replacementPosition = 10_000L
+        repeat(100) {
+            val action = warmReplacementAction(sourcePosition, replacementPosition, true, true, true, true, 1)
+            if (action == WarmReplacementAction.COMMIT) return
+            assertEquals(WarmReplacementAction.CATCH_UP, action)
+            sourcePosition += (50 * sourceSpeed).toLong()
+            replacementPosition += (50 * warmReplacementCatchUpSpeed(sourceSpeed)).toLong()
+        }
+        error("Replacement failed to catch up within five seconds")
+    }
+
+    @Test
     fun returningFromCounterpartVideoSelectsTheExactOriginalRecording() {
         val alternate = SongItem(id = "alternate-audio", title = "Song", thumbnail = null, artists = emptyList(), album = null)
         val original = alternate.copy(id = "original-audio")
@@ -75,27 +90,10 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun manualSelectionEnablesAnInitiallyAudioOnlyVideoSong() {
-        val automaticVideo =
-            shouldRequestQueueVideo(
-                isVideoSong = true,
-                isVideoModeActive = false,
-            )
-        val manualVideo = !automaticVideo
-
-        assertFalse(automaticVideo)
-        assertTrue(manualVideo)
-        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = manualVideo))
-    }
-
-    @Test
-    fun audioModeActiveSuppressesVideoEvenForVideoSongs() {
-        assertFalse(
-            shouldRequestQueueVideo(
-                isVideoSong = true,
-                isVideoModeActive = false,
-            ),
-        )
+    fun audioViewerPreferenceDoesNotDowngradeVideoItemsToAudio() {
+        assertTrue(shouldRequestQueueVideo(isVideoSong = true, isVideoModeActive = false))
+        assertFalse(shouldRequestQueueVideo(isVideoSong = false, isVideoModeActive = false))
+        assertFalse(shouldResolveMusicTrackCounterpart(sourceIsVideoSong = true, wantVideo = true))
     }
 
     @Test
@@ -244,30 +242,9 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun videoReplacementDisablesItsTrackWhenSurfaceWasClearedDuringWarmup() {
-        assertFalse(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = false,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 2L,
-            ),
-        )
-        assertTrue(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = false,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 1L,
-            ),
-        )
-        assertTrue(
-            shouldEnableVideoTrackAfterWarmup(
-                hasVideo = true,
-                hasSurface = true,
-                surfaceRevisionAtPrepare = 1L,
-                surfaceRevisionAtHandoff = 2L,
-            ),
-        )
+    fun videoReplacementDisablesItsTrackAfterWarmupUnlessVisible() {
+        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = false))
+        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = false, hasSurface = true))
+        assertTrue(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = true))
     }
 }

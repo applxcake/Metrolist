@@ -3,6 +3,7 @@ package com.metrolist.shared.settings
 import com.metrolist.shared.utils.OsUtil
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.nio.file.Files
 import java.util.Properties
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -16,9 +17,190 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CredentialPersistenceTest {
+    @Test
+    fun startupDeadlineKeepsTimedOutLinuxCredentialsPendingForRecovery() {
+        val directory = Files.createTempDirectory("metrolist-startup-deadline").toFile()
+        try {
+            val store =
+                withStartupCredentialDeadline(timeoutMs = 0L) {
+                    LinuxSecretServiceStore(
+                        File(directory, "secrets.properties"),
+                        secretToolPath = "/bin/sh",
+                        runCommand = { _, _ -> runCredentialCommand(listOf("/bin/sh", "-c", "printf 'innerTubeCookie=recovered\\n'")) },
+                    )
+                }
+            assertTrue(store.isPending)
+            assertTrue(store.recover())
+            assertFalse(store.isPending)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun missingSecretToolKeepsOwnerOnlyFallbackAvailable() {
+        val directory = createTempDirectory("metrolist-missing-secret-tool").toFile()
+        try {
+            val file = File(directory, "secrets.properties").apply { writeText("innerTubeCookie=fallback\n") }
+            val store =
+                runCatching {
+                    LinuxSecretServiceStore(file, secretToolPath = null, findSecretTool = { null }, runCommand = {
+                        _,
+                        _,
+                        ->
+                        error("must not run")
+                    })
+                }.getOrElse { UnavailableSecretStore(file, it) }
+            assertEquals("fallback", store.get("innerTubeCookie"))
+            store.put("visitorData", "local")
+            store.flush()
+            assertEquals("local", UnavailableSecretStore(file, RuntimeException("test")).get("visitorData"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedLookupWithNoSecretServiceKeepsFallbackAvailable() {
+        val directory = createTempDirectory("metrolist-no-secret-service").toFile()
+        try {
+            val file = File(directory, "secrets.properties").apply { writeText("innerTubeCookie=fallback\n") }
+            val store =
+                runCatching {
+                    LinuxSecretServiceStore(
+                        file,
+                        secretToolPath = "secret-tool",
+                        runCommand = { _, _ -> CredentialCommandResult(1, "", "D-Bus service unavailable") },
+                    )
+                }.getOrElse { UnavailableSecretStore(file, it) }
+            assertEquals("fallback", store.get("innerTubeCookie"))
+            store.put("visitorData", "local")
+            store.flush()
+            assertEquals("local", UnavailableSecretStore(file, RuntimeException("test")).get("visitorData"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lockedLookupRecoversCachedSettingsAfterUnlock() {
+        val directory = createTempDirectory("metrolist-locked-keyring").toFile()
+        try {
+            var lookupCount = 0
+            val store =
+                LinuxSecretServiceStore(
+                    File(directory, "secrets.properties"),
+                    secretToolPath = "secret-tool",
+                    runCommand = { command, _ ->
+                        when (command[1]) {
+                            "lookup" -> {
+                                lookupCount++
+                                if (lookupCount == 1) {
+                                    CredentialCommandResult(1, "", "keyring locked")
+                                } else {
+                                    CredentialCommandResult(0, "innerTubeCookie=recovered\n", "")
+                                }
+                            }
+
+                            "store" -> {
+                                CredentialCommandResult(0, "", "")
+                            }
+
+                            else -> {
+                                error("unexpected command")
+                            }
+                        }
+                    },
+                )
+            val public =
+                Properties().apply {
+                    setProperty("desktopLegacySecretCleanupV2", "true")
+                    setProperty("desktopLegacyPreferencesMigrated", "true")
+                    setProperty("desktopAutoCacheDefaultDisabledV1", "true")
+                    setProperty("lastfmSession", "legacy")
+                }
+            val backing = DesktopFileSettings(File(directory, "settings.properties"), public, store)
+            val settings = Settings(backing)
+            assertEquals("", settings.innerTubeCookie)
+            assertEquals("", settings.lastFmSession)
+            assertTrue(store.isPending)
+            backing.putString("visitorData", "while-locked")
+            assertTrue(File(directory, "secrets.properties").readText().contains("visitorData=while-locked"))
+            assertEquals(true, backing.recoverSecrets(settings::finishPendingSecretMigrations))
+            assertEquals("while-locked", backing.getStringOrNull("visitorData"))
+            assertTrue(File(directory, "secrets.properties").exists())
+            backing.putString("visitorData", "after-recovery")
+            settings.refreshStoredValues()
+            assertEquals("recovered", settings.innerTubeCookie)
+            assertEquals("legacy", settings.lastFmSession)
+            assertEquals("recovered", backing.getStringOrNull("innerTubeCookie"))
+            assertNull(backing.recoverSecrets())
+            assertFalse(File(directory, "secrets.properties").exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fallbackMigrationWaitsForSuccessfulSecretServiceWrite() {
+        val directory = createTempDirectory("metrolist-keyring-migration").toFile()
+        try {
+            val file = File(directory, "secrets.properties").apply { writeText("innerTubeCookie=fallback\n") }
+            var lookupCount = 0
+            var storeCount = 0
+            var storedPayload = ""
+            val store =
+                LinuxSecretServiceStore(
+                    file,
+                    secretToolPath = "secret-tool",
+                    runCommand = { command, input ->
+                        when (command[1]) {
+                            "lookup" -> {
+                                lookupCount++
+                                if (lookupCount == 1) {
+                                    CredentialCommandResult(1, "", "keyring locked")
+                                } else {
+                                    CredentialCommandResult(
+                                        0,
+                                        "innerTubeCookie=secure\naccountName=existing\n",
+                                        "",
+                                    )
+                                }
+                            }
+
+                            "store" -> {
+                                storeCount++
+                                storedPayload = input
+                                CredentialCommandResult(if (storeCount == 1) 1 else 0, "", "")
+                            }
+
+                            else -> {
+                                error("unexpected command")
+                            }
+                        }
+                    },
+                )
+            val settings = DesktopFileSettings(File(directory, "settings.properties"), Properties(), store)
+            settings.putString("innerTubeCookie", "replacement")
+            assertTrue(file.readText().contains("innerTubeCookie=replacement"))
+            assertFalse(store.recover())
+            assertTrue(file.readText().contains("innerTubeCookie=replacement"))
+            assertTrue(store.isPending)
+            assertTrue(store.recover())
+            assertFalse(file.exists())
+            assertEquals("replacement", store.get("innerTubeCookie"))
+            assertEquals("existing", store.get("accountName"))
+            assertTrue(storedPayload.contains("innerTubeCookie=replacement"))
+            assertTrue(storedPayload.contains("accountName=existing"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun credentialProcessesDrainBothStreamsWhileWritingInput() {
         assumeTrue(File("/bin/sh").canExecute())

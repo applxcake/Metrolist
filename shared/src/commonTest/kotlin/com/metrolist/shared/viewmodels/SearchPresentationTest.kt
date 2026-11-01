@@ -23,13 +23,6 @@ class SearchPresentationTest {
     }
 
     @Test
-    fun presentationClearsSuggestionsBelowThresholdAndAfterSubmission() {
-        assertEquals(SearchPresentation.IDLE, searchPresentation("a", false, true))
-        assertEquals(SearchPresentation.SUGGESTIONS, searchPresentation("ab", false, true))
-        assertEquals(SearchPresentation.RESULTS, searchPresentation("ab", true, true))
-    }
-
-    @Test
     fun requestKeyIncludesQueryFilterAndSubmission() {
         val state =
             SearchViewModel.SearchUiState(

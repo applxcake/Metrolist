@@ -1,6 +1,10 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -14,6 +18,7 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.spotify_import_alert_title
@@ -27,12 +32,12 @@ import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_fai
 import com.metrolist.shared.generated.resources.spotify_import_imported_all
 import com.metrolist.shared.generated.resources.spotify_import_imported_none
 import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
 import com.metrolist.shared.generated.resources.spotify_import_loading_library
 import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
-import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
@@ -50,6 +55,7 @@ import meow.nyx.spotlib.SpotifyClient
 import meow.nyx.spotlib.SpotifyConfig
 import meow.nyx.spotlib.SpotifyLogger
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.util.logging.Logger
 
@@ -72,8 +78,6 @@ internal fun DesktopSpotifyImportFlow(
     val importedNone = stringResource(Res.string.spotify_import_imported_none)
     val canceled = stringResource(Res.string.spotify_import_canceled)
     val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
     val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("SpotifyImport") }
     val spotifyManager =
@@ -214,12 +218,18 @@ internal fun DesktopSpotifyImportFlow(
                     stage = SpotifyImportStage.PICKER
                 } catch (error: Exception) {
                     logger.warning("Failed to load selected playlists: ${error.message}")
+                    val message =
+                        if ((error as? ImportException)?.errorKey == ImportErrorKey.TooManyTracks) {
+                            getString(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
+                        } else {
+                            error.message ?: loadPlaylistsFailed
+                        }
                     PlaylistImportStatusManager.fail(
                         statusId,
-                        ImportProgressState.Failed(error.message ?: loadPlaylistsFailed),
+                        ImportProgressState.Failed(message),
                     )
                     stage = if (spotifyManager.isAuthenticated) SpotifyImportStage.PICKER else SpotifyImportStage.LOGIN
-                    errorMessage = error.message ?: loadPlaylistsFailed
+                    errorMessage = message
                 } finally {
                     operationJob = null
                 }
@@ -241,8 +251,6 @@ internal fun DesktopSpotifyImportFlow(
             importedNone = importedNone,
             canceled = canceled,
             allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
         )
 
     when (stage) {
@@ -301,7 +309,12 @@ internal fun DesktopSpotifyImportFlow(
             onDismissRequest = { errorMessage = null },
             title = { Text(stringResource(Res.string.spotify_import_alert_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { errorMessage = null }) { Text(stringResource(Res.string.ok)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { errorMessage = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.ok)) }
+            },
         )
     }
 }

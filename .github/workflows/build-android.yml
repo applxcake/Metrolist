@@ -4,11 +4,13 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.editorconfig'
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/actions/**'
       - 'scripts/collect_android_apks.py'
       - 'scripts/test_collect_android_apks.py'
+      - 'scripts/test_generate_android_strings.py'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
@@ -25,11 +27,13 @@ on:
   pull_request:
     branches: [ main ]
     paths:
+      - '.editorconfig'
       - '.github/workflows/build-android.yml'
       - '.github/workflows/reusable-android-build.yml'
       - '.github/actions/**'
       - 'scripts/collect_android_apks.py'
       - 'scripts/test_collect_android_apks.py'
+      - 'scripts/test_generate_android_strings.py'
       - 'build.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'

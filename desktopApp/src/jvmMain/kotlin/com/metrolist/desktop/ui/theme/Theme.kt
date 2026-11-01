@@ -11,16 +11,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistTypography
 import com.metrolist.shared.ui.theme.currentAppLocaleList
+import com.metrolist.shared.ui.theme.resolveThemeSeedColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 
 @Composable
@@ -30,18 +33,20 @@ private fun appFontFamily(
 ): FontFamily {
     val option = Settings.shared.appFont
     val revision = DesktopFontManager.revision
-    return remember(option, revision, systemFamily, languageTag) {
-        if (option == FontOption.SYSTEM) {
-            systemFamily
-        } else {
-            // Compose 1.11 does not pass TextStyle locales to Skia, so a Latin-only
-            // downloaded font must not override the locale-matched system family.
-            DesktopFontManager
-                .loadFontFamily(option)
-                ?.takeIf { DesktopFontManager.supportsLanguage(option, languageTag) }
-                ?: systemFamily
+    val family by produceState(systemFamily, option, revision, systemFamily to languageTag) {
+        value = systemFamily
+        if (option != FontOption.SYSTEM) {
+            value =
+                withContext(Dispatchers.IO) {
+                    // Compose does not pass TextStyle locales to Skia; keep the locale-matched system font as the fallback.
+                    DesktopFontManager
+                        .loadFontFamily(option)
+                        ?.takeIf { DesktopFontManager.supportsLanguage(option, languageTag) }
+                        ?: systemFamily
+                }
         }
     }
+    return family
 }
 
 @Composable
@@ -51,6 +56,7 @@ fun AppTypography(): Typography {
     val systemFamily = sharedTypography.bodyLarge.fontFamily ?: FontFamily.Default
     val family = appFontFamily(systemFamily, localeList[0].toLanguageTag())
     return Typography(
+        fontFamily = family,
         displayLarge = sharedTypography.displayLarge.copy(fontFamily = family),
         displayMedium = sharedTypography.displayMedium.copy(fontFamily = family),
         displaySmall = sharedTypography.displaySmall.copy(fontFamily = family),
@@ -58,14 +64,14 @@ fun AppTypography(): Typography {
         headlineMedium = sharedTypography.headlineMedium.copy(fontFamily = family),
         headlineSmall = sharedTypography.headlineSmall.copy(fontFamily = family),
         titleLarge = sharedTypography.titleLarge.copy(fontFamily = family),
-        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family, letterSpacing = 0.sp),
+        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family),
+        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family),
+        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family),
+        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family),
+        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family),
+        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family),
+        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family),
+        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family),
     )
 }
 
@@ -79,7 +85,13 @@ fun MetrolistTheme(
     val isDark = Settings.shared.getCurrentThemeIsDark()
 
     SharedMetrolistTheme(
-        seedColor = seedColor,
+        seedColor =
+            resolveThemeSeedColor(
+                materialYouEnabled = Settings.shared.materialYouEnabled,
+                songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = seedColor,
+            ),
         darkTheme = isDark,
         pureBlack = pureBlack,
     ) {

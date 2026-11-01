@@ -28,18 +28,18 @@ void* DirectBufferAddress(JNIEnv*, jobject buffer) {
   return reinterpret_cast<void*>(buffer);
 }
 
-void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat) {
+void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat, int channels) {
   int error;
   const unsigned char mapping[] = {0, 1};
   OpusDecoderContext context;
   context.decoder =
-      opus_multistream_decoder_create(48000, 2, 1, 1, mapping, &error);
+      opus_multistream_decoder_create(48000, channels, 1, channels - 1, mapping, &error);
   assert(error == OPUS_OK);
-  context.channelCount = 2;
+  context.channelCount = channels;
   context.outputFloat = outputFloat;
   const jlong nativeContext = reinterpret_cast<intptr_t>(&context);
-  expectedOutputSize = sizeof(output) / (outputFloat ? 1 : 2);
-  const int bytesPerFrame = 2 * (outputFloat ? sizeof(float) : sizeof(int16_t));
+  const int bytesPerFrame = channels * (outputFloat ? sizeof(float) : sizeof(int16_t));
+  expectedOutputSize = 960 * bytesPerFrame;
   uint8_t silence[] = {0xf8, 0xff, 0xfe};
 
   initCalls = directBufferCalls = 0;
@@ -56,8 +56,32 @@ void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat) {
   assert(opusDecode(env, nullptr, nativeContext, 123,
                     reinterpret_cast<jobject>(invalidPacket),
                     sizeof(invalidPacket), nullptr) == OPUS_INVALID_PACKET);
-  assert(initCalls == 1);
+  assert(initCalls == 0);
   assert(context.errorCode == OPUS_INVALID_PACKET);
+
+  // Six 20 ms CBR frames make a valid maximum-duration packet.
+  uint8_t longPacket[] = {0xfb, 6, 0xff, 0xfe, 0xff, 0xfe, 0xff, 0xfe,
+                         0xff, 0xfe, 0xff, 0xfe, 0xff, 0xfe};
+  expectedOutputSize = 5760 * bytesPerFrame;
+  assert(opusDecode(env, nullptr, nativeContext, 123,
+                    reinterpret_cast<jobject>(longPacket), sizeof(longPacket),
+                    nullptr) == expectedOutputSize);
+  assert(initCalls == 1);
+  assert(context.errorCode == OPUS_OK);
+
+  longPacket[1] = 7;  // Over the 120 ms maximum.
+  initCalls = 0;
+  assert(opusDecode(env, nullptr, nativeContext, 123,
+                    reinterpret_cast<jobject>(longPacket), sizeof(longPacket),
+                    nullptr) == OPUS_INVALID_PACKET);
+  assert(initCalls == 0);
+  assert(context.errorCode == OPUS_INVALID_PACKET);
+
+  assert(opusDecode(env, nullptr, nativeContext, 123, nullptr, 0,
+                    nullptr) == expectedOutputSize);
+  assert(initCalls == 1);
+  assert(context.errorCode == OPUS_OK);
+  expectedOutputSize = 960 * bytesPerFrame;
 
   initCalls = directBufferCalls = 0;
   initThrows = true;
@@ -76,6 +100,8 @@ int main() {
   functions.ExceptionCheck = ExceptionCheck;
   functions.GetDirectBufferAddress = DirectBufferAddress;
   JNIEnv env = {&functions};
-  DecodeInitializesOutputOnce(&env, false);
-  DecodeInitializesOutputOnce(&env, true);
+  for (int channels = 1; channels <= 2; ++channels) {
+    DecodeInitializesOutputOnce(&env, false, channels);
+    DecodeInitializesOutputOnce(&env, true, channels);
+  }
 }

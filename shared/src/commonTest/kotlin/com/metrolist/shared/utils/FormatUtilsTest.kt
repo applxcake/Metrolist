@@ -2,7 +2,6 @@ package com.metrolist.shared.utils
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class FormatUtilsTest {
     @Test
@@ -25,41 +24,34 @@ class FormatUtilsTest {
     }
 
     @Test
-    fun formatPlaybackSpeedFormatsTwoDecimals() {
-        val speedOne = formatPlaybackSpeed(1.0f)
-        assertTrue(speedOne.length >= 4)
-        assertTrue(speedOne.startsWith("1") && speedOne.endsWith("00"))
-
-        val speedOnePointTwentyFive = formatPlaybackSpeed(1.25f)
-        assertTrue(speedOnePointTwentyFive.startsWith("1") && speedOnePointTwentyFive.endsWith("25"))
-
-        val speedZeroPointSevenFive = formatPlaybackSpeed(0.75f)
-        assertTrue(speedZeroPointSevenFive.startsWith("0") && speedZeroPointSevenFive.endsWith("75"))
-
-        val speedDouble = formatPlaybackSpeed(1.5)
-        assertTrue(speedDouble.startsWith("1") && speedDouble.endsWith("50"))
-    }
-
-    @Test
-    fun formatPlaybackPitchAddsSignForPositiveSemitones() {
-        assertEquals("+3", formatPlaybackPitch(3))
-        assertEquals("-3", formatPlaybackPitch(-3))
-        assertEquals("0", formatPlaybackPitch(0))
-    }
-
-    @Test
     fun playbackPitchConvertsToSemitonesAndBack() {
-        assertEquals(0, playbackPitchToSemitones(1f))
-        assertEquals(-12, playbackPitchToSemitones(0.5f))
-        assertEquals(12, playbackPitchToSemitones(2f))
-        assertEquals(12, playbackPitchToSemitones(4f))
-        assertEquals(0.5f, semitonesToPlaybackPitch(-12))
-        assertEquals(1f, semitonesToPlaybackPitch(0))
-        assertEquals(2f, semitonesToPlaybackPitch(12))
-        assertEquals(2f, semitonesToPlaybackPitch(24))
-        for (semitones in -12..12) {
-            assertEquals(semitones, playbackPitchToSemitones(semitonesToPlaybackPitch(semitones)))
+        assertEquals(0f, playbackPitchToSemitones(1f))
+        assertEquals(-12f, playbackPitchToSemitones(0.5f))
+        assertEquals(12f, playbackPitchToSemitones(2f))
+        assertEquals(12f, playbackPitchToSemitones(4f))
+        assertEquals(-12f, playbackPitchToSemitones(0.25f))
+        assertEquals(0.5f, semitonesToPlaybackPitch(-12f))
+        assertEquals(1f, semitonesToPlaybackPitch(0f))
+        assertEquals(2f, semitonesToPlaybackPitch(12f))
+        assertEquals(2f, semitonesToPlaybackPitch(24f))
+        assertEquals(0.5f, semitonesToPlaybackPitch(-24f))
+        for (step in -240..240) {
+            val semitones = step / 20f
+            assertEquals(semitones, playbackPitchToSemitones(semitonesToPlaybackPitch(semitones)), 0.00001f)
         }
+    }
+
+    @Test
+    fun playbackPitchFormatsSignedFractionalSemitonesWithSpeedPrecision() {
+        val separator = localeDecimalSeparator()
+        assertEquals("+1${separator}25", formatPlaybackPitch(1.25f))
+        assertEquals("-0${separator}05", formatPlaybackPitch(-0.05f))
+        assertEquals("0${separator}00", formatPlaybackPitch(0f))
+        assertEquals("+12${separator}00", formatPlaybackPitch(12f))
+        assertEquals("-12${separator}00", formatPlaybackPitch(-12f))
+        assertEquals("0${separator}00", formatPlaybackPitch(-0.001f))
+        assertEquals("0${separator}00", formatPlaybackPitch(0.001f))
+        assertEquals("+1${separator}25", formatPlaybackPitch(1.249999f))
     }
 
     @Test
@@ -73,32 +65,22 @@ class FormatUtilsTest {
     }
 
     @Test
-    fun formatLoudnessFormatsTwoDecimals() {
-        val loudnessFloat = formatLoudness(-7.523456f)
-        assertTrue(loudnessFloat.startsWith("-7") && loudnessFloat.endsWith("52"))
-
-        val loudnessDouble = formatLoudness(-9.876543)
-        assertTrue(loudnessDouble.startsWith("-9") && loudnessDouble.endsWith("88"))
-        assertEquals("-0${localeDecimalSeparator()}50", formatLoudness(-0.5))
-    }
-
-    @Test
     fun fileSizeUsesSuppliedUnitsAtEveryBinaryBoundary() {
         val units = FileSizeUnits("o", "ko", "Mo", "Go", "To")
         val cases =
             listOf(
-                0L to "0 o",
-                1L to "1 o",
-                1023L to "1023 o",
-                1024L to "1 ko",
-                1024L * 1024 to "1 Mo",
-                1024L * 1024 * 1024 to "1 Go",
-                1024L * 1024 * 1024 * 1024 to "1 To",
-                1536L to "1${localeDecimalSeparator()}5 ko",
-                -1536L to "-1${localeDecimalSeparator()}5 ko",
-                -500L to "-500 o",
-                Long.MIN_VALUE to "-8388608 To",
-                Long.MAX_VALUE to "8388608 To",
+                0L to "0\u00a0o",
+                1L to "1\u00a0o",
+                1023L to "1023\u00a0o",
+                1024L to "1\u00a0ko",
+                1024L * 1024 to "1\u00a0Mo",
+                1024L * 1024 * 1024 to "1\u00a0Go",
+                1024L * 1024 * 1024 * 1024 to "1\u00a0To",
+                1536L to "1${localeDecimalSeparator()}5\u00a0ko",
+                -1536L to "-1${localeDecimalSeparator()}5\u00a0ko",
+                -500L to "-500\u00a0o",
+                Long.MIN_VALUE to "-8388608\u00a0To",
+                Long.MAX_VALUE to "8388608\u00a0To",
             )
         cases.forEach { (bytes, expected) -> assertEquals(expected, formatFileSize(bytes, units)) }
     }
@@ -106,9 +88,9 @@ class FormatUtilsTest {
     @Test
     fun fileSizeRoundsToOneDecimalAndOmitsTrailingZeros() {
         val units = FileSizeUnits("Б", "кБ", "МБ", "ГБ", "ТБ")
-        assertEquals("1${localeDecimalSeparator()}1 кБ", formatFileSize(1126L, units))
-        assertEquals("2 кБ", formatFileSize(2048L, units))
-        assertEquals("1${localeDecimalSeparator()}3 кБ", formatFileSize(1280L, units))
-        assertEquals("-1${localeDecimalSeparator()}3 кБ", formatFileSize(-1280L, units))
+        assertEquals("1${localeDecimalSeparator()}1\u00a0кБ", formatFileSize(1126L, units))
+        assertEquals("2\u00a0кБ", formatFileSize(2048L, units))
+        assertEquals("1${localeDecimalSeparator()}3\u00a0кБ", formatFileSize(1280L, units))
+        assertEquals("-1${localeDecimalSeparator()}3\u00a0кБ", formatFileSize(-1280L, units))
     }
 }

@@ -1,0 +1,241 @@
+package com.metrolist.android.viewmodels
+
+import com.metrolist.android.data.HistoryEntry
+import com.metrolist.shared.model.HistorySortMode
+import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.toggleDisplayedHistorySelection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModelTest {
+    @Test
+    fun unmatchedSearchKeepsQueryAndClearingItRestoresHistory() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val entries = listOf(entry(1))
+                val model =
+                    HistoryViewModel(
+                        { _, _, query, _, _ -> entries.filter { it.title.contains(query, ignoreCase = true) } },
+                        { emptySet() },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading }
+                assertEquals(1, model.uiState.value.uiDisplayedEntries.size)
+
+                model.setQuery("unmatched")
+                advanceUntilIdle()
+                val noResults = model.uiState.first { !it.isLoading }
+                assertEquals("unmatched", noResults.query)
+                assertTrue(noResults.uiEntries.isEmpty())
+                assertTrue(noResults.uiDisplayedEntries.isEmpty())
+                assertFalse(noResults.hasMore)
+                assertNull(noResults.error)
+
+                model.setQuery("")
+                advanceUntilIdle()
+                val restored = model.uiState.first { !it.isLoading }
+                assertEquals("", restored.query)
+                assertEquals(entries, restored.entries)
+                assertEquals(listOf("1"), restored.uiDisplayedEntries.map { it.id })
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun failedDeletionKeepsRowsAndSelectionAndRetryDeletes() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var entries = listOf(entry(1))
+                var fail = true
+                val model =
+                    HistoryViewModel(
+                        { _, _, _, _, _ -> entries },
+                        { setOf(1L) },
+                        { ids, remote ->
+                            assertTrue(remote)
+                            assertEquals(setOf(1L), ids)
+                            if (fail) error("offline")
+                            entries = emptyList()
+                        },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.toggleSelection(1)
+                model.deleteEntries(setOf(1), true)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(entries, model.uiState.value.entries)
+                assertEquals(setOf(1L), model.uiState.value.selectedIds)
+                assertEquals(HistoryError.DELETE, model.uiState.value.error)
+                assertFalse(model.uiState.value.isDeleting)
+                fail = false
+                model.retry()
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertTrue(
+                    model.uiState.value.entries
+                        .isEmpty(),
+                )
+                assertTrue(
+                    model.uiState.value.selectedIds
+                        .isEmpty(),
+                )
+                assertNull(model.uiState.value.error)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun cancellationIsNotReportedAsDeletionFailure() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val model =
+                    HistoryViewModel(
+                        { _, _, _, _, _ -> listOf(entry(1)) },
+                        { setOf(1L) },
+                        { _, _ -> throw CancellationException() },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.toggleSelection(1)
+                model.deleteEntries(setOf(1), true)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(setOf(1L), model.uiState.value.selectedIds)
+                assertEquals(1, model.uiState.value.entries.size)
+                assertFalse(model.uiState.value.isDeleting)
+                assertNull(model.uiState.value.error)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun searchSortAndSelectAllKeepDisplayRowsPaged() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val calls = mutableListOf<List<Any>>()
+                val allIds = (1L..10_000L).toSet()
+                var selectionQuery: String? = null
+                val model =
+                    HistoryViewModel(
+                        { limit, offset, query, sort, direction ->
+                            calls += listOf(limit, offset, query, sort, direction)
+                            (offset + 1L..offset + limit.toLong()).map(::entry)
+                        },
+                        {
+                            selectionQuery = it
+                            allIds
+                        },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.setQuery("needle")
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.setSortMode(HistorySortMode.TITLE)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.setSortDirection(SortDirection.DESCENDING)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.selectAll(setOf(1L))
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals("needle", selectionQuery)
+                assertEquals(allIds, model.uiState.value.selectedIds)
+                assertEquals(100, model.uiState.value.uiDisplayedEntries.size)
+                assertTrue(model.uiState.value.hasMore)
+                model.loadMore()
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(listOf(100, 100, "needle", HistorySortMode.TITLE, SortDirection.DESCENDING), calls.last())
+                model.uiState.first { it.uiDisplayedEntries.size == 200 }
+                assertEquals(200, model.uiState.value.uiDisplayedEntries.size)
+                assertTrue(calls.all { it[0] == 100 })
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun deselectAllClearsSelectedEntriesBeyondLoadedPage() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val entries = (1L..101L).map(::entry)
+                val allIds = entries.mapTo(mutableSetOf()) { it.id }
+                var selectionReads = 0
+                val model =
+                    HistoryViewModel(
+                        { limit, offset, _, _, _ -> entries.drop(offset).take(limit) },
+                        {
+                            selectionReads++
+                            allIds
+                        },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading }
+                val displayedIds =
+                    model.uiState.value.uiDisplayedEntries
+                        .mapTo(mutableSetOf()) { it.id }
+                val onSelectAll: (Set<String>) -> Unit = { model.selectAll(it.mapTo(mutableSetOf(), String::toLong)) }
+                onSelectAll(toggleDisplayedHistorySelection(emptySet(), displayedIds))
+                advanceUntilIdle()
+                assertEquals(allIds, model.uiState.value.selectedIds)
+                assertEquals(100, displayedIds.size)
+                assertTrue(model.uiState.value.hasMore)
+
+                val selectedIds =
+                    model.uiState.value.selectedIds
+                        .mapTo(mutableSetOf(), Long::toString)
+                onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds))
+                advanceUntilIdle()
+                assertEquals(emptySet<Long>(), model.uiState.value.selectedIds)
+                assertEquals(1, selectionReads)
+                assertEquals(100, model.uiState.value.uiDisplayedEntries.size)
+                assertTrue(model.uiState.value.hasMore)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    private fun entry(id: Long) = HistoryEntry(id, "song-$id", "Song", "", null, null, null, null, id, "LOCAL", "token")
+}

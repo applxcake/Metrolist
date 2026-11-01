@@ -55,13 +55,22 @@ check_deps() {
 }
 
 
+find_desktop_pids() {
+    local status=0
+    pgrep -f "com.metrolist.desktop.MainKt" || status=$?
+    # pgrep uses 1 for an empty process list; other failures must stop the launch.
+    if [[ "$status" -gt 1 ]]; then
+        return "$status"
+    fi
+}
+
 launch_gradle() {
     if [[ ! -f "$PROJECT_ROOT/gradlew" ]]; then
         die "gradlew not found at $PROJECT_ROOT"
     fi
     local gradle_out="$SESSION_DIR/gradle.log"
     local existing_pids
-    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ')"
+    existing_pids=" $(find_desktop_pids | tr '\n' ' ')"
     info "Starting memory-bounded Gradle run (log → $gradle_out)"
     (
         cd "$PROJECT_ROOT"
@@ -76,8 +85,9 @@ launch_gradle() {
     GRADLE_RUN_PID=$!
     info "Gradle PID $GRADLE_RUN_PID, waiting for JVM..."
     for i in $(seq 1 120); do
-        local candidate
-        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null); do
+        local candidate candidates
+        candidates=$(find_desktop_pids)
+        for candidate in $candidates; do
             if [[ " $existing_pids " != *" $candidate "* ]]; then
                 PID="$candidate"
                 info "JVM PID $PID"
@@ -95,14 +105,15 @@ launch_appimage() {
         die "Not a valid AppImage/executable: $target"
     fi
     local existing_pids
-    existing_pids=" $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null | tr '\n' ' ')"
+    existing_pids=" $(find_desktop_pids | tr '\n' ' ')"
     info "Launching AppImage: $target"
     "$target" &>/dev/null &
     APPIMAGE_RUN_PID=$!
     info "AppImage launched, waiting for JVM..."
     for i in $(seq 1 60); do
-        local candidate
-        for candidate in $(pgrep -f "com.metrolist.desktop.MainKt" 2>/dev/null); do
+        local candidate candidates
+        candidates=$(find_desktop_pids)
+        for candidate in $candidates; do
             if [[ " $existing_pids " != *" $candidate "* ]]; then
                 PID="$candidate"
                 info "JVM PID $PID"

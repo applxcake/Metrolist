@@ -10,6 +10,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -318,4 +321,25 @@ class PlaybackEventLogTest {
         assertTrue(described.contains("ANDROID_MUSIC"))
         assertTrue(described.contains("WEB"))
     }
+
+    @Test
+    fun directHttpStatusAppearsInDiagnosticsAndDescription() {
+        val error = DirectHttpStatusException(403)
+
+        assertEquals(403, error.findPlaybackHttpStatusCode())
+        assertEquals(PlaybackFailureCategory.CDN_FORBIDDEN, PlaybackFailureClassifier.fromThrowable(error))
+        assertContains(PlaybackErrorMessages.describe(error), "HTTP 403 Forbidden")
+        assertEquals("403", throwableDiagnostics(error).getValue("httpStatus"))
+
+        PlaybackEventLog.clear()
+        PlaybackEventLog.error(PlaybackEventKind.STREAM, "Direct stream failed", error = error)
+        val exported = PlaybackEventLog.exportText()
+        assertContains(exported, "HTTP 403 Forbidden")
+        assertContains(exported, "httpStatus=403")
+    }
+
+    private class DirectHttpStatusException(
+        override val playbackHttpStatusCode: Int,
+    ) : IllegalStateException(),
+        PlaybackHttpStatusCarrier
 }

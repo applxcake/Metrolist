@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.onboarding
 
 import androidx.compose.foundation.Image
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +47,7 @@ import com.metrolist.shared.generated.resources.onboarding_sentry_diagnostics
 import com.metrolist.shared.generated.resources.onboarding_sentry_opt_in
 import com.metrolist.shared.generated.resources.onboarding_sentry_private
 import com.metrolist.shared.generated.resources.onboarding_settings_hint
-import com.metrolist.shared.generated.resources.onboarding_welcome_description
+import com.metrolist.shared.generated.resources.onboarding_welcome_privacy_description
 import com.metrolist.shared.generated.resources.privacy_policy
 import com.metrolist.shared.generated.resources.restore_from_backup
 import com.metrolist.shared.generated.resources.side_menu_welcome
@@ -75,7 +79,7 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                     description =
                         stringResource(
                             when (page) {
-                                OnboardingPage.WELCOME -> Res.string.onboarding_welcome_description
+                                OnboardingPage.WELCOME -> Res.string.onboarding_welcome_privacy_description
                                 OnboardingPage.CRASH_REPORTS -> Res.string.onboarding_crash_reports_description
                                 else -> Res.string.onboarding_finish_description
                             },
@@ -145,12 +149,14 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                             FilledTonalButton(
                                 onClick = { onComplete(consent, true, false) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(stringResource(Res.string.log_in))
                             }
                             OutlinedButton(
                                 onClick = { onComplete(consent, false, true) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                                shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(stringResource(Res.string.restore_from_backup))
                             }
@@ -163,7 +169,6 @@ internal fun IosOnboarding(onComplete: (sendCrashReports: Boolean, login: Boolea
                     }
 
                     else -> {
-                        Unit
                     }
                 }
             },

@@ -19,7 +19,10 @@ import com.metrolist.shared.generated.resources.devtools_playback_log_export_fai
 import com.metrolist.shared.generated.resources.devtools_playback_log_share_title
 import com.metrolist.shared.generated.resources.devtools_playback_log_title
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
@@ -64,11 +67,14 @@ private suspend fun copyPlaybackLog(context: Context) {
 
 private suspend fun exportPlaybackLog(context: Context) {
     try {
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val dir = File(context.cacheDir, "playback_logs").apply { mkdirs() }
-        val file = File(dir, "metrolist-playback-$timestamp.txt")
-        file.writeText(PlaybackEventLog.exportText())
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val uri =
+            withContext(Dispatchers.IO) {
+                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                val dir = File(context.cacheDir, "playback_logs").apply { mkdirs() }
+                val file = File.createTempFile("metrolist-playback-$timestamp-", ".txt", dir)
+                file.writeText(PlaybackEventLog.exportText())
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            }
         val shareIntent =
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -79,6 +85,8 @@ private suspend fun exportPlaybackLog(context: Context) {
         context.startActivitySafely(
             Intent.createChooser(shareIntent, getString(Res.string.devtools_playback_log_share_title)),
         )
+    } catch (error: CancellationException) {
+        throw error
     } catch (_: Exception) {
         Toast.makeText(context, getString(Res.string.devtools_playback_log_export_failed), Toast.LENGTH_SHORT).show()
     }

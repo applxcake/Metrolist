@@ -1,12 +1,12 @@
 package com.metrolist.shared.ui.playback
 
 import com.metrolist.shared.cast.CastDevice
-import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IndexedQueueItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
@@ -30,12 +30,55 @@ class PlaybackControllerTest {
         )
 
     @Test
+    fun playerSessionFollowsRuntimeSpeedAndOnlyExposesTheCurrentSongsResource() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            val resource =
+                PlaybackResource(
+                    videoId = song.id,
+                    url = "https://example.com/audio",
+                    headers = emptyMap(),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    itag = 140,
+                )
+            controller.state.value = PlaybackUiState(currentSong = song, playbackResource = resource, playbackSpeed = 1.5f)
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            assertSame(resource, session.currentPlaybackResource.value)
+            assertEquals(1.5f, session.playbackSpeedFlow.value)
+
+            session.setPlaybackSpeed(1.25f)
+            assertEquals(1.25f, controller.requestedSpeed)
+            // The backend is authoritative, including when a room rejects speed changes.
+            assertEquals(1.5f, session.playbackSpeedFlow.value)
+            controller.state.value = controller.state.value.copy(playbackSpeed = 1f)
+            runCurrent()
+            assertEquals(1f, session.playbackSpeedFlow.value)
+
+            controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "next"))
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+            val nextResource = resource.copy(videoId = "next", itag = 251)
+            controller.state.value = controller.state.value.copy(playbackResource = nextResource)
+            runCurrent()
+            assertSame(nextResource, session.currentPlaybackResource.value)
+            controller.state.value = controller.state.value.copy(playbackResource = null)
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+            controller.state.value = controller.state.value.copy(currentSong = null, playbackResource = nextResource)
+            runCurrent()
+            assertNull(session.currentPlaybackResource.value)
+        }
+
+    @Test
     fun positionTicksPreserveQueueEntriesAndExposeActualBuffering() =
         runTest {
             val controller = RecordingPlaybackController()
             controller.state.value = PlaybackUiState(currentSong = song, queue = listOf(song), currentQueueIndex = 0, durationMs = 10_000)
             val session = PlaybackControllerPlayerSession(controller, backgroundScope)
             runCurrent()
+            assertEquals(1, controller.state.subscriptionCount.value)
             val entries = session.queueState.value.entries
             controller.state.value = controller.state.value.copy(positionMs = 1_000, bufferedPositionMs = 8_000)
             runCurrent()
@@ -55,31 +98,6 @@ class PlaybackControllerTest {
                 ),
             )
         }
-
-    @Test
-    fun controllerCarriesSharedPlaybackActions() {
-        val controller = RecordingPlaybackController()
-        val queue = listOf(song)
-
-        controller.play(song, queue)
-        controller.skipToNext()
-        controller.skipToPrevious()
-        controller.setPlaybackSpeed(1.5f)
-        controller.setPlaybackPitch(0.75f)
-        controller.startRadio(song)
-        controller.playNext(queue)
-        controller.addToQueue(queue)
-
-        assertEquals(song, controller.playedSong)
-        assertEquals(queue, controller.playedQueue)
-        assertTrue(controller.skippedNext)
-        assertTrue(controller.skippedPrevious)
-        assertEquals(1.5f, controller.recordedPlaybackSpeed)
-        assertEquals(0.75f, controller.recordedPlaybackPitch)
-        assertEquals(song, controller.radioSong)
-        assertEquals(queue, controller.nextSongs)
-        assertEquals(queue, controller.queuedSongs)
-    }
 
     @Test
     fun queuePlaylistSelectionKeepsOccurrencesInQueueOrderAndExcludesSuggestions() =
@@ -165,6 +183,52 @@ class PlaybackControllerTest {
         }
 
     @Test
+    fun batchOrderUsesOccurrenceKeysAndRejectsStaleOrInvalidQueues() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            controller.state.value = PlaybackUiState(queue = listOf(song, song.copy(id = "other"), song), currentQueueIndex = 2)
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val keys =
+                session.queueState.value.entries
+                    .map { it.key }
+            assertFalse(session.reorderQueueEntries(listOf(keys[0], keys[0], keys[2])))
+            assertFalse(session.reorderQueueEntries(keys + 99L))
+            val reordered = listOf(keys[2], keys[0], keys[1])
+            assertTrue(session.reorderQueueEntries(reordered))
+            runCurrent()
+            assertEquals(
+                reordered,
+                session.queueState.value.entries
+                    .map { it.key },
+            )
+            assertEquals(0, controller.state.value.currentQueueIndex)
+            controller.state.value = controller.state.value.copy(queue = emptyList(), currentQueueIndex = -1)
+            assertFalse(session.reorderQueueEntries(keys))
+        }
+
+    @Test
+    fun reorderingEqualSongsStillPublishesDistinctOccurrenceKeys() =
+        runTest {
+            val controller = RecordingPlaybackController()
+            controller.state.value =
+                PlaybackUiState(queue = List(3) { song }, currentQueueIndex = 1, suggestedTracks = listOf(song.copy(id = "suggestion")))
+            val session = PlaybackControllerPlayerSession(controller, backgroundScope)
+            runCurrent()
+            val keys =
+                session.queueState.value.entries
+                    .map { it.key }
+            assertTrue(session.reorderQueueEntries(keys.filter { it >= 0 }.reversed()))
+            runCurrent()
+            assertEquals(
+                keys.filter { it >= 0 }.reversed() + keys.filter { it < 0 },
+                session.queueState.value.entries
+                    .map { it.key },
+            )
+            assertEquals(1, session.queueState.value.currentIndex)
+        }
+
+    @Test
     fun playerSessionForwardsQueueEditsAndUndoUsingOnlyValidQueueIndices() =
         runTest {
             val controller = RecordingPlaybackController()
@@ -228,24 +292,6 @@ class PlaybackControllerTest {
         }
 
     @Test
-    fun controllerCarriesVideoAndCastActions() {
-        val controller = RecordingPlaybackController()
-        val testDevice = CastDevice(id = "dev1", name = "Speaker", host = "192.168.1.5", port = 8008, protocol = CastProtocol.GOOGLE_CAST)
-
-        controller.toggleVideoMode()
-        controller.startCastDiscovery()
-        controller.castTo(testDevice)
-        controller.disconnectCast()
-        controller.stopCastDiscovery()
-
-        assertTrue(controller.toggledVideoMode)
-        assertTrue(controller.startedCastDiscovery)
-        assertEquals(testDevice, controller.targetCastDevice)
-        assertTrue(controller.disconnectedCast)
-        assertTrue(controller.stoppedCastDiscovery)
-    }
-
-    @Test
     fun skipCapabilitiesFollowQueueBoundsRepeatAndSuggestionPolicy() {
         val controller = RecordingPlaybackController()
         val queue = listOf(song, song.copy(id = "next"))
@@ -282,6 +328,20 @@ class PlaybackControllerTest {
     }
 
     @Test
+    fun localDurationKeepsCatalogSecondsAndRoundsUpOnlyWithoutMetadata() {
+        assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds = 198L, nativeDurationMs = 197_400L))
+        assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds = 198L, nativeDurationMs = 198_400L))
+        for (metadataSeconds in listOf(null, 0L, -1L)) {
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 197_400L))
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 197_999L))
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 198_000L))
+            assertEquals(0L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 0L))
+            assertEquals(0L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = -1L))
+        }
+        assertEquals(Long.MAX_VALUE, preferredPlaybackDurationMs(null, Long.MAX_VALUE))
+    }
+
+    @Test
     fun localPlayHistoryHonorsThresholdAndPause() {
         assertFalse(isQualifiedLocalPlay(playTimeMs = 29_999L, thresholdSeconds = 30f, historyPaused = false))
         assertTrue(isQualifiedLocalPlay(playTimeMs = 30_000L, thresholdSeconds = 30f, historyPaused = false))
@@ -291,20 +351,10 @@ class PlaybackControllerTest {
 
 private class RecordingPlaybackController : PlaybackController {
     override val state = MutableStateFlow(PlaybackUiState())
+    var requestedSpeed: Float? = null
     var playedSong: SongItem? = null
-    var playedQueue = emptyList<SongItem>()
-    var skippedNext = false
-    var skippedPrevious = false
-    var recordedPlaybackSpeed = 1f
-    var recordedPlaybackPitch = 1f
-    var radioSong: SongItem? = null
     var nextSongs = emptyList<SongItem>()
     var queuedSongs = emptyList<SongItem>()
-    var toggledVideoMode = false
-    var startedCastDiscovery = false
-    var stoppedCastDiscovery = false
-    var targetCastDevice: CastDevice? = null
-    var disconnectedCast = false
     var playedSuggestion: SongItem? = null
     var removedIndices: Set<Int>? = null
     var removal: QueueRemoval? = null
@@ -317,32 +367,23 @@ private class RecordingPlaybackController : PlaybackController {
         songsOnly: Boolean,
     ) {
         playedSong = song
-        playedQueue = queue
     }
 
     override fun togglePlayPause() = Unit
 
     override fun seekTo(positionMs: Long) = Unit
 
-    override fun skipToNext() {
-        skippedNext = true
-    }
+    override fun skipToNext() = Unit
 
-    override fun skipToPrevious() {
-        skippedPrevious = true
-    }
+    override fun skipToPrevious() = Unit
 
     override fun setPlaybackSpeed(speed: Float) {
-        recordedPlaybackSpeed = speed
+        requestedSpeed = speed
     }
 
-    override fun setPlaybackPitch(pitch: Float) {
-        recordedPlaybackPitch = pitch
-    }
+    override fun setPlaybackPitch(pitch: Float) = Unit
 
-    override fun startRadio(song: SongItem) {
-        radioSong = song
-    }
+    override fun startRadio(song: SongItem) = Unit
 
     override fun playNext(songs: List<SongItem>) {
         nextSongs = songs
@@ -372,23 +413,19 @@ private class RecordingPlaybackController : PlaybackController {
         moves += from to to
     }
 
-    override fun toggleVideoMode() {
-        toggledVideoMode = true
+    override fun reorderQueue(order: List<Int>): Boolean {
+        state.value =
+            state.value.copy(queue = order.map(state.value.queue::get), currentQueueIndex = order.indexOf(state.value.currentQueueIndex))
+        return true
     }
 
-    override fun startCastDiscovery() {
-        startedCastDiscovery = true
-    }
+    override fun toggleVideoMode() = Unit
 
-    override fun stopCastDiscovery() {
-        stoppedCastDiscovery = true
-    }
+    override fun startCastDiscovery() = Unit
 
-    override fun castTo(device: CastDevice) {
-        targetCastDevice = device
-    }
+    override fun stopCastDiscovery() = Unit
 
-    override fun disconnectCast() {
-        disconnectedCast = true
-    }
+    override fun castTo(device: CastDevice) = Unit
+
+    override fun disconnectCast() = Unit
 }

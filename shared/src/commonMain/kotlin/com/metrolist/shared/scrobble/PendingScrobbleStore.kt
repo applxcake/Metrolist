@@ -1,19 +1,28 @@
 package com.metrolist.shared.scrobble
 
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.daos.PendingScrobbleDao
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
+import org.koin.mp.KoinPlatform
 
 @Serializable
 enum class ScrobbleProvider { LAST_FM, LISTEN_BRAINZ }
 
 @Serializable
+@Entity(tableName = "pending_scrobble")
 data class PendingScrobble(
-    val id: String,
+    @PrimaryKey val id: String,
     val provider: ScrobbleProvider,
     val account: String,
     val track: String,
@@ -28,53 +37,61 @@ data class PendingScrobble(
 
 object PendingScrobbleStore {
     private val json = Json { ignoreUnknownKeys = true }
+    private val revision = MutableStateFlow(0L)
+    internal val changes = revision.asStateFlow()
     private val mutex = Mutex()
 
-    suspend fun all(): List<PendingScrobble> = mutex.withLock { read() }
+    internal var daoForTest: PendingScrobbleDao? = null
 
-    suspend fun enqueue(scrobble: PendingScrobble) =
-        mutex.withLock {
-            val entries = read().filterNot { it.id == scrobble.id } + scrobble
-            write(entries.takeLast(MAX_PENDING))
+    private suspend fun dao(): PendingScrobbleDao {
+        val dao = daoForTest ?: KoinPlatform.getKoin().get<MusicDatabase>().pendingScrobbleDao()
+        val raw = Settings.shared.pendingScrobblesJson
+        if (raw != "[]") {
+            val entries = readLegacy(raw)
+            // IGNORE makes a restart between the database write and settings clear safe.
+            dao.importLegacy(entries)
+            Settings.shared.pendingScrobblesJson = "[]"
         }
+        return dao
+    }
 
-    suspend fun upsert(scrobble: PendingScrobble) =
+    suspend fun all(): List<PendingScrobble> = mutex.withLock { dao().all() }
+
+    suspend fun get(id: String): PendingScrobble? = mutex.withLock { dao().get(id) }
+
+    suspend fun enqueue(scrobble: PendingScrobble) = upsert(scrobble)
+
+    suspend fun upsert(scrobble: PendingScrobble) = upsert(listOf(scrobble))
+
+    suspend fun upsert(scrobbles: List<PendingScrobble>) =
         mutex.withLock {
-            val entries = read().filterNot { it.id == scrobble.id } + scrobble
-            write(entries.takeLast(MAX_PENDING))
+            if (scrobbles.isEmpty()) return@withLock
+            dao().upsert(scrobbles)
+            revision.update { it + 1L }
         }
 
     suspend fun remove(id: String) =
         mutex.withLock {
-            write(read().filterNot { it.id == id })
+            dao().remove(id)
+            revision.update { it + 1L }
         }
 
     suspend fun clear(provider: ScrobbleProvider) =
         mutex.withLock {
-            write(read().filterNot { it.provider == provider })
+            dao().clear(provider)
+            revision.update { it + 1L }
         }
 
-    private fun read(): List<PendingScrobble> {
-        val raw = Settings.shared.pendingScrobblesJson
-        return runCatching {
+    private fun readLegacy(raw: String): List<PendingScrobble> =
+        runCatching {
             val elements = json.parseToJsonElement(raw).jsonArray
             val valid = elements.mapNotNull { runCatching { json.decodeFromJsonElement<PendingScrobble>(it) }.getOrNull() }
-            if (valid.size != elements.size) {
-                Settings.shared.corruptPendingScrobblesJson = raw.take(MAX_QUARANTINE_LENGTH)
-                write(valid)
-            }
+            if (valid.size != elements.size) Settings.shared.corruptPendingScrobblesJson = raw.take(MAX_QUARANTINE_LENGTH)
             valid
         }.getOrElse {
             Settings.shared.corruptPendingScrobblesJson = raw.take(MAX_QUARANTINE_LENGTH)
-            write(emptyList())
             emptyList()
         }
-    }
 
-    private fun write(entries: List<PendingScrobble>) {
-        Settings.shared.pendingScrobblesJson = json.encodeToString(entries)
-    }
-
-    private const val MAX_PENDING = 200
     private const val MAX_QUARANTINE_LENGTH = 1_000_000
 }

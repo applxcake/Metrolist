@@ -115,8 +115,8 @@ class ForeignLibraryImportTest {
             sourceDatabase(
                 "outertune.db",
                 listOf(
-                    "CREATE TABLE `song` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `duration` INTEGER NOT NULL, `thumbnailUrl` TEXT, `inLibrary` INTEGER, `isLocal` INTEGER NOT NULL DEFAULT false, `localPath` TEXT, `dateDownload` INTEGER, `liked` INTEGER NOT NULL, `likedDate` INTEGER, `trackNumber` INTEGER, `discNumber` INTEGER, `albumId` TEXT, `albumName` TEXT, `year` INTEGER, `date` INTEGER, `dateModified` INTEGER, PRIMARY KEY(`id`))",
-                    "CREATE TABLE `playlist` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `browseId` TEXT, `isEditable` INTEGER NOT NULL DEFAULT true, `bookmarkedAt` INTEGER, `thumbnailUrl` TEXT, `remoteSongCount` INTEGER, `playEndpointParams` TEXT, `shuffleEndpointParams` TEXT, `radioEndpointParams` TEXT, `isLocal` INTEGER NOT NULL DEFAULT false, PRIMARY KEY(`id`))",
+                    "CREATE TABLE `song` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `duration` INTEGER NOT NULL, `thumbnailUrl` TEXT, `inLibrary` INTEGER, `isLocal` INTEGER NOT NULL DEFAULT 0, `localPath` TEXT, `dateDownload` INTEGER, `liked` INTEGER NOT NULL, `likedDate` INTEGER, `trackNumber` INTEGER, `discNumber` INTEGER, `albumId` TEXT, `albumName` TEXT, `year` INTEGER, `date` INTEGER, `dateModified` INTEGER, PRIMARY KEY(`id`))",
+                    "CREATE TABLE `playlist` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `browseId` TEXT, `isEditable` INTEGER NOT NULL DEFAULT 1, `bookmarkedAt` INTEGER, `thumbnailUrl` TEXT, `remoteSongCount` INTEGER, `playEndpointParams` TEXT, `shuffleEndpointParams` TEXT, `radioEndpointParams` TEXT, `isLocal` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
                     "CREATE TABLE `playlist_song_map` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playlistId` TEXT NOT NULL, `songId` TEXT NOT NULL, `position` INTEGER NOT NULL, `setVideoId` TEXT)",
                     "INSERT INTO song (id,title,duration,liked,likedDate,isLocal) VALUES ('aaaaaaaaaaa','Song',100,1,1600000000000,0)",
                     "INSERT INTO song (id,title,duration,liked,isLocal,localPath) VALUES ('dddddddddddd','Local',100,1,1,'/x.mp3')",
@@ -324,4 +324,26 @@ class ForeignLibraryImportTest {
                 "CREATE TABLE `event` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `songId` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `playTime` INTEGER NOT NULL, FOREIGN KEY(`songId`) REFERENCES `song`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
             )
     }
+
+    @Test
+    fun repeatedPlaylistOccurrencesSurviveFirstImportAndReimport() =
+        runBlocking {
+            val ids = listOf("aaaaaaaaaaa", "bbbbbbbbbbb", "aaaaaaaaaaa")
+            val library =
+                ForeignLibrary(
+                    family = ForeignLibraryFamily.INNERTUNE,
+                    songs = ids.distinct().map { ForeignSong(it, it) },
+                    playlists = listOf(ForeignPlaylist("Repeats", null, ids)),
+                    plays = emptyList(),
+                    artists = emptyList(),
+                    albums = emptyList(),
+                )
+            withDestination { database ->
+                repeat(2) {
+                    database.importForeignLibrary(library) {}
+                    val playlist = assertNotNull(database.dao().findPlaylistByName("Repeats"))
+                    assertEquals(ids, playlistSongIds(database, playlist.id))
+                }
+            }
+        }
 }

@@ -6,48 +6,71 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
 import coil3.disk.DiskCache
 import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import com.metrolist.shared.utils.artworkCacheCandidates
 import com.metrolist.shared.utils.canonicalArtworkUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
 
 internal fun mediaArtworkUri(
     context: Context,
     url: String?,
-): Uri? = mediaArtworkUri(context.packageName, context.imageLoader.diskCache, url)
+): Uri? = mediaArtworkUri(context.packageName, url)
 
 internal fun mediaArtworkUri(
     packageName: String,
-    cache: DiskCache?,
     url: String?,
 ): Uri? {
     if (url == null) return null
-    for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
-        cache?.openSnapshot(key)?.use {
-            if (it.data.toFile().length() > 0) {
-                return Uri
-                    .Builder()
-                    .scheme("content")
-                    .authority("$packageName.media-artwork")
-                    .appendPath("artwork")
-                    .appendQueryParameter("key", key)
-                    .build()
-            }
-        }
-    }
-    return canonicalArtworkUrl(url).toUri()
+    val uri = url.toUri()
+    if (uri.scheme == "content" || uri.scheme == "android.resource") return uri
+    return artworkContentUri(packageName, canonicalArtworkUrl(url), url)
 }
 
-/** Exposes only existing image-cache entries, never arbitrary app files or network requests. */
+private fun artworkContentUri(
+    packageName: String,
+    key: String,
+    url: String,
+): Uri {
+    MediaArtworkProvider.approve(key, url)
+    return Uri
+        .Builder()
+        .scheme("content")
+        .authority("$packageName.media-artwork")
+        .appendPath("artwork")
+        .appendQueryParameter("key", key)
+        .build()
+}
+
+/** Exposes cached artwork and fetches only URLs published in media metadata. */
 class MediaArtworkProvider : ContentProvider() {
     companion object {
         // Cached artwork reveals listening history, so only trusted connected media controllers may read it.
         internal val allowedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val approvedArtwork =
+            object : LinkedHashMap<String, String>(32, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 2_000
+            }
+
+        internal fun approve(
+            key: String,
+            url: String,
+        ) {
+            synchronized(approvedArtwork) { approvedArtwork[key] = url }
+        }
     }
 
     override fun onCreate(): Boolean = true
@@ -63,8 +86,58 @@ class MediaArtworkProvider : ContentProvider() {
             throw SecurityException()
         }
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
-        val cache = context?.imageLoader?.diskCache ?: throw FileNotFoundException()
-        return openMediaArtwork(cache, key)
+        val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
+        val appContext = context ?: throw FileNotFoundException()
+        return try {
+            runBlocking(Dispatchers.IO) {
+                withTimeout(30_000) {
+                    val retained = DownloadedArtwork(appContext).file(url)
+                    if (retained.length() > 0) {
+                        try {
+                            return@withTimeout ParcelFileDescriptor.open(retained, ParcelFileDescriptor.MODE_READ_ONLY)
+                        } catch (_: FileNotFoundException) {
+                            // The download may have been removed while opening its cover.
+                        }
+                    }
+                    val loader = appContext.imageLoader
+                    val cache = loader.diskCache
+                    try {
+                        openMediaArtwork(cache, url)
+                    } catch (_: FileNotFoundException) {
+                        if (url.toUri().scheme != "https") throw FileNotFoundException()
+                        val result =
+                            loader.execute(
+                                ImageRequest
+                                    .Builder(appContext)
+                                    .data(url)
+                                    .size(512)
+                                    .diskCacheKey(key)
+                                    .memoryCachePolicy(CachePolicy.DISABLED)
+                                    .build(),
+                            )
+                        try {
+                            openMediaArtwork(cache, url)
+                        } catch (_: FileNotFoundException) {
+                            val image = (result as? SuccessResult)?.image ?: throw FileNotFoundException()
+                            val file = File.createTempFile("media-artwork-", ".png", appContext.cacheDir)
+                            try {
+                                file.outputStream().use { output ->
+                                    if (!image.toBitmap().compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                        throw FileNotFoundException()
+                                    }
+                                }
+                                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                            } finally {
+                                // The descriptor stays readable without retaining another artwork cache.
+                                file.delete()
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            throw FileNotFoundException().apply { initCause(error) }
+        }
     }
 
     // System UI reads session metadata artwork without connecting as a Media3 controller.
@@ -101,10 +174,17 @@ class MediaArtworkProvider : ContentProvider() {
 }
 
 internal fun openMediaArtwork(
-    cache: DiskCache,
-    key: String,
-): ParcelFileDescriptor =
-    cache.openSnapshot(key)?.use {
-        // Open the descriptor before releasing the snapshot so eviction cannot race the open.
-        ParcelFileDescriptor.open(it.data.toFile(), ParcelFileDescriptor.MODE_READ_ONLY)
-    } ?: throw FileNotFoundException()
+    cache: DiskCache?,
+    url: String,
+): ParcelFileDescriptor {
+    for (key in (listOf(url) + artworkCacheCandidates(url, 1)).distinct()) {
+        cache?.openSnapshot(key)?.use {
+            val file = it.data.toFile()
+            if (file.length() > 0) {
+                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
+                return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+        }
+    }
+    throw FileNotFoundException()
+}

@@ -8,19 +8,22 @@ package com.metrolist.desktop.state.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.DefaultThemeColor
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 
 object UiState {
-    var seedColor by mutableStateOf(
-        if (Settings.shared.selectedThemeColor != 0L) {
-            parseThemeSeedColor(Settings.shared.selectedThemeColor)
-        } else {
-            DefaultThemeColor
-        },
-    )
+    internal var artworkSeedColor by mutableStateOf<Color?>(null)
+    val seedColor: Color
+        get() =
+            resolveThemeSeedColor(
+                materialYouEnabled = Settings.shared.materialYouEnabled,
+                songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = artworkSeedColor,
+            )
     var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
     var isNativeFullscreen by mutableStateOf(false)
@@ -30,10 +33,15 @@ object UiState {
     var wasMaximizedBeforeFullscreen by mutableStateOf(false)
 
     var showSettings by mutableStateOf(false)
+    var selectedSettingsPage by mutableStateOf<SettingsPageId?>(null)
     var openDevtoolsSettingsRequested by mutableStateOf(false)
     var openPlaylistImportRequested by mutableStateOf(false)
     var showSignIn by mutableStateOf(false)
     var showSwitchChannel by mutableStateOf(false)
+    var isCheckingForUpdates by mutableStateOf(false)
+    var updateCheckFailed by mutableStateOf(false)
+    var hasCheckedForUpdates by mutableStateOf(false)
+    var createPlaylistRequested by mutableStateOf(false)
     var availableUpdate by mutableStateOf<String?>(null)
     var isDownloadingUpdate by mutableStateOf(false)
     var updateDownloadError by mutableStateOf<String?>(null)
@@ -45,39 +53,34 @@ object UiState {
     var showPlayerBackgroundStyleDialog by mutableStateOf(false)
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
-    private val persistentPlayerDrawerState = mutableStateOf(false)
+    internal val playerPanels = PlayerPanelState()
     var showPersistentPlayerDrawer: Boolean
-        get() = persistentPlayerDrawerState.value
+        get() = playerPanels.showQueue
         set(value) {
-            persistentPlayerDrawerState.value = value
-            if (value) showLyricsDrawer = false
+            playerPanels.showQueue = value
         }
     var isSearchFocused by mutableStateOf(false)
     var isTextInputFocused by mutableStateOf(false)
-    private val lyricsDrawerState = mutableStateOf(false)
     var showLyricsDrawer: Boolean
-        get() = lyricsDrawerState.value
+        get() = playerPanels.showLyrics
         set(value) {
-            lyricsDrawerState.value = value
-            if (value) persistentPlayerDrawerState.value = false
+            playerPanels.showLyrics = value
         }
     var showDeviceConnectPanel by mutableStateOf(false)
     var isDeviceConnectPanelModal by mutableStateOf(false)
     var showVideoViewer by mutableStateOf(false)
     var showVideoFullscreen by mutableStateOf(false)
-    private val videoFullscreenQueueState = mutableStateOf(false)
+    var videoFullscreenObscuresPlayer by mutableStateOf(false)
+    internal val videoFullscreenPanels = PlayerPanelState()
     var showVideoFullscreenQueue: Boolean
-        get() = videoFullscreenQueueState.value
+        get() = videoFullscreenPanels.showQueue
         set(value) {
-            videoFullscreenQueueState.value = value
-            if (value) videoFullscreenLyricsState.value = false
+            videoFullscreenPanels.showQueue = value
         }
-    private val videoFullscreenLyricsState = mutableStateOf(false)
     var showVideoFullscreenLyrics: Boolean
-        get() = videoFullscreenLyricsState.value
+        get() = videoFullscreenPanels.showLyrics
         set(value) {
-            videoFullscreenLyricsState.value = value
-            if (value) videoFullscreenQueueState.value = false
+            videoFullscreenPanels.showLyrics = value
         }
     var showVideoStatsForNerds by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)

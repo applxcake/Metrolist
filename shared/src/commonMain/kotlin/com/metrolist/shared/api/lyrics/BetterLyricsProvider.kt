@@ -85,6 +85,7 @@ internal fun parseTtmlToMlx(
     title: String,
     artist: String,
     source: String,
+    ignoreRetiming: Boolean = false,
 ): String {
     if (!isTtmlWithinLimits(ttml)) return ""
     val lines = mutableListOf<TtmlLine>()
@@ -137,7 +138,7 @@ internal fun parseTtmlToMlx(
             if (plainLines.isNotEmpty()) {
                 val builder =
                     MlxBuilder()
-                        .meta(source)
+                        .meta(source = source, ignoreRetiming = ignoreRetiming)
                         .song(title = title, artist = artist, songwriters = songwriters.takeIf { it.isNotEmpty() })
                 plainLines.forEach { builder.unsyncedLine(it) }
                 return builder.build()
@@ -168,7 +169,7 @@ internal fun parseTtmlToMlx(
         val isMultiAgent = agentMap.size > 1
         val builder =
             MlxBuilder()
-                .meta(source)
+                .meta(source = source, ignoreRetiming = ignoreRetiming)
                 .song(title = title, artist = artist, songwriters = songwriters.takeIf { it.isNotEmpty() })
         if (isMultiAgent) agentMap.forEach { (_, e) -> builder.agent(e.mlxId, e.type) }
 
@@ -267,8 +268,8 @@ internal fun parseTtmlToMlx(
 }
 
 private const val MAX_TTML_CHARS = 512 * 1_024
-private const val MAX_TTML_DEPTH = 64
-private const val MAX_TTML_NODES = 10_000
+internal const val MAX_TTML_DEPTH = 64
+internal const val MAX_TTML_NODES = 10_000
 private const val MAX_TTML_LINES = 5_000
 
 internal fun isTtmlWithinLimits(text: String): Boolean {
@@ -663,10 +664,11 @@ class UnisonProvider(
         duration: Long?,
         album: String? = null,
         videoId: String? = null,
+        isVideoContext: Boolean = false,
     ): String? {
         if (!videoId.isNullOrBlank()) {
             val byVideoId =
-                fetchLyrics(title, artist) {
+                fetchLyrics(title, artist, ignoreRetiming = isVideoContext) {
                     parameter("v", videoId)
                 }
             if (byVideoId != null) return byVideoId
@@ -674,7 +676,7 @@ class UnisonProvider(
 
         if (title.isNotBlank()) {
             val byMetadata =
-                fetchLyrics(title, artist) {
+                fetchLyrics(title, artist, ignoreRetiming = false) {
                     parameter("song", title)
                     if (artist.isNotBlank()) parameter("artist", artist)
                     if (!album.isNullOrBlank()) parameter("album", album)
@@ -689,6 +691,7 @@ class UnisonProvider(
     private suspend fun fetchLyrics(
         title: String,
         artist: String,
+        ignoreRetiming: Boolean = false,
         builder: HttpRequestBuilder.() -> Unit,
     ): String? {
         val response =
@@ -703,9 +706,9 @@ class UnisonProvider(
         val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
 
         return when (data.format?.lowercase()) {
-            "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
-            "lrc" -> parseLrcToMlx(lyrics, title, artist)
-            else -> parsePlainToMlx(lyrics, title, artist)
+            "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison", ignoreRetiming = ignoreRetiming)
+            "lrc" -> parseLrcToMlx(lyrics, title, artist, ignoreRetiming = ignoreRetiming)
+            else -> parsePlainToMlx(lyrics, title, artist, ignoreRetiming = ignoreRetiming)
         }.also { check(it.isNotBlank()) { "Invalid lyrics payload" } }
     }
 }
@@ -716,6 +719,7 @@ private fun parseLrcToMlx(
     lrc: String,
     title: String,
     artist: String,
+    ignoreRetiming: Boolean = false,
 ): String {
     data class Entry(
         val ms: Long,
@@ -745,7 +749,9 @@ private fun parseLrcToMlx(
         }
     }
 
-    val builder = MlxBuilder().meta("Unison").song(title = title, artist = artist)
+    val builder = MlxBuilder().meta("Unison", ignoreRetiming = ignoreRetiming).song(title = title, artist = artist)
+    val sourceOffsetMs = lrcOffsetMs(lrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     entries.sortedBy { it.ms }.forEach { builder.line(it.ms, it.text) }
     return builder.build()
 }
@@ -754,8 +760,9 @@ private fun parsePlainToMlx(
     text: String,
     title: String,
     artist: String,
+    ignoreRetiming: Boolean = false,
 ): String {
-    val builder = MlxBuilder().meta("Unison").song(title = title, artist = artist)
+    val builder = MlxBuilder().meta("Unison", ignoreRetiming = ignoreRetiming).song(title = title, artist = artist)
     text.lineSequence().forEach { builder.unsyncedLine(it.trimEnd()) }
     return builder.build()
 }

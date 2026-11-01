@@ -8,20 +8,34 @@ import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.sound.sampled.SourceDataLine
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,9 +49,125 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
     @Test
+    fun trackReplacementPreservesPausedIntentWithoutStartingAudio() {
+        val file = Files.createTempFile("metrolist-paused-skip", ".wav")
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav(samples = 8_000 * 10))
+            val first = SongItem("first", "First", null, emptyList(), null)
+            val second = first.copy(id = "second", title = "Second")
+            player.play(first, resource(first.id, file.toString()), startPaused = true)
+            player.play(second, resource(second.id, file.toString()), startPaused = !player.wantsPlayback)
+            assertEquals(second, player.currentSong.value)
+            assertTrue(player.playbackReady)
+            assertFalse(player.wantsPlayback)
+            assertEquals(0L, player.currentPlaybackPositionMs())
+            player.resume()
+            player.play(first, resource(first.id, file.toString()), startPaused = !player.wantsPlayback)
+            assertEquals(first, player.currentSong.value)
+            assertTrue(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun networkChangesLeaveLocalAudioPlayingEvenAfterRemoteVideoMetadataAttaches() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-local-network", ".wav")
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+            val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+            val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
+            try {
+                Files.write(file, silentWav(samples = 8_000 * 10))
+                val song = SongItem("local-audio", "Local audio", null, emptyList(), null)
+                for (profile in listOf("device-file", "cached-audio", "downloaded-audio")) {
+                    val local = resource(song.id, file.toString()).copy(clientName = "local", profileId = profile)
+                    assertTrue(player.playPaused(song, local))
+                    player.resume()
+                    val instance = player.currentPlaybackInstanceId
+                    val position = player.currentPlaybackPositionMs()
+                    player.invalidateActiveStreamForNetworkChange()
+                    assertNull(withTimeoutOrNull(250L) { failures.receive() }, profile)
+
+                    player.attachPlaybackResource(
+                        local.copy(url = "https://media.example.test/video", clientName = "remote", profileId = "video"),
+                    )
+                    player.invalidateActiveStreamForNetworkChange()
+                    assertNull(withTimeoutOrNull(250L) { failures.receive() }, "$profile with video metadata")
+                    assertTrue(player.playbackReady)
+                    assertTrue(player.wantsPlayback)
+                    assertEquals(instance, player.currentPlaybackInstanceId)
+                    withTimeout(5_000L) { while (player.currentPlaybackPositionMs() <= position) delay(10) }
+                }
+            } finally {
+                observer.cancel()
+                failures.close()
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun rejectedDirectLoadEmitsOneTypedFailureAndPreservesPlaybackIntent() =
+        runBlocking {
+            val client =
+                OkHttpClient
+                    .Builder()
+                    .addInterceptor { chain ->
+                        Response
+                            .Builder()
+                            .request(chain.request())
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(
+                                chain
+                                    .request()
+                                    .url.pathSegments
+                                    .last()
+                                    .toInt(),
+                            ).message("Rejected")
+                            .body(ByteArray(0).toResponseBody())
+                            .build()
+                    }.build()
+            try {
+                for (responseStatus in listOf(401, 403, 404, 410, 416)) {
+                    for (startPaused in listOf(false, true)) {
+                        val player = MusicPlayer(mediaHttpClient = client, rendererFactory = ::testAudioRenderer)
+                        val failures = CopyOnWriteArrayList<PlaybackFailure>()
+                        val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect { failures += it } }
+                        try {
+                            val song = SongItem("rejected", "Rejected", null, emptyList(), null)
+                            val resource =
+                                resource(song.id, "https://media.example.test/$responseStatus").copy(contentLengthBytes = 32L)
+                            val transition = player.beginPendingPlayback(song)
+
+                            assertFalse(player.playPending(song, resource, transition, startPaused))
+                            withTimeout(5_000) { while (failures.none { it.stage == "audio_prepare" }) delay(10) }
+                            delay(100)
+
+                            val failure = failures.single()
+                            assertEquals(responseStatus, failure.httpStatusCode, failure.toString())
+                            assertEquals(responseStatus, failure.cause?.findPlaybackHttpStatusCode())
+                            assertEquals(PlaybackFailureClassifier.fromHttpStatus(responseStatus), failure.category)
+                            assertEquals(!startPaused, failure.resumePlayback)
+                            assertEquals(player.currentPlaybackInstanceId, failure.playbackInstanceId)
+                            assertNull(player.loadFailure.value)
+                        } finally {
+                            observer.cancel()
+                            player.release()
+                        }
+                    }
+                }
+            } finally {
+                client.connectionPool.evictAll()
+                client.dispatcher.executorService.shutdownNow()
+            }
+        }
+
+    @Test
     fun renderedPlaybackReportsClientHealthOncePerInstanceAndNeverWhilePaused() =
         runBlocking {
-            assumeAudioOutputAvailable()
             val reports = CopyOnWriteArrayList<Pair<String?, ContentHints>>()
             val resolver =
                 object : StreamResolver {
@@ -64,7 +194,7 @@ class MusicPlayerRestoreTest {
                 }
             startKoin { modules(module { single<StreamResolver> { resolver } }) }
             val file = Files.createTempFile("metrolist-client-health", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 Files.write(file, silentWav(samples = 8_000 * 40))
                 val song = SongItem("healthy", "Healthy", null, emptyList(), null)
@@ -92,9 +222,8 @@ class MusicPlayerRestoreTest {
     @Test
     fun crossfadePreparationPreservesPauseAndRejectsCancelledOrStaleRequests() =
         runBlocking {
-            assumeAudioOutputAvailable()
             val file = Files.createTempFile("metrolist-crossfade-pause", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 Files.write(file, silentWav())
                 val current = SongItem("current", "Current", null, emptyList(), null)
@@ -117,6 +246,27 @@ class MusicPlayerRestoreTest {
                 Files.deleteIfExists(file)
             }
         }
+
+    @Test
+    fun pausedPreloadCreationAndReleaseWakeStateObservers() {
+        val file = Files.createTempFile("metrolist-preload-events", ".wav")
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav())
+            val current = SongItem("current", "Current", null, emptyList(), null)
+            assertTrue(player.playPaused(current, resource(current.id, file.toString())))
+            val beforePreload = player.playbackStateChanges.value
+            assertNotNull(player.prepareNextTrack(resource("next", file.toString()), startPaused = true))
+            assertTrue(player.playbackStateChanges.value > beforePreload)
+            val beforeRelease = player.playbackStateChanges.value
+            player.cancelNext()
+            assertTrue(player.playbackStateChanges.value > beforeRelease)
+            assertFalse(player.wantsPlayback)
+        } finally {
+            player.release()
+            Files.deleteIfExists(file)
+        }
+    }
 
     @BeforeTest
     fun setUp() {
@@ -145,9 +295,8 @@ class MusicPlayerRestoreTest {
     @Test
     fun pendingDevicePlaybackPreparesSilentlyAndRejectsStaleTransitions() =
         runBlocking {
-            assumeAudioOutputAvailable()
             val file = Files.createTempFile("metrolist-device-playback", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 Files.write(file, silentWav())
                 val song = SongItem("sync", "Sync", null, emptyList(), null)
@@ -181,9 +330,8 @@ class MusicPlayerRestoreTest {
         val file = Files.createTempFile("metrolist-cancelled-playback", ".wav")
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             for (useResource in listOf(false, true)) {
-                val player = MusicPlayer()
+                val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
                 try {
                     val song = SongItem("sync", "Sync", null, emptyList(), null)
                     player.setQueue(listOf(song), startIndex = 0, startPlaying = false)
@@ -222,9 +370,8 @@ class MusicPlayerRestoreTest {
         val file = Files.createTempFile("metrolist-replaced-playback", ".wav")
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             for (useResource in listOf(false, true)) {
-                val player = MusicPlayer()
+                val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
                 try {
                     val first = SongItem("first", "First", null, emptyList(), null)
                     val second = SongItem("second", "Second", null, emptyList(), null)
@@ -268,7 +415,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun transitionGainDoesNotOverwriteTheRequestedVolume() =
         runBlocking {
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 player.setVolume(70)
                 player.setTransitionVolume(0f)
@@ -281,7 +428,7 @@ class MusicPlayerRestoreTest {
 
     @Test
     fun audioOutputGateDoesNotOverwriteTheRequestedVolume() {
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         try {
             player.setVolume(70)
             player.setAudioOutputEnabled(false)
@@ -300,7 +447,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun queueTransitionRequestsResolutionWithoutOpeningAnEmptySource() =
         runBlocking {
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             val songs =
                 listOf(
                     SongItem("first", "First", null, emptyList(), null),
@@ -322,7 +469,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun retryingPendingQueuePlaybackReplacesTheInFlightRequest() =
         runBlocking {
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             val song = SongItem("pending", "Pending", null, emptyList(), null)
             try {
                 player.setQueue(listOf(song), startIndex = 0, startPlaying = true)
@@ -342,7 +489,7 @@ class MusicPlayerRestoreTest {
     fun stalePreparedPlaybackIsNotCommitted() =
         runBlocking {
             val file = Files.createTempFile("metrolist-stale-playback", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 Files.write(file, silentWav())
                 val song = SongItem("id", "Title", null, emptyList(), null)
@@ -365,7 +512,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun removingAnInFlightItemRequestsItsReplacement() =
         runBlocking {
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             val songs =
                 listOf(
                     SongItem("first", "First", null, emptyList(), null),
@@ -385,7 +532,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun removingAnEarlierItemKeepsTheCurrentInFlightRequest() =
         runBlocking {
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             val songs =
                 listOf(
                     SongItem("first", "First", null, emptyList(), null),
@@ -406,7 +553,7 @@ class MusicPlayerRestoreTest {
     @Test
     fun removingAnEarlierItemDoesNotRestartActivePlayback() {
         val file = Files.createTempFile("metrolist-active-queue", ".wav")
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         val songs =
             listOf(
                 SongItem("first", "First", null, emptyList(), null),
@@ -414,7 +561,6 @@ class MusicPlayerRestoreTest {
             )
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             player.setQueue(songs, startIndex = 1, startPlaying = true)
             val prepared = player.playPaused(songs[1], resource(songs[1].id, file.toString()))
             assertTrue(prepared, "playPaused failed: ${player.loadFailure.value?.category}")
@@ -434,12 +580,11 @@ class MusicPlayerRestoreTest {
     fun pendingQueueSongDoesNotReceiveThePreviousPlayersDuration() =
         runBlocking {
             val file = Files.createTempFile("metrolist-pending-duration", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             val current = SongItem("current", "Current", null, emptyList(), null)
             val pending = SongItem("pending", "Pending", null, emptyList(), null)
             try {
                 Files.write(file, silentWav())
-                assumeAudioOutputAvailable()
                 assertTrue(player.playPaused(current, resource(current.id, file.toString())))
 
                 player.setQueue(listOf(pending), startIndex = 0, startPlaying = true)
@@ -460,12 +605,11 @@ class MusicPlayerRestoreTest {
     @Test
     fun pendingPlaybackStopsTheOldPlayerAndPublishesTheSelectedSong() {
         val file = Files.createTempFile("metrolist-pending-playback", ".wav")
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         val current = SongItem("current", "Current", null, emptyList(), null)
         val pending = SongItem("pending", "Pending", null, emptyList(), null)
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             assertTrue(player.playPaused(current, resource(current.id, file.toString())))
 
             player.beginPendingPlayback(pending)
@@ -482,7 +626,7 @@ class MusicPlayerRestoreTest {
 
     @Test
     fun stalePendingTransitionCannotReplaceNewSelection() {
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         val first = SongItem("first", "First", null, emptyList(), null)
         val second = SongItem("second", "Second", null, emptyList(), null)
 
@@ -497,7 +641,7 @@ class MusicPlayerRestoreTest {
 
     @Test
     fun failedPausedLoadRetainsCurrentSongForRetry() {
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         val song = SongItem("id", "Title", null, emptyList(), null)
 
         assertFalse(
@@ -521,10 +665,9 @@ class MusicPlayerRestoreTest {
     @Test
     fun failedRecoveryKeepsPreparedPlaybackResource() {
         val file = Files.createTempFile("metrolist-player-recovery", ".wav")
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             val song = SongItem("id", "Title", null, emptyList(), null)
             val original = resource(song.id, file.toString())
 
@@ -543,10 +686,9 @@ class MusicPlayerRestoreTest {
     @Test
     fun recoveryHandoffUsesTheLiveSourcePositionAndIntent() {
         val file = Files.createTempFile("metrolist-player-handoff", ".wav")
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         try {
             Files.write(file, silentWav())
-            assumeAudioOutputAvailable()
             val song = SongItem("id", "Title", null, emptyList(), null)
             val resource = resource(song.id, file.toString())
             assertTrue(player.playPaused(song, resource))
@@ -582,11 +724,10 @@ class MusicPlayerRestoreTest {
     fun promotionPublishesQueueSongAndProgressTogetherAfterSeekAndPause() {
         val currentFile = Files.createTempFile("metrolist-player-gapless-current", ".wav")
         val nextFile = Files.createTempFile("metrolist-player-gapless-next", ".wav")
-        val player = MusicPlayer()
+        val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
         try {
             Files.write(currentFile, silentWav())
             Files.write(nextFile, silentWav())
-            assumeAudioOutputAvailable()
             val current = SongItem("current", "Current", null, emptyList(), null)
             val next = SongItem("next", "Next", null, emptyList(), null)
             val currentResource = resource(current.id, currentFile.toString())
@@ -633,10 +774,9 @@ class MusicPlayerRestoreTest {
     fun normalizationSurvivesPreloadLiveChangesPromotionAndCancellation() =
         runBlocking {
             val file = Files.createTempFile("metrolist-normalization", ".wav")
-            val player = MusicPlayer()
+            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
             try {
                 Files.write(file, silentWav())
-                assumeAudioOutputAvailable()
                 Settings.shared.audioNormalization = true
                 val outgoing = SongItem("outgoing", "Outgoing", null, emptyList(), null)
                 val incoming = SongItem("incoming", "Incoming", null, emptyList(), null)
@@ -733,6 +873,69 @@ class MusicPlayerRestoreTest {
                 assertEquals(1.2589254f, pcmGain(boostedPlayer), 0.000001f)
                 assertEquals(0.4f, boostedPlayer.getVolume(), 0.000001f)
             } finally {
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+
+    @Test
+    fun pendingPodcastDoesNotCheckpointTheClosingTracksPosition() =
+        runBlocking {
+            val file = Files.createTempFile("metrolist-pending-podcast", ".wav")
+            val closing = CountDownLatch(1)
+            val finishClose = CountDownLatch(1)
+            val output = TestPlaybackLine(automatic = false)
+            val line =
+                Proxy.newProxyInstance(SourceDataLine::class.java.classLoader, arrayOf(SourceDataLine::class.java)) { _, method, args ->
+                    if (method.name == "close") {
+                        closing.countDown()
+                        check(finishClose.await(5, TimeUnit.SECONDS))
+                    }
+                    method.invoke(output.line, *(args ?: emptyArray()))
+                } as SourceDataLine
+            lateinit var renderer: AudioRenderer
+            val player = MusicPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line).also { renderer = it } })
+            val podcast =
+                SongItem("podcast", "Podcast", null, emptyList(), null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
+            val savedPositions = mutableMapOf(podcast.id to 60_000L)
+            val progress =
+                PodcastPlaybackProgress(
+                    writerScope = this,
+                    save = { song, position, _, _ -> savedPositions[song.id] = position },
+                    onError = { throw it },
+                )
+            val observer =
+                launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+                    player.currentSong.first { it == podcast }
+                    progress.update(
+                        player.currentSong.value,
+                        player.currentPlaybackPositionMs(),
+                        player.duration.value,
+                        player.isPlaying.value,
+                    )
+                }
+            try {
+                Files.write(file, silentWav())
+                val song = SongItem("outgoing", "Outgoing", null, emptyList(), null)
+                assertTrue(player.playPaused(song, resource(song.id, file.toString())))
+                renderer.resetPosition(120_000L)
+                assertEquals(120_000L, player.currentPlaybackPositionMs())
+                player.setPlaybackSpeed(1f)
+                withTimeout(5_000L) { while (player.currentPosition.value != 120_000L) delay(10) }
+
+                player.beginPendingPlayback(podcast)
+                assertTrue(closing.await(5, TimeUnit.SECONDS))
+                assertEquals(120_000L, renderer.getPlayedPositionMs(), "The old renderer has not finished closing")
+                assertEquals(0L, player.currentPlaybackInstanceId)
+                assertEquals(0L, player.currentPlaybackPositionMs())
+
+                observer.join()
+                progress.update(player.currentSong.value, player.currentPlaybackPositionMs(), player.duration.value, player.isPlaying.value)
+                progress.flush()?.join()
+                assertEquals(60_000L, savedPositions[podcast.id], "Unresolved playback must preserve the saved resume point")
+            } finally {
+                observer.cancel()
+                finishClose.countDown()
                 player.release()
                 Files.deleteIfExists(file)
             }

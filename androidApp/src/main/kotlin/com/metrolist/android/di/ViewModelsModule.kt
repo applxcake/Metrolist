@@ -8,7 +8,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
-import com.metrolist.android.viewmodels.FriendsViewModel
+import com.metrolist.android.viewmodels.BrowseViewModel
 import com.metrolist.android.viewmodels.HistoryViewModel
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -32,7 +32,7 @@ val viewModelsModule =
     module {
         singleOf(::PlayHistoryRepository)
 
-        viewModelOf(::StatsViewModel)
+        viewModel { StatsViewModel(get<PlayHistoryRepository>()) }
 
         // List of viewmodels
         // There's two HomeViewModels for some reason :|
@@ -47,6 +47,10 @@ val viewModelsModule =
         singleOf(::AnimatedArtworkService)
 
         viewModel { params ->
+            BrowseViewModel(params[0], params[1], params[2])
+        }
+
+        viewModel { params ->
             ArtistViewModel(params.getOrNull(), get())
         }
 
@@ -59,9 +63,8 @@ val viewModelsModule =
         }
 
         viewModelOf(::AccountViewModel)
-        viewModelOf(::HistoryViewModel)
+        viewModel { HistoryViewModel(get<PlayHistoryRepository>()) }
         viewModelOf(::LibraryViewModel)
-        viewModelOf(::FriendsViewModel)
         viewModel {
             HomeViewModel(
                 database = get(),

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.spotifyimport
 
 import androidx.compose.foundation.layout.Arrangement
@@ -8,11 +10,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,11 +34,13 @@ import androidx.compose.ui.window.rememberDialogState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
+import com.metrolist.shared.generated.resources.import_playlists
 import com.metrolist.shared.generated.resources.select_all
-import com.metrolist.shared.generated.resources.spotify_import_import_playlists
-import com.metrolist.shared.generated.resources.spotify_import_song_count
+import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal data class DesktopImportPlaylist(
@@ -98,6 +103,7 @@ internal fun DesktopAccountPlaylistPickerDialog(
                                     },
                                 )
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(
                                 stringResource(
@@ -112,7 +118,7 @@ internal fun DesktopAccountPlaylistPickerDialog(
                     }
                 }
                 HorizontalDivider()
-                LazyColumn(
+                DragScrollableColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -161,7 +167,11 @@ internal fun DesktopAccountPlaylistPickerDialog(
                                     )
                                     Text(
                                         if (playlist.trackCount > 0) {
-                                            stringResource(Res.string.spotify_import_song_count, playlist.trackCount)
+                                            pluralStringResource(
+                                                Res.plurals.spotify_playlist_track_count,
+                                                playlist.trackCount,
+                                                playlist.trackCount,
+                                            )
                                         } else {
                                             ""
                                         },
@@ -180,14 +190,15 @@ internal fun DesktopAccountPlaylistPickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onDismissRequest) {
+                    TextButton(onClick = onDismissRequest, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.cancel))
                     }
                     TextButton(
                         onClick = onReview,
                         enabled = selectedIds.isNotEmpty(),
+                        shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.spotify_import_import_playlists))
+                        Text(pluralStringResource(Res.plurals.import_playlists, selectedIds.size))
                     }
                 }
             }

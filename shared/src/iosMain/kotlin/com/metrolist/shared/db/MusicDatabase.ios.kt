@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.execSQL
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,27 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+
+val MIGRATION_59_60 =
+    object : Migration(59, 60) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_59_60_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_58_59 =
+    object : Migration(58, 59) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_58_59_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_57_58 =
+    object : Migration(57, 58) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_57_58_SQL.forEach { connection.execSQL(it) }
+        }
+    }
 
 val MIGRATION_45_46 =
     object : Migration(45, 46) {
@@ -53,6 +75,20 @@ val MIGRATION_52_53 =
     object : Migration(52, 53) {
         override fun migrate(connection: SQLiteConnection) {
             MIGRATION_52_53_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_56_57 =
+    object : Migration(56, 57) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_56_57_SQL.forEach { connection.execSQL(it) }
+        }
+    }
+
+val MIGRATION_55_56 =
+    object : Migration(55, 56) {
+        override fun migrate(connection: SQLiteConnection) {
+            MIGRATION_55_56_SQL.forEach { connection.execSQL(it) }
         }
     }
 
@@ -163,8 +199,20 @@ internal fun iosDatabaseFilePath(): String {
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> =
     getIosDatabaseBuilder(context as? String ?: iosDatabaseFilePath())
 
-internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> =
-    Room
+internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicDatabase> {
+    if (NSFileManager.defaultManager.fileExistsAtPath(path)) {
+        val version =
+            runCatching {
+                BundledSQLiteDriver().open(path, SQLITE_OPEN_READONLY).use { connection ->
+                    connection.prepare("PRAGMA user_version").use { statement ->
+                        if (statement.step()) statement.getLong(0).toInt() else null
+                    }
+                }
+            }.getOrNull()
+        // An unreadable version must leave the existing library recovery path reachable.
+        version?.let(::checkDatabaseVersion)
+    }
+    return Room
         .databaseBuilder<MusicDatabase>(name = path)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
@@ -188,4 +236,10 @@ internal fun getIosDatabaseBuilder(path: String): RoomDatabase.Builder<MusicData
             MIGRATION_52_53,
             MIGRATION_53_54,
             MIGRATION_54_55,
+            MIGRATION_55_56,
+            MIGRATION_56_57,
+            MIGRATION_57_58,
+            MIGRATION_58_59,
+            MIGRATION_59_60,
         )
+}

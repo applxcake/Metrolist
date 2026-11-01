@@ -24,6 +24,52 @@ import kotlin.test.assertIs
 
 class SearchFilteredTest {
     @Test
+    fun episodeCategoriesMergeWithPluralShelves() =
+        runBlocking {
+            fun episodeRow(id: String) =
+                """
+                {"musicResponsiveListItemRenderer": {
+                  "flexColumns": [
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Episode title"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Episode"}]}}}
+                  ],
+                  "navigationEndpoint": {"watchEndpoint": {
+                    "videoId": "$id",
+                    "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {
+                      "musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+                    }}
+                  }}
+                }}
+                """.trimIndent()
+            val response =
+                """
+                {"contents":{"sectionListRenderer":{"contents":[
+                  ${episodeRow("first")},
+                  ${episodeRow("second")},
+                  {"musicShelfRenderer":{
+                    "title":{"runs":[{"text":"Episodes"}]},
+                    "contents":[${episodeRow("first")}]
+                  }}
+                ]}}}
+                """.trimIndent()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            try {
+                val section = YouTubeSearchOperations(InnerTube(client)).getSearchSummary("sample", false)!!.summaries.single()
+                assertEquals("Episodes", section.title)
+                assertEquals(listOf("first", "second"), section.items.map { assertIs<EpisodeItem>(it).id })
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+            }
+        }
+
+    @Test
     fun episodeFilterSendsEpisodeParamsAndReturnsEpisodeRenderer() =
         runBlocking {
             var requestedParams: String? = null

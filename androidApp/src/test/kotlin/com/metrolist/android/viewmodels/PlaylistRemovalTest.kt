@@ -1,0 +1,193 @@
+package com.metrolist.android.viewmodels
+
+import androidx.lifecycle.ViewModelStore
+import androidx.room.Room
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.setResourceReaderAndroidContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [33])
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalResourceApi::class)
+class PlaylistRemovalTest {
+    @Before
+    fun initializeResources() {
+        setResourceReaderAndroidContext(RuntimeEnvironment.getApplication())
+    }
+
+    @Test
+    fun removedOccurrenceCannotBeResubmittedWhileRefreshIsPending() = checkRemoval()
+
+    @Test
+    fun failedRefreshDoesNotRestoreRemovedOccurrence() = checkRemoval(refreshFails = true)
+
+    @Test
+    fun rejectedRemovalPreservesBothOccurrencesAndAllowsRetry() = checkRemoval(removalFails = true)
+
+    private fun checkRemoval(
+        refreshFails: Boolean = false,
+        removalFails: Boolean = false,
+    ) = runBlocking {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+        val store = ViewModelStore()
+        val refreshStarted = CompletableDeferred<Unit>()
+        val releaseRefresh = CompletableDeferred<Unit>()
+        val browseCalls = AtomicInteger()
+        val edits = CopyOnWriteArrayList<String>()
+        val client =
+            HttpClient(
+                MockEngine { request ->
+                    val body =
+                        when (request.url.encodedPath) {
+                            "/youtubei/v1/browse" -> {
+                                if (browseCalls.incrementAndGet() == 1) {
+                                    page(listOf("first", "second"))
+                                } else {
+                                    refreshStarted.complete(Unit)
+                                    releaseRefresh.await()
+                                    if (refreshFails) {
+                                        return@MockEngine respond("{}", HttpStatusCode.ServiceUnavailable)
+                                    }
+                                    page(listOf("second"))
+                                }
+                            }
+
+                            "/youtubei/v1/browse/edit_playlist" -> {
+                                edits += (request.body as TextContent).text
+                                if (removalFails) {
+                                    """{"status":"STATUS_FAILED"}"""
+                                } else {
+                                    """{"status":"STATUS_SUCCEEDED"}"""
+                                }
+                            }
+
+                            else -> {
+                                error("Unexpected request: ${request.url.encodedPath}")
+                            }
+                        }
+                    respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                },
+            ) {
+                install(ContentNegotiation) { json() }
+            }
+        try {
+            val repository =
+                YouTubeRepository(
+                    InnerTube(client, retryDelay = {}).apply {
+                        cookie = "SAPISID=session"
+                        visitorData = "visitor-data"
+                        dataSyncId = "channel-sync-id"
+                        useLoginForBrowse = true
+                    },
+                )
+            val model = PlaylistViewModel(playlistId = "PLremote", database = database, repositoryProvider = { repository })
+            store.put("playlist", model)
+            awaitCondition { model.songs.value.size == 2 }
+            assertTrue(model.page.value?.hasMore == true)
+            assertNull(database.dao().findPlaylistEntity("PLremote"))
+            val removed = model.songs.value.first()
+            model.removeSong(removed)
+            awaitCondition { model.operationState.value.message != null }
+            assertTrue(
+                model.operationState.value.inProgressSongIds
+                    .isEmpty(),
+            )
+            assertEquals(1, edits.size)
+            assertTrue(edits.single().contains("first"))
+            assertFalse(edits.single().contains("second"))
+
+            if (removalFails) {
+                assertEquals(listOf("first", "second"), model.songs.value.map { it.playlistSetVideoId })
+                assertEquals(1, browseCalls.get())
+                model.removeSong(removed)
+                awaitCondition {
+                    edits.size == 2 &&
+                        model.operationState.value.inProgressSongIds
+                            .isEmpty()
+                }
+            } else {
+                withTimeout(10_000) { refreshStarted.await() }
+                assertEquals(listOf("second"), model.songs.value.map { it.playlistSetVideoId })
+                assertEquals(model.songs.value, model.presentation.value.songs)
+                assertEquals(0, model.sourceIndices[model.songs.value.single()])
+                assertEquals(1, model.playlistTrackCount.value)
+
+                // Queue a stale callback behind the suspended refresh, even though its row is gone.
+                model.removeSong(removed)
+                assertTrue(
+                    model.operationState.value.inProgressSongIds
+                        .isNotEmpty(),
+                )
+                releaseRefresh.complete(Unit)
+                awaitCondition {
+                    model.operationState.value.inProgressSongIds
+                        .isEmpty()
+                }
+                assertEquals(1, edits.size)
+                assertEquals(listOf("second"), model.songs.value.map { it.playlistSetVideoId })
+                assertEquals(model.songs.value, model.presentation.value.songs)
+            }
+        } finally {
+            releaseRefresh.complete(Unit)
+            store.clear()
+            client.close()
+            database.close()
+            Dispatchers.resetMain()
+            Settings.replaceSharedForTest(null)
+        }
+    }
+
+    private suspend fun awaitCondition(condition: () -> Boolean) {
+        withTimeout(10_000) {
+            while (!condition()) delay(10)
+        }
+    }
+
+    private fun page(occurrences: List<String>): String {
+        val rows =
+            occurrences.joinToString(",") { occurrence ->
+                """{"musicResponsiveListItemRenderer":{
+                    "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Song"}]}}}],
+                    "playlistItemData":{"videoId":"song","playlistSetVideoId":"$occurrence"}
+                }}"""
+            }
+        return """{"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{
+            "contents":[$rows],"continuations":[{"nextContinuationData":{"continuation":"next-page"}}]
+        }}]}}}"""
+    }
+}

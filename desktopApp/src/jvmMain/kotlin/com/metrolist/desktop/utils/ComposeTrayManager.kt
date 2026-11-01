@@ -2,13 +2,13 @@ package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
@@ -53,6 +53,7 @@ object ComposeTrayManager {
     private var mainWindow: Window? = null
     private var onQuit: (() -> Unit)? = null
     private var isWindowVisible = mutableStateOf(true)
+    internal val windowVisible: Boolean get() = isWindowVisible.value
     private val trayEnabled = mutableStateOf(true)
     private var trayDisposed = CompletableDeferred(Unit)
 
@@ -112,7 +113,6 @@ object ComposeTrayManager {
             val window = mainWindow?.takeIf { it.isDisplayable } ?: return@invokeLater
             windowState?.let { state ->
                 state.isMinimized = false
-                if (state.placement == WindowPlacement.Fullscreen) state.placement = WindowPlacement.Floating
                 isWindowVisible.value = true
             }
             window.isVisible = true
@@ -146,6 +146,7 @@ object ComposeTrayManager {
     @Composable
     fun TrayIcon() {
         if (!trayEnabled.value) return
+        val mediaControls by PlayerState.mediaControls.collectAsState()
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
         val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
@@ -204,16 +205,17 @@ object ComposeTrayManager {
                 if (!isListenTogetherGuest) {
                     Item(
                         label = if (isPlaying) strPause else strPlay,
+                        isEnabled = mediaControls.playPause,
                     ) {
                         PlayerState.togglePlay()
                     }
 
                     if (currentTrack != null) {
-                        Item(label = strNextTrack) {
+                        Item(label = strNextTrack, isEnabled = mediaControls.next) {
                             PlayerState.skipNext()
                         }
 
-                        Item(label = strPreviousTrack) {
+                        Item(label = strPreviousTrack, isEnabled = mediaControls.previous) {
                             PlayerState.skipPrevious()
                         }
                     }

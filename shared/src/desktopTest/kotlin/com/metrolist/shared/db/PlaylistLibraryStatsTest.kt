@@ -44,6 +44,30 @@ class PlaylistLibraryStatsTest {
     }
 
     @Test
+    fun downloadedCollectionChecksAllTracksBeyondTheSqliteBindLimit() =
+        runBlocking {
+            val path = Files.createTempFile("download-many-tracks", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val ids = List(1200) { "song-$it" } + "quote'and\u0000nul"
+                database.withDatabaseTransaction {
+                    database.dao().upsert(PlaylistEntity(id = "local", name = "Local", isLocal = true))
+                    ids.forEachIndexed { index, id ->
+                        database.dao().upsert(SongEntity(id = id, title = id))
+                        database.dao().insert(PlaylistSongMap(playlistId = "local", songId = id, position = index))
+                    }
+                }
+                assertEquals(listOf("playlist:local"), database.dao().downloadedCollectionKeys(ids).first())
+                assertEquals(emptyList(), database.dao().downloadedCollectionKeys(ids.dropLast(1)).first())
+                assertEquals(emptyList(), database.dao().downloadedCollectionKeys(emptyList<String>()).first())
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun batchedPreviewsMatchSinglePlaylistQueriesWithDuplicatesAndMissingArtwork() =
         runBlocking {
             val path = Files.createTempFile("metrolist-batch-previews", ".db")
@@ -56,7 +80,7 @@ class PlaylistLibraryStatsTest {
                 }
                 val thumbnails = listOf(null, "", "one", "one", "two", "three", "four", "five")
                 for ((index, thumbnail) in thumbnails.withIndex()) {
-                    dao.upsert(SongEntity(id = "song-$index", title = "$index", thumbnailUrl = thumbnail))
+                    dao.upsert(SongEntity(id = "song-$index", title = "$index", thumbnailUrl = thumbnail, isVideo = index % 2 == 0))
                     dao.insert(PlaylistSongMap(playlistId = "first", songId = "song-$index", position = index))
                     dao.insert(PlaylistSongMap(playlistId = "second", songId = "song-$index", position = thumbnails.lastIndex - index))
                 }
@@ -171,6 +195,13 @@ class PlaylistLibraryStatsTest {
                         cacheLocation = "internal",
                         kind = KIND_DOWNLOAD,
                     )
+                dao.upsert(PlaylistEntity(id = "copy-one", name = "Copy one", browseId = "PLcopy", remoteSongCount = 1))
+                dao.upsert(PlaylistEntity(id = "copy-two", name = "Copy two", browseId = "PLcopy", remoteSongCount = 1))
+                dao.insert(PlaylistSongMap(playlistId = "copy-one", songId = "a"))
+                dao.insert(PlaylistSongMap(playlistId = "copy-two", songId = "b"))
+                assertEquals(listOf("playlist:PLcopy"), dao.downloadedCollectionKeys(listOf("a")).first())
+                dao.clearPlaylist("copy-one")
+                dao.clearPlaylist("copy-two")
                 assertEquals(emptyList(), dao.downloadedCollectionKeys(listOf("a")).first())
                 assertEquals(setOf("album:album", "playlist:local"), dao.downloadedCollectionKeys(listOf("a", "b")).first().toSet())
                 dao.upsert(download("a"))
@@ -188,6 +219,36 @@ class PlaylistLibraryStatsTest {
         }
 
     @Test
+    fun largeLibrariesKeepPlaylistStatisticsWithinSqliteParameterLimits() =
+        runBlocking {
+            val directory = Files.createTempDirectory("playlist-stats-bind-limit")
+            // Apply older Android SQLite's bind limit to the JDBC connection.
+            val database = getDesktopDatabaseBuilder(directory.resolve("music.db?limit_variable_number=999").toFile()).build()
+            try {
+                val dao = database.dao()
+                val ids = (0..1000).map { "playlist-$it" }
+                database.withDatabaseTransaction {
+                    dao.upsert(SongEntity(id = "song", title = "Song", totalPlayTime = 123))
+                    ids.forEach { id ->
+                        dao.upsert(PlaylistEntity(id = id, name = id, isLocal = true))
+                        dao.insert(PlaylistSongMap(playlistId = id, songId = "song"))
+                    }
+                }
+                val stats = dao.playlistLibraryStats(ids + ids.first() + "missing")
+                assertEquals(ids.toSet(), stats.map { it.playlistId }.toSet())
+                assertEquals(ids.size, stats.size)
+                stats.forEach {
+                    assertEquals(1, it.songCount)
+                    assertEquals(123L, it.playtime)
+                }
+                assertEquals(emptyList(), dao.playlistLibraryStats(emptyList()))
+            } finally {
+                database.close()
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
     fun loadsCountsAndPlaytimeForAllPlaylistsInOneAggregate() =
         runBlocking {
             val path = Files.createTempFile("metrolist-playlist-library-stats", ".db")
@@ -196,7 +257,24 @@ class PlaylistLibraryStatsTest {
             val scope = CoroutineScope(StandardTestDispatcher())
             try {
                 val dao = database.dao()
-                dao.upsert(PlaylistEntity(id = "filled", name = "Filled", isLocal = true, remoteSongCount = 1))
+                dao.upsert(
+                    PlaylistEntity(
+                        id = "filled",
+                        name = "Filled",
+                        isLocal = true,
+                        thumbnailUrl = "legacy-collage",
+                        remoteSongCount = 1,
+                    ),
+                )
+                dao.upsert(
+                    PlaylistEntity(
+                        id = "custom-cover",
+                        name = "Custom cover",
+                        isLocal = true,
+                        thumbnailUrl = "legacy-collage",
+                        customThumbnailUrl = "custom-cover.jpg",
+                    ),
+                )
                 dao.upsert(PlaylistEntity(id = "empty", name = "Empty", isLocal = true, remoteSongCount = 5))
                 val songAddedAt = LocalDateTime(2026, 1, 3, 4, 5)
                 dao.upsert(
@@ -251,6 +329,8 @@ class PlaylistLibraryStatsTest {
                 assertEquals("2", playlists.getValue("filled").songCount)
                 assertEquals("0", playlists.getValue("empty").songCount)
                 assertEquals(listOf("first-cover", "second-cover"), playlists.getValue("filled").artworkThumbnails)
+                assertEquals("legacy-collage", playlists.getValue("filled").thumbnail)
+                assertEquals("custom-cover.jpg", playlists.getValue("custom-cover").thumbnail)
                 assertEquals(emptyList(), playlists.getValue("empty").artworkThumbnails)
                 assertEquals(emptyList(), playlists.getValue("PLknown").artworkThumbnails)
                 assertEquals("7", playlists.getValue("PLknown").songCount)

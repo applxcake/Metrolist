@@ -1,5 +1,16 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,16 +23,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,24 +46,39 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
+import com.metrolist.shared.constants.gridCaptionHeight
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
+import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
+import org.jetbrains.compose.resources.stringResource
 
 enum class HomeShelfStyle {
     CAROUSEL,
@@ -62,6 +93,7 @@ enum class HomeShelfStyle {
 enum class HomeShelfHeaderAction {
     NONE,
     BROWSE,
+    LOCAL,
     LIBRARY,
     SHUFFLE,
 }
@@ -81,6 +113,7 @@ data class HomeShelf(
     val headerTitle: String? = null,
     val thumbnail: String? = null,
     val headerArtistId: String? = null,
+    val visibilityKey: String = key,
 )
 
 data class HomeContentText(
@@ -111,6 +144,7 @@ fun HomeContent(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
     onLibraryClick: (() -> Unit)? = null,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)? = onItemLongClick,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)? = null,
     onArtistClick: ((String) -> Unit)? = null,
@@ -137,9 +171,9 @@ fun HomeContent(
         val effectiveShelves =
             shelves ?: (shelfCache ?: localShelfCache).build(uiState, text, maxWidth)
 
-        LazyColumn(
+        DragScrollableColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 8.dp),
         ) {
@@ -152,6 +186,7 @@ fun HomeContent(
                 onItemLongClick = onItemLongClick,
                 onShuffleSongs = onShuffleSongs,
                 onLibraryClick = onLibraryClick,
+                onLocalShelfClick = onLocalShelfClick,
                 onSpeedDialItemLongClick = onSpeedDialItemLongClick,
                 onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
                 onArtistClick = onArtistClick,
@@ -167,14 +202,79 @@ fun HomeContent(
                 isWide = isWide,
             )
 
+            if (uiState.isContentLoading || uiState.isLoadingMore) {
+                item(key = "home_content_loading") {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        ContainedLoadingIndicator(Modifier.semantics { contentDescription = text.loading })
+                    }
+                }
+            }
+
             if (!uiState.isLoading && uiState.error.isNullOrBlank() && uiState.loadMoreError && onLoadMoreRetry != null) {
                 item(key = "home_load_more_retry") {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onLoadMoreRetry) { Text(text.tryAgain) }
+                        TextButton(onClick = onLoadMoreRetry, shapes = ButtonDefaults.shapes()) { Text(text.tryAgain) }
                     }
                 }
             }
         }
+
+        HomeRevalidationIndicator(
+            visible = uiState.isRevalidating,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
+        )
+    }
+}
+
+/** Shown while a fresh page loads over the cached one, so users know the shelves are about to change. */
+@Composable
+private fun HomeRevalidationIndicator(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val refreshing = stringResource(Res.string.refreshing)
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(effects) + expandVertically(spatial, expandFrom = Alignment.Top),
+        exit = fadeOut(effects) + shrinkVertically(spatial, shrinkTowards = Alignment.Top),
+    ) {
+        ContainedLoadingIndicator(
+            modifier =
+                Modifier
+                    .padding(8.dp)
+                    .semantics {
+                        contentDescription = refreshing
+                        liveRegion = LiveRegionMode.Polite
+                    },
+        )
+    }
+}
+
+/** Replaced shelf items crossfade in with a spring scale instead of popping, e.g. when fresh data replaces the cache. */
+@Composable
+private fun HomeShelfTransition(
+    shelf: HomeShelf,
+    content: @Composable (HomeShelf) -> Unit,
+) {
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    AnimatedContent(
+        targetState = shelf,
+        // Metadata refreshes keep the same items and must not restart the shelf or its scroll position.
+        contentKey = { current -> current.items.map(YTItem::id) },
+        transitionSpec = {
+            (fadeIn(effects) + scaleIn(spatial, initialScale = 0.96f))
+                .togetherWith(fadeOut(fastEffects))
+                .using(SizeTransform(clip = false) { _, _ -> sizeSpec })
+        },
+        label = "homeShelf",
+    ) { current ->
+        content(current)
     }
 }
 
@@ -185,6 +285,7 @@ fun LazyListScope.renderHomeShelves(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -200,33 +301,87 @@ fun LazyListScope.renderHomeShelves(
     isWide: Boolean = false,
 ) {
     shelves.forEach { shelf ->
+        if (shelf.style == HomeShelfStyle.SONG_LIST) {
+            item(key = shelf.key, contentType = "home_list_header") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
+                        HomeShelfHeader(
+                            shelf,
+                            shuffleLabel,
+                            onItemClick,
+                            onShuffleSongs,
+                            onLibraryClick,
+                            onLocalShelfClick,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+            itemsIndexed(
+                items = shelf.items,
+                key = { _, item -> "${shelf.key}_${canonicalHomeItemId(item)}" },
+                contentType = { _, _ -> HomeShelfStyle.SONG_LIST },
+            ) { index, item ->
+                Box(
+                    Modifier.fillMaxWidth().animateItem().padding(bottom = if (index == shelf.items.lastIndex) 16.dp else 0.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp)) {
+                        HomeListItem(
+                            item,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            onAlbumClick,
+                            onPlayAlbum,
+                            currentSongId.takeUnless { Settings.shared.uiEnhancements },
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+            return@forEach
+        }
         item(key = shelf.key, contentType = shelf.style) {
             Box(
-                modifier = Modifier.fillMaxWidth().padding(bottom = if (isWide) 24.dp else 16.dp),
+                modifier =
+                    Modifier
+                        .animateItem(
+                            fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        ).fillMaxWidth()
+                        .padding(bottom = if (isWide) 24.dp else 16.dp),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(modifier = if (isWide) Modifier.widthIn(max = 1400.dp).fillMaxWidth() else Modifier.fillMaxWidth()) {
-                    DefaultHomeShelf(
-                        shelf = shelf,
-                        shuffleLabel = shuffleLabel,
-                        onItemClick = onItemClick,
-                        onItemLongClick = onItemLongClick,
-                        onShuffleSongs = onShuffleSongs,
-                        onLibraryClick = onLibraryClick,
-                        onSpeedDialItemLongClick = onSpeedDialItemLongClick,
-                        onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        onPlayAlbum = onPlayAlbum,
-                        currentSongId = currentSongId,
-                        isPlaying = isPlaying,
-                        isItemEnabled = isItemEnabled,
-                        onShowSurpriseMenu = onShowSurpriseMenu,
-                        onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
-                        isLandscape = isLandscape,
-                        speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
-                        isWide = isWide,
-                    )
+                    HomeShelfTransition(shelf) { current ->
+                        DefaultHomeShelf(
+                            shelf = current,
+                            shuffleLabel = shuffleLabel,
+                            onItemClick = onItemClick,
+                            onItemLongClick = onItemLongClick,
+                            onShuffleSongs = onShuffleSongs,
+                            onLibraryClick = onLibraryClick,
+                            onLocalShelfClick = onLocalShelfClick,
+                            onSpeedDialItemLongClick = onSpeedDialItemLongClick,
+                            onSpeedDialItemSecondaryClick = onSpeedDialItemSecondaryClick,
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            onPlayAlbum = onPlayAlbum,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            isItemEnabled = isItemEnabled,
+                            onShowSurpriseMenu = onShowSurpriseMenu,
+                            onShowSurpriseSecondaryMenu = onShowSurpriseSecondaryMenu,
+                            isLandscape = isLandscape,
+                            speedDialSurpriseAtEndOfFirstPage = speedDialSurpriseAtEndOfFirstPage,
+                            isWide = isWide,
+                        )
+                    }
                 }
             }
         }
@@ -241,6 +396,7 @@ internal fun DefaultHomeShelf(
     onItemLongClick: ((YTItem) -> Unit)?,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)? = null,
     onSpeedDialItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemSecondaryClick: ((YTItem) -> Unit)?,
     onArtistClick: ((String) -> Unit)? = null,
@@ -258,7 +414,7 @@ internal fun DefaultHomeShelf(
     // Only the Mo style highlights the current track in home shelves.
     val activeSongId = currentSongId.takeUnless { Settings.shared.uiEnhancements }
     Column(Modifier.fillMaxWidth()) {
-        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, isItemEnabled, isWide)
+        HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, onLocalShelfClick, isItemEnabled, isWide)
 
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
@@ -337,6 +493,7 @@ private fun HomeShelfHeader(
     onItemClick: (YTItem) -> Unit,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
     onLibraryClick: (() -> Unit)?,
+    onLocalShelfClick: ((HomeShelf) -> Unit)?,
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean,
 ) {
@@ -349,7 +506,7 @@ private fun HomeShelfHeader(
         artworkSeed = shelf.headerArtistId.orEmpty(),
         modifier = Modifier.padding(horizontal = if (isWide) 24.dp else 16.dp),
         onClick =
-            if (shelf.items.size > 3) {
+            if (shelf.headerAction == HomeShelfHeaderAction.BROWSE || shelf.items.size > 3) {
                 when (shelf.headerAction) {
                     HomeShelfHeaderAction.BROWSE -> {
                         shelf.browseId?.takeIf(String::isNotBlank)?.let { id ->
@@ -359,6 +516,10 @@ private fun HomeShelfHeader(
 
                     HomeShelfHeaderAction.LIBRARY -> {
                         onLibraryClick
+                    }
+
+                    HomeShelfHeaderAction.LOCAL -> {
+                        onLocalShelfClick?.let { click -> { click(shelf) } }
                     }
 
                     else -> {
@@ -393,8 +554,7 @@ private fun HomeCarouselShelf(
 ) {
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val itemWidth = imageSize
-    val itemHeight =
-        imageSize + 4.dp + with(LocalDensity.current) { if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp) }
+    val itemHeight = imageSize + gridCaptionHeight(isWide)
 
     HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else GridTileSpacing, isWide = isWide) { _, item ->
         CarouselItem(
@@ -435,6 +595,7 @@ private fun CarouselItem(
             item = item,
             onClick = { onItemClick(item) },
             onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+            onShowMenu = onItemLongClick,
             onArtistClick = onArtistClick.takeIf { enabled },
             onAlbumClick = onAlbumClick.takeIf { enabled },
             onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
@@ -444,7 +605,7 @@ private fun CarouselItem(
             imageSize = imageSize,
             contentPadding = 0.dp,
             largeText = isWide,
-            clickableMetadata = isWide,
+            clickableMetadata = isWide && !LocalIsTv.current,
         )
     }
 }
@@ -467,10 +628,7 @@ private fun HomeGridShelf(
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val rowHeight =
         if (useCards) {
-            imageSize + 4.dp +
-                with(LocalDensity.current) {
-                    if (isWide) 40.sp.toDp() else 20.sp.toDp() + maxOf(12.sp.toDp(), 14.dp)
-                }
+            imageSize + gridCaptionHeight(isWide)
         } else {
             maxOf(48.dp, with(LocalDensity.current) { 36.sp.toDp() })
         }
@@ -553,7 +711,7 @@ private fun GridShelfItem(
             isCurrent = item.id == currentSongId,
             isPlaying = isPlaying,
             enabled = enabled,
-            clickableMetadata = isWide,
+            clickableMetadata = isWide && !LocalIsTv.current,
         )
     }
 }
@@ -620,8 +778,39 @@ private fun HomeGallery(
     isWide: Boolean,
     content: @Composable (Int, YTItem) -> Unit,
 ) {
-    val state = rememberPagerState { (shelf.items.size + rows - 1) / rows }
-    val flingBehavior = PagerDefaults.flingBehavior(state)
+    val pageCount = (shelf.items.size + rows - 1) / rows
+    val galleryModifier =
+        Modifier.fillMaxWidth().height(rowHeight * rows + rowSpacing * (rows - 1)).clipToBounds()
+    val contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else GridScreenPadding)
+    val pageContent: @Composable (Int) -> Unit = { page ->
+        Column(Modifier.width(itemWidth), verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
+            repeat(rows) { row ->
+                val index = page * rows + row
+                shelf.items.getOrNull(index)?.let { item ->
+                    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) {
+                        content(index, item)
+                    }
+                }
+            }
+        }
+    }
+    if (isDesktop) {
+        val state = rememberLazyListState()
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(pageSpacing),
+            contentPadding = contentPadding,
+            modifier = galleryModifier.carouselScroll(state),
+        ) {
+            items(pageCount, key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) }) { page ->
+                pageContent(page)
+            }
+        }
+        return
+    }
+    val state = rememberPagerState { pageCount }
+    // The default snap distance of one page makes narrow cards crawl; let a fling carry momentum.
+    val flingBehavior = PagerDefaults.flingBehavior(state, pagerSnapDistance = PagerSnapDistance.atMost(pageCount))
     HorizontalPager(
         state = state,
         pageSize = PageSize.Fixed(itemWidth),
@@ -630,22 +819,10 @@ private fun HomeGallery(
         key = { page -> shelf.items[page * rows].homeKey(shelf.key, page * rows) },
         verticalAlignment = Alignment.Top,
         // Content padding (instead of outer padding) lets the next item peek in at the screen edge.
-        contentPadding = PaddingValues(horizontal = if (isWide) 24.dp else GridScreenPadding),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(rowHeight * rows + rowSpacing * (rows - 1))
-                .clipToBounds()
-                .carouselScroll(state, flingBehavior),
+        contentPadding = contentPadding,
+        modifier = galleryModifier.carouselScroll(state, flingBehavior),
     ) { page ->
-        Column(Modifier.width(itemWidth), verticalArrangement = Arrangement.spacedBy(rowSpacing)) {
-            repeat(rows) { row ->
-                val index = page * rows + row
-                shelf.items.getOrNull(index)?.let { item ->
-                    Box(Modifier.fillMaxWidth().height(rowHeight).clipToBounds()) { content(index, item) }
-                }
-            }
-        }
+        pageContent(page)
     }
 }
 
@@ -734,12 +911,13 @@ private fun HomeListItem(
         item = item,
         onClick = { onItemClick(item) },
         onLongClick = onItemLongClick?.let { handler -> { handler(item) } },
+        onShowMenu = onItemLongClick?.let { handler -> { handler(item) } },
         onArtistClick = onArtistClick.takeIf { enabled },
         onAlbumClick = onAlbumClick.takeIf { enabled },
         onAlbumPlay = onPlayAlbum?.let { play -> { (item as? AlbumItem)?.let(play) } },
         isCurrent = item.id == currentSongId,
         isPlaying = isPlaying,
         enabled = enabled,
-        clickableMetadata = isWide,
+        clickableMetadata = isWide && !LocalIsTv.current,
     )
 }

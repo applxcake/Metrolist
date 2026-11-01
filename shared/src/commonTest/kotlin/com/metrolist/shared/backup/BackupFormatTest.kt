@@ -8,6 +8,25 @@ import kotlin.test.assertTrue
 
 class BackupFormatTest {
     @Test
+    fun validationFailuresKeepDistinctReasonsForLocalizedRestoreMessages() {
+        assertEquals(
+            BackupValidationFailure.UNSUPPORTED_FORMAT,
+            assertFailsWith<BackupValidationException> { BackupManifest(999, BackupPlatform.IOS).requireSupportedFormat() }.reason,
+        )
+        assertEquals(
+            BackupValidationFailure.UNSUPPORTED_DATABASE,
+            assertFailsWith<BackupValidationException> { requireSupportedBackupDatabaseVersion(999, 51) }.reason,
+        )
+        assertEquals(
+            BackupValidationFailure.TOO_LARGE,
+            assertFailsWith<BackupValidationException> { requireBackupSize(101, 100) }.reason,
+        )
+        requireBackupSize(100, 100)
+        requireSupportedBackupDatabaseVersion(1, 51)
+        requireSupportedBackupDatabaseVersion(51, 51)
+    }
+
+    @Test
     fun currentAndOlderFormatsAreSupported() {
         BackupManifest(1, BackupPlatform.ANDROID).requireSupportedFormat()
         BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION, BackupPlatform.DESKTOP).requireSupportedFormat()

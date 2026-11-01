@@ -115,27 +115,15 @@ class KuGouLyricsProvider(
             .trim()
 
     private fun String.normalize(): String {
-        val accepted = lrcTimestampRegex
-        val banned = Regex(".+].+[:：].+")
-        return lines()
-            .filter { it.contains(accepted) }
-            .let { ls ->
-                var head = 0
-                for (i in minOf(30, ls.lastIndex) downTo 0) {
-                    if (ls[i].matches(banned)) {
-                        head = i + 1
-                        break
-                    }
-                }
-                var tail = 0
-                for (i in minOf(ls.size - 30, ls.lastIndex) downTo 0) {
-                    if (ls[ls.lastIndex - i].matches(banned)) {
-                        tail = i + 1
-                        break
-                    }
-                }
-                ls.drop(head).dropLast(tail)
-            }.joinToString("\n")
+        val credits =
+            Regex(
+                "^(?:作词|作曲|词|曲|编曲|制作人|词曲|填词|混音|录音|监制|Lyrics|Composer|Composed by|Written by|Arranger|Producer)\\s*[:：]",
+                RegexOption.IGNORE_CASE,
+            )
+        return lineSequence()
+            .filter { it.contains(lrcTimestampRegex) }
+            .filterNot { credits.containsMatchIn(it.replace(lrcTimestampRegex, "").trim()) }
+            .joinToString("\n")
     }
 }
 
@@ -154,6 +142,8 @@ internal fun lrcToMlx(
     artist: String?,
 ): String? {
     val builder = MlxBuilder().meta("LRC").song(title = title, artist = artist)
+    val sourceOffsetMs = lrcOffsetMs(lrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     val timed = mutableListOf<Pair<Long, String>>()
     val plain = mutableListOf<String>()
     for (rawLine in lrc.lines()) {

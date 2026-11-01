@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -99,6 +100,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlayerExpanded
+import com.metrolist.android.LocalPlaylistAdder
+import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.Material3MenuGroup
@@ -106,6 +110,7 @@ import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
+import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.menu.rememberSpeedDialToggle
 import com.metrolist.android.ui.utils.playSong
@@ -121,9 +126,12 @@ import com.metrolist.shared.generated.resources.play_playlist
 import com.metrolist.shared.generated.resources.playlist_link
 import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.remove_from_speed_dial
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle_playlist
+import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.generated.resources.voice_search_prompt
 import com.metrolist.shared.generated.resources.voice_search_unavailable
 import com.metrolist.shared.generated.resources.youtube_music
@@ -141,6 +149,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.SearchContent
@@ -196,11 +205,37 @@ fun SearchScreen(
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
+    LaunchedEffect(searchUiState.historyMutationFailures) {
+        if (searchUiState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
+    }
 
+    val addToPlaylist = LocalPlaylistAdder.current
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
+    var showPodcastMenu by remember { mutableStateOf<PodcastItem?>(null) }
+
+    fun withPodcastSongs(
+        podcast: PodcastItem,
+        action: (List<SongItem>) -> Unit,
+    ) {
+        scope.launch {
+            try {
+                val songs = loadMediaItemSongs(podcast)
+                if (songs.isEmpty()) {
+                    Toast.makeText(context, getString(Res.string.unable_to_load_podcast), Toast.LENGTH_SHORT).show()
+                } else {
+                    action(songs)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, getString(Res.string.unable_to_load_podcast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isTv = LocalIsTv.current
@@ -224,6 +259,7 @@ fun SearchScreen(
     var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
     var predictiveBackInProgress by remember { mutableStateOf(false) }
     var suppressNextContentTransition by remember { mutableStateOf(false) }
+    val isPlayerExpanded = LocalPlayerExpanded.current
     var showFloatingAction by remember { mutableStateOf(true) }
 
     val dismissKeyboardAndFocus = {
@@ -231,8 +267,11 @@ fun SearchScreen(
         focusManager.clearFocus(force = true)
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(searchViewModel, context) {
         onDispose {
+            if (context.findActivity()?.isChangingConfigurations != true) {
+                searchViewModel.hasRequestedInitialFocus = false
+            }
             dismissKeyboardAndFocus()
             onSearchResultsVisible(false)
         }
@@ -258,6 +297,7 @@ fun SearchScreen(
 
     val returnToMainSearch = {
         dismissKeyboardAndFocus()
+        searchViewModel.hasRequestedInitialFocus = false
         selectedFilterState?.let { searchViewModel.shared.clearFilter() }
         searchViewModel.shared.resetSearch()
     }
@@ -373,23 +413,21 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isQuerySubmitted, initialQuery, isTv) {
-        if (isTv) {
+    LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded) {
+        if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
         } else if (!isQuerySubmitted && initialQuery.isNullOrBlank()) {
-            focusRequester.requestFocus()
+            if (!searchViewModel.hasRequestedInitialFocus && query.isEmpty()) {
+                searchViewModel.hasRequestedInitialFocus = true
+                focusRequester.requestFocus()
+            }
         }
     }
 
     LaunchedEffect(isQuerySubmitted) {
         if (isQuerySubmitted) {
-            if (isTv) {
-                focusRequester.requestFocus()
-                keyboardController?.hide()
-            } else {
-                keyboardController?.hide()
-                focusManager.clearFocus(force = true)
-            }
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
         } else {
             predictiveBackProgress = 0f
             predictiveBackInProgress = false
@@ -466,9 +504,11 @@ fun SearchScreen(
                                 is AlbumItem -> showAlbumMenu = item
                                 is ArtistItem -> showArtistMenu = item
                                 is PlaylistItem -> showPlaylistMenu = item
+                                is PodcastItem -> showPodcastMenu = item
                                 else -> Unit
                             }
                         },
+                        onSongSave = { addToPlaylist(listOf(it)) },
                         onHistoryItemClick = { historyItem ->
                             dismissKeyboardAndFocus()
                             searchViewModel.shared.searchFromHistory(historyItem)
@@ -484,6 +524,7 @@ fun SearchScreen(
                         onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
                         onFilterSelected = {},
                         onLoadMore = {},
+                        onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                         currentSongId = currentSong?.id,
                         isPlaying = isPlaying,
                         contentPadding = PaddingValues(bottom = bottomOverlayInset),
@@ -568,9 +609,11 @@ fun SearchScreen(
                             is AlbumItem -> showAlbumMenu = item
                             is ArtistItem -> showArtistMenu = item
                             is PlaylistItem -> showPlaylistMenu = item
+                            is PodcastItem -> showPodcastMenu = item
                             else -> Unit
                         }
                     },
+                    onSongSave = { addToPlaylist(listOf(it)) },
                     onHistoryItemClick = submitSearch,
                     onHistoryItemInsert = { historyItem ->
                         searchViewModel.shared.onQueryChange(historyItem)
@@ -585,6 +628,7 @@ fun SearchScreen(
                         if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
                     },
                     onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
+                    onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                     currentSongId = currentSong?.id,
                     isPlaying = isPlaying,
                     contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
@@ -630,7 +674,7 @@ fun SearchScreen(
             }
 
             AnimatedVisibility(
-                visible = showFloatingAction && !isImeVisible,
+                visible = !isQuerySubmitted && (isTv || showFloatingAction) && !isImeVisible,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =
@@ -687,9 +731,12 @@ fun SearchScreen(
             onAddToQueue = {
                 showAlbumMenu = null
                 scope.launch {
-                    GlobalYouTubeRepository.instance.getAlbum(album.id)?.songs.orEmpty().forEach {
-                        playerConnection?.addToQueue(it)
-                    }
+                    playerConnection?.addToQueue(
+                        GlobalYouTubeRepository.instance
+                            .getAlbum(album.id)
+                            ?.songs
+                            .orEmpty(),
+                    )
                 }
             },
             onShare = {
@@ -714,6 +761,29 @@ fun SearchScreen(
             onShare = {
                 showArtistMenu = null
                 context.copyTextToClipboard(artistLinkText, "https://music.youtube.com/channel/${artist.id}")
+            },
+        )
+    }
+
+    showPodcastMenu?.let { podcast ->
+        val sharePodcastText = stringResource(Res.string.share_podcast)
+        PodcastMenu(
+            podcast = podcast,
+            onDismiss = { showPodcastMenu = null },
+            onPlay = { withPodcastSongs(podcast) { playerConnection?.playQueue(it, queueTitle = podcast.title, finite = true) } },
+            onShuffle = { withPodcastSongs(podcast) { playerConnection?.shuffleQueue(it, podcast.title, finite = true) } },
+            onPlayNext = { withPodcastSongs(podcast) { playerConnection?.addToQueue(it, playNext = true) } },
+            onAddToQueue = { withPodcastSongs(podcast) { playerConnection?.addToQueue(it) } },
+            onShare = {
+                context.startActivitySafely(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/browse/${podcast.id}")
+                        },
+                        sharePodcastText,
+                    ),
+                )
             },
         )
     }
@@ -798,7 +868,12 @@ private fun PlaylistContextMenu(
                             onClick = onShare,
                         ),
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
+                            icon = {
+                                Icon(
+                                    if (speedDialToggle.isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                                    contentDescription = null,
+                                )
+                            },
                             title = {
                                 Text(
                                     stringResource(

@@ -7,9 +7,8 @@ import com.russhwolf.settings.Settings
 @OptIn(ExperimentalSettingsImplementation::class)
 internal class IosSecureSettings(
     private val delegate: Settings,
+    private val secure: Settings = KeychainSettings("com.metrolist.MetrolistApp.settings"),
 ) : Settings by delegate {
-    private val secure = KeychainSettings("com.metrolist.MetrolistApp.settings")
-
     init {
         migratePlaintextSecrets()
     }
@@ -21,13 +20,13 @@ internal class IosSecureSettings(
         get() = keys.size
 
     override fun clear() {
+        secure.clear()
         delegate.clear()
-        runCatching { secure.clear() }
     }
 
     override fun remove(key: String) {
+        if (key in secureSettingsKeys) secure.remove(key)
         delegate.remove(key)
-        if (key in secureSettingsKeys) runCatching { secure.remove(key) }
     }
 
     override fun hasKey(key: String): Boolean =

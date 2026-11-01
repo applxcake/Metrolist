@@ -14,15 +14,19 @@ import com.metrolist.shared.model.SongItem
 val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
+ * Whether the player bottom sheet is actually expanded, excluding transient resize progress.
+ */
+val LocalPlayerExpanded: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * Whether the player bottom sheet is expanded or expanding, for navigation focus handling.
+ */
+val LocalPlayerExpandedOrExpanding: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
  * CompositionLocal for ListenTogetherManager
  */
 val LocalListenTogetherManager: ProvidableCompositionLocal<ListenTogetherManager?> = compositionLocalOf { null }
-
-/**
- * Controls whether settings icons should show their colored container backgrounds.
- * When false (default), icons are rendered without backgrounds (icon-only).
- */
-val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
 /**
  * Opens the add-to-playlist sheet. Must be provided by the app root; reading it outside the

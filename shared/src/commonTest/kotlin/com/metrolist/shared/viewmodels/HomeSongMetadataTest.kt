@@ -84,9 +84,17 @@ class HomeSongMetadataTest {
                 .HomeUiState(
                     speedDialItems = listOf(target, untouched),
                     data = listOf(HomeSection("Section", listOf(target, untouched))),
+                    discoverySections = listOf(HomeSection("Discovery", listOf(target, untouched))),
                 ).withUpdatedSongMetadata(refreshed)
 
         assertEquals(listOf("New", "Other"), state.speedDialItems.map { it.title })
+        assertEquals(
+            listOf("New", "Other"),
+            state.discoverySections
+                .single()
+                .items
+                .map { it.title },
+        )
         assertEquals(
             "new.jpg",
             state.data

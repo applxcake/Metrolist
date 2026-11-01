@@ -1,7 +1,9 @@
 package com.metrolist.desktop.backup
 
+import com.metrolist.desktop.utils.desktopRestartCommand
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
+import com.metrolist.shared.backup.BACKUP_SETTINGS_ENTRY
 import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
@@ -16,6 +18,9 @@ import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.PortableSetting
+import com.metrolist.shared.settings.PortableSettings
+import com.metrolist.shared.settings.SettingType
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
 import kotlinx.coroutines.runBlocking
@@ -27,6 +32,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.sql.DriverManager
 import java.util.Properties
 import java.util.zip.ZipEntry
@@ -35,6 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import com.russhwolf.settings.Settings as KmpSettings
 
 class DesktopBackupRestoreManagerTest {
     private lateinit var root: File
@@ -43,6 +50,7 @@ class DesktopBackupRestoreManagerTest {
 
     @Before
     fun setUp() {
+        Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
         root = Files.createTempDirectory("metrolist restore 'quoted' ").toFile()
         database = File(root, "data/metrolist.db")
         val sharedMemory = File("/dev/shm").takeIf { it.isDirectory && it.canWrite() }
@@ -53,11 +61,138 @@ class DesktopBackupRestoreManagerTest {
 
     @After
     fun tearDown() {
+        Settings.replaceSharedForTest(null)
         DesktopBackupRestoreManager.databaseFileOverride = null
         DesktopBackupRestoreManager.restoreDirOverride = null
         root.deleteRecursively()
         restore.parentFile?.deleteRecursively()
     }
+
+    @Test
+    fun committedRestoreRecoveryFilesAreNotReusedByTheNextInstall() {
+        database.parentFile.mkdirs()
+        database.writeText("committed database")
+        val previous = File(database.path + ".restore-backup").apply { writeText("obsolete database") }
+        assertFalse(
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { error("already committed") },
+        )
+        assertEquals("committed database", database.readText())
+        assertFalse(previous.exists())
+    }
+
+    @Test
+    fun interruptedRestoreKeepsOriginalDatabaseForRollbackAtEachInstallBoundary() {
+        for (promoted in listOf(false, true)) {
+            val archive = File(root, "interrupted.zip")
+            writeArchive(archive, androidV1Database())
+            DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+            val original = database.readBytes().toList()
+            Files.move(database.toPath(), File(database.path + ".restore-backup").toPath())
+            if (promoted) {
+                File(database.path + ".restore-backup-wal").writeText("original wal")
+                File(database.path + ".restore-backup-shm").writeText("original shm")
+                File(restore, "database-preserved").writeText("1")
+                database.writeText("interrupted replacement")
+                File(database.path + "-wal").writeText("replacement wal")
+                File(database.path + "-shm").writeText("replacement shm")
+            } else {
+                File(database.path + "-wal").writeText("original wal")
+                File(database.path + "-shm").writeText("original shm")
+            }
+            assertFailsWith<IllegalStateException> {
+                DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) {
+                    assertEquals(original, File(database.path + ".restore-backup").readBytes().toList())
+                    error("verification failed after interrupted install")
+                }
+            }
+            assertEquals(original, database.readBytes().toList())
+            assertEquals("original wal", File(database.path + "-wal").readText())
+            assertEquals("original shm", File(database.path + "-shm").readText())
+            File(database.path + "-wal").delete()
+            File(database.path + "-shm").delete()
+        }
+    }
+
+    @Test
+    fun failedRestartDisarmsRestoreBeforeReturningToTheRunningApp() {
+        val archive = File(root, "restart.zip")
+        writeArchive(archive, androidV1Database())
+        assertTrue(
+            DesktopBackupRestoreManager
+                .stageRestoreAndRestart(archive, beforeRestart = {}, restartApp = {
+                    assertFalse(File(restore, "ready").exists())
+                    Result.failure(IllegalStateException("restart failed"))
+                })
+                .isFailure,
+        )
+        assertFalse(File(restore, "ready").exists())
+        assertFalse(
+            DesktopBackupRestoreManager.applyPendingRestore(Settings(PropertiesSettings(Properties()))) { error("restore was disarmed") },
+        )
+    }
+
+    @Test
+    fun backupTemporaryFilesArePrivateBeforeWritingAndDoNotClobberExistingFiles() {
+        val existing = File(root, ".backup.zip.tmp").apply { writeText("unrelated") }
+        val temporary = createPrivateBackupFile(root.toPath(), ".backup.zip.")
+        try {
+            if (Files.getFileStore(temporary).supportsFileAttributeView("posix")) {
+                assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(temporary))
+            }
+            assertEquals("unrelated", existing.readText())
+            assertTrue(temporary != existing.toPath())
+            DesktopBackupRestoreManager.backup(File(root, "backup.zip")).getOrThrow()
+            assertEquals("unrelated", existing.readText())
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+    }
+
+    @Test
+    fun nonemptyWalIsRejectedBeforeInstallingAnOlderDatabase() {
+        val source = File(root, "wal-source.db")
+        DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.execute("PRAGMA journal_mode=WAL")
+                statement.execute("PRAGMA wal_autocheckpoint=0")
+                statement.execute("CREATE TABLE committed_rows (id INTEGER)")
+                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                statement.execute("INSERT INTO committed_rows VALUES (1)")
+            }
+            val archive = File(root, "wal.zip")
+            ZipOutputStream(archive.outputStream()).use { zip ->
+                listOf(
+                    source to BACKUP_DATABASE_ENTRY,
+                    File(source.path + "-wal") to "$BACKUP_DATABASE_ENTRY-wal",
+                ).forEach { (file, name) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+            assertTrue(DesktopBackupRestoreManager.stageRestore(archive).isFailure)
+            assertFalse(restore.exists())
+            assertFalse(database.exists())
+        }
+    }
+
+    @Test
+    fun oversizedSettingsFailExportWithoutReplacingTheDestination() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
+            val db = getDatabaseBuilder(database).build()
+            try {
+                db.dao().insert(SongEntity(id = "song", title = "Title"))
+                Settings.shared.blockedSongIds = "x".repeat(BackupArchiveLimits.SETTINGS_BYTES.toInt() + 1)
+                val archive = File(root, "preserved.zip").apply { writeText("previous backup") }
+                assertTrue(DesktopBackupRestoreManager.backup(archive).isFailure)
+                assertEquals("previous backup", archive.readText())
+                assertFalse(File(archive.parentFile, ".${archive.name}.tmp").exists())
+            } finally {
+                db.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
 
     @Test
     fun importsLegacyAliasSidecarAndRejectsMalformedAliasesBeforeStaging() {
@@ -88,9 +223,9 @@ class DesktopBackupRestoreManagerTest {
     @Test
     fun buildsDesktopRestartCommandForPackagedAndDevelopmentApps() {
         assertEquals(
-            listOf("/tmp/Metrolist.AppImage"),
+            listOf("/home/listener/.local/bin/metrolist"),
             desktopRestartCommand(
-                appImage = "/tmp/Metrolist.AppImage",
+                appImage = "/home/listener/.local/bin/metrolist",
                 command = "/usr/bin/java",
                 processArguments = listOf("-cp", "old", "Main"),
                 jvmArguments = emptyList(),
@@ -104,6 +239,17 @@ class DesktopBackupRestoreManagerTest {
                 appImage = null,
                 command = "/usr/bin/java",
                 processArguments = listOf("-Xmx8g"),
+                jvmArguments = listOf("-Xmx2g"),
+                classPath = "app libs",
+                mainClass = "Main",
+            ),
+        )
+        assertEquals(
+            listOf("/usr/bin/java", "-Xmx2g", "-cp", "app libs", "Main"),
+            desktopRestartCommand(
+                appImage = null,
+                command = "/usr/bin/java",
+                processArguments = null,
                 jvmArguments = listOf("-Xmx2g"),
                 classPath = "app libs",
                 mainClass = "Main",
@@ -331,6 +477,7 @@ class DesktopBackupRestoreManagerTest {
                 connection.createStatement().use { sql ->
                     sql.execute("ALTER TABLE history_snapshot DROP COLUMN artistNamesJson")
                     sql.execute("ALTER TABLE history_snapshot DROP COLUMN albumId")
+                    sql.execute("DROP TABLE pending_scrobble")
                     sql.execute("PRAGMA user_version = 51")
                 }
             }
@@ -412,6 +559,7 @@ class DesktopBackupRestoreManagerTest {
                     sql.execute("DROP TABLE history_snapshot")
                     sql.execute("DROP TABLE history_import_policy")
                     sql.execute("ALTER TABLE event DROP COLUMN playTimeKnown")
+                    sql.execute("DROP TABLE pending_scrobble")
                     sql.execute("PRAGMA user_version = 50")
                 }
             }
@@ -504,6 +652,76 @@ class DesktopBackupRestoreManagerTest {
         assertEquals(originalSettings, settings.exportBackupSettings())
         assertTrue(archive.isFile)
     }
+
+    @Test
+    fun failedSettingsImportRemovesNewPreferencesWhenRollingBack() {
+        val properties = Properties()
+        val backing = PropertiesSettings(properties)
+        var failImport = true
+        val settings =
+            Settings(
+                object : KmpSettings by backing {
+                    override fun putBoolean(
+                        key: String,
+                        value: Boolean,
+                    ) {
+                        if (key == "hideExplicit" && failImport) {
+                            failImport = false
+                            error("forced settings failure")
+                        }
+                        backing.putBoolean(key, value)
+                    }
+                },
+            )
+        settings.innerTubeCookie = "current-cookie"
+        assertEquals("SYSTEM", settings.contentLanguage)
+        val previousSettings = settings.exportBackupSettings()
+        restore.mkdirs()
+        File(restore, "ready").writeText("1")
+        File(restore, BACKUP_SETTINGS_ENTRY).writeText(
+            Json.encodeToString(
+                PortableSettings(
+                    entries =
+                        listOf(
+                            PortableSetting("contentLanguage", SettingType.STRING, "fr"),
+                            PortableSetting("hideExplicit", SettingType.BOOLEAN, "true"),
+                        ),
+                ),
+            ),
+        )
+
+        assertFailsWith<IllegalStateException> {
+            DesktopBackupRestoreManager.applyPendingRestore(settings) { emptyList() }
+        }
+
+        assertEquals(previousSettings, settings.exportBackupSettings())
+        assertEquals("SYSTEM", settings.contentLanguage)
+        assertEquals("current-cookie", settings.innerTubeCookie)
+        assertFalse(backing.hasKey("contentLanguage"))
+        assertFalse(backing.hasKey("hideExplicit"))
+    }
+
+    @Test
+    fun backupRejectsLiveDatabaseAndSidecarDestinationsWithoutChangingThem() =
+        runBlocking {
+            val initial = getDatabaseBuilder(database).build()
+            try {
+                initial.dao().upsert(SongEntity(id = "kept", title = "Keep this song"))
+            } finally {
+                initial.close()
+            }
+            val originalDatabase = database.readBytes().toList()
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                val destination = File(database.path + suffix)
+                if (suffix.isNotEmpty()) destination.writeText("preserve $suffix")
+                val originalDestination = destination.readBytes().toList()
+
+                assertTrue(DesktopBackupRestoreManager.backup(destination).isFailure, "Must reject $suffix")
+                assertEquals(originalDestination, destination.readBytes().toList())
+                assertEquals(originalDatabase, database.readBytes().toList())
+                if (suffix.isNotEmpty()) destination.delete()
+            }
+        }
 
     private fun androidV1Database(): File =
         File(root, "android-v1-${System.nanoTime()}.db").also { file ->

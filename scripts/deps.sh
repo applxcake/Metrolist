@@ -8,7 +8,7 @@ cd "$ROOT"
 case "$(uname -s)" in
     Linux*)                OS="linux"  ;;
     Darwin*)               OS="macos"  ;;
-    MINGW*|MSYS*|CYGWIN*) OS="windows" ;;
+    MINGW*|MSYS*|CYGWIN*) printf '%s\n' "On Windows, install Temurin 25 and Android SDK command-line tools manually; deps.sh supports Linux and macOS." >&2; exit 1 ;;
     *)                     printf '%s\n' "Unsupported OS: $(uname -s)" >&2; exit 1 ;;
 esac
 
@@ -47,7 +47,7 @@ if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
     rm -rf "$TMP"
 
     if [ ! -f local.properties ] || ! grep -q '^sdk\.dir=' local.properties; then
-        printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+        printf '\nsdk.dir=%s\n' "$ANDROID_HOME" >> local.properties
     else
         sed -i.bak "s|^sdk\.dir=.*|sdk.dir=$ANDROID_HOME|" local.properties && rm -f local.properties.bak
     fi

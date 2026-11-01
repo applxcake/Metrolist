@@ -2,17 +2,13 @@ package com.metrolist.shared.settings
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.LibraryGridColumnsKey
+import com.metrolist.shared.constants.PlaylistSongSortingsKey
+import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.SentryEnabledKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
-import com.metrolist.shared.constants.TileGridCells
-import com.metrolist.shared.constants.gridTileColumns
-import com.metrolist.shared.constants.gridTileSize
-import com.metrolist.shared.constants.speedDialLayout
-import com.metrolist.shared.constants.thumbnailHeight
+import com.metrolist.shared.model.CollectionSort
+import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
@@ -22,6 +18,203 @@ import kotlin.test.assertFalse
 import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
+    @Test
+    fun collectionCoversPersistIndependentlyAndRemovalRestoresDefaults() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.setCollectionCover("liked", "/covers/liked.jpg")
+        settings.setCollectionCover("downloaded", "/covers/downloaded.jpg")
+        val restored = Settings(backing)
+        assertEquals(settings.collectionCovers, restored.collectionCovers)
+        val otherDevice = Settings(MapSettings())
+        otherDevice.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(emptyMap(), otherDevice.collectionCovers)
+        assertFailsWith<IllegalArgumentException> { restored.setCollectionCover("liked", " ") }
+        restored.setCollectionCover("liked", null)
+        assertEquals(mapOf("downloaded" to "/covers/downloaded.jpg"), Settings(backing).collectionCovers)
+    }
+
+    @Test
+    fun globalLyricsOffsetSurvivesRestartAndBackupAndCanBeReset() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(0, settings.globalLyricsOffsetMs)
+        for (offset in listOf(-500, 750, 0)) {
+            settings.globalLyricsOffsetMs = offset
+            assertEquals(offset, Settings(backing).globalLyricsOffsetMs)
+            val restored = Settings(MapSettings())
+            restored.importBackupSettings(settings.exportBackupSettings())
+            assertEquals(offset, restored.globalLyricsOffsetMs)
+        }
+    }
+
+    @Test
+    fun defaultValuesIgnoreStoredValuesAndCustomKeys() {
+        val settings = Settings(MapSettings())
+        settings.lyricsTextSize = 20f
+        settings.globalLyricsOffsetMs = 400
+        assertEquals(36f, settings.defaultValue(settings::lyricsTextSize))
+        assertEquals(0, settings.defaultValue(settings::globalLyricsOffsetMs))
+    }
+
+    @Test
+    fun lyricsPlusLighterDefaultsToTrueAndSurvivesRestartAndBackup() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(true, settings.lyricsPlusLighter)
+        settings.lyricsPlusLighter = false
+        assertEquals(false, Settings(backing).lyricsPlusLighter)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(false, restored.lyricsPlusLighter)
+    }
+
+    @Test
+    fun playlistPickerSortingPersistsIndependentlyOfLibraryAndSurvivesBackup() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val librarySorting = settings.librarySorting(LibraryFilterType.PLAYLISTS)
+        settings.playlistPickerSort = PlaylistSortType.SONG_COUNT
+        settings.playlistPickerSortDirection = SortDirection.DESCENDING
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(Settings(backing), restored)) {
+            assertEquals(PlaylistSortType.SONG_COUNT, loaded.playlistPickerSort)
+            assertEquals(SortDirection.DESCENDING, loaded.playlistPickerSortDirection)
+            assertEquals(librarySorting, loaded.librarySorting(LibraryFilterType.PLAYLISTS))
+        }
+        settings.setLibrarySorting(LibraryFilterType.PLAYLISTS, LibrarySorting(LibraryContentSort.LAST_UPDATED, SortDirection.ASCENDING))
+        assertEquals(PlaylistSortType.SONG_COUNT, settings.playlistPickerSort)
+        assertEquals(SortDirection.DESCENDING, settings.playlistPickerSortDirection)
+    }
+
+    @Test
+    fun ordinaryPlaylistsShareSortingWhileSpecialCollectionsPersistIndependently() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        val playlistA = "local:playlist-a"
+        val playlistB = "playlist:remote-b"
+        val liked = "special:liked"
+        val downloaded = "special:downloaded"
+        val cached = "special:cached"
+
+        settings.setPlaylistSongSorting(playlistA, SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.ASCENDING))
+        settings.setPlaylistSongSorting(playlistB, SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING))
+        settings.setPlaylistSongSorting(liked, SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING))
+        settings.setPlaylistSongSorting(downloaded, SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING))
+        settings.setPlaylistCollectionSorting(downloaded, SavedPlaylistCollectionSorting(CollectionSort.SIZE, SortDirection.ASCENDING))
+        settings.setPlaylistCollectionSorting(cached, SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING))
+
+        val fromBackup = Settings(MapSettings())
+        fromBackup.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(settings, Settings(backing), fromBackup)) {
+            for (key in listOf(playlistA, playlistB, "playlist:unopened", "local:unopened")) {
+                assertEquals(
+                    SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING),
+                    loaded.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+                )
+            }
+            assertEquals(
+                SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING),
+                loaded.playlistSongSorting(liked, PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+            )
+        }
+        val restored = Settings(backing)
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.ARTIST, SortDirection.DESCENDING),
+            restored.playlistSongSorting(playlistB, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+        )
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING),
+            restored.playlistSongSorting(downloaded, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING),
+        )
+        assertEquals(
+            SavedPlaylistCollectionSorting(CollectionSort.SIZE, SortDirection.ASCENDING),
+            restored.playlistCollectionSorting(downloaded, CollectionSort.NEWEST, SortDirection.DESCENDING),
+        )
+        assertEquals(
+            SavedPlaylistCollectionSorting(CollectionSort.NEWEST, SortDirection.DESCENDING),
+            restored.playlistCollectionSorting(cached, CollectionSort.SIZE, SortDirection.ASCENDING),
+        )
+    }
+
+    @Test
+    fun ordinaryPlaylistOverridesAreIgnoredWithoutLosingSavedLikedSorting() {
+        val backing =
+            MapSettings(
+                PlaylistSongSortingsKey to
+                    """{"playlist:remote":{"sort":"TITLE","direction":"DESCENDING"},
+                    "local:local":{"sort":"ARTIST","direction":"ASCENDING"},
+                    "special:liked":{"sort":"DURATION","direction":"ASCENDING"}}""",
+            )
+        val settings = Settings(backing)
+        val ordinaryKeys = listOf("playlist:remote", "local:local")
+        val original = SavedPlaylistSongSorting(PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING)
+        for (key in ordinaryKeys) {
+            assertEquals(original, settings.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        settings.playlistSongSort = PlaylistSongSort.ALBUM
+        settings.playlistSongSortDirection = SortDirection.DESCENDING
+        val legacyGlobal = SavedPlaylistSongSorting(PlaylistSongSort.ALBUM, SortDirection.DESCENDING)
+        for (key in ordinaryKeys) {
+            assertEquals(legacyGlobal, settings.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        val shared = SavedPlaylistSongSorting(PlaylistSongSort.YEAR, SortDirection.ASCENDING)
+        settings.setPlaylistSongSorting("local:local", shared)
+        val restored = Settings(backing)
+        for (key in ordinaryKeys) {
+            assertEquals(shared, restored.playlistSongSorting(key, PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+        }
+        assertEquals(
+            SavedPlaylistSongSorting(PlaylistSongSort.DURATION, SortDirection.ASCENDING),
+            restored.playlistSongSorting("special:liked", restored.likedSongSort, restored.likedSongSortDirection),
+        )
+    }
+
+    @Test
+    fun changingAnOrdinaryPlaylistInvalidatesOtherPlaylistObserversButKeepsLikedDefaults() {
+        val settings = Settings(MapSettings())
+        val observer = SnapshotStateObserver { it() }
+        var invalidations = 0
+        observer.start()
+        try {
+            Snapshot.sendApplyNotifications()
+            observer.observeReads(settings, { invalidations++ }) {
+                settings.playlistSongSorting("playlist:observed", PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING)
+            }
+            val sorting = SavedPlaylistSongSorting(PlaylistSongSort.TITLE, SortDirection.DESCENDING)
+            settings.setPlaylistSongSorting("local:changed", sorting)
+            Snapshot.sendApplyNotifications()
+            assertEquals(1, invalidations)
+            assertEquals(sorting, settings.playlistSongSorting("playlist:observed", PlaylistSongSort.ORIGINAL, SortDirection.ASCENDING))
+            assertEquals(
+                SavedPlaylistSongSorting(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING),
+                settings.playlistSongSorting("special:liked", settings.likedSongSort, settings.likedSongSortDirection),
+            )
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
+    }
+
+    @Test
+    fun cachedCollectionSortingSurvivesRestartAndBackupIndependentlyOfDownloads() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        settings.cachedCollectionSort = CollectionSort.SIZE
+        settings.cachedCollectionSortDirection = SortDirection.ASCENDING
+        settings.downloadedCollectionSort = CollectionSort.MOST_PLAYED
+        settings.downloadedCollectionSortDirection = SortDirection.DESCENDING
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        for (loaded in listOf(Settings(backing), restored)) {
+            assertEquals(CollectionSort.SIZE, loaded.cachedCollectionSort)
+            assertEquals(SortDirection.ASCENDING, loaded.cachedCollectionSortDirection)
+            assertEquals(CollectionSort.MOST_PLAYED, loaded.downloadedCollectionSort)
+            assertEquals(SortDirection.DESCENDING, loaded.downloadedCollectionSortDirection)
+        }
+    }
+
     @Test
     fun changingStartupCategoryResetsSavedFilterButNavigationKeepsIt() {
         val backing = MapSettings()
@@ -76,21 +269,14 @@ class SettingsTest {
                         )
                 }.toMap()
         expected.forEach { (filter, sorting) -> settings.setLibrarySorting(filter, sorting) }
+        settings.libraryFilter = LibraryFilterType.TRACKS
         val restored = Settings(MapSettings())
         restored.importBackupSettings(settings.exportBackupSettings())
         for (loaded in listOf(Settings(backing), restored)) {
+            assertEquals(LibraryFilterType.TRACKS, loaded.libraryFilter)
             expected.forEach { (filter, sorting) -> assertEquals(sorting, loaded.librarySorting(filter)) }
             assertEquals(expected.getValue(LibraryFilterType.ALL), loaded.librarySorting(LibraryFilterType.DEFAULT))
         }
-    }
-
-    @Test
-    fun existingLibrarySortKeepsItsDirectionUntilChanged() {
-        val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
-        val settings = Settings(backing)
-        assertEquals(SortDirection.ASCENDING, settings.librarySortDirection)
-        settings.librarySortDirection = SortDirection.DESCENDING
-        assertEquals(SortDirection.DESCENDING, Settings(backing).librarySortDirection)
     }
 
     @Test
@@ -137,43 +323,6 @@ class SettingsTest {
     }
 
     @Test
-    fun gridItemSizeUsesTheOriginalAppDimensions() {
-        assertEquals(128f, GridItemSize.BIG.thumbnailHeight.value)
-        assertEquals(104f, GridItemSize.SMALL.thumbnailHeight.value)
-    }
-
-    @Test
-    fun gridTileSizeIsSharedByTheSpeedDialAndEveryGrid() {
-        val width = 360.dp
-        for (size in GridItemSize.entries) {
-            val layout = speedDialLayout(width, size)
-            val tile = gridTileSize(width, size)
-            assertEquals(((width - GridTileSpacing * (layout.columns - 1)) / layout.columns).value, tile.value)
-            val cells =
-                with(TileGridCells(size)) {
-                    with(Density(1f)) { calculateCrossAxisCellSizes(360, 6) }
-                }
-            assertEquals(layout.columns, cells.size)
-            assertEquals(360, cells.sum() + 6 * (cells.size - 1))
-        }
-        assertEquals(3, gridTileColumns(360.dp, GridItemSize.BIG))
-        assertEquals(4, gridTileColumns(360.dp, GridItemSize.SMALL))
-    }
-
-    @Test
-    fun speedDialLayoutFollowsTheOriginalPagingRules() {
-        val phone = speedDialLayout(368.dp, GridItemSize.BIG)
-        assertEquals(3, phone.columns)
-        assertEquals(3, phone.rows)
-        assertEquals(9, phone.itemsPerPage)
-        assertEquals(4, speedDialLayout(368.dp, GridItemSize.SMALL).columns)
-        assertEquals(2, speedDialLayout(368.dp, GridItemSize.SMALL).rows)
-        val tablet = speedDialLayout(1000.dp, GridItemSize.BIG)
-        assertEquals(6, tablet.columns)
-        assertEquals(1, tablet.rows)
-    }
-
-    @Test
     fun outOfRangeSliderThicknessIsPersistedWithinTheControlRange() {
         val backing = MapSettings(SliderTrackThicknessDpKey to 32f)
 
@@ -182,7 +331,19 @@ class SettingsTest {
     }
 
     @Test
-    fun playbackStylesRoundTripWithoutChangingLegacyThickness() {
+    fun playbackStylesKeepDefaultStorageAndRoundTripWithoutChangingLegacyThickness() {
+        val existing = Settings(MapSettings("sliderStyle" to 0, SliderTrackThicknessDpKey to 10f))
+        assertEquals(SliderStyle.DEFAULT, existing.sliderStyle)
+        assertEquals("DEFAULT", existing.sliderStyle.name)
+        assertEquals(
+            "0",
+            existing
+                .exportBackupSettings()
+                .entries
+                .single { it.key == "sliderStyle" }
+                .value,
+        )
+
         for (style in SliderStyle.entries) {
             val source = Settings(MapSettings(SliderTrackThicknessDpKey to 10f))
             source.sliderStyle = style

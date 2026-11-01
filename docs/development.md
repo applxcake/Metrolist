@@ -1,0 +1,248 @@
+# Development
+
+## Set up a checkout
+
+Use Eclipse Temurin 25, including for the IDE's Gradle JVM. The build requires the `ADOPTIUM` vendor. Java and Kotlin bytecode target 21; the desktop runtime is Java 25. For a custom JDK location, set Gradle's `org.gradle.java.installations.paths`.
+
+`gradle.properties` caps the Gradle daemon at 8 GB of heap and the Kotlin daemon at 4 GB, limits builds to 8 parallel workers and stops idle daemons after 30 minutes. Android lint and Kotlin/Native compilation run inside the Gradle daemon, so a full Android, desktop and iOS check run with more workers or less heap can fail with `GC overhead limit exceeded` even when the machine has free memory. Override these values in `~/.gradle/gradle.properties` rather than editing the shared file for one machine.
+
+From the repository root:
+
+```bash
+git submodule update --init --recursive
+./scripts/setup-hooks.sh
+```
+
+`metroproto` supplies the shared protocol definitions; coordinate schema changes in its upstream repository. `opusDecoder` needs its `libopus` submodule for native builds.
+
+Install the Android SDK required by `androidApp/build.gradle.kts`, accept its licenses and set `sdk.dir` in the untracked `local.properties`. `./scripts/deps.sh` can provision Temurin 25 and an Android SDK on Linux and macOS. On Windows, install both manually; the script rejects Windows before installing anything. With SDK command-line tools available, `buildOpusJni` installs its pinned NDK and CMake when missing.
+
+## Build and run
+
+### Android
+
+```bash
+./gradlew :androidApp:assembleDebug
+adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+```
+
+Use a connected device or booted emulator running Android 7 or later. Open Metrolist from its launcher after installing. Releases use one universal APK; ABI splits are unsupported.
+
+Debug APKs include unshrunk code and debugging dependencies. Compare release APKs when measuring shipped size. Incremental ZIP packaging can retain unused bytes, so delete the APK output directory and package again before comparing sizes.
+
+### Desktop
+
+```bash
+./gradlew :desktopApp:run
+./gradlew :desktopApp:build
+```
+
+The second command runs desktop checks but does not run shared tests. Linux login needs system WebKitGTK libraries. See [desktop.md](desktop.md) for platform prerequisites, packaging and troubleshooting. Audio decoding uses the bundled FFmpeg libraries.
+
+### iOS
+
+Use macOS with Xcode, its command-line tools and an installed iOS Simulator runtime. Boot a simulator before using `--run`.
+
+```bash
+./scripts/build_ios.sh --sim --run
+```
+
+The script builds the shared Kotlin framework through the Xcode project and copies the simulator app to `dist/Metrolist.app`. Open `iosApp/iosApp.xcodeproj` to debug the Swift host or configure signing for device development. Both direct Xcode builds and the wrapper derive bundle version metadata from `appVersion` through `scripts/ios_version.sh`; the wrapper fails if Xcode is unavailable.
+
+```bash
+./scripts/build_ios.sh --ipa
+```
+
+This produces `dist/Metrolist.ipa` without signing. It needs signing or a suitable sideloading tool before device installation. Linux can compile shared iOS sources, but it cannot build or run the Xcode app.
+
+iOS playback uses AVPlayer time observers and KVO for readiness, rate, buffering and output-volume changes. Progress samples run every 100 ms of media time while the mobile UI is resumed and every second otherwise; paused or stalled players do not need a coroutine polling loop. Media-time boundaries trigger preparation, silence skips, crossfade entry and corrected endings independently of that cadence. Only active audio gain ramps retain fine updates (20 ms of media time for crossfade, 100 ms for end-of-song sleep fades), without publishing progress to the whole UI. Volume and sleep-timer gain changes also read the native position so they preserve crossfade progress between UI samples. Sync, seeks and persistence read the native position on demand. The small `playbackObservation` cinterop protocol exposes the Objective-C KVO callback to Kotlin; observers belong to each player/item and are removed on replacement or release.
+
+iOS screen privacy covers app content while the app is inactive and during screen recording or mirroring, including when a login token is revealed. It cannot prevent ordinary screenshots; the iOS setting describes this limit.
+
+iOS lyrics support long-press selection and the shared customizable image editor. Images are shared as temporary PNG files through the native share sheet and removed when sharing finishes. Canceling the share sheet keeps the editor open for retry.
+
+## Find the code for a change
+
+See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable logic in `shared`; keep platform APIs and native lifecycle handling in their platform source sets.
+
+| Change | Start here |
+| --- | --- |
+| Screens and components | `androidApp/src/main/kotlin/com/metrolist/android/ui/`, `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/`, and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/` |
+| Screen state and loading | `shared/src/commonMain/kotlin/com/metrolist/shared/viewmodels/`; Android also has wrappers under `androidApp/.../viewmodels/` |
+| YouTube requests and parsing | `shared/src/commonMain/kotlin/com/metrolist/shared/api/YouTubeRepository.kt` and the adjacent API operations; stream extraction is under `shared/.../youtube/` |
+| Database entities and queries | `shared/src/commonMain/kotlin/com/metrolist/shared/db/`, starting with `MusicDatabase.kt` |
+| Preferences | `shared/.../constants/PreferenceKeys.kt` and `shared/.../settings/Settings.kt` |
+| Playback | Shared `ui/playback/PlaybackController.kt`, Android `playback/PlayerConnection.kt`, desktop `state/playback/`, and shared `iosMain/.../playback/` |
+
+For example, Android's `ui/screens/HomeScreen.kt` uses the Android `HomeViewModel`, which wraps the shared `HomeViewModel`. The shared class loads API data through `YouTubeRepository` and reads local state through `MusicDatabase`. Follow a screen's imports rather than assuming every platform uses the same wrapper. Koin registrations are in the platform `di/` directories and shared `youtube/di/SharedModule.kt`.
+
+The shared Now Playing artist field opens the existing artist picker when multiple distinct artists have navigable IDs, and opens the artist directly when only one is available. This applies to portrait, landscape and tablet layouts and the expanded desktop player at both narrow and wide widths; entries without a usable artist ID are excluded. Desktop artist selection closes the expanded player and opens the selected artist page.
+
+On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
+
+The shared account popup opens Switch Channel from the profile picture. The account chip contains the logout button and retains its confirmation dialog. A smaller token-login row connects directly below the chip. Android, desktop and iOS share the grouped token form, including token visibility, privacy warnings and validation. Check avatar keyboard and screen-reader actions, logout cancel/confirm, and token editing at narrow widths and large text sizes.
+
+Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
+
+History keeps its search field visible while a query is active on Android, desktop and iOS, including when no songs match or a search is loading or fails. An empty search result uses the no-results message; the no-playback-history state is reserved for an empty history without a query. Verify that an unmatched query can be edited and cleared without leaving History.
+
+The shared carousel controls show previous/next buttons and a draggable horizontal scrollbar only on desktop, when song or artwork carousels overflow. Android and iOS omit both controls and their reserved side padding. The controls follow the layout direction and scroll boundaries; Shift+wheel and direct dragging remain available. Verify mouse dragging, scrollbar seeking, page snapping and RTL on desktop, and touch paging without controls on Android and iOS.
+
+Android Auto lists **Shuffle** before the songs in playlists, albums, Liked songs and Downloads. Selecting it starts the collection at a random song with shuffle enabled and every other occurrence upcoming. Turning shuffle off keeps the current song and restores collection order for the upcoming songs. The action occupies the first browse row; song IDs retain their collection positions. Verify selection and pagination on an Android Auto head unit or Desktop Head Unit.
+
+Android Auto exposes **Add to queue** on songs in Home, History, Library and playlists when the host supports browse actions. It appends the selected song through the existing queue handler, preserves active playback, filters unavailable offline content and respects Listen Together guest playback locks. Verify the button and queue behavior on an Android Auto head unit or Desktop Head Unit.
+
+The shared phone landscape player keeps playback and bottom actions outside the scrolling metadata area. Classic and Vintage use compact 48 dp playback buttons in short windows, matching the other player styles. Rotation resets layout-dependent visibility offsets, and cancelled sheet drags return to the current anchor dimensions. Verify every player style in portrait, landscape and back, including rotation during a drag, large fonts, lyrics, an open queue and both Android navigation modes.
+
+Android Auto playlist song selections use the same persistent-shuffle policy as phone playback. With **Persistent shuffle** enabled, selecting a song in a new queue keeps active shuffle and starts that selected occurrence. Verify this on an Android Auto head unit or Desktop Head Unit with the setting enabled and disabled.
+
+The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
+
+Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.
+
+Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
+
+On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.
+
+Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar at every window width. Narrow captions use a search icon. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
+
+Android media menus follow the invoking input independently of the navigation layout: mouse and trackpad presses open cursor-positioned menus, while touch presses keep sheets. Library search songs use the same song actions and retain Hide from library. Check right-click and touch long-press behavior while resizing across the expanded breakpoint.
+
+The shared secondary-click detector reads unconsumed pointer-down events directly: Compose's desktop `awaitFirstDown` filters for the primary mouse button. On desktop, verify cursor-positioned menus by right-clicking Library items in grid and list views and playlist song rows, including under XWayland. Overflow buttons and touch long-press keep their existing actions.
+
+Casting on Android and desktop uses the shared JVM sessions under `shared/src/jvmSharedMain/kotlin/com/metrolist/shared/cast/`. Connecting and replacing media preserve receiver volume for Google Cast, DLNA/Sonos and FCast; volume commands belong to explicit adjustments, not media loading. Receiver reports supply remote volume state. Verify connection, track changes and volume controls on receivers after changing these sessions.
+
+Android requires a second completed Back gesture or button press within two seconds to exit from the start destination. In-app navigation and overlay dismissal still take one Back action. Leaving the start destination, expanding the player or pausing the activity clears a pending exit confirmation. Manually verify root exit, expired confirmation, cancelled predictive gestures, nested settings, search, library filters and player/menu dismissal.
+
+Player-driven keyboard suppression in Android search uses actual expansion; transient sheet progress during keyboard resizing must not dismiss it. TV navigation focus remains blocked while the player is expanding. Verify opening search and typing with a mini-player present, then expanding and collapsing the player.
+
+Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
+
+Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. On desktop, shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available on all platforms.
+
+Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
+
+Android and iOS share the add-to-playlist sheet. Select destination playlists, then tap **Add** to submit the same song batch to each. Completed destinations stay marked while failed destinations retain their progress for retry. Duplicate prompts apply to one song occurrence in one destination; **Skip** continues the batch without adding that occurrence.
+
+The shared mobile player shows only the song/video toggle spinner during a visible video-mode transition; the play button remains disabled while playback loads. When the toggle is hidden, loading stays on the playback controls or the existing overlay. Verify portrait, landscape and tablet layouts with each player style.
+
+The song Save action in search's top result opens the existing playlist picker on Android, desktop and iOS. The three-dot action opens the song menu. Verify both actions in compact and wide layouts.
+
+In the stacked search Top results card, the artist row uses the same 8 dp row padding, 56 dp thumbnail and 16 dp text gap as the related songs. The artist keeps its configured artwork shape on Android, desktop and iOS.
+
+The shared Library screen offers a Tracks category for saved local and synced library songs. It excludes podcast episodes and collection shortcuts, remembers its selection and sorting, and uses the existing song playback and menu actions. The unfiltered library continues to show collections; library search can also return matching songs.
+
+Library manual reorder buttons use horizontal arrows in grid view, mirrored for right-to-left layouts, and vertical arrows in list view.
+
+Desktop artist subscription changes update the label immediately and roll back on failure. Artist browse requests that overlap a subscription change cannot replace that state; refreshes started after the change completes can reconcile it with the server.
+
+In shared playlist reorder mode, dragging the handle moves a song without a long press, while holding the song row starts a drag. Tapping the handle opens movement commands, also available on TV. Verify these gestures on an editable playlist and Liked Songs, including dragging across several positions and checking the saved order after reopening.
+
+Keep playlist scrolling enabled throughout a reorder gesture: the reorder handler consumes movement. On desktop, disabling scrolling when a drag starts removes the mouse-scroll pointer node and cancels the child drag before it can move a song. Verify both the wide two-panel and narrow single-column layouts, including a short playlist that does not scroll, dragging in both directions, and wheel scrolling between drags.
+
+## Settings structure
+
+Android, desktop and iOS use the shared settings registry. Appearance keeps theme controls near the top, followed by player styling, display scaling and desktop window behavior, with navigation and gestures on a subpage. The theme colour picker appears only while Material You is off; with Material You on, artwork colours apply when enabled, then wallpaper colours on Android 12 and later, otherwise the default seed. Desktop uses the shared Player style page, including its desktop-only artwork cropping and control placement options.
+
+Playback keeps audio quality, speed, pitch and seeking under General, normalization, MetroEQ and crossfade under Sound, and queue options on their own page. The equalizer is also available from settings home. Content keeps language, filters and artwork sources on the main page and moves section visibility and automatic playlist shortcuts into Home and library. Lyrics keeps every display, timing and alignment control on its main page. Sliders that sit directly in a card provide an icon button that restores the preference default.
+
+The organization step moves existing registrations, including their callbacks and prerequisites, into registered subpages. Search indexes those pages and opens the matching control directly. Preference keys and values are unchanged. Verify navigation and Back, search for a moved control, disabled prerequisites, large text and window resizing on each platform.
+
+## Make and check a change
+
+Lyprio fetches remove a leading title-and-artist header only when the entire line matches the requested metadata, separated by a spaced hyphen, en dash or em dash (in either order). Matching ignores case and repeated whitespace, preserves punctuation, and requires another nonblank lyric line. Word-timed or background vocals and ambiguous legacy translation alignment are retained. Cleanup applies to both Lyprio protocols and all returned formats; other providers and previously saved lyrics are unchanged until refreshed.
+
+The shared lyrics view keeps original lyrics visible when AI language detection or translation fails and shows the localized translation-unavailable message above them. The message follows the current request's failure state and clears on a successful retry or song change. Verify this on desktop and mobile with both synced and plain lyrics; provider success still requires a live account check.
+
+- Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
+- Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.
+- Update tests for changed backend behavior. Shared tests live under `shared/src/commonTest/` and `shared/src/desktopTest/`; Android and desktop app tests are under their respective `src/test/` and `src/jvmTest/` directories. Do not add UI tests.
+- Run the affected platform's [checks](checks.md). Format changed Kotlin with `ktlint --format` or the module's `ktlintFormat` task, then review the result.
+- Use Conventional Commits and descriptive `<type>/<short-kebab-case-description>` branch names. Do not bump `appVersion` in a feature or fix; it triggers releases.
+
+Dragging a selected queue or playlist row moves the selected occurrences together in their existing order. Playlist reorder mode retains selection, including Liked songs. Playlist database and YouTube edits commit the final order at drag end; queue edits retain the current playing occurrence.
+
+When changing persistence, preserve duplicate queue occurrences and revision-bound checkpoints. Queue Undo belongs to the queue session that produced it; in-memory snapshots preserve that identity, while replacement queues and persisted restores invalidate old Undo actions. Desktop checkpoints map counterpart video positions back to the queued audio timeline. Commit the full queue before its checkpoint so interrupted writes cannot combine different queues. Backup restore must roll back to the exact prior settings, and exports must reject destinations pointing at the live database or its SQLite sidecars. Keep migrations compatible with existing installs. Local playlist Date Added sorting uses the membership row ID as its insertion sequence; manual position updates must preserve that ID. After a failed Android legacy migration, onboarding can create an empty library while preserving the original database and SQLite sidecars under the app's private `files/legacy-library-recovery/` directory; backup restore remains available after setup. Restores reject nonempty `song.db-wal` entries: checkpoint the source database before archiving it. On iOS, restore journals the prior settings and database before installation and recovers an interrupted restore before initializing app services.
+
+Playlist sorting controls share the persisted song sort and direction across ordinary local and remote playlists. Their former per-playlist overrides are ignored in favor of the existing global playlist preferences (authored order, ascending by default). Liked songs keep their independent saved sorting and default to newest first; downloaded and cached collections retain their independent preferences.
+
+Android playlist removals publish the remaining song occurrences before clearing the operation state and refreshing remote contents. Queued removal actions revalidate occurrence membership after acquiring the mutation lock, so a deleted row cannot send its old playlist item ID again.
+
+Android and iOS **Pause when media is muted** responds only to a device media-volume transition from unmuted to muted while playback is active. Starting or manually resuming playback at zero volume is allowed and remains playing until a new mute transition. Unmuting resumes playback that this setting auto-paused, as promised by its description; disabling the setting cancels that pending resume. Enabling the setting while already muted does not pause playback. Desktop does not implement this setting.
+
+Playback resume checkpoints run every 30 seconds during active playback, with immediate saves on pause, seek, queue/track changes, completion and lifecycle background/exit events. Disabled queue persistence has no periodic timer; iOS clears stale queue data once. Podcast progress on Android and desktop uses ordered position-only updates between metadata changes, with final writes drained on shutdown. The queue snapshot still commits before its revision-bound position checkpoint, and desktop positions remain on the queued audio timeline. An abrupt process kill can lose up to one checkpoint interval of progress; clean transitions flush without waiting for that interval. iOS currently saves queue position only, without separate per-episode database progress.
+
+Pending desktop track changes publish the new position before the song. Live-position reads use that pending position until a local playback instance is attached, so the closing track cannot overwrite a podcast's resume checkpoint. Device Connect controller playback continues to use its remote clock.
+
+Android's Library keeps its main filter chips available while Podcasts is selected. Episodes, Channels and Downloaded remain separate podcast subfilters; choosing another Library filter switches directly and saves that selection.
+
+Android and desktop offer an opt-in **SponsorBlock (podcasts)** switch under Player settings. Only items explicitly typed as podcast episodes qualify; songs, music videos, uploads and local files never request segments or skip. It skips `sponsor`, `selfpromo` and `interaction` segments, with a brief localized notice. Casting and remotely controlled guest playback do not perform local automatic skips. iOS has no SponsorBlock playback integration or toggle.
+
+The shared playback observer uses the [SponsorBlock hash-prefix API](https://wiki.sponsor.ajay.app/w/API_Docs#GET_/api/skipSegments/:sha256HashPrefix) through the existing HTTP client, sending only the first four SHA-256 characters and matching the full video ID locally. Segment results are kept in a bounded in-memory cache for one hour (empty results and failures for five minutes); network failures never interrupt playback. Invalid ranges and non-skip actions are discarded, overlapping ranges are merged, and ranges beyond the known playback duration are ignored. Uses [SponsorBlock data](https://sponsor.ajay.app/) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+Debug and release builds use the same TLS-only Android network security configuration.
+
+Android authentication and session secrets use an Android Keystore key. If that key is permanently invalidated, secure settings replaces it and treats values that can no longer be decrypted as absent; ordinary settings and secrets written with the replacement key remain available.
+
+Sentry reports keep exception messages, request methods, URL hosts and paths, breadcrumbs and extras so failures can be diagnosed. Every platform passes them through `redactDiagnosticText`/`redactDiagnosticUrl` in `beforeSend` and `beforeBreadcrumb`, which removes credentials, tokens, cookies, query strings, long opaque path segments and IP addresses. Playback reports attach the last 200 playback events, scrubbed the same way. Android and desktop report a playback failure only after recovery is exhausted or a track cannot start. iOS releases are named `com.metrolist.ios@<appVersion>`, because sideloaded builds are re-signed with random bundle IDs, and release workflows upload the archive's dSYMs.
+
+Android account imports from Deezer, Tidal and Amazon Music select one playlist or liked-songs collection at a time, preserving its destination. Back from Android import destination selection returns to the preceding review, account playlist selection, CSV column mapping or source input. CSV rows and confirmed mapping choices remain available until import starts or is dismissed; account sessions remain open until their preparation flow is discarded. Import batches exceeding `PlaylistImportManager.MAX_PLAYLIST_TRACKS` fail explicitly instead of silently truncating resolution; Spotify preparation applies the same limit and reports skipped playlists.
+
+Privacy settings can hide the **From recent searches** section on Android, desktop and iOS. This preference hides existing and newly played search results without deleting saved entries; query history still has its separate pause and clear controls.
+
+Playlist file imports preserve explicitly supplied track titles as local custom metadata while retaining the canonical YouTube title. Bare URLs and filenames do not become custom titles, and existing local title edits take precedence on reimport. This applies to local and synced playlists and Favorites through the shared importer.
+
+Android shows the existing loading indicator while an empty liked-song collection syncs automatically, including after login. Cached songs remain visible during background sync, and manual refresh uses the pull-to-refresh indicator. The loading indicator clears when sync completes, fails or is cancelled.
+
+Custom settings pages register localized action labels in `SettingsPageRegistration.searchTerms`, so search can route those actions to their containing page.
+
+Search song rows on Android, desktop and iOS, including the main song in the Top result card, use the existing swipe actions: left to add to queue and right to play next. These actions require the song swipe setting; Android and desktop also disable them for locked Listen Together guests.
+
+Discord initialization on Android and desktop waits until the integration is enabled or integration settings are opened. Android OAuth callbacks also initialize it after process recreation. Clearing playback presence starts a 30-second gateway idle grace period; resuming playback cancels the timer, and integration settings keep an enabled connection available. After the grace period, the shared manager closes the socket and heartbeat while retaining credentials. Playback reconnects and publishes the latest activity. Known offline state suspends gateway and token-refresh retries until the existing playback network monitor reports connectivity; coming online after the idle deadline does not reopen an unused gateway. iOS retains its additional background lifecycle shutdown.
+
+Gateway handshakes time out after 15 seconds, cancel the pending socket and retry with the existing capped backoff while a connection is allowed. Recovery publishes the queued presence without requiring another playback transition or login. Deliberate cancellation and gateway suspension do not start retries.
+
+Automatic lyrics translation detects main and background vocals independently when background vocals are present. Only vocals needing translation are sent to the translator, and each result appears beneath its vocal in the shared lyrics view. The translation cache includes both vocal sources and distinguishes forced requests from automatic decisions. Keyless and DeepL providers retain their existing translation behavior; unchanged results are hidden.
+
+Lyrics loading on Android, iOS and desktop uses the first usable source in the configured provider order, even when a later source has richer timing. Cached automatic results remain available offline but cannot outrank an earlier provider. Changing the source order reloads visible lyrics for the current song. Each candidate includes cached translations and dictionary-free local romanization before display. When enrichment needs Japanese dictionary preparation and no lyrics are displayed, plain lyrics are published first so downloading or initializing the dictionary cannot hide them. Existing lyrics, including their translations and video timing, stay visible while a replacement prepares its dictionary. Enrichment then replaces only the displayed entries, preserving source timestamps and the current request's metadata; cancelled requests cannot publish late results, and late enrichment of the same candidate cannot overwrite its video timeline or provider. The final result is cached; missing remote translations and video retiming follow the completed search. Songwriter lookups run independently and cannot delay enrichment. Changing tracks or selecting lyrics manually cancels automatic updates.
+
+Lyrics settings include a persistent global offset, added to each song or video’s saved adjustment on every playback surface. Positive values advance lyrics and negative values delay them. Highlighting, scrolling, captions and lyric-tap seeking use the combined offset; the player’s offset editor still changes only the current song or video. Resetting either offset leaves the other intact.
+
+Lyrics activation and completion follow source timestamps on Android and desktop; scroll animation lead does not advance vocal boundaries. Lyprio JSON line timing without an end uses the next line start, or the song duration for the final line when available. Legacy LRC offsets shift source timestamps with the same sign as Lyprio's converter, independently of saved song/global playback adjustments. Enhanced LRC uses the next line for a missing final-word end and preserves explicit word ends. Position interpolation uses elapsed monotonic time, including delayed ticks, and resets immediately on backward seeks. Neither platform adds a fixed output-latency offset: Android reads Media3's playback position and desktop reads played audio frames. Verify perceived sync on speakers and Bluetooth, at changed speeds and after seek, pause and resume.
+
+The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
+
+Android Auto's YouTube playlists folder reads saved remote playlists without a network request while offline. If an online listing fails before returning any playlists, it falls back to those stored playlists; a successful empty listing stays empty. Stored entries keep their remote browse IDs so opening them uses saved song membership offline.
+
+The Android/iOS Add-to-playlist chooser shades and labels playlists containing all selected songs. It checks stored membership first, then remote membership when the cache is incomplete. Lookup failures leave the playlist selectable, and tapping a marked playlist still uses the duplicate-confirmation flow.
+
+Android and desktop **Add to queue** and **Play next** respect **Prevent duplicate tracks in queue** when starting an empty or dismissed queue. With prevention enabled, the first occurrence of each track is retained in batch order; otherwise repeated tracks are preserved. The first track is prepared paused.
+
+The shared Last.fm and ListenBrainz login dialogs offer a **Create account** action that opens the provider’s registration flow in the browser. ListenBrainz also links to its user-token settings page.
+
+Statistics retains its rolling presets and also supports inclusive custom dates and calendar weeks, months and years on Android, desktop and iOS. Choose any date within a calendar period; weeks can run Monday–Sunday or Friday–Thursday. Queries use local midnight boundaries, including daylight-saving transitions, and the activity chart shows the selected calendar range.
+
+Statistics can export a PNG preview with the selected period, listening totals, and the top three tracks, albums and artists from local history. Desktop saves the image through the file chooser; Android and iOS open the system share sheet. Export is unavailable while statistics are loading, after a load failure, or for an empty period. The preview keeps the snapshot selected when it was opened.
+
+Lyrics searches retain Lyprio's three-second fallback grace period and existing 50-second timeout, but its pending result wins over lower-priority fallbacks regardless of timing quality. Other providers retain their existing per-provider timeout. The final selection is cached only after the pending search completes; this also applies to refetches. Saved per-song selections and local edits remain protected. Live-video request order does not change selection priority. Native videos use the same selector, and video-specific sources used during retiming also respect configured provider priority.
+
+Lyrics editors on Android, desktop and iOS include generated translations alongside the original lyrics. Text MLX uses `[translatedLyrics]`; JSON MLX uses each line's `translatedText`. Editing preserves source timing and metadata, and embedded translations take precedence over subsequent AI enrichment. Unsaved generated translations remain in the separate translation cache.
+
+Automatic AI lyric language detection checks all lyric text in sequential batches of at most 8,000 characters, stopping when a batch needs translation. A negative decision requires every batch to succeed. Cached negative decisions from the older sampled detector are rechecked; completed translations remain reusable when their source and settings match. Long lyrics can require multiple detector requests.
+
+## Troubleshooting
+
+Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.
+
+Automatic Lyprio lyrics lookup retries once with the source picker's full provider set after a completed search returns no lyrics. Both searches share the existing 50-second lookup budget. Errors and cancellation propagate without becoming cached misses, and incomplete lyrics remain uncached.
+
+- For missing desktop resources, check the source directory and filename case.
+- For protobuf errors, initialize `metroproto` and run `./gradlew :shared:desktopTest` to regenerate and test the codecs.
+- If the configuration cache is stale, rerun the failing command with `--no-configuration-cache`.
+- Never commit heap dumps, traces, account tokens or local configuration. They can contain private data.
+
+Pending scrobbles are durable rows in Room (`pending_scrobble`, schema 58). The first queue operation migrates valid entries from `pendingScrobblesJson`, preserving IDs and retry metadata, and clears that legacy setting only after the database insert succeeds. Interrupted migrations keep existing rows; malformed legacy entries are quarantined in `corruptPendingScrobblesJson`. Acknowledging a submission deletes only its row.
+
+Room schema 59 uses numeric boolean defaults for Android SQLite versions before 3.23. The migration preserves dependent library and history rows while rebuilding the six affected tables, and converts legacy text boolean defaults to integers. Historical schema exports remain unchanged.
+
+Room schema 60 stores the lookup identity and expiry of confirmed lyrics misses. Matching misses survive app restarts for the existing five-minute cache lifetime; metadata, provider order, video context changes and explicit refresh trigger another lookup. Provider failures are not saved as misses, and legacy misses without lookup metadata are retried. Desktop retains a resolved empty lyrics state until expiry, request changes or explicit refresh, and checks persisted misses before showing loading.

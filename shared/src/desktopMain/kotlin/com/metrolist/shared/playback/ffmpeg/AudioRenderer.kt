@@ -1,7 +1,11 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.equalizer.AudioSpectrumMeter
+import com.metrolist.shared.equalizer.EqualizerConfiguration
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
+import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.settings.Settings
@@ -14,11 +18,11 @@ class AudioRenderer private constructor(
     private val sampleRate: Int,
     private val channelCount: Int,
     lineFactory: (AudioFormat, Int) -> SourceDataLine,
-    private val activeEqualizer: () -> EqualizerProfile?,
+    private val configuration: () -> EqualizerConfiguration,
     private val silenceSettings: () -> Pair<Boolean, Boolean>,
 ) {
     constructor(sampleRate: Int, channelCount: Int) :
-        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.activeProfile }, {
+        this(sampleRate, channelCount, ::openAudioLine, { EqualizerProfiles.configuration }, {
             Settings.shared.skipSilence to
                 Settings.shared.skipSilenceInstant
         })
@@ -29,11 +33,19 @@ class AudioRenderer private constructor(
         line: SourceDataLine,
         silenceSettings: () -> Pair<Boolean, Boolean> = { false to false },
         activeEqualizer: () -> EqualizerProfile? = { null },
-    ) : this(sampleRate, channelCount, { _, _ -> line }, activeEqualizer, silenceSettings)
+    ) : this(sampleRate, channelCount, {
+        _,
+        _,
+        ->
+        line
+    }, { EqualizerConfiguration(activeEqualizer(), Settings.shared.audioBoostDb.toDouble()) }, silenceSettings)
 
     private val audioFormat = AudioFormat(sampleRate.toFloat(), 16, channelCount, true, false)
     private val line: SourceDataLine
     private val masterGainControl: FloatControl?
+
+    @Volatile
+    private var hardwareVolumeApplied = false
 
     @Volatile
     private var volume = 1.0f
@@ -87,17 +99,23 @@ class AudioRenderer private constructor(
             }
     }
 
-    fun writePcmData(data: ByteArray?) {
+    fun writePcmData(
+        data: ByteArray?,
+        isCurrent: () -> Boolean = { true },
+    ) {
         if (data == null || data.isEmpty()) return
         val (output, generation, outputSpeed) =
             synchronized(safeLock) {
-                if (!line.isOpen) return
-                val equalized = if (equalizer.update(activeEqualizer())) equalize(data) else data
+                if (!line.isOpen || !isCurrent()) return
+                val current = configuration()
+                equalizer.update(current.profile)
+                val boostDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
+                val equalized = equalize(data, boostDb)
                 val (enabled, instant) = silenceSettings()
                 val input = silenceSkipper.process(equalized, enabled, instant, positionClock::skipSilence)
                 val chunks =
                     buildList {
-                        if (tempoProcessor != null && processorPitch != playbackPitch) {
+                        if (tempoProcessor != null && (processorPitch != playbackPitch || (playbackSpeed == 1f && playbackPitch == 1f))) {
                             tempoProcessor?.process(null, ::add)
                             tempoProcessor?.close()
                             tempoProcessor = null
@@ -111,7 +129,7 @@ class AudioRenderer private constructor(
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
         for (chunk in output) {
-            if (!writeOutput(chunk, generation, outputSpeed)) return
+            if (!writeOutput(chunk, generation, outputSpeed, isCurrent)) return
         }
     }
 
@@ -119,8 +137,9 @@ class AudioRenderer private constructor(
         data: ByteArray,
         generation: Long,
         outputSpeed: Float,
+        isCurrent: () -> Boolean = { true },
     ): Boolean {
-        val currentVol = if (masterGainControl == null) volume else 1f
+        val currentVol = if (volume == 0f || !hardwareVolumeApplied) volume else 1f
         val boost = normalizationGain
         val processedData =
             if (currentVol != 1f || boost > 1f) {
@@ -140,7 +159,7 @@ class AudioRenderer private constructor(
                             return false
                         }
                     }
-                    if (generation != outputGeneration || !line.isOpen) return false
+                    if (generation != outputGeneration || !line.isOpen || !isCurrent()) return false
                     val writableBytes =
                         minOf(processedData.size - offset, line.available()) / audioFormat.frameSize * audioFormat.frameSize
                     if (writableBytes == 0) {
@@ -154,19 +173,15 @@ class AudioRenderer private constructor(
                         }
                         0
                     } else {
-                        try {
-                            if (outputSpeed != positionSpeed) {
-                                positionClock.changeSpeed(writtenFrameCount, outputSpeed)
-                                positionSpeed = outputSpeed
+                        if (outputSpeed != positionSpeed) {
+                            positionClock.changeSpeed(writtenFrameCount, outputSpeed)
+                            positionSpeed = outputSpeed
+                        }
+                        line.write(processedData, offset, writableBytes).also { writtenBytes ->
+                            if (writtenBytes > 0) {
+                                writtenFrameCount += writtenBytes / audioFormat.frameSize
+                                hasWrittenAudio = true
                             }
-                            line.write(processedData, offset, writableBytes).also { writtenBytes ->
-                                if (writtenBytes > 0) {
-                                    writtenFrameCount += writtenBytes / audioFormat.frameSize
-                                    hasWrittenAudio = true
-                                }
-                            }
-                        } catch (_: Exception) {
-                            return false
                         }
                     }
                 }
@@ -180,14 +195,18 @@ class AudioRenderer private constructor(
     private var equalizerSamples = ShortArray(0)
     private var equalizerOutput = ByteArray(0)
 
-    private fun equalize(data: ByteArray): ByteArray {
+    private fun equalize(
+        data: ByteArray,
+        outputBoostDb: Double,
+    ): ByteArray {
         val count = data.size / 2
         if (equalizerSamples.size < count) equalizerSamples = ShortArray(count)
         if (equalizerOutput.size != data.size) equalizerOutput = ByteArray(data.size)
         for (i in 0 until count) {
             equalizerSamples[i] = ((data[2 * i].toInt() and 0xff) or (data[2 * i + 1].toInt() shl 8)).toShort()
         }
-        equalizer.processPcm16(equalizerSamples, count)
+        equalizer.processPcm16(equalizerSamples, count, outputBoostDb)
+        AudioSpectrumMeter.accept(equalizerSamples, count, channelCount, sampleRate, equalizer.gainReductionDb.toFloat())
         data.copyInto(equalizerOutput)
         for (i in 0 until count) {
             equalizerOutput[2 * i] = equalizerSamples[i].toByte()
@@ -330,13 +349,19 @@ class AudioRenderer private constructor(
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
         return awaitAudioDrain(
             shouldContinue = { generation == outputGeneration && shouldContinue() },
-            hasPendingAudio = { line.isOpen && line.available() < line.bufferSize },
+            hasPendingAudio = {
+                synchronized(safeLock) {
+                    while (generation == outputGeneration && line.isOpen && !isPlaying && shouldContinue()) safeLock.wait()
+                    line.isOpen && line.available() < line.bufferSize
+                }
+            },
         )
     }
 
     fun setVolume(volume: Float) {
         val clampedVol = volume.coerceIn(0.0f, 1.0f)
         this.volume = clampedVol
+        hardwareVolumeApplied = false
         masterGainControl?.let { control ->
             try {
                 if (clampedVol <= 0.0001f) {
@@ -345,8 +370,9 @@ class AudioRenderer private constructor(
                     val dB = (20.0f * log10(clampedVol)).coerceIn(control.minimum, control.maximum)
                     control.value = dB
                 }
+                hardwareVolumeApplied = true
             } catch (_: Exception) {
-                // Ignore control failure and fallback
+                runCatching { control.value = 0f.coerceIn(control.minimum, control.maximum) }
             }
         }
     }

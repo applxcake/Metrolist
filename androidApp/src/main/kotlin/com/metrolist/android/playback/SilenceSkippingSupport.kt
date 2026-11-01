@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
@@ -19,11 +20,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -62,7 +63,24 @@ internal class SilenceSkippingSupport(
         val listener =
             object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    detector.resetTracking()
                     playing.value = isPlaying
+                }
+
+                override fun onPositionDiscontinuity(
+                    oldPosition: Player.PositionInfo,
+                    newPosition: Player.PositionInfo,
+                    reason: Int,
+                ) {
+                    detector.resetTracking()
+                }
+
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    // A previously unknown duration can now allow the pending silence seek.
+                    detector.signalSilence()
                 }
             }
         player.addListener(listener)
@@ -74,15 +92,13 @@ internal class SilenceSkippingSupport(
                         player.skipSilenceEnabled = enabled
                         detector.enabled = enabled && instant
                         detector.resetTracking()
-                        while (enabled && instant && isPlaying && isActive) {
-                            delay(50)
-                            if (!player.isPlaying || !detector.isSilent()) continue
-                            delay(200)
-                            if (!player.isPlaying || !detector.isSilent()) continue
-                            val target = instantSilenceSeekTarget(player.currentPosition, player.duration) ?: continue
-                            detector.resetTracking()
-                            player.seekTo(target)
-                            delay(350)
+                        if (enabled && instant && isPlaying) {
+                            detector.skipWhenConfirmed(
+                                isPlaying = { player.isPlaying },
+                                positionMs = { player.currentPosition },
+                                durationMs = { player.duration },
+                                seekTo = player::seekTo,
+                            )
                         }
                     }
             } finally {
@@ -109,45 +125,108 @@ internal fun musicAudioProcessorChain(vararg processors: AudioProcessor): Defaul
 
 internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
     @Volatile var enabled = false
+        @Synchronized set(value) {
+            if (field == value) return
+            field = value
+            resetTracking()
+        }
     private var detector: InstantSilenceDetector? = null
+    private val thresholds = Channel<Long>(Channel.CONFLATED)
+    private var generation = 0L
+    private var pendingInput = AudioProcessor.EMPTY_BUFFER
+    private var pendingOutput = AudioProcessor.EMPTY_BUFFER
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
-        detector = InstantSilenceDetector(inputAudioFormat.sampleRate)
         return inputAudioFormat
     }
 
-    @Synchronized
     override fun queueInput(inputBuffer: ByteBuffer) {
-        // An empty replaceOutputBuffer() can return the shared EMPTY_BUFFER that is also our input.
+        if (pendingOutput.hasRemaining()) return
+        pendingInput.position(pendingInput.limit())
+        pendingInput = AudioProcessor.EMPTY_BUFFER
+        pendingOutput = AudioProcessor.EMPTY_BUFFER
         if (!inputBuffer.hasRemaining()) return
         if (enabled) {
-            inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
-            var offset = inputBuffer.position()
-            while (offset + inputAudioFormat.bytesPerFrame <= inputBuffer.limit()) {
-                var peak = 0
-                repeat(inputAudioFormat.channelCount) {
-                    peak = maxOf(peak, abs(inputBuffer.getShort(offset + it * 2).toInt()))
+            synchronized(this) {
+                if (enabled) {
+                    val detector = checkNotNull(detector)
+                    inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
+                    var offset = inputBuffer.position()
+                    while (offset + inputAudioFormat.bytesPerFrame <= inputBuffer.limit()) {
+                        var peak = 0
+                        repeat(inputAudioFormat.channelCount) {
+                            peak = maxOf(peak, abs(inputBuffer.getShort(offset + it * 2).toInt()))
+                        }
+                        val wasSilent = detector.isSilent
+                        detector.frame(peak)
+                        if (wasSilent != detector.isSilent) {
+                            generation++
+                            if (detector.isSilent) thresholds.trySend(generation)
+                        }
+                        offset += inputAudioFormat.bytesPerFrame
+                    }
                 }
-                detector?.frame(peak)
-                offset += inputAudioFormat.bytesPerFrame
             }
-        } else {
-            detector?.reset()
         }
-        replaceOutputBuffer(inputBuffer.remaining()).apply {
-            put(inputBuffer)
-            flip()
+        // A separate cursor keeps upstream from reusing the PCM until downstream drains this view.
+        pendingInput = inputBuffer
+        pendingOutput = inputBuffer.duplicate().order(inputBuffer.order())
+    }
+
+    override fun getOutput(): ByteBuffer {
+        super.getOutput()
+        return pendingOutput
+    }
+
+    override fun isEnded(): Boolean = super.isEnded() && !pendingOutput.hasRemaining()
+
+    internal suspend fun skipWhenConfirmed(
+        isPlaying: () -> Boolean,
+        positionMs: () -> Long,
+        durationMs: () -> Long,
+        seekTo: (Long) -> Unit,
+    ) {
+        for (threshold in thresholds) {
+            if (!isPlaying() || !isSilent(threshold)) continue
+            delay(200)
+            if (!isPlaying() || !isSilent(threshold)) continue
+            val target = instantSilenceSeekTarget(positionMs(), durationMs()) ?: continue
+            resetTracking()
+            seekTo(target)
+            delay(350)
         }
     }
 
-    @Synchronized fun isSilent(): Boolean = enabled && detector?.isSilent == true
+    @Synchronized private fun isSilent(threshold: Long): Boolean = enabled && generation == threshold && detector?.isSilent == true
+
+    @Synchronized fun signalSilence() {
+        if (enabled && detector?.isSilent == true) thresholds.trySend(generation)
+    }
 
     @Synchronized fun resetTracking() {
+        generation++
         detector?.reset()
     }
 
-    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = resetTracking()
+    @Synchronized
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        pendingInput = AudioProcessor.EMPTY_BUFFER
+        pendingOutput = AudioProcessor.EMPTY_BUFFER
+        detector =
+            if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
+                InstantSilenceDetector(inputAudioFormat.sampleRate)
+            } else {
+                null
+            }
+        resetTracking()
+    }
 
-    override fun onReset() = resetTracking()
+    @Synchronized
+    override fun onReset() {
+        pendingInput = AudioProcessor.EMPTY_BUFFER
+        pendingOutput = AudioProcessor.EMPTY_BUFFER
+        detector = null
+        resetTracking()
+    }
 }

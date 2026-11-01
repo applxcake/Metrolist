@@ -10,25 +10,23 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 listOf(
                     "theme",
                     "playerAppearance",
-                    "desktopPlayerAppearance",
                     "tabs",
                     "desktopLayouts",
-                    "autoPlaylists",
                     "gestures",
                     "displayDensity",
                 )
             }
 
             SettingsPageId.PLAYER -> {
-                listOf("audio", "queue", "video", "cast", "crossfade", "device")
+                listOf("audio", "sound", "video", "cast", "queue", "device")
             }
 
             SettingsPageId.LYRICS -> {
-                listOf("behavior", "display", "lyricsAdvanced", "alignment")
+                listOf("behavior", "lyricsAdvanced", "display", "accessibility", "alignment")
             }
 
             SettingsPageId.CONTENT -> {
-                listOf("localization", "filtering", "homeSections", "artistDisplay", "artistSources")
+                listOf("localization", "filtering", "homeSections", "autoPlaylists", "artistSources")
             }
 
             SettingsPageId.PRIVACY -> {
@@ -59,8 +57,8 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     listOf(
                         "themeMode",
                         "materialYou",
-                        "dynamicTheme",
                         "themeColor",
+                        "dynamicTheme",
                         "paletteStyle",
                         "fonts",
                         "appIcon",
@@ -82,10 +80,9 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 SettingsPageId.PLAYER to "audio" -> {
                     listOf(
                         "audioQuality",
-                        "audioNormalization",
-                        "loudnessLevel",
                         "seekDuration",
                         "playbackSpeed",
+                        "sponsorBlockEnabled",
                         "skipSilence",
                         "skipSilenceInstant",
                         "autoSkipOnError",
@@ -132,12 +129,16 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     listOf("lyricsTextSize", "lyricsAnimation", "lyricsLineSpacing", "subtitleTextSize")
                 }
 
+                SettingsPageId.LYRICS to "accessibility" -> {
+                    listOf("lyricsPlusLighter")
+                }
+
                 SettingsPageId.PRIVACY to "history" -> {
                     listOf(
                         "pauseListenHistory",
                         "pauseSearchHistory",
+                        "hideRecentSearches",
                         "clearSearchHistory",
-                        "hiddenItems",
                         "blockScreenshots",
                         "historyPlaylists",
                         "historyDuration",
@@ -154,9 +155,12 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "playerType",
                         "playerThumbnailStyle",
                         "roundedPlayButton",
-                        "showPlayerCastButton",
-                        "showPlayerVideoButton",
                         "immersivePlayer",
+                        "showPlayerCastButton",
+                        // Keep the video toggle next to the setting it depends on.
+                        "musicVideoPlaybackEnabled",
+                        "showPlayerVideoButton",
+                        "musicVideoQuality",
                     )
                 }
 

@@ -23,8 +23,7 @@ internal object YouTubePlaylistParser {
         var description: String? = null
         var songCount: String? = null
 
-        val responseText = response.toString()
-        var isEditable = responseText.hasPlaylistEditControls()
+        var isEditable = response.hasPlaylistEditControls()
         val detailHeader = header?.musicDetailHeaderRenderer
         if (detailHeader != null) {
             songCount = detailHeader["secondSubtitle"].textContent()?.substringBefore(" • ")?.takeIf { it.any(Char::isDigit) }

@@ -5,6 +5,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -25,18 +26,23 @@ import java.util.concurrent.Executors
 class PlayerPreparationTest {
     @Test
     fun networkChangesOnlyRetryFailedPlaybackThatStillWantsToPlay() {
+        val remote = PlaybackResource("video", "https://media.example.test/audio", emptyMap(), null, null)
+        val local = remote.copy(url = "file:///audio", clientName = "local", profileId = "cached-audio")
         assertEquals(PlaybackFailureCategory.NETWORK, PlaybackFailureClassifier.fromThrowable(IOException(SocketException("reset"))))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, true))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, false, false))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(true, true, false))
-        assertFalse(shouldRecoverPlaybackOnNetworkChange(false, true, true))
-        assertTrue(shouldRecoverPlaybackOnNetworkChange(true, true, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, false, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, false, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(remote, true, false))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(null, true, true))
+        assertFalse(shouldRecoverPlaybackOnNetworkChange(local, true, true))
+        assertTrue(shouldRecoverPlaybackOnNetworkChange(remote, true, true))
         for (category in PlaybackFailureCategory.entries) assertFalse(shouldAdvanceAfterPlaybackFailure(false, category, true))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.NETWORK, true))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.TIMEOUT, true))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, false))
         assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNKNOWN, true, PlaybackFailureCategory.NETWORK))
         assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true))
+        assertFalse(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ONE))
+        assertTrue(shouldAdvanceAfterPlaybackFailure(true, PlaybackFailureCategory.UNAVAILABLE, true, repeatMode = Player.REPEAT_MODE_ALL))
         // A failed source is stationary even when playWhenReady is true: seek exactly, never catch up at double speed.
         assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(123_456, 123_000, false, true, false, true, 1))
         assertEquals(WarmReplacementAction.COMMIT, warmReplacementAction(123_456, 123_456, false, true, false, true, 2))

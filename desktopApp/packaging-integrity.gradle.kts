@@ -1,3 +1,5 @@
+import org.gradle.api.Action
+import org.gradle.api.Task
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputDirectory
@@ -8,6 +10,7 @@ import java.io.File
 import java.io.OutputStream
 import java.net.URLClassLoader
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 import java.util.zip.ZipFile
 
@@ -30,18 +33,141 @@ val jnaPlatform =
         "mac" -> if (isArm64) "darwin-aarch64" else "darwin-x86-64"
         else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
     }
-val quickJsPlatform =
-    when (platform) {
-        "win" -> "windows_x64"
-        "mac" -> if (isArm64) "macos_aarch64" else "macos_x64"
-        else -> if (isArm64) "linux_aarch64" else "linux_x64"
-    }
 val sqliteNativePath =
     when (platform) {
         "win" -> "Windows/${if (isArm64) "aarch64" else "x86_64"}"
         "mac" -> "Mac/${if (isArm64) "aarch64" else "x86_64"}"
         else -> "Linux/${if (isArm64) "aarch64" else "x86_64"}"
     }
+
+/**
+ * Replaces the drag-drop background image inside a macOS DMG and repositions the app and
+ * Applications-folder icons to match the new artwork.
+ *
+ * The background TIFF (660 × 400 px) lives at
+ * desktopApp/src/desktopMain/resources/installer_background.tiff and is macOS-only; it is
+ * intentionally excluded from the runtime JAR and other platform packages.
+ *
+ * Window bounds {400, 100, 1060, 528} = 660 × 400 content area below title bar, matching the image exactly.
+ * Icon positions match the left and right blob centres in the artwork.
+ */
+abstract class PatchDmgBackgroundTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val backgroundFile: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dmgDirectory: DirectoryProperty
+
+    @TaskAction
+    fun patch() {
+        val os =
+            org.gradle.internal.os.OperatingSystem
+                .current()
+        if (!os.isMacOsX) return
+
+        val background = backgroundFile.get().asFile
+        val dmgDir = dmgDirectory.get().asFile
+        check(background.isFile && dmgDir.isDirectory) { "Background image or DMG directory is missing" }
+
+        dmgDir
+            .walkTopDown()
+            .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
+            .forEach { dmgFile ->
+                patchDmg(dmgFile, background)
+            }
+    }
+
+    private fun runTool(vararg command: String) {
+        val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
+        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG background" }
+    }
+
+    private fun patchDmg(
+        dmgFile: File,
+        backgroundImage: File,
+    ) {
+        val workDir =
+            Files
+                .createTempDirectory(dmgFile.parentFile.toPath(), "metrolist-bg-")
+                .toFile()
+        val rwDmg = File(workDir, "writable.dmg")
+        val patchedDmg = File(workDir, "patched.dmg")
+        val mountDir = File(workDir, "mount").apply { mkdir() }
+        var mounted = false
+        try {
+            runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+            mounted = true
+            runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+            try {
+                val bgDir = File(mountDir, ".background").apply { mkdirs() }
+                val bgTiff = File(bgDir, "background.tiff")
+                bgTiff.setWritable(true)
+                if (backgroundImage.extension.equals("tiff", ignoreCase = true) ||
+                    backgroundImage.extension.equals("tif", ignoreCase = true)
+                ) {
+                    backgroundImage.copyTo(bgTiff, overwrite = true)
+                } else {
+                    // sips is always present on macOS and handles PNG → TIFF conversion.
+                    runTool("sips", "-s", "format", "tiff", backgroundImage.absolutePath, "--out", bgTiff.absolutePath)
+                }
+
+                val mountPath = mountDir.absolutePath
+                val bgTiffPath = bgTiff.absolutePath
+                // Update the Finder window layout: background, bounds, and icon positions.
+                val appleScript =
+                    """
+                    tell application "Finder"
+                      set targetDisk to disk of (POSIX file "$mountPath" as alias)
+                      open targetDisk
+                      set theWindow to container window of targetDisk
+                      set current view of theWindow to icon view
+                      try
+                        set toolbar visible of theWindow to false
+                      end try
+                      try
+                        set statusbar visible of theWindow to false
+                      end try
+                      -- Window sized to 660 × 428 so content area below the ~28pt title bar is 660 × 400.
+                      set the bounds of theWindow to {400, 100, 1060, 528}
+                      set theViewOptions to the icon view options of theWindow
+                      set arrangement of theViewOptions to not arranged
+                      set icon size of theViewOptions to 128
+                      set background picture of theViewOptions to POSIX file "$bgTiffPath"
+                      -- Positions match the artwork blob centres (left app, right Applications).
+                      set position of item "Metrolist.app" of targetDisk to {163, 200}
+                      set position of item "Applications" of targetDisk to {497, 189}
+                      update targetDisk without registering applications
+                      delay 5
+                      close theWindow
+                    end tell
+                    """.trimIndent()
+
+                val scriptFile = File(workDir, "setup-bg.scpt").apply { writeText(appleScript) }
+                runTool("osascript", scriptFile.absolutePath)
+            } finally {
+                for (attempt in 1..5) {
+                    val exit =
+                        ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force")
+                            .inheritIO()
+                            .start()
+                            .waitFor()
+                    if (exit == 0) {
+                        mounted = false
+                        break
+                    }
+                    if (attempt < 5) Thread.sleep(1000)
+                }
+                check(!mounted) { "Could not detach DMG at ${mountDir.absolutePath}" }
+            }
+            runTool("hdiutil", "convert", rwDmg.absolutePath, "-format", "ULMO", "-o", patchedDmg.absolutePath)
+            Files.move(patchedDmg.toPath(), dmgFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            if (!mounted) workDir.deleteRecursively()
+        }
+    }
+}
 
 abstract class PatchDmgVolumeIconTask : DefaultTask() {
     @get:InputFile
@@ -61,7 +187,7 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
 
         val icon = iconFile.get().asFile
         val dmgDir = dmgDirectory.get().asFile
-        if (!icon.isFile || !dmgDir.isDirectory) return
+        check(icon.isFile && dmgDir.isDirectory) { "DMG icon or package directory is missing" }
 
         dmgDir
             .walkTopDown()
@@ -71,94 +197,92 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
             }
     }
 
+    private fun runTool(vararg command: String) {
+        val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
+        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG icon" }
+    }
+
     private fun patchDmg(
         dmgFile: File,
         iconFile: File,
     ) {
-        val rwDmg = File(dmgFile.parentFile, "${dmgFile.nameWithoutExtension}-patch-rw.dmg")
-        if (rwDmg.exists()) rwDmg.delete()
-
-        val convertToRw =
-            ProcessBuilder("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
-                .redirectErrorStream(true)
-                .start()
-        if (convertToRw.waitFor() != 0) return
-
-        val mountDir = Files.createTempDirectory("metrolist-dmg-mount").toFile()
-        val attach =
-            ProcessBuilder("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
-                .redirectErrorStream(true)
-                .start()
-        if (attach.waitFor() != 0) {
-            rwDmg.delete()
-            mountDir.delete()
-            return
-        }
-
+        val workDir = Files.createTempDirectory(dmgFile.parentFile.toPath(), "metrolist-dmg-").toFile()
+        val rwDmg = File(workDir, "writable.dmg")
+        val patchedDmg = File(workDir, "patched.dmg")
+        val mountDir = File(workDir, "mount").apply { mkdir() }
+        var mounted = false
         try {
-            val volumeIcon = File(mountDir, ".VolumeIcon.icns")
-            volumeIcon.setWritable(true)
-            iconFile.copyTo(volumeIcon, overwrite = true)
-            val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
-            ProcessBuilder(setFileBin, "-c", "icnC", volumeIcon.absolutePath).start().waitFor()
-            ProcessBuilder(setFileBin, "-a", "C", mountDir.absolutePath).start().waitFor()
-            volumeIcon.setWritable(false)
+            runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+            // A failed attach may still leave a mount behind; retain it unless detach succeeds.
+            mounted = true
+            runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
+            try {
+                val volumeIcon = File(mountDir, ".VolumeIcon.icns")
+                volumeIcon.setWritable(true)
+                iconFile.copyTo(volumeIcon, overwrite = true)
+                val setFileBin = if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"
+                runTool(setFileBin, "-c", "icnC", volumeIcon.absolutePath)
+                runTool(setFileBin, "-a", "C", mountDir.absolutePath)
+                volumeIcon.setWritable(false)
+            } finally {
+                for (attempt in 1..5) {
+                    val exit = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").inheritIO().start().waitFor()
+                    if (exit == 0) {
+                        mounted = false
+                        break
+                    }
+                    if (attempt < 5) Thread.sleep(1000)
+                }
+                check(!mounted) { "Could not detach DMG at ${mountDir.absolutePath}" }
+            }
+            runTool("hdiutil", "convert", rwDmg.absolutePath, "-format", "ULMO", "-o", patchedDmg.absolutePath)
+            val script =
+                """
+                import Cocoa
+                guard let image = NSImage(contentsOfFile: CommandLine.arguments[1]),
+                      NSWorkspace.shared.setIcon(image, forFile: CommandLine.arguments[2]) else {
+                    exit(1)
+                }
+                """.trimIndent()
+            runTool("swift", "-e", script, iconFile.absolutePath, patchedDmg.absolutePath)
+            Files.move(patchedDmg.toPath(), dmgFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
         } finally {
-            for (attempt in 1..5) {
-                val detach = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").start()
-                if (detach.waitFor() == 0) break
-                Thread.sleep(1000)
-            }
-            mountDir.delete()
-        }
-
-        val convertToRo =
-            ProcessBuilder(
-                "hdiutil",
-                "convert",
-                rwDmg.absolutePath,
-                "-format",
-                "ULMO",
-                "-o",
-                dmgFile.absolutePath,
-                "-ov",
-            ).redirectErrorStream(true).start()
-        convertToRo.waitFor()
-        rwDmg.delete()
-
-        val script =
-            """
-            import Cocoa
-            if let image = NSImage(contentsOfFile: "${iconFile.absolutePath}") {
-                NSWorkspace.shared.setIcon(image, forFile: "${dmgFile.absolutePath}")
-            }
-            """.trimIndent()
-        runCatching {
-            ProcessBuilder("swift", "-e", script)
-                .redirectErrorStream(true)
-                .start()
-                .waitFor()
+            // Never recursively delete a mount whose detach failed.
+            if (!mounted) workDir.deleteRecursively()
         }
     }
 }
 
 if (platform == "mac") {
+    val patchPackageDmgBackground =
+        tasks.register<PatchDmgBackgroundTask>("patchPackageDmgBackground") {
+            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+        }
     val patchPackageDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
             iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+            // Run after the background patch so both operate on the same pass.
+            mustRunAfter(patchPackageDmgBackground)
         }
     tasks.matching { it.name == "packageDmg" }.configureEach {
-        finalizedBy(patchPackageDmgVolumeIcon)
+        finalizedBy(patchPackageDmgBackground, patchPackageDmgVolumeIcon)
     }
 
+    val patchPackageReleaseDmgBackground =
+        tasks.register<PatchDmgBackgroundTask>("patchPackageReleaseDmgBackground") {
+            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
+            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+        }
     val patchPackageReleaseDmgVolumeIcon =
         tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
             iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
             dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
+            mustRunAfter(patchPackageReleaseDmgBackground)
         }
     tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
-        finalizedBy(patchPackageReleaseDmgVolumeIcon)
+        finalizedBy(patchPackageReleaseDmgBackground, patchPackageReleaseDmgVolumeIcon)
     }
 }
 
@@ -175,6 +299,136 @@ tasks
         dependsOn(":shared:verifyDesktopJarIntegrity")
     }
 
+private class VerifyReleaseDistributableAction(
+    private val appDirectory: File,
+    private val desktopClasses: File,
+    private val sharedClasses: File,
+    private val expectedSqlitePrefix: String,
+    private val keptNativePrefixes: List<String>,
+    private val expectedFfmpegPrefix: String,
+    private val jniPrefix: String,
+    private val jniExtension: String,
+    private val platform: String,
+    private val requireLinuxArm64WebView: Boolean,
+) : Action<Task> {
+    override fun execute(task: Task) {
+        val root = appDirectory
+        val runtimeRelease =
+            root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
+        val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
+        check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
+            "Release distributable must bundle Java 25"
+        }
+        val baseArchive = runtimeRelease.parentFile.resolve("lib/server/classes_coh.jsa")
+        val windowsBaseArchive = runtimeRelease.parentFile.resolve("bin/server/classes_coh.jsa")
+        check(listOf(baseArchive, windowsBaseArchive).any { it.isFile && it.length() > 0 }) {
+            "Release distributable must contain a base CDS archive"
+        }
+        val launcherConfig = root.walkTopDown().single { it.name == "Metrolist.cfg" }.readText()
+        listOf(
+            "-Xshare:auto",
+            "-XX:+VerifySharedSpaces",
+            "-XX:+AutoCreateSharedArchive",
+            "-XX:SharedArchiveFile=",
+            "-Dmetrolist.cds.cache=",
+        ).forEach { option ->
+            check(launcherConfig.contains("java-options=$option")) { "Release launcher is missing $option" }
+        }
+        val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
+        if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
+
+        check(jars.none { it.name.contains("quickjs", ignoreCase = true) }) {
+            "Release distributable must not contain QuickJS JARs"
+        }
+        check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
+            "Release distributable must not contain kotlin-reflect"
+        }
+        check(jars.none { it.name.startsWith("pinyin-") || it.name.startsWith("nlp-common-") || it.name.startsWith("heaven-") }) {
+            "Release distributable must use the in-tree Mandarin table"
+        }
+
+        URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
+            listOf(
+                "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
+                "javax.jmdns.ServiceInfo\$Fields",
+            ).forEach { className ->
+                check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
+                    "Release enum $className must retain values() for EnumMap reflection"
+                }
+            }
+        }
+
+        val packagedEntries = mutableSetOf<String>()
+        jars.forEach { jar ->
+            ZipFile(jar).use { archive ->
+                val entries = archive.entries().asSequence().toList()
+                entries.forEach { packagedEntries += it.name }
+                entries.filterNot { it.isDirectory }.forEach { entry ->
+                    archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
+                }
+            }
+        }
+        check(packagedEntries.none { it.contains("quickjs", ignoreCase = true) }) {
+            "Release distributable must not contain QuickJS classes or natives"
+        }
+        check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
+            "Release distributable must not contain repackaged kotlin-reflect classes"
+        }
+        check("romanization/mandarin.bin" in packagedEntries) {
+            "Release distributable is missing the Mandarin table"
+        }
+        if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
+            throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
+        }
+        val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
+        if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
+            throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
+        }
+        val ffmpegNatives =
+            packagedEntries.filter {
+                it.startsWith("org/bytedeco/ffmpeg/") && it.matches(Regex(".*\\.(so(\\..*)?|dylib|dll)$"))
+            }
+        check(ffmpegNatives.isNotEmpty() && ffmpegNatives.all { it.startsWith(expectedFfmpegPrefix) }) {
+            "Release distributable must contain only $expectedFfmpegPrefix FFmpeg natives"
+        }
+        for (library in listOf("avutil", "swresample", "avcodec", "avformat", "swscale", "avfilter", "avdevice")) {
+            check("$expectedFfmpegPrefix$jniPrefix$library.$jniExtension" in packagedEntries) {
+                "Release distributable is missing the FFmpeg $library JNI library"
+            }
+            val libraryPrefix = "$expectedFfmpegPrefix${if (platform == "win") "" else "lib"}$library"
+            check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
+                "Release distributable is missing the FFmpeg $library shared library"
+            }
+        }
+        val foreignNatives =
+            packagedEntries.filter { entry ->
+                entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
+                    (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
+                    keptNativePrefixes.none(entry::startsWith)
+            }
+        check(foreignNatives.isEmpty()) {
+            "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
+        }
+        check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
+            "Release distributable must not contain unused FFmpeg command-line tools"
+        }
+        val compiledClasses =
+            listOf(desktopClasses, sharedClasses)
+                .flatMap { classesDirectory ->
+                    classesDirectory
+                        .walkTopDown()
+                        .filter { it.isFile && it.extension == "class" }
+                        .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
+                        .toList()
+                }.toSet()
+        if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
+        val missingClasses = compiledClasses - packagedEntries
+        if (missingClasses.isNotEmpty()) {
+            throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
+        }
+    }
+}
+
 val verifyReleaseDistributableJars =
     tasks.register("verifyReleaseDistributableJars") {
         group = "verification"
@@ -188,7 +442,7 @@ val verifyReleaseDistributableJars =
         inputs.dir(sharedClasses)
 
         val expectedSqlitePrefix = "org/sqlite/native/$sqliteNativePath/"
-        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "jni/$quickJsPlatform/", "$jnaPlatform/")
+        val keptNativePrefixes = listOf("com/sun/jna/$jnaPlatform/", "$jnaPlatform/")
         val ffmpegPlatform =
             when (platform) {
                 "win" -> "windows-x86_64"
@@ -207,101 +461,20 @@ val verifyReleaseDistributableJars =
             }
         val requireLinuxArm64WebView = currentOperatingSystem.isLinux && isArm64
 
-        doLast {
-            val root = appDirectory.get().asFile
-            val runtimeRelease =
-                root.walkTopDown().single { it.name == "release" && it.parentFile.resolve("lib/modules").isFile }
-            val runtimeProperties = Properties().apply { runtimeRelease.inputStream().use(::load) }
-            check(Runtime.Version.parse(runtimeProperties.getProperty("JAVA_VERSION").trim('"')).feature() == 25) {
-                "Release distributable must bundle Java 25"
-            }
-            val jars = root.walkTopDown().filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }.toList()
-            if (jars.isEmpty()) throw GradleException("Release distributable contains no JARs at ${root.absolutePath}")
-
-            check(jars.none { it.name.startsWith("kotlin-reflect-") }) {
-                "Release distributable must not contain kotlin-reflect"
-            }
-            check(jars.none { it.name.startsWith("pinyin-") || it.name.startsWith("nlp-common-") || it.name.startsWith("heaven-") }) {
-                "Release distributable must use the in-tree Mandarin table"
-            }
-
-            URLClassLoader(jars.map { it.toURI().toURL() }.toTypedArray(), ClassLoader.getPlatformClassLoader()).use { loader ->
-                listOf(
-                    "com.atilika.kuromoji.viterbi.ViterbiNode\$Type",
-                    "javax.jmdns.ServiceInfo\$Fields",
-                ).forEach { className ->
-                    check(loader.loadClass(className).enumConstants?.isNotEmpty() == true) {
-                        "Release enum $className must retain values() for EnumMap reflection"
-                    }
-                }
-            }
-
-            val packagedEntries = mutableSetOf<String>()
-            jars.forEach { jar ->
-                ZipFile(jar).use { archive ->
-                    val entries = archive.entries().asSequence().toList()
-                    entries.forEach { packagedEntries += it.name }
-                    entries.filterNot { it.isDirectory }.forEach { entry ->
-                        archive.getInputStream(entry).use { it.copyTo(OutputStream.nullOutputStream()) }
-                    }
-                }
-            }
-            check("kotlin/reflect/jvm/internal/ReflectionFactoryImpl.class" !in packagedEntries) {
-                "Release distributable must not contain repackaged kotlin-reflect classes"
-            }
-            check("romanization/mandarin.bin" in packagedEntries) {
-                "Release distributable is missing the Mandarin table"
-            }
-            if (requireLinuxArm64WebView && "linux-aarch64/libcomposewebview_wry.so" !in packagedEntries) {
-                throw GradleException("Release distributable is missing the Linux ARM64 WebView native library")
-            }
-            val sqliteNatives = packagedEntries.filter { it.startsWith("org/sqlite/native/") && !it.endsWith('/') }
-            if (sqliteNatives.isEmpty() || sqliteNatives.any { !it.startsWith(expectedSqlitePrefix) }) {
-                throw GradleException("Release distributable must contain only $expectedSqlitePrefix SQLite natives")
-            }
-            val ffmpegNatives =
-                packagedEntries.filter {
-                    it.startsWith("org/bytedeco/ffmpeg/") && it.matches(Regex(".*\\.(so(\\..*)?|dylib|dll)$"))
-                }
-            check(ffmpegNatives.isNotEmpty() && ffmpegNatives.all { it.startsWith(expectedFfmpegPrefix) }) {
-                "Release distributable must contain only $expectedFfmpegPrefix FFmpeg natives"
-            }
-            for (library in listOf("avutil", "swresample", "avcodec", "avformat", "swscale", "avfilter", "avdevice")) {
-                check("$expectedFfmpegPrefix$jniPrefix$library.$jniExtension" in packagedEntries) {
-                    "Release distributable is missing the FFmpeg $library JNI library"
-                }
-                val libraryPrefix = "$expectedFfmpegPrefix${if (platform == "win") "" else "lib"}$library"
-                check(ffmpegNatives.any { it.startsWith(libraryPrefix) }) {
-                    "Release distributable is missing the FFmpeg $library shared library"
-                }
-            }
-            val foreignNatives =
-                packagedEntries.filter { entry ->
-                    entry.matches(Regex(".*\\.(so|dll|dylib|jnilib)$")) &&
-                        (entry.startsWith("com/sun/jna/") || entry.startsWith("jni/") || entry.contains("composewebview_wry")) &&
-                        keptNativePrefixes.none(entry::startsWith)
-                }
-            check(foreignNatives.isEmpty()) {
-                "Release distributable must not contain other platforms' natives: ${foreignNatives.take(5)}"
-            }
-            check(listOf("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe").none { "$expectedFfmpegPrefix$it" in packagedEntries }) {
-                "Release distributable must not contain unused FFmpeg command-line tools"
-            }
-            val compiledClasses =
-                listOf(desktopClasses.get().asFile, sharedClasses.get().asFile)
-                    .flatMap { classesDirectory ->
-                        classesDirectory
-                            .walkTopDown()
-                            .filter { it.isFile && it.extension == "class" }
-                            .map { it.relativeTo(classesDirectory).invariantSeparatorsPath }
-                            .toList()
-                    }.toSet()
-            if (compiledClasses.isEmpty()) throw GradleException("Desktop compilation produced no application classes")
-            val missingClasses = compiledClasses - packagedEntries
-            if (missingClasses.isNotEmpty()) {
-                throw GradleException("Release distributable is missing ${missingClasses.size} compiled application classes")
-            }
-        }
+        doLast(
+            VerifyReleaseDistributableAction(
+                appDirectory = appDirectory.get().asFile,
+                desktopClasses = desktopClasses.get().asFile,
+                sharedClasses = sharedClasses.get().asFile,
+                expectedSqlitePrefix = expectedSqlitePrefix,
+                keptNativePrefixes = keptNativePrefixes,
+                expectedFfmpegPrefix = expectedFfmpegPrefix,
+                jniPrefix = jniPrefix,
+                jniExtension = jniExtension,
+                platform = platform,
+                requireLinuxArm64WebView = requireLinuxArm64WebView,
+            ),
+        )
     }
 
 tasks

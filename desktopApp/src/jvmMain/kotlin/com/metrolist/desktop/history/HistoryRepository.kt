@@ -1,15 +1,18 @@
 package com.metrolist.desktop.history
 
+import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryPlay
 import com.metrolist.shared.db.StoredHistoryRow
-import com.metrolist.shared.db.estimateHistoryPlayedAtMs
+import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
 import com.metrolist.shared.db.importHistorySources
+import com.metrolist.shared.db.parseHistoryDate
 import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.syncYouTubeHistory
@@ -23,6 +26,7 @@ import org.koin.core.context.GlobalContext
 import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
+import java.util.Locale
 import java.util.logging.Logger
 
 // The original and its WAL remain recovery copies; only the ownerless queue is purged.
@@ -150,10 +154,26 @@ data class HistoryEntry(
     val source: String,
     val remoteFeedbackToken: String?,
     val playTimeMs: Long?,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 internal fun StoredHistoryRow.toHistoryEntry() =
-    HistoryEntry(id, songId, title, artists, album, duration, thumbnailUrl, playedAt, source, remoteFeedbackToken, playTimeMs)
+    HistoryEntry(
+        id,
+        songId,
+        title,
+        artists,
+        album,
+        duration,
+        thumbnailUrl,
+        playedAt,
+        source,
+        remoteFeedbackToken,
+        playTimeMs,
+        remoteDateLabel,
+        remoteOrder,
+    )
 
 data class HistoryStat(
     val songId: String,
@@ -201,7 +221,13 @@ object HistoryRepository {
         database.recordHistoryPlay(song, playedAt, source, remoteFeedbackToken, remoteSynced, playTimeMs)
     }
 
-    suspend fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = getRecentHistorySince(Long.MIN_VALUE, limit = limit)
+    suspend fun getRecentHistory(
+        limit: Int = 50,
+        before: HistoryCursor? = null,
+    ): List<HistoryEntry> {
+        initialize()
+        return database.recentVisibleHistory(limit, before = before).map(StoredHistoryRow::toHistoryEntry)
+    }
 
     suspend fun getRecentHistorySince(
         sinceMs: Long,
@@ -210,6 +236,14 @@ object HistoryRepository {
     ): List<HistoryEntry> {
         initialize()
         return database.recentVisibleHistory(limit, sinceMs, untilMs).map(StoredHistoryRow::toHistoryEntry)
+    }
+
+    suspend fun getStatisticsSnapshot(
+        sinceMs: Long,
+        untilMs: Long,
+    ) = run {
+        initialize()
+        database.historyStatisticsSnapshot(sinceMs, untilMs)
     }
 
     suspend fun getHistoryTotals(
@@ -296,24 +330,22 @@ object HistoryRepository {
     ) {
         if (ids.isEmpty()) return
         initialize()
-        val chunks = ids.toList().chunked(500)
-        if (deleteRemote) {
-            val tokens =
-                chunks
-                    .flatMap { database.dao().historyTokens(it) }
-                    .filterNotNull()
-                    .filter(String::isNotBlank)
-                    .distinct()
-            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
-        }
-        database.withDatabaseTransaction {
-            chunks.forEach { database.dao().deleteHistoryIds(it) }
-        }
+        database.deleteHistoryEntries(
+            ids,
+            removeRemote =
+                if (deleteRemote) {
+                    { tokens -> GlobalYouTubeRepository.instance.removeHistoryItems(tokens) }
+                } else {
+                    null
+                },
+        )
     }
 
-    suspend fun syncFromYouTubeHistory() {
+    suspend fun syncFromYouTubeHistory(): Boolean {
         initialize()
-        database.syncYouTubeHistory { text, index -> estimateHistoryPlayedAtMs(text, index, System.currentTimeMillis()) }
+        return database.syncYouTubeHistory { text, now, language ->
+            parseHistoryDate(text, now, Locale.forLanguageTag(language))
+        }
     }
 
     @Synchronized fun clearQueuedScrobbles() {

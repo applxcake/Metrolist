@@ -83,6 +83,7 @@ enum class LibraryViewType {
 enum class LibraryFilterType {
     DEFAULT,
     ALL,
+    TRACKS,
     PLAYLISTS,
     OWNED,
     ARTISTS,
@@ -151,6 +152,7 @@ val MusicVideoQuality.targetHeight: Int?
 enum class PlayerType {
     MODERN,
     VINTAGE,
+    CLASSIC,
 }
 
 enum class MiniPlayerType {

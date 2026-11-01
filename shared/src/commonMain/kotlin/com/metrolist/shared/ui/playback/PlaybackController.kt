@@ -8,6 +8,8 @@ import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class PlaybackError {
@@ -36,7 +38,13 @@ data class PlaybackUiState(
     val castState: CastState = CastState(),
     val castDevices: List<CastDevice> = emptyList(),
     val bufferedPositionMs: Long = 0L,
+    val isAudioProcessingAvailable: Boolean = true,
+    val playbackSpeed: Float = 1f,
+    val playbackResource: PlaybackResource? = null,
 ) {
+    val currentPlaybackResource: PlaybackResource?
+        get() = playbackResource?.takeIf { it.videoId == currentSong?.id }
+
     fun canSkipNext(allowSuggestions: Boolean = true): Boolean =
         currentQueueIndex in queue.indices &&
             (currentQueueIndex < queue.lastIndex || repeatMode == RepeatMode.ALL || (allowSuggestions && suggestedTracks.isNotEmpty()))
@@ -49,6 +57,7 @@ data class PlaybackUiState(
 
 interface PlaybackController {
     val state: StateFlow<PlaybackUiState>
+    val listState: Flow<PlaybackListState> get() = state.listStates()
     val canSkipNext: Boolean get() = state.value.canSkipNext()
     val canSkipPrevious: Boolean get() = state.value.canSkipPrevious
     val supportsVideoPlayback: Boolean get() = true
@@ -107,6 +116,8 @@ interface PlaybackController {
         to: Int,
     ) = Unit
 
+    fun reorderQueue(order: List<Int>): Boolean = false
+
     fun selectQueueChip(chipId: String) = Unit
 
     fun toggleShuffle() = Unit
@@ -138,7 +149,13 @@ interface PlaybackController {
 internal fun preferredPlaybackDurationMs(
     metadataSeconds: Long?,
     nativeDurationMs: Long,
-): Long = metadataSeconds?.takeIf { it > 0L }?.times(1_000L) ?: nativeDurationMs.coerceAtLeast(0L)
+): Long {
+    metadataSeconds?.takeIf { it > 0L }?.let { return it * 1_000L }
+    // Match the queue's whole-second duration when only a fractional file timeline is available.
+    val milliseconds = nativeDurationMs.coerceAtLeast(0L)
+    val remainder = milliseconds % 1_000L
+    return if (remainder == 0L) milliseconds else milliseconds + minOf(1_000L - remainder, Long.MAX_VALUE - milliseconds)
+}
 
 internal fun isQualifiedLocalPlay(
     playTimeMs: Long,

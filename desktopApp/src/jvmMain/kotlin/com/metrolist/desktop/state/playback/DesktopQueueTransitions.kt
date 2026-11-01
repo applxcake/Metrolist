@@ -4,18 +4,18 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.playbackCrossfadeGains
-import com.metrolist.shared.playback.playbackCrossfadeProgress
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
 
 /** Owns the outgoing/incoming players, EOF suppression and preload tokens for the current playback instance. */
 internal class DesktopQueueTransitions(
@@ -26,11 +26,19 @@ internal class DesktopQueueTransitions(
     private val fetch: suspend (SongItem) -> PlaybackResource?,
     private val onSongChanged: (SongItem, PlaybackResource) -> Unit,
     private val onUnconsumedEof: () -> Unit,
+    private val allowed: () -> Boolean = { true },
 ) {
     private var crossfadeJob: Job? = null
     var isCrossfading = false
         private set
-    private var pendingEof = false
+    private val pendingEofState = MutableStateFlow(false)
+    private var pendingEof: Boolean
+        get() = pendingEofState.value
+        set(value) {
+            pendingEofState.value = value
+        }
+    private var attemptedPreload: Pair<Long, Long>? = null
+    private var targetKey: Long? = null
     private var originalSong: SongItem? = null
     private var originalResource: PlaybackResource? = null
     private var originalInstanceId = 0L
@@ -42,6 +50,8 @@ internal class DesktopQueueTransitions(
 
     fun cancel() {
         crossfadeJob?.cancel()
+        attemptedPreload = null
+        targetKey = null
         preloadJob?.cancel()
         preloadJob = null
         preloadToken = null
@@ -69,6 +79,10 @@ internal class DesktopQueueTransitions(
     /** Returns true if this EOF was consumed; false delegates normal queue advancement to the caller. */
     fun onEof(instanceId: Long): Boolean {
         if (!acceptsEof(instanceId)) return true
+        if (!allowed() || !hasCurrentTarget()) {
+            cancel()
+            return false
+        }
         if (isCrossfading) {
             pendingEof = true
             return true
@@ -77,6 +91,7 @@ internal class DesktopQueueTransitions(
         val song = preloadSong
         val resource = preloadResource
         if (token != null && song != null && resource != null && preloadInstanceId == instanceId) {
+            crossfadeJob?.cancel()
             preloadToken = null
             preloadSong = null
             preloadResource = null
@@ -87,6 +102,7 @@ internal class DesktopQueueTransitions(
                     player.setCurrentSong(song, resource)
                 }
             ) {
+                targetKey = null
                 onSongChanged(song, resource)
                 return true
             }
@@ -95,116 +111,124 @@ internal class DesktopQueueTransitions(
         return false
     }
 
+    fun queueChanged() {
+        if (targetKey != null && (!allowed() || !hasCurrentTarget())) {
+            val ended = pendingEof
+            cancel()
+            if (ended) scope.launch { onUnconsumedEof() }
+        }
+    }
+
+    private fun hasCurrentTarget(): Boolean =
+        targetKey != null && queue.state.value.let { it.entries.getOrNull(it.currentIndex + 1)?.key } == targetKey
+
     fun nearEnd(
         next: SongItem,
         gapless: Boolean,
+        fadeDurationMs: Long = (Settings.shared.crossfadeDuration * 1_000f).toLong(),
     ) {
-        if (gapless || !Settings.shared.crossfadeEnabled) preload(next) else crossfade(next)
+        queueChanged()
+        if (!allowed()) return
+        val state = queue.state.value
+        val target = state.entries.getOrNull(state.currentIndex + 1)?.takeIf { it.song == next } ?: return
+        val instanceId = player.currentPlaybackInstanceId
+        val attempt = instanceId to target.key
+        if (attemptedPreload == attempt) return
+        attemptedPreload = attempt
+        targetKey = target.key
+        val videoId = player.currentPlaybackResource.value?.videoId ?: player.currentSong.value?.id
+        preloadInstanceId = instanceId
+        preloadJob =
+            scope.launch {
+                val resource = withContext(Dispatchers.IO) { fetch(next) } ?: return@launch
+                if (!allowed() || !hasCurrentTarget() || player.currentPlaybackInstanceId != instanceId) return@launch
+                val context = currentCoroutineContext()
+                val token =
+                    withContext(Dispatchers.IO) {
+                        player.prepareNextTrack(resource, instanceId, videoId, startPaused = true, shouldCommit = { context.isActive })
+                    } ?: return@launch
+                if (!allowed() || !hasCurrentTarget() || player.currentPlaybackInstanceId != instanceId) {
+                    player.cancelNext()
+                    return@launch
+                }
+                preloadSong = next
+                preloadResource = resource
+                preloadToken = token
+                if (!gapless && Settings.shared.crossfadeEnabled && fadeDurationMs > 0L) {
+                    crossfadeJob = launch { crossfade(next, resource, token, fadeDurationMs) }
+                }
+            }
     }
 
-    private fun crossfade(next: SongItem) {
-        crossfadeJob?.cancel()
+    private suspend fun crossfade(
+        next: SongItem,
+        resource: PlaybackResource,
+        token: MusicPlayer.PlaybackPreloadToken,
+        fadeDurationMs: Long,
+    ) {
+        player.setCrossfadeSampling(fadeDurationMs)
+        combine(player.currentPosition, player.duration, player.playbackSpeed, player.isPlaying) { position, duration, speed, playing ->
+            playing && desktopRemainingOutputMs(position, duration, speed) <= fadeDurationMs
+        }.first { it }
+        if (!allowed() || !hasCurrentTarget() || preloadToken != token || !player.startPreloadedNext(token)) {
+            player.setCrossfadeSampling(null)
+            return
+        }
         originalSong = player.currentSong.value
         originalResource = player.currentPlaybackResource.value
         originalInstanceId = player.currentPlaybackInstanceId
         isCrossfading = true
         player.isCrossfading = true
-        crossfadeJob =
-            scope.launch {
-                video.stopVideo()
-                val resource =
-                    withContext(Dispatchers.IO) { fetch(next) } ?: run {
-                        abortCrossfade()
-                        return@launch
-                    }
-                val token =
-                    withContext(Dispatchers.IO) {
-                        val context = currentCoroutineContext()
-                        player.prepareNextTrack(
-                            resource,
-                            originalInstanceId,
-                            originalResource?.videoId,
-                            shouldCommit = { context.isActive },
-                        )
-                    } ?: run {
-                        abortCrossfade()
-                        return@launch
-                    }
-                val startPosition = player.currentPosition.value
-                val endPosition = player.duration.value
-                var progress = 0f
-                while (progress < 1f) {
-                    if (!isCrossfading) return@launch
-                    if (player.nextPlayerFailed) {
-                        abortCrossfade()
-                        return@launch
-                    }
-                    progress =
-                        nextDesktopCrossfadeProgress(
-                            progress,
-                            playbackCrossfadeProgress(startPosition, endPosition, player.currentPosition.value),
-                            player.isPlaying.value,
-                            pendingEof,
-                        )
-                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
-                    player.setTransitionVolume(outgoingGain * 100f)
-                    player.setNextVolume(incomingGain * 100f)
-                    if (progress < 1f) delay(40.milliseconds)
-                }
-                player.setTransitionVolume(0f)
-                player.setNextVolume(100f)
-                if (player.nextPlayerFailed ||
-                    !player.swapToNext(token, resource) {
-                        queue.getNext()
-                        player.setCurrentSong(next, resource)
-                    }
-                ) {
-                    abortCrossfade()
-                    return@launch
-                }
-                onSongChanged(next, resource)
-                isCrossfading = false
-                originalSong = null
-                originalResource = null
-                originalInstanceId = 0L
-                pendingEof = false
+        video.stopVideo()
+        val clock = DesktopCrossfadeClock(player.currentPosition.value, fadeDurationMs)
+        var progress = 0f
+        while (progress < 1f) {
+            if (!allowed() || !hasCurrentTarget() || player.nextPlayerFailed) {
+                abortCrossfade()
+                return
             }
-    }
-
-    private fun preload(next: SongItem) {
-        val instanceId = player.currentPlaybackInstanceId
-        if (preloadInstanceId == instanceId) return
-        val videoId = player.currentPlaybackResource.value?.videoId ?: player.currentSong.value?.id
-        preloadInstanceId = instanceId
-        val job =
-            scope.launch(Dispatchers.IO) {
-                val resource = fetch(next)
-                if (resource == null || player.currentPlaybackInstanceId != instanceId ||
-                    player.currentPlaybackResource.value?.videoId != videoId
-                ) {
-                    return@launch
-                }
-                val context = currentCoroutineContext()
-                val token =
-                    player.prepareNextTrack(resource, instanceId, videoId, startPaused = true, shouldCommit = { context.isActive })
-                        ?: return@launch
-                withContext(Dispatchers.Main) {
-                    if (preloadInstanceId != instanceId || player.currentPlaybackInstanceId != instanceId) {
-                        player.cancelNext()
-                        return@withContext
-                    }
-                    preloadSong = next
-                    preloadResource = resource
-                    preloadToken = token
-                }
+            val sampledPosition = player.currentPosition.value
+            val sampledPlaying = player.isPlaying.value
+            progress = clock.sample(sampledPosition, player.playbackSpeed.value, sampledPlaying, pendingEof)
+            val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+            player.setTransitionVolume(outgoingGain * 100f)
+            player.setNextVolume(incomingGain * 100f)
+            if (progress < 1f) {
+                combine(
+                    player.currentPosition,
+                    player.isPlaying,
+                    player.playbackStateChanges,
+                    pendingEofState,
+                ) { position, playing, _, eof ->
+                    position != sampledPosition || playing != sampledPlaying || eof || player.nextPlayerFailed
+                }.first { it }
             }
-        preloadJob = job
-        job.invokeOnCompletion { if (preloadJob === job) preloadJob = null }
+        }
+        if (!hasCurrentTarget() || player.nextPlayerFailed ||
+            !player.swapToNext(token, resource) {
+                queue.getNext()
+                player.setCurrentSong(next, resource)
+            }
+        ) {
+            abortCrossfade()
+            return
+        }
+        preloadToken = null
+        preloadSong = null
+        preloadResource = null
+        targetKey = null
+        onSongChanged(next, resource)
+        isCrossfading = false
+        originalSong = null
+        originalResource = null
+        originalInstanceId = 0L
+        pendingEof = false
     }
 
     private fun resetCrossfade() {
         isCrossfading = false
         player.isCrossfading = false
+        player.setCrossfadeSampling(null)
         crossfadeJob = null
         originalSong?.let { player.setCurrentSong(it, originalResource) }
         originalSong = null
@@ -214,11 +238,38 @@ internal class DesktopQueueTransitions(
     }
 
     private fun abortCrossfade() {
+        preloadToken = null
+        preloadSong = null
+        preloadResource = null
         player.cancelNext()
         resetCrossfade()
         if (pendingEof) {
             pendingEof = false
             scope.launch { onUnconsumedEof() }
         }
+    }
+}
+
+internal fun desktopRemainingOutputMs(
+    positionMs: Long,
+    durationMs: Long,
+    speed: Float,
+): Long = ((durationMs - positionMs).coerceAtLeast(0L) / speed).toLong()
+
+internal class DesktopCrossfadeClock(
+    private var lastPositionMs: Long,
+    private val durationMs: Long,
+) {
+    private var elapsedMs = 0.0
+
+    fun sample(
+        positionMs: Long,
+        speed: Float,
+        playing: Boolean,
+        ended: Boolean,
+    ): Float {
+        if (playing) elapsedMs += (positionMs - lastPositionMs).coerceAtLeast(0L) / speed.toDouble()
+        lastPositionMs = positionMs
+        return if (ended) 1f else (elapsedMs / durationMs).toFloat().coerceIn(0f, 1f)
     }
 }

@@ -19,9 +19,11 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.metrolist.android.App
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.android.recognition.MusicRecognitionService
+import com.metrolist.android.recognition.RecognitionLaunchActivity
 import com.metrolist.android.recognition.RecognitionWidgetService
 import com.metrolist.shared.recognition.RecognitionStatus
 import kotlinx.coroutines.CancellationException
@@ -56,6 +58,7 @@ class RecognizerWidgetReceiver : AppWidgetProvider() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 RecognizerWidgets.update(context)
             } catch (error: Exception) {
                 Timber.e(error, "Failed to refresh recognizer widgets")
@@ -82,13 +85,14 @@ object RecognizerWidgets : KoinComponent {
                 ?.let { loadArtwork(context, it) }
         widgetIds.forEach { widgetId ->
             val minWidth = appWidgetManager.getAppWidgetOptions(widgetId).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            val compact = minWidth in 1 until TINY_MAX_WIDTH_DP
             val views =
-                if (minWidth in 1 until TINY_MAX_WIDTH_DP) {
+                if (compact) {
                     RemoteViews(context.packageName, R.layout.widget_recognizer_tiny)
                 } else {
                     RemoteViews(context.packageName, R.layout.widget_recognizer).also { bindDetails(context, it, status, artwork) }
                 }
-            bindMic(context, views, status)
+            bindMic(context, views, status, compact)
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
@@ -97,8 +101,20 @@ object RecognizerWidgets : KoinComponent {
         context: Context,
         views: RemoteViews,
         status: RecognitionStatus,
+        compact: Boolean,
     ) {
         val active = status is RecognitionStatus.Listening || status is RecognitionStatus.Processing
+        val showResult = compact && status is RecognitionStatus.Success
+        views.setContentDescription(
+            R.id.widget_recognizer_mic_icon,
+            context.getString(
+                when {
+                    active -> R.string.menu_stop
+                    showResult -> R.string.widget_recognizer_open_result
+                    else -> R.string.widget_recognizer_mic_desc
+                },
+            ),
+        )
         views.setViewVisibility(R.id.widget_recognizer_progress, if (active) View.VISIBLE else View.GONE)
         views.setInt(
             R.id.widget_recognizer_mic_button,
@@ -107,19 +123,22 @@ object RecognizerWidgets : KoinComponent {
         )
         views.setImageViewResource(
             R.id.widget_recognizer_mic_icon,
-            if (active) R.drawable.ic_widget_mic_active else R.drawable.ic_widget_mic,
+            when {
+                active -> R.drawable.ic_widget_mic_active
+                showResult -> R.drawable.ic_widget_play
+                else -> R.drawable.ic_widget_mic
+            },
         )
-        // Without the permission the app has to ask for it, so the mic opens the recognition screen instead
         val micIntent =
-            if (MusicRecognitionService.hasRecordPermission(context)) {
-                PendingIntent.getForegroundService(
+            if (showResult) {
+                openRecognitionIntent(context)
+            } else {
+                PendingIntent.getActivity(
                     context,
                     REQUEST_TOGGLE,
-                    Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_TOGGLE),
+                    Intent(context, RecognitionLaunchActivity::class.java).setAction(RecognitionWidgetService.ACTION_TOGGLE),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-            } else {
-                openRecognitionIntent(context)
             }
         views.setOnClickPendingIntent(R.id.widget_recognizer_mic_container, micIntent)
     }
@@ -132,12 +151,30 @@ object RecognizerWidgets : KoinComponent {
     ) {
         val (title, subtitle) =
             when (status) {
-                RecognitionStatus.Ready -> context.getString(R.string.widget_recognizer_tap_to_search) to null
-                RecognitionStatus.Listening -> context.getString(R.string.listening) to null
-                RecognitionStatus.Processing -> context.getString(R.string.widget_recognizer_processing) to null
-                is RecognitionStatus.Success -> status.result.title to status.result.artist
-                is RecognitionStatus.NoMatch -> context.getString(R.string.widget_recognizer_no_match) to null
-                is RecognitionStatus.Error -> context.getString(R.string.recognition_failed) to status.message
+                RecognitionStatus.Ready -> {
+                    context.getString(R.string.widget_recognizer_tap_to_search) to null
+                }
+
+                RecognitionStatus.Listening -> {
+                    context.getString(R.string.listening) to null
+                }
+
+                RecognitionStatus.Processing -> {
+                    context.getString(R.string.widget_recognizer_processing) to null
+                }
+
+                is RecognitionStatus.Success -> {
+                    status.result.title to
+                        if (status.historySaved) status.result.artist else context.getString(R.string.recognition_history_save_failed)
+                }
+
+                is RecognitionStatus.NoMatch -> {
+                    context.getString(R.string.widget_recognizer_no_match) to null
+                }
+
+                is RecognitionStatus.Error -> {
+                    context.getString(R.string.recognition_failed) to status.message
+                }
             }
         views.setTextViewText(R.id.widget_recognizer_title, title)
         views.setTextViewText(R.id.widget_recognizer_subtitle, subtitle.orEmpty())

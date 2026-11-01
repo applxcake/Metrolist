@@ -53,21 +53,11 @@ done
 mkdir -p "$dist_dir"
 
 if ! command -v xcodebuild &>/dev/null; then
-  if [[ "${CI:-}" == "true" ]]; then
-    echo "Error: xcodebuild is not available on this CI environment (requires macOS)."
-    exit 1
-  fi
-  echo "Warning: xcodebuild is not available on this environment (requires macOS)."
-  echo "Skipping iOS build."
-  exit 0
-fi
-
-app_version="$(awk -F= '$1 == "appVersion" { print $2; exit }' gradle.properties)"
-if [[ ! "$app_version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[A-Za-z0-9][A-Za-z0-9._-]*)?$ ]]; then
-  echo "Error: appVersion must use MAJOR.MINOR.PATCH with an optional alphanumeric suffix: $app_version"
+  echo "Error: xcodebuild is not available on this environment (requires macOS)." >&2
   exit 1
 fi
-marketing_version="${BASH_REMATCH[1]}"
+
+marketing_version="$(bash "$root_dir/scripts/ios_version.sh")"
 build_version="$marketing_version"
 
 echo "=================================================="
@@ -90,6 +80,8 @@ if [[ "$mode" == "ipa" ]]; then
     CODE_SIGN_IDENTITY="" \
     AD_HOC_CODE_SIGNING_ALLOWED=YES \
     ENABLE_DEBUG_DYLIB=NO \
+    ARCHS=arm64 \
+    COMPILER_INDEX_STORE_ENABLE=NO \
     MARKETING_VERSION="$marketing_version" \
     CURRENT_PROJECT_VERSION="$build_version"
   app_bundle=$(find "$archive_path/Products/Applications" -name "*.app" -type d | head -n 1)

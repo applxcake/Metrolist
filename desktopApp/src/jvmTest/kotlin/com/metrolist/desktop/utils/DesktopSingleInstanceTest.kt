@@ -1,13 +1,43 @@
 package com.metrolist.desktop.utils
 
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DesktopSingleInstanceTest {
+    @Test
+    fun concurrentRequestsDeliverCompletePayloadsExactlyOnce() {
+        val directory = Files.createTempDirectory("metrolist-single-instance-")
+        val owner = SingleInstanceLock(directory, "test")
+        val payloads = (1..20).map { "https://music.youtube.com/watch?v=$it&payload=" + "x".repeat(100_000) }
+        val received = ConcurrentLinkedQueue<String?>()
+        val delivered = CountDownLatch(payloads.size)
+        try {
+            assertTrue(
+                owner.acquire {
+                    received.add(it)
+                    delivered.countDown()
+                },
+            )
+            payloads
+                .map { payload ->
+                    thread { assertFalse(SingleInstanceLock(directory, "test").acquire(payload) {}) }
+                }.forEach { it.join() }
+            assertTrue(delivered.await(10, TimeUnit.SECONDS))
+            assertEquals(payloads.toSet(), received.toSet())
+            assertEquals(payloads.size, received.size)
+        } finally {
+            owner.release()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
     @Test
     fun secondInstanceSignalsOwnerAndCannotAcquireLock() {
         val directory = Files.createTempDirectory("metrolist-single-instance-")
@@ -19,6 +49,32 @@ class DesktopSingleInstanceTest {
             assertTrue(owner.acquire { restoreRequested.countDown() })
             assertFalse(contender.acquire {})
             assertTrue(restoreRequested.await(5, TimeUnit.SECONDS))
+        } finally {
+            contender.release()
+            owner.release()
+            directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun secondInstanceSignalsOwnerWithPayload() {
+        val directory = Files.createTempDirectory("metrolist-single-instance-")
+        val payloadLatch = CountDownLatch(1)
+        var receivedPayload: String? = null
+        val owner = SingleInstanceLock(directory, "test")
+        val contender = SingleInstanceLock(directory, "test")
+
+        try {
+            assertTrue(
+                owner.acquire { payload ->
+                    receivedPayload = payload
+                    payloadLatch.countDown()
+                },
+            )
+            val testUrl = "https://music.youtube.com/watch?v=dQw4w9WgXcQ"
+            assertFalse(contender.acquire(testUrl) {})
+            assertTrue(payloadLatch.await(5, TimeUnit.SECONDS))
+            assertEquals(testUrl, receivedPayload)
         } finally {
             contender.release()
             owner.release()

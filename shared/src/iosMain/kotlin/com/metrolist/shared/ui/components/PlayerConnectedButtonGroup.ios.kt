@@ -15,6 +15,7 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,9 +35,6 @@ import com.metrolist.shared.generated.resources.active
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.menu_repeat
-import com.metrolist.shared.generated.resources.menu_repeat_all
-import com.metrolist.shared.generated.resources.menu_repeat_one
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.sleep_timer
@@ -118,17 +116,9 @@ actual fun PlayerConnectedButtonGroup(
             onRepeatClick?.let {
                 PlayerControlAction(
                     icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                    contentDescription = stringResource(Res.string.menu_repeat),
+                    contentDescription = repeatContentDescription(repeatMode),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
-                    trailingText =
-                        if (repeatMode == RepeatMode.ONE) {
-                            stringResource(Res.string.menu_repeat_one)
-                        } else if (repeatMode == RepeatMode.ALL) {
-                            stringResource(Res.string.menu_repeat_all)
-                        } else {
-                            null
-                        },
                 )
             },
             onCastClick?.let {
@@ -194,7 +184,7 @@ actual fun PlayerConnectedButtonGroup(
                             } else {
                                 PaddingValues(0.dp)
                             },
-                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                        colors = FilledTonalToggleButtonDefaults.colors(),
                         modifier =
                             if (action.text != null) {
                                 Modifier.widthIn(min = buttonWidth)

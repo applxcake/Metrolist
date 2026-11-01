@@ -15,7 +15,6 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.gradle.jvm.toolchain.JavaToolchainService
 import org.gradle.jvm.toolchain.JvmVendorSpec
-import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import java.io.File
@@ -247,8 +246,10 @@ kotlin {
     // Standard KMP configuration for Android
     android {
         namespace = "com.metrolist.shared"
-        compileSdk = 37
-        minSdk = 28
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
+        minSdk = 24
         androidResources.enable = true
         withHostTest {}
         withDeviceTestBuilder {
@@ -267,9 +268,14 @@ kotlin {
         iosArm64(),
         iosSimulatorArm64(),
     ).forEach { iosTarget ->
+        iosTarget.compilations.getByName("main").cinterops.create("playbackObservation") {
+            definitionFile.set(project.file("src/iosMain/cinterop/playbackObservation.def"))
+        }
         iosTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
+            // Release binaries carry no debug info otherwise, so Kotlin frames in the app dSYM stay unsymbolicated.
+            freeCompilerArgs += "-Xadd-light-debug=enable"
         }
     }
 
@@ -340,7 +346,12 @@ kotlin {
                 implementation(libs.multiplatform.settings.test)
             }
         }
+        val jvmSharedTest =
+            create("jvmSharedTest") {
+                dependsOn(getByName("commonTest"))
+            }
         getByName("androidHostTest") {
+            dependsOn(jvmSharedTest)
             dependencies {
                 implementation("org.robolectric:robolectric:4.17")
             }
@@ -384,7 +395,7 @@ kotlin {
         getByName("desktopMain") {
             dependsOn(jvmSharedMain)
             dependencies {
-                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.desktop)
                 implementation(files(desktopIcu4j))
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.jdbc)
@@ -401,6 +412,7 @@ kotlin {
             }
         }
         getByName("desktopTest") {
+            dependsOn(jvmSharedTest)
             dependencies {
                 implementation(libs.junit4)
                 implementation(libs.ktor.client.cio)
@@ -430,13 +442,11 @@ kotlin {
     }
 }
 
-tasks.named<ProcessResources>("desktopProcessResources") {
-    from(rootProject.layout.projectDirectory.dir("desktopApp/src/desktopMain/resources")) {
-        include("romanization/**")
-    }
-}
+val reflectionFreeTestSuites =
+    listOf("*LocalDeviceServerTest", "*DeviceConnectManagerIntegrationTest", "*ListenTogetherManagerLifecycleTest")
 
 tasks.named<Test>("desktopTest") {
+    filter { reflectionFreeTestSuites.forEach(::excludeTestsMatching) }
     systemProperty("metrolist.test.withoutReflection", "true")
     systemProperty("io.ktor.development", "true")
     environment(
@@ -448,9 +458,21 @@ tasks.named<Test>("desktopTest") {
     )
 }
 
+val prepareComposeResourceAliases =
+    tasks.register<Sync>("prepareComposeResourceAliases") {
+        val catalog = layout.projectDirectory.dir("src/commonMain/composeResources")
+        from(catalog)
+        // Older Android locales expose legacy codes; desktop and iOS expose their modern aliases.
+        mapOf("in" to "id", "iw" to "he").forEach { (legacy, modern) ->
+            from(catalog.dir("values-$legacy")) { into("values-$modern") }
+        }
+        into(layout.buildDirectory.dir("generated/composeResourceAliases"))
+    }
+
 compose.resources {
     packageOfResClass = "com.metrolist.shared.generated.resources"
     publicResClass = true
+    customDirectory("commonMain", layout.dir(prepareComposeResourceAliases.map { it.destinationDir }))
 }
 
 val localPropertiesFile = rootProject.file("local.properties")
@@ -825,6 +847,14 @@ tasks.withType<Test>().configureEach {
             .orElse("false")
             .get(),
     )
+    systemProperty(
+        "liveUploadFile",
+        providers
+            .systemProperty("liveUploadFile")
+            .orElse(providers.environmentVariable("LIVE_UPLOAD_FILE"))
+            .orElse("")
+            .get(),
+    )
     systemProperty("runLiveInnerTubeClientTests", runLiveInnerTubeClientTests.get())
     systemProperty("runLiveInnerTubeClientBenchmarks", runLiveInnerTubeClientBenchmarks.get())
     systemProperty("runLiveSignedOutPlaybackMatrix", runLiveSignedOutPlaybackMatrix.get())
@@ -896,9 +926,7 @@ val testServerWithoutReflection =
         // LocalDeviceServer must override this even when a launcher enables Ktor development mode.
         systemProperty("io.ktor.development", "true")
         filter {
-            includeTestsMatching("*LocalDeviceServerTest")
-            includeTestsMatching("*DeviceConnectManagerIntegrationTest")
-            includeTestsMatching("*ListenTogetherManagerLifecycleTest")
+            reflectionFreeTestSuites.forEach(::includeTestsMatching)
         }
     }
 tasks.named("desktopTest") { dependsOn(testServerWithoutReflection) }

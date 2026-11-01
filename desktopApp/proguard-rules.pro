@@ -7,7 +7,6 @@
 }
 
 # JNI and reflection-backed libraries.
--keep class com.dokar.quickjs.** { *; }
 -keep class com.sun.jna.** { *; }
 -keep interface com.sun.jna.** { *; }
 #noinspection ShrinkerUnresolvedReference
@@ -63,7 +62,7 @@
 
 # Ktor's optional named-module, receive(KClass), and development reload helpers.
 # LocalDeviceServer uses direct modules, explicit serializers, and developmentMode=false.
-# See docs/android-kotlin-reflect.md and docs/desktop-size-reduction.md.
+# See docs/kotlin-reflect.md.
 -dontwarn kotlin.reflect.full.KCallables
 -dontwarn kotlin.reflect.full.KClasses
 -dontwarn kotlin.reflect.full.KClassifiers

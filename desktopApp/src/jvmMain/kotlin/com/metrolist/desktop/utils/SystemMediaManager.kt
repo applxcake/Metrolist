@@ -8,6 +8,8 @@ package com.metrolist.desktop.utils
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.parseYouTubeUrl
 import dev.nucleusframework.media.control.MediaControlEvent
@@ -21,12 +23,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
+import org.jetbrains.compose.resources.getString
 
 // System media controls: SMTC on Windows, Now Playing on macOS, MPRIS on Linux.
 object SystemMediaManager {
@@ -40,31 +43,48 @@ object SystemMediaManager {
     fun initialize() {
         if (initialized || !MediaControlService.isAvailable()) return
         initialized = true
-        scope.launch {
-            // Keep the MPRIS bus name scripts and widgets already use.
-            mutex.withLock { MediaControlService.configure(dbusName = "org.mpris.MediaPlayer2.metrolist", displayName = "Metrolist") }
-        }
         observerJob =
             scope.launch(Dispatchers.Main) {
-                launch {
-                    combine(
-                        snapshotFlow { PlayerState.currentTrack to PlayerState.isPlaying },
-                        PlayerState.playbackPosition,
-                    ) { (track, playing), position ->
-                        val status =
-                            when {
-                                track == null -> MediaPlaybackStatus.STOPPED
-                                playing -> MediaPlaybackStatus.PLAYING
-                                else -> MediaPlaybackStatus.PAUSED
-                            }
-                        MediaPlaybackState(status = status, positionMs = position)
-                    }.distinctUntilChanged()
-                        .sample(250.milliseconds)
-                        .collect { state ->
-                            withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setPlaybackState(state) }
-                            }
+                // Configure the AUMID and Start-menu shortcut before any call can create the native session.
+                withContext(Dispatchers.IO) {
+                    mutex.withLock {
+                        MediaControlService.configure(
+                            dbusName = "org.mpris.MediaPlayer2.metrolist",
+                            displayName = getString(Res.string.app_name),
+                        )
+                        MediaControlService.attach { event ->
+                            scope.launch(Dispatchers.Main) { handle(event) }
                         }
+                    }
+                }
+                launch {
+                    fun state(position: Long): MediaPlaybackState =
+                        MediaPlaybackState(
+                            status =
+                                when {
+                                    PlayerState.currentTrack == null -> MediaPlaybackStatus.STOPPED
+                                    PlayerState.isPlaying -> MediaPlaybackStatus.PLAYING
+                                    else -> MediaPlaybackStatus.PAUSED
+                                },
+                            positionMs = position,
+                        )
+                    val changes =
+                        combine(
+                            snapshotFlow { Triple(PlayerState.currentTrack, PlayerState.isPlaying, PlayerState.isPlaybackLoading) },
+                            PlayerState.player.playbackSpeed,
+                            PlayerState.player.playbackStateChanges,
+                        ) { _, _, _ ->
+                            state(PlayerState.currentMediaPositionMs())
+                        }
+                    systemMediaPlaybackUpdates(
+                        merge(changes, PlayerState.mediaPositionDiscontinuities.map(::state)),
+                        PlayerState.playbackPosition,
+                        currentPositionMs = PlayerState::currentMediaPositionMs,
+                    ).collect { playback ->
+                        withContext(Dispatchers.IO) {
+                            mutex.withLock { MediaControlService.setPlaybackState(playback) }
+                        }
+                    }
                 }
                 launch {
                     combine(
@@ -82,30 +102,20 @@ object SystemMediaManager {
                         }
                     }.distinctUntilChanged()
                         .collect { metadata ->
-                            if (metadata == null) return@collect
                             withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setMetadata(metadata) }
+                                mutex.withLock { MediaControlService.setMetadata(metadata ?: MediaMetadata()) }
                             }
                         }
                 }
                 launch {
-                    snapshotFlow { PlayerState.volume.toDouble() }
-                        .distinctUntilChanged()
+                    PlayerState.volumeState
                         .collect { volume ->
                             withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setVolume(volume) }
+                                mutex.withLock { MediaControlService.setVolume(volume.toDouble()) }
                             }
                         }
                 }
             }
-
-        scope.launch {
-            mutex.withLock {
-                MediaControlService.attach { event ->
-                    scope.launch(Dispatchers.Main) { handle(event) }
-                }
-            }
-        }
     }
 
     private fun handle(event: MediaControlEvent) {
@@ -149,8 +159,7 @@ object SystemMediaManager {
             }
 
             is MediaControlEvent.OpenUri -> {
-                val video = parseYouTubeUrl(event.uri) as? YouTubeUrlParser.ParsedUrl.Video
-                if (video != null && !guest) PlayerState.playFromId(video.id)
+                if (!guest) DesktopUrlHandler.handleUrl(event.uri)
             }
 
             MediaControlEvent.Raise -> {

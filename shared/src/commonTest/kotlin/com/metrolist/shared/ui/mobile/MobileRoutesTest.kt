@@ -23,8 +23,25 @@ class MobileRoutesTest {
             resolveMobileDeepLink("metrolist://browse/FEtest"),
         )
         assertEquals(
-            MobileDeepLink.Destination(MobileRoute.Album("album", "")),
-            resolveMobileDeepLink("metrolist://album/"),
+            MobileDeepLink.Destination(MobileRoute.Album("MPRE123", "")),
+            resolveMobileDeepLink("metrolist://album?id=MPRE123"),
+        )
+    }
+
+    @Test
+    fun destinationLinksRequireAnIdentifier() {
+        listOf("playlist", "album", "artist", "podcast", "browse", "auto-playlist").forEach { destination ->
+            listOf("", "/", "?id=", "/?id=%20%20", "?type=%20").forEach { suffix ->
+                assertNull(resolveMobileDeepLink("metrolist://$destination$suffix"))
+            }
+        }
+        assertEquals(
+            MobileDeepLink.Destination(MobileRoute.Artist("UC123", "")),
+            resolveMobileDeepLink("metrolist://artist/UC123?id=%20"),
+        )
+        assertEquals(
+            MobileDeepLink.Destination(MobileRoute.SongCollection("liked", "")),
+            resolveMobileDeepLink("metrolist://auto-playlist?type=liked"),
         )
     }
 
@@ -50,6 +67,24 @@ class MobileRoutesTest {
         assertEquals(expected, resolveMobileDeepLink("metrolist://listen-together/room1234"))
         assertEquals(expected, resolveMobileDeepLink("https://metrolist.cc/listen?code=room1234"))
         assertEquals(expected, resolveMobileDeepLink("https://METROLIST.CC/listen?code=%72oom1234"))
+    }
+
+    @Test
+    fun partyLinksKeepTheirRoomCode() {
+        val partyExpected = MobileDeepLink.Destination(MobileRoute.ListenTogether("LISTENTOGETHERID"))
+        assertEquals(partyExpected, resolveMobileDeepLink("metrolist://party?r=listentogetherid"))
+        assertEquals(partyExpected, resolveMobileDeepLink("https://metrolist.cc/party?r=listentogetherid"))
+        assertEquals(
+            partyExpected,
+            resolveMobileDeepLink("https://feat-redesign2-metrosite.metrolist.workers.dev/party?r=listentogetherid"),
+        )
+        assertEquals(partyExpected, resolveMobileDeepLink("http://localhost:8080/party?r=listentogetherid"))
+
+        val watchExpected = MobileDeepLink.Video("123456789")
+        assertEquals(watchExpected, resolveMobileDeepLink("metrolist://watch?v=123456789"))
+        assertEquals(watchExpected, resolveMobileDeepLink("https://metrolist.cc/watch?v=123456789"))
+        assertEquals(watchExpected, resolveMobileDeepLink("https://feat-redesign2-metrosite.metrolist.workers.dev/watch?v=123456789"))
+        assertEquals(watchExpected, resolveMobileDeepLink("http://localhost:8080/watch?v=123456789"))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LoudnessLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,14 +10,20 @@ import kotlin.math.pow
 data class PlaybackCrossfadeState<T>(
     val nextSong: T,
     val progress: Float,
-)
+    val outgoingSongId: String,
+) {
+    fun nextSongFor(currentSongId: String?): T? = nextSong.takeIf { currentSongId == outgoingSongId }
+}
 
 class PlaybackCrossfadeController<T> {
     private val mutableState = MutableStateFlow<PlaybackCrossfadeState<T>?>(null)
     val state = mutableState.asStateFlow()
 
-    fun start(nextSong: T) {
-        mutableState.value = PlaybackCrossfadeState(nextSong, 0f)
+    fun start(
+        outgoingSongId: String,
+        nextSong: T,
+    ) {
+        mutableState.value = PlaybackCrossfadeState(nextSong, 0f, outgoingSongId)
     }
 
     fun update(progress: Float) {
@@ -55,6 +62,21 @@ fun shouldStartPlaybackCrossfade(
     fadeDurationMs: Long,
     incomingIsRendering: Boolean,
 ): Boolean = incomingIsRendering && currentPositionMs > 0L && durationMs - currentPositionMs in 1L..fadeDurationMs
+
+fun songsShareAlbum(
+    first: SongItem?,
+    second: SongItem?,
+): Boolean {
+    val firstAlbum = first?.album ?: return false
+    val secondAlbum = second?.album ?: return false
+    if (!firstAlbum.id.isNullOrBlank() || !secondAlbum.id.isNullOrBlank()) {
+        return !firstAlbum.id.isNullOrBlank() && firstAlbum.id == secondAlbum.id
+    }
+    return firstAlbum.name.isNotBlank() && firstAlbum.name == secondAlbum.name &&
+        first.artists.isNotEmpty() &&
+        first.artists.map { it.id?.takeIf(String::isNotBlank) ?: it.name }.toSet() ==
+        second.artists.map { it.id?.takeIf(String::isNotBlank) ?: it.name }.toSet()
+}
 
 fun playbackCrossfadeDurationMs(
     enabled: Boolean,

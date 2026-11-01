@@ -43,6 +43,35 @@ class CanvasPlaybackSourceTest {
     }
 
     @Test
+    fun streamingStartupKeepsClipOffsetsWithoutWritingToThePreparedCacheEntry() {
+        val (source, recovery) =
+            canvasPlaybackSources(
+                resource.videoUrl!!,
+                resource,
+                "prepared",
+                clips,
+                cachedAvailable = false,
+                preparingClips = true,
+            )
+        assertEquals(resource.videoUrl, source.url)
+        assertEquals(clips, source.clips)
+        assertNull(source.cacheKey)
+        assertNull(recovery)
+    }
+
+    @Test
+    fun temporaryClipsPlayFromTheirOwnTimelineAndCanRecoverFromTheOriginalStream() {
+        val (source, recovery) =
+            canvasPlaybackSources("file:///cache/canvas-clips.media", resource, "stream", clips, cachedAvailable = true)
+        assertEquals("file:///cache/canvas-clips.media", source.url)
+        assertEquals(emptyList<YouTubeCanvasClip>(), source.clips)
+        assertNull(source.cacheKey)
+        assertEquals(resource.videoUrl, recovery?.url)
+        assertEquals(clips, recovery?.clips)
+        assertNull(recovery?.cacheKey)
+    }
+
+    @Test
     fun legacyCacheOnlyClipsHaveNoInventedUpstream() {
         val cachedUrl = "canvas-cache:///old/hash"
         val (source, recovery) =

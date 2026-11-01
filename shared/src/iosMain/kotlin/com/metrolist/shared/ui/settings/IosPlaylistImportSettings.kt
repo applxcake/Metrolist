@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -6,10 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -25,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -32,6 +38,7 @@ import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.import_action_choose_file
 import com.metrolist.shared.generated.resources.import_action_start
 import com.metrolist.shared.generated.resources.import_cancel
+import com.metrolist.shared.generated.resources.import_cancelled_partial
 import com.metrolist.shared.generated.resources.import_default_imported_playlist_title
 import com.metrolist.shared.generated.resources.import_destination_favorites
 import com.metrolist.shared.generated.resources.import_duplicate_playlist_import_anyway
@@ -41,11 +48,14 @@ import com.metrolist.shared.generated.resources.import_duplicate_playlist_title
 import com.metrolist.shared.generated.resources.import_error_empty_input
 import com.metrolist.shared.generated.resources.import_error_file_read_failed
 import com.metrolist.shared.generated.resources.import_error_generic
+import com.metrolist.shared.generated.resources.import_error_incomplete_source
 import com.metrolist.shared.generated.resources.import_error_invalid_youtube_url
 import com.metrolist.shared.generated.resources.import_error_local_files_require_local_playlist
 import com.metrolist.shared.generated.resources.import_error_no_library_matches
 import com.metrolist.shared.generated.resources.import_error_no_tracks_recognized
 import com.metrolist.shared.generated.resources.import_error_no_tracks_to_import
+import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.import_error_track_limit
 import com.metrolist.shared.generated.resources.import_error_unsupported_playlist_entries
 import com.metrolist.shared.generated.resources.import_error_youtube_dedicated_flow
 import com.metrolist.shared.generated.resources.import_source_text_file
@@ -65,6 +75,7 @@ import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_url
 import com.metrolist.shared.generated.resources.spotify_import_create_new_playlist
 import com.metrolist.shared.generated.resources.track
+import com.metrolist.shared.playlistimport.CsvPlaylist
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
@@ -76,6 +87,7 @@ import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.decodePlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -105,6 +117,9 @@ fun IosPlaylistImportSettings(
     var input by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<PlaylistImportManager.CsvTrack>>(emptyList()) }
+    var pendingCsv by remember { mutableStateOf<CsvPlaylist?>(null) }
+    var sourceYouTubePlaylistId by remember { mutableStateOf<String?>(null) }
+    var coverUrl by remember { mutableStateOf<String?>(null) }
     var provider by remember { mutableStateOf<ImportSourceType?>(null) }
     var destination by remember { mutableStateOf<PlaylistImportManager.Destination>(PlaylistImportManager.Destination.NewLocal) }
     var progress by remember { mutableStateOf<ImportProgressState>(ImportProgressState.Idle) }
@@ -132,28 +147,38 @@ fun IosPlaylistImportSettings(
             scope.launch {
                 val currentJob = currentCoroutineContext()[Job]
                 tracks = emptyList()
+                pendingCsv = null
                 provider = null
+                sourceYouTubePlaylistId = null
+                coverUrl = null
                 title = ""
                 progress = ImportProgressState.FetchingMetadata(file?.name ?: input)
                 try {
                     val data =
                         if (file != null) {
-                            val parsed = UniversalPlaylistParser.parseImportable(decodePlaylistText(file.bytes))
-                            if (parsed.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
-                            ImportedPlaylistData(
-                                title = file.name.substringBeforeLast('.', file.name).ifBlank { defaultImportedPlaylistTitle },
-                                tracks = parsed,
-                                source = textFileSource,
+                            val data =
+                                UniversalPlaylistParser.prepareFile(
+                                    decodePlaylistText(file.bytes),
+                                    file.name,
+                                    file.name.substringBeforeLast('.', file.name).ifBlank { defaultImportedPlaylistTitle },
+                                    textFileSource,
+                                )
+                            data.copy(
+                                tracks =
+                                    UniversalPlaylistParser.importableTracks(data.tracks).also {
+                                        if (it.isEmpty() && data.csv == null) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                                    },
                             )
                         } else {
                             val value = input.trim()
                             val playlistId = PlaylistImportManager.parsePlaylistId(value)
                             if (playlistId != null && UnifiedPlaylistImporter.isYouTubePlaylistInput(value)) {
                                 val loaded = manager.loadYouTubePlaylist(playlistId, fallbackTitles.importedPlaylist).getOrThrow()
+                                val (title, songs, coverUrl) = loaded
                                 ImportedPlaylistData(
-                                    title = loaded.first,
+                                    title = title,
                                     tracks =
-                                        loaded.second.map { song ->
+                                        songs.map { song ->
                                             PlaylistImportManager.CsvTrack(
                                                 song.title,
                                                 song.artists.joinToString(", ") { it.name },
@@ -161,6 +186,8 @@ fun IosPlaylistImportSettings(
                                             )
                                         },
                                     source = youtubeMusicSource,
+                                    sourceYouTubePlaylistId = playlistId,
+                                    coverUrl = coverUrl,
                                 )
                             } else {
                                 UnifiedPlaylistImporter
@@ -170,9 +197,17 @@ fun IosPlaylistImportSettings(
                             }
                         }
                     tracks = data.tracks
+                    pendingCsv = data.csv
                     provider = data.provider
+                    sourceYouTubePlaylistId = data.sourceYouTubePlaylistId
+                    coverUrl = data.coverUrl
                     title = data.title
-                    progress = ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
+                    progress =
+                        if (data.csv == null) {
+                            ImportProgressState.LoadingTracks(data.source, data.tracks.size, data.tracks.size)
+                        } else {
+                            ImportProgressState.Idle
+                        }
                 } catch (error: CancellationException) {
                     if (operation === currentJob) progress = ImportProgressState.Idle
                     throw error
@@ -209,9 +244,19 @@ fun IosPlaylistImportSettings(
                             return@launch
                         }
                     }
-                    UnifiedPlaylistImporter.executeImport(manager, title, tracks, target, provider) { progress = it }.getOrThrow()
+                    UnifiedPlaylistImporter
+                        .executeImport(
+                            manager,
+                            title,
+                            tracks,
+                            target,
+                            provider,
+                            sourceYouTubePlaylistId,
+                            coverUrl,
+                        ) { progress = it }
+                        .getOrThrow()
                 } catch (error: CancellationException) {
-                    if (operation === currentJob) progress = ImportProgressState.Idle
+                    if (operation === currentJob && progress !is ImportProgressState.Cancelled) progress = ImportProgressState.Idle
                 } catch (error: Exception) {
                     if (operation ===
                         currentJob
@@ -245,7 +290,7 @@ fun IosPlaylistImportSettings(
             minLines = 2,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = { loadPlaylist() }, enabled = operation == null && input.isNotBlank()) {
+            Button(onClick = { loadPlaylist() }, enabled = operation == null && input.isNotBlank(), shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.load_playlist))
             }
             if (onPickPlaylistFile != null) {
@@ -274,6 +319,7 @@ fun IosPlaylistImportSettings(
                             }
                     },
                     enabled = operation == null,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.import_action_choose_file))
                 }
@@ -315,6 +361,7 @@ fun IosPlaylistImportSettings(
             Button(
                 onClick = { startImport(destination) },
                 enabled = operation == null && title.isNotBlank() && tracks.isNotEmpty(),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.import_action_start))
             }
@@ -322,13 +369,35 @@ fun IosPlaylistImportSettings(
 
         if (operation != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircularProgressIndicator()
-                TextButton(onClick = { operation?.cancel() }) {
+                LoadingIndicator()
+                TextButton(onClick = { operation?.cancel() }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_cancel))
                 }
             }
         }
         ImportProgressMessage(progress)
+    }
+
+    pendingCsv?.let { csv ->
+        CsvColumnMappingDialog(
+            csv = csv,
+            onDismiss = { pendingCsv = null },
+            onConfirm = { mapping ->
+                pendingCsv = null
+                try {
+                    tracks = UniversalPlaylistParser.importableTracks(csv.tracks(mapping))
+                    if (tracks.isEmpty()) throw ImportException(ImportErrorKey.NoTracksRecognized)
+                    progress = ImportProgressState.LoadingTracks(textFileSource, tracks.size, tracks.size)
+                } catch (error: Exception) {
+                    progress =
+                        ImportProgressState.Failed(
+                            error.message.orEmpty(),
+                            error,
+                            (error as? ImportException)?.errorKey ?: ImportErrorKey.Generic,
+                        )
+                }
+            },
+        )
     }
 
     duplicate?.let { detected ->
@@ -339,12 +408,12 @@ fun IosPlaylistImportSettings(
                 Text(stringResource(Res.string.import_duplicate_playlist_message, detected.existingPlaylistName, detected.trackCount))
             },
             confirmButton = {
-                TextButton(onClick = { startImport(destination, skipDuplicateCheck = true) }) {
+                TextButton(onClick = { startImport(destination, skipDuplicateCheck = true) }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_duplicate_playlist_import_anyway))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { duplicate = null }) {
+                TextButton(onClick = { duplicate = null }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.import_duplicate_playlist_skip))
                 }
             },
@@ -359,8 +428,11 @@ private fun DestinationChoice(
     label: String,
     onSelect: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        RadioButton(selected = selected, onClick = onSelect)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+    ) {
+        RadioButton(selected = selected, onClick = null)
         Text(label, modifier = Modifier.padding(start = 8.dp))
     }
 }
@@ -398,6 +470,10 @@ private fun ImportProgressMessage(state: ImportProgressState) {
                 stringResource(Res.string.import_status_saving_tracks, state.saved, state.total)
             }
 
+            is ImportProgressState.Cancelled -> {
+                stringResource(Res.string.import_cancelled_partial, state.saved, state.destinationName)
+            }
+
             is ImportProgressState.Completed -> {
                 pluralStringResource(Res.plurals.playlist_import_success, state.importedTracks, state.importedTracks)
             }
@@ -420,6 +496,10 @@ private fun ImportProgressMessage(state: ImportProgressState) {
                         stringResource(Res.string.import_error_local_files_require_local_playlist)
                     }
 
+                    ImportErrorKey.TooManyTracks -> {
+                        stringResource(Res.string.import_error_track_limit, PlaylistImportManager.MAX_PLAYLIST_TRACKS)
+                    }
+
                     ImportErrorKey.FileReadFailed -> {
                         stringResource(Res.string.import_error_file_read_failed)
                     }
@@ -430,6 +510,14 @@ private fun ImportProgressMessage(state: ImportProgressState) {
 
                     ImportErrorKey.NoTracksToImport -> {
                         stringResource(Res.string.import_error_no_tracks_to_import)
+                    }
+
+                    ImportErrorKey.ResolutionFailed -> {
+                        stringResource(Res.string.import_error_resolution_failed)
+                    }
+
+                    ImportErrorKey.IncompleteSource -> {
+                        stringResource(Res.string.import_error_incomplete_source)
                     }
 
                     ImportErrorKey.NoLibraryMatches -> {

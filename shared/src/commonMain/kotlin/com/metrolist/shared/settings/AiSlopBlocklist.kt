@@ -79,7 +79,7 @@ object AiSlopBlocklist {
     }
 }
 
-internal class AiSlopBlockSnapshot(
+internal data class AiSlopBlockSnapshot(
     private val enabled: Boolean,
     private val entries: Set<String>,
 ) {

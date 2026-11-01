@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,7 +27,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -53,6 +54,10 @@ sealed interface GatewayEvent {
     ) : GatewayEvent
 
     data object RefreshToken : GatewayEvent
+
+    data class Fatal(
+        val code: Int,
+    ) : GatewayEvent
 }
 
 class DiscordGateway(
@@ -60,6 +65,7 @@ class DiscordGateway(
     private val tokenProvider: suspend () -> String,
     private val externalScope: CoroutineScope,
     private val httpClient: HttpClient,
+    private val connectionAllowed: () -> Boolean = { true },
 ) {
     private val _events =
         MutableSharedFlow<GatewayEvent>(
@@ -85,12 +91,15 @@ class DiscordGateway(
 
     @Volatile private var heartbeatJob: Job? = null
 
+    @Volatile private var connectionJob: Job? = null
+
     @Volatile private var lastAckAtMs: Long = 0L
 
     private val connectionGeneration = DiscordConnectionGeneration()
     private val sendMutex = Mutex()
 
-    suspend fun connect() {
+    suspend fun connect(): Boolean {
+        if (!connectionAllowed()) throw CancellationException("Discord gateway is disabled")
         val generation = connectionGeneration.next()
         val url = gatewayUrl
         heartbeatJob?.cancel()
@@ -98,50 +107,69 @@ class DiscordGateway(
 
         val connectedDeferred = CompletableDeferred<Unit>()
 
-        externalScope.launch {
-            try {
-                httpClient.webSocket(url, request = {
-                    header("User-Agent", DiscordSuperProperties.USER_AGENT)
-                }) {
-                    if (!connectionGeneration.isCurrent(generation)) {
-                        connectedDeferred.completeExceptionally(CancellationException("Superseded Discord connection"))
-                        close(CloseReason(4000, "superseded"))
-                        return@webSocket
-                    }
-                    session = this
-                    isOpen = true
-                    lastAckAtMs = MetrolistClock.nowMs()
-                    connectedDeferred.complete(Unit)
-
-                    try {
-                        for (frame in incoming) {
-                            if (!connectionGeneration.isCurrent(generation)) break
-                            if (frame is Frame.Text) {
-                                handleFrame(frame.readText())
-                            }
+        val connectionJob =
+            externalScope.launch {
+                try {
+                    httpClient.webSocket(url, request = {
+                        header("User-Agent", DiscordSuperProperties.USER_AGENT)
+                    }) {
+                        if (!connectionGeneration.isCurrent(generation) || !connectionAllowed()) {
+                            connectedDeferred.completeExceptionally(CancellationException("Superseded Discord connection"))
+                            close(CloseReason(4000, "superseded"))
+                            return@webSocket
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        Logger.e(TAG, "WebSocket incoming loop error", e)
-                    } finally {
-                        val reason = closeReason.await()
-                        handleClose(reason?.code?.toInt() ?: 1000, remote = true, generation)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Logger.e(TAG, "WebSocket connection failed", e)
-                if (!connectedDeferred.isCompleted) {
-                    connectedDeferred.completeExceptionally(e)
-                }
-                handleClose(4000, remote = false, generation, force = true)
-            }
-        }
+                        session = this
+                        isOpen = true
+                        lastAckAtMs = MetrolistClock.nowMs()
+                        connectedDeferred.complete(Unit)
 
-        withTimeout(15000.milliseconds) {
-            connectedDeferred.await()
+                        try {
+                            for (frame in incoming) {
+                                if (!connectionGeneration.isCurrent(generation)) break
+                                if (frame is Frame.Text) {
+                                    handleFrame(frame.readText())
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            Logger.e(TAG, "WebSocket incoming loop error", e)
+                        } finally {
+                            val reason = closeReason.await()
+                            handleClose(reason?.code?.toInt() ?: 1000, generation = generation)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    if (connectionGeneration.isCurrent(generation)) {
+                        heartbeatJob?.cancel()
+                        heartbeatJob = null
+                        session = null
+                        isOpen = false
+                    }
+                    throw e
+                } catch (e: Throwable) {
+                    Logger.e(TAG, "WebSocket connection failed", e)
+                    if (!connectedDeferred.isCompleted) {
+                        connectedDeferred.completeExceptionally(e)
+                    }
+                    handleClose(4000, generation = generation, force = true)
+                }
+            }
+        connectionJob.invokeOnCompletion { error ->
+            if (error != null) connectedDeferred.completeExceptionally(error)
+        }
+        this.connectionJob = connectionJob
+
+        return try {
+            val connected = withTimeoutOrNull(15000.milliseconds) { connectedDeferred.await() } != null
+            if (!connected) {
+                connectionJob.cancelAndJoin()
+                externalScope.launch { handleClose(4000, generation = generation, force = true) }
+            }
+            connected
+        } catch (e: CancellationException) {
+            connectionJob.cancel()
+            throw e
         }
     }
 
@@ -152,9 +180,10 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val generation = connectionGeneration.current()
+        if (code == 1000) connectionGeneration.next()
         val activeSession = session
         if (activeSession == null) {
-            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            isOpen = false
             return
         }
         externalScope.launch(start = CoroutineStart.UNDISPATCHED) { closeSession(activeSession, code, reason, generation) }
@@ -168,12 +197,30 @@ class DiscordGateway(
         heartbeatJob?.cancel()
         heartbeatJob = null
         val generation = connectionGeneration.current()
+        if (code == 1000) connectionGeneration.next()
         val activeSession = session
         if (activeSession == null) {
-            if (connectionGeneration.isCurrent(generation)) isOpen = false
+            isOpen = false
             return
         }
         closeSession(activeSession, code, reason, generation, finalFrameJson)
+    }
+
+    internal suspend fun suspendConnection(finalFrameJson: String? = null) {
+        val generation = connectionGeneration.current()
+        connectionGeneration.next()
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        val activeSession = session
+        val activeConnection = connectionJob
+        connectionJob = null
+        try {
+            if (activeSession != null) closeSession(activeSession, 1000, null, generation, finalFrameJson)
+        } finally {
+            activeConnection?.cancel()
+            session = null
+            isOpen = false
+        }
     }
 
     private suspend fun closeSession(
@@ -199,7 +246,12 @@ class DiscordGateway(
                 throw cancelled
             } catch (error: Throwable) {
                 Logger.e(TAG, "Failed to close WebSocket", error)
-                handleClose(code, remote = false, generation)
+                handleClose(code, generation = generation)
+            } finally {
+                if (code == 1000 && session === activeSession) {
+                    session = null
+                    isOpen = false
+                }
             }
         }
     }
@@ -217,7 +269,7 @@ class DiscordGateway(
     internal suspend fun sendAndAwait(frameJson: String): Boolean =
         sendMutex.withLock {
             val activeSession = session
-            if (activeSession == null || !isOpen) return@withLock false
+            if (activeSession == null || !isOpen || !connectionAllowed()) return@withLock false
             try {
                 activeSession.send(frameJson)
                 true
@@ -333,7 +385,6 @@ class DiscordGateway(
 
     private suspend fun handleClose(
         code: Int,
-        remote: Boolean,
         generation: Long,
         force: Boolean = false,
     ) {
@@ -346,16 +397,12 @@ class DiscordGateway(
 
         _events.emit(GatewayEvent.Disconnected(code))
 
-        if (code == 1000 && remote) {
-            resetForFreshIdentify()
-            return
-        }
-
         val action = DiscordReconnectStrategy.decide(code, _sessionId != null, _currentSeq, _sessionId)
 
         when (action) {
             is ReconnectAction.SurfaceFatal -> {
                 resetForFreshIdentify()
+                _events.emit(GatewayEvent.Fatal(code))
             }
 
             is ReconnectAction.RefreshAndReIdentify -> {
@@ -363,15 +410,15 @@ class DiscordGateway(
             }
 
             is ReconnectAction.Resume, is ReconnectAction.ReIdentify -> {
-                delay(reconnectBackoff.nextDelayMs(rateLimited = code == 429).milliseconds)
-                if (connectionGeneration.isCurrent(generation)) performReconnect(action)
+                delay(reconnectBackoff.nextDelayMs(rateLimited = code == 4008).milliseconds)
+                if (connectionGeneration.isCurrent(generation) && connectionAllowed()) performReconnect(action)
             }
         }
     }
 
     private suspend fun performReconnect(action: ReconnectAction) {
         try {
-            connect()
+            if (!connect()) return
             val token = tokenProvider()
             when (action) {
                 is ReconnectAction.Resume -> {

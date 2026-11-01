@@ -3,10 +3,13 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -29,13 +32,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -59,13 +63,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.beta_tag
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -101,7 +106,7 @@ fun SettingsSubScreen(
                 TopAppBar(
                     title = {},
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
@@ -112,14 +117,14 @@ fun SettingsSubScreen(
                         ),
                 )
             } else {
-                LargeTopAppBar(
+                LargeFlexibleTopAppBar(
                     title = {
                         Text(
                             text = title,
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
+                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
@@ -146,12 +151,12 @@ fun SettingsSubScreen(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(bottom = miniPlayerInset)
                         .then(
+                            // Scrollable content runs under the translucent miniplayer; the rest stops above it.
                             if (contentScrollable) {
-                                Modifier.verticalScroll(rememberScrollState())
+                                Modifier.verticalScroll(rememberScrollState()).padding(bottom = miniPlayerInset)
                             } else {
-                                Modifier
+                                Modifier.padding(bottom = miniPlayerInset)
                             },
                         ).focusGroup()
                         .padding(vertical = 16.dp),
@@ -265,21 +270,10 @@ internal fun SettingsSubScreenItemRow(
     isFirst: Boolean = false,
     isLast: Boolean = false,
 ) {
-    val cornerRadius = 20.dp
-    val reducedRadius = 5.dp
-
-    val shape =
-        RoundedCornerShape(
-            topStart = if (isFirst) cornerRadius else reducedRadius,
-            topEnd = if (isFirst) cornerRadius else reducedRadius,
-            bottomStart = if (isLast) cornerRadius else reducedRadius,
-            bottomEnd = if (isLast) cornerRadius else reducedRadius,
-        )
-
-    val showIconContainer = LocalShowIconContainer.current
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isPressed) {
@@ -308,10 +302,14 @@ internal fun SettingsSubScreenItemRow(
                                 value = item.checked,
                                 enabled = item.enabled && item.onClick != null,
                                 role = Role.Switch,
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
                                 onValueChange = { item.onClick?.invoke() },
                             )
                         } else {
                             Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = LocalIndication.current,
                                 enabled = item.enabled && item.onClick != null,
                                 onClick = { item.onClick?.invoke() },
                             )
@@ -323,36 +321,16 @@ internal fun SettingsSubScreenItemRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             item.icon?.let { icon ->
-                if (showIconContainer) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(32.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = CircleShape,
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onPrimaryContainer },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier.size(32.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = item.iconTint.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
             }
@@ -375,6 +353,8 @@ internal fun SettingsSubScreenItemRow(
                                     MaterialTheme.colorScheme.onSurface
                                 },
                         ),
+                    maxLines = 1,
+                    modifier = Modifier.singleLineMarquee(),
                 )
 
                 item.description?.let { desc ->

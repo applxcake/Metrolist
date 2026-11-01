@@ -16,7 +16,7 @@ pluginManagement {
 }
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-    id("com.gradle.develocity") version "4.6.0"
+    id("com.gradle.develocity") version "4.6.1"
 }
 
 develocity {
@@ -36,7 +36,10 @@ dependencyResolutionManagement {
         mavenCentral()
         maven {
             setUrl("https://jitpack.io")
-            content { includeGroup("com.github.MetrolistGroup.innertubex") }
+            content {
+                includeGroup("com.github.MetrolistGroup.innertubex")
+                includeGroup("com.github.MetrolistGroup.quackjs")
+            }
         }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
         maven("https://jogamp.org/deployment/maven")

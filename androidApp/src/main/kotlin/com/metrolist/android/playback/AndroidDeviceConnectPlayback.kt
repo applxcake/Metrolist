@@ -38,6 +38,7 @@ internal class AndroidDeviceConnectPlayback(
     private val repeatMode: MutableStateFlow<Int>,
     private val shuffleModeEnabled: MutableStateFlow<Boolean>,
     private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
+    private val isCasting: () -> Boolean,
     private val onSave: () -> Unit,
     private val onDiscordUpdate: () -> Unit,
 ) {
@@ -50,21 +51,27 @@ internal class AndroidDeviceConnectPlayback(
         syncTargetLoaded = true
     }
 
+    private var controllerPlayback: DcLocalPlaybackState? = null
     private var appliedSyncSessionId: String? = null
     private var appliedSyncTrackRevision: Long? = null
     val port: DeviceConnectPlaybackPort =
         object : DeviceConnectPlaybackPort {
+            override val canStartDefaultPlayback: Boolean get() = !isCasting()
+
             override suspend fun snapshot(): DcLocalPlaybackState =
                 withContext(Dispatchers.Main.immediate) {
                     check(!playbackReleased)
+                    controllerPlayback?.let { return@withContext it.copy(positionMs = player.getRealtimePositionMs()) }
                     DcLocalPlaybackState(
-                        queue = player.queueSnapshot(),
+                        queue = player.queueSnapshots.value,
                         title = queue.queueTitle.value,
                         repeatMode = repeatMode.value.toDeviceConnectRepeatMode(),
                         playing = player.wantsPlayback,
                         positionMs = player.getRealtimePositionMs(),
                         durationMs = player.duration.value,
                         speed = player.playbackSpeed(),
+                        pitch = player.playbackPitch.value,
+                        volume = player.volume.value,
                         ready =
                             player.isReady && syncTargetLoaded &&
                                 player.currentSong.value?.id ==
@@ -116,6 +123,7 @@ internal class AndroidDeviceConnectPlayback(
                 if (trackChanged || previousQueue != desiredQueue) player.restoreQueue(desiredQueue, currentTrackChanged = trackChanged)
                 shuffleModeEnabled.value = player.isShuffleEnabled
                 player.setPlaybackSpeed(desired.speed)
+                desired.pitch?.let(player::setPlaybackPitch)
                 if (song != null && !canUseDeviceConnectTrack(song, AndroidDeviceConnect.manager.remote.isFollowing, trackChanged)) {
                     syncTargetLoaded = false
                     player.pause()
@@ -156,7 +164,7 @@ internal class AndroidDeviceConnectPlayback(
                             videoRequested = wantVideo,
                             resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
                         )
-                    video.onQueuePlaybackStarted(song, hasVideo, updateVisibility = false)
+                    video.onQueuePlaybackStarted(song, hasVideo)
                 } else {
                     if (abs(player.getRealtimePositionMs() - targetPosition()) > 150L) player.seekTo(targetPosition())
                     if (desired.playing) player.resume() else player.pause()
@@ -196,6 +204,34 @@ internal class AndroidDeviceConnectPlayback(
                     if (!playbackReleased && shouldCommit()) snapshot() else null
                 }
 
+            override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) =
+                withContext(Dispatchers.Main.immediate) {
+                    if (playbackReleased) return@withContext
+                    if (playback != null && controllerPlayback?.queue != playback.queue) {
+                        transitions.cancelNextTrackPreload()
+                        video.clearVideoMode()
+                        queue.resetQueueSession(
+                            playback.queue.originalItems
+                                .firstOrNull()
+                                ?.id,
+                            playback.title,
+                            playback.finite,
+                        )
+                        queue.setTitle(playback.title)
+                        repeatMode.value = playback.repeatMode.toPlayerRepeatMode()
+                        if (player.queueSnapshots.value != playback.queue) player.restoreQueue(playback.queue)
+                        shuffleModeEnabled.value = playback.queue.isShuffled
+                        syncTargetLoaded = false
+                    }
+                    controllerPlayback = playback
+                    player.setControllerPlayback(playback)
+                    if (playback !=
+                        null
+                    ) {
+                        scrobbleManager.setReportingEnabled(false, player.currentSong.value, playback.playing, playback.scrobbleSession)
+                    }
+                }
+
             override suspend fun setPlaying(playing: Boolean) =
                 withContext(Dispatchers.Main.immediate) {
                     if (!playbackReleased) {
@@ -211,6 +247,11 @@ internal class AndroidDeviceConnectPlayback(
             override suspend fun seekTo(positionMs: Long) =
                 withContext(Dispatchers.Main.immediate) {
                     if (!playbackReleased) player.seekTo(positionMs)
+                }
+
+            override suspend fun setVolume(volume: Float) =
+                withContext(Dispatchers.Main.immediate) {
+                    if (!playbackReleased) player.setVolume(volume)
                 }
 
             override suspend fun setSpeed(speed: Float) =

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.background
@@ -52,8 +54,11 @@ import com.metrolist.shared.generated.resources.hours_and_minutes
 import com.metrolist.shared.generated.resources.less_than_one_minute
 import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.generated.resources.mute
 import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_description
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
+import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
@@ -70,10 +75,14 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun Modifier.focusedPlayerBorder(shape: Shape): Modifier {
+internal fun Modifier.focusedPlayerBorder(
+    shape: Shape,
+    color: Color = MaterialTheme.colorScheme.primary,
+    borderWidth: Dp = 2.dp,
+): Modifier {
     var isFocused by remember { mutableStateOf(false) }
     return onFocusChanged { isFocused = it.isFocused }
-        .then(if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+        .then(if (isFocused) Modifier.border(borderWidth, color, shape) else Modifier)
 }
 
 @Composable
@@ -99,13 +108,14 @@ internal fun PlayerBottomControls(
     isListenTogetherGuest: Boolean = false,
     controlHeight: Dp = QueuePeekHeight,
     touchTarget: Dp = 40.dp,
+    showShuffleRepeat: Boolean = true,
 ) {
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerSession.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-    val showShuffle = !isListenTogetherGuest
-    val showRepeat = true
+    val showShuffle = !isListenTogetherGuest && showShuffleRepeat
+    val showRepeat = showShuffleRepeat
 
     LaunchedEffect(volume) {
         if (volume > 0.01f) lastAudibleVolume = volume
@@ -222,6 +232,7 @@ internal fun PlayerBottomControls(
                             }
                         },
                         modifier = Modifier.size(touchTarget),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector =
@@ -230,7 +241,7 @@ internal fun PlayerBottomControls(
                                 } else {
                                     MetrolistIcons.AutoMirrored.Filled.VolumeUp
                                 },
-                            contentDescription = null,
+                            contentDescription = stringResource(if (volume > 0.01f) Res.string.mute else Res.string.unmute),
                             modifier = Modifier.size(22.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -277,6 +288,7 @@ internal fun shouldShowVideoButton(
 
 @Composable
 internal fun sleepTimerContentDescription(state: SleepTimerState): String {
+    if (state.isActive && state.stopAfterCurrentSong) return stringResource(Res.string.sleep_timer_end_current_song_description)
     val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(Res.string.sleep_timer)
     val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L

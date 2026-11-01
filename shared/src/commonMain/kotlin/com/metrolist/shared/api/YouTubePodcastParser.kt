@@ -11,6 +11,10 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -23,44 +27,79 @@ internal object YouTubePodcastParser {
         savedEpisodes: List<EpisodeItem>,
         load: suspend (String) -> BrowseResponse,
     ): PodcastPage {
-        val savedById = savedEpisodes.associateBy { it.id }
-        val author = initial.podcast.author?.let { ArtistTiny(initial.podcast.channelId, it, initial.podcast.thumbnail) }
-        val seen = mutableSetOf<String>()
-        var page = initial
-        while (true) {
-            val token = page.continuation?.takeIf(seen::add) ?: break
-            // A failed later page keeps the episodes already loaded instead of failing the whole podcast.
-            val parsed =
-                try {
-                    parseBrowseResponse(load(token))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    break
-                }
-            val episodes =
-                parsed.sections.values
-                    .flatten()
-                    .mapNotNull { item ->
-                        when (item) {
-                            is EpisodeItem -> item.copy(author = item.author ?: author, podcastId = page.podcast.id)
-                            is SongItem -> item.toEpisodeItem(author = author, podcastId = page.podcast.id)
-                            else -> null
-                        }
-                    }.map { episode ->
-                        savedById[episode.id]?.let { episode.copy(saved = true, playlistSetVideoId = it.playlistSetVideoId) }
-                            ?: episode
-                    }
-            val allEpisodes = (page.episodes + episodes).distinctBy { it.id }
-            page =
-                page.copy(
-                    podcast = page.podcast.copy(episodeCount = allEpisodes.size.toString()),
-                    episodes = allEpisodes,
-                    continuation = parsed.continuation?.takeUnless { it in seen },
-                )
-        }
-        return page
+        val episodes = mutableListOf<EpisodeItem>()
+        var last = initial
+        pages(initial, savedEpisodes, load)
+            .catch { error ->
+                if (error is CancellationException || error !is Exception) throw error
+            }.collect { page ->
+                episodes.addAll(page.episodes)
+                last = page
+            }
+        return last.copy(episodes = episodes.toList())
     }
+
+    fun pages(
+        initial: PodcastPage,
+        savedEpisodes: List<EpisodeItem>,
+        load: suspend (String) -> BrowseResponse,
+    ): Flow<PodcastPage> =
+        flow {
+            val savedById = savedEpisodes.associateBy { it.id }
+            val author = initial.podcast.author?.let { ArtistTiny(initial.podcast.channelId, it, initial.podcast.thumbnail) }
+            val seenTokens = initial.consumedContinuations.toMutableSet()
+            val pending = initial.continuations.mapNotNull { it.normalizedContinuation() }.toMutableSet()
+            pending.removeAll(seenTokens)
+            val seenEpisodes = initial.episodes.mapTo(mutableSetOf()) { it.id }
+            var page = initial
+            emit(page)
+            while (true) {
+                val token = pending.firstOrNull() ?: break
+                val response = load(token)
+                page =
+                    withContext(responseDecodeDispatcher) {
+                        val parsed = parseBrowseResponse(response)
+                        val episodes =
+                            buildList {
+                                for (items in parsed.sections.values) {
+                                    for (item in items) {
+                                        val episode =
+                                            when (item) {
+                                                is EpisodeItem -> item.copy(author = item.author ?: author, podcastId = initial.podcast.id)
+                                                is SongItem -> item.toEpisodeItem(author = author, podcastId = initial.podcast.id)
+                                                else -> continue
+                                            }
+                                        if (!seenEpisodes.add(episode.id)) continue
+                                        add(
+                                            savedById[episode.id]?.let {
+                                                episode.copy(
+                                                    saved = true,
+                                                    playlistSetVideoId = it.playlistSetVideoId,
+                                                )
+                                            }
+                                                ?: episode,
+                                        )
+                                    }
+                                }
+                            }
+                        seenTokens.add(token)
+                        pending.remove(token)
+                        parsed.continuationBranches.forEach { branch ->
+                            branch.token
+                                .normalizedContinuation()
+                                ?.takeUnless { it in seenTokens }
+                                ?.let(pending::add)
+                        }
+                        initial.copy(
+                            podcast = initial.podcast.copy(episodeCount = seenEpisodes.size.toString()),
+                            episodes = episodes,
+                            continuations = pending.toList(),
+                            consumedContinuations = seenTokens.toSet(),
+                        )
+                    }
+                emit(page)
+            }
+        }
 
     fun parsePodcast(
         response: BrowseResponse,
@@ -211,7 +250,7 @@ internal object YouTubePodcastParser {
             episodes = episodes,
             description = description,
             saved = saved,
-            continuation = parsed.continuation,
+            continuations = parsed.continuationBranches.map { it.token },
         )
     }
 }

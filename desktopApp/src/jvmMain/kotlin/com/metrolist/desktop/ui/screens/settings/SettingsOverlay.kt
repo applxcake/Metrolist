@@ -56,6 +56,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
+import com.metrolist.desktop.ui.components.rememberMetroEqProfilePicker
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.desktop.utils.SentryManager
@@ -84,6 +85,7 @@ import com.metrolist.shared.generated.resources.settings_home_section_items
 import com.metrolist.shared.generated.resources.settings_open_log_folder
 import com.metrolist.shared.generated.resources.settings_open_log_folder_description
 import com.metrolist.shared.generated.resources.settings_playback_speed_locked_listen_together
+import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_view_application_logs
 import com.metrolist.shared.generated.resources.settings_view_application_logs_description
 import com.metrolist.shared.model.ArtistSource
@@ -91,8 +93,11 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.screens.HomeShelfBuilder
+import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHomeSection
@@ -102,7 +107,6 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedSettingsHost
 import com.metrolist.shared.ui.settings.SharedSettingsScreen
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -137,6 +141,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 SettingsPageId.LYRICS_AI_TRANSLATION,
                 SettingsPageId.LYRICS_ROMANIZATION,
                 SettingsPageId.PLAYER_ARTWORK,
+                SettingsPageId.PLAYER_STYLE,
             )
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
     val systemLocale = Locale.getDefault()
@@ -161,9 +166,8 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         }
     val contentCountryChoices =
         listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-            (Locale.getISOCountries().asSequence() + Locale.getAvailableLocales().asSequence().map(Locale::getCountry))
-                .filter(String::isNotBlank)
-                .distinct()
+            contentCountryCodes
+                .asSequence()
                 .map { code ->
                     SettingsChoice(
                         code,
@@ -177,19 +181,18 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 }.sortedBy(SettingsChoice::label)
                 .toList()
     val homeSections =
-        HomeState.homePageData.sections.mapIndexed { index, section ->
+        HomeShelfBuilder.build(HomeState.uiState, homeContentText(), 1000.dp, includeHidden = true).map { section ->
             SettingsHomeSection(
-                id = "${section.browseId ?: section.title}:$index",
-                preferenceKey = section.title,
+                id = section.key,
+                preferenceKey = section.visibilityKey,
                 title = section.title,
                 description =
-                    section.subtitle
-                        ?: if (section.items.isNotEmpty()) {
-                            stringResource(Res.string.settings_home_section_items, section.items.size)
-                        } else {
-                            stringResource(Res.string.settings_home_section_dynamic)
-                        },
-                visible = Settings.shared.shouldShowHomeSection(section.title),
+                    if (section.items.isNotEmpty()) {
+                        stringResource(Res.string.settings_home_section_items, section.items.size)
+                    } else {
+                        stringResource(Res.string.settings_home_section_dynamic)
+                    },
+                visible = Settings.shared.shouldShowHomeSection(section.visibilityKey, section.title),
             )
         }
     val scope = rememberCoroutineScope()
@@ -292,33 +295,46 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         modifier =
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
                 .background(colorScheme.scrim.copy(alpha = 0.32f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = stringResource(Res.string.close),
-                    onClick = dismiss,
-                ).semantics {
+                .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
+                .semantics {
                     paneTitle = settingsTitle
                     isTraversalGroup = true
                 }.focusRequester(focusRequester)
                 .focusable(),
         contentAlignment = Alignment.Center,
     ) {
+        // Keep scrim activation outside the card's key-event path so typing Space cannot dismiss settings.
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = stringResource(Res.string.close),
+                        onClick = dismiss,
+                    ),
+        )
         val downloadedFiles = LibraryState.downloadedFiles
-        val cachedSongIds by SongCacheManager.cachedSongIds.collectAsState()
-        val storageSummary by
-            produceState<String?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
+        val cachedSongIds by produceState(emptySet<String>()) {
+            withContext(Dispatchers.IO) {
+                SongCacheManager.cachedSongIds.collect { value = it }
+            }
+        }
+        val storageSizes by
+            produceState<Pair<String, String>?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
                 value =
                     withContext(Dispatchers.IO) {
                         val downloadSize = DownloadManager.getDownloadDir().walkTopDown().sumOf { it.length() }
                         val cacheSize = SongCacheManager.getCacheSizeBytes()
                         val totalUsed = downloadSize + cacheSize
                         val freeBytes = DownloadManager.getDownloadDir().freeSpace
-                        "${formatFileSize(totalUsed)} used \u2022 ${formatFileSize(freeBytes)} free"
+                        formatFileSize(totalUsed) to formatFileSize(freeBytes)
                     }
             }
+
+        val storageSummary = storageSizes?.let { (used, free) -> stringResource(Res.string.settings_storage_summary, used, free) }
 
         Card(
             modifier =
@@ -339,7 +355,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 host =
                     SharedSettingsHost(
                         platform = SettingsPlatform.DESKTOP,
-                        showIconContainers = false,
+                        rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                         storageSummary = storageSummary,
                         onClose = {
                             UiState.showSettings = false
@@ -356,8 +372,9 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             when {
                                 openPlaylistImportOnLaunch -> SettingsPageId.BACKUP_RESTORE
                                 openDevtoolsOnLaunch && devtoolsUnlocked -> SettingsPageId.DEVTOOLS
-                                else -> null
+                                else -> UiState.selectedSettingsPage
                             },
+                        onPageChanged = { UiState.selectedSettingsPage = it },
                         onSettingChanged = { effect, value ->
                             when (effect) {
                                 SettingsChangeEffect.SENTRY -> {
@@ -441,8 +458,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 HomeState.fetchHomeData()
                             }
                         },
-                        currentSeedColor = UiState.seedColor.value.toLong(),
-                        onSeedColorSelected = { UiState.seedColor = parseThemeSeedColor(it) },
                         playbackSpeedEnabled = !isInListenTogetherRoom,
                         playbackSpeedOverride = 1f.takeIf { isInListenTogetherRoom },
                         playbackSpeedDescription =
@@ -465,10 +480,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         onNavigateToDownloads = {
                                             UiState.showSettings = false
                                             LibraryState.navigateToAutoPlaylist("downloaded")
-                                        },
-                                        onNavigateToCache = {
-                                            UiState.showSettings = false
-                                            LibraryState.navigateToAutoPlaylist("cached")
                                         },
                                     )
                                 }

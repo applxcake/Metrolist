@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/tester-release.yml'
       - 'scripts/build_ios.sh'
       - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'
@@ -24,6 +25,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/release.yml'
+      - '.github/workflows/tester-release.yml'
       - 'scripts/build_ios.sh'
       - 'scripts/test_build_ios.py'
       - '.github/workflows/build-ios.yml'
@@ -44,8 +46,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # macOS minutes bill at ten times Linux x64, so PRs compile the iOS Kotlin targets on Linux and
+  # reserve the simulator job for iOS-specific changes. Pushes to main always run both.
+  changes:
+    name: Detect iOS changes
+    if: github.event_name == 'pull_request'
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - name: Match iOS-specific paths
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # An unreadable diff (for example one too large for the API) runs the simulator job.
+          if ! files=$(gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --name-only); then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern='^(iosApp/|shared/src/ios[A-Za-z]*/|shared/build\.gradle\.kts$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|gradle/|scripts/build_ios\.sh$|scripts/test_build_ios\.py$|\.github/workflows/(build-ios|reusable-ios-build|release|tester-release)\.yml$)'
+          if grep -qE "$pattern" <<< "$files"; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  compile:
+    name: iOS Kotlin compile
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Prepare CI Gradle
+        uses: ./.github/actions/prepare-ci-gradle
+        with:
+          cache-scope: ios-compile-linux
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Read Kotlin version
+        id: native-toolchain
+        run: echo "kotlin=$(python3 -c 'import tomllib; print(tomllib.load(open("gradle/libs.versions.toml", "rb"))["versions"]["kotlin"])')" >> "$GITHUB_OUTPUT"
+
+      # setup-gradle caches Gradle User Home, not Kotlin/Native's compiler and library caches.
+      - name: Cache Kotlin Native
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.konan
+          key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.native-toolchain.outputs.kotlin }}-compile
+
+      - name: Restore Kotlin Native (read-only)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.konan
+          key: konan-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.native-toolchain.outputs.kotlin }}-compile
+
+      - name: Compile iOS Kotlin targets
+        run: ./gradlew :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64 -Pmetrolist.sourceRevision=
+
   build:
     name: iOS App & Framework
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.ios == 'true') }}
     uses: ./.github/workflows/reusable-ios-build.yml
     permissions:
       contents: read

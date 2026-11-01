@@ -1,6 +1,12 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,40 +23,45 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,14 +98,22 @@ import com.metrolist.shared.generated.resources.unable_to_load_podcast
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.episodeProgressFraction
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.ui.utils.segmentedGroupShape
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
@@ -123,7 +142,20 @@ fun PodcastContent(
     onChannelClick: ((String) -> Unit)? = null,
     /** Tapping an episode title opens its details: a dialog when true (desktop), a bottom sheet otherwise. */
     detailsInDialog: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState, page?.continuation, page?.episodes?.size, isLoading, error) {
+        if (page?.continuation == null || isLoading || error != null || onLoadMore == null) return@LaunchedEffect
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            // Wait for appended rows to reach layout before evaluating the next prefetch.
+            layout.visibleItemsInfo
+                .lastOrNull()
+                ?.index
+                ?.let { layout.totalItemsCount == page.episodes.size + 2 && it >= layout.totalItemsCount - 5 } == true
+        }.collect { nearEnd -> if (nearEnd) onLoadMore() }
+    }
     var detailsEpisode by remember { mutableStateOf<EpisodeItem?>(null) }
     detailsEpisode?.let { episode ->
         EpisodeDetails(
@@ -154,7 +186,7 @@ fun PodcastContent(
                 },
                 navigationIcon = {
                     if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -164,9 +196,7 @@ fun PodcastContent(
     ) { scaffoldPadding ->
         when {
             isLoading && page == null -> {
-                Box(Modifier.fillMaxSize().padding(scaffoldPadding), contentAlignment = Alignment.Center) {
-                    ContainedLoadingIndicator()
-                }
+                PodcastLoadingPlaceholder(Modifier.padding(scaffoldPadding))
             }
 
             page == null -> {
@@ -175,15 +205,16 @@ fun PodcastContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(error ?: stringResource(Res.string.unable_to_load_podcast), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.unable_to_load_podcast), color = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
                 }
             }
 
             else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                DragScrollableColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
                     contentPadding =
                         PaddingValues(
                             start = 16.dp,
@@ -206,7 +237,8 @@ fun PodcastContent(
                     itemsIndexed(page.episodes, key = { _, it -> it.id }) { index, episode ->
                         EpisodeRow(
                             episode = episode,
-                            shape = groupedShape(index, page.episodes.size),
+                            isFirst = index == 0,
+                            isLast = index == page.episodes.lastIndex,
                             isActive = episode.id == currentEpisodeId,
                             isPlaying = isPlaying,
                             onClick = { onEpisodeClick(episode) },
@@ -218,8 +250,62 @@ fun PodcastContent(
                             onShowDetails = { detailsEpisode = episode },
                         )
                     }
+                    if (error != null) {
+                        item(key = "podcast_load_error") {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(error, color = MaterialTheme.colorScheme.error)
+                                Button(onClick = onRetry, enabled = !isLoading, shapes = ButtonDefaults.shapes()) {
+                                    Text(stringResource(Res.string.retry))
+                                }
+                            }
+                        }
+                    } else if (page.continuation != null && onLoadMore != null) {
+                        item(key = "podcast_load_more") {
+                            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                if (isLoading) ContainedLoadingIndicator()
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PodcastLoadingPlaceholder(modifier: Modifier = Modifier) {
+    val loading = stringResource(Res.string.loading)
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(
+        modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .semantics { contentDescription = loading }
+            .loadingShimmer(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(color))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(Modifier.fillMaxWidth().height(24.dp).background(color))
+                Spacer(Modifier.fillMaxWidth(0.6f).height(16.dp).background(color))
+            }
+        }
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(color),
+        )
+        repeat(6) {
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(100.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(color),
+            )
         }
     }
 }
@@ -265,12 +351,12 @@ private fun PodcastHeader(
     }
     val actions: @Composable () -> Unit = {
         FlowRow(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().padding(end = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty()) {
+            Button(onClick = onPlay, enabled = page.episodes.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.play_latest))
@@ -281,12 +367,13 @@ private fun PodcastHeader(
                 onClick = onToggleSaved,
                 enabled = !isSaving,
                 modifier =
-                    Modifier.semantics {
+                    Modifier.weight(1f).semantics {
                         if (isSaving) {
                             contentDescription = saveLabel
                             stateDescription = loadingLabel
                         }
                     },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(saveLabel, modifier = Modifier.alpha(if (isSaving) 0f else 1f))
@@ -297,7 +384,7 @@ private fun PodcastHeader(
                     }
                 }
             }
-            FilledTonalIconButton(onClick = onMenuClick) {
+            FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }
@@ -354,7 +441,8 @@ private fun formatEpisodeDuration(seconds: Long): String {
 @Composable
 private fun EpisodeRow(
     episode: EpisodeItem,
-    shape: Shape,
+    isFirst: Boolean,
+    isLast: Boolean,
     isActive: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
@@ -366,14 +454,35 @@ private fun EpisodeRow(
     onShowDetails: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val progress = episodeProgressFraction(episode.id, episode.duration, episode.playbackProgressPercent)
+    // Played and in-progress episodes stand out from unplayed ones at a glance.
+    val (cornerScale, primaryTint) =
+        when {
+            progress == null -> 1f to 0f
+            progress >= 1f -> 2f to 0.24f
+            else -> 1.5f to 0.12f
+        }
+    val shape =
+        segmentedGroupShape(
+            isFirst,
+            isLast,
+            isPressed,
+            outer = uiEnhanced(16.dp, 20.dp) * cornerScale,
+            inner = 4.dp * cornerScale,
+        )
     Card(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .clickable(onClick = onClick)
+                .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
                 .onSecondaryClick { showMenu = true },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = lerp(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.primary, primaryTint),
+            ),
         shape = shape,
     ) {
         Column(Modifier.padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp)) {
@@ -400,33 +509,35 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
-                    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                        EpisodeAction(
-                            stringResource(if (episode.saved) Res.string.remove_from_saved_episodes else Res.string.save_episode),
-                        ) {
-                            showMenu = false
-                            onToggleSaved()
-                        }
-                        EpisodeAction(stringResource(Res.string.play_next)) {
-                            showMenu = false
-                            onPlayNext()
-                        }
-                        EpisodeAction(stringResource(Res.string.add_to_queue)) {
-                            showMenu = false
-                            onAddToQueue()
-                        }
-                        if (onDownload != null) {
-                            EpisodeAction(stringResource(Res.string.action_download)) {
+                    DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            EpisodeAction(
+                                stringResource(if (episode.saved) Res.string.remove_from_saved_episodes else Res.string.save_episode),
+                            ) {
                                 showMenu = false
-                                onDownload()
+                                onToggleSaved()
                             }
-                        }
-                        EpisodeAction(stringResource(Res.string.share)) {
-                            showMenu = false
-                            onShare()
+                            EpisodeAction(stringResource(Res.string.play_next)) {
+                                showMenu = false
+                                onPlayNext()
+                            }
+                            EpisodeAction(stringResource(Res.string.add_to_queue)) {
+                                showMenu = false
+                                onAddToQueue()
+                            }
+                            if (onDownload != null) {
+                                EpisodeAction(stringResource(Res.string.action_download)) {
+                                    showMenu = false
+                                    onDownload()
+                                }
+                            }
+                            EpisodeAction(stringResource(Res.string.share)) {
+                                showMenu = false
+                                onShare()
+                            }
                         }
                     }
                 }
@@ -441,6 +552,7 @@ private fun EpisodeRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                EpisodePlayedIndicator(episode.id, episode.duration, serverProgressPercent = episode.playbackProgressPercent)
                 val stats = episodeStats(episode)
                 if (stats.isNotBlank()) {
                     Text(
@@ -459,9 +571,8 @@ private fun EpisodeRow(
 @Composable
 private fun episodeStats(episode: EpisodeItem): String =
     listOfNotNull(
-        episode.viewCountText,
-        episode.publishDateText,
-        episode.duration?.let { formatEpisodeDuration(it) },
+        episode.subtitle ?: listOfNotNull(episode.viewCountText, episode.publishDateText).joinToString(" • ").takeIf(String::isNotBlank),
+        episode.durationText ?: episode.duration?.let { formatEpisodeDuration(it) },
     ).joinToString(" • ")
 
 /** Descriptions often carry "=====" rules and long blank runs; tidy them for reading. */
@@ -489,7 +600,7 @@ private fun EpisodeDetailsBody(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            FilledIconButton(onClick = onPlay, modifier = Modifier.size(56.dp)) {
+            FilledIconButton(onClick = onPlay, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play), Modifier.size(32.dp))
             }
         }
@@ -509,7 +620,7 @@ private fun EpisodeDetailsBody(
         }
         HorizontalDivider()
         val description = episode.description?.let(::cleanDescription)?.takeIf(String::isNotBlank)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f, fill = false).verticalScrollWithDrag(rememberScrollState())) {
             if (description != null) {
                 // ExpandableText only for its clickable links; collapsed lines are unlimited so the toggle never shows.
                 ExpandableText(
@@ -543,7 +654,12 @@ private fun EpisodeDetails(
         AlertDialog(
             onDismissRequest = onDismiss,
             text = { EpisodeDetailsBody(episode, onPlay, channelId, onChannelClick, Modifier.width(420.dp)) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     } else {
         ModalBottomSheet(
@@ -567,17 +683,4 @@ private fun EpisodeAction(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(text = { Text(text) }, onClick = onClick)
-}
-
-/** Stacked-card shape: outer corners on the first/last item, tight inner corners between. */
-@Composable
-private fun groupedShape(
-    index: Int,
-    count: Int,
-): Shape {
-    val outer = uiEnhanced(16.dp, 20.dp)
-    val inner = 4.dp
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }

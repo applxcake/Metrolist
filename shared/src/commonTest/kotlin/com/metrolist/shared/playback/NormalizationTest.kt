@@ -31,6 +31,18 @@ class NormalizationTest {
     }
 
     @Test
+    fun normalizationCannotUndoTheCrossfadeVolumeRamp() {
+        val peak = Short.MAX_VALUE
+        val normalizationGain = playbackNormalizationGain(null, true, perceptualLoudnessDb = -17.0)
+        val normalizedThenFaded = normalizationBoostPcm16WithFade(peak, normalizationGain, 0.5f)
+        val normalized = normalizationBoostPcm16(peak, normalizationGain)
+        val expected = (normalized * 0.5f).toInt().toShort()
+
+        assertEquals(expected, normalizedThenFaded)
+        assertEquals(0.5f, normalizedThenFaded.toFloat() / normalized, absoluteTolerance = 0.001f)
+    }
+
+    @Test
     fun limiterIsMonotonicSymmetricAndDoesNotFlattenOrWrapFullScalePeaks() {
         val gain = playbackNormalizationGain(null, true, perceptualLoudnessDb = -17.0)
         var previous = Short.MIN_VALUE

@@ -37,7 +37,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.imageLoader
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.locale.AppLocale
@@ -46,6 +45,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.spotifyimport.SpotifyLoginScreen
 import com.metrolist.android.spotifyimport.androidSpotifyImportManager
+import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.update.AppUpdateManager
@@ -70,19 +70,21 @@ import com.metrolist.shared.generated.resources.app_font_import_custom
 import com.metrolist.shared.generated.resources.app_font_installed
 import com.metrolist.shared.generated.resources.app_font_invalid
 import com.metrolist.shared.generated.resources.app_font_reset
+import com.metrolist.shared.generated.resources.app_font_reset_confirm
 import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.language_hinglish
+import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_failed
-import com.metrolist.shared.generated.resources.theme_palette_style_system_description
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
+import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHostAction
@@ -122,11 +124,15 @@ fun SettingsScreen(
     val audioCacheManager: AudioCacheManager = koinInject()
     val homeViewModel: HomeViewModel = koinViewModel()
     val searchViewModel: SearchViewModel = koinViewModel()
+    val searchState by searchViewModel.shared.uiState.collectAsState()
+    val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
+    LaunchedEffect(searchState.historyMutationFailures) {
+        if (searchState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
+    }
     val scope = rememberCoroutineScope()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val showIconContainers = LocalShowIconContainer.current
     val appUpdateState by AppUpdateManager.state.collectAsState()
     val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
@@ -137,12 +143,8 @@ fun SettingsScreen(
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {
             listOf(SettingsChoice(GlobalYouTube.SYSTEM, systemDefaultLabel)) +
-                Locale
-                    .getAvailableLocales()
+                contentCountryCodes
                     .asSequence()
-                    .map(Locale::getCountry)
-                    .filter(String::isNotBlank)
-                    .distinct()
                     .map { code ->
                         val label =
                             Locale
@@ -205,6 +207,10 @@ fun SettingsScreen(
                 id = "resetFont",
                 title = stringResource(Res.string.app_font_reset),
                 description = stringResource(Res.string.app_font_reset_description),
+                confirmationMessage = if (hasCustomFont) stringResource(Res.string.app_font_reset_confirm) else null,
+                enabled =
+                    hasCustomFont || SharedPreferences.shared.androidActiveFontId != QuickFontManager.SYSTEM_ID ||
+                        SharedPreferences.shared.appFont != FontOption.SYSTEM,
                 onClick = {
                     SharedPreferences.shared.appFont = FontOption.SYSTEM
                     SharedPreferences.shared.androidActiveFontId = QuickFontManager.SYSTEM_ID
@@ -356,6 +362,7 @@ fun SettingsScreen(
             host =
                 SharedSettingsHost(
                     platform = SettingsPlatform.ANDROID,
+                    rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                     onClose = onNavigateBack,
                     onOpenArtist = onNavigateToArtist,
                     onSpotifySignIn = { showSpotifyLogin = true },
@@ -389,15 +396,6 @@ fun SettingsScreen(
                                 )
                             },
                         ),
-                    showIconContainers = showIconContainers,
-                    paletteStyleEnabled =
-                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                            SharedPreferences.shared.dynamicTheme,
-                    paletteStyleDescription =
-                        stringResource(Res.string.theme_palette_style_system_description).takeUnless {
-                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SharedPreferences.shared.materialYouEnabled ||
-                                SharedPreferences.shared.dynamicTheme
-                        },
                     hostChoices =
                         mapOf(
                             SettingsHostChoice.CONTENT_LANGUAGE to contentLanguageChoices,
@@ -481,6 +479,9 @@ fun SettingsScreen(
                                 openSupportedLinks()
                             }
 
+                            SettingsPageId.APPEARANCE_NAVIGATION,
+                            SettingsPageId.PLAYER_QUEUE,
+                            SettingsPageId.CONTENT_HOME,
                             SettingsPageId.APPEARANCE,
                             SettingsPageId.PLAYER,
                             SettingsPageId.CONTENT,
@@ -496,6 +497,7 @@ fun SettingsScreen(
                             SettingsPageId.HIDDEN_LIBRARY_ITEMS,
                             SettingsPageId.BLOCKED_SONGS,
                             SettingsPageId.BLOCKED_ARTISTS,
+                            SettingsPageId.EQUALIZER,
                             SettingsPageId.DISCORD,
                             SettingsPageId.LAST_FM,
                             SettingsPageId.LISTEN_BRAINZ,

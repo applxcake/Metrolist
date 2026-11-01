@@ -6,12 +6,13 @@
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,10 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
-import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.AnimatedCoverVideo
 import com.metrolist.android.ui.components.handleItemClick
@@ -38,9 +37,11 @@ import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.share_album
 import com.metrolist.shared.generated.resources.share_artist
@@ -58,6 +59,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.screens.ArtistScreen
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -82,6 +84,8 @@ fun ArtistScreenHost(
     val sharePlaylistText = stringResource(Res.string.share_playlist)
     val shareAlbumText = stringResource(Res.string.share_album)
     val shareSongText = stringResource(Res.string.share_song)
+    val subscriptionError = stringResource(Res.string.error_occurred)
+    var isSubscribing by remember(artistId) { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
     val currentSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -89,6 +93,8 @@ fun ArtistScreenHost(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uiState by viewModel.shared.uiState.collectAsState()
+    val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
+    val artworkAllowedOnNetwork = Settings.shared.isAnimatedArtworkAllowedOnNetwork(playbackNetwork)
     val info = uiState.artistInfo
     val sections = uiState.sections
     val sectionBrowseIds = uiState.sectionBrowseIds
@@ -121,10 +127,16 @@ fun ArtistScreenHost(
         viewModel.shared.refreshAppleMusicArtwork()
     }
 
+    val playbackErrorText = stringResource(Res.string.error_occurred)
+
     fun playArtistSongs(shuffle: Boolean) {
         val artist = displayArtist ?: return
         scope.launch {
-            val songs = GlobalYouTubeRepository.instance.getArtistSongs(artist.id, ArtistPageResult(sections, sectionBrowseIds))
+            val songs =
+                GlobalYouTubeRepository.instance.getArtistSongs(artist.id, ArtistPageResult(sections, sectionBrowseIds)) {
+                    Toast.makeText(context, playbackErrorText, Toast.LENGTH_SHORT).show()
+                }
+            if (songs.isEmpty()) return@launch
             if (shuffle) {
                 playerConnection?.shuffleQueue(songs, artist.title, songsOnly = true)
             } else {
@@ -158,15 +170,11 @@ fun ArtistScreenHost(
     }
     val hasHeaderImage = displayArtist?.let { !it.banner.isNullOrBlank() || !it.thumbnail.isNullOrBlank() } == true
     val view = LocalView.current
-    val defaultLightStatusBar = !isSystemInDarkTheme()
-    LifecycleResumeEffect(view, headerVisible, hasHeaderImage, defaultLightStatusBar) {
-        val controller = context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
+    LifecycleResumeEffect(view, headerVisible, hasHeaderImage) {
         val claimed = headerVisible && hasHeaderImage
-        if (claimed) ArtistHeaderStatusBar.owners++
-        controller?.isAppearanceLightStatusBars = ArtistHeaderStatusBar.owners == 0 && defaultLightStatusBar
+        if (claimed) SystemBarAppearance.imageOwners++
         onPauseOrDispose {
-            if (claimed) ArtistHeaderStatusBar.owners--
-            controller?.isAppearanceLightStatusBars = ArtistHeaderStatusBar.owners == 0 && defaultLightStatusBar
+            if (claimed) SystemBarAppearance.imageOwners--
         }
     }
 
@@ -186,7 +194,10 @@ fun ArtistScreenHost(
                 if (title !in uiState.failedSections) viewModel.shared.loadSection(title)
             }
             if (title in uiState.failedSections) {
-                TextButton(onClick = { viewModel.shared.loadSection(title) }) { Text(stringResource(Res.string.retry)) }
+                TextButton(
+                    onClick = { viewModel.shared.loadSection(title) },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.retry)) }
             } else {
                 ContainedLoadingIndicator()
             }
@@ -195,15 +206,24 @@ fun ArtistScreenHost(
         errorMessage = uiState.errorMessage,
         onRefresh = ::refresh,
         onItemClick = { item ->
-            handleItemClick(
-                item,
-                { id -> onNavigateToAlbum(id, sections.values.flatten().filterIsInstance<AlbumItem>()) },
-                onNavigateToArtist,
-                onNavigateToPlaylist,
-                onNavigateToPodcast,
-                playerConnection,
-                scope,
-            )
+            val tracks =
+                sections.values
+                    .firstOrNull { section -> section.any { it is SongItem && it.id == item.id } }
+                    ?.filterIsInstance<SongItem>()
+                    .orEmpty()
+            if (item is SongItem && tracks.isNotEmpty()) {
+                playerConnection?.playQueue(tracks, startIndex = tracks.indexOfFirst { it.id == item.id }, finite = true)
+            } else {
+                handleItemClick(
+                    item,
+                    { id -> onNavigateToAlbum(id, sections.values.flatten().filterIsInstance<AlbumItem>()) },
+                    onNavigateToArtist,
+                    onNavigateToPlaylist,
+                    onNavigateToPodcast,
+                    playerConnection,
+                    scope,
+                )
+            }
         },
         onItemLongClick = { item ->
             when (item) {
@@ -240,17 +260,28 @@ fun ArtistScreenHost(
         showSubscribe = true,
         onSubscribeClick = {
             displayArtist?.let { artist ->
-                isSubscribed = !isSubscribed
-                viewModel.shared.subscribe(artist.id, isSubscribed)
+                if (!isSubscribing) {
+                    isSubscribing = true
+                    scope.launch {
+                        try {
+                            val requested = !isSubscribed
+                            if (viewModel.shared.subscribe(artist.id, requested)) {
+                                isSubscribed = requested
+                            } else {
+                                Toast.makeText(context, subscriptionError, Toast.LENGTH_SHORT).show()
+                            }
+                        } finally {
+                            isSubscribing = false
+                        }
+                    }
+                }
             }
         },
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
-        showMonthlyListeners = Settings.shared.showMonthlyListeners,
-        showSubscriberCount = Settings.shared.showArtistSubscriberCount,
-        description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
+        description = displayArtist?.description?.takeIf(String::isNotBlank),
         headerVideoLayer =
             uiState.appleMusicVideoUrl
-                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
+                ?.takeIf { Settings.shared.enableAppleMusicArtistVideos && artworkAllowedOnNetwork }
                 ?.let { url -> { modifier -> AnimatedCoverVideo(url = url, modifier = modifier) } },
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         overlay = {
@@ -298,7 +329,7 @@ fun ArtistScreenHost(
             }
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(
-                    artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
+                    artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank)),
                     onDismiss = { showArtistMenu = false },
                     onShuffle = { playArtistSongs(true) },
                     onShare = {
@@ -370,9 +401,4 @@ fun ArtistScreenHost(
             }
         },
     )
-}
-
-// Artist screens overlap during navigation transitions, so light icons stay until the last header releases them.
-private object ArtistHeaderStatusBar {
-    var owners = 0
 }

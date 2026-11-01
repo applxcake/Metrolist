@@ -404,6 +404,7 @@ object LyricsRomanizer {
     internal suspend fun prepareJapaneseRomanizationIfNeeded(
         fullText: String,
         enabledLanguages: Set<String>,
+        prepare: suspend () -> Boolean = ::prepareJapaneseRomanizer,
     ): Boolean {
         val prefersJapaneseHan = prefersJapaneseHanReading(fullText, enabledLanguages)
         val needsDictionary =
@@ -414,7 +415,7 @@ object LyricsRomanizer {
         if (!needsDictionary) {
             return false
         }
-        return prepareJapaneseRomanizer()
+        return prepare()
     }
 
     private fun usesJapaneseReading(

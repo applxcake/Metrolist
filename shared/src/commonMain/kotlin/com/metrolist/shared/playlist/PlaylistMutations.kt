@@ -18,6 +18,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
+class PlaylistPartiallyUpdatedException(
+    val updatedName: String,
+    cause: Throwable,
+) : Exception(cause)
+
 private val playlistBookmarkMutex = Mutex()
 
 suspend fun setStoredPlaylistBookmarked(
@@ -83,14 +88,19 @@ suspend fun removeSongsFromStoredPlaylist(
         val matchedPairs =
             songs.map { song ->
                 val occurrence =
-                    song.playlistSetVideoId?.let { setVideoId ->
-                        available.firstOrNull { it.map.setVideoId == setVideoId }
-                    } ?: available.firstOrNull { it.map.songId == song.id }
+                    if (remoteId == null && song.playlistLocalMappingId != null) {
+                        available.firstOrNull { it.map.id == song.playlistLocalMappingId && it.map.songId == song.id }
+                    } else if (remoteId != null && song.playlistSetVideoId != null) {
+                        available.firstOrNull { it.map.setVideoId == song.playlistSetVideoId }
+                    } else {
+                        available.firstOrNull { it.map.songId == song.id }
+                    }
                 occurrence?.also { available.remove(it) }
                 song to occurrence
             }
 
-        if (remoteId != null && repository.canManagePlaylists()) {
+        if (remoteId != null) {
+            check(repository.canManagePlaylists()) { "YouTube Music sign-in is required" }
             val remoteRemovals =
                 matchedPairs.map { (song, matchedOccurrence) ->
                     val setVideoId =
@@ -102,7 +112,7 @@ suspend fun removeSongsFromStoredPlaylist(
         }
 
         val matchedEntities = matchedPairs.mapNotNull { it.second }
-        if (matchedEntities.isNotEmpty()) {
+        if (entity != null || matchedEntities.isNotEmpty()) {
             val targetLocalId = entity?.id ?: localId
             playlistAddMutex.withLock {
                 database.withDatabaseTransaction {
@@ -116,11 +126,45 @@ suspend fun removeSongsFromStoredPlaylist(
                     }
                     dao.update(
                         currentEntity.copy(
-                            remoteSongCount = currentEntity.remoteSongCount?.let { (it - currentMappings.size).coerceAtLeast(0) },
+                            remoteSongCount =
+                                if (remoteId != null && currentMappings.size != songs.size) {
+                                    // A missing occurrence means this cached membership is incomplete.
+                                    null
+                                } else {
+                                    currentEntity.remoteSongCount?.let { (it - currentMappings.size).coerceAtLeast(0) }
+                                },
                             lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                         ),
                     )
                 }
+            }
+        }
+    }
+
+suspend fun moveSongInLocalPlaylist(
+    database: MusicDatabase,
+    playlistId: String,
+    mappingId: Int,
+    successorMappingId: Int?,
+): Result<Unit> =
+    playlistMutation {
+        playlistAddMutex.withLock {
+            database.withDatabaseTransaction {
+                val dao = database.dao()
+                val entity = checkNotNull(dao.findPlaylistEntity(playlistId))
+                check(remotePlaylistId(entity, playlistId) == null && entity.isEditable)
+                val mappings = dao.playlistSongMaps(entity.id, 0)
+                val moving = checkNotNull(mappings.firstOrNull { it.id == mappingId })
+                val successor = successorMappingId?.let { id -> checkNotNull(mappings.firstOrNull { it.id == id }) }
+                require(successor?.id != moving.id)
+                val destination =
+                    when {
+                        successor == null -> mappings.last().position
+                        successor.position > moving.position -> successor.position - 1
+                        else -> successor.position
+                    }
+                dao.move(entity.id, moving.position, destination)
+                dao.update(entity.copy(lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC)))
             }
         }
     }
@@ -146,6 +190,24 @@ suspend fun removeSongFromLocalPlaylist(
                     lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                 ),
             )
+        }
+    }
+
+suspend fun moveSongInLocalPlaylist(
+    database: MusicDatabase,
+    playlistId: String,
+    fromMappingId: Int,
+    toMappingId: Int,
+): Result<Unit> =
+    playlistMutation {
+        database.withDatabaseTransaction {
+            val dao = database.dao()
+            val playlist = checkNotNull(dao.findPlaylistEntity(playlistId))
+            check(playlist.browseId == null && playlist.isEditable)
+            val mappings = dao.playlistSongMaps(playlist.id, 0)
+            val from = checkNotNull(mappings.firstOrNull { it.id == fromMappingId })
+            val to = checkNotNull(mappings.firstOrNull { it.id == toMappingId })
+            dao.move(playlist.id, from.position, to.position)
         }
     }
 
@@ -185,7 +247,10 @@ suspend fun updateStoredPlaylist(
                 updateLocalPlaylist(database, entity, normalizedName, entity?.description)
             }
             if (normalizedDescription != currentDescription.orEmpty()) {
-                repository.setPlaylistDescription(remoteId, normalizedDescription).getOrThrow()
+                val result = repository.setPlaylistDescription(remoteId, normalizedDescription)
+                val error = result.exceptionOrNull()
+                if (error != null && normalizedName != currentName) throw PlaylistPartiallyUpdatedException(normalizedName, error)
+                result.getOrThrow()
             }
         }
         updateLocalPlaylist(database, entity, normalizedName, normalizedDescription.ifEmpty { null })
@@ -196,13 +261,14 @@ suspend fun setStoredPlaylistCover(
     repository: YouTubeRepository,
     id: String,
     coverUrl: String,
+    playlist: PlaylistItem? = null,
 ): Result<Unit> =
     playlistMutation {
         val normalized = coverUrl.trim()
         require(normalized.isNotEmpty()) { "Playlist cover must not be empty" }
         database.withDatabaseTransaction {
-            val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
-            database.dao().update(
+            val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
+            database.dao().upsert(
                 entity.copy(
                     customThumbnailUrl = normalized,
                     lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
@@ -216,25 +282,46 @@ suspend fun uploadStoredPlaylistCover(
     repository: YouTubeRepository,
     id: String,
     image: ByteArray,
+    playlist: PlaylistItem? = null,
 ): Result<String?> =
     playlistMutation {
         require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
-        val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
+        val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
+        // The loaded page reflects current ownership; a stored row can be stale. YouTube still enforces it.
+        val isEditable = entity.isEditable || (playlist?.isEditable == true && !playlist.isLocal)
+        check(isEditable) { "Playlist cover cannot be uploaded to a read-only playlist" }
         val remoteId = remotePlaylistId(entity, id) ?: throw IllegalStateException("Playlist is not synced")
         val remoteThumbnail = repository.setPlaylistThumbnail(remoteId, image).getOrThrow()
         val effective = remoteThumbnail?.takeIf { it.isNotBlank() }
         database.withDatabaseTransaction {
-            val current = database.dao().findPlaylistEntity(entity.id) ?: throw NoSuchElementException()
-            database.dao().update(
+            val current = database.dao().findPlaylistEntity(entity.id) ?: entity
+            database.dao().upsert(
                 current.copy(
                     customThumbnailUrl = effective ?: current.customThumbnailUrl,
                     thumbnailUrl = effective ?: current.thumbnailUrl,
+                    isEditable = isEditable,
                     lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                 ),
             )
         }
         effective
     }
+
+private fun unsavedRemotePlaylistEntity(
+    id: String,
+    playlist: PlaylistItem?,
+): PlaylistEntity =
+    playlist?.takeUnless { it.isLocal }?.let {
+        PlaylistEntity(
+            id = id,
+            name = it.title,
+            browseId = id.removePrefix("VL"),
+            thumbnailUrl = it.thumbnail,
+            isEditable = it.isEditable,
+            description = it.description,
+            bookmarkedAt = null,
+        )
+    } ?: throw NoSuchElementException()
 
 suspend fun removeStoredPlaylistCover(
     database: MusicDatabase,
@@ -245,7 +332,7 @@ suspend fun removeStoredPlaylistCover(
         val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
         val remoteId = remotePlaylistId(entity, id)
         val remoteThumbnail =
-            if (remoteId != null && repository.canManagePlaylists()) {
+            if (remoteId != null && entity.isEditable && repository.canManagePlaylists()) {
                 repository.removePlaylistThumbnail(remoteId).getOrThrow()
             } else {
                 null
@@ -274,22 +361,27 @@ suspend fun deleteStoredPlaylist(
         val remoteId = remotePlaylistId(entity, id)
         if (remoteId == null && entity == null) throw NoSuchElementException()
         val canManageRemote = remoteId != null && repository.canManagePlaylists()
+        check(remoteId == null || canManageRemote || entity?.isEditable != true) {
+            "Authentication is required to delete an owned YouTube playlist"
+        }
         if (remoteId != null && canManageRemote) {
             repository.deletePlaylist(remoteId).getOrThrow()
         }
-        if (entity != null) {
-            database.dao().clearPlaylist(entity.id)
-            database.dao().delete(entity)
-        }
-        val normalizedId = id.removePrefix("VL")
-        database.dao().clearPlaylist(id)
-        database.dao().clearPlaylist(normalizedId)
-        database.dao().deletePlaylistById(normalizedId)
-        database.dao().deletePlaylistById(id)
-        database.dao().deletePlaylistById("VL$normalizedId")
-        if (remoteId != null && canManageRemote) {
-            LibraryDeletionTracker.trackDeletedPlaylist(id)
-            LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+        database.withDatabaseTransaction {
+            if (remoteId != null && canManageRemote) {
+                LibraryDeletionTracker.trackDeletedPlaylist(id)
+                LibraryDeletionTracker.trackDeletedPlaylist(remoteId)
+            }
+            if (entity != null) {
+                database.dao().clearPlaylist(entity.id)
+                database.dao().delete(entity)
+            }
+            val normalizedId = id.removePrefix("VL")
+            database.dao().clearPlaylist(id)
+            database.dao().clearPlaylist(normalizedId)
+            database.dao().deletePlaylistById(normalizedId)
+            database.dao().deletePlaylistById(id)
+            database.dao().deletePlaylistById("VL$normalizedId")
         }
     }
 

@@ -27,6 +27,65 @@ class ContentRegionLocaleTest {
     private fun freshSettings(): Settings = Settings(MapSettings())
 
     @Test
+    fun invalidSavedCountriesReturnToSystemAndInvalidateStaleRegionData() {
+        for (country in listOf("150", "EU", "001")) {
+            val settings =
+                freshSettings().apply {
+                    contentCountry = country
+                    lastResolvedContentCountry = country
+                    visitorData = "stale-visitor"
+                    lastHomePageJson = "stale-home"
+                }
+            GlobalYouTube.innerTube.visitorData = "stale-visitor"
+
+            GlobalYouTube.applyContentRegion(
+                contentCountry = settings.contentCountry,
+                contentLanguage = "nl",
+                systemCountry = "NL",
+                systemLanguage = "pl",
+                settings = settings,
+            )
+
+            assertEquals(GlobalYouTube.SYSTEM, settings.contentCountry, country)
+            assertEquals("NL", GlobalYouTube.innerTube.locale.gl, country)
+            assertEquals("nl", GlobalYouTube.innerTube.locale.hl, country)
+            assertEquals("NL", settings.lastResolvedContentCountry, country)
+            assertEquals("", settings.visitorData, country)
+            assertNull(GlobalYouTube.innerTube.visitorData, country)
+            assertEquals("", settings.lastHomePageJson, country)
+
+            settings.visitorData = "fresh-visitor"
+            settings.lastHomePageJson = "fresh-home"
+            GlobalYouTube.applyContentRegion(
+                contentCountry = settings.contentCountry,
+                contentLanguage = "nl",
+                systemCountry = "NL",
+                systemLanguage = "pl",
+                settings = settings,
+            )
+            assertEquals("fresh-visitor", settings.visitorData, country)
+            assertEquals("fresh-home", settings.lastHomePageJson, country)
+        }
+    }
+
+    @Test
+    fun validSavedCountryRemainsIndependentOfSystemRegion() {
+        val settings = freshSettings().apply { contentCountry = "NL" }
+
+        GlobalYouTube.applyContentRegion(
+            contentCountry = settings.contentCountry,
+            contentLanguage = GlobalYouTube.SYSTEM,
+            systemCountry = "PL",
+            systemLanguage = "pl",
+            settings = settings,
+        )
+
+        assertEquals("NL", settings.contentCountry)
+        assertEquals("NL", GlobalYouTube.innerTube.locale.gl)
+        assertEquals("pl", GlobalYouTube.innerTube.locale.hl)
+    }
+
+    @Test
     fun systemLanguageAndCountryResolvesToSystemLocale() {
         val settings = freshSettings()
         GlobalYouTube.applyContentRegion(
@@ -39,6 +98,67 @@ class ContentRegionLocaleTest {
         val locale = GlobalYouTube.innerTube.locale
         assertEquals("it", locale.hl)
         assertEquals("IT", locale.gl)
+    }
+
+    @Test
+    fun fullSystemLanguageTagsUseTheirLanguageCodeInHomeRequests() =
+        runBlocking {
+            for ((tag, language) in listOf(
+                "en-ID" to "en",
+                "fr-CA" to "fr",
+                "nl_NL" to "nl",
+                "zh-Hant-TW" to "zh",
+                "de-DE-u-co-phonebk" to "de",
+            )) {
+                val settings =
+                    freshSettings().apply {
+                        lastResolvedContentCountry = "ID"
+                        lastResolvedContentLanguage = tag
+                        lastHomePageJson = "stale-home"
+                        visitorData = "same-region-visitor"
+                    }
+                GlobalYouTube.applyContentRegion(
+                    contentCountry = GlobalYouTube.SYSTEM,
+                    contentLanguage = GlobalYouTube.SYSTEM,
+                    systemCountry = "ID",
+                    systemLanguage = tag,
+                    settings = settings,
+                )
+                val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+                val innerTube = clientWithContentNegotiation(engine)
+                try {
+                    innerTube.locale = GlobalYouTube.innerTube.locale
+                    innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
+
+                    val request = engine.requestHistory.single()
+                    val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                    val client = body["context"]!!.jsonObject["client"]!!.jsonObject
+                    assertEquals(language, client["hl"]!!.jsonPrimitive.content, tag)
+                    assertEquals("ID", client["gl"]!!.jsonPrimitive.content, tag)
+                    assertEquals("$language-ID,$language;q=0.9", request.headers[HttpHeaders.AcceptLanguage], tag)
+                    assertEquals(language, settings.lastResolvedContentLanguage, tag)
+                    assertEquals("", settings.lastHomePageJson, tag)
+                    assertEquals("same-region-visitor", settings.visitorData, tag)
+                } finally {
+                    innerTube.close()
+                    innerTube.httpClient.close()
+                }
+            }
+        }
+
+    @Test
+    fun explicitRegionalContentLanguageIsPreservedWithAFullSystemTag() {
+        val settings = freshSettings()
+        GlobalYouTube.applyContentRegion(
+            contentCountry = "CA",
+            contentLanguage = "pt-BR",
+            systemCountry = "ID",
+            systemLanguage = "en-ID",
+            settings = settings,
+        )
+
+        assertEquals(YouTubeLocale(gl = "CA", hl = "pt-BR"), GlobalYouTube.innerTube.locale)
+        assertEquals("pt-BR", settings.lastResolvedContentLanguage)
     }
 
     @Test

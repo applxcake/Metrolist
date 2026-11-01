@@ -11,6 +11,45 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackReducerTest {
     @Test
+    fun pitchCommandsValidateBoundsAndPreserveSpeedAndQueue() {
+        val state = DcLocalPlaybackState(positionMs = 1234L, speed = 1.25f, pitch = 0.8f)
+        val command = DcPlaybackCommand(DcPlaybackAction.PITCH)
+        assertNull(reduceDcPlayback(state, command))
+        for (pitch in listOf(0.49f, 2.01f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertNull(reduceDcPlayback(state, command.copy(pitch = pitch)))
+            assertFalse(validDcPlayback(state.copy(pitch = pitch)))
+        }
+        for (pitch in listOf(0.5f, 1f, 2f)) {
+            val change = reduceDcPlayback(state, command.copy(pitch = pitch))!!
+            assertEquals(state.copy(pitch = pitch), change.playback)
+            assertFalse(change.trackChanged)
+            assertTrue(validDcPlayback(change.playback))
+        }
+        assertEquals(0.8f, reduceDcPlayback(state, DcPlaybackCommand(DcPlaybackAction.SPEED, speed = 1.5f))!!.playback.pitch)
+    }
+
+    @Test
+    fun volumeCommandsValidateBoundsAndLeavePlaybackUntouched() {
+        val state = DcLocalPlaybackState(positionMs = 1234L, speed = 1.25f, volume = 0.4f)
+        val command = DcPlaybackCommand(DcPlaybackAction.VOLUME)
+        assertNull(reduceDcPlayback(state, command))
+        for (volume in listOf(-0.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertNull(reduceDcPlayback(state, command.copy(volume = volume)))
+            assertFalse(validDcPlayback(state.copy(volume = volume)))
+        }
+        for (volume in listOf(0f, 0.6f, 1f)) {
+            val change = reduceDcPlayback(state, command.copy(volume = volume))!!
+            assertEquals(state.copy(volume = volume), change.playback)
+            assertFalse(change.trackChanged)
+            assertTrue(validDcPlayback(change.playback))
+            assertEquals(
+                command.copy(volume = volume),
+                DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command.copy(volume = volume))),
+            )
+        }
+    }
+
+    @Test
     fun shuffledReplacementPreservesCanonicalOrderAndSelectedOccurrence() {
         val duplicate = SongItem("same", "Same", null, emptyList(), null)
         val songs = listOf(duplicate, duplicate, SongItem("last", "Last", null, emptyList(), null))
@@ -33,6 +72,25 @@ class DeviceConnectPlaybackReducerTest {
             reduceDcPlayback(shuffled.playback, DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = false))!!
         assertEquals(songs, unshuffled.playback.queue.displayedItems)
         assertEquals(1, unshuffled.playback.queue.currentIndex)
+    }
+
+    @Test
+    fun historyFreeShuffledReplacementQueuesEveryOtherSong() {
+        val songs = (0 until 5).map { SongItem("s$it", "Song $it", null, emptyList(), null) }
+        val command =
+            DcPlaybackCommand(
+                action = DcPlaybackAction.REPLACE_QUEUE,
+                songs = songs,
+                index = 4,
+                enabled = true,
+                preserveHistory = false,
+            )
+        val queue = reduceDcPlayback(DcLocalPlaybackState(), command)!!.playback.queue
+
+        assertEquals(0, queue.currentIndex)
+        assertEquals(songs[4], queue.displayedItems.first())
+        assertEquals(songs.toSet(), queue.displayedItems.toSet())
+        assertEquals(command, DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command)))
     }
 
     @Test
@@ -75,8 +133,8 @@ class DeviceConnectPlaybackReducerTest {
             )
             assertTrue(validDcPlayback(change.playback))
             val unshuffled = reduceDcPlayback(change.playback, DcPlaybackCommand(DcPlaybackAction.SHUFFLE, enabled = false))!!
-            assertEquals(listOf(replacement, duplicate, duplicate), unshuffled.playback.queue.displayedItems)
-            assertEquals(0, unshuffled.playback.queue.currentIndex)
+            assertEquals(listOf(duplicate, replacement, duplicate), unshuffled.playback.queue.displayedItems)
+            assertEquals(1, unshuffled.playback.queue.currentIndex)
         }
     }
 
@@ -98,6 +156,31 @@ class DeviceConnectPlaybackReducerTest {
         )
         assertNull(reduceDcPlayback(state, selection.copy(toIndex = 3)))
         assertNull(reduceDcPlayback(state, selection.copy(toIndex = -2)))
+    }
+
+    @Test
+    fun batchOrderKeepsCurrentPlaybackAndDuplicateShuffleIdentity() {
+        val duplicate = SongItem("same", "Same", null, emptyList(), null)
+        val queue =
+            MusicQueue().apply {
+                setQueue(List(4) { duplicate }, 2)
+                toggleShuffle()
+            }
+        val state = DcLocalPlaybackState(queue = queue.snapshot(), playing = true, positionMs = 1234, ready = true)
+        val command = DcPlaybackCommand(DcPlaybackAction.REORDER, order = listOf(3, 0, 2, 1))
+        assertEquals(command, DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command)))
+        queue.reorder(command.order)
+        val change = requireNotNull(reduceDcPlayback(state, command))
+        assertTrue(command.isQueueIndexed())
+        assertFalse(change.trackChanged)
+        assertEquals(state.copy(queue = queue.snapshot()), change.playback)
+        assertNull(reduceDcPlayback(state, command.copy(order = listOf(0, 0, 2, 3))))
+        assertNull(reduceDcPlayback(state, command.copy(order = listOf(0, 1, 2))))
+        val advanced = state.copy(queue = state.queue.copy(currentIndex = 3), positionMs = 5678)
+        val afterAdvance = requireNotNull(reduceDcPlayback(advanced, command))
+        assertEquals(0, afterAdvance.playback.queue.currentIndex)
+        assertEquals(5678L, afterAdvance.playback.positionMs)
+        assertFalse(afterAdvance.trackChanged)
     }
 
     @Test

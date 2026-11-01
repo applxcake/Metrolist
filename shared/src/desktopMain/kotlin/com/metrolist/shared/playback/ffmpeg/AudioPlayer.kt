@@ -16,12 +16,21 @@ internal enum class AudioPlayerFailureSource {
 class AudioPlayer(
     private val onPlaybackCompleted: (AudioPlayer) -> Unit = {},
     private val onPlaybackFailed: (AudioPlayer, Throwable) -> Unit = { _, _ -> },
+    private val onStateChanged: () -> Unit = {},
+    private val rendererFactory: (Int, Int) -> AudioRenderer = ::AudioRenderer,
 ) {
     @Volatile
     private var decoder: AudioDecoder? = null
 
     @Volatile
     private var renderer: AudioRenderer? = null
+
+    private val workerSignal = PlaybackWorkerSignal()
+
+    private fun signalStateChanged() {
+        workerSignal.signal()
+        onStateChanged()
+    }
 
     private val preparationLock = Any()
     private var preparationGeneration = 0L
@@ -185,6 +194,7 @@ class AudioPlayer(
                 runCatching { preparedRenderer?.close() }
                 runCatching { d.close() }
             }
+            signalStateChanged()
             committed
         } catch (error: Exception) {
             runCatching { preparedRenderer?.close() }
@@ -201,7 +211,7 @@ class AudioPlayer(
     }
 
     private fun createRenderer(decoder: AudioDecoder): AudioRenderer =
-        AudioRenderer(decoder.sampleRate, decoder.audioChannels).also {
+        rendererFactory(decoder.sampleRate, decoder.audioChannels).also {
             synchronized(preparationLock) {
                 it.setVolume(effectiveVolume())
                 it.normalizationGain = normalizationGain
@@ -232,6 +242,7 @@ class AudioPlayer(
         isPaused = false
         playbackWasRequested = true
         r.resume()
+        signalStateChanged()
         val playbackQueue = frameQueue
 
         // 1. Decoder Thread (Producer): decodes audio into buffer
@@ -244,9 +255,7 @@ class AudioPlayer(
                             playDecodedFrames(
                                 isRunning = { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion },
                                 readFrame = {
-                                    while (isRunning && decoder === d && (isSeeking || isPaused)) {
-                                        Thread.sleep(10)
-                                    }
+                                    workerSignal.awaitWhile { isRunning && decoder === d && (isSeeking || isPaused) }
                                     if (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion) {
                                         d.readPCMFrame(videoFrameListener)
                                     } else {
@@ -257,6 +266,12 @@ class AudioPlayer(
                                     enqueueDecodedFrame(
                                         isCurrent = { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion && !isSeeking },
                                         isPaused = { isPaused },
+                                        awaitResume = {
+                                            workerSignal.awaitWhile {
+                                                isRunning && decoder === d && isPaused &&
+                                                    seekRequestVersion == decodeSeekVersion
+                                            }
+                                        },
                                         offer = {
                                             playbackQueue.offer(
                                                 QueuedAudioFrame(frame, decodeSeekVersion),
@@ -273,12 +288,17 @@ class AudioPlayer(
                                 reportPlaybackFailure(error, AudioPlayerFailureSource.STREAM)
                                 return@Thread
                             }
-                            while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion &&
-                                !playbackQueue.offer(QueuedAudioFrame(null, decodeSeekVersion), 50, TimeUnit.MILLISECONDS)
-                            ) {
-                                // Wait until the renderer has room for the completion marker.
-                            }
-                            while (isRunning && decoder === d && seekRequestVersion == decodeSeekVersion) Thread.sleep(10)
+                            enqueueDecodedFrame(
+                                isCurrent = { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion },
+                                isPaused = { isPaused },
+                                offer = { playbackQueue.offer(QueuedAudioFrame(null, decodeSeekVersion), 50, TimeUnit.MILLISECONDS) },
+                                awaitResume = {
+                                    workerSignal.awaitWhile {
+                                        isRunning && decoder === d && isPaused && seekRequestVersion == decodeSeekVersion
+                                    }
+                                },
+                            )
+                            workerSignal.awaitWhile { isRunning && decoder === d && seekRequestVersion == decodeSeekVersion }
                         }
                     }
                 } catch (_: InterruptedException) {
@@ -307,10 +327,8 @@ class AudioPlayer(
                 var completionClaimed = false
                 try {
                     while (isRunning && renderer === r) {
-                        if (isPaused || isSeeking) {
-                            Thread.sleep(10)
-                            continue
-                        }
+                        workerSignal.awaitWhile { isRunning && renderer === r && (isPaused || isSeeking) }
+                        if (!isRunning || renderer !== r) break
 
                         val frame = playbackQueue.poll(50, TimeUnit.MILLISECONDS) ?: continue
                         if (frame.seekVersion != seekRequestVersion) continue
@@ -330,7 +348,7 @@ class AudioPlayer(
                         }
 
                         if (frame.data.isNotEmpty()) {
-                            r.writePcmData(frame.data)
+                            r.writePcmData(frame.data) { frame.seekVersion == seekRequestVersion && !isSeeking }
                             if (silenceSeekVersion != seekRequestVersion || !r.isLongSilence()) {
                                 silenceSinceNs = 0L
                                 silenceSeekVersion = seekRequestVersion
@@ -357,6 +375,7 @@ class AudioPlayer(
                 } finally {
                     if (renderer === r) {
                         isRunning = false
+                        signalStateChanged()
                         if (completionClaimed && !closeStarted.get()) {
                             onPlaybackCompleted(this)
                         }
@@ -393,11 +412,13 @@ class AudioPlayer(
         isPaused = true
         playbackWasRequested = false
         renderer?.pause()
+        signalStateChanged()
     }
 
     internal fun pauseForHandoff() {
         isPaused = true
         renderer?.pause()
+        signalStateChanged()
     }
 
     fun resume() {
@@ -408,6 +429,7 @@ class AudioPlayer(
             renderer?.resume()
             isPaused = false
         }
+        signalStateChanged()
     }
 
     fun seekTo(position: Long) {
@@ -464,7 +486,10 @@ class AudioPlayer(
                                                     0L to 0L
                                                 }
                                         }
-                                    if (shouldExit) return@Thread
+                                    if (shouldExit) {
+                                        signalStateChanged()
+                                        return@Thread
+                                    }
                                     val (target, requestVersion) = request
                                     if (decoder !== d) return@Thread
                                     playbackQueue.clear()
@@ -507,6 +532,7 @@ class AudioPlayer(
                                         isSeeking = false
                                     }
                                 }
+                                signalStateChanged()
                             }
                         }.apply {
                             name = "AudioSeek-Thread"
@@ -516,6 +542,7 @@ class AudioPlayer(
                 }
             }
         }
+        signalStateChanged()
         return requestVersion
     }
 
@@ -587,6 +614,7 @@ class AudioPlayer(
                 val fraction = (bufferedBytes.toDouble() / totalSize.toDouble()).coerceIn(0.0, 1.0)
                 return (fraction * dur).toLong().coerceIn(0L, dur)
             }
+            return getCurrentPosition().coerceIn(0L, dur)
         }
         return dur
     }
@@ -619,6 +647,9 @@ class AudioPlayer(
     internal val wantsPlayback: Boolean
         get() = playbackWasRequested
 
+    internal val needsProgressSampling: Boolean
+        get() = isRunning && !isPaused && playbackWasRequested
+
     internal val isPrepared: Boolean
         get() = decoder != null
 
@@ -646,6 +677,7 @@ class AudioPlayer(
         isPaused = false
         playbackWasRequested = false
         renderer?.pause()
+        signalStateChanged()
         return true
     }
 
@@ -719,6 +751,8 @@ class AudioPlayer(
         if (playbackFailed.compareAndSet(false, true)) {
             failureSource = source
             isRunning = false
+            renderer?.pause()
+            signalStateChanged()
             onPlaybackFailed(this, error)
         }
     }
@@ -754,7 +788,7 @@ internal inline fun enqueueDecodedFrame(
     isCurrent: () -> Boolean,
     isPaused: () -> Boolean,
     offer: () -> Boolean,
-    awaitResume: () -> Unit = { Thread.sleep(10) },
+    awaitResume: () -> Unit,
 ) {
     while (isCurrent()) {
         if (isPaused()) {

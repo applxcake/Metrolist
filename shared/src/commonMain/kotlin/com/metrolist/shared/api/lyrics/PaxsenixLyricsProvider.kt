@@ -9,6 +9,7 @@ import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
@@ -95,6 +96,7 @@ class PaxsenixLyricsProvider(
     ): List<PaxsenixSearchResult> {
         val response =
             httpClient.prepareGet("$APPLE_MUSIC_API_BASE/${GlobalYouTube.innerTube.locale.gl.lowercase()}/search") {
+                expectSuccess = true
                 parameter("term", query)
                 parameter("types", "songs")
                 parameter("limit", 25)
@@ -153,8 +155,8 @@ class PaxsenixLyricsProvider(
         val targetVariantTags = extractVariantTags(title)
         val targetArtists = splitArtistTokens(artist)
         val targetAlbum = album?.takeIf { it.isNotBlank() }?.let { normalizeForMatch(it) }
-        val targetIsMixed = Regex("""\bmixed\b""").containsMatchIn(title.lowercase())
-        val targetIsRemix = Regex("""\bremix\b""").containsMatchIn(title.lowercase())
+        val targetIsMixed = mixedRegex.containsMatchIn(title.lowercase())
+        val targetIsRemix = remixRegex.containsMatchIn(title.lowercase())
 
         return results
             .map { result ->
@@ -203,8 +205,8 @@ class PaxsenixLyricsProvider(
                     }
 
                 val resultTitleLower = result.trackName.lowercase()
-                if (Regex("""\bmixed\b""").containsMatchIn(resultTitleLower) && !targetIsMixed) score -= 60.0
-                if (Regex("""\bremix\b""").containsMatchIn(resultTitleLower) && !targetIsRemix) score -= 40.0
+                if (mixedRegex.containsMatchIn(resultTitleLower) && !targetIsMixed) score -= 60.0
+                if (remixRegex.containsMatchIn(resultTitleLower) && !targetIsRemix) score -= 40.0
 
                 val resultArtists = splitArtistTokens(result.artistName)
                 val artistOverlap = artistMatchScore(targetArtists, resultArtists)
@@ -232,15 +234,15 @@ class PaxsenixLyricsProvider(
 
     private fun normalizeForMatch(input: String): String {
         var text = input.take(MAX_MATCH_INPUT_CHARS).lowercase()
-        text = text.replace(Regex("""\(.*?\)|\[.*?]|【.*?】"""), " ")
-        text = text.replace(Regex("""\bfeat\.?.*$|\bft\.?.*$"""), " ")
-        text = text.replace(Regex("""[^a-z0-9]+"""), " ")
-        return text.trim().replace(Regex("""\s+"""), " ")
+        text = text.replace(bracketRegex, " ")
+        text = text.replace(featuredRegex, " ")
+        text = text.replace(nonAlphanumericRegex, " ")
+        return text.trim().replace(whitespaceRegex, " ")
     }
 
     private fun splitArtistTokens(artist: String): List<String> =
         artist
-            .split(Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b"""))
+            .split(artistSplitRegex)
             .map { normalizeForMatch(it) }
             .filter { it.isNotEmpty() }
 
@@ -353,6 +355,13 @@ class PaxsenixLyricsProvider(
     }
 
     private companion object {
+        val mixedRegex = Regex("""\bmixed\b""")
+        val remixRegex = Regex("""\bremix\b""")
+        val bracketRegex = Regex("""\(.*?\)|\[.*?]|【.*?】""")
+        val featuredRegex = Regex("""\bfeat\.?.*$|\bft\.?.*$""")
+        val nonAlphanumericRegex = Regex("""[^a-z0-9]+""")
+        val whitespaceRegex = Regex("""\s+""")
+        val artistSplitRegex = Regex("""(?i),|&|\+|/|\bx\b|\bvs\.?\b|\band\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b""")
         const val APPLE_MUSIC_API_BASE = "https://amp-api.music.apple.com/v1/catalog"
         const val APPLE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:95.0) Gecko/20100101 Firefox/95.0"
 
@@ -603,17 +612,19 @@ internal fun enhancedLrcToMlx(
             .song(title = title, artist = artist)
             .agent("v1", AgentType.PERSON)
             .agent("v2", AgentType.PERSON)
+    val sourceOffsetMs = lrcOffsetMs(elrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     var hasLyrics = false
     var pendingLine: MatchResult? = null
     var pendingBackground: String? = null
 
-    fun appendPendingLine() {
+    fun appendPendingLine(nextStartMs: Long? = null) {
         val match = pendingLine ?: return
         val start = MlxParser.tsToMs(match.groupValues[1])
         val agent = match.groupValues[2].takeIf { it.isNotBlank() }
         val content = match.groupValues[3]
-        val mainWords = parsePaxsenixWords(content)
-        val bgWords = pendingBackground?.let(::parsePaxsenixWords)
+        val mainWords = parsePaxsenixWords(content, nextStartMs)
+        val bgWords = pendingBackground?.let { parsePaxsenixWords(it, nextStartMs) }
         val text = stripWordMarkers(content).trim()
         val end = listOfNotNull(mainWords.lastOrNull()?.endMs, bgWords?.lastOrNull()?.endMs).maxOrNull()
         if (mainWords.isNotEmpty() && end != null) {
@@ -633,7 +644,7 @@ internal fun enhancedLrcToMlx(
             pendingBackground = bgMatch.groupValues[1]
         } else {
             val match = paxsenixLineRegex.matchEntire(trimmed) ?: return@forEach
-            appendPendingLine()
+            appendPendingLine(MlxParser.tsToMs(match.groupValues[1]))
             pendingLine = match
         }
     }
@@ -642,7 +653,10 @@ internal fun enhancedLrcToMlx(
     return builder.build().takeIf { hasLyrics }
 }
 
-private fun parsePaxsenixWords(content: String): List<MlxWord> {
+private fun parsePaxsenixWords(
+    content: String,
+    nextStartMs: Long?,
+): List<MlxWord> {
     val timestampMatches = Regex("""<(\d{1,2}:\d{2}[.:]\d{2,3})>""").findAll(content).toList()
     if (timestampMatches.isNotEmpty()) {
         return timestampMatches.mapIndexedNotNull { index, match ->
@@ -658,7 +672,7 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
                     .getOrNull(index + 1)
                     ?.groupValues
                     ?.get(1)
-                    ?.let { MlxParser.tsToMs(it) } ?: (start + 500L)
+                    ?.let { MlxParser.tsToMs(it) } ?: nextStartMs?.takeIf { it > start } ?: (start + 500L)
             MlxWord(text, start, end, hasSpace)
         }
     }

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -34,11 +36,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,6 +97,7 @@ import com.metrolist.shared.generated.resources.shortcut_reload_app
 import com.metrolist.shared.generated.resources.shortcut_seek_backward_forward
 import com.metrolist.shared.generated.resources.shortcut_toggle_captions
 import com.metrolist.shared.generated.resources.shortcut_toggle_device_connect
+import com.metrolist.shared.generated.resources.shortcut_toggle_expanded
 import com.metrolist.shared.generated.resources.shortcut_toggle_fullscreen_video
 import com.metrolist.shared.generated.resources.shortcut_toggle_lyrics
 import com.metrolist.shared.generated.resources.shortcut_toggle_queue
@@ -104,6 +111,7 @@ import com.metrolist.shared.generated.resources.shortcuts_navigation_interface
 import com.metrolist.shared.generated.resources.shortcuts_playback
 import com.metrolist.shared.generated.resources.shortcuts_volume
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -131,7 +139,8 @@ fun ShortcutsOverlay(
 
     val categories = shortcutCategories(modKey, altKey, shiftKey)
 
-    var searchQuery by remember { mutableStateOf("") }
+    val searchState = rememberTextFieldState()
+    val searchQuery = searchState.text.toString()
     val focusRequester = remember { FocusRequester() }
 
     val filteredCategories =
@@ -228,7 +237,7 @@ fun ShortcutsOverlay(
                             color = colorScheme.onSurfaceVariant,
                         )
                     }
-                    IconButton(onClick = onDismiss) {
+                    IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
                             contentDescription = stringResource(Res.string.close),
@@ -259,16 +268,15 @@ fun ShortcutsOverlay(
                         )
                         Spacer(Modifier.width(10.dp))
                         BasicTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
+                            state = searchState,
                             modifier = Modifier.weight(1f).focusRequester(focusRequester),
                             textStyle =
                                 MaterialTheme.typography.bodyMedium.copy(
                                     color = colorScheme.onSurface,
                                 ),
                             cursorBrush = SolidColor(colorScheme.primary),
-                            singleLine = true,
-                            decorationBox = { innerTextField ->
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            decorator = { innerTextField ->
                                 if (searchQuery.isEmpty()) {
                                     Text(
                                         text = stringResource(Res.string.search_shortcuts),
@@ -284,7 +292,7 @@ fun ShortcutsOverlay(
                                 imageVector = MetrolistIcons.Default.Close,
                                 contentDescription = stringResource(Res.string.clear),
                                 tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp).clickable { searchQuery = "" },
+                                modifier = Modifier.size(18.dp).clickable { searchState.setTextAndPlaceCursorAtEnd("") },
                             )
                         }
                     }
@@ -299,7 +307,7 @@ fun ShortcutsOverlay(
                         Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(scrollState)
+                            .verticalScrollWithDrag(scrollState)
                             .padding(horizontal = 24.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
@@ -433,8 +441,9 @@ private fun shortcutCategories(
                     ShortcutItem(stringResource(Res.string.shortcut_play_pause), listOf(listOf("Space"))),
                     ShortcutItem(stringResource(Res.string.shortcut_seek_backward_forward), listOf(listOf("←"), listOf("→"))),
                     ShortcutItem(stringResource(Res.string.shortcut_jump_percent), listOf(listOf("0 – 9"))),
-                    ShortcutItem(stringResource(Res.string.shortcut_next_track), listOf(listOf(modKey, "→"))),
-                    ShortcutItem(stringResource(Res.string.shortcut_previous_track), listOf(listOf(modKey, "←"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_next_track), listOf(listOf(modKey, "→"), listOf("N"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_previous_track), listOf(listOf(modKey, "←"), listOf("P"))),
+                    ShortcutItem(stringResource(Res.string.shortcut_toggle_expanded), listOf(listOf("T"))),
                     ShortcutItem(stringResource(Res.string.shortcut_toggle_shuffle), listOf(listOf("S"))),
                     ShortcutItem(stringResource(Res.string.shortcut_cycle_repeat), listOf(listOf("R"))),
                 ),

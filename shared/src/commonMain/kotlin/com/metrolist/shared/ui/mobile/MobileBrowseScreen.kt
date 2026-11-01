@@ -21,6 +21,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
@@ -57,7 +58,6 @@ internal fun MobileBrowseScreen(
     destination: MobileBrowseDestination,
     onBack: () -> Unit,
     onItemClick: (YTItem, List<SongItem>) -> Unit,
-    onOpenDestination: (MobileBrowseDestination) -> Unit,
     modifier: Modifier = Modifier,
     onSongMenu: ((YTItem) -> Unit)? = null,
 ) {
@@ -114,16 +114,12 @@ internal fun MobileBrowseScreen(
 
     BrowseContent(
         page = remember(page, blockedVersion) { page.copy(sections = BlockedContent.filterSections(page.sections)) },
+        browseId = destination.id,
         isLoading = isLoading,
         isLoadingMore = isLoadingMore,
         onBackClick = onBack,
         onItemClick = onItemClick,
         onItemLongClick = onSongMenu,
-        onSectionClick = { section ->
-            section.browseId?.takeIf(String::isNotBlank)?.let { id ->
-                onOpenDestination(MobileBrowseDestination(id, section.params, section.title))
-            }
-        },
         onLoadMore = ::loadMore,
         modifier = modifier,
         hasMore = page.continuation != null,
@@ -131,5 +127,32 @@ internal fun MobileBrowseScreen(
         onRetry = { reloadKey++ },
         loadMoreError = loadMoreError,
         onLoadMoreRetry = ::loadMore,
+    )
+}
+
+@Composable
+internal fun MobileLocalShelfScreen(
+    title: String,
+    items: List<YTItem>,
+    onBack: () -> Unit,
+    onItemClick: (YTItem, List<SongItem>) -> Unit,
+    onSongMenu: ((YTItem) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val blockedVersion by BlockedContent.version.collectAsState()
+    val page =
+        remember(title, items, blockedVersion) {
+            BrowsePageData(title = title, sections = BlockedContent.filterSections(listOf(HomeSection(title, items))))
+        }
+    BrowseContent(
+        page = page,
+        isLoading = false,
+        isLoadingMore = false,
+        onBackClick = onBack,
+        onItemClick = onItemClick,
+        onItemLongClick = onSongMenu,
+        onLoadMore = {},
+        hasMore = false,
+        modifier = modifier,
     )
 }

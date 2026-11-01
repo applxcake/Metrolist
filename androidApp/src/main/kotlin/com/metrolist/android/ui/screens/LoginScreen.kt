@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.annotation.SuppressLint
@@ -5,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Message
-import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -31,12 +32,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -60,9 +62,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import com.metrolist.android.ui.isTrustedLoginUrl
+import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
 import com.metrolist.shared.generated.resources.back
@@ -82,19 +87,24 @@ import com.metrolist.shared.generated.resources.tv_sign_in_warning
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AccountPickerList
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
 
 private enum class LoginStage {
@@ -105,16 +115,39 @@ private enum class LoginStage {
     Completing,
 }
 
-private data class AuthData(
+internal data class AuthData(
     val cookie: String,
     val visitorData: String,
     val dataSyncId: String,
     val authUser: String,
 )
 
+internal suspend fun awaitLoginAuthData(
+    cookie: String?,
+    visitorData: Deferred<String?>,
+    dataSyncId: Deferred<String?>,
+    authUser: Deferred<String?>,
+): AuthData? =
+    withTimeoutOrNull(5_000) {
+        fun String?.configValue() = this?.takeUnless { it.isBlank() || it == "null" || it == "undefined" }
+        val visitor = visitorData.await().configValue()
+        if (cookie.isNullOrEmpty() || visitor == null) return@withTimeoutOrNull null
+        AuthData(
+            cookie,
+            visitor,
+            dataSyncId
+                .await()
+                .configValue()
+                ?.let(::sanitizeDataSyncId)
+                .orEmpty(),
+            authUser.await().configValue().orEmpty(),
+        )
+    }
+
 internal enum class LoginNavigationAction {
     LOAD_IN_CURRENT_WEBVIEW,
     LOAD_IN_MAIN_WEBVIEW,
+    OPEN_IN_BROWSER,
     BLOCK,
 }
 
@@ -128,8 +161,12 @@ internal fun loginNavigationAction(
             LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
         }
 
-        scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true) -> {
+        scheme.equals("https", ignoreCase = true) && isTrustedLoginUrl(url, "https://music.youtube.com") -> {
             if (isPopup) LoginNavigationAction.LOAD_IN_MAIN_WEBVIEW else LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+        }
+
+        scheme.equals("https", ignoreCase = true) -> {
+            LoginNavigationAction.OPEN_IN_BROWSER
         }
 
         else -> {
@@ -137,6 +174,8 @@ internal fun loginNavigationAction(
         }
     }
 
+// Google sign-in requires JavaScript; navigation is restricted and file/content access and mixed content are disabled.
+@SuppressLint("SetJavaScriptEnabled")
 private fun WebSettings.configureForLogin(userAgent: String) {
     javaScriptEnabled = true
     domStorageEnabled = true
@@ -158,7 +197,7 @@ private fun WebView.disposeLoginWebView() {
     destroy()
 }
 
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@SuppressLint("JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(
@@ -217,18 +256,15 @@ fun LoginScreen(
             if (!authUserDeferred.isCompleted) authUserDeferred.complete(authUser)
         }
 
-        view.loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-        view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
-        view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt.config_.SESSION_INDEX)")
-
-        val visitorData = visitorDataDeferred.await()
-        val dataSyncId = dataSyncIdDeferred.await()?.substringBefore("||")
-        val authUser = authUserDeferred.await()
-
-        return if (cookie.isNullOrEmpty() || visitorData.isNullOrEmpty()) {
-            null
-        } else {
-            AuthData(cookie, visitorData, dataSyncId.orEmpty(), authUser.orEmpty())
+        return try {
+            view.loadUrl("javascript:Android.onRetrieveVisitorData(window.yt && window.yt.config_ ? window.yt.config_.VISITOR_DATA : null)")
+            view.loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt && window.yt.config_ ? window.yt.config_.DATASYNC_ID : null)")
+            view.loadUrl("javascript:Android.onRetrieveAuthUser(window.yt && window.yt.config_ ? window.yt.config_.SESSION_INDEX : null)")
+            awaitLoginAuthData(cookie, visitorDataDeferred, dataSyncIdDeferred, authUserDeferred)
+        } finally {
+            jsInterface.onVisitorDataReceived = null
+            jsInterface.onDataSyncIdReceived = null
+            jsInterface.onAuthUserReceived = null
         }
     }
 
@@ -327,6 +363,12 @@ fun LoginScreen(
                 true
             }
 
+            LoginNavigationAction.OPEN_IN_BROWSER -> {
+                openExternalLoginUrl(context, url)
+                disposePopup(parent, popup)
+                true
+            }
+
             LoginNavigationAction.BLOCK -> {
                 disposePopup(parent, popup)
                 true
@@ -385,7 +427,7 @@ fun LoginScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
@@ -454,8 +496,7 @@ fun LoginScreen(
                                         error: WebResourceError,
                                     ) {
                                         super.onReceivedError(view, request, error)
-                                        Log.e(
-                                            "LoginScreen",
+                                        Timber.tag("LoginScreen").e(
                                             "WebView error: ${error.description} (${error.errorCode}) for ${request?.url?.host}",
                                         )
                                         if (request?.isForMainFrame != true) return
@@ -471,8 +512,11 @@ fun LoginScreen(
                                         return handleNavigation(request.url)
                                     }
 
-                                    private fun handleNavigation(uri: Uri): Boolean =
-                                        loginNavigationAction(uri.toString(), uri.scheme, isPopup = false) == LoginNavigationAction.BLOCK
+                                    private fun handleNavigation(uri: Uri): Boolean {
+                                        val action = loginNavigationAction(uri.toString(), uri.scheme, isPopup = false)
+                                        if (action == LoginNavigationAction.OPEN_IN_BROWSER) openExternalLoginUrl(context, uri.toString())
+                                        return action != LoginNavigationAction.LOAD_IN_CURRENT_WEBVIEW
+                                    }
                                 }
                             settings.configureForLogin(WebSettings.getDefaultUserAgent(webViewContext))
                             webChromeClient =
@@ -556,10 +600,12 @@ fun LoginScreen(
                             TextButton(
                                 onClick = onNavigateToTokenLogin,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                                shapes = ButtonDefaults.shapes(),
                             ) { Text(stringResource(Res.string.token_login)) }
                             TextButton(
                                 onClick = onNavigateBack,
                                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                                shapes = ButtonDefaults.shapes(),
                             ) { Text(stringResource(Res.string.cancel)) }
                         }
                     },
@@ -570,6 +616,7 @@ fun LoginScreen(
                                 Modifier.tvFocusHighlight(
                                     RoundedCornerShape(100.dp),
                                 ),
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.continue_action)) }
                     },
                 )
@@ -601,6 +648,7 @@ fun LoginScreen(
                             webViewRef?.reload()
                         },
                         modifier = Modifier.padding(top = 16.dp),
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.retry))
                     }
@@ -638,7 +686,7 @@ fun LoginScreen(
                             Button(
                                 onClick = {
                                     val account = selectedAccount ?: return@Button
-                                    if (account.isSelected) {
+                                    if (account.isSelected || account.selectionDataSyncId("") != null) {
                                         loginStage = LoginStage.Completing
                                         coroutineScope.launch {
                                             val authData =
@@ -647,12 +695,24 @@ fun LoginScreen(
                                                     loginStage = LoginStage.Authenticating
                                                     return@launch
                                                 }
-                                            finalizeLogin(authData)
+                                            val identity = account.selectionDataSyncId(authData.dataSyncId)
+                                            if (identity != null) {
+                                                finalizeLogin(authData.copy(dataSyncId = identity))
+                                            } else if (!account.signinUrl.isNullOrBlank()) {
+                                                navigateToSignInUrl(account.signinUrl)
+                                            } else {
+                                                errorMessage = loginError
+                                                loginStage = LoginStage.Authenticating
+                                            }
                                         }
-                                    } else {
+                                    } else if (!account.signinUrl.isNullOrBlank()) {
                                         navigateToSignInUrl(account.signinUrl)
+                                    } else {
+                                        errorMessage = loginError
+                                        loginStage = LoginStage.Authenticating
                                     }
                                 },
+                                shapes = ButtonDefaults.shapes(),
                             ) {
                                 Text(stringResource(Res.string.continue_action))
                             }

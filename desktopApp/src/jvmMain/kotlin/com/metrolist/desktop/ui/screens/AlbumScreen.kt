@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -25,9 +27,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,11 +56,14 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.AlbumContextMenu
+import com.metrolist.desktop.ui.components.RetryableError
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
@@ -63,11 +71,13 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -79,6 +89,12 @@ fun AlbumScreen(
 ) {
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
 
+    if (PlaylistAlbumState.albumLoadFailed && !PlaylistAlbumState.isAlbumLoading) {
+        RetryableError(stringResource(Res.string.error_occurred)) {
+            PlaylistAlbumState.fetchAlbumData(albumId, addToHistory = false)
+        }
+        return
+    }
     if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
         LoadingScreen()
         return
@@ -91,6 +107,7 @@ fun AlbumScreen(
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var searchQuery by remember(album.id) { mutableStateOf("") }
+    val selection = rememberSelectionState(album.id)
     val displayedSongs =
         remember(songs, searchQuery) {
             songs.filterForPlaylistSearch(searchQuery)
@@ -105,10 +122,10 @@ fun AlbumScreen(
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             isFavorite = isFavorite,
-            onPlayAll = { if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs) },
-            onShuffle = {
-                if (displayedSongs.isNotEmpty()) {
-                    val shuffled = displayedSongs.shuffled()
+            onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
+            onShuffle = { queue ->
+                if (queue.isNotEmpty()) {
+                    val shuffled = queue.shuffled()
                     PlayerState.playTrack(shuffled[0], shuffled)
                 }
             },
@@ -122,7 +139,51 @@ fun AlbumScreen(
                 }
             },
             onArtistClick = { ArtistState.fetchArtistData(it) },
-            onTrackClick = { song, _ -> PlayerState.playTrack(song, displayedSongs) },
+            onTrackClick = { song, queue, _ ->
+                if (selection.active) selection.toggle(song.id) else PlayerState.playTrack(song, queue)
+            },
+            onTrackLongClick = { song -> selection.begin(song.id) },
+            selectionControls =
+                if (selection.active) {
+                    {
+                        val selectedSongs = songs.filter { selection.isSelected(it.id) }
+                        val displayedIds = displayedSongs.mapTo(mutableSetOf()) { it.id }
+                        SongSelectionControls(
+                            selectedCount = selectedSongs.size,
+                            selectedSongs = selectedSongs,
+                            onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                            onShuffle = {
+                                selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } }
+                            },
+                            allSelected = selection.allSelected(displayedIds),
+                            onDone = selection::exit,
+                            onSelectAll = { selection.toggleAll(displayedIds) },
+                            onPlayNext = { PlayerState.playNext(selectedSongs) },
+                            onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
+                            onDownload = { DownloadManager.downloadAll(selectedSongs) },
+                            onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
+                        )
+                    }
+                } else {
+                    null
+                },
+            trackTrailingContent = { song, _ ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (selection.active) {
+                        Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                    } else {
+                        IconButton(
+                            onClick = {
+                                menuSong = song
+                                songMenu.open()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        }
+                    }
+                }
+            },
             onTrackMenuClick = {
                 menuSong = it
                 songMenu.open()

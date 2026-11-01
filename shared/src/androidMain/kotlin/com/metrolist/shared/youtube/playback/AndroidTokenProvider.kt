@@ -38,16 +38,12 @@ class AndroidTokenProvider(
         cookie: String?,
     ): PoTokenResult? =
         withContext(Dispatchers.Main.immediate) {
+            cachedResult(videoId, visitorData, cookie)?.let { return@withContext it }
             mutex.withLock {
                 val nowMs = System.currentTimeMillis()
                 resultCache.entries.removeAll { nowMs >= it.value.expiresAtMs }
                 val elapsedNowMs = SystemClock.elapsedRealtime()
-                resultCache[videoId]
-                    ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && nowMs < it.expiresAtMs }
-                    ?.let {
-                        YtLogger.d(TAG, "getPoToken cache hit target=video")
-                        return@withLock it.result
-                    }
+                cachedResult(videoId, visitorData, cookie)?.let { return@withLock it }
                 if (
                     visitorData == unavailableVisitorData &&
                     cookie == unavailableCookie &&
@@ -103,6 +99,16 @@ class AndroidTokenProvider(
     }
 
     override suspend fun invalidateAttestation() = close()
+
+    private fun cachedResult(
+        videoId: String,
+        visitorData: String,
+        cookie: String?,
+    ): PoTokenResult? =
+        resultCache[videoId]
+            ?.takeIf { it.visitorData == visitorData && it.cookie == cookie && System.currentTimeMillis() < it.expiresAtMs }
+            ?.result
+            ?.also { YtLogger.d(TAG, "getPoToken cache hit target=video") }
 
     private fun resetMinter() {
         remote.close()

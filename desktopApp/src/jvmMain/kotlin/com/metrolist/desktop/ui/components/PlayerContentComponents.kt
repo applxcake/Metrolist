@@ -1,25 +1,31 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,10 +40,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
+import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
@@ -71,11 +81,16 @@ import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import java.awt.EventQueue
+import java.awt.event.InputEvent
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -87,8 +102,16 @@ fun PlayerContentColumn(
     modifier: Modifier = Modifier,
     toggleWindowFullscreen: () -> Unit,
 ) {
+    val density = LocalDensity.current
+    var viewportHeight by remember { mutableStateOf(0.dp) }
+    // verticalScroll measures unbounded, so stretch to the viewport to keep Arrangement.Center working.
     Column(
-        modifier = modifier,
+        modifier =
+            modifier
+                .onSizeChanged { viewportHeight = with(density) { it.height.toDp() } }
+                .verticalScrollWithDrag(rememberScrollState())
+                .heightIn(min = viewportHeight)
+                .padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -97,7 +120,6 @@ fun PlayerContentColumn(
             isPlaying = isPlaying,
             artworkSize = artworkSize,
             toggleWindowFullscreen = toggleWindowFullscreen,
-            isExpanded = PlayerState.isExpanded,
         )
     }
 }
@@ -108,9 +130,14 @@ fun PlayerCoreContent(
     isPlaying: Boolean,
     artworkSize: Dp,
     toggleWindowFullscreen: () -> Unit,
-    isExpanded: Boolean = false,
 ) {
     val playerMenu = rememberCursorContextMenuState()
+    val artistAction =
+        artistNavigationMenuAction(
+            currentTrack?.artists.orEmpty(),
+            onGoToArtist = ArtistState::fetchArtistData,
+            onDismiss = {},
+        )
     val castState by PlayerState.castManager.state.collectAsState()
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     var showCastDialog by remember { mutableStateOf(false) }
@@ -120,7 +147,6 @@ fun PlayerCoreContent(
     Box(
         modifier =
             Modifier
-                .then(if (isExpanded) Modifier.fillMaxHeight().padding(vertical = 48.dp) else Modifier)
                 .widthIn(max = 700.dp)
                 .padding(horizontal = 24.dp)
                 .cursorContextMenu(playerMenu),
@@ -147,11 +173,14 @@ fun PlayerCoreContent(
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                var hasAnimatedFrame by remember(PlayerState.animatedCoverUrl) { mutableStateOf(false) }
                 AsyncImage(
                     url = PlayerState.currentArtworkUrl ?: "",
+                    artworkPreview = PlayerState.artworkPreview,
                     modifier =
                         Modifier
                             .fillMaxSize()
+                            .alpha(if (hasAnimatedFrame) 0f else 1f)
                             .clip(RoundedCornerShape(28.dp))
                             .shadow(24.dp, RoundedCornerShape(28.dp)),
                     extractColor = true,
@@ -160,13 +189,22 @@ fun PlayerCoreContent(
                 PlayerState.animatedCoverUrl?.let { coverUrl ->
                     AnimatedCover(
                         url = coverUrl,
+                        active = PlayerState.isPlaying && !UiState.videoFullscreenObscuresPlayer,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)),
-                        contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                        contentScale = ContentScale.Crop,
+                        onFrameAvailabilityChanged = { hasAnimatedFrame = it },
                     )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            ActiveLyricsLine(
+                modifier = Modifier.fillMaxWidth(),
+                textColor = Color.White,
+                compact = true,
+                hasBackground = true,
+            )
+
+            Spacer(Modifier.height(14.dp))
 
             val isSolid = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.SOLID
             val textBackgroundColor by animateColorAsState(
@@ -187,10 +225,11 @@ fun PlayerCoreContent(
                         fontWeight = FontWeight.Bold,
                         color = textBackgroundColor,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
                             Modifier.fillMaxWidth().basicMarquee(
-                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
+                                iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else Int.MAX_VALUE,
                                 initialDelayMillis = 2000,
                                 velocity = 30.dp,
                             ),
@@ -203,11 +242,15 @@ fun PlayerCoreContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
-                            Modifier.fillMaxWidth().basicMarquee(
-                                iterations = if (isPlaying) Int.MAX_VALUE else 1,
-                                initialDelayMillis = 2000,
-                                velocity = 30.dp,
-                            ),
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = artistAction != null) {
+                                    artistAction?.onClick?.invoke()
+                                }.basicMarquee(
+                                    iterations = if (isPlaying) Int.MAX_VALUE else 1,
+                                    initialDelayMillis = 2000,
+                                    velocity = 30.dp,
+                                ),
                     )
                 }
 
@@ -218,8 +261,9 @@ fun PlayerCoreContent(
                     onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
                     onShareClick = {
                         currentTrack?.let { track ->
-                            AppState
-                                .copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                            val isShift = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
+                            val url = ShareUrls.song(track.id, useMetrolistDomain = isShift)
+                            AppState.copyToClipboard(url)
                         }
                     },
                     groupHeight = 40.dp,
@@ -227,24 +271,20 @@ fun PlayerCoreContent(
                 )
             }
 
-            ActiveLyricsLine(
-                modifier = Modifier.fillMaxWidth(),
-                textColor = textBackgroundColor,
-                compact = true,
-            )
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             PlayerProgressSection()
 
             if (!isListenTogetherGuest) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (Settings.shared.playerType == PlayerType.VINTAGE) {
+                    if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                        Settings.shared.playerType == PlayerType.CLASSIC
+                    ) {
                         VintagePlayerControls(
                             text =
                                 VintagePlayerControlsText(
@@ -259,7 +299,12 @@ fun PlayerCoreContent(
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
                             sideButtonColor = textBackgroundColor,
-                            modifier = Modifier.widthIn(max = 300.dp),
+                            buttonSize = 80.dp,
+                            playButtonSize = 88.dp,
+                            iconSize = 64.dp,
+                            playIconSize = 72.dp,
+                            spacing = 28.dp,
+                            modifier = Modifier.widthIn(max = 340.dp),
                         )
                     } else {
                         PlayerPrimaryControls(
@@ -342,6 +387,7 @@ fun PlayerCoreContent(
                         IconButton(
                             onClick = playerMenu::openAnchored,
                             modifier = Modifier.fillMaxSize(),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.MoreVert,

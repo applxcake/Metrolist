@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -24,9 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,14 +44,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.utils.SkiaCacheCleaner
-import com.metrolist.desktop.utils.saveLyricsImage
+import com.metrolist.desktop.utils.saveImage
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_fullscreen_player
@@ -68,8 +70,8 @@ import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsSelectionState
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsView
-import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPosition
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -86,7 +88,6 @@ fun FullscreenContentLayout(
         animationSpec = tween(450, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
         label = "lyricsFraction",
     )
-    var subtitleOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -140,7 +141,7 @@ fun FullscreenContentLayout(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScrollWithDrag(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(24.dp))
@@ -152,6 +153,7 @@ fun FullscreenContentLayout(
                                 .align(Alignment.End)
                                 .padding(end = 24.dp)
                                 .size(48.dp),
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Close,
@@ -197,25 +199,6 @@ fun FullscreenContentLayout(
                     Spacer(Modifier.height(32.dp))
                 }
             }
-
-            // Subtitle Overlay
-            if (PlayerState.isSubtitleActive && !UiState.showLyricsDrawer) {
-                val playbackPos by PlayerState.playbackPosition.collectAsState(0L)
-                val castState by PlayerState.castManager.state.collectAsState()
-                val smoothPosition =
-                    rememberSmoothLyricsPosition(
-                        currentPosition = playbackPos,
-                        isPlaying = PlayerState.isPlaying,
-                        songId = PlayerState.currentTrack?.id,
-                        isCasting = castState.isConnected,
-                    )
-                SubtitleOverlay(
-                    currentPosition = smoothPosition,
-                    offset = subtitleOffset,
-                    onOffsetChange = { subtitleOffset = it },
-                    bottomPadding = 120.dp,
-                )
-            }
         }
     }
 }
@@ -230,7 +213,11 @@ private fun LyricsSection() {
     )
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
-            DesktopLyricsContent(textColor = lyricsTextColor, textSizeMultiplier = 1.2f)
+            DesktopLyricsContent(
+                textColor = lyricsTextColor,
+                textSizeMultiplier = 1.2f,
+                isVisible = UiState.showLyricsDrawer && !UiState.videoFullscreenObscuresPlayer,
+            )
         }
         AnimatedVisibility(
             visible = LyricsState.showLyricsOffsetEditor,
@@ -255,11 +242,11 @@ private fun LyricsSection() {
 internal fun DesktopLyricsContent(
     textColor: Color,
     textSizeMultiplier: Float = 1.0f,
+    isVisible: Boolean = true,
 ) {
     val currentSongId = PlayerState.currentTrack?.id
     val isMatchingTrack = currentSongId != null && currentSongId == LyricsState.currentLyricsSongId
     val lyricsRaw = if (isMatchingTrack) LyricsState.currentLyrics ?: "" else ""
-    val playerPos by PlayerState.playbackPosition.collectAsState(0L)
     val castState by PlayerState.castManager.state.collectAsState()
     val lyricsDoc = remember(lyricsRaw) { LyricsUtils.parseMlxDocument(lyricsRaw) }
     val enrichedLyrics = if (isMatchingTrack) LyricsState.currentLyricsEntries else emptyList()
@@ -295,7 +282,7 @@ internal fun DesktopLyricsContent(
                 artist = track.artists.joinToString { it.name },
                 artworkUrl = PlayerState.currentArtworkUrl,
                 exportLabel = saveTitle,
-                onExport = { saveLyricsImage(it, saveTitle, filename) },
+                onExport = { saveImage(it, saveTitle, filename) },
                 onShareText = AppState::copyToClipboard,
                 onDismiss = { selectedText = null },
             )
@@ -332,9 +319,10 @@ internal fun DesktopLyricsContent(
                 } else {
                     null
                 },
-            currentPosition = playerPos,
+            currentPositionFlow = PlayerState.playbackPosition,
             timingOffsetMs = if (isMatchingTrack) LyricsState.currentLyricsOffsetMs else 0,
             isPlaying = PlayerState.isPlaying,
+            isVisible = isVisible,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.seekToPosition(pos) },
             isLoading = LyricsState.isLyricsLoading || (currentSongId != null && currentSongId != LyricsState.currentLyricsSongId),
             onLyricsClosed = { SkiaCacheCleaner.schedulePurge() },

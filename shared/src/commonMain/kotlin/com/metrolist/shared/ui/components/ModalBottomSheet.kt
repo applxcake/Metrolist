@@ -55,6 +55,7 @@ import com.metrolist.shared.generated.resources.bottom_sheet_pane_title
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.utils.mouseWheelScroll
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -75,6 +76,7 @@ fun ModalBottomSheet(
     dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.modalWindowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetProperties(),
+    gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -158,14 +160,23 @@ fun ModalBottomSheet(
                                 modifier
                                     .widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
-                                    .nestedScroll(nestedScrollConnection)
-                                    .draggable(
-                                        state = sheetState,
-                                        orientation = Orientation.Vertical,
-                                        startDragImmediately = sheetState.isAnimationRunning,
-                                        onDragStopped = { velocity ->
-                                            sheetState.settle(velocity)
-                                            if (!sheetState.isVisible) onDismiss.value()
+                                    .then(
+                                        if (gesturesEnabled) {
+                                            Modifier
+                                                .nestedScroll(nestedScrollConnection)
+                                                .mouseWheelScroll(horizontal = false) { delta ->
+                                                    sheetState.scrollWheelBy(delta, scope) { onDismiss.value() }
+                                                }.draggable(
+                                                    state = sheetState,
+                                                    orientation = Orientation.Vertical,
+                                                    startDragImmediately = sheetState.isAnimationRunning,
+                                                    onDragStopped = { velocity ->
+                                                        sheetState.settle(velocity)
+                                                        if (!sheetState.isVisible) onDismiss.value()
+                                                    },
+                                                )
+                                        } else {
+                                            Modifier
                                         },
                                     ).semantics {
                                         isTraversalGroup = true
@@ -193,6 +204,8 @@ fun ModalBottomSheet(
                                     val expanded = sheetState.anchorsState.settledValue == SheetValue.Expanded
                                     Box(
                                         Modifier.fillMaxWidth().clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
                                             onClickLabel = if (expanded) dismissLabel else expandLabel,
                                         ) {
                                             if (expanded) dismiss() else scope.launch { sheetState.expand() }

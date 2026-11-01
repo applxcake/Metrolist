@@ -83,63 +83,72 @@ public final class OpusDecoder
       boolean outputFloat)
       throws OpusDecoderException {
     super(new DecoderInputBuffer[numInputBuffers], new SimpleDecoderOutputBuffer[numOutputBuffers]);
-    if (!OpusLibrary.isAvailable()) {
-      throw new OpusDecoderException("Failed to load decoder native libraries");
-    }
-    this.cryptoConfig = cryptoConfig;
-    if (cryptoConfig != null && !OpusLibrary.opusIsSecureDecodeSupported()) {
-      throw new OpusDecoderException("Opus decoder does not support secure decode");
-    }
-    int initializationDataSize = initializationData.size();
-    if (initializationDataSize != 1 && initializationDataSize != 3) {
-      throw new OpusDecoderException("Invalid initialization data size");
-    }
-    if (initializationDataSize == 3
-        && (initializationData.get(1).length != 8 || initializationData.get(2).length != 8)) {
-      throw new OpusDecoderException("Invalid pre-skip or seek pre-roll");
-    }
-    byte[] headerBytes = initializationData.get(0);
-    if (headerBytes.length < 19) {
-      throw new OpusDecoderException("Invalid header length");
-    }
-    preSkipSamples = getPreSkipSamples(initializationData);
-    seekPreRollSamples = getSeekPreRollSamples(initializationData);
-    skipSamples = preSkipSamples;
-
-    channelCount = getChannelCount(headerBytes);
-    int gain = readSignedLittleEndian16(headerBytes, 16);
-
-    byte[] streamMap = new byte[max(channelCount, 8)];
-    int numStreams;
-    int numCoupled;
-    if (headerBytes[18] == 0) { // Channel mapping
-      // If there is no channel mapping, use the defaults.
-      if (channelCount > 2) { // Maximum channel count with default layout.
-        throw new OpusDecoderException("Invalid header, missing stream map");
+    long initializedContext = 0;
+    try {
+      if (!OpusLibrary.isAvailable()) {
+        throw new OpusDecoderException("Failed to load decoder native libraries");
       }
-      numStreams = 1;
-      numCoupled = (channelCount == 2) ? 1 : 0;
-      streamMap[0] = 0;
-      streamMap[1] = 1;
-    } else {
-      if (headerBytes.length < 21 + channelCount) {
+      this.cryptoConfig = cryptoConfig;
+      if (cryptoConfig != null && !OpusLibrary.opusIsSecureDecodeSupported()) {
+        throw new OpusDecoderException("Opus decoder does not support secure decode");
+      }
+      int initializationDataSize = initializationData.size();
+      if (initializationDataSize != 1 && initializationDataSize != 3) {
+        throw new OpusDecoderException("Invalid initialization data size");
+      }
+      if (initializationDataSize == 3
+          && (initializationData.get(1).length != 8 || initializationData.get(2).length != 8)) {
+        throw new OpusDecoderException("Invalid pre-skip or seek pre-roll");
+      }
+      byte[] headerBytes = initializationData.get(0);
+      if (headerBytes.length < 19) {
         throw new OpusDecoderException("Invalid header length");
       }
-      // Read the channel mapping.
-      numStreams = headerBytes[19] & 0xFF;
-      numCoupled = headerBytes[20] & 0xFF;
-      System.arraycopy(headerBytes, 21, streamMap, 0, channelCount);
-    }
-    nativeDecoderContext =
-        opusInit(SAMPLE_RATE, channelCount, numStreams, numCoupled, gain, streamMap);
-    if (nativeDecoderContext == 0) {
-      throw new OpusDecoderException("Failed to initialize decoder");
-    }
-    setInitialInputBufferSize(initialInputBufferSize);
+      preSkipSamples = getPreSkipSamples(initializationData);
+      seekPreRollSamples = getSeekPreRollSamples(initializationData);
+      skipSamples = preSkipSamples;
 
-    this.outputFloat = outputFloat;
-    if (outputFloat) {
-      opusSetFloatOutput(nativeDecoderContext);
+      channelCount = getChannelCount(headerBytes);
+      int gain = readSignedLittleEndian16(headerBytes, 16);
+
+      byte[] streamMap = new byte[max(channelCount, 8)];
+      int numStreams;
+      int numCoupled;
+      if (headerBytes[18] == 0) { // Channel mapping
+        // If there is no channel mapping, use the defaults.
+        if (channelCount > 2) { // Maximum channel count with default layout.
+          throw new OpusDecoderException("Invalid header, missing stream map");
+        }
+        numStreams = 1;
+        numCoupled = (channelCount == 2) ? 1 : 0;
+        streamMap[0] = 0;
+        streamMap[1] = 1;
+      } else {
+        if (headerBytes.length < 21 + channelCount) {
+          throw new OpusDecoderException("Invalid header length");
+        }
+        // Read the channel mapping.
+        numStreams = headerBytes[19] & 0xFF;
+        numCoupled = headerBytes[20] & 0xFF;
+        System.arraycopy(headerBytes, 21, streamMap, 0, channelCount);
+      }
+      nativeDecoderContext = initializedContext =
+          opusInit(SAMPLE_RATE, channelCount, numStreams, numCoupled, gain, streamMap);
+      if (nativeDecoderContext == 0) {
+        throw new OpusDecoderException("Failed to initialize decoder");
+      }
+      setInitialInputBufferSize(initialInputBufferSize);
+
+      this.outputFloat = outputFloat;
+      if (outputFloat) {
+        opusSetFloatOutput(nativeDecoderContext);
+      }
+    } catch (OpusDecoderException | RuntimeException | Error error) {
+      super.release();
+      if (initializedContext != 0) {
+        opusClose(initializedContext);
+      }
+      throw error;
     }
   }
 
@@ -222,11 +231,17 @@ public final class OpusDecoder
         skipSamples = 0;
         outputData.position(skipBytes);
       }
-    } else if (inputBuffer.hasSupplementalData()) {
+    }
+    if (inputBuffer.hasSupplementalData()) {
       int discardPaddingSamples = getDiscardPaddingSamples(inputBuffer.supplementalData);
       if (discardPaddingSamples > 0) {
         int discardBytes = samplesToBytes(discardPaddingSamples, channelCount, outputFloat);
-        if (result >= discardBytes) {
+        // Skip the buffer if the remaining output (after any pre-skip) is completely covered by
+        // discard padding.
+        if (outputData.remaining() <= discardBytes) {
+          outputBuffer.shouldBeSkipped = true;
+          outputData.limit(outputData.position());
+        } else {
           outputData.limit(result - discardBytes);
         }
       }

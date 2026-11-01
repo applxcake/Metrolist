@@ -2,9 +2,11 @@ package com.metrolist.shared.api
 
 import com.metrolist.shared.model.EpisodeItem
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class NewPodcastEpisodeParserTest {
     @Test
@@ -42,7 +44,114 @@ class NewPodcastEpisodeParserTest {
         assertEquals("episode-one", episode.id)
         assertEquals("Episode one", episode.title)
         assertEquals("Podcast creator", episode.artists.single().name)
+        assertEquals(62L, episode.duration)
         assertEquals("MUSIC_VIDEO_TYPE_PODCAST_EPISODE", episode.musicVideoType)
+    }
+
+    @Test
+    fun parsesMultiRowClockDurationWithOrWithoutAProgressSeparator() {
+        for (durationText in listOf(
+            """{"runs": [{"text": "1:02:03"}]}""",
+            """{"runs": [{"text": " • "}, {"text": "1:02:03"}]}""",
+            """{"runs": [{"text": " · "}, {"text": "1:02:03"}]}""",
+            """{"simpleText": "1:02:03"}""",
+            """{"simpleText": " • 1:02:03"}""",
+            """{"simpleText": " · 1:02:03"}""",
+        )) {
+            val item =
+                Json
+                    .parseToJsonElement(
+                        """
+                        {"musicMultiRowListItemRenderer": {
+                          "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                          "title": {"runs": [{"text": "Episode"}]},
+                          "playbackProgress": {"musicPlaybackProgressRenderer": {"durationText": $durationText}}
+                        }}
+                        """.trimIndent(),
+                    ).jsonObject
+
+            val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+            assertEquals(3723L, episode.duration)
+            assertEquals("1:02:03", episode.durationText)
+        }
+    }
+
+    @Test
+    fun preservesLocalizedEpisodeMetadataFromRunsAndSimpleText() {
+        for ((subtitle, duration) in listOf(
+            "4,9 k vues • il y a 4 jours" to "1 heure 18 minutes",
+            "4.900 Aufrufe • vor 4 Tagen" to "1 Std. 18 Min.",
+            "4日前" to "1時間18分",
+            "قبل ٤ أيام" to "ساعة و١٨ دقيقة",
+        )) {
+            for (simpleText in listOf(false, true)) {
+                val episode = parseEpisodeMetadata(subtitle, " • $duration", simpleText)
+
+                assertEquals(subtitle, episode.subtitle)
+                assertEquals(duration, episode.durationText)
+                assertNull(episode.duration)
+            }
+        }
+    }
+
+    @Test
+    fun parsesNumericDurationWithoutReplacingSuppliedDisplayText() {
+        for (simpleText in listOf(false, true)) {
+            val episode = parseEpisodeMetadata("4.9K views • 4d ago", " · 1 hr 18 min", simpleText)
+
+            assertEquals("4.9K views • 4d ago", episode.subtitle)
+            assertEquals("1 hr 18 min", episode.durationText)
+            assertEquals(4680L, episode.duration)
+        }
+    }
+
+    @Test
+    fun ignoresEmptyMetadataAndKeepsFixedColumnDuration() {
+        for (simpleText in listOf(false, true)) {
+            val episode = parseEpisodeMetadata("  ", " • ", simpleText, fixedDuration = "1:02")
+
+            assertNull(episode.subtitle)
+            assertNull(episode.durationText)
+            assertEquals(62L, episode.duration)
+        }
+    }
+
+    @Test
+    fun retainsLocalizedDurationAlongsideNumericFallback() {
+        val episode = parseEpisodeMetadata("4日前", "1時間18分", simpleText = true, fixedDuration = "1:18:00")
+
+        assertEquals("1時間18分", episode.durationText)
+        assertEquals(4680L, episode.duration)
+    }
+
+    private fun parseEpisodeMetadata(
+        subtitle: String,
+        duration: String,
+        simpleText: Boolean,
+        fixedDuration: String? = null,
+    ): EpisodeItem {
+        fun text(value: String): String =
+            if (simpleText) {
+                """{"simpleText": ${JsonPrimitive(value)}}"""
+            } else {
+                """{"runs": [{"text": ${JsonPrimitive(value)}}]}"""
+            }
+
+        val item =
+            Json
+                .parseToJsonElement(
+                    """
+                    {"musicMultiRowListItemRenderer": {
+                      "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                      "title": {"runs": [{"text": "Episode"}]},
+                      "subtitle": ${text(subtitle)},
+                      "playbackProgress": {"musicPlaybackProgressRenderer": {"durationText": ${text(duration)}}},
+                      "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": ${text(fixedDuration.orEmpty())}}}]
+                    }}
+                    """.trimIndent(),
+                ).jsonObject
+
+        return YouTubeResponseParser.parseItem(item) as EpisodeItem
     }
 
     @Test
@@ -65,5 +174,29 @@ class NewPodcastEpisodeParserTest {
         assertEquals("4.9K views", episode.viewCountText)
         assertEquals("4d ago", episode.publishDateText)
         assertEquals(4680L, episode.duration)
+    }
+
+    @Test
+    fun parsesAccountPlaybackProgress() {
+        for ((progress, expected) in listOf(
+            """{"playbackProgressPercentage": 100, "durationText": {"runs": [{"text": "16 min"}]}}""" to 100,
+            """{"playbackProgressPercentage": 59, "durationText": {"runs": [{"text": "16 min"}]}}""" to 59,
+            """{"durationText": {"runs": [{"text": "16 min"}]}}""" to null,
+        )) {
+            val item =
+                Json
+                    .parseToJsonElement(
+                        """
+                        {"musicMultiRowListItemRenderer": {
+                          "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                          "title": {"runs": [{"text": "Episode"}]},
+                          "playbackProgress": {"musicPlaybackProgressRenderer": $progress}
+                        }}
+                        """.trimIndent(),
+                    ).jsonObject
+            val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+            assertEquals(expected, episode.playbackProgressPercent)
+            assertEquals(960L, episode.duration)
+        }
     }
 }

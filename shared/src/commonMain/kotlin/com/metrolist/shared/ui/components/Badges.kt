@@ -24,6 +24,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.liked
+import com.metrolist.shared.generated.resources.new_badge
 import com.metrolist.shared.generated.resources.pinned
 import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.model.AlbumItem
@@ -89,7 +90,7 @@ fun NewBadge(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "NEW",
+                stringResource(Res.string.new_badge),
                 style =
                     MaterialTheme.typography.labelSmall.copy(
                         fontSize = 8.sp,

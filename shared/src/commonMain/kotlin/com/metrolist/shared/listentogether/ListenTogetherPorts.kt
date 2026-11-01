@@ -25,6 +25,8 @@ interface ListenTogetherPlayback {
 
     fun currentPositionMs(): Long = positionMs.value
 
+    fun currentQueueTitle(): String?
+
     fun currentQueueIndex(): Int?
 
     fun playbackSpeed(): Float
@@ -36,6 +38,8 @@ interface ListenTogetherPlayback {
         startIndex: Int = 0,
         title: String? = null,
     )
+
+    fun setQueueTitleFromRemote(title: String?)
 
     suspend fun replaceUpcomingQueueFromRemote(songs: List<SongItem>)
 
@@ -83,6 +87,12 @@ enum class ListenTogetherText {
     USER_LEFT,
     RECONNECTED,
     SUGGESTION_RECEIVED,
+    SUGGESTION_SUBMITTED,
+    SUGGESTION_APPROVED,
+    SUGGESTION_REJECTED,
+    QUEUE_TOO_LARGE,
+    TRACK_LOAD_FAILED,
+    BECAME_HOST,
 }
 
 enum class ListenTogetherLogLevel { INFO, WARNING, ERROR, DEBUG }
@@ -125,6 +135,10 @@ data class PendingListenTogetherQueue(
 )
 
 sealed interface ListenTogetherEvent {
+    data class SuggestionAutoApproved(
+        val suggestion: ListenTogetherSuggestion,
+    ) : ListenTogetherEvent
+
     data class Notice(
         val key: ListenTogetherText,
     ) : ListenTogetherEvent

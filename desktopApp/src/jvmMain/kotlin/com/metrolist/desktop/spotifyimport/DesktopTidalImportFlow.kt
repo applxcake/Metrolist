@@ -90,7 +90,15 @@ internal fun DesktopTidalImportFlow(
                             uri = playlist.id,
                             name = playlist.name,
                             image = playlist.image,
-                            tracks = importedData.tracks.map { SpotifyImportManager.ImportTrack(it.title, it.artist) },
+                            tracks =
+                                importedData.tracks.map {
+                                    SpotifyImportManager.ImportTrack(
+                                        it.title,
+                                        it.artist,
+                                        it.album,
+                                        it.durationSeconds,
+                                    )
+                                },
                             reachedTrackLimit = false,
                         ),
                     )

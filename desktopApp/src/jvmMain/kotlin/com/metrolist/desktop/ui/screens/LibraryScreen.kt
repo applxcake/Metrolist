@@ -2,30 +2,38 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,16 +72,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artists
-import com.metrolist.shared.generated.resources.auto_playlist_cached_subtitle
-import com.metrolist.shared.generated.resources.auto_playlist_cached_title
-import com.metrolist.shared.generated.resources.auto_playlist_downloaded_subtitle
-import com.metrolist.shared.generated.resources.auto_playlist_downloaded_title
-import com.metrolist.shared.generated.resources.auto_playlist_liked_subtitle
-import com.metrolist.shared.generated.resources.auto_playlist_liked_title
-import com.metrolist.shared.generated.resources.auto_playlist_top_subtitle
-import com.metrolist.shared.generated.resources.auto_playlist_top_title
-import com.metrolist.shared.generated.resources.auto_playlist_uploaded_subtitle
-import com.metrolist.shared.generated.resources.auto_playlist_uploaded_title
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.create_playlist
@@ -86,12 +84,7 @@ import com.metrolist.shared.generated.resources.hidden_items_count
 import com.metrolist.shared.generated.resources.hidden_library_items
 import com.metrolist.shared.generated.resources.import_playlist
 import com.metrolist.shared.generated.resources.library_empty
-import com.metrolist.shared.generated.resources.library_filter_albums
 import com.metrolist.shared.generated.resources.library_filter_owned
-import com.metrolist.shared.generated.resources.library_filter_playlists
-import com.metrolist.shared.generated.resources.library_filter_podcasts
-import com.metrolist.shared.generated.resources.library_sort_name
-import com.metrolist.shared.generated.resources.library_sort_recently_added
 import com.metrolist.shared.generated.resources.library_sort_updated
 import com.metrolist.shared.generated.resources.list_view
 import com.metrolist.shared.generated.resources.loading
@@ -116,7 +109,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -129,20 +122,24 @@ import com.metrolist.shared.ui.screens.LibraryFilter
 import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.theme.MdSpacing
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LibraryScreen(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme,
+    libraryGridState: LazyGridState,
 ) {
     var selectedFilter by
         remember {
             mutableStateOf(
-                when (Settings.shared.libraryFilter) {
+                when (Settings.shared.initialLibraryFilter()) {
                     LibraryFilterType.DEFAULT,
                     LibraryFilterType.ALL,
                     -> null
+
+                    LibraryFilterType.TRACKS -> LibraryFilter.TRACKS
 
                     LibraryFilterType.PLAYLISTS -> LibraryFilter.PLAYLISTS
 
@@ -162,6 +159,12 @@ fun LibraryScreen(
     var isSearchOpen by remember { mutableStateOf(false) }
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(UiState.createPlaylistRequested) {
+        if (UiState.createPlaylistRequested) {
+            showCreateDialog = true
+            UiState.createPlaylistRequested = false
+        }
+    }
     var showNewPlaylistMenu by remember { mutableStateOf(false) }
     var createName by remember { mutableStateOf("") }
     var playlistToRename by remember { mutableStateOf<PlaylistItem?>(null) }
@@ -169,7 +172,6 @@ fun LibraryScreen(
     var playlistToDelete by remember { mutableStateOf<PlaylistItem?>(null) }
     var playlistDeleteFailed by remember { mutableStateOf(false) }
     var showHiddenItems by remember { mutableStateOf(false) }
-    val libraryGridState = rememberLazyGridState()
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
     val autoPlaylists = libraryAutoPlaylists()
@@ -182,6 +184,8 @@ fun LibraryScreen(
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
                 isLoading = LibraryContentState.isLibraryLoading,
+                error = LibraryContentState.libraryError,
+                onRetry = { LibraryContentState.fetchLibraryData(force = true) },
                 isGridView = isGridView,
                 selectedFilter = selectedFilter,
                 manualOrder = manualOrder,
@@ -193,6 +197,7 @@ fun LibraryScreen(
                     Settings.shared.libraryFilter =
                         when (it) {
                             null -> LibraryFilterType.ALL
+                            LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
                             LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
                             LibraryFilter.OWNED -> LibraryFilterType.OWNED
                             LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
@@ -216,8 +221,17 @@ fun LibraryScreen(
                     searchQuery = it
                     LibraryContentState.updateLibrarySearchQuery(it)
                 },
-                onSearchToggle = { isSearchOpen = !isSearchOpen },
+                onSearchToggle = {
+                    isSearchOpen = !isSearchOpen
+                    if (!isSearchOpen) {
+                        searchQuery = ""
+                        LibraryContentState.updateLibrarySearchQuery("")
+                    }
+                },
                 contentMatchedSongs = LibraryContentState.contentMatchedSongs,
+                contentSearchHasMore = LibraryContentState.contentSearchHasMore.collectAsState().value,
+                onLoadMoreContentMatches = LibraryContentState::loadMoreContentMatches,
+                onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
@@ -346,18 +360,28 @@ fun LibraryScreen(
                 },
             )
         }
-        if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
-                ExtendedFloatingActionButton(
-                    expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                    onClick = { showNewPlaylistMenu = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(Res.string.new_playlist)) },
-                )
-                DropdownMenu(
-                    expanded = showNewPlaylistMenu,
-                    onDismissRequest = { showNewPlaylistMenu = false },
-                ) {
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(libraryGridState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 8.dp, horizontal = 4.dp),
+            style =
+                defaultScrollbarStyle().copy(
+                    minimalHeight = 32.dp,
+                    unhoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    hoverColor = colorScheme.onSurfaceVariant,
+                ),
+        )
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
+            ExtendedFloatingActionButton(
+                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
+                onClick = { showNewPlaylistMenu = true },
+                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(Res.string.new_playlist)) },
+            )
+            DropdownMenuPopup(
+                expanded = showNewPlaylistMenu,
+                onDismissRequest = { showNewPlaylistMenu = false },
+            ) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.create_playlist)) },
                         onClick = {
@@ -380,6 +404,7 @@ fun LibraryScreen(
             TextButton(
                 onClick = { showHiddenItems = true },
                 modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.hidden_items_count, hiddenItems.size))
             }
@@ -391,19 +416,27 @@ fun LibraryScreen(
             onDismissRequest = { showHiddenItems = false },
             title = { Text(stringResource(Res.string.hidden_library_items)) },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 420.dp).verticalScrollWithDrag(rememberScrollState())) {
                     hiddenItems.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(item.title, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                HiddenLibraryItems.restore(item.key)
-                                if (hiddenItems.size == 1) showHiddenItems = false
-                            }) { Text(stringResource(Res.string.restore)) }
+                            TextButton(
+                                onClick = {
+                                    HiddenLibraryItems.restore(item.key)
+                                    if (hiddenItems.size == 1) showHiddenItems = false
+                                },
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.restore)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHiddenItems = false }) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { showHiddenItems = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     }
 
@@ -471,6 +504,7 @@ fun LibraryScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(if (deletesPlaylist) Res.string.delete else Res.string.remove_from_library))
                 }
@@ -482,6 +516,7 @@ fun LibraryScreen(
                         playlistDeleteFailed = false
                     },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
         )
@@ -534,10 +569,10 @@ internal fun PlaylistNameDialog(
         title = { Text(title) },
         text = { OutlinedTextField(value, onValueChange, label = { Text(stringResource(Res.string.playlist_name)) }, singleLine = true) },
         confirmButton = {
-            TextButton(enabled = value.isNotBlank(), onClick = onConfirm) {
+            TextButton(enabled = value.isNotBlank(), onClick = onConfirm, shapes = ButtonDefaults.shapes()) {
                 Text(confirmActionLabel)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) } },
     )
 }

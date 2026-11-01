@@ -5,8 +5,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.security.MessageDigest
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,6 +24,17 @@ class JvmPlaybackNetworkMonitor(
     private val snapshot: () -> PlaybackNetworkState = ::snapshotNetworkState,
     private val onNetworkChanged: () -> Unit = {},
 ) {
+    private val playbackActive = MutableStateFlow(true)
+    private val foregroundActive = MutableStateFlow(false)
+
+    fun setForegroundActive(active: Boolean) {
+        foregroundActive.value = active
+    }
+
+    fun setPlaybackActive(active: Boolean) {
+        playbackActive.value = active
+    }
+
     private var job: Job? = null
     private var lastState: PlaybackNetworkState? = null
 
@@ -25,22 +43,27 @@ class JvmPlaybackNetworkMonitor(
         job =
             scope.launch(Dispatchers.IO) {
                 var failureLogged = false
-                while (isActive) {
-                    val state =
-                        try {
-                            snapshot().also { failureLogged = false }
-                        } catch (error: Exception) {
-                            if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
-                            failureLogged = true
-                            null
+                combine(
+                    playbackActive,
+                    foregroundActive,
+                ) { playing, foreground -> playing || foreground }.distinctUntilChanged().collectLatest { active ->
+                    while (isActive) {
+                        val state =
+                            try {
+                                snapshot().also { failureLogged = false }
+                            } catch (error: Exception) {
+                                if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
+                                failureLogged = true
+                                null
+                            }
+                        if (state != null) {
+                            val changed = lastState?.let { it != state } == true
+                            lastState = state
+                            PlaybackNetworkStateStore.publish(state)
+                            if (changed) onNetworkChanged()
                         }
-                    if (state != null) {
-                        val changed = lastState?.let { it != state } == true
-                        lastState = state
-                        PlaybackNetworkStateStore.publish(state)
-                        if (changed) onNetworkChanged()
+                        delay((if (active) pollIntervalMs else 60_000L).milliseconds)
                     }
-                    delay(pollIntervalMs.milliseconds)
                 }
             }
     }
@@ -60,6 +83,14 @@ private fun snapshotNetworkState(): PlaybackNetworkState {
             .sortedBy(NetworkInterface::getName)
             .toList()
     if (interfaces.isEmpty()) return PlaybackNetworkState(scope = "offline", connected = false)
+
+    val routeHosts =
+        listOf("https", "http", "socks")
+            .mapNotNull { System.getProperty("$it.proxyHost")?.takeIf(String::isNotBlank) }
+            .distinct()
+            .ifEmpty { listOf("music.youtube.com") }
+    val activeAddresses = interfaces.flatMap { it.inetAddresses.toList() }.toSet()
+    if (!hasPlaybackRoute(routeHosts, activeAddresses)) return PlaybackNetworkState(scope = "offline", connected = false)
 
     val fingerprint =
         buildString {
@@ -88,3 +119,24 @@ private fun snapshotNetworkState(): PlaybackNetworkState {
             .joinToString("") { byte -> "%02x".format(byte) }
     return PlaybackNetworkState(scope = "network-$digest", connected = true)
 }
+
+/** UDP connect asks the OS to select a route without sending a packet. */
+internal fun hasPlaybackRoute(
+    hosts: List<String>,
+    activeAddresses: Set<InetAddress>,
+    resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+    routeAddress: (InetAddress) -> InetAddress = { destination ->
+        DatagramSocket().use { socket ->
+            socket.connect(InetSocketAddress(destination, 443))
+            socket.localAddress
+        }
+    },
+): Boolean =
+    hosts.any { host ->
+        runCatching { resolve(host) }.getOrDefault(emptyList()).any { destination ->
+            runCatching {
+                val local = routeAddress(destination)
+                !local.isAnyLocalAddress && (local in activeAddresses || (destination.isLoopbackAddress && local.isLoopbackAddress))
+            }.getOrDefault(false)
+        }
+    }

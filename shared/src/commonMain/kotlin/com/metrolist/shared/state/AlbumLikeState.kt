@@ -10,12 +10,14 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.storeAlbumArtists
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -62,14 +64,39 @@ object AlbumLikeState {
     }
 }
 
-private val albumBookmarkMutex = Mutex()
+private val albumBookmarkGuard = Mutex()
+private val albumBookmarkLocks = mutableMapOf<String, AlbumBookmarkLock>()
+
+private class AlbumBookmarkLock {
+    val mutex = Mutex()
+    var users = 0
+}
+
+internal suspend fun <T> withAlbumBookmarkLock(
+    albumId: String,
+    block: suspend () -> T,
+): T {
+    val lock =
+        albumBookmarkGuard.withLock {
+            albumBookmarkLocks.getOrPut(albumId) { AlbumBookmarkLock() }.also { it.users++ }
+        }
+    try {
+        return lock.mutex.withLock { block() }
+    } finally {
+        withContext(NonCancellable) {
+            albumBookmarkGuard.withLock {
+                if (--lock.users == 0) albumBookmarkLocks.remove(albumId)
+            }
+        }
+    }
+}
 
 internal suspend fun MusicDatabase.toggleAlbumLiked(
     album: AlbumItem,
     songs: List<SongItem>,
     repository: YouTubeRepository,
 ): Boolean =
-    albumBookmarkMutex.withLock {
+    withAlbumBookmarkLock(album.id) {
         val existing = dao().album(album.id).first()?.album
         val liked = existing?.bookmarkedAt == null
         var playlistId = album.playlistId?.takeIf { it.isNotBlank() } ?: existing?.playlistId?.takeIf { it.isNotBlank() }
@@ -131,3 +158,30 @@ internal suspend fun MusicDatabase.toggleAlbumLiked(
         }
         liked
     }
+
+internal suspend fun MusicDatabase.saveBookmarkedAlbum(
+    albumId: String,
+    repository: YouTubeRepository,
+) = withAlbumBookmarkLock(albumId) {
+    checkNotNull(
+        dao()
+            .album(albumId)
+            .first()
+            ?.album
+            ?.bookmarkedAt,
+    )
+    val album = repository.saveAlbumToLibrary(albumId)
+    withDatabaseTransaction {
+        val existing = checkNotNull(dao().album(albumId).first()?.album)
+        dao().upsert(
+            existing.copy(
+                title = album.title,
+                playlistId = album.playlistId,
+                thumbnailUrl = album.thumbnail ?: existing.thumbnailUrl,
+                year = album.year?.toIntOrNull() ?: existing.year,
+                explicit = album.isExplicit,
+            ),
+        )
+        storeAlbumArtists(album)
+    }
+}

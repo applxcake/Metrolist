@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedContent
@@ -26,7 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +93,8 @@ fun VintageClassicControls(
     buttonColor: Color,
     onButtonColor: Color,
     modifier: Modifier = Modifier,
+    showLoadingIndicator: Boolean = true,
+    buttonSize: Dp = 72.dp,
 ) {
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) 24.dp else 36.dp,
@@ -113,6 +116,7 @@ fun VintageClassicControls(
                 onClick = onToggleRepeat,
                 colors = iconColors,
                 modifier = Modifier.size(48.dp).alpha(if (repeatMode == 0) 0.5f else 1f),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
@@ -128,6 +132,7 @@ fun VintageClassicControls(
                 enabled = onSkipPrevious != null,
                 colors = iconColors,
                 modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipPrevious,
@@ -144,13 +149,13 @@ fun VintageClassicControls(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(72.dp)
+                    .size(buttonSize)
                     .clip(RoundedCornerShape(playPauseRoundness))
                     .background(buttonColor)
                     .semantics { contentDescription = playPauseDescription }
-                    .clickable(enabled = !isLoading, role = Role.Button, onClick = onTogglePlay),
+                    .clickable(role = Role.Button, onClick = onTogglePlay),
         ) {
-            if (isLoading) {
+            if (isLoading && showLoadingIndicator) {
                 val loadingText = stringResource(Res.string.loading)
                 LoadingIndicator(
                     modifier = Modifier.size(36.dp).semantics { contentDescription = loadingText },
@@ -174,6 +179,7 @@ fun VintageClassicControls(
                 enabled = onSkipNext != null,
                 colors = iconColors,
                 modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.SkipNext,
@@ -191,6 +197,7 @@ fun VintageClassicControls(
                         contentColor = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
                     ),
                 modifier = Modifier.size(48.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Rounded.Favorite else MetrolistIcons.Rounded.FavoriteBorder,
@@ -322,6 +329,7 @@ fun VintageClassicBottomBar(
     contentColor: Color,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 30.dp,
+    verticalPadding: Dp = 12.dp,
 ) {
     val textStyle = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
@@ -367,7 +375,7 @@ fun VintageClassicBottomBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spec.outerPadding, vertical = 12.dp),
+                    .padding(horizontal = spec.outerPadding, vertical = verticalPadding),
         ) {
             VintageBottomBarItem(
                 icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
@@ -420,6 +428,7 @@ private fun VintageBottomBarItem(
                     horizontal = if (spec.showLabels) spec.itemPadding else 6.dp,
                     vertical = 8.dp,
                 ),
+            shapes = ButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(VintageBottomBarIconSize))
             Spacer(modifier = Modifier.width(if (spec.showLabels) spec.iconGap else 4.dp))
@@ -439,6 +448,7 @@ private fun VintageBottomBarItem(
                     contentColor = contentColor,
                     disabledContentColor = contentColor.copy(alpha = 0.38f),
                 ),
+            shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(24.dp))
         }
@@ -530,7 +540,7 @@ private fun VintageAudioVideoModeItem(
         contentAlignment = Alignment.Center,
     ) {
         if (showProgress) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = iconTint)
+            LoadingIndicator(modifier = Modifier.size(20.dp), color = iconTint)
         } else {
             Icon(imageVector = icon, contentDescription = description, tint = iconTint, modifier = Modifier.size(20.dp))
         }

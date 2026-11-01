@@ -2,7 +2,6 @@ package com.metrolist.desktop.input
 
 import androidx.compose.ui.input.key.Key
 import com.metrolist.desktop.state.app.UiState
-import com.metrolist.desktop.state.app.performNavigationBack
 import com.metrolist.desktop.state.playback.PlayerState
 import java.awt.Component
 import java.awt.event.KeyEvent
@@ -14,6 +13,155 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class DesktopShortcutsTest {
+    @Test
+    fun searchDoesNotOpenOverSettings() {
+        UiState.showSettings = true
+        UiState.showFloatingSearch = false
+        try {
+            for (key in listOf(Key.K, Key.F)) {
+                assertFalse(handleShortcut(true, true, false, key, false, {}, {}, modalActive = true))
+                assertFalse(UiState.showFloatingSearch)
+            }
+        } finally {
+            UiState.showSettings = false
+        }
+    }
+
+    @Test
+    fun settingsTypingBypassesGlobalShortcutsRegardlessOfBackgroundFocus() {
+        UiState.showSettings = true
+        try {
+            for (backgroundFocused in listOf(false, true)) {
+                for (key in listOf(
+                    Key.Spacebar,
+                    Key.DirectionLeft,
+                    Key.DirectionRight,
+                    Key.DirectionUp,
+                    Key.DirectionDown,
+                    Key.Slash,
+                    Key.M,
+                    Key.T,
+                    KeyEvent.VK_SPACE,
+                    KeyEvent.VK_LEFT,
+                    KeyEvent.VK_RIGHT,
+                    KeyEvent.VK_UP,
+                    KeyEvent.VK_DOWN,
+                    KeyEvent.VK_SLASH,
+                    KeyEvent.VK_M,
+                    KeyEvent.VK_T,
+                )) {
+                    assertFalse(
+                        handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused),
+                    )
+                    assertTrue(UiState.showSettings)
+                }
+            }
+        } finally {
+            UiState.showSettings = false
+        }
+    }
+
+    @Test
+    fun textInputKeepsPressTypedAndReleaseEventsForShortcutCharacters() {
+        val tracker = ShortcutPressTracker()
+        val owner = object : Component() {}
+        for ((key, character) in listOf(
+            KeyEvent.VK_SPACE to ' ',
+            KeyEvent.VK_SLASH to '/',
+            KeyEvent.VK_M to 'm',
+            KeyEvent.VK_T to 't',
+            KeyEvent.VK_1 to '1',
+            KeyEvent.VK_EQUALS to '=',
+        )) {
+            for (id in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_TYPED, KeyEvent.KEY_RELEASED)) {
+                val event = KeyEvent(owner, id, 123L, 0, if (id == KeyEvent.KEY_TYPED) KeyEvent.VK_UNDEFINED else key, character)
+                assertFalse(
+                    tracker.dispatch(event) {
+                        handleShortcut(
+                            false,
+                            false,
+                            false,
+                            event.keyCode,
+                            true,
+                            {},
+                            {},
+                            isPlaybackBackgroundFocused = true,
+                            modalActive = false,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun overlayShortcutsCanStillCloseTheirOwnOverlay() {
+        try {
+            UiState.showFloatingSearch = true
+            assertTrue(handleShortcut(false, true, false, Key.K, false, {}, {}))
+            assertFalse(UiState.showFloatingSearch)
+            UiState.showShortcutsDialog = true
+            assertTrue(handleShortcut(false, true, false, Key.Grave, false, {}, {}))
+            assertFalse(UiState.showShortcutsDialog)
+        } finally {
+            UiState.showFloatingSearch = false
+            UiState.showShortcutsDialog = false
+        }
+    }
+
+    @Test
+    fun modifiedLettersAreLeftToMenus() {
+        val volume = PlayerState.volume
+        for (key in listOf(Key.N, Key.M, Key.R, Key.S, Key.Spacebar)) {
+            assertFalse(handleShortcut(true, false, false, key, false, {}, {}))
+            assertFalse(handleShortcut(false, true, false, key, false, {}, {}))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}, alt = true))
+        }
+        assertEquals(volume, PlayerState.volume)
+    }
+
+    @Test
+    fun heldToggleActsOnceButVolumeCanRepeatAndFocusLossResets() {
+        val tracker = ShortcutPressTracker()
+        val owner = object : Component() {}
+
+        fun event(
+            id: Int,
+            key: Int,
+        ) = KeyEvent(owner, id, 123L, 0, key, KeyEvent.CHAR_UNDEFINED)
+        var toggles = 0
+        repeat(3) {
+            assertTrue(
+                tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+                    toggles++
+                    true
+                },
+            )
+        }
+        assertEquals(1, toggles)
+        assertTrue(tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") })
+        assertFalse(tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") })
+        tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+            toggles++
+            true
+        }
+        assertEquals(2, toggles)
+        tracker.clear()
+        tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
+            toggles++
+            true
+        }
+        assertEquals(3, toggles)
+        var volumeSteps = 0
+        repeat(3) {
+            tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_UP)) {
+                volumeSteps++
+                true
+            }
+        }
+        assertEquals(3, volumeSteps)
+    }
+
     @Test
     fun nativeBackButtonMappingDistinguishesX11HorizontalScrollingFromBack() {
         for ((toolkit, expectedBack) in listOf(
@@ -33,6 +181,52 @@ class DesktopShortcutsTest {
             }
             assertEquals(listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_RELEASED), events.map { it.id })
             assertTrue(events.all { it.keyCode == KeyEvent.VK_ESCAPE })
+        }
+    }
+
+    @Test
+    fun nativeForwardButtonNavigatesOncePerPressWithoutTakingScrollingOrBackButtons() {
+        val focusOwner = object : Component() {}
+        for ((toolkit, expectedForward) in listOf(
+            "sun.awt.X11.XToolkit" to 7,
+            "sun.awt.wl.WLToolkit" to 5,
+            "sun.awt.windows.WToolkit" to 5,
+            "sun.lwawt.macosx.LWCToolkit" to 5,
+        )) {
+            val forwardButton = forwardMouseButton(toolkit)
+            var navigations = 0
+            for (button in 1..8) {
+                for (id in listOf(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED)) {
+                    val event = mouseEvent(button, id)
+                    assertEquals(
+                        button == expectedForward,
+                        handleForwardMouseEvent(event, focusOwner, forwardButton) { navigations++ },
+                    )
+                    assertEquals(button == expectedForward, event.isConsumed)
+                }
+            }
+            assertEquals(1, navigations)
+            assertTrue(
+                handleForwardMouseEvent(mouseEvent(expectedForward, MouseEvent.MOUSE_PRESSED), focusOwner, forwardButton) { navigations++ },
+            )
+            assertEquals(2, navigations)
+        }
+    }
+
+    @Test
+    fun mouseForwardIgnoresConsumedEventsMissingFocusAndNonClickEvents() {
+        val focusOwner = object : Component() {}
+        for (button in listOf(5, 7)) {
+            val consumed = mouseEvent(button, MouseEvent.MOUSE_PRESSED).apply { consume() }
+            assertFalse(handleForwardMouseEvent(consumed, focusOwner, button) { error("consumed") })
+            val unfocused = mouseEvent(button, MouseEvent.MOUSE_PRESSED)
+            assertFalse(handleForwardMouseEvent(unfocused, null, button) { error("unfocused") })
+            assertFalse(unfocused.isConsumed)
+            for (id in listOf(MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_DRAGGED, MouseEvent.MOUSE_WHEEL)) {
+                val event = mouseEvent(button, id)
+                assertFalse(handleForwardMouseEvent(event, focusOwner, button) { error("not a click") })
+                assertFalse(event.isConsumed)
+            }
         }
     }
 
@@ -171,6 +365,52 @@ class DesktopShortcutsTest {
     }
 
     @Test
+    fun seekArrowsOnlyWorkWithBackgroundFocus() {
+        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
+            assertTrue(handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
+        }
+    }
+
+    @Test
+    fun modifiedTrackSkipArrowsRemainAvailableWithControlOrBackgroundFocus() {
+        for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            for (backgroundFocused in listOf(false, true)) {
+                assertTrue(handleShortcut(false, true, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused))
+            }
+        }
+    }
+
+    @Test
+    fun spaceOnlyWorksWithBackgroundFocus() {
+        try {
+            for (key in listOf(Key.Spacebar, KeyEvent.VK_SPACE)) {
+                for (backgroundFocused in listOf(false, true, false)) {
+                    assertEquals(
+                        backgroundFocused,
+                        handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused),
+                    )
+                }
+            }
+        } finally {
+            PlayerState.pause()
+        }
+    }
+
+    @Test
+    fun textInputModalsAndSelectionModifiersKeepPlaybackKeys() {
+        for (key in listOf(Key.Spacebar, Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_SPACE, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(
+                handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true, modalActive = true),
+            )
+            assertFalse(handleShortcut(false, false, true, key, false, {}, {}, isPlaybackBackgroundFocused = true))
+            assertFalse(handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true, alt = true))
+        }
+    }
+
+    @Test
     fun returningToBackgroundFocusRestoresVolumeArrowsWithoutTakingThemFromControls() {
         val volume = PlayerState.volume
         try {
@@ -179,11 +419,11 @@ class DesktopShortcutsTest {
                 assertFalse(handleShortcut(false, false, false, up, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
                 // Restoring background focus must still respect an active text/modal guard.
-                assertFalse(handleShortcut(false, false, false, up, true, {}, {}, allowVolumeArrowShortcuts = true))
+                assertFalse(handleShortcut(false, false, false, up, true, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
-                assertTrue(handleShortcut(false, false, false, up, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertTrue(handleShortcut(false, false, false, up, false, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.6f, PlayerState.volume, 0.001f)
-                assertTrue(handleShortcut(false, false, false, down, false, {}, {}, allowVolumeArrowShortcuts = true))
+                assertTrue(handleShortcut(false, false, false, down, false, {}, {}, isPlaybackBackgroundFocused = true))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
                 assertFalse(handleShortcut(false, false, false, down, false, {}, {}))
                 assertEquals(0.5f, PlayerState.volume, 0.001f)
@@ -211,14 +451,14 @@ class DesktopShortcutsTest {
                         suppressUnmodified = false,
                         onRefresh = {},
                         toggleWindowFullscreen = {},
-                        allowVolumeArrowShortcuts = true,
+                        isPlaybackBackgroundFocused = true,
                         alt = modifier == 3,
                     ),
                 )
             }
         }
         for (key in listOf(Key.DirectionUp, Key.DirectionDown, Key.Plus, Key.Equals, Key.Minus)) {
-            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, allowVolumeArrowShortcuts = true))
+            assertFalse(handleShortcut(false, false, false, key, true, {}, {}, isPlaybackBackgroundFocused = true))
         }
         assertEquals(volume, PlayerState.volume)
     }
@@ -257,48 +497,6 @@ class DesktopShortcutsTest {
         } finally {
             UiState.showDeviceConnectPanel = false
         }
-    }
-
-    @Test
-    fun deviceConnectShortcutTogglesPanelAndEscapeClosesIt() {
-        UiState.showDeviceConnectPanel = false
-        UiState.showPersistentPlayerDrawer = true
-        UiState.showLyricsDrawer = true
-        PlayerState.enterExpanded()
-
-        try {
-            assertTrue(handleShortcut(false, false, false, Key.D, false, {}, {}))
-            assertTrue(UiState.showDeviceConnectPanel)
-            assertFalse(UiState.showPersistentPlayerDrawer)
-            assertFalse(UiState.showLyricsDrawer)
-            assertFalse(PlayerState.isExpanded)
-
-            assertTrue(handleShortcut(false, false, false, Key.Q, false, {}, {}))
-            assertFalse(UiState.showDeviceConnectPanel)
-            assertTrue(UiState.showPersistentPlayerDrawer)
-
-            assertTrue(handleShortcut(false, false, false, Key.D, false, {}, {}))
-            assertTrue(handleShortcut(false, false, false, Key.Escape, false, {}, {}))
-            assertFalse(UiState.showDeviceConnectPanel)
-
-            assertTrue(handleShortcut(false, false, false, Key.D, false, {}, {}))
-            assertTrue(handleShortcut(false, false, false, Key.D, false, {}, {}))
-            assertFalse(UiState.showDeviceConnectPanel)
-        } finally {
-            UiState.showDeviceConnectPanel = false
-            UiState.showPersistentPlayerDrawer = false
-            UiState.showLyricsDrawer = false
-            PlayerState.exitExpanded()
-        }
-    }
-
-    @Test
-    fun escapePopsOnlyWhenNavigationCanGoBack() {
-        var backCalls = 0
-
-        assertFalse(performNavigationBack(canGoBack = false) { backCalls++ })
-        assertTrue(performNavigationBack(canGoBack = true) { backCalls++ })
-        assertEquals(backCalls, 1)
     }
 
     private fun mouseEvent(

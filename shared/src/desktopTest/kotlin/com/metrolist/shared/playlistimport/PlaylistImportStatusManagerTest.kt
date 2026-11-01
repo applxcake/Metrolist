@@ -1,5 +1,7 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.db.entities.PlaylistEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -52,6 +54,29 @@ class PlaylistImportStatusManagerTest {
         )
         PlaylistImportStatusManager.clear(first)
         batchJob.cancel()
+    }
+
+    @Test
+    fun cancellationKeepsConfirmedPartialDestinationUntilDismissed() {
+        val job = Job()
+        val id = PlaylistImportStatusManager.startImport("source", "file", job)
+        PlaylistImportStatusManager.updateProgress(id, ImportProgressState.SavingToLibrary(2, 10))
+        PlaylistImportStatusManager.cancel(id)
+        assertFalse(job.isActive)
+        PlaylistImportStatusManager.finishCancellation(
+            id,
+            PlaylistImportManager.CancelledImportException(
+                PlaylistEntity(name = "destination", isLocal = true),
+                2,
+                CancellationException(),
+            ),
+        )
+        assertEquals(ImportProgressState.Cancelled(2, "destination"), PlaylistImportStatusManager.activeImport.value?.state)
+        assertFalse(PlaylistImportStatusManager.activeImport.value!!.isRunning)
+        PlaylistImportStatusManager.cancel(id)
+        assertTrue(PlaylistImportStatusManager.activeImport.value != null)
+        PlaylistImportStatusManager.dismiss(id)
+        assertEquals(null, PlaylistImportStatusManager.activeImport.value)
     }
 
     @Test

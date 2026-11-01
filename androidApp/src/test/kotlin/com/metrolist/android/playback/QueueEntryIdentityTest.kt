@@ -8,6 +8,27 @@ import org.junit.Test
 
 class QueueEntryIdentityTest {
     @Test
+    fun bulkSelectionTraversesKeysOnceAndPreservesMissingKeyValidation() {
+        val song = SongItem("duplicate", "Track", null, emptyList(), null)
+        val queue = MusicQueue().apply { setQueue(List(10_000) { song }) }
+        val keys =
+            queue.state.value.entries
+                .mapTo(mutableSetOf()) { it.key }
+        var membershipChecks = 0
+        val selection =
+            object : Set<Long> by keys {
+                override fun contains(element: Long): Boolean {
+                    membershipChecks++
+                    return keys.contains(element)
+                }
+            }
+        assertEquals((0 until 10_000).toSet(), queueEntryIndices(queue.state.value, selection))
+        assertEquals(10_000, membershipChecks)
+        assertNull(queueEntryIndices(queue.state.value, keys + Long.MAX_VALUE))
+        assertEquals(emptySet<Int>(), queueEntryIndices(queue.state.value, emptySet()))
+    }
+
+    @Test
     fun removedOccurrenceCannotRetargetShiftedDuplicate() {
         val duplicate = SongItem("duplicate", "Track", null, emptyList(), null)
         val queue = MusicQueue().apply { setQueue(listOf(duplicate, duplicate)) }

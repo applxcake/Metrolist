@@ -1,0 +1,232 @@
+# Desktop reference
+
+For a first build, follow [development.md](development.md). This page covers platform dependencies, packaging and support diagnostics. Desktop audio uses the FFmpeg libraries packaged by `shared`.
+
+On Linux, automatic audio output selection requires a playback-capable ALSA `default` mixer so playback follows the system audio route. If none is available, playback fails instead of letting Java Sound choose an arbitrary hardware, loopback or null output. An explicit `javax.sound.sampled.SourceDataLine` system property still delegates output selection to Java Sound. Verify audible playback and system-output switching on PipeWire/PulseAudio hosts.
+
+Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
+
+Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Its dismissible scrim is a sibling of the settings card, so Space typed in search cannot bubble to the scrim's click handler. Check typing multiword queries, moving the caret with Left/Right, opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
+
+Clicking a content list, grid or horizontal shelf gives it keyboard focus, including clicks on its empty space. Space and arrow keys stay with focused controls, including buttons, sliders, switches, tabs, chips, list items and text fields. Only while the playback background has focus does Space toggle playback, Left/Right seek and Up/Down adjust volume. Clicking background, artwork or other non-focusable content restores background focus; clicked controls and scroll containers take focus instead. Dialogs retain these keys; modified track-skip shortcuts remain available outside text input and dialogs. Verify Home, Library, settings search, held keys and returning from controls to the background in regular and expanded players on Windows and Linux/XWayland. Tab to each player slider, click or drag it, then check that arrows and Home/End still adjust that slider. Clicking blank space on the Settings card must keep keyboard focus in Settings, including subsequent Tab navigation.
+
+Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
+
+After songs are successfully added to an existing or newly created playlist, the picker closes and the bottom snackbar briefly shows the song count and playlist name. Failed or cancelled additions keep their existing in-dialog feedback.
+
+Playlist artist names open the artist page when an artist ID and navigation callback are available, including in Liked Songs, reorder mode and suggestion rows. Check artist clicks in narrow and wide desktop windows, with reordering both off and on. Android and iOS playlist metadata remains non-clickable.
+
+Storage settings fill the detail pane with 16 dp horizontal and 28 dp vertical content padding, matching the other desktop settings pages. The shared mobile Storage layout keeps its separate width limit and spacing.
+
+In the wide Settings layout, Escape returns from a submenu to its parent tab before closing the modal. At the tab's top level, Escape closes Settings. Compact settings keep their page-by-page back navigation.
+
+Library has a draggable vertical scrollbar in both grid and list views. Clicking the active Library navigation item returns to the top, matching Android. Back and switching from another top-level tab retain the scroll position. The desktop layout owns this state for the current session; it is not saved across app restarts. Verify long Tracks lists, grid resizing, short and empty libraries, and returning from a detail page.
+
+Touchscreen input reported as primary mouse input supports vertical dragging in lists, grids and scrolling columns, including settings and dialogs. Drags wait for touch slop and lock to the initial dominant direction, so taps remain clickable and vertical swipes over horizontal shelves scroll the page. Native Android and iOS scrolling is unchanged. On touchscreen hardware, verify Home shelves, both Statistics layouts, library grids, settings, dialogs and queue reordering; also check mouse clicks, text selection, sliders, wheel scrolling and horizontal dragging.
+
+In sidebar edit mode, drag an item's handle to reorder it without holding first. The handle highlights on hover, and the row highlights while dragging. The order is saved when dragging ends.
+
+The forward mouse side button restores the next route in navigation history once per press. Desktop input maps X11/XWayland's AWT button 7 (button 5 on other toolkits) before Compose receives the event, leaving X11's horizontal scrolling buttons available for scrolling.
+
+Closing and reopening Settings restores the selected page for the current app session. Playlist-import and developer-tools shortcuts still open their requested page.
+
+The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. The compact and medium layouts, swapped controls, and action order are preserved. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
+
+The player overflow menu uses the shared artist action: one navigable artist opens directly, while multiple artists open a scrollable chooser. This applies to the bottom, expanded and fullscreen players.
+
+## Navigation defaults
+
+Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.
+
+Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
+
+Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
+
+## Linux audio setup
+
+Desktop playback decodes audio with bundled FFmpeg libraries and sends it through Java Sound, which uses ALSA on Linux. Metrolist prefers ALSA's default output when available. To route that output through PipeWire or PulseAudio, the system needs the corresponding ALSA plugin and default-output configuration; bundled FFmpeg libraries do not provide that system integration.
+
+If playback progresses but no sound is heard, check that ALSA's default output routes to your active audio server. On affected PipeWire installations, install your distribution's ALSA integration package and restart Metrolist. Arch Linux provides this as [`pipewire-alsa`](https://archlinux.org/packages/extra/x86_64/pipewire-alsa/); installing it resolved the silence reported in [issue #682](https://github.com/MetrolistGroup/metrolist-kmp-issues/issues/682#issuecomment-6138875398). Package names and setup differ by distribution. For PulseAudio installations, use your distribution's ALSA-to-PulseAudio integration instead.
+
+## Navigation defaults
+
+Appearance → Navigation tabs → Default open tab selects Home, Search, or a library category, including Playlists. Home and library categories are offered only while their sidebar items are visible; Search remains available independently. Hiding the selected destination chooses the first available startup option. The sidebar edit button controls visibility and order.
+
+Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
+
+## Linux login and window integration
+
+Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
+
+Embedded login requires GTK3, WebKitGTK 4.1 and JavaScriptCore. The app checks whether these libraries load on an I/O dispatcher before creating a WebView, showing a loading indicator while discovery runs. The `ldconfig` probe has a two-second process timeout. Keep successful probe handles alive for the process lifetime. Unloading them can leave native background threads executing unmapped code.
+
+If `DISPLAY` is missing, startup accepts only a verified display from the session’s `XDG_RUNTIME_DIR/x11-display` file; it never selects another login’s global X socket.
+
+Launchers default `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1` to use shared-memory buffers for login and avoid GPU-buffer allocation failures. Explicit environment values win. Set it to `0` to restore WebKitGTK's default buffer transport. This does not disable the app's GPU renderer.
+
+Custom title-bar dragging under AWT's X11 toolkit, including XWayland sessions, uses [`_NET_WM_MOVERESIZE`](https://specifications.freedesktop.org/wm-spec/latest/ar01s04.html) so the window manager handles moving and snapping. The Gradle runner and packages open `sun.awt` and `sun.awt.X11` for access to AWT's X11 connection. Other toolkits retain Compose's manual dragging where supported.
+
+Cursor and scale discovery runs before AWT initialization. JVM startup probes share a two-second process deadline. `METROLIST_CURSOR_CONFIGURED=1` prevents repeating launcher queries in the JVM. Do not turn this into unbounded startup shell calls.
+
+On GNOME, startup scale discovery reads Mutter's primary logical monitor scale, and the background watcher refreshes every active monitor's geometry and scale. Window density follows the monitor with the largest window intersection. If no scale probe succeeds, the app leaves the toolkit density unchanged.
+
+Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/window/HyprlandRenderVisibility.kt`. Test workspace changes, visible-window animation and actual audio-control latency on Hyprland when changing it. Backend tests cannot establish native presentation latency. Investigation history is associated with issue #345.
+
+Linux MPRIS volume should update both the in-app slider and D-Bus readback. With the app running, check `playerctl -p metrolist volume 0.5`, then `playerctl -p metrolist volume`; the latter should report `0.5`.
+
+## Playback scheduling
+
+Switching from a counterpart music video back to the song restores the original lyrics timing and invalidates pending video retiming, including work started during the initial lyrics fetch. Reopening video uses the current transition's timing; late results from an earlier transition cannot replace it. Hiding a native video keeps its video timeline.
+
+Accepted local plays update cumulative song listening time in the same transaction as history, feeding artist, album and playlist Playtime sorting. When the desktop database opens, retained events with measured listening time repair totals that are below their sum. Larger imported totals are preserved, so restarting or restoring a backup does not add the same history twice. Deleted events and legacy plays without measured durations cannot be reconstructed; overlapping imported totals and old desktop plays provide only a lower bound for past listening.
+
+Desktop audio samples progress every 50 ms while a playback window is visible, during startup/buffering and active crossfades, and near pending crossfade, end-of-song fade or SponsorBlock boundaries. Other background playback samples at most once per second between boundaries. Window minimization, closing and Hyprland's off-workspace Skia-layer visibility are observed through AWT events across the main window and mini-player; focus alone does not determine visibility. Transport, seek, speed and sampling-policy changes wake the sampler immediately. EOF remains callback-driven. Video synchronization, Listen Together synchronization, resume checkpoints, Cast handoffs and relative seeks read the renderer clock directly instead of relying on the UI sample.
+
+Short tracks also schedule a sample just after the 500 ms media-position threshold for successor preparation, even when its lead deadline is already past.
+
+Native media controls receive immediate state, track, speed and seek updates. Linux MPRIS reads the live clock every 250 ms while playing, independently of window visibility, because its backend returns the last published position without advancing it. Windows and macOS ordinary position corrections remain limited to once per second and read from the live clock at publication time. The current Nucleus `MediaPlaybackState` API exposes status and position only; it has no playback-rate field, so non-default speeds still rely on position corrections. Check SMTC, MPRIS and macOS Now Playing progress, including pause/resume, seeks and changed speed, on their native hosts.
+
+Timed sleep timers wait until fade start or expiry when their countdown is not visible. Opening the player menu refreshes the countdown from the deadline and enables 500 ms display updates; fading retains the same cadence independently of window visibility. End-of-song fades continue to follow playback position and speed. Cancellation and Cast volume restoration retain their existing paths. Verify suspend/resume, minimizing both windows, showing only the mini-player, hidden crossfades and sleep-timer expiry on a real desktop; backend tests do not measure energy savings or native presentation.
+
+## Fullscreen player and window placement
+
+Desktop omits the mobile immersive-player setting because expanding the player does not hide system bars. Use the player's fullscreen button to enter fullscreen.
+
+Lyrics and Up Next can stay open together when the desktop layout has room. The regular layout reserves the primary content width and divides the remaining space between the drawers, with at least 280 dp each. The expanded player keeps its wide artwork/lyrics layout beside the queue; video fullscreen reserves at least 480 dp for video beside both drawers. Narrowing the window keeps the most recently opened panel. Check opening in either order, resizing and switching between regular, expanded and video fullscreen players.
+
+The player fullscreen button and Escape (when no dialog or overlay takes priority) use the same toggle. On Windows 10/11 the custom borderless window restores its previous style, frame and placement when leaving fullscreen. On macOS and Linux, entering player fullscreen records the current floating or maximized placement; leaving returns to that placement. If the window is already in native fullscreen, including after a restart, the toggle exits to the last non-fullscreen placement (floating after a restart), even with a track loaded and the player fullscreen flag unset. Exiting native fullscreen separately cancels the player's fullscreen state so Escape cannot reopen it. Quitting while maximized or fullscreen retains the latest floating window size and position. Window placement is restored on launch; positions whose title bar is outside all connected displays are recentered. Confirm native frame restoration on a Windows host after switching from both floating and maximized windows.
+
+## Linux ARM64
+
+Build on ARM64 with an ARM64 Temurin 25 JDK. Renaming an x64 artifact does not cross-compile it. Gradle builds the missing ARM64 Compose WebView native from pinned, checksum-verified Rust sources and packages it at JNA's `linux-aarch64` resource path.
+
+On Ubuntu 24.04:
+
+```sh
+sudo apt-get install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev rustup
+rustup toolchain install 1.97.1 --profile minimal --no-self-update
+./gradlew :desktopApp:build :shared:desktopTest
+./scripts/build_appimage.sh
+```
+
+Other distributions need equivalent development packages for building and runtime libraries for login. Test interactive login, audio, tray integration and video on the target desktop environment.
+
+## Updates
+
+Windows installations managed by the installer can check for updates automatically or from Settings. Check failures show a retry action; download diagnostics go to the application log. Linux and macOS show the installed version and a link to releases instead of an inactive automatic-update switch.
+
+## Native packages
+
+```bash
+./scripts/build_appimage.sh
+# On macOS
+./gradlew :desktopApp:packageReleaseDmg
+```
+
+The AppImage script writes `dist/Metrolist.AppImage`. The macOS task writes an unsigned, self-contained DMG under `desktopApp/build/compose/binaries/main-release/dmg/`.
+
+Windows login uses the C# WebView2 helper. With the .NET 8.0 SDK installed, run `metro-wv2-helper/build_helper.bat`. It copies the self-contained `win-x64` helper to `desktopApp/src/desktopMain/resources/windows/`.
+
+The helper waits for authentication cookies plus page visitor data, account identity and an explicit session index. It retries while page configuration loads, and writes credentials only once even when navigation callbacks overlap. Run its platform-independent backend checks with `dotnet run --project metro-wv2-helper/tests/LoginCompletion.Tests.csproj`; Windows packaging runs them before publishing the helper. Verify slow login and a non-default account on Windows with WebView2.
+
+The Windows taskbar thumbnail controls use outlined ICO glyphs from `desktopApp/src/jvmMain/resources/` so they remain visible against light and dark previews. To regenerate the four icons, install Pillow 13.0.0 and run `python3 scripts/outline_taskbar_icons.py` from the repository root. The script preserves the white glyphs and can be rerun without expanding their outlines.
+
+Sidecar binaries under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records checksums for those present during packaging.
+
+### Windows media session identity
+
+Windows releases use a jpackage app image in the portable ZIP. The separate [MetrolistManager installer](https://github.com/MetrolistGroup/MetrolistManager) installs that image and creates `%APPDATA%/Microsoft/Windows/Start Menu/Programs/Metrolist.lnk`, plus an optional desktop shortcut. It does not currently stamp an AppUserModelID on those shortcuts.
+
+`desktopApp/src/desktopMain/resources/nucleus/nucleus-app.properties` declares `app.aumid=Metrolist.Desktop`. The resource is included in the application JAR for both Gradle launches and packaged builds. `WindowsAppIdentity` reads the same ID as Nucleus, sets it before creating app windows, and registers the existing app-name resource and packaged PNG under `HKCU/Software/Classes/AppUserModelId/Metrolist.Desktop`. Without this metadata, Nucleus replaces the process ID with its main-class fallback when configuring SMTC.
+
+Media setup completes before listeners or metadata updates can create a session. The pinned Nucleus backend stamps the existing `Metrolist.lnk` Start-menu shortcut with `System.AppUserModel.ID` during configuration, allowing Windows to resolve the session name and executable icon. This uses the installer's existing shortcut; it does not create one for a portable or Gradle launch. The Windows shell expects [matching process and shortcut AppUserModelIDs](https://learn.microsoft.com/en-us/windows/win32/shell/appids).
+
+On Windows 10 and 11, verify a fresh manager installation and an upgrade from a previous release. Start playback after launching from the Start menu, the optional desktop shortcut and the executable. Check that the session's `SourceAppUserModelId` is `Metrolist.Desktop`, the Start-menu shortcut has the same `System.AppUserModel.ID`, and both Windows media controls and Fluent Flyout show Metrolist with its icon. Test play/pause, next/previous, seeks, relaunch and an installation path containing spaces and non-ASCII characters. Linux backend tests cannot verify these shell and SMTC behaviors.
+
+A ZIP-only launch without a registered Start-menu shortcut still lacks shell application discovery for consumers that require it. Creating a shortcut for portable users and stamping both shortcuts at install time need a packaging decision and companion work in MetrolistManager; its pinned source is outside this repository. Check portable and Gradle launches separately from installed builds.
+
+### macOS first launch
+
+Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).
+
+### Flatpak
+
+The manifest is `flatpak/com.metrolist.desktop.yaml`; the app ID is `com.metrolist.desktop`. Builds use the working tree, including uncommitted changes, and require initialized submodules.
+
+```bash
+make flatpak-deps
+make flatpak-install
+make flatpak-run-installed
+make flatpak-bundle
+```
+
+`make flatpak-run` runs from the build directory without installing. The manifest uses GNOME Platform/SDK 50 and a pinned, checksum-verified Temurin 25. Update the manifest and `FLATPAK_RUNTIME_VERSION` in `Makefile` together when changing the runtime.
+
+Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView. Other Linux launchers default both to `1` to avoid black-screen and GBM errors but keep values the user already exported. The README links to these local build instructions, not a published KMP Flathub package. The local manifest is not ready for Flathub. [Distribution packaging](distribution.md#flatpak-and-flathub) covers the offline release-artifact recipe, permissions and remaining source-build requirements.
+
+## Runtime and CDS cache
+
+`desktopApp/build.gradle.kts` defines launcher options, including compact object headers. Packaging generates a matching Java 25 base CDS archive without running the app. ProGuard uses the toolchain's `jmods`, or extracts library inputs with `jimage` when needed; those inputs are not shipped.
+
+Normal exit can create an optional `appcds-<bundle-id>.jsa` archive. Later launches reuse it. Cache directories are:
+
+- Linux: `$XDG_CACHE_HOME/metrolist`, or `$HOME/.cache/metrolist` if XDG is absent or relative. Flatpak uses the sandbox's cache directory.
+- macOS: `$HOME/Library/Caches/com.metrolist.desktop`.
+- Windows: `%LOCALAPPDATA%/Metrolist/cache`.
+
+Keep archives outside read-only app mounts. An absent or incompatible archive does not prevent startup. A corrupt archive may need deletion while the app is closed. An unwritable cache can produce a non-zero exit status when HotSpot tries to save it at shutdown. No application startup improvement has been measured.
+
+## Credentials and settings files
+
+Windows uses DPAPI, Linux uses Secret Service, and macOS encrypts its credential file with an AES-GCM key from Keychain. Linux requires `secret-tool` (libsecret) and `dbus-send` (D-Bus tools). Missing tools, a missing service, locked collections, failed reads and timeouts leave credential recovery pending; they do not mean that the user signed out. In particular, `secret-tool lookup` can exit 1 with empty stderr for a locked item. Before accepting absence, Metrolist checks matching items and collection locks through Secret Service.
+
+Initial credential subprocesses share a one-second startup deadline. Linux retries in the background with a delay capped at 30 seconds, including when `secret-tool` was missing at launch or Secret Service starts later. The account menu shows loading while the initial credential read is unresolved. Anonymous visitor-data fetches and session restoration wait for that read; recovered YouTube, scrobbling and enabled Discord sessions reload without restarting the app. Missing `secret-tool` is reported explicitly in the log; installing it in the existing PATH allows recovery on the next retry.
+
+Linux commits credential mutations atomically to the existing owner-only `secrets.properties` fallback before acknowledging them. This file contains pending values and deletion markers, not a replacement for unread keyring entries. Keyring reads and writes run outside the settings write lock. A login, account switch, logout or partial token refresh during recovery is retained and replayed in order; unrelated saved credentials survive. Recovery removes the fallback only after Secret Service accepts all pending mutations. A failed write or restart retains the pending file, and ordinary writes keep retrying after startup. Legacy fallback values still take precedence over older keyring values. The file is plaintext with POSIX mode 0600 while pending, as with the previous Linux fallback policy.
+
+An unavailable macOS Keychain is also retried after startup. macOS may save new credentials to an owner-only fallback, but an existing encrypted macOS file must never be replaced with plaintext.
+
+### Isolated Linux credential verification
+
+[`verify_linux_credentials.py`](../scripts/verify_linux_credentials.py) runs the production settings backend in fresh JVMs against a throwaway GNOME Secret Service. It uses fake credentials, a private D-Bus configuration without service activation, and temporary HOME/XDG/keyring/Java-preferences directories. It covers locked startup and live unlock, a service starting late with existing credentials, missing `secret-tool`, writes during recovery, and restarts before and after recovery. It does not launch the desktop app or access the normal profile. Requirements: `dbus-run-session`, `dbus-send`, `secret-tool`, `gnome-keyring-daemon`, Python with PyGObject (`gi`), and the project JDK.
+
+To export the compiled desktop test runtime classpath, create `/tmp/credential-probe.init.gradle`:
+
+```groovy
+gradle.projectsEvaluated {
+    def shared = gradle.rootProject.project(':shared')
+    shared.tasks.register('writeCredentialProbeClasspath') {
+        dependsOn(shared.tasks.named('desktopTestClasses'))
+        doLast {
+            new File('/tmp/credential-probe.classpath').text = shared.tasks.named('desktopTest').get().classpath.asPath
+        }
+    }
+}
+```
+
+Run with the Gradle wrapper approved for your workspace (use the locking wrapper when sharing a machine):
+
+```sh
+"$GRADLE" --no-configuration-cache -I /tmp/credential-probe.init.gradle :shared:writeCredentialProbeClasspath
+python3 scripts/verify_linux_credentials.py --classpath-file /tmp/credential-probe.classpath --java "$JAVA_HOME/bin/java"
+```
+
+The script must finish with `PASS isolated Secret Service`. Separately verify the desktop account menu, responsiveness during a locked-keyring startup, restored scrobbling/Discord connections, and an account switch followed by restart. Use a disposable account/profile for those interactive checks. KDE Wallet, macOS Keychain and Windows DPAPI need their own platform verification.
+
+If a macOS key no longer authenticates the file, startup preserves it as a unique owner-only `secrets.properties.*.bak` and continues without those credentials. Sign in again to create a new file. Keep the backup if the original Keychain might be restored; only the original key can decrypt it. A locked or unavailable Keychain must not trigger this recovery. Log paths and exception types, never credential values.
+
+Write settings snapshots and blobs through bounded file streams into owner-only temporary files, then replace atomically. A whole-payload NIO write can retain a payload-sized native buffer. Preserve pending writes on failure and include them in explicit and shutdown flushes.
+
+## Logs and profiling
+
+Sanitized WARNING and ERROR records always go to `$XDG_STATE_HOME/metrolist/logs/app.log`, or `~/.local/state/metrolist/logs/app.log` without XDG. On Windows the default is `%USERPROFILE%\.local\state\metrolist\logs\app.log`. The logging preference enables lower-severity records. Rotation retains five archives in addition to the current file, each limited to 10 MiB.
+
+Signed URLs, authorization and cookie headers, URL credentials and IP addresses must be sanitized before writing. Native termination may lose buffered records. Stream recovery reports to Sentry only after retries are exhausted; intermediate failures belong in the local playback log.
+
+`scripts/metromem --help` describes AppImage, PID and Gradle profiling modes. Logs go under `$XDG_STATE_HOME/metrolist/memory-logs`. Keep dumps and traces local because they may contain private data.
+
+## Backup restore recovery
+
+The restore pickers in settings and onboarding accept `.zip` and `.backup` files. Both extensions use the same archive validation; renaming a `.backup` file is unnecessary.
+
+Backup archives use unique temporary files with owner-only access from creation. Interrupted installs retain the original database, sidecars and settings snapshot until the restore succeeds or rollback completes. If launching the restart helper fails, the restore is disarmed and the settings screen reports the failure.

@@ -5,15 +5,23 @@ import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
+import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioPlayerFailureSource
+import com.metrolist.shared.playback.ffmpeg.AudioRenderer
+import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
+import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
+import com.metrolist.shared.playback.sponsorblock.SponsorBlockClient
+import com.metrolist.shared.playback.sponsorblock.SponsorBlockSegment
+import com.metrolist.shared.playback.sponsorblock.canSkipPodcastSegments
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -30,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,19 +47,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalSabrApi::class)
-class MusicPlayer constructor() {
+class MusicPlayer(
+    private val playbackCacheCapture: (PlaybackResource) -> DirectPlaybackCache.Capture? = { null },
+    private val mediaHttpClient: OkHttpClient = directMediaHttpClient,
+    private val rendererFactory: (Int, Int) -> AudioRenderer = ::AudioRenderer,
+) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val playbackReporters = linkedSetOf<YouTubePlaybackReporter>()
     private var playbackReporter =
@@ -58,14 +75,63 @@ class MusicPlayer constructor() {
 
     @Volatile
     var isCrossfading = false
+        set(value) {
+            field = value
+            sampleChanges.trySend(Unit)
+        }
 
+    private val _playbackStateChanges = MutableStateFlow(0L)
+    val playbackStateChanges: StateFlow<Long> = _playbackStateChanges.asStateFlow()
+
+    private val sampleChanges = Channel<Unit>(Channel.CONFLATED)
     private val playerLock = Any()
+    private var progressUiVisible = false
+    private var transitionSampling: Triple<Long, Long?, Long?>? = null
+    private var crossfadeSampling: Pair<Long, Long?>? = null
+    private var sponsorBlockSampling: Pair<String?, List<SponsorBlockSegment>> = null to emptyList()
+
+    fun setProgressUiVisible(visible: Boolean) {
+        synchronized(playerLock) {
+            if (progressUiVisible == visible) return
+            progressUiVisible = visible
+            sampleChanges.trySend(Unit)
+        }
+    }
+
+    fun setTransitionSampling(
+        instanceId: Long,
+        remainingOutputMs: Long?,
+        preparationRemainingMs: Long? = null,
+    ) {
+        synchronized(playerLock) {
+            val next = Triple(instanceId, remainingOutputMs, preparationRemainingMs)
+            if (transitionSampling == next) return
+            transitionSampling = next
+            sampleChanges.trySend(Unit)
+        }
+    }
+
+    fun setCrossfadeSampling(remainingOutputMs: Long?) {
+        synchronized(playerLock) {
+            crossfadeSampling = currentPlaybackInstanceId to remainingOutputMs
+            sampleChanges.trySend(Unit)
+        }
+    }
+
     private var audioPlayer: AudioPlayer
     private var nextPlayer: AudioPlayer? = null
     private var primaryVideoId: String? = null
     private var nextVideoId: String? = null
     private var nextPlaybackResource: PlaybackResource? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            _playbackStateChanges.update { it + 1L }
+        }
     private var nextPlaybackReporter: YouTubePlaybackReporter? = null
+
+    // Video metadata can replace currentPlaybackResource without changing the audio decoder.
+    private var activeAudioIsLocal = false
     private var nextExpectedCurrentInstanceId = 0L
     private var nextExpectedCurrentVideoId: String? = null
     private var nextStartsPaused = false
@@ -78,7 +144,10 @@ class MusicPlayer constructor() {
 
     @Volatile
     var currentPlaybackInstanceId = 0L
-        private set
+        private set(value) {
+            field = value
+            _playbackStateChanges.update { it + 1L }
+        }
 
     private var nextPlaybackInstanceId = 0L
     private var currentVolume = 1f
@@ -111,14 +180,18 @@ class MusicPlayer constructor() {
     val nextPlayerFailed: Boolean
         get() = synchronized(playerLock) { reportedNextPlayerFailure || nextPlayer == null || nextPlayer?.hasFailed == true }
 
+    @Volatile private var controllerClock: DeviceConnectControllerClock? = null
+
     private val _currentSong = MutableStateFlow<SongItem?>(null)
     val currentSong: StateFlow<SongItem?> = _currentSong.asStateFlow()
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+    private val _isStalled = MutableStateFlow(false)
+    val isStalled: StateFlow<Boolean> = _isStalled.asStateFlow()
 
     val wantsPlayback: Boolean
-        get() = synchronized(playerLock) { audioPlayer.wantsPlayback }
+        get() = controllerClock?.playback?.playing ?: synchronized(playerLock) { audioPlayer.wantsPlayback }
 
     fun setExternalReportingEnabled(enabled: Boolean) {
         playbackReporter.setReportingEnabled(enabled)
@@ -181,25 +254,56 @@ class MusicPlayer constructor() {
 
     init {
         audioPlayer = createAudioPlayer()
+        val settings = Settings.shared
         scope.launch {
-            snapshotFlow { Settings.shared.audioNormalization to Settings.shared.loudnessLevel }
+            snapshotFlow { settings.audioNormalization to settings.loudnessLevel }
                 .collectLatest { synchronized(playerLock) { applyPlaybackGains() } }
         }
 
         scope.launch {
+            combine(currentSong, snapshotFlow { settings.sponsorBlockEnabled }) { song, enabled -> song to enabled }
+                .collectLatest { (song, enabled) ->
+                    val segments =
+                        if (canSkipPodcastSegments(song, enabled)) {
+                            SponsorBlockClient.shared.segments(song, enabled)
+                        } else {
+                            emptyList()
+                        }
+                    synchronized(playerLock) {
+                        sponsorBlockSampling = song?.id to segments
+                        sampleChanges.trySend(Unit)
+                    }
+                }
+        }
+        scope.launch {
             var lastPlaying = false
             var healthyPlaybackInstanceId = 0L
             val progressWatchdog = PlaybackProgressWatchdog()
+            var stateChanged = true
             while (isActive) {
                 currentSong.first { it != null }
+                sampleChanges.tryReceive()
+                val (expectedSampleInstanceId, needsSampling) =
+                    synchronized(playerLock) {
+                        currentPlaybackInstanceId to (audioPlayer.needsProgressSampling || nextPlayer?.needsProgressSampling == true)
+                    }
+                if (stateChanged && needsSampling) {
+                    // Keep the normal tick after callbacks: resume/promotion can precede renderer startup.
+                    delay(50.milliseconds)
+                }
                 var healthyPlayback: Pair<PlaybackResource, SongItem>? = null
                 var stalledPlayer: AudioPlayer? = null
                 var stalledPlaybackInstanceId = 0L
                 var sampledSong: SongItem? = null
                 var sampledInstanceId = 0L
                 var bufferedPosition = 0L
+                var stalled = false
                 val (playing, position, duration) =
                     synchronized(playerLock) {
+                        if (currentPlaybackInstanceId != expectedSampleInstanceId) {
+                            stateChanged = true
+                            return@synchronized null
+                        }
                         sampledSong = _currentSong.value
                         sampledInstanceId = currentPlaybackInstanceId
                         val preloadPlayer = nextPlayer
@@ -220,7 +324,9 @@ class MusicPlayer constructor() {
                                 playbackSpeed = _playbackSpeed.value,
                             )
                         }
-                        if (currentPlaybackInstanceId == 0L) {
+                        if (controllerClock != null) {
+                            Triple(_isPlaying.value, _currentPosition.value, _duration.value)
+                        } else if (currentPlaybackInstanceId == 0L) {
                             Triple(false, _currentPosition.value, _duration.value)
                         } else {
                             val playbackPlayer = audioPlayer
@@ -251,16 +357,17 @@ class MusicPlayer constructor() {
                                     playbackInstanceId = currentPlaybackInstanceId,
                                     positionMs = position,
                                     durationMs = duration,
-                                    isPlaying = playing,
+                                    expectProgress = playbackPlayer.needsProgressSampling,
                                     nowMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime()),
                                 )
                             ) {
                                 stalledPlayer = playbackPlayer
                                 stalledPlaybackInstanceId = currentPlaybackInstanceId
                             }
+                            stalled = progressWatchdog.stalledForMs(TimeUnit.NANOSECONDS.toMillis(System.nanoTime())) >= STALL_INDICATOR_MS
                             Triple(playing, position, duration)
                         }
-                    }
+                    } ?: continue
                 healthyPlayback?.let { (resource, song) ->
                     scope.launch(Dispatchers.IO) {
                         GlobalYouTubeRepository.streamResolver?.reportPlaybackSuccess(
@@ -293,19 +400,56 @@ class MusicPlayer constructor() {
                     )
                 }
                 synchronized(playerLock) {
-                    if (sampledInstanceId == currentPlaybackInstanceId) {
+                    if (sampledInstanceId == currentPlaybackInstanceId && controllerClock == null) {
                         _isPlaying.value = playing
+                        _isStalled.value = stalled
                         _currentPosition.value = position
                         _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
                         _duration.value = duration
                     }
                 }
-                if (duration > 0L) {
-                    queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
-                        if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
+                synchronized(playerLock) {
+                    if (duration > 0L && sampledInstanceId == currentPlaybackInstanceId) {
+                        queue.updateCurrentDuration((duration + 999L) / 1000L, sampledSong)?.let { updatedSong ->
+                            if (_currentSong.value?.id == updatedSong.id) _currentSong.value = updatedSong
+                        }
                     }
                 }
-                delay(50.milliseconds)
+                val waitMs =
+                    synchronized(playerLock) {
+                        if (!audioPlayer.needsProgressSampling && nextPlayer?.needsProgressSampling != true) {
+                            null
+                        } else {
+                            desktopPlaybackSampleDelayMs(
+                                visible = progressUiVisible,
+                                crossfading = isCrossfading,
+                                starting = !playing,
+                                positionMs = position,
+                                durationMs = duration,
+                                speed = _playbackSpeed.value,
+                                transitionRemainingMs =
+                                    listOfNotNull(
+                                        transitionSampling?.takeIf { it.first == sampledInstanceId }?.second,
+                                        crossfadeSampling?.takeIf { it.first == sampledInstanceId }?.second,
+                                    ).maxOrNull(),
+                                preparationRemainingMs = transitionSampling?.takeIf { it.first == sampledInstanceId }?.third,
+                                segment =
+                                    sponsorBlockSampling.takeIf { it.first == sampledSong?.id }?.second?.firstOrNull {
+                                        it.endMs > position && (duration <= 0L || it.endMs <= duration)
+                                    },
+                            )
+                        }
+                    }
+                stateChanged =
+                    if (waitMs == null) {
+                        sampleChanges.receive()
+                        true
+                    } else {
+                        withTimeoutOrNull(waitMs) {
+                            sampleChanges.receive()
+                            true
+                        } == true
+                    }
             }
         }
     }
@@ -346,8 +490,9 @@ class MusicPlayer constructor() {
     fun play(
         song: SongItem,
         resource: PlaybackResource,
+        startPaused: Boolean = false,
     ) {
-        play(song, resource, expectedPendingTransitionId = null)
+        play(song, resource, expectedPendingTransitionId = null, startPaused = startPaused)
     }
 
     fun playPending(
@@ -383,25 +528,7 @@ class MusicPlayer constructor() {
             profileId = resource.profileId,
             details = song.toPlaybackLogDetails() + resource.toPlaybackLogDetails(),
         )
-        val prepared =
-            playbackPlayer.prepareResource(resource, startPaused = true) { statusCode ->
-                scope.launch {
-                    _streamFailure.emit(
-                        PlaybackFailure(
-                            stage = "audio_stream",
-                            message = "Audio stream expired",
-                            cause = IOException("HTTP $statusCode"),
-                            videoId = resource.videoId,
-                            playbackInstanceId = playbackInstanceId,
-                            playbackPositionMs = playbackPlayer.getCurrentPosition(),
-                            shouldExcludePlaybackProfile = true,
-                            category =
-                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                                    ?: PlaybackFailureCategory.UNKNOWN,
-                        ),
-                    )
-                }
-            }
+        val prepared = playbackPlayer.prepareResource(resource, startPaused = true)
         return finishPreparingPlayback(playbackPlayer, playbackInstanceId, resource.videoId, prepared, startPaused, shouldCommit)
     }
 
@@ -425,7 +552,7 @@ class MusicPlayer constructor() {
                     _currentPlaybackResource.value = null
                     false
                 } else if (!prepared) {
-                    reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure)
+                    reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure, resumePlayback = !startPaused)
                     false
                 } else {
                     if (!startPaused) playbackPlayer.resume()
@@ -436,9 +563,18 @@ class MusicPlayer constructor() {
         return accepted
     }
 
-    fun hasSabrPreload(videoId: String): Boolean =
+    fun shouldDeferSabrCache(
+        videoId: String,
+        completedInstanceId: Long,
+    ): Boolean =
         synchronized(playerLock) {
-            nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true
+            shouldDeferSabrCache(
+                songId = videoId,
+                current = _currentPlaybackResource.value,
+                currentInstanceId = currentPlaybackInstanceId,
+                completedInstanceId = completedInstanceId,
+                preloaded = nextPlaybackResource?.let { it.isSabr && (it.videoId == videoId || it.musicVideoId == videoId) } == true,
+            )
         }
 
     /** Loads a track without starting decoder or renderer worker threads. */
@@ -492,35 +628,7 @@ class MusicPlayer constructor() {
             profileId = preparedResource.profileId,
             details = song.toPlaybackLogDetails() + preparedResource.toPlaybackLogDetails(),
         )
-        var committedPlaybackInstanceId = 0L
-        if (
-            !candidate.prepareResource(preparedResource, startPaused = true) { statusCode ->
-                scope.launch {
-                    if (
-                        committedPlaybackInstanceId == 0L ||
-                        synchronized(playerLock) {
-                            audioPlayer !== candidate || currentPlaybackInstanceId != committedPlaybackInstanceId
-                        }
-                    ) {
-                        return@launch
-                    }
-                    _streamFailure.emit(
-                        PlaybackFailure(
-                            stage = "audio_stream",
-                            message = "Audio stream expired",
-                            cause = IOException("HTTP $statusCode"),
-                            videoId = preparedResource.videoId,
-                            playbackInstanceId = committedPlaybackInstanceId,
-                            playbackPositionMs = candidate.getCurrentPosition(),
-                            shouldExcludePlaybackProfile = true,
-                            category =
-                                statusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                                    ?: PlaybackFailureCategory.UNKNOWN,
-                        ),
-                    )
-                }
-            }
-        ) {
+        if (!candidate.prepareResource(preparedResource, startPaused = true)) {
             onPrepareFailure(candidate.prepareFailure)
             PlaybackEventLog.debug(
                 PlaybackEventKind.PLAYER,
@@ -608,9 +716,9 @@ class MusicPlayer constructor() {
                 candidate.setAudioOutputEnabled(audioOutputEnabled)
                 audioPlayer = candidate
                 _currentPlaybackResource.value = preparedResource
+                activeAudioIsLocal = preparedResource.clientName == "local"
                 applyPlaybackGains()
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
-                committedPlaybackInstanceId = nextPlaybackInstanceId
                 currentPlaybackInstanceId = nextPlaybackInstanceId
                 primaryVideoId = preparedResource.videoId
                 currentPendingTransitionId = 0L
@@ -639,7 +747,7 @@ class MusicPlayer constructor() {
             resumeInterruptedSource()
             return false
         }
-        previous?.close()
+        previous?.closeAsync()
         stoppedPlayback?.let { (instanceId, stoppedPositionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, stoppedPositionMs)
         }
@@ -678,6 +786,29 @@ class MusicPlayer constructor() {
             )
         }
 
+    fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+        if (playback == null) {
+            synchronized(playerLock) {
+                if (controllerClock == null) return
+                _currentPosition.value = currentPlaybackPositionMs()
+                controllerClock = null
+                _isPlaying.value = false
+            }
+            return
+        }
+        if (controllerClock == null) stop()
+        synchronized(playerLock) {
+            controllerClock = DeviceConnectControllerClock(playback)
+            _currentSong.value = playback.queue.displayedItems.getOrNull(playback.queue.currentIndex)
+            _currentPosition.value = playback.positionMs
+            _duration.value = playback.durationMs
+            _bufferedPosition.value = playback.positionMs
+            _playbackSpeed.value = playback.speed
+            playback.pitch?.let { _playbackPitch.value = it }
+            _isPlaying.value = playback.playing && playback.ready
+        }
+    }
+
     fun pause() {
         PlaybackEventLog.info(
             PlaybackEventKind.PLAYER,
@@ -713,9 +844,9 @@ class MusicPlayer constructor() {
     fun beginPendingPlayback(song: SongItem): Long = stopPlayback(replacementSong = song)
 
     private fun stopPlayback(replacementSong: SongItem?): Long {
+        controllerClock = null
         cancelNext()
         var stoppedPlayback: Pair<Long, Long>? = null
-        val stoppedPlayer: AudioPlayer
         var pendingTransitionId = 0L
         synchronized(playerLock) {
             pendingTransitionId = pendingTransitionCounter.incrementAndGet()
@@ -724,17 +855,17 @@ class MusicPlayer constructor() {
             primaryVideoId = null
             currentPlaybackInstanceId = 0L
             recoveryReportingFloor = null
-            stoppedPlayer = audioPlayer
             _currentPlaybackResource.value = null
+            activeAudioIsLocal = false
+            audioPlayer.closeAsync()
+            _loadError.value = null
+            _loadFailure.value = null
+            _currentPosition.value = 0L
+            _bufferedPosition.value = 0L
+            _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
+            _isPlaying.value = false
+            _currentSong.value = replacementSong
         }
-        stoppedPlayer.closeAsync()
-        _currentSong.value = replacementSong
-        _loadError.value = null
-        _loadFailure.value = null
-        _currentPosition.value = 0L
-        _bufferedPosition.value = 0L
-        _duration.value = replacementSong?.duration?.times(1000L) ?: 0L
-        _isPlaying.value = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             playbackReporter.onPlaybackStopped(instanceId, positionMs)
         }
@@ -851,6 +982,7 @@ class MusicPlayer constructor() {
             audioPlayer.setPlaybackSpeed(speed)
             nextPlayer?.setPlaybackSpeed(speed)
             _playbackSpeed.value = speed
+            sampleChanges.trySend(Unit)
         }
     }
 
@@ -859,32 +991,38 @@ class MusicPlayer constructor() {
         startIndex: Int = 0,
         startPlaying: Boolean = false,
     ) {
-        cancelNext()
-        queue.setQueue(songs, startIndex)
-        if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.setQueue(songs, startIndex)
+            if (startPlaying) queue.currentSong()?.let(::requestQueuePlayback)
+        }
     }
 
     fun addToQueue(
         song: SongItem,
         playNext: Boolean = false,
     ) {
-        cancelNext()
-        if (playNext) queue.playNext(song) else queue.addToQueue(song)
+        synchronized(playerLock) {
+            cancelNext()
+            if (playNext) queue.playNext(song) else queue.addToQueue(song)
+        }
     }
 
     fun removeQueueItem(index: Int) {
-        cancelNext()
-        val removal = queue.removeAt(setOf(index)) ?: return
-        val current = queue.currentSong()
-        if (current == null) {
-            if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
-            return
-        }
+        synchronized(playerLock) {
+            cancelNext()
+            val removal = queue.removeAt(setOf(index)) ?: return
+            val current = queue.currentSong()
+            if (current == null) {
+                if (removal.items.any { it.index == removal.previousCurrentIndex }) stop()
+                return
+            }
 
-        val pending = _queuePlaybackRequests.replayCache.lastOrNull()
-        val requestAlreadyMatches = pending?.song === current
-        if (_currentSong.value !== current && !requestAlreadyMatches) {
-            requestQueuePlayback(current)
+            val pending = _queuePlaybackRequests.replayCache.lastOrNull()
+            val requestAlreadyMatches = pending?.song === current
+            if (_currentSong.value !== current && !requestAlreadyMatches) {
+                requestQueuePlayback(current)
+            }
         }
     }
 
@@ -892,46 +1030,62 @@ class MusicPlayer constructor() {
         from: Int,
         to: Int,
     ) {
-        cancelNext()
-        queue.move(from, to)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.move(from, to)
+        }
     }
 
     fun replaceUpcomingQueue(songs: List<SongItem>) {
-        cancelNext()
-        queue.replaceUpcomingQueue(songs)
+        synchronized(playerLock) {
+            cancelNext()
+            queue.replaceUpcomingQueue(songs)
+        }
     }
 
     fun skipToNext() {
-        queue.next()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.next()?.let(::requestQueuePlayback)
+        }
     }
 
     fun skipToPrevious() {
-        queue.previous()?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.previous()?.let(::requestQueuePlayback)
+        }
     }
 
     fun skipToQueueItem(index: Int) {
-        queue.skipTo(index)?.let(::requestQueuePlayback)
+        synchronized(playerLock) {
+            queue.skipTo(index)?.let(::requestQueuePlayback)
+        }
     }
 
     fun toggleShuffle(): Boolean {
-        cancelNext()
-        queue.toggleShuffle()
-        return queue.isShuffled
+        synchronized(playerLock) {
+            cancelNext()
+            queue.toggleShuffle()
+            return queue.isShuffled
+        }
     }
 
     fun restoreShuffleMode(enabled: Boolean) {
-        queue.restoreShuffleMode(enabled)
+        synchronized(playerLock) {
+            queue.restoreShuffleMode(enabled)
+        }
     }
 
     val isShuffleEnabled: Boolean
         get() = queue.isShuffled
 
     fun retryPendingQueuePlayback(): Boolean {
-        if (!shouldRetryPlayback(playbackReady, _loadFailure.value != null)) return false
-        val pending = _currentSong.value ?: return false
-        val current = queue.currentSong()?.takeIf { it === pending } ?: return false
-        requestQueuePlayback(current)
-        return true
+        synchronized(playerLock) {
+            if (!shouldRetryPlayback(playbackReady, _loadFailure.value != null)) return false
+            val pending = _currentSong.value ?: return false
+            val current = queue.currentSong()?.takeIf { it === pending } ?: return false
+            requestQueuePlayback(current)
+            return true
+        }
     }
 
     private fun requestQueuePlayback(song: SongItem) {
@@ -962,6 +1116,7 @@ class MusicPlayer constructor() {
                 currentPlaybackInstanceId = 0L
                 recoveryReportingFloor = null
                 _currentPlaybackResource.value = null
+                activeAudioIsLocal = false
                 releasedPlayer = audioPlayer
                 stopped
             }
@@ -1103,6 +1258,19 @@ class MusicPlayer constructor() {
     val nextPlayerPosition: Long
         get() = synchronized(playerLock) { nextPlayer?.getCurrentPosition() ?: 0L }
 
+    fun startPreloadedNext(token: PlaybackPreloadToken): Boolean =
+        synchronized(playerLock) {
+            val next = nextPlayer ?: return false
+            if (next.hasFailed || token.generation != nextGeneration || token.playerInstanceId != nextPlaybackInstanceId ||
+                currentPlaybackInstanceId != nextExpectedCurrentInstanceId || primaryVideoId != nextExpectedCurrentVideoId
+            ) {
+                return false
+            }
+            nextStartsPaused = false
+            if (audioPlayer.wantsPlayback) next.resume()
+            true
+        }
+
     fun swapToNext(
         token: PlaybackPreloadToken,
         resource: PlaybackResource? = null,
@@ -1111,7 +1279,6 @@ class MusicPlayer constructor() {
         var stoppedPlayback: Pair<Long, Long>? = null
         var previousPlayer: AudioPlayer? = null
         var previousReporter: YouTubePlaybackReporter? = null
-        var promotedPlayer: AudioPlayer? = null
         var resumePromotedPlayer = false
         synchronized(playerLock) {
             val next = nextPlayer ?: return false
@@ -1132,9 +1299,9 @@ class MusicPlayer constructor() {
             next.setAudioOutputEnabled(audioOutputEnabled)
             audioPlayer = next
             playbackReporter = promotedReporter
-            promotedPlayer = next
             resumePromotedPlayer = nextStartsPaused
             _currentPlaybackResource.value = activeResource
+            activeAudioIsLocal = nextPlaybackResource?.clientName == "local"
             nextPlayer = null
             primaryVideoId = nextVideoId
             nextVideoId = null
@@ -1154,10 +1321,10 @@ class MusicPlayer constructor() {
             _currentPosition.value = next.getCurrentPosition()
             _bufferedPosition.value = next.getBufferedPositionMs()
             _duration.value = next.getDuration()
-            // A paused gapless preload resumes right after this block; publish the resumed state now.
+            previousPlayer.closeAsync()
+            if (resumePromotedPlayer) next.resume()
             _isPlaying.value = resumePromotedPlayer || next.isPlaying()
         }
-        previousPlayer?.closeAsync()
         isCrossfading = false
         stoppedPlayback?.let { (instanceId, positionMs) ->
             previousReporter?.let { reporter ->
@@ -1165,7 +1332,6 @@ class MusicPlayer constructor() {
                 retirePlaybackReporter(reporter)
             }
         }
-        if (resumePromotedPlayer) promotedPlayer?.resume()
         return true
     }
 
@@ -1247,7 +1413,7 @@ class MusicPlayer constructor() {
             synchronized(playerLock) {
                 val song = _currentSong.value ?: return
                 val resource = _currentPlaybackResource.value ?: return
-                if (resource.videoId != song.id) return
+                if (resource.videoId != song.id || activeAudioIsLocal) return
                 PlaybackFailure(
                     stage = "network_change",
                     message = "Playback network changed",
@@ -1260,7 +1426,7 @@ class MusicPlayer constructor() {
                     category = PlaybackFailureCategory.NETWORK,
                 )
             }
-        _streamFailure.tryEmit(failure)
+        scope.launch { _streamFailure.emit(failure) }
     }
 
     suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean {
@@ -1293,12 +1459,17 @@ class MusicPlayer constructor() {
         }
     }
 
-    fun currentPlaybackPositionMs(): Long = audioPlayer.getCurrentPosition()
+    fun currentPlaybackPositionMs(): Long =
+        synchronized(playerLock) {
+            controllerClock?.positionMs()
+                ?: if (currentPlaybackInstanceId == 0L) _currentPosition.value else audioPlayer.getCurrentPosition()
+        }
 
     private fun reportPrepareFailure(
         videoId: String,
         playbackInstanceId: Long,
         cause: Throwable?,
+        resumePlayback: Boolean,
     ) {
         val failure =
             PlaybackFailure(
@@ -1307,17 +1478,23 @@ class MusicPlayer constructor() {
                 cause = cause,
                 videoId = videoId,
                 playbackInstanceId = playbackInstanceId,
+                resumePlayback = resumePlayback,
                 shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
                 category = PlaybackFailureClassifier.fromThrowable(cause),
             )
         val (resource, logDetails) =
             synchronized(playerLock) {
                 if (currentPlaybackInstanceId != playbackInstanceId) return
-                if (cause?.findPlaybackHttpStatusCode() == null) {
+                val resource = currentPlaybackResource.value
+                if (
+                    resource != null && !resource.isSabr &&
+                    !resource.url.startsWith("http://", ignoreCase = true) &&
+                    !resource.url.startsWith("https://", ignoreCase = true)
+                ) {
                     _loadError.value = failure.message
                     _loadFailure.value = failure
                 }
-                currentPlaybackResource.value to playerLogDetails()
+                resource to playerLogDetails()
             }
         scope.launch {
             if (synchronized(playerLock) { currentPlaybackInstanceId != playbackInstanceId }) return@launch
@@ -1357,6 +1534,11 @@ class MusicPlayer constructor() {
 
     private fun createAudioPlayer(): AudioPlayer =
         AudioPlayer(
+            rendererFactory = rendererFactory,
+            onStateChanged = {
+                sampleChanges.trySend(Unit)
+                _playbackStateChanges.update { it + 1L }
+            },
             onPlaybackCompleted = { completedPlayer ->
                 scope.launch {
                     val completed =
@@ -1370,6 +1552,7 @@ class MusicPlayer constructor() {
 
                                 nextPlayer -> {
                                     reportedNextPlayerFailure = true
+                                    _playbackStateChanges.update { it + 1L }
                                     nextPlaybackReporter?.let { Triple(nextPlaybackInstanceId, it, false) }
                                 }
 
@@ -1421,6 +1604,7 @@ class MusicPlayer constructor() {
                                     nextStartsPaused = false
                                     nextPlaybackInstanceId = 0L
                                     reportedNextPlayerFailure = true
+                                    _playbackStateChanges.update { it + 1L }
                                     null
                                 }
 
@@ -1524,6 +1708,7 @@ class MusicPlayer constructor() {
                         it.videoFrameListener = videoFrameListener
                     }
                 _currentPlaybackResource.value = resource
+                activeAudioIsLocal = resource?.clientName == "local"
                 transitionGain = 1f
                 applyPlaybackGains()
                 currentPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
@@ -1557,20 +1742,20 @@ class MusicPlayer constructor() {
     private fun AudioPlayer.prepareResource(
         resource: PlaybackResource,
         startPaused: Boolean,
-        onStreamExpired: ((Int?) -> Unit)? = null,
     ): Boolean =
         resource.sabrInputStream()?.let { input ->
             prepareStream(input, resource.maximumSabrInputSize(), startPaused)
-        } ?: resource.httpRangeInputStream(onStreamExpired)?.let { input ->
+        } ?: resource.httpRangeInputStream()?.let { input ->
             prepareStream(input, resource.maximumDirectInputSize(), startPaused)
         } ?: prepareFile(resource.url, resource.headers, startPaused)
 
-    private fun PlaybackResource.httpRangeInputStream(onStreamExpired: ((Int?) -> Unit)? = null): HttpRangeInputStream? {
+    private fun PlaybackResource.httpRangeInputStream(): HttpRangeInputStream? {
         if (!url.startsWith("http://", ignoreCase = true) && !url.startsWith("https://", ignoreCase = true)) return null
         val mediaSize = contentLengthBytes?.takeIf { it > 0L } ?: return null
         // Native FFmpeg URL opening has no reliable cancellation boundary. Keep remote
         // direct media on the bounded stream even when the extractor did not require ranges.
         return HttpRangeInputStream(
+            httpClient = mediaHttpClient,
             url = url,
             requestHeaders = headers,
             mediaSize = mediaSize,
@@ -1580,7 +1765,7 @@ class MusicPlayer constructor() {
                         .takeIf { it > 0L }
                         ?: DEFAULT_HTTP_RANGE_CHUNK_BYTES
                 ).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
-            onStreamExpired = onStreamExpired,
+            cacheCapture = playbackCacheCapture(this),
         )
     }
 
@@ -1641,6 +1826,8 @@ class MusicPlayer constructor() {
     )
 
     companion object {
+        // A frozen position for this long counts as a stall in the UI, well before recovery kicks in.
+        private const val STALL_INDICATOR_MS = 1_000L
         private const val DEFAULT_HTTP_RANGE_CHUNK_BYTES = 1_048_576L
         private const val RELEASE_STATS_TIMEOUT_MS = 1_000L
         private const val RECOVERY_SEEK_TIMEOUT_MS = 15_000L
@@ -1658,37 +1845,14 @@ internal fun shouldRetryPlayback(
     hasLoadFailure: Boolean,
 ): Boolean = !playbackReady || hasLoadFailure
 
-internal class PlaybackProgressWatchdog(
-    private val timeoutMs: Long = 12_000L,
-    private val endToleranceMs: Long = 2_000L,
-) {
-    private var playbackInstanceId = 0L
-    private var positionMs = -1L
-    private var lastProgressAtMs = 0L
-    private var reported = false
-
-    fun observe(
-        playbackInstanceId: Long,
-        positionMs: Long,
-        durationMs: Long,
-        isPlaying: Boolean,
-        nowMs: Long,
-    ): Boolean {
-        if (
-            playbackInstanceId != this.playbackInstanceId ||
-            positionMs != this.positionMs ||
-            !isPlaying ||
-            durationMs <= 0L ||
-            durationMs - positionMs <= endToleranceMs
-        ) {
-            this.playbackInstanceId = playbackInstanceId
-            this.positionMs = positionMs
-            lastProgressAtMs = nowMs
-            reported = false
-            return false
-        }
-        if (reported || nowMs - lastProgressAtMs < timeoutMs) return false
-        reported = true
-        return true
-    }
-}
+internal fun shouldDeferSabrCache(
+    songId: String,
+    current: PlaybackResource?,
+    currentInstanceId: Long,
+    completedInstanceId: Long,
+    preloaded: Boolean,
+): Boolean =
+    preloaded || (
+        current?.isSabr == true && currentInstanceId != completedInstanceId &&
+            (current.videoId == songId || current.musicVideoId == songId)
+    )

@@ -10,6 +10,7 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
@@ -243,6 +244,7 @@ fun throwableDiagnostics(error: Throwable?): Map<String, String> {
                 }
             }
         }
+        error.findPlaybackHttpStatusCode()?.let { put("httpStatus", it.toString()) }
     }
 }
 

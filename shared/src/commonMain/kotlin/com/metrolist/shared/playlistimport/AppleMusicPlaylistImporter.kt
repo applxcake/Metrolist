@@ -22,6 +22,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -295,6 +296,18 @@ object AppleMusicPlaylistImporter {
                 ?.jsonPrimitive
                 ?.content
                 ?.toIntOrNull()
+        val artwork =
+            playlistItem["attributes"]
+                ?.jsonObject
+                ?.get("artwork")
+                ?.jsonObject
+        val coverUrl =
+            artwork
+                ?.get("url")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.replace("{w}", "1000")
+                ?.replace("{h}", "1000")
 
         val tracks = mutableListOf<PlaylistImportManager.CsvTrack>()
         var nextUrl: String? = "https://api.music.apple.com/v1/catalog/$storefront/playlists/$playlistId/tracks?limit=100"
@@ -339,6 +352,7 @@ object AppleMusicPlaylistImporter {
                 title = title,
                 tracks = tracks,
                 source = "Apple Music",
+                coverUrl = coverUrl,
             ),
         )
     }

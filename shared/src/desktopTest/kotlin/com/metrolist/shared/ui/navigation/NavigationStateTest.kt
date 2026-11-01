@@ -14,29 +14,51 @@ import kotlin.test.assertTrue
 
 class NavigationStateTest {
     @Test
-    fun switchingTabsRestoresEachDetailStackAndReselectClearsOnlySelectedTab() {
-        val state =
-            NavigationState(
-                Screen.Home,
-                mutableStateOf(Screen.Home),
-                mapOf(Screen.Home to NavBackStack<NavKey>(Screen.Home), Screen.Library to NavBackStack<NavKey>(Screen.Library)),
-            )
+    fun forwardRebuildsLibraryStackAcrossTabsAndNewNavigationClearsIt() {
+        val detail = Screen.Artist("artist")
+        val home = NavBackStack<NavKey>(Screen.Home)
+        val library = NavBackStack<NavKey>(Screen.Library, detail)
+        val state = NavigationState(Screen.Home, mutableStateOf(Screen.Library), mapOf(Screen.Home to home, Screen.Library to library))
         val navigator = Navigator(state)
-        val homeDetail = Screen.Playlist("speed-dial", thumbnailHint = "artwork")
-        val libraryDetail = Screen.Playlist("library")
-        navigator.navigate(homeDetail)
-        navigator.navigate(Screen.Library)
-        navigator.navigate(libraryDetail)
-        navigator.navigate(Screen.Home)
-        assertEquals(homeDetail, state.currentRoute)
-        navigator.navigate(Screen.Library)
-        assertEquals(libraryDetail, state.currentRoute)
-        navigator.navigate(Screen.Library)
+
+        assertTrue(navigator.goBack())
         assertEquals(Screen.Library, state.currentRoute)
-        assertEquals(listOf(Screen.Home, homeDetail), state.backStacks.getValue(Screen.Home).toList())
         assertTrue(navigator.goBack())
-        assertEquals(homeDetail, state.currentRoute)
+        assertEquals(Screen.Home, state.currentRoute)
+        assertTrue(navigator.canGoForward)
+        assertTrue(navigator.goForward())
+        assertEquals(Screen.Library, state.topLevelRoute)
+        assertEquals(Screen.Library, state.currentRoute)
+        assertTrue(navigator.goForward())
+        assertEquals(detail, state.currentRoute)
+        assertEquals(listOf(Screen.Library, detail), library.toList())
+        assertEquals(listOf(Screen.Home), home.toList())
+        assertEquals(NavigationDirection.FORWARD, state.lastDirection)
+        assertFalse(navigator.canGoForward)
+        assertFalse(navigator.goForward())
+
         assertTrue(navigator.goBack())
+        assertTrue(navigator.canGoForward)
+        val replacement = Screen.Playlist("replacement")
+        navigator.navigate(replacement)
+        assertFalse(navigator.canGoForward)
+        assertFalse(navigator.goForward())
+        assertEquals(replacement, state.currentRoute)
+        assertEquals(listOf(Screen.Library, replacement), library.toList())
+    }
+
+    @Test
+    fun incomingTabSelectionRevealsItsRootEvenWhenSwitchingFromAnotherTab() {
+        val home = NavBackStack<NavKey>(Screen.Home, Screen.Playlist("playlist"))
+        val library = NavBackStack<NavKey>(Screen.Library, Screen.Artist("artist"))
+        val state = NavigationState(Screen.Home, mutableStateOf(Screen.Library), mapOf(Screen.Home to home, Screen.Library to library))
+        val navigator = Navigator(state)
+        navigator.navigateToRoot(Screen.Home)
+        assertEquals(Screen.Home, state.currentRoute)
+        assertEquals(listOf(Screen.Home), home.toList())
+        assertEquals(2, library.size)
+        navigator.navigate(Screen.Playlist("another"))
+        navigator.navigateToRoot(Screen.Home)
         assertEquals(Screen.Home, state.currentRoute)
     }
 
@@ -81,72 +103,4 @@ class NavigationStateTest {
 
         assertEquals(backStack.toList(), restored.toList())
     }
-
-    @Test
-    fun backAndForwardUseTheTypedRouteStack() {
-        val state = navigationState(Screen.Home)
-        val navigator = Navigator(state)
-        val album = Screen.Album("album")
-        val artist = Screen.Artist("artist")
-
-        navigator.navigate(album)
-        navigator.navigate(artist)
-
-        assertTrue(navigator.goBack())
-        assertEquals(album, state.currentRoute)
-        assertTrue(navigator.canGoForward)
-        assertTrue(navigator.goForward())
-        assertEquals(artist, state.currentRoute)
-    }
-
-    @Test
-    fun backReturnsToThePreviousTopLevelStack() {
-        val homeStack = NavBackStack<NavKey>(Screen.Home, Screen.Album("album"))
-        val libraryStack = NavBackStack<NavKey>(Screen.Library)
-        val state =
-            NavigationState(
-                startRoute = Screen.Home,
-                topLevelRoute = mutableStateOf(Screen.Home),
-                backStacks = mapOf(Screen.Home to homeStack, Screen.Library to libraryStack),
-            )
-        val navigator = Navigator(state)
-
-        navigator.navigate(Screen.Library)
-        assertEquals(Screen.Library, state.currentRoute)
-        assertTrue(navigator.goBack())
-        assertEquals(Screen.Album("album"), state.currentRoute)
-    }
-
-    @Test
-    fun selectingTheCurrentTopLevelRouteClearsItsDetailStack() {
-        val state = navigationState(Screen.Home)
-        val navigator = Navigator(state)
-
-        navigator.navigate(Screen.Album("album"))
-        navigator.navigate(Screen.Home)
-
-        assertEquals(Screen.Home, state.currentRoute)
-        assertFalse(navigator.canGoBack)
-    }
-
-    @Test
-    fun navigatingAfterBackClearsForwardHistory() {
-        val state = navigationState(Screen.Home)
-        val navigator = Navigator(state)
-
-        navigator.navigate(Screen.Album("album"))
-        navigator.navigate(Screen.Artist("artist"))
-        navigator.goBack()
-        navigator.navigate(Screen.Playlist("playlist"))
-
-        assertFalse(navigator.canGoForward)
-        assertEquals(Screen.Playlist("playlist"), state.currentRoute)
-    }
-
-    private fun navigationState(startRoute: Screen): NavigationState =
-        NavigationState(
-            startRoute = startRoute,
-            topLevelRoute = mutableStateOf(startRoute),
-            backStacks = mapOf(startRoute to NavBackStack(startRoute)),
-        )
 }

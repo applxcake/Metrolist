@@ -7,22 +7,21 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
 
 object DiscordExternalAssets {
-    private const val TAG = "DiscordSvc"
-    private const val EXTERNAL_ASSETS_API = "https://discord.com/api/v9/applications/%s/external-assets"
+    private val resolver = DiscordExternalAssetResolver()
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private val cache = mutableMapOf<String, String>()
-    private const val CACHE_MAX_SIZE = 128
-
-    fun peekCache(imageUrl: String): String? {
-        if (imageUrl.isBlank() || imageUrl.startsWith("mp:")) return imageUrl
-        return cache[imageUrl]
-    }
+    fun peekCache(imageUrl: String): String? = resolver.peekCache(imageUrl)
 
     suspend fun resolve(
         imageUrl: String,
@@ -32,6 +31,54 @@ object DiscordExternalAssets {
     ): String? = resolveAll(listOf(imageUrl), appId, token, httpClient)[imageUrl]
 
     suspend fun resolveAll(
+        imageUrls: List<String>,
+        appId: String,
+        token: String,
+        httpClient: HttpClient,
+    ): Map<String, String> = resolver.resolveAll(imageUrls, appId, token, httpClient)
+
+    fun clearCache() = resolver.clearCache()
+}
+
+internal class DiscordExternalAssetResolver(
+    private val nowMs: () -> Long =
+        run {
+            val origin = TimeSource.Monotonic.markNow()
+            val clock: () -> Long = { origin.elapsedNow().inWholeMilliseconds }
+            clock
+        },
+) {
+    private val tag = "DiscordSvc"
+    private val externalAssetsApi = "https://discord.com/api/v9/applications/%s/external-assets"
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private data class Entry(
+        val asset: String?,
+        val attempts: Int = 0,
+        val retryAtMs: Long = 0L,
+    )
+
+    @Volatile private var cache: Map<String, Entry> = emptyMap()
+    private val requests = Mutex()
+    private val cacheMaxSize = 128
+
+    fun peekCache(imageUrl: String): String? {
+        if (imageUrl.isBlank() || imageUrl.startsWith("mp:")) return imageUrl
+        return cache[imageUrl]?.asset
+    }
+
+    suspend fun resolveAll(
+        imageUrls: List<String>,
+        appId: String,
+        token: String,
+        httpClient: HttpClient,
+    ): Map<String, String> =
+        requests.withLock {
+            resolveLocked(imageUrls, appId, token, httpClient)
+        }
+
+    private suspend fun resolveLocked(
         imageUrls: List<String>,
         appId: String,
         token: String,
@@ -48,17 +95,19 @@ object DiscordExternalAssets {
                 val cached = cache[imageUrl]
                 when {
                     imageUrl.startsWith("mp:") -> resolved[imageUrl] = imageUrl
-                    cached != null -> resolved[imageUrl] = cached
+                    cached?.asset != null -> resolved[imageUrl] = cached.asset
+                    cached != null && nowMs() < cached.retryAtMs -> Unit
                     else -> missing.add(imageUrl)
                 }
             }
 
         if (missing.isEmpty()) return resolved
 
-        Logger.d(TAG, "resolve: ${missing.size} cache misses, calling API")
+        Logger.d(tag, "resolve: ${missing.size} cache misses, calling API")
 
-        return try {
-            val url = EXTERNAL_ASSETS_API.replace("%s", appId)
+        var retryAfterMs = 0L
+        try {
+            val url = externalAssetsApi.replace("%s", appId)
             val response =
                 httpClient.post(url) {
                     header("Authorization", token)
@@ -76,34 +125,62 @@ object DiscordExternalAssets {
                 parsed.forEachIndexed { index, item ->
                     val assetPath = item.externalAssetPath ?: return@forEachIndexed
                     val originalUrl = item.url?.takeIf { it.isNotBlank() } ?: missing.getOrNull(index)
-                    if (originalUrl != null) {
+                    if (originalUrl != null && originalUrl in missing && assetPath.isNotBlank()) {
                         val result = "mp:$assetPath"
-                        cache[originalUrl] = result
+                        cache = cache + (originalUrl to Entry(result))
                         resolved[originalUrl] = result
                     }
                 }
-                trimCache()
             } else {
-                Logger.w(TAG, "external-assets: HTTP $statusCode for ${missing.size} urls")
+                retryAfterMs =
+                    when (statusCode) {
+                        429 -> {
+                            val seconds =
+                                response.headers["Retry-After"]?.toDoubleOrNull()
+                                    ?: runCatching {
+                                        json
+                                            .parseToJsonElement(
+                                                responseBody,
+                                            ).jsonObject["retry_after"]
+                                            ?.jsonPrimitive
+                                            ?.doubleOrNull
+                                    }.getOrNull()
+                            seconds?.takeIf { it.isFinite() && it > 0 }?.let { (it * 1_000).toLong() } ?: 0L
+                        }
+
+                        in 400..499 -> {
+                            30 * 60_000L
+                        }
+
+                        else -> {
+                            0L
+                        }
+                    }
+                Logger.w(tag, "external-assets: HTTP $statusCode for ${missing.size} urls")
             }
-            resolved
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            Logger.w(TAG, "external-assets: failed for ${missing.size} urls", e)
-            resolved
+            Logger.w(tag, "external-assets: failed for ${missing.size} urls", e)
         }
+        missing.filter { it !in resolved }.forEach { url ->
+            val attempts = ((cache[url]?.attempts ?: 0) + 1).coerceAtMost(7)
+            val backoffMs = (30_000L * (1L shl (attempts - 1))).coerceAtMost(30 * 60_000L)
+            cache = cache + (url to Entry(null, attempts, nowMs() + maxOf(backoffMs, retryAfterMs)))
+        }
+        trimCache()
+        return resolved
     }
 
     private fun trimCache() {
-        if (cache.size > CACHE_MAX_SIZE) {
-            val toRemove = cache.size - CACHE_MAX_SIZE
-            cache.keys.take(toRemove).forEach { cache.remove(it) }
+        if (cache.size > cacheMaxSize) {
+            val toRemove = cache.size - cacheMaxSize
+            cache = cache - cache.keys.take(toRemove).toSet()
         }
     }
 
     fun clearCache() {
-        cache.clear()
+        cache = emptyMap()
     }
 
     @Serializable

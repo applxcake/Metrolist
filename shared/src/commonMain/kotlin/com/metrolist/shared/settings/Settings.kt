@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.runtime.SnapshotMutationPolicy
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,38 +18,60 @@ import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistPlaybackModeKey
 import com.metrolist.shared.constants.AndroidAutoPinnedPlaylistsJsonKey
 import com.metrolist.shared.constants.AndroidCustomFontFileKey
 import com.metrolist.shared.constants.AndroidCustomFontNameKey
+import com.metrolist.shared.constants.AndroidLastStorageAuditKey
+import com.metrolist.shared.constants.AndroidLastTrackedPlaylistSyncKey
+import com.metrolist.shared.constants.AndroidStorageAuditLocationKey
 import com.metrolist.shared.constants.AnimatedArtworkCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverCacheJsonKey
 import com.metrolist.shared.constants.AnimatedCoverCacheSizeKey
 import com.metrolist.shared.constants.AnimatedCoverResolutionKey
 import com.metrolist.shared.constants.AppIconKey
+import com.metrolist.shared.constants.AppLanguageKey
 import com.metrolist.shared.constants.AppleMusicArtistCacheJsonKey
 import com.metrolist.shared.constants.AppleMusicArtistImagesKey
 import com.metrolist.shared.constants.AppleMusicArtistVideoResolutionKey
 import com.metrolist.shared.constants.AppleMusicArtistVideosKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
+import com.metrolist.shared.constants.AudioBoostDbKey
 import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
+import com.metrolist.shared.constants.AutoPureBlackKey
 import com.metrolist.shared.constants.BlockAiSlopArtistsKey
+import com.metrolist.shared.constants.CachedCollectionSortDirectionKey
+import com.metrolist.shared.constants.CachedCollectionSortKey
 import com.metrolist.shared.constants.CanvasCacheSizeKey
 import com.metrolist.shared.constants.CanvasContentOrderKey
 import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
+import com.metrolist.shared.constants.CollectionCoversKey
+import com.metrolist.shared.constants.CustomShareDomainKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
+import com.metrolist.shared.constants.DesktopWindowPlacementKey
+import com.metrolist.shared.constants.DesktopWindowPositionKey
+import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
+import com.metrolist.shared.constants.DeviceConnectExperimentalEnabledKey
 import com.metrolist.shared.constants.DevtoolsBenchmarkClientsKey
 import com.metrolist.shared.constants.DevtoolsPlaybackClientKey
 import com.metrolist.shared.constants.DevtoolsUnlockedKey
+import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
+import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
+import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
+import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
+import com.metrolist.shared.constants.EqualizerCurrentProfileJsonKey
+import com.metrolist.shared.constants.EqualizerEnabledKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
 import com.metrolist.shared.constants.ForceBottomNavBarKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.GlobalLyricsOffsetMsKey
 import com.metrolist.shared.constants.GridItemSizeKey
 import com.metrolist.shared.constants.HasNewUploadsKey
 import com.metrolist.shared.constants.HideNonMusicalVideosKey
+import com.metrolist.shared.constants.HideRecentSearchesKey
 import com.metrolist.shared.constants.HideShortSongsKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
@@ -65,12 +88,16 @@ import com.metrolist.shared.constants.LibraryManualOrderKey
 import com.metrolist.shared.constants.LibraryPinchColumnsKey
 import com.metrolist.shared.constants.LibrarySortDirectionKey
 import com.metrolist.shared.constants.LibrarySortingByFilterKey
+import com.metrolist.shared.constants.LikedSongSortDirectionKey
+import com.metrolist.shared.constants.LikedSongSortKey
 import com.metrolist.shared.constants.LikedSongsCustomOrdersJsonKey
 import com.metrolist.shared.constants.LikedSongsOrderAccountKey
 import com.metrolist.shared.constants.LikedSongsOrderCustomizedKey
+import com.metrolist.shared.constants.LikedSongsRecencyJsonKey
 import com.metrolist.shared.constants.LoudnessLevelKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
+import com.metrolist.shared.constants.LyricsPlusLighterKey
 import com.metrolist.shared.constants.LyricsShareImageStyleKey
 import com.metrolist.shared.constants.MinimumSongDurationSecondsKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
@@ -87,6 +114,11 @@ import com.metrolist.shared.constants.PlaybackPitchKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
 import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
+import com.metrolist.shared.constants.PlaylistCollectionSortingsKey
+import com.metrolist.shared.constants.PlaylistPickerSortDirectionKey
+import com.metrolist.shared.constants.PlaylistPickerSortKey
+import com.metrolist.shared.constants.PlaylistSongSortingsKey
+import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.PromptContinuePlaybackKey
 import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
@@ -103,19 +135,28 @@ import com.metrolist.shared.constants.ShowPlayerCastButtonKey
 import com.metrolist.shared.constants.ShowPlayerVideoButtonKey
 import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.constants.SpeedDialArtworkRefreshTimesKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
+import com.metrolist.shared.constants.SponsorBlockEnabledKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
+import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
 import com.metrolist.shared.constants.VarispeedKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
 import com.metrolist.shared.constants.YouTubeCanvasModeKey
 import com.metrolist.shared.constants.YouTubeCanvasQualityKey
+import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -126,6 +167,8 @@ import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import kotlin.reflect.KProperty0
+import kotlin.uuid.Uuid
 import com.russhwolf.settings.Settings as KmpSettings
 
 /**
@@ -136,9 +179,14 @@ class Settings(
     private val settings: KmpSettings,
 ) {
     private val settingTypes = mutableMapOf<String, SettingType>()
-    private val preferenceRefreshers = mutableListOf<() -> Unit>()
+    private val preferenceRefreshers = mutableMapOf<String, () -> Unit>()
+    private val preferenceDefaults = mutableMapOf<String, Any?>()
 
     init {
+        if ((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending != true) migrateInitialSettings()
+    }
+
+    private fun migrateInitialSettings() {
         migrateLegacySettings(settings)
         migrateAnimatedArtworkCacheSettings(settings)
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
@@ -147,11 +195,13 @@ class Settings(
         if (!settings.hasKey("keepScreenOnMode") && settings.getBoolean("keepScreenOn", false)) {
             settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
         }
-        settings.remove("keepScreenOn")
-        settings.remove("listenTogetherPairedRoomCode")
-        settings.remove("listenTogetherAutoJoinPairedRoom")
-        settings.remove("deviceConnectRequireApproval")
-        settings.remove("deviceConnectLastUsedDeviceId")
+        settings.removeExisting(
+            "keepScreenOn",
+            "listenTogetherPairedRoomCode",
+            "listenTogetherAutoJoinPairedRoom",
+            "deviceConnectRequireApproval",
+            "deviceConnectLastUsedDeviceId",
+        )
     }
 
     fun migrateLegacyV13AccountSettings() {
@@ -177,7 +227,12 @@ class Settings(
     var spotifySession by preference("")
 
     // --- Localization & Content ---
-    var appLanguage by preference("SYSTEM")
+    private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
+    var appLanguage: String
+        get() = canonicalAppLanguageTag(storedAppLanguage)
+        set(value) {
+            storedAppLanguage = canonicalAppLanguageTag(value)
+        }
     var contentLanguage by preference("SYSTEM")
     var contentCountry by preference("SYSTEM")
     var lastResolvedContentCountry by preference("")
@@ -194,12 +249,14 @@ class Settings(
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
+    var customShareDomain by preference(CustomShareDomainKey, "")
 
     // --- Appearance & Theme ---
     var materialYouEnabled by preference(true)
     var uiEnhancements by preference(true)
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
+    var autoPureBlack by preference(AutoPureBlackKey, false)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
 
@@ -237,10 +294,31 @@ class Settings(
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey, 1f)
     var playbackPitch by preference(PlaybackPitchKey, 1f)
+    private var tempoPitchPresetsJson by preference(TempoPitchPresetsJsonKey, "[]")
+
+    val tempoPitchPresets: List<TempoPitchPreset> by derivedStateOf { TempoPitchPreset.decode(tempoPitchPresetsJson) }
+
+    fun saveTempoPitchPreset(
+        name: String,
+        speed: Float,
+        pitch: Float,
+    ) {
+        val preset = TempoPitchPreset(id = Uuid.random().toString(), name = name.trim(), speed = speed, pitch = pitch)
+        if (!preset.isValid) return
+        tempoPitchPresetsJson = Json.encodeToString(tempoPitchPresets + preset)
+    }
+
+    fun deleteTempoPitchPreset(id: String) {
+        tempoPitchPresetsJson = Json.encodeToString(tempoPitchPresets.filterNot { it.id == id })
+    }
+
     var varispeed by preference(VarispeedKey, false)
     var audioTrackPlaybackParams by preference(AudioTrackPlaybackParamsKey, false)
     var equalizerProfilesJson by preference(EqualizerProfilesJsonKey, "")
+    var equalizerCurrentProfileJson by preference(EqualizerCurrentProfileJsonKey, "")
     var equalizerActiveProfileId by preference(EqualizerActiveProfileIdKey, "")
+    var equalizerEnabled by preference(EqualizerEnabledKey, false)
+    var audioBoostDb by preference(AudioBoostDbKey, 0f)
     var playerType by preference(PlayerType.MODERN)
     var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
@@ -280,6 +358,7 @@ class Settings(
     var crossfadeEnabled by preference(false)
     var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)
+    var sponsorBlockEnabled by preference(SponsorBlockEnabledKey, false)
     var skipSilence by preference(false)
     var skipSilenceInstant by preference(false)
     var autoSkipNextOnError by preference(false)
@@ -294,9 +373,11 @@ class Settings(
     )
 
     // --- Lyrics ---
+    var globalLyricsOffsetMs by preference(GlobalLyricsOffsetMsKey, 0)
     var lyricsAnimationStyle by preference("Apple")
     var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
+    var lyricsPlusLighter by preference(LyricsPlusLighterKey, true)
     var subtitleTextSize by preference(16f)
     var lyricsClickToSeek by preference(true)
     var showLyricsOnPlayer by preference(ShowLyricsOnPlayerKey, false)
@@ -382,6 +463,7 @@ class Settings(
     // --- Library & History ---
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
+    var hideRecentSearches by preference(HideRecentSearchesKey, false)
     var searchHistory by preference("")
     var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey, "")
     var historyDuration by preference(30f)
@@ -394,11 +476,10 @@ class Settings(
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)
+    var speedDialArtworkRefreshTimes by blobPreference(SpeedDialArtworkRefreshTimesKey)
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
-    var showArtistSubscriberCount by preference(true)
-    var showMonthlyListeners by preference(true)
     var showLikedPlaylist by preference(true)
     var showDownloadedPlaylist by preference(true)
     var showTopPlaylist by preference(true)
@@ -414,6 +495,9 @@ class Settings(
     var customDownloadPath by preference("")
     var autoDownloadOnLike by preference(false)
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
+    var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
+    var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
+    var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
@@ -448,6 +532,7 @@ class Settings(
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
+    var discordPendingAuthSession by preference(DiscordPendingAuthSessionKey, "")
     var discordAccessToken by preference("")
     var discordRefreshToken by preference("")
     var discordExpiresAt by preference(0L)
@@ -458,7 +543,6 @@ class Settings(
     var lastFmSession by preference("")
     var lastFmEnabled by preference(true)
     var lastFmUseNowPlaying by preference(true)
-    var lastFmShowOnHome by preference(true)
     var lastFmShowFriends by preference(true)
     var lastFmActivityEnabled by preference(true)
     var lastFmFriendsCacheUser by preference("")
@@ -466,7 +550,6 @@ class Settings(
     var lastFmDelayPercent by preference(0.5f)
     var lastFmMinDuration by preference(30)
     var lastFmMaxDelay by preference(180)
-    var lastFmArtistAvatarsJson by preference("{}")
     var artistBannerSource by preference("YOUTUBE")
     var artistIconSource by preference("YOUTUBE")
     var artistCustomBannersJson by preference("{}")
@@ -492,6 +575,7 @@ class Settings(
     var deviceConnectDeviceId by preference("")
     var deviceConnectDeviceName by preference("")
     var deviceConnectPairedDevices by preference("")
+    var deviceConnectDefaultDeviceId by preference(DeviceConnectDefaultDeviceIdKey, "")
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
@@ -527,6 +611,11 @@ class Settings(
 
     // --- Animated Covers ---
     var enableAnimatedCovers by preference(false)
+    var disableAnimatedArtworkOnMobileData by preference(DisableAnimatedArtworkOnMobileDataKey, false)
+
+    fun isAnimatedArtworkAllowedOnNetwork(network: PlaybackNetworkState = PlaybackNetworkStateStore.current): Boolean =
+        !disableAnimatedArtworkOnMobileData || !network.isCellular
+
     var enableAppleMusicArtistImages by preference(AppleMusicArtistImagesKey, false)
     var enableAppleMusicArtistVideos by preference(AppleMusicArtistVideosKey, enableAppleMusicArtistImages)
     var animatedCoverResolution by preference(AnimatedCoverResolutionKey, AnimatedCoverResolution.MEDIUM_720)
@@ -547,13 +636,38 @@ class Settings(
     var libraryFilter by preference(LibraryFilterType.DEFAULT)
     var libraryContentSort by preference(LibraryContentSort.RECENTLY_ADDED)
     var libraryManualOrder by preference(LibraryManualOrderKey, "")
-    var playlistSongSort by preference(PlaylistSongSort.DATE_ADDED)
+    var playlistPickerSort by preference(PlaylistPickerSortKey, PlaylistSortType.NAME)
+    var playlistPickerSortDirection by preference(PlaylistPickerSortDirectionKey, SortDirection.ASCENDING)
+    var playlistSongSort by preference(PlaylistSongSort.ORIGINAL)
     var playlistSongSortDirection by preference(SortDirection.ASCENDING)
+    var likedSongSort by preference(LikedSongSortKey, PlaylistSongSort.DATE_ADDED)
+    var likedSongSortDirection by preference(LikedSongSortDirectionKey, SortDirection.DESCENDING)
+    var cachedCollectionSort by preference(CachedCollectionSortKey, CollectionSort.NEWEST)
+    var cachedCollectionSortDirection by preference(CachedCollectionSortDirectionKey, SortDirection.DESCENDING)
+    var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
+    var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
+    private var collectionCoversJson by preference(CollectionCoversKey, "{}")
+    val collectionCovers: Map<String, String> by derivedStateOf {
+        runCatching { Json.decodeFromString<Map<String, String>>(collectionCoversJson) }.getOrDefault(emptyMap())
+    }
+
+    fun setCollectionCover(
+        type: String,
+        path: String?,
+    ) {
+        require(type.isNotBlank())
+        require(path == null || path.isNotBlank())
+        collectionCoversJson = Json.encodeToString(if (path == null) collectionCovers - type else collectionCovers + (type to path))
+    }
+
+    private var playlistSongSortingsJson by preference(PlaylistSongSortingsKey, "{}")
+    private var playlistCollectionSortingsJson by preference(PlaylistCollectionSortingsKey, "{}")
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
     var likedSongsOrderAccount by preference(LikedSongsOrderAccountKey, "")
     var likedSongsCustomOrdersJson by preference(LikedSongsCustomOrdersJsonKey, "{}")
+    var likedSongsRecencyJson by preference(LikedSongsRecencyJsonKey, "[]")
 
     var pendingSongVotesJson by preference(PendingSongVotesJsonKey, "{}")
 
@@ -593,6 +707,52 @@ class Settings(
         },
     )
     private var librarySortingByFilterJson by preference(LibrarySortingByFilterKey, "{}")
+
+    fun playlistSongSorting(
+        playlistKey: String,
+        defaultSort: PlaylistSongSort,
+        defaultDirection: SortDirection,
+    ): SavedPlaylistSongSorting =
+        if (playlistKey.startsWith("playlist:") || playlistKey.startsWith("local:")) {
+            // Ordinary playlists share sorting; ignore the former per-playlist overrides.
+            SavedPlaylistSongSorting(playlistSongSort, playlistSongSortDirection)
+        } else {
+            playlistSongSortings()[playlistKey] ?: SavedPlaylistSongSorting(defaultSort, defaultDirection)
+        }
+
+    fun setPlaylistSongSorting(
+        playlistKey: String,
+        sorting: SavedPlaylistSongSorting,
+    ) {
+        if (playlistKey.startsWith("playlist:") || playlistKey.startsWith("local:")) {
+            playlistSongSort = sorting.sort
+            playlistSongSortDirection = sorting.direction
+        } else {
+            playlistSongSortingsJson = Json.encodeToString(playlistSongSortings() + (playlistKey to sorting))
+        }
+    }
+
+    fun playlistCollectionSorting(
+        playlistKey: String,
+        defaultSort: CollectionSort,
+        defaultDirection: SortDirection,
+    ): SavedPlaylistCollectionSorting =
+        playlistCollectionSortings()[playlistKey] ?: SavedPlaylistCollectionSorting(defaultSort, defaultDirection)
+
+    fun setPlaylistCollectionSorting(
+        playlistKey: String,
+        sorting: SavedPlaylistCollectionSorting,
+    ) {
+        playlistCollectionSortingsJson = Json.encodeToString(playlistCollectionSortings() + (playlistKey to sorting))
+    }
+
+    private fun playlistSongSortings(): Map<String, SavedPlaylistSongSorting> =
+        runCatching { Json.decodeFromString<Map<String, SavedPlaylistSongSorting>>(playlistSongSortingsJson) }
+            .getOrDefault(emptyMap())
+
+    private fun playlistCollectionSortings(): Map<String, SavedPlaylistCollectionSorting> =
+        runCatching { Json.decodeFromString<Map<String, SavedPlaylistCollectionSorting>>(playlistCollectionSortingsJson) }
+            .getOrDefault(emptyMap())
 
     fun librarySorting(filter: LibraryFilterType): LibrarySorting =
         librarySortingByFilter()[filter.takeUnless { it == LibraryFilterType.DEFAULT } ?: LibraryFilterType.ALL]
@@ -634,6 +794,8 @@ class Settings(
             NavItem(NavigationId.LISTEN_TOGETHER),
         ).joinToString(",") { "${it.id}:${it.visible}" },
     )
+    var desktopWindowPosition by preference(DesktopWindowPositionKey, "")
+    var desktopWindowPlacement by preference(DesktopWindowPlacementKey, "")
     var savedWidth by preference(1080)
     var savedHeight by preference(720)
 
@@ -704,6 +866,9 @@ class Settings(
         { name, value -> settings.putInt(name, value.ordinal) },
     )
 
+    @Suppress("UNCHECKED_CAST")
+    fun <T> defaultValue(property: KProperty0<T>): T = preferenceDefaults.getValue(property.name) as T
+
     private fun <T> preference(
         key: String?,
         defaultValue: T,
@@ -713,8 +878,9 @@ class Settings(
     ) = PropertyDelegateProvider<Settings, Preference<T>> { _, property ->
         val name = key ?: property.name
         settingTypes[name] = type
-        Preference(name, defaultValue, getter(name, defaultValue), getter, setter).also {
-            preferenceRefreshers += it::refresh
+        preferenceDefaults[property.name] = defaultValue
+        Preference(name, defaultValue, getter, setter).also {
+            preferenceRefreshers[name] = it::refresh
         }
     }
 
@@ -723,33 +889,55 @@ class Settings(
     private class Preference<T>(
         private val key: String,
         private val defaultValue: T,
-        initialValue: T,
         private val getter: (String, T) -> T,
         private val setter: (String, T) -> Unit,
     ) {
-        private var value by mutableStateOf(initialValue)
+        private val lock = SynchronizedObject()
+
+        // Create the observable holder before first observation; only its stored value is lazy.
+        private var value by mutableStateOf(
+            lazy(LazyThreadSafetyMode.NONE) { getter(key, defaultValue) },
+            object : SnapshotMutationPolicy<Lazy<T>> {
+                override fun equivalent(
+                    a: Lazy<T>,
+                    b: Lazy<T>,
+                ): Boolean = a === b || (a.isInitialized() && b.isInitialized() && a.value == b.value)
+            },
+        )
 
         fun refresh() {
-            value = getter(key, defaultValue)
+            synchronized(lock) {
+                // Unread preferences load the restored value on their first access.
+                if (value.isInitialized()) {
+                    val restored = getter(key, defaultValue)
+                    if (value.value != restored) value = lazyOf(restored)
+                }
+            }
         }
 
         operator fun getValue(
             thisRef: Settings,
             property: KProperty<*>,
-        ): T = value
+        ): T = synchronized(lock) { value.value }
 
         operator fun setValue(
             thisRef: Settings,
             property: KProperty<*>,
             value: T,
         ) {
-            if (this.value == value) return
-            setter(key, value)
-            this.value = value
+            synchronized(lock) {
+                if (this.value.value == value) return
+                setter(key, value)
+                this.value = lazyOf(value)
+            }
         }
     }
 
     fun exportBackupSettings(): PortableSettings = exportSettings(backupExcludedKeys)
+
+    fun flush() {
+        (settings as? FlushableSettings)?.flush()
+    }
 
     private fun exportSettings(excludedKeys: Set<String>): PortableSettings =
         PortableSettings(
@@ -774,33 +962,27 @@ class Settings(
 
     fun importBackupSettings(backup: PortableSettings) {
         validatePortableSettings(backup)
-        settings.remove(ArtistNameAliasesJsonKey)
-        backupCredentialKeys.forEach(settings::remove)
-        importSettings(backup, backupExcludedKeys)
+        importSettings(backup, backupExcludedKeys, backupCredentialKeys + ArtistNameAliasesJsonKey)
     }
 
     fun restoreBackupSettingsSnapshot(snapshot: PortableSettings) {
         validatePortableSettings(snapshot)
         val snapshotKeys = snapshot.entries.mapTo(mutableSetOf(), PortableSetting::key)
-        settings.keys
-            .filter { it in settingTypes && it !in backupExcludedKeys && it !in snapshotKeys }
-            .forEach(settings::remove)
-        importSettings(snapshot, backupExcludedKeys)
+        val removedKeys = settings.keys.filterTo(mutableSetOf()) { it in settingTypes && it !in backupExcludedKeys && it !in snapshotKeys }
+        importSettings(snapshot, backupExcludedKeys, removedKeys)
     }
 
     private fun importSettings(
         backup: PortableSettings,
         excludedKeys: Set<String>,
+        removedKeys: Set<String>,
     ) {
-        backup.entries.filterNot { it.key in excludedKeys || it.key in retiredPortableSettingTypes }.forEach { entry ->
-            when (entry.type) {
-                SettingType.STRING -> settings.putString(entry.key, entry.value)
-                SettingType.BOOLEAN -> settings.putBoolean(entry.key, entry.value.toBooleanStrict())
-                SettingType.INT -> settings.putInt(entry.key, entry.value.toInt())
-                SettingType.LONG -> settings.putLong(entry.key, entry.value.toLong())
-                SettingType.FLOAT -> settings.putFloat(entry.key, entry.value.toFloat())
-            }
-        }
+        val entries =
+            backup.entries
+                .filterNot {
+                    it.key in excludedKeys || it.key in retiredPortableSettingTypes
+                }.associateBy { it.key }
+                .toMutableMap()
         val legacyCanvasLimit =
             backup.entries
                 .firstOrNull { it.key == CanvasCacheSizeKey }
@@ -812,10 +994,15 @@ class Settings(
                 ?.value
                 ?.toInt()
         if (backup.entries.none { it.key == AnimatedArtworkCacheSizeKey } && (legacyCanvasLimit != null || legacyCoverLimit != null)) {
-            settings.putInt(AnimatedArtworkCacheSizeKey, combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit))
+            entries[AnimatedArtworkCacheSizeKey] =
+                PortableSetting(
+                    AnimatedArtworkCacheSizeKey,
+                    SettingType.INT,
+                    combinedAnimatedArtworkCacheLimit(legacyCanvasLimit, legacyCoverLimit).toString(),
+                )
         }
         if (backup.entries.any { it.key == "pureBlack" && it.value == "true" }) {
-            settings.putInt("themeMode", ThemeMode.PURE_BLACK.ordinal)
+            entries["themeMode"] = PortableSetting("themeMode", SettingType.INT, ThemeMode.PURE_BLACK.ordinal.toString())
         }
         val canvas = backup.entries.firstOrNull { it.key == "playerCanvasEnabled" }
         if (canvas != null) {
@@ -824,10 +1011,29 @@ class Settings(
                     .firstOrNull { it.key == "enableAnimatedCovers" }
                     ?.value
                     ?.toBooleanStrict() ?: false
-            settings.putBoolean("enableAnimatedCovers", canvas.value.toBooleanStrict() && covers)
+            entries["enableAnimatedCovers"] =
+                PortableSetting("enableAnimatedCovers", SettingType.BOOLEAN, (canvas.value.toBooleanStrict() && covers).toString())
         }
-        (settings as? FlushableSettings)?.flush()
-        preferenceRefreshers.forEach { it() }
+        settings.applyBatch(entries.values.toList(), removedKeys)
+        flush()
+        preferenceRefreshers.values.forEach { it() }
+    }
+
+    internal fun applyStringBatch(values: Map<String, String>) {
+        settings.applyBatch(values.map { (key, value) -> PortableSetting(key, SettingType.STRING, value) }, emptySet())
+        values.keys.forEach { preferenceRefreshers[it]?.invoke() }
+    }
+
+    var credentialsPending by mutableStateOf((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending == true)
+        private set
+
+    internal fun refreshStoredValues() {
+        preferenceRefreshers.values.forEach { it() }
+        credentialsPending = (settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending == true
+    }
+
+    internal fun finishPendingSecretMigrations() {
+        migrateInitialSettings()
     }
 
     fun validatePortableSettings(backup: PortableSettings) {
@@ -840,6 +1046,9 @@ class Settings(
             }
             if (entry.key == ArtistNameAliasesJsonKey) ArtistNameAliases.deserialize(entry.value)
             require(entry.isValidValue()) { "Invalid backup setting value for ${entry.key}" }
+            if (entry.key == "maxImageCacheSize") {
+                require(entry.value.toInt() >= 0) { "Invalid backup setting value for ${entry.key}" }
+            }
         }
     }
 
@@ -929,20 +1138,34 @@ class Settings(
         )
 
     internal fun getHomeSectionVisibilityMap(): Map<String, Boolean> =
-        homeSectionVisibility.split(",").filter { it.contains(":") }.associate { entry ->
-            val parts = entry.split(":", limit = 2)
-            parts[0] to (parts.getOrNull(1) == "true")
+        if (homeSectionVisibility.trimStart().startsWith("{")) {
+            runCatching { Json.decodeFromString<Map<String, Boolean>>(homeSectionVisibility) }.getOrDefault(emptyMap())
+        } else {
+            // Legacy titles can contain commas and colons; only a boolean terminates an entry.
+            Regex("(?:^|,)(.*?):(true|false)(?=,|$)")
+                .findAll(homeSectionVisibility)
+                .associate { it.groupValues[1] to (it.groupValues[2] == "true") }
         }
 
-    fun shouldShowHomeSection(sectionTitle: String): Boolean = getHomeSectionVisibilityMap()[sectionTitle] ?: true
+    fun shouldShowHomeSection(
+        sectionKey: String,
+        legacyTitle: String = sectionKey,
+    ): Boolean {
+        val current = getHomeSectionVisibilityMap()
+        current[sectionKey]?.let { return it }
+        val legacy = current[legacyTitle] ?: return true
+        if (sectionKey != legacyTitle) {
+            // Retain the title alias until every matching legacy shelf has acquired its stable key.
+            homeSectionVisibility = Json.encodeToString(current + (sectionKey to legacy))
+        }
+        return legacy
+    }
 
     fun toggleHomeSectionVisibility(
         sectionTitle: String,
         visible: Boolean,
     ) {
-        val current = getHomeSectionVisibilityMap().toMutableMap()
-        current[sectionTitle] = visible
-        homeSectionVisibility = current.entries.joinToString(",") { "${it.key}:${it.value}" }
+        homeSectionVisibility = Json.encodeToString(getHomeSectionVisibilityMap() + (sectionTitle to visible))
     }
 
     fun getBlockedSongIdSet(): Set<String> =
@@ -975,17 +1198,25 @@ class Settings(
             ThemeMode.AUTO -> systemInDarkTheme
         }
 
-    fun isPureBlackTheme(): Boolean = themeMode == ThemeMode.PURE_BLACK
+    fun isPureBlackTheme(darkTheme: Boolean = getCurrentThemeIsDark()): Boolean =
+        darkTheme && (themeMode == ThemeMode.PURE_BLACK || (themeMode == ThemeMode.AUTO && autoPureBlack))
 
     companion object {
         private val backupCredentialKeys =
             secureSettingsKeys -
-                setOf("listenTogetherPairedRoomCode", "deviceConnectPairedDevices", "spotifySession", LyricsOpenRouterOAuthSessionKey)
+                setOf(
+                    "listenTogetherPairedRoomCode",
+                    "deviceConnectPairedDevices",
+                    "spotifySession",
+                    LyricsOpenRouterOAuthSessionKey,
+                    DiscordPendingAuthSessionKey,
+                )
         private val nonPortableKeys =
             secureSettingsKeys +
                 setOf(
                     "aiSlopBlocklistCache",
                     "aiSlopBlocklistUpdatedAt",
+                    SpeedDialArtworkRefreshTimesKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
                     "desktopOnboardingComplete",
@@ -994,9 +1225,11 @@ class Settings(
                     IosOnboardingCompleteKey,
                     SentryEnabledKey,
                     IosCustomFontFileKey,
+                    CollectionCoversKey,
                     IosCustomFontNameKey,
                     IosCustomFontRevisionKey,
                     "deviceConnectEnabled",
+                    DeviceConnectExperimentalEnabledKey,
                     "deviceConnectDeviceId",
                     "deviceConnectLastUsedDeviceId",
                     // Keep removed pairing keys out of backups that may still contain legacy values.

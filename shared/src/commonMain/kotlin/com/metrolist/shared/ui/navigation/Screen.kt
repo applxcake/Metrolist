@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
 import com.metrolist.shared.settings.NavigationId
+import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -36,6 +37,7 @@ sealed class Screen : NavKey {
     data class StatisticsDetail(
         val detail: String,
         val period: String,
+        val dateRange: StatisticsDateRange? = null,
     ) : Screen()
 
     @Serializable
@@ -177,3 +179,12 @@ fun screenForNavigationId(id: String): Screen? =
         NavigationId.LISTEN_TOGETHER -> Screen.ListenTogether
         else -> null
     }
+
+fun visibleSidebarScreens(configuration: String): List<Screen> =
+    configuration
+        .split(',')
+        .mapNotNull { item ->
+            val parts = item.split(':')
+            if (parts.getOrNull(1)?.toBooleanStrictOrNull() != true) return@mapNotNull null
+            screenForNavigationId(parts[0])
+        }.distinct()

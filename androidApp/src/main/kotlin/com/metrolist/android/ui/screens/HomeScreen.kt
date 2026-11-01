@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.content.Intent
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
@@ -34,13 +37,14 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,7 +72,6 @@ import coil3.ImageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
@@ -88,7 +91,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
+import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.home_load_item_failed
+import com.metrolist.shared.generated.resources.home_offline_empty
 import com.metrolist.shared.generated.resources.metadata_refreshed
 import com.metrolist.shared.generated.resources.no_newer_metadata
 import com.metrolist.shared.generated.resources.no_playable_items
@@ -103,7 +108,7 @@ import com.metrolist.shared.generated.resources.share_playlist
 import com.metrolist.shared.generated.resources.share_podcast
 import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.song_updated
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -112,13 +117,15 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.editSongMetadata
+import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.model.refetchSongMetadata
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
+import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -153,6 +160,7 @@ fun HomeScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     onNavigateToLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
@@ -188,12 +196,12 @@ fun HomeScreen(
     }.collectAsStateWithLifecycle(initialValue = emptySet())
     val isOffline = !networkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
-        !isOffline || item !is SongItem || item.isLocal || item.id in cachedSongIds
+        !isOffline || item.isAvailableOffline(cachedSongIds)
     }
 
     val listState = rememberLazyListState()
 
-    var lastScrollToTopEvent by rememberSaveable { mutableStateOf(-1L) }
+    var lastScrollToTopEvent by rememberSaveable { mutableLongStateOf(-1L) }
     LaunchedEffect(scrollToTopEvents) {
         scrollToTopEvents.collect { event ->
             if (event != lastScrollToTopEvent) {
@@ -232,15 +240,22 @@ fun HomeScreen(
 
     val selectedChip = uiState.selectedChip
 
-    LaunchedEffect(rootLifecycle) {
+    LaunchedEffect(rootLifecycle, selectedChip) {
         rootLifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastRequestedContinuation: String? = null
             snapshotFlow {
-                listState.layoutInfo.visibleItemsInfo
-                    .lastOrNull()
-                    ?.index
-            }.collect { lastVisibleIndex ->
-                val len = listState.layoutInfo.totalItemsCount
-                if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
+                val layout = listState.layoutInfo
+                val lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index
+                if (lastVisibleIndex != null && lastVisibleIndex >= layout.totalItemsCount - 3 &&
+                    !uiState.isLoading && !uiState.isContentLoading && !uiState.isLoadingMore && !uiState.loadMoreError
+                ) {
+                    uiState.continuation
+                } else {
+                    null
+                }
+            }.collect { continuation ->
+                if (continuation != null && continuation != lastRequestedContinuation) {
+                    lastRequestedContinuation = continuation
                     viewModel.shared.loadMoreSections()
                 }
             }
@@ -249,7 +264,7 @@ fun HomeScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val enablePullToRefresh = !isLandscape
+    val enablePullToRefresh = !isTv
     val topPadding = tabContentTopPadding()
 
     val initialTvFocusRequester = remember { FocusRequester() }
@@ -276,6 +291,7 @@ fun HomeScreen(
         HomeContent(
             uiState = uiState,
             shelfCache = viewModel.shared.shelfCache,
+            onLoadMoreRetry = viewModel.shared::loadMoreSections,
             text = sharedText,
             onItemClick = { item ->
                 handleItemClick(
@@ -292,21 +308,10 @@ fun HomeScreen(
             onItemLongClick = { selectedMenuItem = it },
             onShuffleSongs = { songs -> playerConnection?.shuffleQueue(songs, queueTitle = sharedText.shuffle) },
             onLibraryClick = onNavigateToLibrary,
+            onLocalShelfClick = { shelf -> onNavigateToHomeSection(shelf.key, shelf.title) },
             onArtistClick = { artistId -> onNavigateToArtist(artistId) },
             onPlayAlbum = { album ->
-                scope.launch {
-                    val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getAlbum(album.id) }
-                    val albumSongs = page?.songs.orEmpty()
-                    if (albumSongs.isNotEmpty()) {
-                        playerConnection?.playQueue(
-                            albumSongs,
-                            0,
-                            page?.album?.title,
-                            finite = true,
-                            playlistPage = page?.playlistPage,
-                        )
-                    }
-                }
+                playerConnection?.playAlbum(album.id, album.title)
             },
             isItemEnabled = isHomeItemEnabled,
             onShowSurpriseMenu = { showSpeedDialSurpriseMenu = true },
@@ -339,15 +344,22 @@ fun HomeScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
                                     .focusRequester(initialTvFocusRequester)
                                     .tvFocusHighlight(),
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(if (showTopRefreshIndicator) Res.string.refreshing else Res.string.refresh))
                         }
                     }
                 }
                 when {
-                    uiState.isLoading -> {
-                        item {
-                            HomeScreenShimmer()
+                    uiState.isLoading || uiState.isContentLoading -> {
+                        item(key = "home_loading") {
+                            HomeLoadingPlaceholder()
+                        }
+                    }
+
+                    isOffline && uiState.hasNoHomeContent() -> {
+                        item(key = "home_offline") {
+                            Text(stringResource(Res.string.home_offline_empty), modifier = Modifier.padding(24.dp))
                         }
                     }
 
@@ -357,7 +369,10 @@ fun HomeScreen(
                                 modifier = Modifier.padding(16.dp),
                             ) {
                                 Text(stringResource(Res.string.error_occurred))
-                                ErrorBox(uiState.error ?: stringResource(Res.string.error_unknown))
+                                ErrorBox(stringResource(Res.string.home_load_failed))
+                                TextButton(onClick = { viewModel.shared.refresh {} }, shapes = ButtonDefaults.shapes()) {
+                                    Text(stringResource(Res.string.try_again))
+                                }
                             }
                         }
                     }
@@ -369,6 +384,7 @@ fun HomeScreen(
                                 selectedOption = selectedChip,
                                 onSelectionChange = viewModel.shared::toggleChip,
                                 label = { it.title },
+                                modifier = Modifier.padding(top = 1.dp),
                             )
                         }
                     }
@@ -390,7 +406,7 @@ fun HomeScreen(
                 },
                 state = pullToRefreshState,
                 indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
+                    RefreshIndicator(
                         state = pullToRefreshState,
                         isRefreshing = isRefreshing,
                         modifier =
@@ -409,7 +425,7 @@ fun HomeScreen(
 
         if (!isTv) {
             AnimatedVisibility(
-                visible = showFloatingActions,
+                visible = (LocalIsTv.current || showFloatingActions),
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier =
@@ -540,12 +556,6 @@ fun HomeScreen(
                                 ).show()
                         }
                     },
-                    onEdit = { title, artist ->
-                        scope.launch {
-                            editSongMetadata(database, song, title, artist)
-                            Toast.makeText(context, getString(Res.string.song_updated), Toast.LENGTH_SHORT).show()
-                        }
-                    },
                 )
             }
 
@@ -553,11 +563,9 @@ fun HomeScreen(
                 PlaylistMenu(
                     playlist = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playPlaylist(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playPlaylist(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(
@@ -575,11 +583,9 @@ fun HomeScreen(
                 AlbumMenu(
                     album = item,
                     onDismiss = { selectedMenuItem = null },
-                    onPlay = { withCollectionSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title) } },
+                    onPlay = { playerConnection?.playAlbum(item.id, item.title) },
                     onShuffle = {
-                        withCollectionSongs(item) {
-                            playerConnection?.shuffleQueue(it, queueTitle = item.title)
-                        }
+                        playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = {
                         share(
@@ -675,16 +681,20 @@ private fun HomeSpeedDialSurpriseMenu(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
             ListItem(
-                headlineContent = {
-                    Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
+                leadingContent = {
+                    Icon(
+                        if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                        contentDescription = null,
+                    )
                 },
-                leadingContent = { Icon(MetrolistIcons.Filled.PushPin, contentDescription = null) },
                 modifier =
                     Modifier.clickable {
                         onSetPinned(!isPinned)
                         onDismiss()
                     },
-            )
+            ) {
+                Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
+            }
         }
     }
 }

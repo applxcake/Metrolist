@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class BrowseContinuationPagerTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -88,6 +89,27 @@ class BrowseContinuationPagerTest {
 
             assertEquals(listOf("start", "start next"), maxCalls)
             assertEquals(listOf("start", "start next"), maxResult)
+        }
+
+    @Test
+    fun boundedCollectionRetainsNextCursorAndFailureCanRetry() =
+        runBlocking {
+            val responses = mapOf("one" to shelfResponse("first", "two"), "two" to shelfResponse("second", "three"))
+            val bounded = pager(responses).collectPage("one", maxPages = 1, setLogin = true)
+            assertEquals(listOf("first"), bounded.items)
+            assertEquals("two", bounded.continuation)
+            val partial = pager(responses).collectPage("one", maxPages = 4, setLogin = true)
+            assertEquals(listOf("first", "second"), partial.items)
+            assertEquals("three", partial.continuation)
+        }
+
+    @Test
+    fun cycleAtThePageLimitDoesNotExposeAnAlreadyConsumedCursor() =
+        runBlocking {
+            val page = pager(mapOf("one" to shelfResponse("first", "one"))).collectPage("one", maxPages = 1, setLogin = true)
+            assertEquals(listOf("first"), page.items)
+            assertEquals(null, page.continuation)
+            assertTrue(page.continuationAmbiguous)
         }
 
     @Test

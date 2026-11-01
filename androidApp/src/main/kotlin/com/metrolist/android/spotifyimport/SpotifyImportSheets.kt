@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.spotifyimport
 
 import androidx.compose.foundation.background
@@ -20,10 +22,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,11 +54,12 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.continue_action
+import com.metrolist.shared.generated.resources.import_provider_spotify
+import com.metrolist.shared.generated.resources.import_review_playlists
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.spotify_choose_playlists_supporting
 import com.metrolist.shared.generated.resources.spotify_import_picker_title
 import com.metrolist.shared.generated.resources.spotify_import_review
-import com.metrolist.shared.generated.resources.spotify_import_review_title
 import com.metrolist.shared.generated.resources.spotify_playlist_count
 import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.generated.resources.spotify_preview_summary
@@ -86,7 +90,8 @@ internal fun SpotifyPlaylistPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
+        gesturesEnabled = false,
     ) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             Column(
@@ -123,6 +128,7 @@ internal fun SpotifyPlaylistPickerSheet(
                                 if (allSelected) emptySet() else playlists.mapTo(linkedSetOf(), PlaylistMeta::uri),
                             )
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(if (allSelected) Res.string.clear else Res.string.select_all))
                     }
@@ -173,8 +179,8 @@ internal fun SpotifyPlaylistPickerSheet(
                                             pluralStringResource(Res.plurals.spotify_playlist_track_count, it, it)
                                         },
                                         playlist.owner?.takeIf(String::isNotBlank),
-                                        playlist.folderPath.takeIf(List<String>::isNotEmpty)?.joinToString(" / "),
-                                    ).joinToString(" / ")
+                                        playlist.folderPath.takeIf(List<String>::isNotEmpty)?.joinToString(" /\u00a0"),
+                                    ).joinToString(" /\u00a0")
                                 if (details.isNotBlank()) {
                                     Text(
                                         details,
@@ -196,11 +202,11 @@ internal fun SpotifyPlaylistPickerSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                     Text(androidStringResource(android.R.string.cancel))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onReview, enabled = selectedUris.isNotEmpty()) {
+                Button(onClick = onReview, enabled = selectedUris.isNotEmpty(), shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.spotify_import_review, selectedUris.size))
                 }
             }
@@ -211,7 +217,7 @@ internal fun SpotifyPlaylistPickerSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SpotifyPlaylistPreviewSheet(
-    title: String = stringResource(Res.string.spotify_import_review_title),
+    title: String? = null,
     playlists: List<SpotifyImportManager.LoadedPlaylist>,
     selectedPlaylistUri: String?,
     onPlaylistSelected: (String) -> Unit,
@@ -225,7 +231,8 @@ internal fun SpotifyPlaylistPreviewSheet(
         onDismissRequest = onBack,
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
+        gesturesEnabled = false,
     ) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             Column(
@@ -233,7 +240,12 @@ internal fun SpotifyPlaylistPreviewSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    title,
+                    title
+                        ?: pluralStringResource(
+                            Res.plurals.import_review_playlists,
+                            playlists.size,
+                            stringResource(Res.string.import_provider_spotify),
+                        ),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -358,11 +370,11 @@ internal fun SpotifyPlaylistPreviewSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = onBack) {
+                TextButton(onClick = onBack, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.back))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onContinue) {
+                Button(onClick = onContinue, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.continue_action))
                 }
             }

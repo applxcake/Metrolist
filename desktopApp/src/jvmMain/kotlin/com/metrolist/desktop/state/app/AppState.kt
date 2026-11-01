@@ -8,6 +8,7 @@ package com.metrolist.desktop.state.app
 import androidx.compose.material3.SnackbarHostState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.update.DesktopUpdateManager
+import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.discord.DiscordRpcManager
@@ -17,6 +18,8 @@ import com.metrolist.shared.generated.resources.could_not_download_update_manage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.OsUtil
+import dev.nucleusframework.share.ShareException
+import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,9 +41,24 @@ object AppState {
     }
 
     fun checkForUpdates() {
-        if (!OsUtil.isWindows) return
+        if (!OsUtil.isWindows || UiState.isCheckingForUpdates) return
         scope.launch {
-            UiState.availableUpdate = DesktopUpdateManager.check()
+            UiState.isCheckingForUpdates = true
+            UiState.updateCheckFailed = false
+            try {
+                DesktopUpdateManager.check().fold(
+                    onSuccess = {
+                        UiState.availableUpdate = it
+                        UiState.hasCheckedForUpdates = true
+                    },
+                    onFailure = {
+                        UiState.updateCheckFailed = true
+                        AppLogger.warning("Updates", "Update check failed", it)
+                    },
+                )
+            } finally {
+                UiState.isCheckingForUpdates = false
+            }
         }
     }
 
@@ -53,6 +71,26 @@ object AppState {
         }
     }
 
+    fun shareLink(
+        link: String,
+        title: String,
+    ) {
+        copyToClipboard(link)
+        if (OsUtil.isLinux) {
+            return
+        }
+        scope.launch {
+            try {
+                ShareSheet.share {
+                    this.title = title
+                    url(link)
+                }
+            } catch (e: ShareException) {
+                AppLogger.warning("Main", "${e.error}: ${e.message}")
+            }
+        }
+    }
+
     fun installUpdate() {
         val version = UiState.availableUpdate ?: return
         if (UiState.isDownloadingUpdate) return
@@ -62,7 +100,10 @@ object AppState {
             val fallbackError = getString(Res.string.could_not_download_update_manager)
             DesktopUpdateManager.downloadAndLaunch(version).fold(
                 onSuccess = { UiState.updateManagerStarted = true },
-                onFailure = { UiState.updateDownloadError = it.message ?: fallbackError },
+                onFailure = {
+                    AppLogger.warning("Updates", "Update manager download failed", it)
+                    UiState.updateDownloadError = fallbackError
+                },
             )
             UiState.isDownloadingUpdate = false
         }

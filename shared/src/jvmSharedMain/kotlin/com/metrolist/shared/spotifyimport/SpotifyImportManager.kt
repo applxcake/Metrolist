@@ -1,5 +1,8 @@
 package com.metrolist.shared.spotifyimport
 
+import com.metrolist.shared.playlistimport.ImportErrorKey
+import com.metrolist.shared.playlistimport.ImportException
+import com.metrolist.shared.playlistimport.PlaylistImportManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -120,8 +123,8 @@ class SpotifyImportManager(
                 failures += PlaylistFailure(playlist.name, error.message ?: error::class.simpleName.orEmpty())
                 onError?.invoke(playlist, error)
             }
-            check(loadedPlaylists.sumOf { it.tracks.size } <= MAX_TOTAL_IMPORT_TRACKS) {
-                "Select fewer Spotify playlists (maximum $MAX_TOTAL_IMPORT_TRACKS songs per import)."
+            if (loadedPlaylists.sumOf { it.tracks.size } > PlaylistImportManager.MAX_PLAYLIST_TRACKS) {
+                throw ImportException(ImportErrorKey.TooManyTracks)
             }
         }
         check(loadedPlaylists.isNotEmpty()) { "The selected Spotify playlists have no importable tracks" }
@@ -219,12 +222,13 @@ class SpotifyImportManager(
     data class ImportTrack(
         val title: String,
         val artist: String,
+        val album: String = "",
+        val durationSeconds: Long? = null,
     )
 
     companion object {
         private val sessionJson = Json { ignoreUnknownKeys = true }
         private const val MAX_IMPORT_TRACKS = 100_000
-        private const val MAX_TOTAL_IMPORT_TRACKS = 250_000
 
         internal fun tracksForImport(tracks: List<TrackItem>): List<ImportTrack> =
             tracks
@@ -232,7 +236,7 @@ class SpotifyImportManager(
                     track.type.equals("Track", ignoreCase = true) && !track.isLocal && track.isPlayable != false
                 }.mapNotNull { track ->
                     track.name.trim().takeIf(String::isNotBlank)?.let { title ->
-                        ImportTrack(title, track.artists.joinToString(", ").trim())
+                        ImportTrack(title, track.artists.joinToString(", ").trim(), track.album.orEmpty(), track.durationMs?.div(1000))
                     }
                 }
 

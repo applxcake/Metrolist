@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
+import android.content.Intent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,19 +31,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.android.ui.screens.CrashActivity
+import com.metrolist.android.utils.CrashHandler
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientManifest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.cd_devtools
+import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.devtools_disable_message
 import com.metrolist.shared.generated.resources.devtools_disable_title
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_description
-import com.metrolist.shared.generated.resources.devtools_playback_benchmark_open
 import com.metrolist.shared.generated.resources.devtools_playback_benchmark_title
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic
 import com.metrolist.shared.generated.resources.devtools_playback_client_automatic_description
@@ -57,6 +63,7 @@ import com.metrolist.shared.generated.resources.devtools_switch_description
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
@@ -70,6 +77,7 @@ fun DevtoolsSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlaybackBenchmark: () -> Unit,
 ) {
+    val crashContext = LocalContext.current
     var showDisableConfirmation by remember { mutableStateOf(false) }
     val storedClientId = Settings.shared.devtoolsPlaybackClient
     val initialClientId =
@@ -102,7 +110,7 @@ fun DevtoolsSettingsScreen(
                 ClientRow(
                     id = option.id,
                     title = option.displayName,
-                    description = "${option.client.clientName} · ${option.client.clientVersion}",
+                    description = "${option.client.clientName} ·\u00a0${option.client.clientVersion}",
                     manifest = option.manifest,
                     isSabr = option.client.useSabr,
                 )
@@ -115,6 +123,11 @@ fun DevtoolsSettingsScreen(
         title = stringResource(Res.string.devtools_title),
         onNavigateBack = onNavigateBack,
     ) {
+        TextButton(
+            onClick = { crashContext.startActivity(Intent(crashContext, CrashActivity::class.java).setAction(CrashHandler.ACTION_LOGS)) },
+        ) {
+            Text(stringResource(Res.string.crash_logs))
+        }
         DevtoolsMasterCard(
             onTurnOff = { showDisableConfirmation = true },
         )
@@ -153,10 +166,14 @@ fun DevtoolsSettingsScreen(
                             Settings.shared.setDevtoolsEnabled(false)
                             onNavigateBack()
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.disable)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDisableConfirmation = false }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = { showDisableConfirmation = false },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }

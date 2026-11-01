@@ -7,7 +7,9 @@ package com.metrolist.shared.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
 
 // Material 3 Expressive Shapes
@@ -45,3 +47,13 @@ fun <T> uiEnhanced(
     legacy: T,
     enhanced: T,
 ): T = if (Settings.shared.uiEnhancements) enhanced else legacy
+
+/** Clip/ripple/focus shape for a whole grid cell (artwork + title + subtitle). */
+fun gridCellShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
+
+/**
+ * Padding kept between a grid cell's edge and its content. The caption sits flush with the bottom of the cell, so
+ * without it the rounded clip of [gridCellShape] cuts off the first and last characters of the subtitle.
+ * A corner of radius r hides content closer than about 0.3 * r to both edges, so 4.dp clears the 12.dp radius.
+ */
+fun gridCellInset(): Dp = uiEnhanced(1.dp, 4.dp)

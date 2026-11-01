@@ -1,0 +1,48 @@
+package com.metrolist.shared.ui.menu
+
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.ui.playback.PlaybackController
+import kotlinx.coroutines.CancellationException
+
+class MediaMenuPlaybackActions(
+    private val item: YTItem,
+    private val playback: PlaybackController,
+    private val withSongs: ((List<SongItem>) -> Unit) -> Unit,
+    private val resetArtistShuffle: Boolean = false,
+) {
+    fun play() = withSongs { songs -> play(songs, shuffle = false) }
+
+    fun shuffle() = withSongs { songs -> play(songs, shuffle = true) }
+
+    fun playNext() = withSongs { songs -> if (songs.isNotEmpty()) playback.playNext(songs) }
+
+    fun addToQueue() = withSongs { songs -> if (songs.isNotEmpty()) playback.addToQueue(songs) }
+
+    private fun play(
+        songs: List<SongItem>,
+        shuffle: Boolean,
+    ) {
+        if (songs.isEmpty()) return
+        val songsOnly = item is ArtistItem
+        if (!shuffle && songsOnly && resetArtistShuffle && playback.state.value.isShuffled) playback.toggleShuffle()
+        val queue = if (shuffle) songs.shuffled() else songs
+        playback.play(queue.first(), queue, songsOnly = songsOnly)
+    }
+}
+
+internal suspend fun withMediaMenuSongs(
+    resolveSongs: suspend () -> List<SongItem>,
+    action: (List<SongItem>) -> Unit,
+) {
+    val songs =
+        try {
+            resolveSongs()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return
+        }
+    if (songs.isNotEmpty()) action(songs)
+}

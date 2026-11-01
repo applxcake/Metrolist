@@ -1,17 +1,22 @@
 package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackNetworkState
+import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -19,6 +24,71 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
 class DeviceConnectManagerShutdownTest {
+    @Test
+    fun previouslyEnabledInstallationRestoresWithoutDevtoolsAndNormalDisableStopsIt() =
+        runBlocking {
+            val backing =
+                MapSettings().apply {
+                    putBoolean("deviceConnectEnabled", true)
+                    putBoolean("deviceConnectExperimentalEnabled", false)
+                }
+            val settings = Settings(backing)
+            val manager = testManager(settings)
+            try {
+                assertFalse(settings.devtoolsUnlocked)
+                manager.restoreIfEnabled(Unit)
+                assertTrue(manager.state.value.serverRunning)
+                val playback = ShutdownPlaybackPort()
+                manager.remote.attach(playback)
+
+                settings.setDevtoolsEnabled(true)
+                settings.setDevtoolsEnabled(false)
+                assertTrue(manager.state.value.serverRunning)
+                assertTrue(settings.deviceConnectEnabled)
+
+                manager.disable()
+                withTimeout(5.seconds) { manager.state.first { !it.serverRunning } }
+                assertTrue(playback.state.playing)
+                assertFalse(settings.deviceConnectEnabled)
+                assertFalse(manager.remote.isActive)
+                assertFalse(manager.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PAUSE)))
+                assertTrue(
+                    manager.state.value.pairingRequests
+                        .isEmpty(),
+                )
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
+    fun enabledManagerWithNoPeersDoesNotRepeatNetworkMaintenance() =
+        runBlocking {
+            val addresses = AtomicInteger()
+            val manager =
+                DeviceConnectManager(
+                    settings = Settings(MapSettings()),
+                    identityProvider = ::testIdentity,
+                    localInfoProvider = { DeviceInfoPayload("idle-device", "Idle", "Test") },
+                    localAddressProvider = {
+                        addresses.incrementAndGet()
+                        emptySet()
+                    },
+                )
+            try {
+                manager.enable(Unit)
+                val initial = addresses.get()
+                delay(5_250)
+                assertTrue(
+                    manager.state.value.peers
+                        .isEmpty(),
+                )
+                assertEquals(initial, addresses.get())
+            } finally {
+                manager.release()
+            }
+        }
+
     @Test
     fun releasesEnabledDesktopManagerPromptly() =
         runBlocking {
@@ -161,6 +231,7 @@ class DeviceConnectManagerShutdownTest {
                 assertTrue(manager.state.value.localAddress in addresses.get())
 
                 addresses.set(setOf("192.168.1.20", "192.168.2.20"))
+                PlaybackNetworkStateStore.publish(PlaybackNetworkState("changed-addresses"))
                 withTimeout(12.seconds) {
                     manager.state.first { state ->
                         state.localAddress in addresses.get() &&
@@ -219,6 +290,22 @@ class DeviceConnectManagerShutdownTest {
         }
 
     @Test
+    fun discoveryFailureIsVisibleAndClearedOnShutdown() =
+        runBlocking {
+            val manager = testManager(Settings(MapSettings()))
+            try {
+                manager.enable(null)
+                assertTrue(manager.state.value.serverRunning)
+                assertTrue(manager.state.value.discoveryFailed)
+                manager.disable()
+                withTimeout(5.seconds) { manager.state.first { !it.serverRunning } }
+                assertFalse(manager.state.value.discoveryFailed)
+            } finally {
+                manager.release()
+            }
+        }
+
+    @Test
     fun bindFailureDoesNotPublishRunningState() =
         runBlocking {
             val settings = Settings(MapSettings())
@@ -235,6 +322,11 @@ class DeviceConnectManagerShutdownTest {
                     assertTrue(settings.deviceConnectEnabled)
                     assertFalse(manager.state.value.enabled)
                     assertFalse(manager.state.value.serverRunning)
+                    assertTrue(manager.state.value.serverFailed)
+                    occupied.close()
+                    manager.enable(Unit)
+                    assertTrue(manager.state.value.serverRunning)
+                    assertFalse(manager.state.value.serverFailed)
                 } finally {
                     manager.release()
                 }
@@ -287,6 +379,13 @@ private class ShutdownPlaybackPort : DeviceConnectPlaybackPort {
         if (shouldCommit()) state = snapshot.playback.copy(positionMs = positionMs)
     }
 
+    private var controlling = false
+
+    override suspend fun setControllerPlayback(playback: DcLocalPlaybackState?) {
+        if (playback != null || controlling) state = playback ?: state.copy(playing = false)
+        controlling = playback != null
+    }
+
     override suspend fun setPlaying(playing: Boolean) {
         state = state.copy(playing = playing)
     }
@@ -297,6 +396,10 @@ private class ShutdownPlaybackPort : DeviceConnectPlaybackPort {
 
     override suspend fun setSpeed(speed: Float) {
         state = state.copy(speed = speed)
+    }
+
+    override suspend fun setVolume(volume: Float) {
+        state = state.copy(volume = volume)
     }
 
     override suspend fun setAudioOutputEnabled(enabled: Boolean) = Unit

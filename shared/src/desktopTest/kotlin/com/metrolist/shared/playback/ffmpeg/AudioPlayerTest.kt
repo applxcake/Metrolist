@@ -1,6 +1,9 @@
 package com.metrolist.shared.playback.ffmpeg
 
-import com.metrolist.shared.playback.assumeAudioOutputAvailable
+import com.metrolist.shared.playback.TestPlaybackLine
+import com.metrolist.shared.playback.testAudioRenderer
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.io.InterruptedIOException
@@ -9,7 +12,11 @@ import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.sound.sampled.LineUnavailableException
 import kotlin.concurrent.thread
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,6 +25,46 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AudioPlayerTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun workerParksUntilResumeAndRechecksStateAfterNotification() {
+        val signal = PlaybackWorkerSignal()
+        val paused = AtomicBoolean(true)
+        val waiting = CountDownLatch(1)
+        val resumed = CountDownLatch(1)
+        val worker =
+            thread(isDaemon = true) {
+                signal.awaitWhile {
+                    waiting.countDown()
+                    paused.get()
+                }
+                resumed.countDown()
+            }
+        try {
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))
+            signal.signal()
+            assertFalse(resumed.await(100, TimeUnit.MILLISECONDS))
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (worker.state != Thread.State.WAITING && System.nanoTime() < deadline) Thread.yield()
+            assertEquals(Thread.State.WAITING, worker.state, "Pause must use an untimed wait")
+            paused.set(false)
+            signal.signal()
+            assertTrue(resumed.await(5, TimeUnit.SECONDS))
+        } finally {
+            worker.interrupt()
+            worker.join(5_000)
+        }
+    }
+
     @Test
     fun pendingDecodedFrameSurvivesPauseAtFullQueue() {
         val frame = byteArrayOf(1, 2, 3, 4)
@@ -60,9 +107,8 @@ class AudioPlayerTest {
 
     @Test
     fun asynchronousCloseStopsTheAudioLineBeforeReturning() {
-        assumeAudioOutputAvailable()
         val file = Files.createTempFile("metrolist-audio-close", ".wav")
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
             assertTrue(player.loadFile(file.toString()))
@@ -89,7 +135,7 @@ class AudioPlayerTest {
         val loadingException =
             FFmpegFrameGrabber::class.java.getDeclaredField("loadingException").apply { isAccessible = true }
         val previous = loadingException.get(null)
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         try {
             loadingException.set(null, failure)
             repeat(2) {
@@ -108,18 +154,30 @@ class AudioPlayerTest {
 
     @Test
     fun seekNearEndDoesNotCompleteTheOldPlaybackGeneration() {
-        assumeAudioOutputAvailable()
         val file = Files.createTempFile("metrolist-audio-player-seek-completion", ".wav")
         val completed = CountDownLatch(1)
-        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() })
+        val line = TestPlaybackLine(automatic = false)
+        val player =
+            AudioPlayer(onPlaybackCompleted = { completed.countDown() }, rendererFactory = {
+                rate,
+                channels,
+                ->
+                AudioRenderer(rate, channels, line.line)
+            })
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 16_000))
             assertTrue(player.prepareFile(file.toString(), startPaused = true))
             player.play()
-            Thread.sleep(1_500)
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (player.getCurrentPosition() < 1_500 && System.nanoTime() < deadline) {
+                line.advance(400)
+                Thread.sleep(5)
+            }
+            assertTrue(player.getCurrentPosition() in 1_500..1_600)
 
             assertTrue(player.seekToAwait(0L, 5_000L), "Seek did not complete")
             assertFalse(completed.await(750, TimeUnit.MILLISECONDS), "Stale EOF completed after seek")
+            line.automatic = true
             assertTrue(completed.await(5, TimeUnit.SECONDS), "Seeked playback did not complete")
         } finally {
             player.close()
@@ -129,10 +187,9 @@ class AudioPlayerTest {
 
     @Test
     fun completionWaitsForSlowedAudioToFinishPlaying() {
-        assumeAudioOutputAvailable()
         val file = Files.createTempFile("metrolist-audio-player-speed", ".wav")
         val completed = CountDownLatch(1)
-        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() })
+        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() }, rendererFactory = ::testAudioRenderer)
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
             player.setPlaybackSpeed(0.5f)
@@ -153,8 +210,7 @@ class AudioPlayerTest {
         val file = Files.createTempFile("metrolist-audio-player", ".wav")
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
-            assumeAudioOutputAvailable()
-            val player = AudioPlayer()
+            val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
 
             val prepared = player.prepareFile(file.toString(), startPaused = true)
             assertTrue(prepared, "prepareFile failed: ${player.prepareFailure?.javaClass?.simpleName}")
@@ -172,12 +228,33 @@ class AudioPlayerTest {
     }
 
     @Test
-    fun audioOutputGateMutesTheRendererWithoutChangingPlaybackIntentOrDesiredVolume() {
-        val file = Files.createTempFile("metrolist-audio-output-gate", ".wav")
-        val player = AudioPlayer()
+    fun handoffPausePreservesIntentWithoutRequestingStallSampling() {
+        val file = Files.createTempFile("metrolist-audio-handoff", ".wav")
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
-            assumeAudioOutputAvailable()
+            assertTrue(player.loadFile(file.toString()))
+            assertTrue(player.needsProgressSampling)
+            player.pauseForHandoff()
+            assertTrue(player.wantsPlayback)
+            assertFalse(player.needsProgressSampling)
+            player.resume()
+            assertTrue(player.needsProgressSampling)
+            player.pause()
+            assertFalse(player.wantsPlayback)
+            assertFalse(player.needsProgressSampling)
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun audioOutputGateMutesTheRendererWithoutChangingPlaybackIntentOrDesiredVolume() {
+        val file = Files.createTempFile("metrolist-audio-output-gate", ".wav")
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
             player.setVolume(0.35f)
             player.setAudioOutputEnabled(false)
             assertTrue(player.prepareFile(file.toString(), startPaused = true))
@@ -201,7 +278,7 @@ class AudioPlayerTest {
 
     @Test
     fun failedPreparationLeavesNoPreparedPlayerOrWorkers() {
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
 
         assertFalse(player.prepareFile("/path/that/does/not/exist.wav", startPaused = true))
         assertFalse(player.isPrepared)
@@ -210,9 +287,27 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun unavailableAudioOutputFailsPreparationWithoutStartingPlayback() {
+        val file = Files.createTempFile("metrolist-audio-unavailable", ".wav")
+        val failure = LineUnavailableException()
+        val player = AudioPlayer(rendererFactory = { _, _ -> throw failure })
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
+            assertFalse(player.prepareFile(file.toString(), startPaused = true))
+            assertSame(failure, player.prepareFailure)
+            assertFalse(player.isPrepared)
+            assertFalse(player.isPlaying())
+            assertFalse(player.workersActive)
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
     fun asynchronousCloseCancelsInputThatIsStillPreparing() {
         val input = BlockingInputStream()
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         var prepared = true
         val preparation =
             thread(isDaemon = true) {
@@ -230,10 +325,9 @@ class AudioPlayerTest {
 
     @Test
     fun renderedPlaybackPositionAdvancesTheStreamReadaheadClock() {
-        assumeAudioOutputAvailable()
         val bytes = silentWav(sampleRate = 8_000, samples = 40_000)
         val input = BlockingSeekInputStream(bytes)
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         try {
             assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
             player.play()
@@ -253,12 +347,24 @@ class AudioPlayerTest {
     }
 
     @Test
+    fun unknownRemoteSizeDoesNotReportTheWholeTrackBuffered() {
+        val bytes = requireNotNull(javaClass.getResourceAsStream("/ffmpeg/opus-251.webm")).use { it.readBytes() }
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+        try {
+            assertTrue(player.prepareStream(BlockingSeekInputStream(bytes, knownSize = false), bytes.size))
+            assertTrue(player.getDuration() > 0)
+            assertEquals(0L, player.getBufferedPositionMs())
+        } finally {
+            player.close()
+        }
+    }
+
+    @Test
     fun pendingSeekPositionBecomesMasterClockImmediately() {
         val bytes = silentWav(sampleRate = 8_000, samples = 8_000)
         val input = BlockingSeekInputStream(bytes)
-        val player = AudioPlayer()
+        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
         try {
-            assumeAudioOutputAvailable()
             assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
 
             input.blockSeeks = true
@@ -341,6 +447,7 @@ class AudioPlayerTest {
 
     private class BlockingSeekInputStream(
         private val bytes: ByteArray,
+        private val knownSize: Boolean = true,
     ) : InputStream(),
         SeekableMediaInput,
         PlaybackPositionInput {
@@ -358,7 +465,7 @@ class AudioPlayerTest {
         val seekStarted = CountDownLatch(1)
         val allowSeek = CountDownLatch(1)
 
-        override val mediaSize: Long = bytes.size.toLong()
+        override val mediaSize: Long? = bytes.size.toLong().takeIf { knownSize }
 
         override val mediaPosition: Long
             get() = position
@@ -396,7 +503,7 @@ class AudioPlayerTest {
                 seekStarted.countDown()
                 allowSeek.await()
             }
-            return position.coerceIn(0L, mediaSize).also { this.position = it }
+            return position.coerceIn(0L, bytes.size.toLong()).also { this.position = it }
         }
 
         override fun updatePlaybackPosition(positionMs: Long) {

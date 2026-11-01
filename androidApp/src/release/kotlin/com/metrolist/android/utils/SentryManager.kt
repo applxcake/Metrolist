@@ -8,13 +8,14 @@ package com.metrolist.android.utils
 import android.app.Application
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.redactDiagnosticText
+import com.metrolist.shared.utils.redactDiagnosticUrl
+import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryEvent
-import io.sentry.SentryLevel
 import io.sentry.SentryOptions
 import io.sentry.android.core.SentryAndroid
-
-private const val APP_LAUNCH_MESSAGE = "app.launch"
+import io.sentry.protocol.Request
 
 internal fun androidSentryRelease(version: String): String = "com.metrolist.music.kmp@$version"
 
@@ -58,35 +59,47 @@ object SentryManager {
             options.addInAppInclude("com.metrolist")
             options.beforeBreadcrumb =
                 SentryOptions.BeforeBreadcrumbCallback { breadcrumb, _ ->
-                    breadcrumb.takeIf { it.category == "playback" }
+                    sanitizeBreadcrumb(breadcrumb)
                 }
             options.beforeSend =
                 SentryOptions.BeforeSendCallback { event, _ ->
                     event.takeUnless { it.getTag("playback.recovered") == "true" }?.let(::sanitizeSentryEvent)
                 }
         }
-        Sentry.captureMessage(APP_LAUNCH_MESSAGE, SentryLevel.INFO)
     }
 }
 
 internal fun sanitizeSentryEvent(event: SentryEvent): SentryEvent {
     event.serverName = null
-    event.request = null
-    event.message = event.message?.takeIf { it.formatted == APP_LAUNCH_MESSAGE }
+    event.request =
+        event.request?.let { request ->
+            Request().apply {
+                url = request.url?.let(::redactDiagnosticUrl)
+                method = request.method
+            }
+        }
+    event.message?.let { message ->
+        message.formatted = message.formatted?.let(::redactDiagnosticText)
+        message.message = message.message?.let(::redactDiagnosticText)
+        message.params = message.params?.map(::redactDiagnosticText)
+    }
     event.throwable = null
     event.exceptions?.forEach { exception ->
-        exception.value = null
+        exception.value = exception.value?.let(::redactDiagnosticText)
         exception.stacktrace?.frames?.forEach { it.vars = null }
     }
     event.threads?.forEach { thread ->
-        if (thread.name.orEmpty().contains("://")) thread.name = "network-worker"
+        thread.name = thread.name?.let(::redactDiagnosticText)
         thread.stacktrace?.frames?.forEach { it.vars = null }
     }
-    event.breadcrumbs =
-        event.breadcrumbs?.filter { it.category == "playback" }?.onEach { breadcrumb ->
-            breadcrumb.message = null
-            breadcrumb.data.keys.removeAll { !it.startsWith("playback.") }
-        }
-    event.extras = event.extras?.filterKeys { it.startsWith("playback.") }
+    event.breadcrumbs?.forEach(::sanitizeBreadcrumb)
+    event.extras = event.extras?.mapValues { (_, value) -> (value as? String)?.let(::redactDiagnosticText) ?: value }
     return event
+}
+
+internal fun sanitizeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
+    breadcrumb.message = breadcrumb.message?.let(::redactDiagnosticText)
+    breadcrumb.data.keys.removeAll { it == "http.query" || it == "http.fragment" }
+    breadcrumb.data.replaceAll { _, value -> (value as? String)?.let(::redactDiagnosticText) ?: value }
+    return breadcrumb
 }

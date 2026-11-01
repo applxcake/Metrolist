@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
@@ -21,18 +24,32 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.details
+import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.playback_speed
+import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.SleepTimerDialog
+import com.metrolist.shared.ui.components.TempoPitchControls
+import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
+import com.metrolist.shared.ui.menu.equalizerMenuAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.ui.theme.ComponentShapes
@@ -41,7 +58,7 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Player platform for the shared mobile app, which plays audio only and keeps its menus in common code. */
+/** Player platform for the shared mobile app, with menus in common code. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
@@ -49,7 +66,12 @@ internal class MobilePlayerPlatform(
     private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
     private val listenTogether: ListenTogetherManager,
+    private val touchExplorationEnabled: Boolean,
+    private val shareLyrics: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
 ) : PlayerPlatform {
+    @Composable
+    override fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? = shareLyrics(viewModel)
+
     override val supportsPictureInPicture = false
     override val supportsVideoPlayback = false
     override val supportsCasting = false
@@ -65,7 +87,7 @@ internal class MobilePlayerPlatform(
     override fun isDeviceConnectActive() = false
 
     @Composable
-    override fun isTouchExplorationEnabled() = false
+    override fun isTouchExplorationEnabled() = touchExplorationEnabled
 
     @Composable
     override fun artworkCrossfade(currentSongId: String?) = PlayerArtworkCrossfade()
@@ -94,7 +116,6 @@ internal class MobilePlayerPlatform(
         onPiPClick: (() -> Unit)?,
     ) = Box(modifier)
 
-    // No native video decoder here: report the clip as failed so the player falls back to the next artwork.
     @Composable
     override fun AnimatedCoverVideo(
         url: String,
@@ -109,7 +130,19 @@ internal class MobilePlayerPlatform(
         onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
     ) {
-        LaunchedEffect(url) { onError?.invoke() }
+        // Music-video canvases still require the platform's separate video transport and clip support.
+        if (playbackResource != null || videoBytes != null || clips.isNotEmpty()) {
+            LaunchedEffect(url) { onError?.invoke() }
+            return
+        }
+        MobileAnimatedCoverVideo(
+            url = url,
+            headers = headers,
+            playing = playing,
+            onError = onError,
+            onReadyChanged = onReadyChanged,
+            modifier = modifier,
+        )
     }
 
     @Composable
@@ -124,15 +157,68 @@ internal class MobilePlayerPlatform(
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
         val isDownloaded = song.id in downloadedSongIds()
+        val playerSession = LocalPlayerSession.current
+        val isGuest = isListenTogetherGuest()
+        val controller = LocalPlaybackController.current
+        val playbackState by controller.state.collectAsState()
+        val inRoom by listenTogether.isInRoom.collectAsState()
+        var showEqualizer by remember { mutableStateOf(false) }
+        var showPlaybackSpeed by remember { mutableStateOf(false) }
+        if (showEqualizer) {
+            MetroEqDialog(
+                onDismiss = onDismiss,
+                isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
+            )
+            return
+        }
+        if (showPlaybackSpeed) {
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(stringResource(Res.string.playback_speed)) },
+                text = {
+                    TempoPitchControls(
+                        speed = playbackState.playbackSpeed,
+                        pitch = 1f,
+                        onSpeedChange = {
+                            Settings.shared.playbackSpeed = it
+                            controller.setPlaybackSpeed(it)
+                        },
+                        onPitchChange = null,
+                        speedEnabled = !inRoom,
+                        onDone = onDismiss,
+                    )
+                },
+                confirmButton = {},
+            )
+            return
+        }
+        var showSleepTimer by remember { mutableStateOf(false) }
+        if (showSleepTimer && playerSession != null) {
+            val timerState by playerSession.sleepTimerState.collectAsState()
+            SleepTimerDialog(
+                state = timerState,
+                onDismiss = onDismiss,
+                onStart = playerSession::startSleepTimer,
+                onStopAfterCurrentSong = playerSession::stopAfterCurrentSong,
+                onCancelTimer = playerSession::cancelSleepTimer,
+            )
+            return
+        }
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
                     song = song,
                     isLiked = uiState.isLiked,
-                    isGuest = isListenTogetherGuest(),
+                    isDisliked = SongLikeState.isDisliked(song.id),
+                    isGuest = isGuest,
                     onSuggestToHost = { listenTogether.suggestTrack(song) },
                     onDismiss = onDismiss,
                     onLike = viewModel::toggleLike,
+                    onDislike = { SongLikeState.toggleDislike(song) },
+                    onBlockArtist =
+                        song.artists.firstOrNull { it.id != null }?.let { artist ->
+                            { BlockedContent.blockArtist(artist) }
+                        },
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
                     downloadState = downloadState(isDownloaded),
@@ -140,8 +226,23 @@ internal class MobilePlayerPlatform(
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
+                    onAltShare = { viewModel.copySongLink(true) },
                     additionalActions =
-                        listOf(
+                        listOfNotNull(
+                            equalizerMenuAction(onOpen = { showEqualizer = true }, showDescription = false),
+                            tempoPitchMenuAction(varispeed = true) { showPlaybackSpeed = true },
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.Info,
+                                title = stringResource(Res.string.details),
+                                onClick = onShowSongDetails,
+                            ),
+                            playerSession?.takeUnless { isGuest }?.let {
+                                PlayerMenuAction(
+                                    icon = MetrolistIcons.Outlined.Bedtime,
+                                    title = stringResource(Res.string.sleep_timer),
+                                    onClick = { showSleepTimer = true },
+                                )
+                            },
                             PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Group,
                                 title = stringResource(Res.string.listen_together),
@@ -161,7 +262,9 @@ internal class MobilePlayerPlatform(
         viewModel: PlayerViewModel,
         onDismiss: () -> Unit,
     ) {
-        LaunchedEffect(Unit) { onDismiss() }
+        val controller = LocalPlaybackController.current
+        val state by controller.state.collectAsState()
+        MobileSongDetailsSheet(state = state, database = database, onDismiss = onDismiss)
     }
 
     @Composable
@@ -269,6 +372,7 @@ internal class MobilePlayerPlatform(
         onGoToAlbum: (() -> Unit)?,
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
+        onAltShare: (() -> Unit)?,
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
@@ -286,6 +390,7 @@ internal class MobilePlayerPlatform(
                     onDislike = { SongLikeState.toggleDislike(song) },
                     onStartRadio = onStartRadio,
                     onShare = onShare,
+                    onAltShare = onAltShare,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
                     downloadState = downloadState(isDownloaded),

@@ -72,6 +72,12 @@ private class AndroidHapticFeedbackManager(
         timings: LongArray,
         amplitudes: IntArray,
     ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            // Amplitude control arrived in Android 8, so older devices only get the timing pattern.
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(timings, -1)
+            return
+        }
         val effect = VibrationEffect.createWaveform(timings, amplitudes, -1)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)

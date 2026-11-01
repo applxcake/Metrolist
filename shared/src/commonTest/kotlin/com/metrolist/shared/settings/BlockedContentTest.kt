@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class BlockedContentTest {
@@ -31,6 +32,34 @@ class BlockedContentTest {
         assertEquals(listOf("clean"), BlockedContent.filterItems(items, snapshot).map { it.id })
         assertEquals(listOf("clean"), BlockedContent.filterItemSections(mapOf("Songs" to items), snapshot).getValue("Songs").map { it.id })
         assertEquals(listOf("blocked"), BlockedContent.filterItems(items).map { it.id })
+    }
+
+    @Test
+    fun decodedListsAreReusedAndInvalidatedByRawEditsRestoreAndStoreReplacement() {
+        Settings.shared.blockedSongsJson = """[{"id":"song","title":"Song"}]"""
+        Settings.shared.blockedArtistsJson = """[{"id":"artist","name":"Artist"}]"""
+        val songs = BlockedContent.songs()
+        val artists = BlockedContent.artists()
+        val ids = BlockedContent.songIds()
+        repeat(100) {
+            assertTrue(BlockedContent.isBlocked(song("song")))
+            assertSame(songs, BlockedContent.songs())
+            assertSame(artists, BlockedContent.artists())
+            assertSame(ids, BlockedContent.songIds())
+        }
+        Settings.shared.dislikedSongIds = "disliked"
+        assertTrue(BlockedContent.isSongBlocked("disliked"))
+        Settings.shared.importBackupSettings(
+            PortableSettings(entries = listOf(PortableSetting("blockedSongsJson", SettingType.STRING, "[]"))),
+        )
+        assertFalse(BlockedContent.isSongBlocked("song"))
+        Settings.shared.blockedArtistsJson = "invalid"
+        assertTrue(BlockedContent.artists().isEmpty())
+        Settings.shared.blockedArtistIds = "legacy"
+        assertTrue(BlockedContent.isArtistBlocked("legacy"))
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        assertTrue(BlockedContent.songIds().isEmpty())
+        assertTrue(BlockedContent.artistIds().isEmpty())
     }
 
     @BeforeTest

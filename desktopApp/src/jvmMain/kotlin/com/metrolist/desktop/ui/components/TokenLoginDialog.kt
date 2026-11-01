@@ -1,14 +1,17 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +35,7 @@ import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
 import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
 import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
 import com.metrolist.shared.generated.resources.token_login_hide_token
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_generic
 import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
 import com.metrolist.shared.generated.resources.token_login_show_token
 import com.metrolist.shared.generated.resources.token_login_title
@@ -43,10 +46,13 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.TokenLoginBody
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.buildTokenText
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.hasAuthCookie
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.parseToken
 import com.metrolist.shared.ui.resolveCredentials
 import com.metrolist.shared.ui.sanitizeCookie
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,6 +105,7 @@ fun TokenLoginDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
+        icon = { Icon(MetrolistIcons.Outlined.Token, contentDescription = null) },
         title = {
             Text(
                 text = tokenLoginText.title,
@@ -110,7 +117,7 @@ fun TokenLoginDialog(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScrollWithDrag(rememberScrollState())
                         .padding(top = 8.dp),
             ) {
                 TokenLoginBody(
@@ -179,9 +186,10 @@ fun TokenLoginDialog(
         },
         confirmButton = {},
         dismissButton = {
-            OutlinedButton(
+            TextButton(
                 onClick = { if (!isSaving) onDismiss() },
                 enabled = !isSaving,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.cancel))
             }
@@ -199,7 +207,7 @@ private fun desktopTokenLoginText(): TokenLoginText =
         missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
         loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
         sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
-        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
+        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning_generic),
         description = stringResource(Res.string.token_adv_login_description),
         showToken = stringResource(Res.string.token_login_show_token),
         hideToken = stringResource(Res.string.token_login_hide_token),

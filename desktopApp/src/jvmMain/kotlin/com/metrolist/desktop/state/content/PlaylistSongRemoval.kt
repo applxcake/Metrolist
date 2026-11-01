@@ -9,7 +9,7 @@ internal fun Map<String, List<YTItem>>.removePlaylistSongs(songs: List<SongItem>
     val withoutOccurrence = mutableMapOf<String, ArrayDeque<Int>>()
     songs.forEachIndexed { index, song ->
         bySong.getOrPut(song.id) { ArrayDeque() }.addLast(index)
-        val occurrence = song.playlistSetVideoId
+        val occurrence = song.playlistLocalMappingId?.let { "local:$it" } ?: song.playlistSetVideoId
         if (occurrence == null) {
             withoutOccurrence.getOrPut(song.id) { ArrayDeque() }.addLast(index)
         } else {
@@ -26,7 +26,7 @@ internal fun Map<String, List<YTItem>>.removePlaylistSongs(songs: List<SongItem>
     return mapValues { (_, items) ->
         items.filter { item ->
             if (item !is SongItem) return@filter true
-            val occurrence = item.playlistSetVideoId
+            val occurrence = item.playlistLocalMappingId?.let { "local:$it" } ?: item.playlistSetVideoId
             val match =
                 if (occurrence == null) {
                     bySong[item.id].next()

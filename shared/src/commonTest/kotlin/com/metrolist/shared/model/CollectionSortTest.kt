@@ -12,7 +12,12 @@ class CollectionSortTest {
         val metadata = mapOf("oldest" to CollectionMeta(100, 1), "middle" to CollectionMeta(200, 1), "newest" to CollectionMeta(300, 1))
         for (source in listOf(listOf(middle, oldest, newest), listOf(newest, middle, oldest))) {
             assertEquals(listOf(newest, middle, oldest), source.presentCollection("", CollectionSort.NEWEST) { metadata[it.id] })
-            assertEquals(listOf(oldest, middle, newest), source.presentCollection("", CollectionSort.OLDEST) { metadata[it.id] })
+            assertEquals(
+                listOf(oldest, middle, newest),
+                source.presentCollection("", CollectionSort.NEWEST, SortDirection.ASCENDING) {
+                    metadata[it.id]
+                },
+            )
         }
     }
 
@@ -77,6 +82,27 @@ class CollectionSortTest {
             assertEquals(listOf(songs[0], songs[1]), ascending)
             assertEquals(ascending.reversed(), descending)
         }
+    }
+
+    @Test
+    fun collectionSearchMatchesEditedAndOriginalNames() {
+        val edited =
+            SongItem(
+                "edited",
+                "crime",
+                null,
+                listOf(ArtistTiny(null, "NewArtist")),
+                null,
+                customTitle = "crime",
+                customArtist = "NewArtist",
+                canonicalTitle = "dnd",
+                canonicalArtists = listOf(ArtistTiny(null, "OldArtist")),
+            )
+        val songs = listOf(edited, song("other", "Unrelated", "Nobody"))
+        val meta = mapOf("edited" to CollectionMeta(1, 1), "other" to CollectionMeta(2, 2))
+        assertEquals(listOf("edited"), songs.presentCollection("crime", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
+        assertEquals(listOf("edited"), songs.presentCollection("dnd", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
+        assertEquals(listOf("edited"), songs.presentCollection("OldArtist", CollectionSort.NEWEST) { meta[it.id] }.map { it.id })
     }
 
     private fun song(

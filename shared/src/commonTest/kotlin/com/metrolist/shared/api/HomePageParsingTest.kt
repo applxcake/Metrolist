@@ -39,6 +39,70 @@ import kotlin.test.assertTrue
 
 class HomePageParsingTest {
     @Test
+    fun missingLibraryPlaylistCountComesFromDetailHeader() =
+        runBlocking {
+            val requested = mutableListOf<String>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val browseId =
+                            Json
+                                .parseToJsonElement((request.body as TextContent).text)
+                                .jsonObject["browseId"]!!
+                                .jsonPrimitive.content
+                        requested += browseId
+                        respond(
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Shared"},"subtitle":{"runs":[{"text":"Original creator"}]},"secondSubtitle":{"runs":[{"text":"42 songs"}]}}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val missing = PlaylistItem("VLPLmissing", "Shared", null)
+                val known = PlaylistItem("VLPLknown", "Known", null, songCount = "5 songs")
+                val resolved = repository.resolveMissingPlaylistCounts(listOf(missing, known)).filterIsInstance<PlaylistItem>()
+                assertEquals("42 songs", resolved[0].songCount)
+                assertEquals("Original creator", resolved[0].author)
+                assertEquals(known, resolved[1])
+                assertEquals(listOf("VLPLmissing"), requested)
+                val published = mutableListOf<PlaylistItem>()
+                assertEquals(resolved, repository.resolveMissingPlaylistCounts(listOf(missing, known)) { published += it })
+                assertEquals(listOf(resolved.first()), published)
+                assertEquals(listOf("VLPLmissing"), requested)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun unresolvedPlaylistCountIsCachedUntilSourceCountChanges() =
+        runBlocking {
+            var requests = 0
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"simpleText":"Shared"},
+                        "secondSubtitle":{"runs":[{"text":"1.2K songs"}]}}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
+                val playlist = PlaylistItem("VLPLmissing", "Shared", null)
+                repeat(2) { assertEquals(listOf(playlist), repository.resolveMissingPlaylistCounts(listOf(playlist))) }
+                assertEquals(1, requests)
+                repository.resolveMissingPlaylistCounts(listOf(playlist.copy(songCount = "2K songs")))
+                assertEquals(2, requests)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun repeatedUploadContinuationFailsWithoutLoopingOrReturningPartialSuccess() =
         runBlocking {
             var calls = 0
@@ -197,6 +261,39 @@ class HomePageParsingTest {
         }
 
     @Test
+    fun ordinaryPlaylistHeaderDoesNotClaimEditability() =
+        runBlocking {
+            val engine =
+                MockEngine { request ->
+                    val browseId =
+                        Json
+                            .parseToJsonElement(
+                                (request.body as TextContent).text,
+                            ).jsonObject["browseId"]
+                            ?.jsonPrimitive
+                            ?.content
+                    respond(
+                        if (browseId == "FEmusic_liked_playlists") {
+                            PLAYLIST_LIBRARY_RESPONSE
+                        } else {
+                            """{"header":{"musicDetailHeaderRenderer":{"title":{"runs":[{"text":"Shared playlist"}]}}}}"""
+                        },
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
+                val result = repository.getUserPlaylistsResult()
+                assertTrue(result.complete)
+                assertFalse(assertIs<PlaylistItem>(result.items.single()).isEditable)
+                assertEquals(2, engine.requestHistory.size)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun homeAndLibraryShareRequestsAndCacheConfirmedOwnership() =
         runBlocking {
             val playlistStarted = CompletableDeferred<Unit>()
@@ -294,7 +391,7 @@ class HomePageParsingTest {
                                 .jsonPrimitive.content
                         mutex.withLock {
                             started += id
-                            if (started.size == 4) allStarted.complete(Unit)
+                            if (started.size == 5) allStarted.complete(Unit)
                         }
                         allStarted.await()
                         respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
@@ -303,7 +400,7 @@ class HomePageParsingTest {
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
                 withTimeout(5_000) { assertTrue(repository.getCompleteLibraryItemsResult().complete) }
-                assertEquals(4, started.size)
+                assertEquals(5, started.size)
             } finally {
                 client.close()
             }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
@@ -22,7 +24,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -302,12 +304,12 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                                             failedAssertions.joinToString(),
                                         ),
                                     )
-                                    result.failureCategory?.let { append(" · ").append(it) }
-                                    result.failureType?.let { append(" · ").append(it) }
+                                    result.failureCategory?.let { append(" ·\u00a0").append(it) }
+                                    result.failureType?.let { append(" ·\u00a0").append(it) }
                                 }
                             }
                         BenchmarkResultRow(
-                            title = "${result.profileId} · ${result.case.displayName()} · ${result.sampleId}",
+                            title = "${result.profileId} ·\u00a0${result.case.displayName()} ·\u00a0${result.sampleId}",
                             metrics = metrics,
                             status = status,
                             passed = failedAssertions.isEmpty(),
@@ -412,7 +414,7 @@ private fun BenchmarkClientRow(
                 ClientAccessLabel(option.manifest.authentication, color = muted)
             }
             Text(
-                "${option.client.clientName} · ${option.client.clientVersion}",
+                "${option.client.clientName} ·\u00a0${option.client.clientVersion}",
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
             )
@@ -563,7 +565,7 @@ private fun BenchmarkRunCard(
                 }
             }
             if (running) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { progressFraction },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -584,13 +586,14 @@ private fun BenchmarkRunCard(
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
                     modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.Close, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(actionLabel)
                 }
             } else {
-                Button(onClick = onAction, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onAction, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(actionLabel)

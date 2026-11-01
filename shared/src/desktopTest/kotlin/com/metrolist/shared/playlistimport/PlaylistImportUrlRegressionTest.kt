@@ -1,6 +1,7 @@
 package com.metrolist.shared.playlistimport
 
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.SystemLocale
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -96,11 +97,17 @@ class PlaylistImportUrlRegressionTest {
                     },
                 )
             AppleMusicPlaylistImporter.resetClientForTests(client)
-
-            for (input in listOf("pl.123", "https://music.apple.com/playlist/name/pl.123")) {
-                val result = AppleMusicPlaylistImporter.loadPlaylist(input)
-                assertFalse(result.isSuccess)
-                assertTrue(result.exceptionOrNull() is ImportException)
+            // A system locale without a country leaves no storefront to fall back to.
+            val systemLocale = SystemLocale.current
+            SystemLocale.current = Locale.ROOT
+            try {
+                for (input in listOf("pl.123", "https://music.apple.com/playlist/name/pl.123")) {
+                    val result = AppleMusicPlaylistImporter.loadPlaylist(input)
+                    assertFalse(result.isSuccess)
+                    assertTrue(result.exceptionOrNull() is ImportException)
+                }
+            } finally {
+                SystemLocale.current = systemLocale
             }
 
             assertEquals(0, requests)

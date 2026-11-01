@@ -93,7 +93,7 @@ internal class FcastSession(
                 isPlaying = autoplay,
                 positionMs = positionMs,
                 durationMs = media.durationMs,
-                volume = volume,
+                volume = _state.value.volume,
                 mediaGeneration = mediaGeneration,
             )
         if (!socket.isConnected) {
@@ -124,6 +124,7 @@ internal class FcastSession(
                     }
                 }
         }
+        // Loading media must preserve the receiver's volume, not apply the local player's gain.
         val mimeType = requireNotNull(media.resource.mimeType).substringBefore(';').trim()
         send(
             OPCODE_PLAY,

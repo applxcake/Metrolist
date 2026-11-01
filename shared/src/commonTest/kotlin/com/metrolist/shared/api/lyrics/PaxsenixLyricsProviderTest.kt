@@ -14,6 +14,41 @@ import kotlin.test.assertTrue
 
 class PaxsenixLyricsProviderTest {
     @Test
+    fun unauthorizedSearchRenewsTokenWhenClientDisablesExpectSuccess() =
+        runBlocking {
+            var tokens = 0
+            var searches = 0
+            HttpClient(
+                MockEngine { request ->
+                    when {
+                        request.url.encodedPath.contains("/assets/") -> {
+                            tokens++
+                            respond("eyJtoken$tokens.payload.signature")
+                        }
+
+                        request.url.host == "beta.music.apple.com" -> {
+                            respond("""<script src="/assets/index~test.js"></script>""")
+                        }
+
+                        else -> {
+                            searches++
+                            assertEquals("Bearer eyJtoken$tokens.payload.signature", request.headers[HttpHeaders.Authorization])
+                            if (searches == 1) {
+                                respond("expired", HttpStatusCode.Unauthorized)
+                            } else {
+                                respond("""{"results":{}}""")
+                            }
+                        }
+                    }
+                },
+            ) { expectSuccess = false }.use { client ->
+                assertEquals(null, PaxsenixLyricsProvider(client).getLyrics("Title", "Artist", null))
+                assertEquals(2, tokens)
+                assertEquals(3, searches)
+            }
+        }
+
+    @Test
     fun returnsBestFoundLyricsWithoutFetchingWorseMatch() =
         runBlocking {
             val fetchedLyricsIds = mutableListOf<String>()

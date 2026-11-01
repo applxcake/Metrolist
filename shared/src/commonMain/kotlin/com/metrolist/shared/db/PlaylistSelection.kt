@@ -3,10 +3,30 @@ package com.metrolist.shared.db
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 
 fun List<PlaylistEntity>.selectablePlaylists(): List<PlaylistEntity> =
     filter { it.isEditable && it.bookmarkedAt != null && !it.isSystemPlaylist() }
         .distinctBy { it.browseId?.removePrefix("VL") ?: it.id }
+
+fun List<Playlist>.selectablePlaylistItems(signedIn: Boolean): List<PlaylistItem> =
+    selectablePlaylistDetails()
+        .filter { signedIn || it.playlist.isLocal || it.playlist.browseId == null }
+        .map { details ->
+            val entity = details.playlist
+            PlaylistItem(
+                id = entity.browseId ?: entity.id,
+                title = entity.name,
+                thumbnail = entity.customThumbnailUrl ?: entity.thumbnailUrl,
+                isEditable = entity.isEditable,
+                isLocal = entity.isLocal || entity.browseId == null,
+                customThumbnail = entity.customThumbnailUrl,
+                songCount = details.songCount.toString(),
+                libraryAddedAt = (entity.bookmarkedAt ?: entity.createdAt)?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
+                libraryUpdatedAt = entity.lastUpdateTime?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
+            )
+        }
 
 fun List<Playlist>.selectablePlaylistDetails(): List<Playlist> {
     val details = associateBy { it.id }

@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -18,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -45,13 +48,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -64,6 +69,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +84,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +94,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,11 +108,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowScope
@@ -121,8 +133,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.ui.layouts.AccountMenu
-import com.metrolist.desktop.utils.WaylandScale
-import com.metrolist.desktop.utils.WindowRestore
+import com.metrolist.desktop.utils.WindowDragHandle
 import com.metrolist.desktop.window.jna.structure.isWindows10OrLater
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_account_menu
@@ -130,16 +141,18 @@ import com.metrolist.shared.generated.resources.cd_devtools
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_title
-import com.metrolist.shared.generated.resources.done_editing
 import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.downloading_count
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
-import com.metrolist.shared.generated.resources.go_back
-import com.metrolist.shared.generated.resources.go_forward
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
+import com.metrolist.shared.generated.resources.menu_repeat_all
+import com.metrolist.shared.generated.resources.menu_repeat_off
+import com.metrolist.shared.generated.resources.menu_repeat_one
+import com.metrolist.shared.generated.resources.menu_shuffle_off
+import com.metrolist.shared.generated.resources.menu_shuffle_on
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
@@ -150,19 +163,19 @@ import com.metrolist.shared.generated.resources.refresh
 import com.metrolist.shared.generated.resources.remove_from_search_history
 import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.search_history_keyboard_hint
 import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.generated.resources.search_placeholder
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
-import com.metrolist.shared.generated.resources.toggle_sidebar
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
-import com.metrolist.shared.ui.components.PlayerControlAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.theme.uiEnhanced
+import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -193,16 +206,10 @@ fun WindowScope.CustomTitleBar(
             else -> 420.dp
         }
 
-    val useWaylandDrag =
-        remember {
-            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
-        }
     val isMacOS = OsUtil.isMac
 
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val titlebarContent: @Composable () -> Unit = {
         Row(
@@ -234,17 +241,15 @@ fun WindowScope.CustomTitleBar(
                 DevtoolsButton(colorScheme)
             }
 
-            // Search Area (Center) — Box always holds weight(2f); only alpha animates to prevent layout shift
-            val searchAlpha by animateFloatAsState(
-                targetValue = if (!hideSearch) 1f else 0f,
-                animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-                label = "searchAlpha",
-            )
             Box(
-                modifier = Modifier.weight(2f).graphicsLayer(alpha = searchAlpha),
+                modifier = Modifier.weight(2f),
                 contentAlignment = Alignment.Center,
             ) {
-                if (!hideSearch || searchAlpha > 0f) {
+                if (hideSearch) {
+                    IconButton(onClick = { UiState.showFloatingSearch = true }) {
+                        Icon(MetrolistIcons.Default.Search, contentDescription = stringResource(Res.string.search))
+                    }
+                } else {
                     M3ExpressiveSearchBar(
                         searchText = searchText,
                         onSearchChange = onSearchChange,
@@ -279,15 +284,12 @@ fun WindowScope.CustomTitleBar(
                 titlebarContent()
             }
         }
-    } else if (useWaylandDrag) {
-        WindowRestore.WindowDragHandle(
-            window = window,
+    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
+        WindowDragHandle(
             isMaximized = UiState.isMaximized,
             onRestoreFromMaximized = onMaximize,
             content = titlebarContent,
         )
-    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
-        WindowDraggableArea(content = titlebarContent)
     } else {
         titlebarContent()
     }
@@ -307,70 +309,33 @@ fun WindowScope.TopBarWithPlayer(
 ) {
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
-    val position by PlayerState.playbackPosition.collectAsState()
-    val duration by PlayerState.playbackDuration.collectAsState()
     val deviceConnectState by DesktopDeviceConnect.manager.remote.state
         .collectAsState()
-    val rawTopBarProgress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-    val progress = if (PlayerState.isCrossfading) rawTopBarProgress.coerceIn(0f, 0.995f) else rawTopBarProgress.coerceIn(0f, 1f)
     val swapControls = PlayerState.swapPlayerControls
     val isListenTogetherGuest = ListenTogetherState.isListenTogetherGuest()
     val isMacOS = OsUtil.isMac
     var showAccountPanel by remember { mutableStateOf(false) }
     val navItems: @Composable () -> Unit = {
-        ConnectedTopBarNavButtons(
-            onRefresh = onRefresh,
-        )
+        TopBarRefreshButton(onRefresh)
     }
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
     val playPauseInteractionSource = remember { MutableInteractionSource() }
 
-    val isBackPressed by backInteractionSource.collectIsPressedAsState()
-    val isNextPressed by nextInteractionSource.collectIsPressedAsState()
-    val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
-
     val adaptiveInfo =
         currentWindowAdaptiveInfoV2()
     val isWindowTight = adaptiveInfo.windowSizeClass.minWidthDp < 960
 
-    val playPauseWeight by animateFloatAsState(
-        targetValue =
-            if (isPlayPausePressed) {
-                2.2f
-            } else if (isBackPressed || isNextPressed) {
-                1.2f
-            } else {
-                1.8f
+    val shuffleStateDescription =
+        stringResource(if (PlayerState.shuffleEnabled) Res.string.menu_shuffle_on else Res.string.menu_shuffle_off)
+    val repeatStateDescription =
+        stringResource(
+            when (PlayerState.repeatMode) {
+                RepeatMode.OFF -> Res.string.menu_repeat_off
+                RepeatMode.ALL -> Res.string.menu_repeat_all
+                RepeatMode.ONE -> Res.string.menu_repeat_one
             },
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-    )
-    val backButtonWeight by animateFloatAsState(
-        targetValue =
-            if (isBackPressed) {
-                0.65f
-            } else if (isPlayPausePressed) {
-                0.35f
-            } else {
-                0.45f
-            },
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-    )
-    val nextButtonWeight by animateFloatAsState(
-        targetValue =
-            if (isNextPressed) {
-                0.65f
-            } else if (isPlayPausePressed) {
-                0.35f
-            } else {
-                0.45f
-            },
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-    )
-    val useWaylandDrag2 =
-        remember {
-            OsUtil.isLinux && WaylandScale.isWayland() && !Settings.shared.enableSystemWindowFrame
-        }
+        )
     val titlebarContent2: @Composable () -> Unit = {
         val bgColor = colorScheme.surfaceContainer
         Row(
@@ -406,14 +371,15 @@ fun WindowScope.TopBarWithPlayer(
                 ) {
                     val controlsRow: @Composable () -> Unit = {
                         Row(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.width(if (isWindowTight) 128.dp else 280.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             if (!isWindowTight) {
                                 IconButton(
                                     onClick = { PlayerState.toggleShuffle() },
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(40.dp).semantics { stateDescription = shuffleStateDescription },
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.Shuffle,
@@ -436,7 +402,7 @@ fun WindowScope.TopBarWithPlayer(
                                         contentColor = colorScheme.onSurface,
                                     ),
                                 contentPadding = PaddingValues(horizontal = 0.dp),
-                                modifier = Modifier.height(36.dp).weight(backButtonWeight),
+                                modifier = Modifier.height(36.dp).width(36.dp),
                             ) {
                                 Icon(
                                     MetrolistIcons.Rounded.SkipPrevious,
@@ -449,7 +415,6 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.togglePlay() },
-                                enabled = !PlayerState.isPlaybackLoading,
                                 shape = RoundedCornerShape(18.dp),
                                 interactionSource = playPauseInteractionSource,
                                 colors =
@@ -458,7 +423,7 @@ fun WindowScope.TopBarWithPlayer(
                                         contentColor = colorScheme.onPrimary,
                                     ),
                                 contentPadding = PaddingValues(horizontal = if (isWindowTight) 8.dp else 16.dp),
-                                modifier = Modifier.height(36.dp).weight(playPauseWeight),
+                                modifier = Modifier.height(36.dp).weight(1f),
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.Center,
@@ -476,7 +441,13 @@ fun WindowScope.TopBarWithPlayer(
                                     } else {
                                         Icon(
                                             if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                                            null,
+                                            if (isWindowTight) {
+                                                stringResource(
+                                                    if (isPlaying) Res.string.pause else Res.string.play,
+                                                )
+                                            } else {
+                                                null
+                                            },
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -510,7 +481,7 @@ fun WindowScope.TopBarWithPlayer(
                                         contentColor = colorScheme.onSurface,
                                     ),
                                 contentPadding = PaddingValues(horizontal = 0.dp),
-                                modifier = Modifier.height(36.dp).weight(nextButtonWeight),
+                                modifier = Modifier.height(36.dp).width(36.dp),
                             ) {
                                 Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next), modifier = Modifier.size(18.dp))
                             }
@@ -520,7 +491,8 @@ fun WindowScope.TopBarWithPlayer(
 
                                 IconButton(
                                     onClick = { PlayerState.cycleRepeatMode() },
-                                    modifier = Modifier.size(40.dp),
+                                    modifier = Modifier.size(40.dp).semantics { stateDescription = repeatStateDescription },
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         if (PlayerState.repeatMode == RepeatMode.ONE) {
@@ -573,6 +545,7 @@ fun WindowScope.TopBarWithPlayer(
                                     ) {
                                         AsyncImage(
                                             url = PlayerState.currentArtworkUrl ?: "",
+                                            artworkPreview = PlayerState.artworkPreview,
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
@@ -587,7 +560,10 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                         Text(
                                             currentTrack.artists.joinToString { it.displayName },
@@ -595,25 +571,14 @@ fun WindowScope.TopBarWithPlayer(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.basicMarquee(),
+                                            modifier =
+                                                Modifier.basicMarquee(
+                                                    iterations = if (UiState.videoFullscreenObscuresPlayer) 0 else 1,
+                                                ),
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                                ) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
-                                    )
-                                }
+                                TopBarPlaybackProgress(colorScheme.onPrimaryContainer)
                             }
                         }
                     }
@@ -628,6 +593,7 @@ fun WindowScope.TopBarWithPlayer(
                                     LyricsState.toggleLyricsDrawer()
                                 },
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Outlined.FormatAlignCenter,
@@ -641,6 +607,7 @@ fun WindowScope.TopBarWithPlayer(
                             IconButton(
                                 onClick = UiState::togglePersistentPlayerDrawer,
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
@@ -655,6 +622,7 @@ fun WindowScope.TopBarWithPlayer(
                             IconButton(
                                 onClick = UiState::toggleDeviceConnectPanel,
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     imageVector =
@@ -677,6 +645,7 @@ fun WindowScope.TopBarWithPlayer(
                             IconButton(
                                 onClick = toggleWindowFullscreen,
                                 modifier = Modifier.size(40.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     imageVector =
@@ -741,9 +710,8 @@ fun WindowScope.TopBarWithPlayer(
                 titlebarContent2()
             }
         }
-    } else if (useWaylandDrag2) {
-        WindowRestore.WindowDragHandle(
-            window = window,
+    } else if (OsUtil.isLinux && !Settings.shared.enableSystemWindowFrame) {
+        WindowDragHandle(
             isMaximized = UiState.isMaximized,
             onRestoreFromMaximized = onMaximized,
             content = titlebarContent2,
@@ -758,55 +726,15 @@ fun WindowScope.TopBarWithPlayer(
 }
 
 @Composable
-fun ConnectedTopBarNavButtons(onRefresh: (() -> Unit)? = null) {
-    val iconSize = 20.dp
-    val navigator = LocalNavigator.current
-
-    val navActions =
-        listOfNotNull(
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
-                stringResource(Res.string.go_back),
-                { navigator.goBack() },
-                enabled = navigator.canGoBack,
-            ),
-            PlayerControlAction(
-                MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
-                stringResource(Res.string.go_forward),
-                { navigator.goForward() },
-                enabled = navigator.canGoForward,
-            ),
-            onRefresh?.let {
-                PlayerControlAction(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.refresh), it)
-            },
+fun TopBarRefreshButton(onRefresh: (() -> Unit)?) {
+    if (onRefresh == null) return
+    IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
+        Icon(
+            MetrolistIcons.Outlined.Refresh,
+            contentDescription = stringResource(Res.string.refresh),
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        navActions.forEach { action ->
-            IconButton(
-                onClick = { action.onClick() },
-                enabled = action.enabled,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    action.icon,
-                    contentDescription = action.contentDescription,
-                    modifier = Modifier.size(iconSize),
-                    tint =
-                        if (action.enabled) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(
-                                    alpha = 0.38f,
-                                )
-                        },
-                )
-            }
-        }
     }
 }
 
@@ -821,6 +749,7 @@ private fun DevtoolsButton(colorScheme: ColorScheme) {
             UiState.showSettings = true
         },
         modifier = Modifier.size(40.dp),
+        shapes = IconButtonDefaults.shapes(),
     ) {
         Icon(
             MetrolistIcons.Outlined.Adb,
@@ -842,6 +771,7 @@ private fun AccountMenuButton(
         IconButton(
             onClick = onToggleAccountMenu,
             modifier = Modifier.size(40.dp),
+            shapes = IconButtonDefaults.shapes(),
         ) {
             val profilePicUrl = AuthState.profilePicUrl
             if (AuthState.isSignedIn && !profilePicUrl.isNullOrBlank()) {
@@ -881,6 +811,36 @@ fun M3ExpressiveSearchBar(
     var isSearchFocused by remember { mutableStateOf(false) }
     var selectedIndex by remember { mutableIntStateOf(-1) }
     val dropdownScrollState = rememberScrollState()
+    var submittedQuery by remember { mutableStateOf<String?>(null) }
+    val textFieldState = rememberTextFieldState(initialText = searchText)
+    val latestSearchText by rememberUpdatedState(searchText)
+    val latestOnSearchChange by rememberUpdatedState(onSearchChange)
+    LaunchedEffect(searchText) {
+        if (textFieldState.text.toString() != searchText) {
+            textFieldState.setTextAndPlaceCursorAtEnd(searchText)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect { text ->
+            if (text != latestSearchText) {
+                submittedQuery = null
+                latestOnSearchChange(text)
+            }
+        }
+    }
+
+    fun submitSearch(query: String) {
+        if (query.isBlank()) return
+        PlayerState.exitExpanded()
+        submittedQuery = query
+        onSearchChange(query)
+        if (SearchState.search(query)) {
+            submittedQuery = ""
+            onSearchChange("")
+        }
+        isSearchFocused = false
+        requestBackgroundFocus()
+    }
 
     DisposableEffect(Unit) {
         UiState.isInlineSearchAvailable = true
@@ -907,12 +867,13 @@ fun M3ExpressiveSearchBar(
         }
     }
 
-    LaunchedEffect(searchText) {
+    LaunchedEffect(searchText, submittedQuery) {
         selectedIndex = -1
+        if (searchText == submittedQuery) return@LaunchedEffect
         SearchState.onQueryChange(searchText)
         if (searchText.isNotBlank()) {
             delay(300L.milliseconds)
-            SearchState.previewSearch(searchText)
+            if (submittedQuery == null) SearchState.previewSearch(searchText)
         } else {
             SearchState.reset()
         }
@@ -965,8 +926,8 @@ fun M3ExpressiveSearchBar(
         contentAlignment = Alignment.Center,
     ) {
         BasicTextField(
-            value = searchText,
-            onValueChange = onSearchChange,
+            state = textFieldState,
+            enabled = !PlayerState.isExpanded,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
             modifier =
                 Modifier
@@ -978,9 +939,16 @@ fun M3ExpressiveSearchBar(
                     .border(BorderStroke(1.dp, borderColor), CircleShape)
                     .onFocusChanged {
                         if (Settings.shared.floatingSearch && it.isFocused) {
+                            // Guard against focus bouncing back here when FloatingSearchOverlay
+                            // calls clearFocus() during dismissal — only open if the overlay is
+                            // fully closed already.
                             if (!UiState.showFloatingSearch) {
                                 UiState.showFloatingSearch = true
                             }
+                            // Immediately release focus back so the TopBar field is never stuck
+                            // focused while the overlay is open, which would prevent re-opening
+                            // on subsequent clicks (onFocusChanged wouldn't fire again).
+                            requestBackgroundFocus()
                         } else {
                             isSearchFocused = it.isFocused
                             onSearchFocusChange(it.isFocused)
@@ -991,7 +959,7 @@ fun M3ExpressiveSearchBar(
                             val history = SearchState.searchHistory
                             when (event.key) {
                                 Key.DirectionDown -> {
-                                    if (isSearchFocused && history.isNotEmpty()) {
+                                    if (isSearchFocused && searchText.isEmpty() && history.isNotEmpty()) {
                                         selectedIndex = (selectedIndex + 1).coerceAtMost(history.size - 1)
                                         true
                                     } else {
@@ -1000,7 +968,17 @@ fun M3ExpressiveSearchBar(
                                 }
 
                                 Key.DirectionUp -> {
-                                    if (isSearchFocused && history.isNotEmpty()) {
+                                    if (isSearchFocused && searchText.isEmpty() && history.isNotEmpty()) {
+                                        selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+
+                                Key.Delete -> {
+                                    if (isSearchFocused && searchText.isEmpty() && selectedIndex in history.indices) {
+                                        SearchState.removeSearchQuery(history[selectedIndex])
                                         selectedIndex = (selectedIndex - 1).coerceAtLeast(-1)
                                         true
                                     } else {
@@ -1010,13 +988,15 @@ fun M3ExpressiveSearchBar(
 
                                 Key.Enter -> {
                                     if (isSearchFocused) {
-                                        PlayerState.exitExpanded()
-                                        val targetQuery = if (selectedIndex in history.indices) history[selectedIndex] else searchText
-                                        if (targetQuery.isNotBlank()) {
-                                            if (SearchState.search(targetQuery)) onSearchChange("")
-                                        }
-                                        isSearchFocused = false
-                                        requestBackgroundFocus()
+                                        val targetQuery =
+                                            if (searchText.isEmpty() &&
+                                                selectedIndex in history.indices
+                                            ) {
+                                                history[selectedIndex]
+                                            } else {
+                                                textFieldState.text.toString()
+                                            }
+                                        submitSearch(targetQuery)
                                         true
                                     } else {
                                         false
@@ -1041,16 +1021,11 @@ fun M3ExpressiveSearchBar(
                             false
                         }
                     },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions =
-                KeyboardActions(onSearch = {
-                    PlayerState.exitExpanded()
-                    if (SearchState.search(searchText)) onSearchChange("")
-                    requestBackgroundFocus()
-                }),
-            decorationBox = { innerTextField ->
+            onKeyboardAction = { submitSearch(textFieldState.text.toString()) },
+            decorator = { innerTextField ->
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1079,6 +1054,7 @@ fun M3ExpressiveSearchBar(
                                 SearchState.reset()
                             },
                             modifier = Modifier.size(28.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
@@ -1106,7 +1082,7 @@ fun M3ExpressiveSearchBar(
         )
 
         DropdownMenu(
-            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
+            expanded = !PlayerState.isExpanded && isSearchFocused && SearchState.searchHistory.isNotEmpty() && searchText.isEmpty(),
             onDismissRequest = {
                 isSearchFocused = false
                 requestBackgroundFocus()
@@ -1121,9 +1097,15 @@ fun M3ExpressiveSearchBar(
                 modifier =
                     Modifier
                         .heightIn(max = 200.dp)
-                        .verticalScroll(dropdownScrollState),
+                        .verticalScrollWithDrag(dropdownScrollState),
             ) {
                 Column {
+                    Text(
+                        stringResource(Res.string.search_history_keyboard_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    )
                     SearchState.searchHistory.forEachIndexed { index, query ->
                         val isSelected = index == selectedIndex
                         val bg = if (isSelected) colorScheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent
@@ -1138,10 +1120,7 @@ fun M3ExpressiveSearchBar(
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(bg)
                                     .clickable {
-                                        PlayerState.exitExpanded()
-                                        onSearchChange(query)
-                                        if (SearchState.search(query)) onSearchChange("")
-                                        isSearchFocused = false
+                                        submitSearch(query)
                                     }.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1171,6 +1150,7 @@ fun M3ExpressiveSearchBar(
                                     SearchState.removeSearchQuery(query)
                                 },
                                 modifier = Modifier.size(32.dp),
+                                shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.Close,
@@ -1199,10 +1179,11 @@ fun ExpressiveDownloadIndicatorPill(
             states.filter { it.value == DownloadState.DOWNLOADING || it.value == DownloadState.QUEUED }
         }
 
+    val activeDownloadEntries = remember(activeDownloads) { activeDownloads.entries.toList() }
     val isVisible = activeDownloads.isNotEmpty()
 
     val totalInQueue = activeDownloads.size
-    val downloadingItems = activeDownloads.filter { it.value == DownloadState.DOWNLOADING }
+    val downloadingItems = remember(activeDownloads) { activeDownloads.filter { it.value == DownloadState.DOWNLOADING } }
     val currentSongProgress =
         if (downloadingItems.isNotEmpty()) {
             downloadingItems.keys
@@ -1330,6 +1311,7 @@ fun ExpressiveDownloadIndicatorPill(
                         IconButton(
                             onClick = { showMenu = false },
                             modifier = Modifier.size(24.dp),
+                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Close,
@@ -1340,11 +1322,12 @@ fun ExpressiveDownloadIndicatorPill(
                         }
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                    DragScrollableColumn(
+                        // DropdownMenu queries intrinsic height while measuring width; lazy lists require an explicit height.
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        activeDownloads.entries.forEach { entry ->
+                        items(activeDownloadEntries, key = { it.key }) { entry ->
                             val songId = entry.key
                             val state = entry.value
                             val songTitle = LibraryState.downloadTitles[songId] ?: songId
@@ -1441,5 +1424,22 @@ fun ExpressiveDownloadIndicatorPill(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TopBarPlaybackProgress(color: Color) {
+    if (UiState.videoFullscreenObscuresPlayer) return
+    val position = PlayerState.playbackPosition.collectAsState()
+    val duration = PlayerState.playbackDuration.collectAsState()
+    Canvas(Modifier.fillMaxWidth().height(3.dp)) {
+        val fraction = if (duration.value > 0L) position.value.toFloat() / duration.value else 0f
+        val progress = fraction.coerceIn(0f, if (PlayerState.isCrossfading) 0.995f else 1f)
+        drawRect(color.copy(alpha = 0.2f))
+        drawRect(
+            color,
+            topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width * (1f - progress) else 0f, 0f),
+            size = Size(size.width * progress, size.height),
+        )
     }
 }

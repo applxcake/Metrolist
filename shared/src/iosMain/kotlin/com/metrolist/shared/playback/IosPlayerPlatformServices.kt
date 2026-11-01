@@ -7,6 +7,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.settings.IosNativeFiles
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.viewmodels.PlayerArtworkColors
@@ -14,9 +15,11 @@ import com.metrolist.shared.viewmodels.PlayerPlatformServices
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import platform.UIKit.UIPasteboard
+import platform.UIKit.UIViewController
 
-internal object IosPlayerPlatformServices : PlayerPlatformServices {
+internal class IosPlayerPlatformServices(
+    private val presenter: UIViewController,
+) : PlayerPlatformServices {
     override suspend fun extractArtworkColors(
         songId: String,
         thumbnailUrl: String,
@@ -33,9 +36,12 @@ internal object IosPlayerPlatformServices : PlayerPlatformServices {
         return PlayerArtworkColors(dominant = seed, gradient = getGradientColors(seed))
     }
 
-    // Matches the rest of the iOS app: sharing copies the link.
     override fun shareText(text: String) {
-        UIPasteboard.generalPasteboard.string = text
+        IosNativeFiles.shareText(presenter, text)
+    }
+
+    override fun copyText(text: String) {
+        platform.UIKit.UIPasteboard.generalPasteboard.string = text
     }
 
     override suspend fun spotifyCanvas(

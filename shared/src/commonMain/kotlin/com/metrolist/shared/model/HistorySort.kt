@@ -18,6 +18,7 @@ fun <T> List<T>.filterAndSortHistory(
     extractPlayTimeMs: (T) -> Long?,
     checkCancelled: () -> Unit = {},
     direction: SortDirection = sortMode.defaultDirection,
+    extractRemoteOrder: (T) -> Int = { 0 },
 ): List<T> {
     val normalized = query.trim()
     val filtered =
@@ -34,17 +35,21 @@ fun <T> List<T>.filterAndSortHistory(
     val sorted =
         when (sortMode) {
             HistorySortMode.NEWEST -> {
-                filtered.sortedByDescending {
-                    checkCancelled()
-                    extractPlayedAt(it)
-                }
+                filtered.sortedWith(
+                    compareByDescending<T> {
+                        checkCancelled()
+                        extractPlayedAt(it)
+                    }.thenByDescending(extractRemoteOrder),
+                )
             }
 
             HistorySortMode.OLDEST -> {
-                filtered.sortedBy {
-                    checkCancelled()
-                    extractPlayedAt(it)
-                }
+                filtered.sortedWith(
+                    compareBy<T> {
+                        checkCancelled()
+                        extractPlayedAt(it)
+                    }.thenBy(extractRemoteOrder),
+                )
             }
 
             HistorySortMode.TITLE -> {

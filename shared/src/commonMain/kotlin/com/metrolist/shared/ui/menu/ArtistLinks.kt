@@ -23,7 +23,7 @@ fun artistLinksText(
             artists.forEachIndexed { index, artist ->
                 if (index > 0) append(", ")
                 val id = artist.id
-                if (id == null) {
+                if (id.isNullOrBlank()) {
                     append(artist.displayName)
                 } else {
                     withLink(LinkAnnotation.Clickable("ARTIST", NoLinkStyle) { click(id) }) { append(artist.displayName) }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.horizontalScroll
@@ -8,9 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.playlistimport.CsvColumnMapping
 import com.metrolist.shared.playlistimport.CsvPlaylist
+import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -49,8 +53,9 @@ fun CsvColumnMappingDialog(
     csv: CsvPlaylist,
     onDismiss: () -> Unit,
     onConfirm: (CsvColumnMapping) -> Unit,
+    initialMapping: CsvColumnMapping = csv.guessMapping(),
 ) {
-    var mapping by remember(csv) { mutableStateOf(csv.guessMapping()) }
+    var mapping by remember(csv) { mutableStateOf(initialMapping) }
     var submitting by remember(csv) { mutableStateOf(false) }
     val previewScroll = rememberScrollState()
     AlertDialog(
@@ -58,7 +63,7 @@ fun CsvColumnMappingDialog(
         title = { Text(stringResource(Res.string.csv_mapping_title)) },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(Res.string.preview), style = MaterialTheme.typography.labelLarge)
@@ -123,9 +128,16 @@ fun CsvColumnMappingDialog(
                     submitting = true
                     onConfirm(mapping)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(Res.string.continue_action)) }
         },
-        dismissButton = { TextButton(enabled = !submitting, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+        dismissButton = {
+            TextButton(
+                enabled = !submitting,
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.cancel)) }
+        },
     )
 }
 

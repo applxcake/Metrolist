@@ -18,6 +18,7 @@ import android.os.Bundle
 import android.util.LruCache
 import android.view.View
 import android.widget.RemoteViews
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.createBitmap
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -38,8 +39,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 class PlaylistWidgetManager(
@@ -70,6 +72,8 @@ class PlaylistWidgetManager(
             duration = 0,
             currentPosition = 0,
         )
+
+    private val updateMutex = Mutex()
 
     private var observation: Job? = null
 
@@ -117,30 +121,10 @@ class PlaylistWidgetManager(
         duration: Long = 0,
         currentPosition: Long = 0,
     ) {
-        lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
-        val appWidgetManager = AppWidgetManager.getInstance(context)
-        val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
-        updateObservation()
-        if (widgetIds.isEmpty()) return
-
-        val albumArt = getCachedAlbumArt(artworkUri)
-        val quickPicks = buildQuickPicks()
-        widgetIds.forEach { widgetId ->
-            appWidgetManager.updateAppWidget(
-                widgetId,
-                createRemoteViews(
-                    options = appWidgetManager.getAppWidgetOptions(widgetId),
-                    title = title,
-                    artist = artist,
-                    albumArt = albumArt,
-                    isPlaying = isPlaying,
-                    isLiked = isLiked,
-                    duration = duration,
-                    currentPosition = currentPosition,
-                    quickPicks = quickPicks,
-                ),
-            )
+        synchronized(this) {
+            lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         }
+        refreshWidgetsFromLastState()
     }
 
     @OptIn(FlowPreview::class)
@@ -148,42 +132,60 @@ class PlaylistWidgetManager(
         val dao = database.dao()
         return combine(
             database.speedDialDao().getAll().map { items -> items.map { SpeedDialSnapshot(it.type, it.id, it.title, it.thumbnailUrl) } },
-            dao.playlistsByCreateDateAsc().map { playlists ->
+            dao.widgetPlaylists().map { playlists ->
                 playlists.map {
                     PlaylistSnapshot(
-                        it.playlist.id,
-                        it.playlist.browseId,
-                        it.playlist.name,
-                        it.playlist.thumbnailUrl,
-                        it.playlist.isLocal,
+                        it.id,
+                        it.browseId,
+                        it.name,
+                        it.thumbnailUrl,
+                        it.isLocal,
                     )
                 }
             },
-            dao.likedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao.downloadedSongsByCreateDateAsc().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
-            dao
-                .mostPlayedSongs(
-                    fromTimeStamp = 0L,
-                    limit = 100,
-                    offset = 0,
-                    toTimeStamp = Clock.System.now().toEpochMilliseconds(),
-                ).map { songs ->
-                    songs.map { SongSnapshot(it.id, it.thumbnailUrl) }
-                },
+            dao.likedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
+            dao.downloadedWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
+            dao.topWidgetSong().map { songs -> songs.map { SongSnapshot(it.id, it.thumbnailUrl) } },
         ) { speedDial, playlists, likedSongs, downloadedSongs, topSongs ->
             QuickPickSnapshot(speedDial, playlists, likedSongs, downloadedSongs, topSongs)
         }.distinctUntilChanged()
             .debounce(500L.milliseconds)
             .onEach { snapshot ->
-                quickPickSnapshot = snapshot
+                synchronized(this) { quickPickSnapshot = snapshot }
                 refreshWidgetsFromLastState()
             }.launchIn(applicationScope)
     }
 
-    private suspend fun refreshWidgetsFromLastState() {
-        val state = lastWidgetState
-        updateWidgets(state.title, state.artist, state.artworkUri, state.isPlaying, state.isLiked, state.duration, state.currentPosition)
-    }
+    internal suspend fun refreshWidgetsFromLastState() =
+        updateMutex.withLock {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val widgetIds = appWidgetManager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
+            updateObservation()
+            if (widgetIds.isEmpty()) return@withLock
+            val state = lastWidgetState
+            val picks = quickPickSnapshot
+            val albumArt = getCachedAlbumArt(state.artworkUri)
+            val quickPicks = buildQuickPicks()
+            widgetIds.forEach { widgetId ->
+                val views =
+                    createRemoteViews(
+                        options = appWidgetManager.getAppWidgetOptions(widgetId),
+                        title = state.title,
+                        artist = state.artist,
+                        albumArt = albumArt,
+                        isPlaying = state.isPlaying,
+                        isLiked = state.isLiked,
+                        duration = state.duration,
+                        currentPosition = state.currentPosition,
+                        quickPicks = quickPicks,
+                    )
+                synchronized(this) {
+                    if (lastWidgetState === state && quickPickSnapshot === picks) {
+                        appWidgetManager.updateAppWidget(widgetId, views)
+                    }
+                }
+            }
+        }
 
     private suspend fun createRemoteViews(
         options: Bundle,
@@ -353,11 +355,13 @@ class PlaylistWidgetManager(
             val seen = mutableSetOf<String>()
 
             fun add(item: QuickPick) {
-                if (seen.add(item.key)) result += item
+                if (result.size < 8 && seen.add(item.key)) result += item
             }
 
             snapshot.speedDial
+                .asSequence()
                 .filter { it.type == "PLAYLIST" || it.type == "LOCAL_PLAYLIST" }
+                .takeWhile { result.size < 8 }
                 .forEach { item ->
                     if (item.type == "LOCAL_PLAYLIST") {
                         add(
@@ -386,8 +390,16 @@ class PlaylistWidgetManager(
                     }
                 }
 
-            savedPlaylists.filter { it.browseId == null || it.isLocal }.forEach { add(it.toQuickPick()) }
-            savedPlaylists.filter { it.browseId != null && !it.isLocal }.forEach { add(it.toQuickPick()) }
+            savedPlaylists.asSequence().filter { it.browseId == null || it.isLocal }.takeWhile { result.size < 8 }.forEach {
+                add(
+                    it.toQuickPick(),
+                )
+            }
+            savedPlaylists.asSequence().filter { it.browseId != null && !it.isLocal }.takeWhile { result.size < 8 }.forEach {
+                add(
+                    it.toQuickPick(),
+                )
+            }
 
             snapshot.likedSongs.takeIf { it.isNotEmpty() }?.let { songs ->
                 add(
@@ -512,7 +524,7 @@ class PlaylistWidgetManager(
             }
         val cornerRadius = artworkCornerRadius(size)
         canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), cornerRadius, cornerRadius, background)
-        context.getDrawable(item.fallbackIconRes)?.mutate()?.let { icon ->
+        AppCompatResources.getDrawable(context, item.fallbackIconRes)?.mutate()?.let { icon ->
             icon.setTint(contentColor)
             val iconSize = 128
             val iconOffset = (size - iconSize) / 2

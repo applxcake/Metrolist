@@ -1,6 +1,9 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,12 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 
 data class PlayerMenuAction(
     val icon: ImageVector,
@@ -36,6 +43,7 @@ data class PlayerMenuAction(
     val enabled: Boolean = true,
     val selected: Boolean? = null,
     val prominent: Boolean = false,
+    val onLongClick: (() -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -61,7 +69,12 @@ fun PlayerMenuActionGroup(
             Card(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.fillMaxWidth().animateContentSize().alpha(if (action.enabled) 1f else 0.6f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .animateContentSize()
+                        .alpha(if (action.enabled) 1f else 0.6f)
+                        .tvFocusHighlight(shape),
                 shape = shape,
                 colors =
                     CardDefaults.cardColors(
@@ -86,7 +99,7 @@ fun PlayerMenuActionGroup(
                         Text(
                             text = action.title,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         action.description?.let { description ->
@@ -95,7 +108,7 @@ fun PlayerMenuActionGroup(
                                 text = description,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -106,12 +119,15 @@ fun PlayerMenuActionGroup(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerMenuPrimaryActions(
     actions: List<PlayerMenuAction>,
     modifier: Modifier = Modifier,
 ) {
     if (actions.isEmpty()) return
+
+    val hapticFeedback = LocalHapticFeedback.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -126,12 +142,33 @@ fun PlayerMenuPrimaryActions(
                     else -> RoundedCornerShape(6.dp)
                 }
             Surface(
-                onClick = action.onClick,
-                enabled = action.enabled,
-                modifier = Modifier.weight(1f).height(86.dp).semantics { role = Role.Button },
                 shape = shape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(86.dp)
+                        .semantics { role = Role.Button }
+                        .tvFocusHighlight(shape)
+                        .clip(shape)
+                        .then(
+                            if (action.enabled) {
+                                if (action.onLongClick != null) {
+                                    Modifier.combinedClickable(
+                                        onClick = action.onClick,
+                                        onLongClick = {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            action.onLongClick.invoke()
+                                        },
+                                    )
+                                } else {
+                                    Modifier.clickable(onClick = action.onClick)
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp),

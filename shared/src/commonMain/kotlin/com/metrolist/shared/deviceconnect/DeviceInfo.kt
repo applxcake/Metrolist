@@ -10,6 +10,9 @@ import com.metrolist.shared.settings.Settings
 /** Platform device model string (manufacturer + model on Android, "Desktop" on JVM). */
 expect fun getDeviceModelString(): String
 
+/** Platform default name, independent of the device's model metadata. */
+internal expect fun getDefaultDeviceName(): String
+
 enum class DeviceConnectDeviceType(
     val wireName: String,
 ) {
@@ -50,7 +53,7 @@ fun buildLocalDeviceInfo(deviceType: DeviceConnectDeviceType = DeviceConnectDevi
             Settings.shared.deviceConnectDeviceId = generated
             generated
         }
-    val name = Settings.shared.deviceConnectDeviceName.ifBlank(::getDeviceModelString)
+    val name = Settings.shared.deviceConnectDeviceName.ifBlank(::getDefaultDeviceName)
     return DeviceInfoPayload(
         deviceId = id,
         deviceName = name,

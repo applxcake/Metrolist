@@ -7,6 +7,7 @@ package com.metrolist.shared.db.entities
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -14,14 +15,14 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.random.Random
 import kotlin.time.Clock
 
-@Entity(tableName = "playlist")
+@Entity(tableName = "playlist", indices = [Index("browseId")])
 data class PlaylistEntity(
     @PrimaryKey val id: String = generatePlaylistId(),
     val name: String,
     val browseId: String? = null,
     val createdAt: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val lastUpdateTime: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-    @ColumnInfo(name = "isEditable", defaultValue = true.toString())
+    @ColumnInfo(name = "isEditable", defaultValue = "1")
     val isEditable: Boolean = true,
     val bookmarkedAt: LocalDateTime? = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val remoteSongCount: Int? = null,
@@ -29,9 +30,9 @@ data class PlaylistEntity(
     val thumbnailUrl: String? = null,
     val shuffleEndpointParams: String? = null,
     val radioEndpointParams: String? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
+    @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
-    @ColumnInfo(name = "isAutoSync", defaultValue = false.toString())
+    @ColumnInfo(name = "isAutoSync", defaultValue = "0")
     val isAutoSync: Boolean = false,
     val description: String? = null,
     val customThumbnailUrl: String? = null,

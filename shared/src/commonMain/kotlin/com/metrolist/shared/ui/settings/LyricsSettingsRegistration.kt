@@ -17,14 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -70,6 +71,29 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
             ) { settings.respectAgentPositioning = it }
         }
         group("behavior", stringResource(Res.string.lyrics_behavior)) {
+            custom(
+                id = "globalLyricsOffset",
+                title = stringResource(Res.string.global_lyrics_offset),
+                description = stringResource(Res.string.global_lyrics_offset_description),
+            ) { onSettingValueChanged ->
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 16.dp)) {
+                    LyricsOffsetEditor(
+                        offsetMs = settings.globalLyricsOffsetMs,
+                        onOffsetChange = {
+                            settings.globalLyricsOffsetMs = it
+                            onSettingValueChanged()
+                        },
+                        onDone = null,
+                        title = stringResource(Res.string.global_lyrics_offset),
+                    )
+                    Text(
+                        text = stringResource(Res.string.global_lyrics_offset_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                }
+            }
             switch(
                 id = "lyricsClickToSeek",
                 title = stringResource(Res.string.lyrics_change_on_tap),
@@ -103,31 +127,43 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 choices = lyricsAnimationChoices,
                 selectedChoiceId = settings.lyricsAnimationStyle,
             ) { settings.lyricsAnimationStyle = it }
-            lyricsStyleSlider(
+            inlineSlider(
                 id = "lyricsTextSize",
                 title = stringResource(Res.string.lyrics_text_size),
+                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
                 value = settings.lyricsTextSize,
+                defaultValue = settings.defaultValue(settings::lyricsTextSize),
                 range = 10f..40f,
                 steps = 29,
-                valueLabel = settings.lyricsTextSize.roundToInt().toString(),
             ) { settings.lyricsTextSize = it.roundToInt().toFloat() }
-            lyricsStyleSlider(
+            inlineSlider(
                 id = "lyricsLineSpacing",
                 title = stringResource(Res.string.lyrics_line_spacing),
+                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
                 value = settings.lyricsLineSpacing,
+                defaultValue = settings.defaultValue(settings::lyricsLineSpacing),
                 range = 1f..2.5f,
                 steps = 14,
-                valueLabel = "${(settings.lyricsLineSpacing * 10).roundToInt() / 10f}x",
             ) { settings.lyricsLineSpacing = (it * 10).roundToInt() / 10f }
-            slider(
+            inlineSlider(
                 id = "subtitleTextSize",
                 title = stringResource(Res.string.subtitle_text_size),
                 valueLabel = settings.subtitleTextSize.roundToInt().toString(),
                 value = settings.subtitleTextSize,
+                defaultValue = settings.defaultValue(settings::subtitleTextSize),
                 range = 10f..40f,
                 steps = 29,
-                valueFormatter = { it.roundToInt().toString() },
             ) { settings.subtitleTextSize = it.roundToInt().toFloat() }
+        }
+        if (settings.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) {
+            group("accessibility", stringResource(Res.string.lyrics_accessibility)) {
+                switch(
+                    id = "lyricsPlusLighter",
+                    title = stringResource(Res.string.lyrics_plus_lighter),
+                    description = stringResource(Res.string.lyrics_plus_lighter_desc),
+                    checked = settings.lyricsPlusLighter,
+                ) { settings.lyricsPlusLighter = it }
+            }
         }
         group("lyricsAdvanced", stringResource(Res.string.lyrics_settings_title)) {
             if (SettingsPageId.LYRICS_SOURCES in host.availablePages) {
@@ -423,33 +459,6 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                     }
                 }
             }
-        }
-    }
-}
-
-private fun SettingsGroupRegistryBuilder.lyricsStyleSlider(
-    id: String,
-    title: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int,
-    valueLabel: String,
-    onValueChange: (Float) -> Unit,
-) {
-    custom(id, title) { onSettingValueChanged ->
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Slider(
-                value = value,
-                onValueChange = {
-                    onValueChange(it)
-                    onSettingValueChanged()
-                },
-                valueRange = range,
-                steps = steps,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

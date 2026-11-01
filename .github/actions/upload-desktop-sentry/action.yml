@@ -67,20 +67,8 @@ runs:
         test -f "$meta"
         bundle_id="$(awk -F= '$1 == "io.sentry.bundle-ids" { print $2; exit }' "$meta")"
         [[ "$bundle_id" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "Invalid Sentry JVM bundle ID" >&2; exit 1; }
-        found=false
-        unpack="${RUNNER_TEMP}/metrolist-sentry-meta"
-        while IFS= read -r -d '' jar_file; do
-          rm -rf "$unpack"
-          mkdir -p "$unpack"
-          absolute_jar="$(cd "$(dirname "$jar_file")" && pwd)/$(basename "$jar_file")"
-          if command -v cygpath >/dev/null 2>&1; then absolute_jar="$(cygpath -w "$absolute_jar")"; fi
-          (cd "$unpack" && jar xf "$absolute_jar" sentry-debug-meta.properties)
-          if [[ -f "$unpack/sentry-debug-meta.properties" ]]; then
-            cmp "$meta" "$unpack/sentry-debug-meta.properties"
-            found=true
-          fi
-        done < <(find desktopApp/build/compose/binaries -type f -name '*.jar' -print0)
-        [[ "$found" == true ]] || { echo "Packaged desktop artifact has no Sentry JVM debug identity" >&2; exit 1; }
+        python3 .github/actions/upload-desktop-sentry/verify_metadata.py \
+          "$meta" desktopApp/build/compose/binaries
 
     - name: Upload JVM source context
       shell: bash

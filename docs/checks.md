@@ -1,0 +1,107 @@
+# Checks and CI
+
+Run the commands for each platform your change affects. Changes to common code require Android, desktop and iOS verification.
+
+## Platform checks
+
+```bash
+# Android
+./gradlew :androidApp:assembleDebug :androidApp:lintDebug :androidApp:testDebugUnitTest :shared:testAndroidHostTest :androidApp:ktlintCheck
+
+# Desktop and shared
+./gradlew :desktopApp:build :shared:desktopTest :shared:ktlintCheck :listenTogetherProto:ktlintCheck
+
+# Shared iOS tests, on macOS with Xcode
+./gradlew :shared:iosSimulatorArm64Test
+```
+
+Run debug verification separately from release packaging. Shared `BuildConfig.DEBUG` depends on requested task names, so adding a release task disables logging that some backend tests expect.
+
+`:desktopApp:build` includes desktop ktlint and backend tests, but not shared tests. `:shared:desktopTest` also runs `:shared:testServerWithoutReflection`; that task owns three embedded-server suites and removes them from the general test filter to avoid duplicate runs. To select one of those suites, use `:shared:testServerWithoutReflection --tests <suite>`.
+
+Android unit tests include the generated shared Compose catalog on their runtime classpath so backend viewmodel tests can resolve localized messages.
+
+Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.
+
+Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
+
+For artwork menus, manually check Home shelves (including Keep listening and New releases), expanded Home sections, artist album/single/EP cards, expanded release pages and Statistics on Android, desktop and iOS. Artwork cards have no overflow overlay. Touch long-press, desktop right-click, the Menu key or Shift+F10, and the More options accessibility action must open the same item menu without playing or navigating. Check keyboard access after moving focus between cards, including after dismissing another card’s menu. List rows and the artist latest-release row retain their overflow buttons; check the shared iOS latest-release menu even when no Play button is supplied.
+
+For settings in Android desktop mode and on tablets, check both sides of the 840 dp content-width breakpoint with playback active and dismissed. In the two-pane layout, scroll the left navigation list to Info/About and search results to their last row. Check the last control in a standard detail page and the equalizer. Repeat for Integrations. Both panes must keep their final item above the player bar and system navigation area. Check desktop settings at narrow and wide widths and shared mobile settings on an iPad.
+
+`.editorconfig` changes run Android and desktop ktlint checks. Flatpak manifest and Makefile changes run manifest parsing and packaging-target dry runs in repository checks.
+
+`make ios-test` parses all Swift host sources with the iOS Simulator SDK on macOS; it requires Xcode command-line tools.
+
+## Repository scripts
+
+Run the relevant tests when changing scripts, translations, hooks or packaging:
+
+```bash
+python3 scripts/check_compose_resource_escapes.py
+python3 scripts/test_compose_resource_escapes.py
+python3 scripts/check_translation_mechanics.py
+python3 scripts/test_translation_mechanics.py
+python3 scripts/test_hooks.py
+python3 scripts/test_deps.py
+python3 scripts/test_build_ios.py
+python3 scripts/test_deps.py
+python3 scripts/test_build_appimage.py
+python3 scripts/test_distribution.py
+python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
+python3 .github/tests/test_desktop_launcher.py
+python3 .github/tests/test_release_workflows.py
+python3 .github/tests/test_repository_checks.py
+python3 scripts/test_metromem.py
+python3 scripts/test_import_official_translations.py
+python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'
+python3 scripts/test_generate_android_strings.py
+
+# Not run in CI
+python3 scripts/test_find_unused_strings.py
+python3 -m unittest scripts/test_tester_release_version.py
+```
+
+Repository checks run for translation importer and table changes, iOS version-script changes, and profiler changes. The workflow-trigger test ensures every Python check can trigger its own workflow and covers these script inputs.
+
+`test_generate_android_strings.py` compiles the production task and source filters in an isolated Gradle build, then checks scanning, missing keys, XML escaping and stale output removal. It runs in Android debug CI. Set `GRADLE` to a wrapper executable when builds need a shared lock.
+
+The escape check rejects Android-only `\'` and `%%`, which Compose renders literally. Translation import and pruning are described in [strings.md](strings.md). Dictionary verification commands are in [japanese-romanization.md](japanese-romanization.md#verification).
+
+## Pre-commit hook
+
+Enable both hooks with `./scripts/setup-hooks.sh` in each checkout. Python 3 must be on `PATH`.
+
+`pre-commit` runs `git diff --cached --check`, then validates changed `shared/src/commonMain/composeResources/values*/strings.xml` files from the Git index. It rejects malformed XML and Android-only `\'` or `%%` escapes. Unstaged edits do not affect the result; deleted files are skipped. It never formats, stages, stashes or discards work. Builds and formatting checks remain separate.
+
+## Commit-message hook
+
+`commit-msg` requires a Conventional Commit subject in the form `<type>[optional scope][!]: <description>`, with a nonempty description and no trailing period or whitespace. Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` and `revert`. Bodies and footers are allowed.
+
+The check is strict. Git-generated `fixup!`, `squash!`, `amend!` and plain merge/revert subjects are rejected too. The hook reports an error without rewriting the message.
+
+`scripts/test_hooks.py` exercises both hooks in a temporary repository, including partial staging and alternate indexes, without committing or touching the real worktree.
+
+## Packaging failures
+
+Normal build tasks run their integrity checks automatically. If one fails, inspect its diagnostic rather than bypassing it:
+
+- Android string generation rejects referenced keys missing from the shared catalog. APK verification requires the Compose `strings.commonMain.cvr` asset.
+- Desktop checks require compiled application classes, readable JARs, the correct platform's natives and the Java 25 runtime with its CDS archive and launcher options. They reject removed QuickJS, reflection and pinyin dependencies. See [desktop.md](desktop.md) and [kotlin-reflect.md](kotlin-reflect.md).
+- Kuromoji checks reject bundled dictionary payloads or changed vendored engine assets. See [japanese-romanization.md](japanese-romanization.md).
+
+The platform workflow YAML files under `.github/workflows/` define triggers and the full check lists.
+
+macOS runners cost far more than Linux runners. Pull requests therefore compile the iOS Kotlin targets on Linux, and the macOS simulator job runs on a pull request only when it touches iOS sources, iOS build scripts or workflows, or shared Gradle configuration. Pushes to `main`, manual runs and releases always run the macOS job. Pull requests verify desktop on Linux x64 only; pushes to `main` also verify Linux arm64. Verification jobs use Ubuntu 26.04 runners, while Linux AppImage packaging stays on Ubuntu 24.04 so the AppImages keep its older glibc baseline. Documentation-only changes do not trigger every platform build.
+
+## CI cache rules
+
+Preserve these rules when changing workflows:
+
+- Verification builds use `-Pmetrolist.sourceRevision=` to avoid invalidating Kotlin compilation on every commit. Published packages retain the real revision. On iOS, clear it only for backend tests, not the Xcode archive.
+- Give each distinct task graph its own `prepare-ci-gradle` cache scope. Android debug and release, and iOS tests and packaging, must not overwrite each other's caches.
+- Do not persist the configuration cache for builds that read credentials during configuration, including Android debug and iOS jobs. Release Android and desktop packaging use `--no-configuration-cache` to avoid serializing secrets into a cache entry.
+- Pull requests may restore caches but must not save them. Keep native cache keys specific to runner architecture, OS and toolchain. iOS caches `~/.konan` separately; test and packaging jobs must both pass.
+- Release Android skips `lintVitalRelease` with `-x` because debug verification already runs lint. Do not replace this with `checkReleaseBuilds = false`, which unregisters the task.
+
+Measure cache changes on hosted runners with cold and repeated warm runs. Local timings do not establish CI speedups.

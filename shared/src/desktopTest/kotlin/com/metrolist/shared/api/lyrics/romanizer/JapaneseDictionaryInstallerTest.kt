@@ -7,6 +7,8 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -137,6 +139,45 @@ class JapaneseDictionaryInstallerTest {
             assertEquals(1, downloads.get())
             assertTrue(results.all { it != null && it == results[0] })
         } finally {
+            storage.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun interruptedWaiterKeepsItsInterruptWithoutCancellingTheInstaller() {
+        val storage = createTempDirectory()
+        val downloadStarted = CountDownLatch(1)
+        val continueDownload = CountDownLatch(1)
+        val artifact = archive(*japaneseDictionaryResources.toTypedArray())
+        val installer =
+            JapaneseDictionaryInstaller(storage, {
+                downloadStarted.countDown()
+                continueDownload.await()
+                ByteArrayInputStream(artifact)
+            }, sha256(artifact))
+        var installed: File? = null
+        val owner = thread { installed = installer.install() }
+        try {
+            assertTrue(downloadStarted.await(5, TimeUnit.SECONDS))
+            val interrupted = AtomicBoolean()
+            var waiterResult: File? = storage
+            val waiter =
+                thread {
+                    Thread.currentThread().interrupt()
+                    waiterResult = installer.install()
+                    interrupted.set(Thread.currentThread().isInterrupted)
+                }
+            waiter.join(5_000)
+            assertFalse(waiter.isAlive)
+            assertNull(waiterResult)
+            assertTrue(interrupted.get())
+            continueDownload.countDown()
+            owner.join(5_000)
+            assertFalse(owner.isAlive)
+            assertNotNull(installed)
+        } finally {
+            continueDownload.countDown()
+            owner.join(5_000)
             storage.deleteRecursively()
         }
     }

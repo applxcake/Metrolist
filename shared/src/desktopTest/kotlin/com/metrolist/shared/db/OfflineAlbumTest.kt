@@ -12,7 +12,9 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.AlbumViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
@@ -25,7 +27,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -36,6 +44,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OfflineAlbumTest {
     private lateinit var previousNetworkState: PlaybackNetworkState
@@ -150,10 +159,9 @@ class OfflineAlbumTest {
                 assertEquals(listOf("track-2"), albumPlayback.songs.map { it.id })
                 assertFalse(albumPlayback.hasMore)
                 assertNull(database.loadOfflineAlbum("album"))
-                assertEquals(
-                    listOf("track-2"),
-                    repository.searchFiltered("track", SearchFilter.SONG).items.map { it.id },
-                )
+                val filteredSearch = repository.searchFiltered("track", SearchFilter.SONG)
+                assertEquals(listOf("track-2"), filteredSearch.items.map { it.id })
+                assertTrue(filteredSearch.onlineSearchFailed)
                 assertEquals(
                     listOf("album"),
                     repository.searchFiltered("Album", SearchFilter.ALBUM).items.map { it.id },
@@ -166,15 +174,23 @@ class OfflineAlbumTest {
                     listOf("local-playlist"),
                     repository.searchFiltered("Playlist", SearchFilter.COMMUNITY_PLAYLIST).items.map { it.id },
                 )
-                assertEquals(listOf("track-2"), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
                 assertEquals(
-                    listOf("track-2"),
-                    repository
-                        .getSearchSummary("track")
-                        .summaries
-                        .flatMap { it.items }
-                        .map { it.id },
+                    assertNotNull(database.loadOfflineAlbum("album", setOf("track-2"))).album,
+                    repository.searchFiltered("Album", SearchFilter.ALBUM).items.single(),
                 )
+                assertEquals(
+                    assertNotNull(database.loadOfflinePlaylist("local-playlist", setOf("track-2")))["header"],
+                    repository.searchFiltered("Playlist", SearchFilter.COMMUNITY_PLAYLIST).items,
+                )
+                database.dao().updateCachedInfo("track-1", true)
+                database.dao().updateDownloadedInfo("track-1", true, null)
+                assertEquals(emptyList(), database.searchOfflineMedia("Album", emptySet()))
+                assertEquals(emptyList(), database.searchOfflineMedia("Playlist", emptySet()))
+                assertEquals(listOf("track-2"), repository.searchFiltered("Album", SearchFilter.SONG).items.map { it.id })
+                assertEquals(listOf("track-2"), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
+                val searchSummary = repository.getSearchSummary("track")
+                assertEquals(listOf("track-2"), searchSummary.summaries.flatMap { it.items }.map { it.id })
+                assertTrue(searchSummary.onlineSearchFailed)
             } finally {
                 client.close()
                 database.close()
@@ -231,6 +247,23 @@ class OfflineAlbumTest {
                         .name,
                 )
                 assertNotNull(database.loadOfflineArtist("artist"))
+                assertEquals(loaded.album, database.searchOfflineMedia("Album").filterIsInstance<AlbumItem>().single())
+                database.dao().upsertHistorySong(
+                    page.songs.last().copy(
+                        thumbnail = "available-cover",
+                        artists = listOf(ArtistTiny("available-artist", "Available artist")),
+                        isExplicit = true,
+                    ),
+                )
+                val header = database.searchOfflineMedia("Album", setOf("track-2")).filterIsInstance<AlbumItem>().single()
+                assertEquals("Album", header.title)
+                assertEquals("available-cover", header.thumbnail)
+                assertEquals(listOf(ArtistTiny("available-artist", "Available artist")), header.artists)
+                assertTrue(header.isExplicit)
+                assertNull(header.songCount)
+                assertNull(header.duration)
+                assertEquals(assertNotNull(database.loadOfflineAlbum("album", setOf("track-2"))).album, header)
+                assertEquals(emptyList(), database.searchOfflineMedia("Album", emptySet()))
             } finally {
                 database.close()
                 Files.deleteIfExists(path)
@@ -348,6 +381,43 @@ class OfflineAlbumTest {
         }
 
     @Test
+    fun offlineAlbumCanRestoreUnblockedTracksWhileBulkActionsRespectCurrentBlocks() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-offline-album-filters", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = createClient(MockEngine { error("Offline album must not fetch the network") })
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                database.storeAlbumPage(page)
+                page.songs.forEach { database.dao().updateCachedInfo(it.id, true) }
+                BlockedContent.rememberDislikedSong(page.songs.first())
+                PlaybackNetworkStateStore.publish(previousNetworkState.copy(connected = false))
+                val repository = YouTubeRepository(InnerTube(client), databaseProvider = { database })
+                assertEquals(listOf("track-2"), assertNotNull(repository.getAlbum("album")).songs.map { it.id })
+                val viewModel = AlbumViewModel("album", scope, repository)
+                withTimeout(5_000) {
+                    while (viewModel.albumPage.value == null || viewModel.isLoading.value) delay(10)
+                }
+                assertEquals(listOf("track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-2"), viewModel.allSongs().map { it.id })
+                assertNull(viewModel.albumPage.value?.playlistPage)
+
+                BlockedContent.unblockSong("track-1")
+                assertEquals(listOf("track-1", "track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-1", "track-2"), viewModel.allSongs().map { it.id })
+                BlockedContent.rememberDislikedSong(page.songs.first())
+                assertEquals(listOf("track-2"), viewModel.songs.value.map { it.id })
+                assertEquals(listOf("track-2"), viewModel.allSongs().map { it.id })
+            } finally {
+                scope.cancel()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun importedFilesRemainAvailableWithAnEmptyDesktopCacheIndex() =
         runBlocking {
             val path = Files.createTempFile("metrolist-offline-local", ".db")
@@ -371,6 +441,14 @@ class OfflineAlbumTest {
                 assertEquals(listOf(song.id), repository.getArtistSongs("artist").map { it.id })
                 assertEquals(listOf(song.id), repository.getPlaylistPageData("VLPLsaved").songs.map { it.id })
                 assertEquals(listOf(song.id), repository.searchFiltered("track", SearchFilter.SONG).items.map { it.id })
+                assertEquals(
+                    assertNotNull(database.loadOfflineAlbum("album", emptySet())).album,
+                    repository.searchFiltered("Album", SearchFilter.ALBUM).items.single(),
+                )
+                assertEquals(
+                    assertNotNull(database.loadOfflinePlaylist("PLsaved", emptySet()))["header"],
+                    repository.searchFiltered("Saved", SearchFilter.COMMUNITY_PLAYLIST).items,
+                )
                 assertEquals(listOf(song.id), repository.getSongsMetadata(listOf("track-1", "track-2")).map { it.id })
             } finally {
                 client.close()

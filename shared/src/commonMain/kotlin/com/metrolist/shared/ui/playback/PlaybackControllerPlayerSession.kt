@@ -12,15 +12,11 @@ import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.MusicVideoQuality
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * Drives the shared player screen from a [PlaybackController], resolving occurrence keys to the current
@@ -31,10 +27,14 @@ class PlaybackControllerPlayerSession(
     private val controller: PlaybackController,
     private val scope: CoroutineScope,
 ) : PlayerSession {
-    private fun <T> derive(select: (PlaybackUiState) -> T): StateFlow<T> =
-        controller.state.map(select).stateIn(scope, SharingStarted.Eagerly, select(controller.state.value))
+    private val fieldUpdates = mutableListOf<(PlaybackUiState) -> Unit>()
 
-    private val playbackSpeed = MutableStateFlow(1f)
+    private fun <T> derive(select: (PlaybackUiState) -> T): StateFlow<T> {
+        val flow = MutableStateFlow(select(controller.state.value))
+        fieldUpdates += { flow.value = select(it) }
+        return flow.asStateFlow()
+    }
+
     private var pendingRemovals = emptyList<QueueRemoval>()
     private var nextQueueKey = 0L
     private var queuedSongs = emptyList<SongItem>()
@@ -71,7 +71,7 @@ class PlaybackControllerPlayerSession(
     override val isPlaying = derive { it.isPlaying }
     override val isPlaybackLoading = derive { it.isLoading }
     override val volume: StateFlow<Float> = MutableStateFlow(1f).asStateFlow()
-    override val playbackSpeedFlow: StateFlow<Float> = playbackSpeed.asStateFlow()
+    override val playbackSpeedFlow = derive { it.playbackSpeed }
     override val currentPosition = derive { it.positionMs }
     override val bufferedPosition = derive { it.bufferedPositionMs }
     override val duration = derive { it.durationMs }
@@ -94,19 +94,12 @@ class PlaybackControllerPlayerSession(
             }
         }
     override val queueSongs = derive { it.queue }
-    override val queueState =
-        controller.state
-            .distinctUntilChanged { previous, current ->
-                previous.queue == current.queue &&
-                    previous.suggestedTracks == current.suggestedTracks &&
-                    previous.currentSong?.id == current.currentSong?.id &&
-                    previous.currentQueueIndex == current.currentQueueIndex
-            }.map { state -> MusicQueueState(state.queueEntries(), state.currentQueueIndex) }
-            .stateIn(
-                scope,
-                SharingStarted.Eagerly,
-                MusicQueueState(controller.state.value.queueEntries(), controller.state.value.currentQueueIndex),
-            )
+    private var previousQueueState = controller.state.value
+    private val mutableQueueState =
+        MutableStateFlow(
+            MusicQueueState(previousQueueState.queueEntries(), previousQueueState.currentQueueIndex),
+        )
+    override val queueState = mutableQueueState.asStateFlow()
     override val currentMediaItemIndex = derive { it.currentQueueIndex }
     override val isQueueLoading = derive { it.isQueueLoading }
     override val queueTitle = derive { it.queueTitle }
@@ -114,10 +107,25 @@ class PlaybackControllerPlayerSession(
     override val isVideoModeActive = derive { it.isVideoModeActive }
     override val isVideoModeResolving = derive { it.isVideoResolving }
     override val isVideoViewerVisible: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
-    override val currentPlaybackResource: StateFlow<PlaybackResource?> = MutableStateFlow(null)
+    override val currentPlaybackResource = derive { it.currentPlaybackResource }
     override val sleepTimerState: StateFlow<SleepTimerState> = derive { it.sleepTimerState }
     override val castDevices: StateFlow<List<CastDevice>> = derive { it.castDevices }
     override val castState: StateFlow<CastState> = derive { it.castState }
+
+    init {
+        scope.launch {
+            controller.state.collect { state ->
+                fieldUpdates.forEach { it(state) }
+                val previous = previousQueueState
+                if (previous.queue != state.queue || previous.suggestedTracks != state.suggestedTracks ||
+                    previous.currentSong?.id != state.currentSong?.id || previous.currentQueueIndex != state.currentQueueIndex
+                ) {
+                    mutableQueueState.value = MusicQueueState(state.queueEntries(), state.currentQueueIndex)
+                }
+                previousQueueState = state
+            }
+        }
+    }
 
     override fun currentPositionMs(): Long = controller.state.value.positionMs
 
@@ -128,10 +136,7 @@ class PlaybackControllerPlayerSession(
     // PlaybackController has no volume control; the system volume applies.
     override fun setVolume(volume: Float) = Unit
 
-    override fun setPlaybackSpeed(speed: Float) {
-        playbackSpeed.value = speed
-        controller.setPlaybackSpeed(speed)
-    }
+    override fun setPlaybackSpeed(speed: Float) = controller.setPlaybackSpeed(speed)
 
     override fun skipToNext() = controller.skipToNext()
 
@@ -224,6 +229,28 @@ class PlaybackControllerPlayerSession(
         val to = entries.indexOfFirst { it.key == toEntryKey }
         if (from < 0 || to < 0 || from == to) return false
         controller.moveQueueItem(from, to)
+        return true
+    }
+
+    override fun reorderQueueEntries(entryKeys: List<Long>): Boolean {
+        val entries = controller.state.value.queuedEntries()
+        if (entryKeys.size != entries.size || entryKeys.toSet() != entries.map { it.key }.toSet()) return false
+        val indices = entries.withIndex().associate { it.value.key to it.index }
+        val order = entryKeys.map(indices::getValue)
+        val currentIndex = controller.state.value.currentQueueIndex
+        val suggestions =
+            controller.state.value
+                .queueEntries()
+                .filter { it.key < 0 }
+        // Preserve duplicate occurrence identities when the controller publishes the committed order.
+        queuedEntries = entryKeys.map { entries[indices.getValue(it)] }
+        queuedSongs = queuedEntries.map { it.song }
+        if (!controller.reorderQueue(order)) {
+            queuedEntries = entries
+            queuedSongs = entries.map { it.song }
+            return false
+        }
+        mutableQueueState.value = MusicQueueState(queuedEntries + suggestions, order.indexOf(currentIndex))
         return true
     }
 

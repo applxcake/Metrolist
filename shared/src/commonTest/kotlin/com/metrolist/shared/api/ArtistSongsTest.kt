@@ -103,15 +103,32 @@ class ArtistSongsTest {
         }
 
     @Test
-    fun usesLoadedSongsWhenThereIsNoMoreEndpointOrRequestFails() =
+    fun usesPreviewOnlyWhenThereIsNoMoreEndpoint() =
         runTest {
             val withoutEndpoint = loadArtistSongs(page.copy(sectionBrowseIds = emptyMap())) { _, _ -> error("Unexpected request") }
             assertEquals(listOf(song), withoutEndpoint)
-            assertEquals(listOf(song), loadArtistSongs(page) { _, _ -> emptyList() })
+            assertEquals(emptyList(), loadArtistSongs(page) { _, _ -> emptyList() })
             assertEquals(
                 emptyList(),
                 loadArtistSongs(page.copy(sections = mapOf("Vídeos" to listOf(video)))) { _, _ -> error("Video shelf") },
             )
+        }
+
+    @Test
+    fun failedFullBrowseReportsFailureWithoutPlayingPreview() =
+        runTest {
+            val client =
+                HttpClient(MockEngine { respond("{}", HttpStatusCode.ServiceUnavailable) }) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            try {
+                var failures = 0
+                val songs = YouTubeRepository(InnerTube(client)).getArtistSongs("artist", page) { failures++ }
+                assertEquals(emptyList(), songs)
+                assertEquals(1, failures)
+            } finally {
+                client.close()
+            }
         }
 
     @Test

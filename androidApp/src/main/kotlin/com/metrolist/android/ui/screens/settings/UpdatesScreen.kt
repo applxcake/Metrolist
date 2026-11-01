@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.icu.text.RelativeDateTimeFormatter
 import android.os.Build
@@ -20,10 +23,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -50,7 +55,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
@@ -78,6 +85,7 @@ import com.metrolist.shared.generated.resources.updates_installing_description
 import com.metrolist.shared.generated.resources.updates_installing_title
 import com.metrolist.shared.generated.resources.updates_last_check
 import com.metrolist.shared.generated.resources.updates_no_updates
+import com.metrolist.shared.generated.resources.updates_notification_settings
 import com.metrolist.shared.generated.resources.updates_notifications
 import com.metrolist.shared.generated.resources.updates_pending_title
 import com.metrolist.shared.generated.resources.updates_release_date_age
@@ -107,12 +115,20 @@ fun UpdatesScreen(
     val releases by AppUpdateManager.releases.collectAsState()
     var expandedRelease by remember { mutableStateOf<GitHubRelease?>(null) }
 
+    var notificationsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    LifecycleResumeEffect(context) {
+        notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose { }
+    }
+
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             AppSettings.shared.updateNotifications = granted
+            notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         }
 
     LaunchedEffect(Unit) {
+        AppUpdateManager.loadReleaseHistory()
         if (state is AppUpdateState.Idle) AppUpdateManager.check(context)
     }
 
@@ -126,20 +142,29 @@ fun UpdatesScreen(
             title = stringResource(Res.string.general),
             items =
                 listOf(
-                    SwitchSettingsItem(
+                    switchSettingsItem(
                         title = stringResource(Res.string.updates_auto_check),
                         checked = AppSettings.shared.checkForUpdates,
                         onCheckedChange = { AppSettings.shared.checkForUpdates = it },
                     ),
-                    SwitchSettingsItem(
+                    switchSettingsItem(
                         title = stringResource(Res.string.updates_notifications),
-                        checked = AppSettings.shared.updateNotifications,
+                        checked = AppSettings.shared.updateNotifications && notificationsAllowed,
                         onCheckedChange = { enabled ->
                             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else if (enabled && !notificationsAllowed) {
+                                AppSettings.shared.updateNotifications = true
+                                context.startActivity(appNotificationSettingsIntent(context))
                             } else {
                                 AppSettings.shared.updateNotifications = enabled
                             }
+                        },
+                    ),
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.updates_notification_settings),
+                        onClick = {
+                            context.startActivity(appNotificationSettingsIntent(context))
                         },
                     ),
                 ),
@@ -222,7 +247,10 @@ private val AppUpdateState.release: GitHubRelease?
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
+fun UpdateDetailsScreen(
+    onNavigateBack: () -> Unit,
+    crashRecovery: Boolean = false,
+) {
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -235,7 +263,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             installAfterPermission?.let { downloaded ->
                 if (AppUpdateManager.canInstallPackages(context)) {
-                    installerError = !AppUpdateManager.install(context, downloaded)
+                    scope.launch { installerError = !AppUpdateManager.install(context, downloaded, crashRecovery) }
                     installAfterPermission = null
                 }
             }
@@ -244,7 +272,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
     fun install(downloaded: AppUpdateState.Downloaded) {
         installerError = false
         if (AppUpdateManager.canInstallPackages(context)) {
-            installerError = !AppUpdateManager.install(context, downloaded)
+            scope.launch { installerError = !AppUpdateManager.install(context, downloaded, crashRecovery) }
         } else {
             installAfterPermission = downloaded
             val permissionIntent =
@@ -307,7 +335,7 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
@@ -323,21 +351,31 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                     .heightIn(min = 56.dp)
             when {
                 current is AppUpdateState.Downloading -> {
-                    OutlinedButton(onClick = AppUpdateManager::cancelDownload, modifier = buttonModifier) {
+                    OutlinedButton(
+                        onClick = AppUpdateManager::cancelDownload,
+                        modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(Res.string.cancel))
                     }
                 }
 
                 current is AppUpdateState.Downloaded -> {
-                    Button(enabled = !current.installing, onClick = { install(current) }, modifier = buttonModifier) {
+                    Button(
+                        enabled = !current.installing,
+                        onClick = { install(current) },
+                        modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Text(stringResource(Res.string.updates_install))
                     }
                 }
 
                 current is AppUpdateState.Available -> {
                     Button(
-                        onClick = { scope.launch { AppUpdateManager.download(context, current.release) } },
+                        onClick = { scope.launch { AppUpdateManager.download(context, current.release, crashRecovery) } },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.action_download))
                     }
@@ -348,13 +386,14 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                         onClick = {
                             scope.launch {
                                 if (release == null || current.failure == UpdateFailure.CHECK) {
-                                    AppUpdateManager.check(context)
+                                    AppUpdateManager.check(context, crashRecovery = crashRecovery)
                                 } else {
-                                    AppUpdateManager.download(context, release)
+                                    AppUpdateManager.download(context, release, crashRecovery)
                                 }
                             }
                         },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_retry))
                     }
@@ -363,8 +402,9 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                 else -> {
                     Button(
                         enabled = current !is AppUpdateState.Checking,
-                        onClick = { scope.launch { AppUpdateManager.check(context) } },
+                        onClick = { scope.launch { AppUpdateManager.check(context, crashRecovery = crashRecovery) } },
                         modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_check))
                     }
@@ -414,8 +454,13 @@ fun UpdateDetailsScreen(onNavigateBack: () -> Unit) {
                     details =
                         listOf(
                             stringResource(Res.string.updates_last_check) to
-                                AppSettings.shared.lastUpdateCheckTimestamp
-                                    .takeIf { it > 0 }
+                                (
+                                    if (crashRecovery) {
+                                        (state as? AppUpdateState.UpToDate)?.checkedAt ?: 0L
+                                    } else {
+                                        AppSettings.shared.lastUpdateCheckTimestamp
+                                    }
+                                ).takeIf { it > 0 }
                                     ?.let { DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it)) }
                                     .orEmpty(),
                         ),
@@ -495,3 +540,11 @@ private fun InfoTile(
         )
     }
 }
+
+// Per-app notification settings only exist from Android 8; older versions manage them on the app details page.
+private fun appNotificationSettingsIntent(context: Context): Intent =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+    }

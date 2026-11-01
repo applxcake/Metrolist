@@ -10,7 +10,9 @@ import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
+import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
+import com.metrolist.shared.api.lyrics.romanizer.prepareJapaneseRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
@@ -21,19 +23,26 @@ import com.metrolist.shared.model.MlxDocument
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.getSystemLanguage
+import com.metrolist.shared.utils.systemCountryCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -43,11 +52,44 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
 internal const val LYRICS_PREVIEW_VIDEO_ID = "dQw4w9WgXcQ"
 internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
+private val VIDEO_SPECIFIC_LYRICS_PROVIDERS =
+    listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC, LyricsProvider.ZEMER)
+
+private fun configuredLyricsProviders(): List<LyricsProvider> =
+    LyricsProvider.preferredProvidersForFetch(
+        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+    )
+
+private fun providerPriority(
+    provider: String,
+    providers: List<LyricsProvider>,
+): Int =
+    providers
+        .indexOf(
+            if (provider == "YouTube Subtitle") {
+                LyricsProvider.YOUTUBESUBTITLE
+            } else {
+                LyricsProvider.parseTokenFromSettings(provider.substringBefore('/'))
+            },
+        ).takeIf { it >= 0 } ?: Int.MAX_VALUE
+
+internal fun prefersLyrics(
+    candidate: LyricsWithProviderModel,
+    current: LyricsWithProviderModel,
+    providers: List<LyricsProvider> = configuredLyricsProviders(),
+): Boolean {
+    val candidatePriority = providerPriority(candidate.provider, providers)
+    val currentPriority = providerPriority(current.provider, providers)
+    if (candidatePriority != currentPriority) return candidatePriority < currentPriority
+    return lyricsTimingKind(LyricsUtils.parseLyrics(candidate.lyrics)) > lyricsTimingKind(LyricsUtils.parseLyrics(current.lyrics))
+}
 
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
 
@@ -66,6 +108,18 @@ internal fun translationSourceWords(entry: LyricsEntry): List<String>? =
     entry.words
         ?.filter { !entry.isBackground && !it.isBackground }
         ?.map(WordTimestamp::text)
+
+internal fun backgroundTranslationSourceLine(entry: LyricsEntry): String =
+    if (entry.isBackground) {
+        ""
+    } else {
+        entry.words
+            ?.filter(WordTimestamp::isBackground)
+            ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+            ?: entry.backgroundText.orEmpty()
+    }
 
 private fun romanizedWordText(words: List<WordTimestamp>?): String? =
     words
@@ -183,6 +237,8 @@ class LyricsRepository(
     private val lyricsTranslationClient: LyricsTranslationClient,
     private val databaseDao: DatabaseDao? = null,
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
+    private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val prepareJapaneseDictionary: suspend () -> Boolean = ::prepareJapaneseRomanizer,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -195,18 +251,22 @@ class LyricsRepository(
     internal suspend fun getPreviewLyrics(): LyricsProviderResult? =
         previewLyricsMutex.withLock {
             previewLyrics?.let { return@withLock it }
+            val providers =
+                LyricsProvider.preferredProvidersForFetch(
+                    LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
+                    LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
+                )
+            // Fetch one provider at a time so flow buffering cannot start unnecessary fallbacks.
             val synced =
-                getProviderResultsFlow(
-                    videoId = LYRICS_PREVIEW_VIDEO_ID,
-                    title = "Never Gonna Give You Up",
-                    artist = "Rick Astley",
-                    duration = LYRICS_PREVIEW_DURATION_MS,
-                    preferredProviders =
-                        LyricsProvider.preferredProvidersForFetch(
-                            LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
-                            LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
-                        ),
-                ).firstOrNull { it.timingKind != LyricsTimingKind.UNSYNCED }
+                providers.firstNotNullOfOrNull { provider ->
+                    getProviderResultsFlow(
+                        videoId = LYRICS_PREVIEW_VIDEO_ID,
+                        title = "Never Gonna Give You Up",
+                        artist = "Rick Astley",
+                        duration = LYRICS_PREVIEW_DURATION_MS,
+                        preferredProviders = listOf(provider),
+                    ).firstOrNull { it.timingKind != LyricsTimingKind.UNSYNCED }
+                }
             synced.also { previewLyrics = it }
         }
 
@@ -245,55 +305,140 @@ class LyricsRepository(
                 LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
             ),
         skipCache: Boolean = false,
+        isVideoContext: Boolean = false,
+        preferVideoProviders: Boolean = false,
+        onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
-        val cachedLyrics = databaseDao?.cachedLyrics(videoId)
-        if (!skipCache && cachedLyrics?.provider == LyricsEntity.LYRICS_NOT_FOUND) return null
-        if (!skipCache) {
-            cachedLyrics
-                ?.takeIf { entity ->
-                    entity.lyrics.isNotBlank() &&
-                        (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
-                }?.let { entity -> return LyricsWithProviderModel(entity.lyrics, entity.provider) }
-        }
-
         val providers =
-            preferredProviders
-                .asSequence()
+            (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
                 .filter { it != LyricsProvider.AUTO }
                 .distinct()
-                .toList()
-
-        var finalResult: LyricsWithProviderModel? = null
-        var hadProviderFailure = false
-        for (provider in providers) {
-            currentCoroutineContext().ensureActive()
-            val fetch = fetchProviderLyrics(videoId, title, artist, duration, album, provider)
-            val candidate = validProviderLyrics(fetch)
-            hadProviderFailure = hadProviderFailure || fetch.failed || (fetch.lyrics != null && candidate == null)
-            finalResult = candidate ?: continue
-            break
+        val lookupKey = lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders)
+        val fetchOrder = lookupKey.providers
+        val cachedLyrics =
+            databaseDao?.cachedLyrics(videoId)?.let { cached ->
+                if (skipCache && cached.provider == LyricsEntity.LYRICS_NOT_FOUND) {
+                    databaseDao.cacheLyricsIfUnchanged(cached.copy(missLookupKey = null, missExpiresAt = null), cached)
+                } else {
+                    cached
+                }
+            }
+        if (!skipCache && cachedMissExpiry(cachedLyrics, lookupKey) != null) return null
+        val cachedResult =
+            cachedLyrics
+                ?.takeIf { entity ->
+                    entity.provider != LyricsEntity.LYRICS_NOT_FOUND && entity.lyrics.isNotBlank() &&
+                        (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+        if (!skipCache && cachedResult != null &&
+            (
+                cachedResult.isUserSelected || isLocalLyricsProvider(cachedResult.provider) ||
+                    providerPriority(cachedResult.provider, providers) == 0
+            )
+        ) {
+            return cachedResult
         }
 
-        if (databaseDao != null && (finalResult != null || !hadProviderFailure)) {
+        // Keep offline lyrics while higher-priority providers get a chance to replace them.
+        var finalResult = cachedResult.takeUnless { skipCache }
+        var bestTimingKind = finalResult?.let { lyricsTimingKind(LyricsUtils.parseLyrics(it.lyrics)) } ?: LyricsTimingKind.UNSYNCED
+        var bestProviderIndex = finalResult?.let { providerPriority(it.provider, providers) } ?: Int.MAX_VALUE
+        var hadProviderFailure = false
+        finalResult?.let { onLyricsAvailable(it) }
+
+        suspend fun acceptFetch(
+            fetch: ProviderLyricsFetch,
+            providerIndex: Int,
+        ) {
+            hadProviderFailure = hadProviderFailure || fetch.failed
+            for (candidate in fetch.lyrics) {
+                val parsed = LyricsUtils.parseLyrics(candidate.lyrics)
+                if (!usableProviderLyrics(parsed)) {
+                    hadProviderFailure = true
+                    continue
+                }
+                val timingKind = lyricsTimingKind(parsed)
+                if (finalResult == null || providerIndex < bestProviderIndex ||
+                    (providerIndex == bestProviderIndex && timingKind > bestTimingKind)
+                ) {
+                    finalResult = candidate
+                    bestTimingKind = timingKind
+                    bestProviderIndex = providerIndex
+                    currentCoroutineContext().ensureActive()
+                    onLyricsAvailable(candidate)
+                }
+            }
+        }
+
+        coroutineScope {
+            var pendingLyprio: Deferred<ProviderLyricsFetch>? = null
+            try {
+                for ((fetchIndex, provider) in fetchOrder.withIndex()) {
+                    val index = providers.indexOf(provider).takeIf { it >= 0 } ?: Int.MAX_VALUE
+                    currentCoroutineContext().ensureActive()
+                    if (finalResult != null && index >= bestProviderIndex) continue
+                    val fetch =
+                        if (provider == LyricsProvider.LYPRIO && fetchIndex < fetchOrder.lastIndex) {
+                            // The grace timeout starts fallbacks without discarding a pending higher-priority result.
+                            val deferred =
+                                async {
+                                    fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+                                }
+                            pendingLyprio = deferred
+                            withTimeoutOrNull(AUTOMATIC_LYPRIO_GRACE_MS.milliseconds) { deferred.await() }
+                                ?.also { pendingLyprio = null } ?: ProviderLyricsFetch()
+                        } else {
+                            fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+                        }
+                    acceptFetch(fetch, index)
+                    if (finalResult != null &&
+                        fetchOrder.drop(fetchIndex + 1).none { providerPriority(it.name, providers) < bestProviderIndex }
+                    ) {
+                        break
+                    }
+                }
+                pendingLyprio?.await()?.let { acceptFetch(it, providers.indexOf(LyricsProvider.LYPRIO)) }
+            } finally {
+                pendingLyprio?.cancel()
+            }
+        }
+
+        val selectedResult = finalResult
+        if (databaseDao != null && selectedResult?.isComplete != false && (selectedResult != null || !hadProviderFailure)) {
             currentCoroutineContext().ensureActive()
             val offsetMs = savedLyricsOffset(videoId)
-            return databaseDao
-                .cacheLyricsIfUnchanged(
-                    LyricsEntity(
-                        id = videoId,
-                        lyrics = finalResult?.lyrics.orEmpty(),
-                        provider = finalResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
-                        offsetMs = offsetMs,
-                    ),
-                    expected = cachedLyrics,
-                )?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
+            var expected = cachedLyrics
+            var stored: LyricsEntity?
+            do {
+                stored =
+                    databaseDao.cacheLyricsIfUnchanged(
+                        cachedLyrics?.takeIf { !skipCache && cachedResult != null && selectedResult === cachedResult }
+                            ?: LyricsEntity(
+                                id = videoId,
+                                lyrics = selectedResult?.lyrics.orEmpty(),
+                                provider = selectedResult?.provider ?: LyricsEntity.LYRICS_NOT_FOUND,
+                                offsetMs = offsetMs,
+                                missLookupKey = if (selectedResult == null) Json.encodeToString(lookupKey) else null,
+                                missExpiresAt = if (selectedResult == null) nowMs() + NEGATIVE_CACHE_TTL_MS else null,
+                            ),
+                        expected = expected,
+                    )
+                if (stored == null || stored.isUserSelected || isLocalLyricsProvider(stored.provider) || selectedResult == null ||
+                    !prefersLyrics(selectedResult, LyricsWithProviderModel(stored.lyrics, stored.provider), providers)
+                ) {
+                    break
+                }
+                expected = stored
+            } while (true)
+            return stored
+                ?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
                 ?.takeIf {
                     it.lyrics.isNotBlank() &&
                         (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
-                }?.let { LyricsWithProviderModel(it.lyrics, it.provider) }
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         }
 
-        return finalResult
+        return selectedResult
     }
 
     fun getProviderResultsFlow(
@@ -322,7 +467,7 @@ class LyricsRepository(
                     )
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     suspend fun getProviderResults(
         videoId: String,
@@ -341,11 +486,6 @@ class LyricsRepository(
             preferredProviders = preferredProviders,
         ).toList()
 
-    private fun validProviderLyrics(fetch: ProviderLyricsFetch): LyricsWithProviderModel? =
-        fetch.lyrics?.takeIf { candidate ->
-            candidate.lyrics.isNotBlank() && usableProviderLyrics(LyricsUtils.parseLyrics(candidate.lyrics))
-        }
-
     private suspend fun fetchProviderLyrics(
         videoId: String,
         title: String,
@@ -353,13 +493,20 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
+        allSources: Boolean = false,
+        isVideoContext: Boolean = false,
     ): ProviderLyricsFetch =
         try {
             withTimeoutOrNull(
                 (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
             ) {
                 ProviderLyricsFetch(
-                    lyrics = lyricsClient.getLyrics(title, artist, duration, album, videoId, provider),
+                    lyrics =
+                        if (allSources) {
+                            lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider, isVideoContext)
+                        } else {
+                            listOfNotNull(lyricsClient.getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
+                        },
                 )
             } ?: ProviderLyricsFetch(failed = true)
         } catch (error: CancellationException) {
@@ -375,22 +522,67 @@ class LyricsRepository(
         duration: Long?,
         album: String?,
         provider: LyricsProvider,
-    ): List<LyricsWithProviderModel> =
-        try {
-            withTimeoutOrNull(
-                (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
-            ) {
-                lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider)
-            }.orEmpty()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList()
-        }
+    ): List<LyricsWithProviderModel> = fetchProviderLyrics(videoId, title, artist, duration, album, provider, allSources = true).lyrics
 
     private data class ProviderLyricsFetch(
-        val lyrics: LyricsWithProviderModel? = null,
+        val lyrics: List<LyricsWithProviderModel> = emptyList(),
         val failed: Boolean = false,
+    )
+
+    suspend fun getCachedLyricsMissExpiry(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        preferredProviders: List<LyricsProvider>,
+        isVideoContext: Boolean = false,
+        preferVideoProviders: Boolean = false,
+    ): Long? =
+        cachedMissExpiry(
+            databaseDao?.cachedLyrics(videoId),
+            lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders),
+        )
+
+    private fun cachedMissExpiry(
+        entity: LyricsEntity?,
+        lookupKey: LyricsLookupKey,
+    ): Long? {
+        if (entity?.provider != LyricsEntity.LYRICS_NOT_FOUND || entity.missLookupKey != Json.encodeToString(lookupKey)) return null
+        val expiresAt = entity.missExpiresAt ?: return null
+        return expiresAt.takeIf { nowMs() in (it - NEGATIVE_CACHE_TTL_MS) until it }
+    }
+
+    private fun lyricsLookupKey(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+        preferredProviders: List<LyricsProvider>,
+        isVideoContext: Boolean,
+        preferVideoProviders: Boolean,
+    ): LyricsLookupKey {
+        val providers =
+            (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
+                .filter {
+                    it != LyricsProvider.AUTO
+                }.distinct()
+                .let {
+                    if (preferVideoProviders) (LyricsProvider.afterUserLyricsFallbacks + it).distinct() else it
+                }
+        return LyricsLookupKey(videoId, title, artist, duration, album, providers, isVideoContext)
+    }
+
+    @Serializable
+    private data class LyricsLookupKey(
+        val videoId: String,
+        val title: String,
+        val artist: String,
+        val duration: Long?,
+        val album: String?,
+        val providers: List<LyricsProvider>,
+        val isVideoContext: Boolean,
     )
 
     suspend fun selectProviderResult(
@@ -402,11 +594,53 @@ class LyricsRepository(
                 id = videoId,
                 lyrics = result.lyrics,
                 provider = result.providerName,
+                isUserSelected = true,
             ),
         )
     }
 
     suspend fun getLyricsOffset(videoId: String): Int = savedLyricsOffset(videoId)
+
+    /** Fetches lyrics tied to the video ID itself before attempting to reuse a track's lyrics. */
+    suspend fun getVideoSpecificLyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        skipCache: Boolean = false,
+        onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
+    ): LyricsWithProviderModel? {
+        val providers = (configuredLyricsProviders() + LyricsProvider.SIMPMUSIC).filter { it in VIDEO_SPECIFIC_LYRICS_PROVIDERS }
+        val cached =
+            databaseDao
+                ?.cachedLyrics(videoId)
+                ?.takeIf {
+                    it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
+                        (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
+                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+        if (!skipCache && cached != null && (cached.isUserSelected || isLocalLyricsProvider(cached.provider))) return cached
+        var bestResult = cached?.takeIf { !skipCache && providerPriority(it.provider, providers) != Int.MAX_VALUE }
+        bestResult?.let { onLyricsAvailable(it) }
+        for ((index, provider) in providers.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = true)
+            for (result in results.lyrics) {
+                if (!usableProviderLyrics(LyricsUtils.parseLyrics(result.lyrics))) continue
+                val current = bestResult
+                if (current == null || prefersLyrics(result, current, providers)) {
+                    bestResult = result
+                    currentCoroutineContext().ensureActive()
+                    onLyricsAvailable(result)
+                }
+            }
+            val best = bestResult
+            if (best != null && providerPriority(best.provider, providers) <= index) {
+                break
+            }
+        }
+        return bestResult
+    }
 
     suspend fun setLyricsOffset(
         videoId: String,
@@ -438,7 +672,9 @@ class LyricsRepository(
         artist: String? = null,
         duration: Long? = null,
         album: String? = null,
+        minimumScore: Float = MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE,
     ): MlxDocument? {
+        if (richLyrics.meta.ignoreRetiming || lyricsTimingKind(richLyrics.lines) == LyricsTimingKind.UNSYNCED) return null
         val unisonResult =
             try {
                 lyricsClient.getLyrics(
@@ -448,6 +684,7 @@ class LyricsRepository(
                     album = album,
                     videoId = videoId,
                     provider = LyricsProvider.UNISON,
+                    isVideoContext = true,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -462,7 +699,7 @@ class LyricsRepository(
                     withContext(Dispatchers.Default) {
                         MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
                     }
-                if (retimed != null && retimed.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE) {
+                if (retimed != null && retimed.score >= minimumScore) {
                     return retimed.document
                 }
             }
@@ -480,12 +717,12 @@ class LyricsRepository(
                 for (cues in allCueTracks) {
                     currentCoroutineContext().ensureActive()
                     val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
-                    if (result.score >= MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE &&
+                    if (result.score >= minimumScore &&
                         (bestResult == null || result.score > bestResult.score)
                     ) {
                         bestResult = result
                     }
-                    if (result.score >= 0.85f) break
+                    if (result.score >= MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE) break
                 }
                 bestResult
             } ?: return null
@@ -518,13 +755,15 @@ class LyricsRepository(
         videoId: String,
         entries: List<LyricsEntry>,
         forceAiTranslation: Boolean = false,
+        allowRemoteTranslation: Boolean = true,
+        onDictionaryPreparation: suspend () -> Unit = {},
         onTranslationFailure: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
         val nonEmpty =
             entries.mapIndexedNotNull { index, entry ->
                 if (entry.text.isNotBlank() ||
-                    !entry.words.isNullOrEmpty()
+                    !entry.words.isNullOrEmpty() || !entry.backgroundText.isNullOrBlank()
                 ) {
                     index to entry
                 } else {
@@ -535,8 +774,12 @@ class LyricsRepository(
 
         var enriched = entries
         val sourceLines = nonEmpty.map { (_, entry) -> translationSourceLine(entry) }
-        val sourceWordsPerLine = nonEmpty.map { (_, entry) -> translationSourceWords(entry) }
         val dictionaryDetectionText = romanizationDetectionText(entries)
+        val prepareDictionary: suspend () -> Boolean = {
+            // Installation can download a dictionary; let callers display lyrics before it starts.
+            onDictionaryPreparation()
+            prepareJapaneseDictionary()
+        }
         val enabledLanguages =
             Settings.shared.lyricsRomanizeLanguages
                 .split(',')
@@ -547,8 +790,26 @@ class LyricsRepository(
         val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
         val targetLanguage = resolveTargetLanguage(Settings.shared.lyricsAiTargetLanguage)
         val translationStyle = Settings.shared.lyricsAiTranslationMode
-        val sourceHash = sourceLines.joinToString("\n").hashCode().toString()
-        val configKey = buildTranslationConfigKey()
+        val backgroundSources =
+            if (translationStyle == "Romanized") {
+                emptyList()
+            } else {
+                nonEmpty.mapNotNull { (index, entry) ->
+                    backgroundTranslationSourceLine(entry).takeIf(String::isNotBlank)?.let { index to it }
+                }
+            }
+        val separateVocals =
+            translationStyle != "Romanized" &&
+                (backgroundSources.isNotEmpty() || nonEmpty.any { it.second.isBackground })
+        val translationLines =
+            nonEmpty.map { (_, entry) ->
+                if (separateVocals && entry.isBackground) entry.text else translationSourceLine(entry)
+            } + backgroundSources.map { it.second }
+        val sourceWordsPerLine = nonEmpty.map { (_, entry) -> translationSourceWords(entry) } + backgroundSources.map { null }
+        val sourceHash = translationLines.joinToString("\n").hashCode().toString()
+        val skipLanguageDetection = forceAiTranslation || Settings.shared.lyricsAiActivationMode != "Automatic"
+        // Keep old main-only caches and automatic per-vocal decisions out of forced requests.
+        val configKey = buildTranslationConfigKey() + if (separateVocals) "|vocals-v1|$skipLanguageDetection" else ""
 
         if (Settings.shared.lyricsAiTranslationEnabled && targetLanguage.isNotBlank()) {
             val activationMode = Settings.shared.lyricsAiActivationMode
@@ -559,13 +820,14 @@ class LyricsRepository(
                     translationStyle,
                     sourceHash,
                     configKey,
-                    sourceLines,
+                    translationLines,
                     sourceWordsPerLine,
+                    allowNotNeeded = !forceAiTranslation,
                 )
             val aiResult =
                 if (cachedTranslation != null) {
                     cachedTranslation.result
-                } else if (activationMode == "Manual" && !forceAiTranslation) {
+                } else if (!allowRemoteTranslation || (activationMode == "Manual" && !forceAiTranslation)) {
                     null
                 } else {
                     val lockKey = "$videoId|$targetLanguage|$translationStyle|$sourceHash|$configKey"
@@ -577,21 +839,23 @@ class LyricsRepository(
                                 translationStyle,
                                 sourceHash,
                                 configKey,
-                                sourceLines,
+                                translationLines,
                                 sourceWordsPerLine,
+                                allowNotNeeded = !forceAiTranslation,
                             )
                         if (lockedCache != null) {
                             lockedCache.result
                         } else {
                             translateAndCache(
                                 videoId = videoId,
-                                sourceLines = sourceLines,
+                                sourceLines = translationLines,
                                 sourceWordsPerLine = sourceWordsPerLine,
                                 targetLanguage = targetLanguage,
                                 translationStyle = translationStyle,
                                 sourceHash = sourceHash,
                                 configKey = configKey,
-                                skipLanguageDetection = forceAiTranslation || activationMode != "Automatic",
+                                skipLanguageDetection = skipLanguageDetection,
+                                separateVocals = separateVocals,
                                 onTranslationFailure = onTranslationFailure,
                             )
                         }
@@ -606,7 +870,7 @@ class LyricsRepository(
                     )
                 if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
                     currentCoroutineContext().ensureActive()
-                    LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+                    LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages, prepareDictionary)
                 }
                 enriched =
                     withContext(Dispatchers.Default) {
@@ -614,7 +878,10 @@ class LyricsRepository(
                         enriched.toMutableList().also { mutable ->
                             nonEmpty.forEachIndexed { translationIndex, (entryIndex, entry) ->
                                 coroutineContext.ensureActive()
-                                val translated = aiResult.translatedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
+                                val translated =
+                                    aiResult.translatedLines?.getOrNull(translationIndex)?.takeIf {
+                                        it.isNotBlank() && it != translationLines[translationIndex]
+                                    }
                                 val romanized = aiResult.romanizedLines?.getOrNull(translationIndex)?.takeIf { it.isNotBlank() }
                                 val aiWords = aiResult.romanizedWordsPerLine?.getOrNull(translationIndex)
                                 val wordRom =
@@ -632,7 +899,7 @@ class LyricsRepository(
                                     }
                                 mutable[entryIndex] =
                                     entry.copy(
-                                        translatedText = translated ?: entry.translatedText,
+                                        translatedText = entry.translatedText?.takeIf { it.isNotBlank() } ?: translated,
                                         romanizedText =
                                             if (!entry.romanizedText.isNullOrBlank()) {
                                                 entry.romanizedText
@@ -651,6 +918,16 @@ class LyricsRepository(
                                             },
                                     )
                             }
+                            backgroundSources.forEachIndexed { index, (entryIndex, source) ->
+                                val translated =
+                                    aiResult.translatedLines
+                                        ?.getOrNull(nonEmpty.size + index)
+                                        ?.takeIf { it.isNotBlank() && it != source }
+                                mutable[entryIndex] =
+                                    mutable[entryIndex].copy(
+                                        backgroundTranslatedText = translated ?: mutable[entryIndex].backgroundTranslatedText,
+                                    )
+                            }
                         }
                     }
             }
@@ -660,7 +937,7 @@ class LyricsRepository(
             nonEmpty.any { (index, _) -> needsJapaneseDictionaryPreparation(enriched[index], romanizationEnabled) }
         if (enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
             currentCoroutineContext().ensureActive()
-            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages, prepareDictionary)
         }
         if (romanizationEnabled && enabledLanguages.isNotEmpty()) {
             val fullText = sourceLines.joinToString("\n")
@@ -754,6 +1031,7 @@ class LyricsRepository(
         configKey: String,
         sourceLines: List<String>,
         sourceWordsPerLine: List<List<String>?>,
+        allowNotNeeded: Boolean,
     ): CachedLyricsTranslation? {
         val entity = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return null
         return readCachedTranslation(
@@ -764,6 +1042,7 @@ class LyricsRepository(
             configKey,
             sourceLines,
             sourceWordsPerLine,
+            allowNotNeeded,
         )
     }
 
@@ -775,17 +1054,19 @@ class LyricsRepository(
         configKey: String,
         sourceLines: List<String>? = null,
         sourceWordsPerLine: List<List<String>?>? = null,
+        // A forced translation must not be suppressed by an earlier automatic "not needed" detection.
+        allowNotNeeded: Boolean = true,
     ): CachedLyricsTranslation? {
         val configMatches =
             entity.translationConfigKey == configKey ||
-                (!entity.translationNotNeeded && entity.translationConfigKey == legacyTranslationConfigKey(configKey))
+                (!entity.translationNotNeeded && entity.translationConfigKey in legacyTranslationConfigKeys(configKey))
         val valid =
             entity.translationLanguage == targetLanguage &&
                 entity.translationMode == translationStyle &&
                 entity.translationSourceHash == sourceHash &&
                 configMatches
         if (!valid) return null
-        if (entity.translationNotNeeded) return CachedLyricsTranslation(null)
+        if (entity.translationNotNeeded) return CachedLyricsTranslation(null).takeIf { allowNotNeeded }
         val result = decodeCachedTranslation(entity.translatedLyrics) ?: return null
         if (sourceLines != null && !isAlignedCachedResult(result, translationStyle, sourceLines, sourceWordsPerLine)) return null
         return CachedLyricsTranslation(result)
@@ -800,28 +1081,55 @@ class LyricsRepository(
         sourceHash: String,
         configKey: String,
         skipLanguageDetection: Boolean,
+        separateVocals: Boolean,
         onTranslationFailure: suspend () -> Unit,
     ): LyricsAiResult? {
         val provider = Settings.shared.lyricsAiProvider
         val (apiKey, baseUrl) = Settings.shared.lyricsAiCredentials(provider)
-        val shouldTranslate =
-            skipLanguageDetection ||
-                lyricsTranslationClient
-                    .shouldTranslateLyrics(
-                        lines = sourceLines,
-                        provider = provider,
-                        targetLanguage = targetLanguage,
-                        apiKey = apiKey,
-                        baseUrl = baseUrl,
-                        model = Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
-                        systemPrompt = Settings.shared.lyricsAiSystemPrompt,
-                    ).getOrElse { error ->
-                        if (error is CancellationException) throw error
-                        onTranslationFailure()
-                        return null
-                    }
+        val needed =
+            when {
+                skipLanguageDetection -> {
+                    sourceLines.map(String::isNotBlank)
+                }
 
-        if (!shouldTranslate) {
+                separateVocals -> {
+                    lyricsTranslationClient
+                        .shouldTranslateLyricsLines(
+                            lines = sourceLines,
+                            provider = provider,
+                            targetLanguage = targetLanguage,
+                            apiKey = apiKey,
+                            baseUrl = baseUrl,
+                            model = Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
+                            systemPrompt = Settings.shared.lyricsAiSystemPrompt,
+                        ).getOrElse { error ->
+                            if (error is CancellationException) throw error
+                            onTranslationFailure()
+                            return null
+                        }
+                }
+
+                else -> {
+                    val shouldTranslate =
+                        lyricsTranslationClient
+                            .shouldTranslateLyrics(
+                                lines = sourceLines,
+                                provider = provider,
+                                targetLanguage = targetLanguage,
+                                apiKey = apiKey,
+                                baseUrl = baseUrl,
+                                model = Settings.shared.lyricsAiDetectorModel.ifBlank { Settings.shared.lyricsAiModel },
+                                systemPrompt = Settings.shared.lyricsAiSystemPrompt,
+                            ).getOrElse { error ->
+                                if (error is CancellationException) throw error
+                                onTranslationFailure()
+                                return null
+                            }
+                    sourceLines.map { shouldTranslate && it.isNotBlank() }
+                }
+            }
+        val selected = if (separateVocals) sourceLines.indices.filter { needed[it] } else sourceLines.indices.toList()
+        if (needed.none { it }) {
             updateTranslationCache(videoId, LyricsAiResult(), targetLanguage, translationStyle, sourceHash, configKey, notNeeded = true)
             return null
         }
@@ -829,7 +1137,7 @@ class LyricsRepository(
         val aiResult =
             lyricsTranslationClient
                 .translateLyricsLines(
-                    lines = sourceLines,
+                    lines = selected.map { sourceLines[it] },
                     provider = provider,
                     targetLanguage = targetLanguage,
                     mode = translationStyle,
@@ -839,14 +1147,38 @@ class LyricsRepository(
                     systemPrompt = Settings.shared.lyricsAiSystemPrompt,
                     deepLApiKey = Settings.shared.lyricsDeepLApiKey,
                     deepLFormality = Settings.shared.lyricsDeepLFormality,
-                    wordsPerLine = sourceWordsPerLine,
+                    wordsPerLine = selected.map { sourceWordsPerLine[it] },
                 ).getOrElse { error ->
                     if (error is CancellationException) throw error
                     onTranslationFailure()
                     return null
                 }
-        updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
-        return aiResult
+        if (!separateVocals) {
+            updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
+            return aiResult
+        }
+        if (!isAlignedCachedResult(aiResult, translationStyle, selected.map { sourceLines[it] }, selected.map { sourceWordsPerLine[it] })) {
+            onTranslationFailure()
+            return null
+        }
+        val positions = selected.withIndex().associate { it.value to it.index }
+        val aligned =
+            LyricsAiResult(
+                translatedLines =
+                    aiResult.translatedLines?.let { lines ->
+                        sourceLines.mapIndexed { index, source -> positions[index]?.let { lines[it] } ?: source }
+                    },
+                romanizedLines =
+                    aiResult.romanizedLines?.let { lines ->
+                        sourceLines.mapIndexed { index, source -> positions[index]?.let { lines[it] } ?: source }
+                    },
+                romanizedWordsPerLine =
+                    aiResult.romanizedWordsPerLine?.let { words ->
+                        sourceLines.indices.map { index -> positions[index]?.let { words.getOrNull(it) } }
+                    },
+            )
+        updateTranslationCache(videoId, aligned, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
+        return aligned
     }
 
     private suspend fun updateTranslationCache(
@@ -894,11 +1226,10 @@ class LyricsRepository(
         )
     }
 
-    private fun legacyTranslationConfigKey(configKey: String): String =
-        configKey.replaceFirst(
-            "$AI_TRANSLATION_CACHE_VERSION|",
-            "$LEGACY_AI_TRANSLATION_CACHE_VERSION|",
-        )
+    private fun legacyTranslationConfigKeys(configKey: String): List<String> =
+        LEGACY_AI_TRANSLATION_CACHE_VERSIONS.map { version ->
+            configKey.replaceFirst("$AI_TRANSLATION_CACHE_VERSION|", "$version|")
+        }
 
     internal fun buildTranslationConfigKey(): String =
         listOf(
@@ -911,7 +1242,14 @@ class LyricsRepository(
                 .hashCode()
                 .toString(),
             Settings.shared.lyricsDeepLFormality,
-        ).joinToString("|")
+        ).joinToString("|").let { key ->
+            if (Settings.shared.lyricsAiProvider.startsWith("DeepL", ignoreCase = true)) {
+                val country = Settings.shared.contentCountry.takeUnless { it == GlobalYouTube.SYSTEM } ?: systemCountryCode()
+                "$key|$country"
+            } else {
+                key
+            }
+        }
 
     private fun isAlignedCachedResult(
         result: LyricsAiResult,
@@ -978,6 +1316,7 @@ class LyricsRepository(
                 id = videoId,
                 lyrics = lyricsText,
                 provider = LOCAL_LYRICS_PROVIDER,
+                isUserSelected = true,
                 // Clear stale translation cache so it is re-evaluated if the user later
                 // re-enables AI translation.
                 translatedLyrics = "",
@@ -991,20 +1330,15 @@ class LyricsRepository(
     }
 
     private companion object {
-        const val AI_TRANSLATION_CACHE_VERSION = "v3"
-        const val LEGACY_AI_TRANSLATION_CACHE_VERSION = "v2"
+        const val AI_TRANSLATION_CACHE_VERSION = "v4"
+        val LEGACY_AI_TRANSLATION_CACHE_VERSIONS = listOf("v2", "v3")
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
+        const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L
+        const val NEGATIVE_CACHE_TTL_MS = 5 * 60_000L
     }
 }
 
 internal data class CachedLyricsTranslation(
     val result: LyricsAiResult?,
 )
-
-internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
-    when {
-        entries.any { !it.words.isNullOrEmpty() } -> LyricsTimingKind.WORD_SYNCED
-        entries.any { it.time > 0L } -> LyricsTimingKind.LINE_SYNCED
-        else -> LyricsTimingKind.UNSYNCED
-    }

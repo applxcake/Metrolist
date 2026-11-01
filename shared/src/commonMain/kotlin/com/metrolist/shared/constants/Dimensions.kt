@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.Settings
 
@@ -36,9 +37,28 @@ val GridRowSpacing = 12.dp
 /** Horizontal screen inset used by home carousels, the speed dial and the vertical grids. */
 val GridScreenPadding = 16.dp
 
-val ThumbnailCornerRadius = 3.dp
+/**
+ * Safe space kept under the last caption line of every grid cell. Arabic (and Latin descenders such as g, y, p) can
+ * extend below the nominal line box, and cells are clipped to their bounds, so without it the bottom of the
+ * subtitle gets cut off.
+ */
+val GridCaptionSafeSpace = 8.dp
 
-val WideNavigationRailExpandedWidth = 220.dp
+/**
+ * Height of the caption under a grid tile's artwork: the 4.dp gap, the title line, two subtitle lines and
+ * [GridCaptionSafeSpace]. Carousels and home grids use fixed row heights, so they must size rows with this.
+ */
+@Composable
+fun gridCaptionHeight(largeText: Boolean): Dp =
+    with(LocalDensity.current) {
+        // Title line plus two subtitle lines (artist, then plays or type).
+        val lines = if (largeText) 56.sp.toDp() else 44.sp.toDp()
+        4.dp + lines + GridCaptionSafeSpace
+    }
+
+val ThumbnailCornerRadius = 4.dp
+
+val WideNavigationRailExpandedWidth = 180.dp
 val WideNavigationRailCollapsedWidth = 96.dp
 
 val GridItemSize.thumbnailHeight: Dp

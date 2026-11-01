@@ -15,6 +15,39 @@ import kotlin.test.assertNull
 
 class LyricsProviderFailureTest {
     @Test
+    fun kuGouKeepsColonLyricsAndOnlyRemovesRecognizedCredits() =
+        runBlocking {
+            val lrc =
+                """
+                [00:00]作词：Writer
+                [00:01]Opening
+                [00:02]I said: stay
+                [00:03]Another: line
+                [00:04]Composer: Writer
+                [00:05]Ending: stay
+                """.trimIndent()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        if (request.url.encodedPath == "/search") {
+                            respond("""{"candidates":[{"id":1,"accesskey":"key","duration":180}]}""")
+                        } else {
+                            respond("""{"content":"${Base64.encode(lrc.encodeToByteArray())}"}""")
+                        }
+                    },
+                )
+            try {
+                val lyrics = assertNotNull(KuGouLyricsProvider(client).getLyrics("Song", "Artist", 180))
+                assertEquals(
+                    listOf("Opening", "I said: stay", "Another: line", "Ending: stay"),
+                    LyricsUtils.parseLyrics(lyrics).map { it.text },
+                )
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun kuGouNormalizationRetainsWholeSecondTimestamps() =
         runBlocking {
             val client =

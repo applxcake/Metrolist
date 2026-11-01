@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using Timer = System.Windows.Forms.Timer;
 
 namespace MetroWv2Helper
 {
@@ -14,6 +15,7 @@ namespace MetroWv2Helper
     {
         private static string? _outputPath;
         private static string _provider = "youtube";
+        private static string? _loginUrl;
 
         [STAThread]
         static void Main(string[] args)
@@ -25,6 +27,13 @@ namespace MetroWv2Helper
                 {
                     _outputPath = args[i + 1];
                 }
+                else if (args[i] == "--login-url" && i + 1 < args.Length)
+                {
+                    var uri = new Uri(args[i + 1]);
+                    if (uri.Scheme != "https" || (uri.Host != "music.youtube.com" && uri.Host != "www.youtube.com" && uri.Host != "accounts.google.com"))
+                        throw new ArgumentException("Unsupported login URL");
+                    _loginUrl = uri.AbsoluteUri;
+                }
                 else if (args[i] == "--provider" && i + 1 < args.Length)
                 {
                     _provider = args[i + 1].ToLowerInvariant();
@@ -33,7 +42,7 @@ namespace MetroWv2Helper
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LoginForm(_outputPath, _provider));
+            Application.Run(new LoginForm(_outputPath, _provider, _loginUrl));
         }
     }
 
@@ -42,14 +51,18 @@ namespace MetroWv2Helper
         private WebView2 _webView;
         private readonly string? _outputPath;
         private string _provider;
-        private bool _completed = false;
+        private readonly string? _loginUrl;
+        private readonly LoginCompletion _completion = new();
+        private readonly Timer _extractionTimer = new() { Interval = 500 };
+        private bool _extracting;
         private string? _userDataFolder;
 
-        public LoginForm(string? outputPath, string provider)
+        public LoginForm(string? outputPath, string provider, string? loginUrl)
         {
             _outputPath = outputPath;
             _provider = provider;
-            Text = provider == "spotify" ? "Metrolist Login - Spotify" : "Metrolist Login - YouTube Music";
+            _loginUrl = loginUrl;
+            Text = provider == "spotify" ? "Metrolist login for Spotify" : "Metrolist login for YouTube Music";
             Size = new System.Drawing.Size(800, 800);
             StartPosition = FormStartPosition.CenterScreen;
 
@@ -74,20 +87,23 @@ namespace MetroWv2Helper
                 await _webView.EnsureCoreWebView2Async(env, controllerOptions);
 
                 _webView.CoreWebView2.SourceChanged += OnSourceChanged;
+                _extractionTimer.Tick += async (_, _) => await ExtractForCurrentSourceAsync();
+                _extractionTimer.Start();
                 string loginUrl = _provider == "spotify"
-                    ? "https://accounts.spotify.com/en/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
-                    : "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
+                    ? "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
+                    : _loginUrl ?? "https://accounts.google.com/ServiceLogin?continue=https://music.youtube.com";
                 _webView.CoreWebView2.Navigate(loginUrl);
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Login initialization failed: " + ex.Message);
+                Console.Error.WriteLine("Login initialization failed: " + ex.Message);
                 Close();
             }
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _extractionTimer.Dispose();
             _webView.Dispose();
             if (_userDataFolder != null) TryDeleteDirectory(_userDataFolder);
             base.OnFormClosed(e);
@@ -110,16 +126,23 @@ namespace MetroWv2Helper
 
         private async void OnSourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
         {
-            if (_completed) return;
+            await ExtractForCurrentSourceAsync();
+        }
 
-            string url = _webView.CoreWebView2.Source;
-            if (_provider == "spotify" && url.StartsWith("https://open.spotify.com"))
+        private async Task ExtractForCurrentSourceAsync()
+        {
+            if (_completion.IsCompleted || _extracting || IsDisposed) return;
+            _extracting = true;
+            try
             {
-                await TryExtractSpotifyAsync();
+                var uri = new Uri(_webView.CoreWebView2.Source);
+                if (uri.Scheme != "https") return;
+                if (_provider == "spotify" && uri.Host == "open.spotify.com") await TryExtractSpotifyAsync();
+                else if (_provider != "spotify" && uri.Host == "music.youtube.com") await TryExtractAsync();
             }
-            else if (_provider != "spotify" && url.Contains("music.youtube.com"))
+            finally
             {
-                await TryExtractAsync();
+                _extracting = false;
             }
         }
 
@@ -132,14 +155,15 @@ namespace MetroWv2Helper
                 if (string.IsNullOrWhiteSpace(sessionCookie)) return;
 
                 var result = new { spotifyCookie = sessionCookie };
-                _webView.CoreWebView2.CookieManager.DeleteAllCookies();
-                WriteResult(result);
-                _completed = true;
-                Close();
+                if (WriteResult(result))
+                {
+                    _webView.CoreWebView2.CookieManager.DeleteAllCookies();
+                    Close();
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Spotify extraction failed: " + ex.Message);
+                Console.Error.WriteLine("Spotify extraction failed: " + ex.Message);
             }
         }
 
@@ -156,45 +180,33 @@ namespace MetroWv2Helper
                 foreach (var c in youtubeCookies) allCookies[c.Name] = c.Value;
                 foreach (var c in musicCookies) allCookies[c.Name] = c.Value;
 
-                string cookieString = string.Join("; ", allCookies.Select(kv => $"{kv.Key}={kv.Value}"));
-
-                if (!allCookies.ContainsKey("SAPISID") && !allCookies.ContainsKey("__Secure-3PAPISID"))
+                // Read one page snapshot; cookies can arrive before ytcfg is populated.
+                string snapshot = await _webView.CoreWebView2.ExecuteScriptAsync(@"(() => {
+                    const yt = window.yt?.config_;
+                    const cfg = window.ytcfg?.data_;
+                    const index = yt?.SESSION_INDEX ?? cfg?.SESSION_INDEX;
+                    return {
+                        visitorData: yt?.VISITOR_DATA || cfg?.VISITOR_DATA,
+                        dataSyncId: yt?.DATASYNC_ID || cfg?.DATASYNC_ID,
+                        authUser: index == null ? null : String(index)
+                    };
+                })()");
+                var result = LoginCompletion.ReadYouTubeCredentials(allCookies, snapshot);
+                if (result != null && WriteResult(result))
                 {
-                    return; // Not logged in yet
+                    cookieManager.DeleteAllCookies();
+                    Close();
                 }
-
-                // Extract data from JS
-                string visitorData = await _webView.CoreWebView2.ExecuteScriptAsync("(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || (window.ytcfg && window.ytcfg.data_ && window.ytcfg.data_.VISITOR_DATA) || ''");
-                string dataSyncId = await _webView.CoreWebView2.ExecuteScriptAsync("(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || (window.ytcfg && window.ytcfg.data_ && window.ytcfg.data_.DATASYNC_ID) || ''");
-                string sessionIndex = await _webView.CoreWebView2.ExecuteScriptAsync("(window.yt && window.yt.config_ && window.yt.config_.SESSION_INDEX) || (window.ytcfg && window.ytcfg.data_ && window.ytcfg.data_.SESSION_INDEX) || '0'");
-
-                visitorData = JsonDocument.Parse(visitorData).RootElement.GetString() ?? "";
-                dataSyncId = JsonDocument.Parse(dataSyncId).RootElement.GetString()?.Split("||")[0] ?? "";
-                sessionIndex = JsonDocument.Parse(sessionIndex).RootElement.GetString() ?? "0";
-
-                var result = new
-                {
-                    cookie = cookieString,
-                    visitorData = visitorData,
-                    dataSyncId = dataSyncId,
-                    authUser = sessionIndex
-                };
-
-                WriteResult(result);
-                cookieManager.DeleteAllCookies();
-
-                _completed = true;
-                this.Close();
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Extraction failed: " + ex.Message);
+                Console.Error.WriteLine("Extraction failed: " + ex.Message);
             }
         }
 
-        private void WriteResult<T>(T result)
+        private bool WriteResult<T>(T result) => _completion.TryWrite(result, payload =>
         {
-            string json = JsonSerializer.Serialize(result);
+            string json = JsonSerializer.Serialize(payload);
             if (_outputPath == null)
             {
                 Console.Out.Write(json);
@@ -204,6 +216,6 @@ namespace MetroWv2Helper
             {
                 File.WriteAllText(_outputPath, json);
             }
-        }
+        });
     }
 }

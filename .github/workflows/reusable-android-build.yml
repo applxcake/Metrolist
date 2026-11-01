@@ -63,7 +63,7 @@ on:
 jobs:
   build:
     name: APK
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -127,9 +127,12 @@ jobs:
           cache-scope: android-${{ inputs.variant }}
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          # Release configuration reads the signing credentials, which Gradle would serialize
-          # into the configuration cache; nothing encrypts that entry, so it is not persisted.
-          persist-configuration-cache: ${{ inputs.variant != 'release' }}
+          # Both variants read service credentials during configuration.
+          persist-configuration-cache: 'false'
+
+      - name: Test Android string generation
+        if: inputs.variant == 'debug'
+        run: python3 scripts/test_generate_android_strings.py
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4

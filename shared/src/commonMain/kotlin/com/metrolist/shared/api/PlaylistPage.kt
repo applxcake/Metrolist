@@ -14,6 +14,7 @@ data class PlaylistPage internal constructor(
     internal val seen: Set<String>,
     internal val session: InnerTube.SessionSnapshot,
     internal val album: AlbumItem? = null,
+    val isOffline: Boolean = false,
 ) {
     val hasMore: Boolean get() = pending.isNotEmpty()
     val songs: List<SongItem> = sections.playlistSongs()

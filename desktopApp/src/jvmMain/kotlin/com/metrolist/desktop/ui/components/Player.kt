@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.desktop.ui.components
 
@@ -53,9 +53,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -64,6 +64,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,6 +74,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -82,7 +84,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -108,7 +109,6 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.basic_information
 import com.metrolist.shared.generated.resources.bitrate
@@ -173,11 +173,10 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
-import dev.nucleusframework.share.ShareException
-import dev.nucleusframework.share.ShareSheet
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -264,6 +263,7 @@ fun LyricsDrawer(
         colorScheme = colorScheme,
         modifier = modifier,
         onClose = { UiState.showLyricsDrawer = false },
+        isVisible = !PlayerState.isExpanded && !UiState.videoFullscreenObscuresPlayer,
     )
 }
 
@@ -291,18 +291,19 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
+                val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
+                sliderState.value = minutes.toFloat()
                 Slider(
-                    value = minutes.toFloat(),
+                    state = sliderState,
                     onValueChange = { minutes = it.roundToInt() },
-                    valueRange = 5f..120f,
-                    steps = 22,
                 )
                 OutlinedButton(
                     onClick = {
-                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = false)
+                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = fadeOut)
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.sleep_timer_end_of_song))
                 }
@@ -317,13 +318,16 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = {
-                PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
-                onDismiss()
-            }) { Text(stringResource(Res.string.start)) }
+            Button(
+                onClick = {
+                    PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
+                    onDismiss()
+                },
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(Res.string.start)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     )
 }
@@ -365,7 +369,6 @@ fun MetrolistPlayPauseButton(
         shape = RoundedCornerShape(shapeRadius),
         color = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
         onClick = onClick,
-        enabled = !isLoading,
         interactionSource = interactionSource,
     ) {
         Row(
@@ -441,7 +444,8 @@ fun PlayerSlider(
     valueProvider: () -> Float = { value },
 ) {
     PlaybackProgressSlider(
-        value = valueProvider(),
+        value = value,
+        valueProvider = valueProvider,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
         style = style,
@@ -456,6 +460,7 @@ fun PlayerSlider(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StandardPlayerProgress(colorScheme: ColorScheme) {
+    if (UiState.videoFullscreenObscuresPlayer) return
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerBufferedPosition by PlayerState.playbackBufferedPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
@@ -575,7 +580,6 @@ fun StandardBottomPlayer(
     // are disposed before Compose snapshots its owners for measurement.
     val windowWidth = LocalWindowInfo.current.containerSize.width
     val width = with(LocalDensity.current) { windowWidth.toDp() }
-    val scope = rememberCoroutineScope()
 
     Box(
         modifier =
@@ -637,6 +641,7 @@ fun StandardBottomPlayer(
                         ) {
                             AsyncImage(
                                 url = PlayerState.currentArtworkUrl ?: "",
+                                artworkPreview = PlayerState.artworkPreview,
                                 modifier = Modifier.fillMaxSize(),
                                 extractColor = true,
                                 contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -670,7 +675,14 @@ fun StandardBottomPlayer(
                                     Modifier
                                         .wrapContentWidth(Alignment.Start)
                                         .basicMarquee(
-                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            iterations =
+                                                if (UiState.videoFullscreenObscuresPlayer) {
+                                                    0
+                                                } else if (PlayerState.isPlaying) {
+                                                    Int.MAX_VALUE
+                                                } else {
+                                                    1
+                                                },
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ).clickable(
@@ -683,7 +695,14 @@ fun StandardBottomPlayer(
                             Row(
                                 modifier =
                                     Modifier.basicMarquee(
-                                        iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                        iterations =
+                                            if (UiState.videoFullscreenObscuresPlayer) {
+                                                0
+                                            } else if (PlayerState.isPlaying) {
+                                                Int.MAX_VALUE
+                                            } else {
+                                                1
+                                            },
                                         initialDelayMillis = 10000,
                                         velocity = 30.dp,
                                     ),
@@ -732,16 +751,12 @@ fun StandardBottomPlayer(
                             onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                             onShareClick = {
                                 PlayerState.currentTrack?.let { track ->
-                                    scope.launch {
-                                        try {
-                                            ShareSheet.share {
-                                                title = "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                url("https://music.youtube.com/watch?v=${track.id}")
-                                            }
-                                        } catch (e: ShareException) {
-                                            AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                        }
-                                    }
+                                    AppState.shareLink(ShareUrls.song(track.id, false), track.title)
+                                }
+                            },
+                            onAltShareClick = {
+                                PlayerState.currentTrack?.let { track ->
+                                    AppState.shareLink(ShareUrls.song(track.id, true), track.title)
                                 }
                             },
                             groupHeight = 36.dp,
@@ -759,8 +774,8 @@ fun StandardBottomPlayer(
                             ) {
                                 IconButton(
                                     onClick = { PlayerState.togglePlay() },
-                                    enabled = !PlayerState.isPlaybackLoading,
                                     modifier = Modifier.fillMaxSize(),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     if (PlayerState.isPlaybackLoading) {
                                         LoadingIndicator(
@@ -774,7 +789,10 @@ fun StandardBottomPlayer(
                                             } else {
                                                 MetrolistIcons.Rounded.PlayArrow
                                             },
-                                            contentDescription = stringResource(Res.string.play_pause),
+                                            contentDescription =
+                                                stringResource(
+                                                    if (PlayerState.isPlaying) Res.string.pause else Res.string.play,
+                                                ),
                                             tint = colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(20.dp),
                                         )
@@ -808,6 +826,7 @@ fun StandardBottomPlayer(
                                 IconButton(
                                     onClick = playerMenu::openAnchored,
                                     modifier = Modifier.fillMaxSize(),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Outlined.KeyboardArrowUp,
@@ -880,6 +899,7 @@ fun StandardBottomPlayer(
                             ) {
                                 AsyncImage(
                                     url = PlayerState.currentArtworkUrl ?: "",
+                                    artworkPreview = PlayerState.artworkPreview,
                                     modifier = Modifier.fillMaxSize(),
                                     extractColor = true,
                                     contentScale = if (Settings.shared.cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
@@ -914,7 +934,14 @@ fun StandardBottomPlayer(
                                         Modifier
                                             .wrapContentWidth(Alignment.Start)
                                             .basicMarquee(
-                                                iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                                iterations =
+                                                    if (UiState.videoFullscreenObscuresPlayer) {
+                                                        0
+                                                    } else if (PlayerState.isPlaying) {
+                                                        Int.MAX_VALUE
+                                                    } else {
+                                                        1
+                                                    },
                                                 initialDelayMillis = 10000,
                                                 velocity = 30.dp,
                                             ).clickable(
@@ -927,7 +954,14 @@ fun StandardBottomPlayer(
                                 Row(
                                     modifier =
                                         Modifier.basicMarquee(
-                                            iterations = if (PlayerState.isPlaying) Int.MAX_VALUE else 1,
+                                            iterations =
+                                                if (UiState.videoFullscreenObscuresPlayer) {
+                                                    0
+                                                } else if (PlayerState.isPlaying) {
+                                                    Int.MAX_VALUE
+                                                } else {
+                                                    1
+                                                },
                                             initialDelayMillis = 10000,
                                             velocity = 30.dp,
                                         ),
@@ -973,17 +1007,12 @@ fun StandardBottomPlayer(
                                         onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                                         onShareClick = {
                                             PlayerState.currentTrack?.let { track ->
-                                                scope.launch {
-                                                    try {
-                                                        ShareSheet.share {
-                                                            title =
-                                                                "${track.title} by ${track.artists.joinToString(", ") { it.displayName }}"
-                                                            url("https://music.youtube.com/watch?v=${track.id}")
-                                                        }
-                                                    } catch (e: ShareException) {
-                                                        AppLogger.warning("Main", "${e.error}: ${e.message}")
-                                                    }
-                                                }
+                                                AppState.shareLink(ShareUrls.song(track.id, false), track.title)
+                                            }
+                                        },
+                                        onAltShareClick = {
+                                            PlayerState.currentTrack?.let { track ->
+                                                AppState.shareLink(ShareUrls.song(track.id, true), track.title)
                                             }
                                         },
                                         onMoreClick = { playerMenu.openAnchored() },
@@ -1016,17 +1045,13 @@ fun StandardBottomPlayer(
                                 }
                             }
 
-                            if (!isCentered && width >= 1100.dp) {
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart,
-                                ) {
-                                    ActiveLyricsLine(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        textColor = colorScheme.onSurface,
-                                        compact = true,
-                                    )
-                                }
+                            // Inline lyrics need extra room beside the metadata and its actions.
+                            if (!isCentered && width >= 1600.dp) {
+                                ActiveLyricsLine(
+                                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                    textColor = colorScheme.onSurface,
+                                    compact = true,
+                                )
                             }
                         }
                     }
@@ -1038,57 +1063,62 @@ fun StandardBottomPlayer(
                             horizontalArrangement = if (swapControls) Arrangement.Start else Arrangement.Center,
                         ) {
                             if (!isListenTogetherGuest) {
-                                if (!isListenTogetherGuest) {
-                                    if (Settings.shared.playerType == PlayerType.VINTAGE) {
-                                        VintagePlayerControls(
-                                            text =
-                                                VintagePlayerControlsText(
-                                                    previous = stringResource(Res.string.previous),
-                                                    play = stringResource(Res.string.play),
-                                                    pause = stringResource(Res.string.pause),
-                                                    next = stringResource(Res.string.next),
-                                                ),
-                                            isPlaying = PlayerState.isPlaying,
-                                            isLoading = PlayerState.isPlaybackLoading,
-                                            onSkipPrevious = { PlayerState.skipPrevious() },
-                                            onTogglePlay = { PlayerState.togglePlay() },
-                                            onSkipNext = { PlayerState.skipNext() },
-                                            sideButtonColor = MaterialTheme.colorScheme.onSurface,
-                                            modifier =
-                                                Modifier.widthIn(
-                                                    max =
-                                                        when {
-                                                            isMedium -> 220.dp
-                                                            else -> 280.dp
-                                                        },
-                                                ),
-                                        )
-                                    } else {
-                                        PlayerPrimaryControls(
-                                            isPlaying = PlayerState.isPlaying,
-                                            isLoading = PlayerState.isPlaybackLoading,
-                                            playText = stringResource(Res.string.play),
-                                            pauseText = stringResource(Res.string.pause),
-                                            onSkipPrevious = { PlayerState.skipPrevious() },
-                                            onTogglePlay = { PlayerState.togglePlay() },
-                                            onSkipNext = { PlayerState.skipNext() },
-                                            modifier =
-                                                Modifier.widthIn(
-                                                    max =
-                                                        when {
-                                                            isMedium -> 220.dp
-                                                            else -> 280.dp
-                                                        },
-                                                ),
-                                            buttonHeight = controlsButtonHeight,
-                                            showLabels = isWide,
-                                            sideButtonContainerColor = colorScheme.surfaceContainerHighest,
-                                            sideButtonContentColor = colorScheme.onSurfaceVariant,
-                                            centerButtonContainerColor = colorScheme.primaryContainer,
-                                            centerButtonContentColor = colorScheme.onPrimaryContainer,
-                                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                        )
-                                    }
+                                if (Settings.shared.playerType == PlayerType.VINTAGE ||
+                                    Settings.shared.playerType == PlayerType.CLASSIC
+                                ) {
+                                    VintagePlayerControls(
+                                        text =
+                                            VintagePlayerControlsText(
+                                                previous = stringResource(Res.string.previous),
+                                                play = stringResource(Res.string.play),
+                                                pause = stringResource(Res.string.pause),
+                                                next = stringResource(Res.string.next),
+                                            ),
+                                        isPlaying = PlayerState.isPlaying,
+                                        isLoading = PlayerState.isPlaybackLoading,
+                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onTogglePlay = { PlayerState.togglePlay() },
+                                        onSkipNext = { PlayerState.skipNext() },
+                                        sideButtonColor = MaterialTheme.colorScheme.onSurface,
+                                        buttonSize = if (isCompact) 52.dp else 60.dp,
+                                        playButtonSize = if (isCompact) 56.dp else 64.dp,
+                                        iconSize = if (isCompact) 40.dp else 48.dp,
+                                        playIconSize = if (isCompact) 46.dp else 56.dp,
+                                        spacing = if (isCompact) 12.dp else 20.dp,
+                                        modifier =
+                                            Modifier.widthIn(
+                                                max =
+                                                    when {
+                                                        isMedium -> 260.dp
+                                                        else -> 320.dp
+                                                    },
+                                            ),
+                                    )
+                                } else {
+                                    PlayerPrimaryControls(
+                                        isPlaying = PlayerState.isPlaying,
+                                        isLoading = PlayerState.isPlaybackLoading,
+                                        playText = stringResource(Res.string.play),
+                                        pauseText = stringResource(Res.string.pause),
+                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onTogglePlay = { PlayerState.togglePlay() },
+                                        onSkipNext = { PlayerState.skipNext() },
+                                        modifier =
+                                            Modifier.widthIn(
+                                                max =
+                                                    when {
+                                                        isMedium -> 220.dp
+                                                        else -> 280.dp
+                                                    },
+                                            ),
+                                        buttonHeight = controlsButtonHeight,
+                                        showLabels = isWide,
+                                        sideButtonContainerColor = colorScheme.surfaceContainerHighest,
+                                        sideButtonContentColor = colorScheme.onSurfaceVariant,
+                                        centerButtonContainerColor = colorScheme.primaryContainer,
+                                        centerButtonContentColor = colorScheme.onPrimaryContainer,
+                                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                                    )
                                 }
                             }
                         }
@@ -1096,7 +1126,7 @@ fun StandardBottomPlayer(
 
                     val songInfoWeight =
                         when {
-                            isMedium -> 1.2f
+                            isMedium || isExpanded -> 1.2f
                             else -> 1f
                         }
                     val controlsWeight =
@@ -1227,7 +1257,7 @@ internal fun MediaDetailsDialog(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (song != null) {
@@ -1308,7 +1338,7 @@ internal fun MediaDetailsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.close))
             }
         },

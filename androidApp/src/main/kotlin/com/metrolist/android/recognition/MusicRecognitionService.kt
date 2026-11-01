@@ -24,7 +24,10 @@ import com.metrolist.shared.recognition.ShazamSignatureGenerator
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +60,10 @@ object MusicRecognitionService : KoinComponent {
     val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
     private val database: MusicDatabase by inject()
     private val mutex = Mutex()
+    private val applicationScope: CoroutineScope by inject()
+
+    @Volatile
+    private var activeSession = Any()
 
     @Volatile
     private var cancelRequested = false
@@ -67,6 +74,7 @@ object MusicRecognitionService : KoinComponent {
     fun reset() {
         // Stops an in-flight recording as well, so the next tap on the mic starts a fresh listening session.
         cancelRequested = true
+        activeSession = Any()
         _status.value = RecognitionStatus.Ready
     }
 
@@ -88,6 +96,8 @@ object MusicRecognitionService : KoinComponent {
             }
             try {
                 cancelRequested = false
+                val session = Any()
+                activeSession = session
                 _status.value = RecognitionStatus.Listening
                 val audio = recordAudio()
                 if (cancelRequested) {
@@ -101,32 +111,42 @@ object MusicRecognitionService : KoinComponent {
                 if (cancelRequested) {
                     return@withContext RecognitionStatus.Ready.also { _status.value = it }
                 }
-                val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
-                val finalResult = result.copy(youtubeVideoId = playable)
-                val isLiked = playable?.let { SongLikeState.isLiked(it) } == true
-                runCatching {
-                    database.dao().insert(
-                        RecognitionHistory(
-                            trackId = finalResult.trackId.ifBlank { "${finalResult.title}:${finalResult.artist}" },
-                            title = finalResult.title,
-                            artist = finalResult.artist,
-                            album = finalResult.album,
-                            coverArtUrl = finalResult.coverArtUrl,
-                            coverArtHqUrl = finalResult.coverArtHqUrl,
-                            genre = finalResult.genre,
-                            releaseDate = finalResult.releaseDate,
-                            label = finalResult.label,
-                            shazamUrl = finalResult.shazamUrl,
-                            appleMusicUrl = finalResult.appleMusicUrl,
-                            spotifyUrl = finalResult.spotifyUrl,
-                            isrc = finalResult.isrc,
-                            youtubeVideoId = finalResult.youtubeVideoId,
-                            recognizedAt = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                            liked = isLiked,
-                        ),
-                    )
-                }
-                RecognitionStatus.Success(finalResult).also { _status.value = it }
+                currentCoroutineContext().ensureActive()
+                completeRecognition(
+                    result = result,
+                    save = {
+                        database.dao().insert(
+                            RecognitionHistory(
+                                trackId = result.trackId.ifBlank { "${result.title}:${result.artist}" },
+                                title = result.title,
+                                artist = result.artist,
+                                album = result.album,
+                                coverArtUrl = result.coverArtUrl,
+                                coverArtHqUrl = result.coverArtHqUrl,
+                                genre = result.genre,
+                                releaseDate = result.releaseDate,
+                                label = result.label,
+                                shazamUrl = result.shazamUrl,
+                                appleMusicUrl = result.appleMusicUrl,
+                                spotifyUrl = result.spotifyUrl,
+                                isrc = result.isrc,
+                                youtubeVideoId = result.youtubeVideoId,
+                                recognizedAt = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                                liked = result.youtubeVideoId?.let { SongLikeState.isLiked(it) } == true,
+                            ),
+                        )
+                    },
+                    resolve = { if (session === activeSession) resolveYoutubeVideoId(result) else null },
+                    updateVideoId = { videoId ->
+                        val trackId = result.trackId.ifBlank { "${result.title}:${result.artist}" }
+                        database.dao().updateRecognitionHistoryVideoId(trackId, videoId)
+                        database.dao().updateRecognitionHistoryLikedByTrack(trackId, SongLikeState.isLiked(videoId))
+                    },
+                    publish = { updated ->
+                        if (session === activeSession && !cancelRequested) _status.value = updated
+                    },
+                    enrichmentScope = applicationScope,
+                )
             } catch (e: CancellationException) {
                 _status.value = RecognitionStatus.Ready
                 throw e
@@ -201,55 +221,30 @@ object MusicRecognitionService : KoinComponent {
         return (sqrt(rms) * 1.6).coerceIn(0.0, 1.0).toFloat()
     }
 
-    internal suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? =
-        runCatching {
-            val query = listOf(result.title, result.artist).filter { it.isNotBlank() }.joinToString(" ")
-            if (query.isBlank()) return null
-
-            val songMatch =
+    internal suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? {
+        val query = listOf(result.title, result.artist).filter { it.isNotBlank() }.joinToString(" ")
+        if (query.isBlank()) return null
+        return try {
+            for (filter in listOf(SearchFilter.SONG, SearchFilter.VIDEO)) {
                 GlobalYouTubeRepository.instance
-                    .searchFiltered(query, SearchFilter.SONG)
+                    .searchFiltered(query, filter)
                     .items
                     .filterIsInstance<SongItem>()
-                    .firstOrNull()
-                    ?.id
-            if (songMatch != null) return songMatch
-
-            val videoMatch =
-                GlobalYouTubeRepository.instance
-                    .searchFiltered(query, SearchFilter.VIDEO)
-                    .items
-                    .filterIsInstance<SongItem>()
-                    .firstOrNull()
-                    ?.id
-            if (videoMatch != null) return videoMatch
-
-            val generalMatch =
-                GlobalYouTubeRepository.instance
-                    .search(query, recordSearchHistory = false)
-                    .filterIsInstance<SongItem>()
-                    .firstOrNull()
-                    ?.id
-            if (generalMatch != null) return generalMatch
-
-            val cleanTitle = result.title.replace(Regex("\\s*[({\\[].*?[)}\\]]"), "").trim()
-            if (cleanTitle != result.title && cleanTitle.isNotBlank()) {
-                val cleanQuery = listOf(cleanTitle, result.artist).filter { it.isNotBlank() }.joinToString(" ")
-                GlobalYouTubeRepository.instance
-                    .searchFiltered(cleanQuery, SearchFilter.SONG)
-                    .items
-                    .filterIsInstance<SongItem>()
-                    .firstOrNull()
-                    ?.id
-                    ?: GlobalYouTubeRepository.instance
-                        .search(cleanQuery, recordSearchHistory = false)
-                        .filterIsInstance<SongItem>()
-                        .firstOrNull()
-                        ?.id
-            } else {
-                null
+                    .firstOrNull { it.matchesRecognition(result) }
+                    ?.let { return it.id }
             }
-        }.getOrNull()
+            GlobalYouTubeRepository.instance
+                .search(query, recordSearchHistory = false)
+                .filterIsInstance<SongItem>()
+                .firstOrNull { it.matchesRecognition(result) }
+                ?.id
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Timber.tag(LOG_TAG).w(error, "Recognized song playback lookup failed")
+            null
+        }
+    }
 
     private fun resample16BitMono(
         input: ByteArray,

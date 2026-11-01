@@ -9,10 +9,12 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -39,6 +41,16 @@ class DeviceDiscoveryDesktopTest {
     }
 
     @Test
+    fun discoveryAcceptsLanIpv6ButRejectsPublicAndLoopbackAddresses() {
+        listOf("fd00::1", "fe80::1234%1", "192.168.1.4").forEach {
+            assertTrue(isDeviceConnectLanAddress(InetAddress.getByName(it)), it)
+        }
+        listOf("::1", "2001:db8::1", "ff02::fb", "127.0.0.1").forEach {
+            assertFalse(isDeviceConnectLanAddress(InetAddress.getByName(it)), it)
+        }
+    }
+
+    @Test
     fun ignoresContainerAndTunnelInterfaces() {
         listOf("docker0", "br-deadbeef", "veth0", "tun0", "wg0").forEach {
             assertFalse(isDeviceConnectLanInterfaceName(it), it)
@@ -49,9 +61,15 @@ class DeviceDiscoveryDesktopTest {
     }
 
     @Test
-    fun serverAllowsOnlyLoopbackOrLanClients() {
+    fun serverAllowsOnlyLoopbackLanOrVpnClients() {
         assertTrue(isDeviceConnectAllowedClientAddress("127.0.0.1"))
         assertTrue(isDeviceConnectAllowedClientAddress("192.168.1.4"))
+        listOf("100.64.0.1", "100.127.255.254", "fd7a:115c:a1e0::1", "::ffff:100.64.0.1").forEach {
+            assertTrue(isDeviceConnectAllowedClientAddress(it), it)
+        }
+        listOf("100.63.255.255", "100.128.0.1", "2001:db8::1", "ff02::1", "::ffff:203.0.113.4").forEach {
+            assertFalse(isDeviceConnectAllowedClientAddress(it), it)
+        }
         assertFalse(isDeviceConnectAllowedClientAddress("203.0.113.4"))
         assertFalse(isDeviceConnectAllowedClientAddress("example.com"))
     }
@@ -75,6 +93,23 @@ class DeviceDiscoveryDesktopTest {
 
         assertEquals(3, attempts.get())
         assertEquals(setOf("first", "second"), (listOf(error) + error.suppressed).map { it.message }.toSet())
+    }
+
+    @Test
+    fun stalledWorkerDoesNotBlockShutdownIndefinitely() {
+        val release = CountDownLatch(1)
+        try {
+            assertFailsWith<TimeoutException> {
+                runDesktopDiscoveryWorkers(
+                    listOf({
+                        release.await()
+                    }),
+                    timeoutMillis = 20,
+                )
+            }
+        } finally {
+            release.countDown()
+        }
     }
 
     private fun ipv4(value: String): Inet4Address = InetAddress.getByName(value) as Inet4Address

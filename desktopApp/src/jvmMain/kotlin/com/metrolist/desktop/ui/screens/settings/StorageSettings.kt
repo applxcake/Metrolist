@@ -1,9 +1,11 @@
 package com.metrolist.desktop.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
@@ -38,6 +41,7 @@ import com.metrolist.shared.generated.resources.clear_song_cache
 import com.metrolist.shared.generated.resources.clear_song_cache_dialog
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
+import com.metrolist.shared.generated.resources.download_folder_unavailable
 import com.metrolist.shared.generated.resources.download_location
 import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.downloads
@@ -56,21 +60,25 @@ import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.storage.SongCacheLimitsMb
+import com.metrolist.shared.storage.cacheAllocationBytes
+import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
-import com.metrolist.shared.ui.settings.StorageContent
 import com.metrolist.shared.ui.settings.StorageSection
 import com.metrolist.shared.ui.settings.StorageSettingRow
 import com.metrolist.shared.ui.settings.StorageSliderRow
 import com.metrolist.shared.ui.settings.StorageSummary
 import com.metrolist.shared.ui.settings.StorageUsageRow
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -98,7 +106,6 @@ private data class StorageConfirmation(
 fun StorageSettingsScreen(
     colorScheme: ColorScheme,
     onNavigateToDownloads: () -> Unit,
-    onNavigateToCache: () -> Unit,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     val scope = rememberCoroutineScope()
@@ -109,11 +116,11 @@ fun StorageSettingsScreen(
     var maxSongMb by remember { mutableStateOf<Long?>(null) }
     var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var confirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failureMessage by remember { mutableStateOf<StringResource?>(null) }
     var busy by remember { mutableStateOf(false) }
     var sliderRevision by remember { mutableIntStateOf(0) }
-    val songLimits = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, -1L) }
-    val imageLimits = remember { songLimits.dropLast(1) }
+    val songLimits = remember { SongCacheLimitsMb.map(Int::toLong) }
+    val imageLimits = remember { listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L) }
 
     suspend fun refreshUsage(scanDownloads: Boolean = true) {
         val knownDownloads = usage?.downloads
@@ -141,7 +148,10 @@ fun StorageSettingsScreen(
         maxSongMb = snapshot.second
     }
 
-    fun perform(action: suspend () -> Unit) {
+    fun perform(
+        errorMessage: StringResource = Res.string.error_unknown,
+        action: suspend () -> Unit,
+    ) {
         if (busy) return
         busy = true
         scope.launch {
@@ -151,7 +161,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = errorMessage
             } finally {
                 busy = false
             }
@@ -165,7 +175,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = Res.string.error_unknown
             }
         }
     }
@@ -178,7 +188,7 @@ fun StorageSettingsScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                failed = true
+                failureMessage = Res.string.error_unknown
             }
         }
     }
@@ -231,11 +241,25 @@ fun StorageSettingsScreen(
         }
     }
 
+    val clearDownloads = stringResource(Res.string.clear_all_downloads)
+    val clearDownloadsMessage = stringResource(Res.string.clear_all_downloads_dialog)
+    val clearSongs = stringResource(Res.string.clear_song_cache)
+    val clearSongsMessage = stringResource(Res.string.clear_song_cache_dialog)
+    val clearImages = stringResource(Res.string.clear_image_cache)
+    val clearImagesMessage = stringResource(Res.string.clear_image_cache_dialog)
+
     MaterialTheme(colorScheme = colorScheme) {
-        StorageContent(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScrollWithDrag(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             StorageSummary(
-                usedBytes = usage?.let { it.downloads + it.songs + it.images } ?: 0L,
-                totalBytes = usage?.capacity ?: 0L,
+                usedBytes = usage?.let { it.songs + it.images } ?: 0L,
+                totalBytes = maxSongMb?.let { cacheAllocationBytes(it.toInt(), maxImageMb) },
                 loading = usage == null,
             )
             StorageSection {
@@ -245,14 +269,30 @@ fun StorageSettingsScreen(
                     sizeLabel(usage?.downloads),
                     storageUsageFraction(usage?.downloads ?: 0L, usage?.capacity ?: 0L),
                     isFirst = true,
-                    onClick = onNavigateToDownloads,
+                    onClick = {
+                        if (!busy) {
+                            confirmation =
+                                StorageConfirmation(clearDownloads, clearDownloadsMessage) {
+                                    withContext(Dispatchers.IO) { DownloadManager.clearAllDownloads() }
+                                }
+                        }
+                    },
+                    onClickLabel = clearDownloads,
                 )
                 StorageUsageRow(
                     MetrolistIcons.Outlined.MusicNote,
                     songTitle,
                     sizeLabel(usage?.songs),
-                    storageUsageFraction(usage?.songs ?: 0L, maxSongMb?.takeIf { it >= 0 }?.times(1024 * 1024) ?: (usage?.capacity ?: 0L)),
-                    onClick = onNavigateToCache,
+                    storageUsageFraction(usage?.songs ?: 0L, maxSongMb?.takeIf { it >= 0 }?.times(1024 * 1024) ?: 0L),
+                    onClick = {
+                        if (!busy) {
+                            confirmation =
+                                StorageConfirmation(clearSongs, clearSongsMessage) {
+                                    withContext(Dispatchers.IO) { SongCacheManager.clearCache() }
+                                }
+                        }
+                    },
+                    onClickLabel = clearSongs,
                 )
                 StorageUsageRow(
                     MetrolistIcons.Outlined.Image,
@@ -260,6 +300,15 @@ fun StorageSettingsScreen(
                     sizeLabel(usage?.images),
                     storageUsageFraction(usage?.images ?: 0L, maxImageMb * 1024L * 1024),
                     isLast = true,
+                    onClick = {
+                        if (!busy) {
+                            confirmation =
+                                StorageConfirmation(clearImages, clearImagesMessage) {
+                                    withContext(Dispatchers.IO) { DesktopImageLoader.clearCache() }
+                                }
+                        }
+                    },
+                    onClickLabel = clearImages,
                 )
             }
             DesktopStorageSection(downloadsTitle, listOf("download", "storage", "directory", "folder", "path")) {
@@ -271,30 +320,33 @@ fun StorageSettingsScreen(
                 )
                 StorageSettingRow(stringResource(Res.string.download_location), usage?.directory ?: calculating)
                 val selectTitle = stringResource(Res.string.select_download_directory)
-                StorageSettingRow(stringResource(Res.string.change_folder), enabled = !busy && usage != null, onClick = {
-                    val chooser =
-                        JFileChooser().apply {
-                            fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
-                            dialogTitle = selectTitle
-                            currentDirectory = usage?.directory?.let(::File)
+                StorageSettingRow(
+                    stringResource(Res.string.change_folder),
+                    isLast = Settings.shared.customDownloadPath.isBlank(),
+                    enabled = !busy && usage != null,
+                    onClick = {
+                        val chooser =
+                            JFileChooser().apply {
+                                fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                                dialogTitle = selectTitle
+                                currentDirectory = usage?.directory?.let(::File)
+                            }
+                        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                            chooser.selectedFile?.let { directory ->
+                                perform(
+                                    Res.string.download_folder_unavailable,
+                                ) { withContext(Dispatchers.IO) { DownloadManager.changeDownloadDirectory(directory) } }
+                            }
                         }
-                    if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-                        chooser.selectedFile?.let { directory ->
-                            perform { withContext(Dispatchers.IO) { Settings.shared.customDownloadPath = directory.absolutePath } }
-                        }
-                    }
-                })
+                    },
+                )
                 if (Settings.shared.customDownloadPath.isNotBlank()) {
-                    StorageSettingRow(stringResource(Res.string.reset), enabled = !busy, onClick = {
-                        perform { Settings.shared.customDownloadPath = "" }
+                    StorageSettingRow(stringResource(Res.string.reset), isLast = true, enabled = !busy, onClick = {
+                        perform(
+                            Res.string.download_folder_unavailable,
+                        ) { withContext(Dispatchers.IO) { DownloadManager.changeDownloadDirectory(null) } }
                     })
                 }
-                val clear = stringResource(Res.string.clear_all_downloads)
-                val message = stringResource(Res.string.clear_all_downloads_dialog)
-                StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                    confirmation =
-                        StorageConfirmation(clear, message) { withContext(Dispatchers.IO) { DownloadManager.clearAllDownloads() } }
-                })
             }
             DesktopStorageSection(songTitle, listOf("song", "cache")) {
                 StorageSettingRow(
@@ -308,18 +360,14 @@ fun StorageSettingsScreen(
                 StorageSliderRow(
                     stringResource(Res.string.max_song_cache_size),
                     "${sizeLabel(usage?.songs)}/${maxSongMb?.let(::limitLabel) ?: calculating}",
-                    songLimits.indexOf(maxSongMb).coerceAtLeast(0).toFloat(),
+                    songCacheLimitIndex(maxSongMb?.toInt() ?: 0).toFloat(),
                     { requestLimit(songLimits[it.roundToInt()], image = false) },
                     songLimits.lastIndex,
                     revision = sliderRevision,
                     enabled = !busy && maxSongMb != null,
                     isFirst = false,
+                    isLast = true,
                 )
-                val clear = stringResource(Res.string.clear_song_cache)
-                val message = stringResource(Res.string.clear_song_cache_dialog)
-                StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                    confirmation = StorageConfirmation(clear, message) { withContext(Dispatchers.IO) { SongCacheManager.clearCache() } }
-                })
             }
             DesktopStorageSection(imageTitle, listOf("image", "cache")) {
                 StorageSliderRow(
@@ -330,12 +378,8 @@ fun StorageSettingsScreen(
                     imageLimits.lastIndex,
                     revision = sliderRevision,
                     enabled = !busy && usage != null,
+                    isLast = true,
                 )
-                val clear = stringResource(Res.string.clear_image_cache)
-                val message = stringResource(Res.string.clear_image_cache_dialog)
-                StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                    confirmation = StorageConfirmation(clear, message) { withContext(Dispatchers.IO) { imageCache.clear() } }
-                })
             }
             DesktopStorageSection(stringResource(Res.string.music_video_cache), listOf("music video", "mv", "video", "cache", "resolver")) {
                 val clear = stringResource(Res.string.clear_music_video_cache)
@@ -362,17 +406,17 @@ fun StorageSettingsScreen(
                 },
                 onConfirm = {
                     confirmation = null
-                    perform(prompt.action)
+                    perform(action = prompt.action)
                 },
                 confirmLabel = prompt.confirmLabel ?: stringResource(Res.string.clear),
             )
         }
-        if (failed) {
+        failureMessage?.let { message ->
             StorageConfirmationDialog(
                 stringResource(Res.string.error_title),
-                stringResource(Res.string.error_unknown),
-                onDismiss = { failed = false },
-                onConfirm = { failed = false },
+                stringResource(message),
+                onDismiss = { failureMessage = null },
+                onConfirm = { failureMessage = null },
                 confirmLabel = stringResource(Res.string.ok),
             )
         }

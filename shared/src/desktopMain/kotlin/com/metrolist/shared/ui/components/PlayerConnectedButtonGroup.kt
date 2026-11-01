@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
@@ -33,14 +35,22 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -59,9 +69,6 @@ import com.metrolist.shared.generated.resources.device_connect_title
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.lyrics
-import com.metrolist.shared.generated.resources.menu_repeat
-import com.metrolist.shared.generated.resources.menu_repeat_all
-import com.metrolist.shared.generated.resources.menu_repeat_one
 import com.metrolist.shared.generated.resources.open_miniplayer
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
@@ -152,15 +159,9 @@ actual fun PlayerConnectedButtonGroup(
                     } else {
                         MetrolistIcons.Outlined.Repeat
                     },
-                    stringResource(Res.string.menu_repeat),
+                    repeatContentDescription(repeatMode),
                     it,
                     repeatMode != RepeatMode.OFF,
-                    trailingText =
-                        when (repeatMode) {
-                            RepeatMode.ONE -> stringResource(Res.string.menu_repeat_one)
-                            RepeatMode.ALL -> stringResource(Res.string.menu_repeat_all)
-                            RepeatMode.OFF -> null
-                        },
                 )
             },
         )
@@ -213,6 +214,7 @@ actual fun PlayerConnectedButtonGroup(
     val hovered by volumeHover.collectIsHoveredAsState()
     val popupHovered by popupHover.collectIsHoveredAsState()
     val dragging by sliderInteraction.collectIsDraggedAsState()
+    var keyboardVolume by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
     var previousVolume by remember { mutableStateOf(0.5f) }
     LaunchedEffect(hovered, popupHovered, dragging) {
@@ -240,7 +242,6 @@ actual fun PlayerConnectedButtonGroup(
         )
     val sliderState = rememberSliderState(value = volume)
     sliderState.value = volume
-    sliderState.onValueChange = onVolumeChange
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val groups =
@@ -251,11 +252,51 @@ actual fun PlayerConnectedButtonGroup(
             }
         groups.forEachIndexed { groupIndex, actions ->
             if (groupIndex > 0) Spacer(Modifier.weight(1f))
+            var measuredWidth by remember(groupIndex, actions) { mutableIntStateOf(0) }
+            var overflowWidth by remember(groupIndex, actions) { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            val spacingPx = with(density) { ButtonGroupDefaults.ConnectedSpaceBetween.toPx() }
+            val itemWidthPx = with(density) { (height + 8.dp).toPx() }
+            val overflowWidthPx =
+                if (overflowWidth > 0) {
+                    overflowWidth.toFloat()
+                } else {
+                    with(density) { 40.dp.toPx() }
+                }
+            val lastVisibleIndex =
+                remember(measuredWidth, actions.size, itemWidthPx, spacingPx, overflowWidthPx) {
+                    if (measuredWidth <= 0) {
+                        actions.lastIndex
+                    } else {
+                        val availableWidth = measuredWidth.toFloat()
+                        val desiredWidth = actions.size * itemWidthPx + (actions.size - 1).coerceAtLeast(0) * spacingPx
+                        if (desiredWidth <= availableWidth) {
+                            actions.lastIndex
+                        } else {
+                            var count = 0
+                            var remaining = availableWidth - overflowWidthPx
+                            while (count < actions.size && itemWidthPx <= remaining) {
+                                remaining -= itemWidthPx + spacingPx
+                                count++
+                            }
+                            count - 1
+                        }
+                    }
+                }
             ButtonGroup(
-                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                overflowIndicator = {
+                    ButtonGroupDefaults.OverflowIndicator(
+                        menuState = it,
+                        modifier = Modifier.onSizeChanged { size -> overflowWidth = size.width },
+                    )
+                },
                 expandedRatio = 1f,
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                modifier = Modifier.height(height).then(if (sectioned) Modifier else Modifier.weight(1f, fill = false)),
+                modifier =
+                    Modifier
+                        .height(height)
+                        .onSizeChanged { measuredWidth = it.width }
+                        .then(if (sectioned) Modifier else Modifier.weight(1f, fill = false)),
             ) {
                 actions.forEachIndexed { index, action ->
                     customItem(
@@ -266,12 +307,18 @@ actual fun PlayerConnectedButtonGroup(
                                     onCheckedChange = { action.onClick() },
                                     enabled = action.enabled,
                                     shapes =
-                                        when (index) {
-                                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        when {
+                                            index == 0 && lastVisibleIndex == 0 ->
+                                                ButtonGroupDefaults.connectedLeadingButtonShapes(
+                                                    shape = CircleShape,
+                                                    pressedShape = CircleShape,
+                                                    checkedShape = CircleShape,
+                                                )
+                                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            index == lastVisibleIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                                         }.withStaticCorners(),
-                                    colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                                    colors = FilledTonalToggleButtonDefaults.colors(),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier
@@ -288,15 +335,27 @@ actual fun PlayerConnectedButtonGroup(
                                                 if (action ===
                                                     volumeAction
                                                 ) {
-                                                    Modifier.hoverable(volumeHover).onPointerEvent(PointerEventType.Scroll) { event ->
-                                                        val delta =
-                                                            event.changes
-                                                                .firstOrNull()
-                                                                ?.scrollDelta
-                                                                ?.y ?: 0f
-                                                        onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
-                                                        event.changes.forEach { it.consume() }
-                                                    }
+                                                    Modifier
+                                                        .onPreviewKeyEvent { event ->
+                                                            if (event.key in
+                                                                listOf(Key.DirectionUp, Key.DirectionDown, Key.Enter, Key.Spacebar)
+                                                            ) {
+                                                                if (event.type == KeyEventType.KeyDown) keyboardVolume = true
+                                                                true
+                                                            } else {
+                                                                false
+                                                            }
+                                                        }.hoverable(
+                                                            volumeHover,
+                                                        ).onPointerEvent(PointerEventType.Scroll) { event ->
+                                                            val delta =
+                                                                event.changes
+                                                                    .firstOrNull()
+                                                                    ?.scrollDelta
+                                                                    ?.y ?: 0f
+                                                            onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+                                                            event.changes.forEach { it.consume() }
+                                                        }
                                                 } else {
                                                     Modifier
                                                 },
@@ -318,11 +377,14 @@ actual fun PlayerConnectedButtonGroup(
                                         Icon(action.icon, action.contentDescription, Modifier.size(iconSize))
                                     }
                                 }
-                                if (action === volumeAction && showVolume) {
+                                if (action === volumeAction && (showVolume || keyboardVolume)) {
                                     Popup(
                                         popupPositionProvider = remember { VolumePopupPosition },
-                                        onDismissRequest = { showVolume = false },
-                                        properties = PopupProperties(focusable = false),
+                                        onDismissRequest = {
+                                            showVolume = false
+                                            keyboardVolume = false
+                                        },
+                                        properties = PopupProperties(focusable = keyboardVolume),
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
@@ -331,7 +393,8 @@ actual fun PlayerConnectedButtonGroup(
                                         ) {
                                             VerticalSlider(
                                                 state = sliderState,
-                                                reverseDirection = true,
+                                                onValueChange = onVolumeChange,
+                                                topToBottom = false,
                                                 interactionSource = sliderInteraction,
                                                 modifier =
                                                     Modifier.padding(12.dp).height(200.dp).semantics {

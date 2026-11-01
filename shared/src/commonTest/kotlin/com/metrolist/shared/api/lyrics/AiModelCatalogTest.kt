@@ -16,6 +16,48 @@ import kotlin.test.assertTrue
 
 class AiModelCatalogTest {
     @Test
+    fun modelCacheSeparatesCredentialsAndReusesTheSameAccount() =
+        runBlocking {
+            var requests = 0
+            HttpClient(
+                MockEngine { request ->
+                    requests++
+                    val id = if (request.headers[HttpHeaders.Authorization] == "Bearer first") "first-model" else "second-model"
+                    respond("""{"data":[{"id":"$id"}]}""")
+                },
+            ).use { client ->
+                val preset = AiProviderPresets.find("Custom")!!
+                val catalog = AiModelCatalog(client)
+                val endpoint = "https://catalog.test/v1/chat/completions"
+                assertEquals(
+                    "first-model",
+                    catalog
+                        .models(preset, "first", endpoint)
+                        .getOrThrow()
+                        .single()
+                        .id,
+                )
+                assertEquals(
+                    "second-model",
+                    catalog
+                        .models(preset, "second", endpoint)
+                        .getOrThrow()
+                        .single()
+                        .id,
+                )
+                assertEquals(
+                    "first-model",
+                    catalog
+                        .models(preset, " first ", endpoint)
+                        .getOrThrow()
+                        .single()
+                        .id,
+                )
+                assertEquals(2, requests)
+            }
+        }
+
+    @Test
     fun openRouterListKeepsTextModelsAndScalesPricing() {
         val models =
             AiModelCatalog.parseOpenAiModels(

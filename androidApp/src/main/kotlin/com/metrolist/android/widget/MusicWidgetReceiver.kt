@@ -10,6 +10,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import com.metrolist.android.App
 import com.metrolist.android.playback.MusicService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,13 +42,6 @@ class MusicWidgetReceiver :
         requestWidgetRefresh(context, intArrayOf(appWidgetId))
     }
 
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        super.onReceive(context, intent)
-    }
-
     private fun requestWidgetRefresh(
         context: Context,
         appWidgetIds: IntArray,
@@ -55,6 +49,7 @@ class MusicWidgetReceiver :
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             try {
+                (context.applicationContext as App).startup.await()
                 if (MusicService.isRunning) {
                     requestServiceSnapshot(context)
                 } else {

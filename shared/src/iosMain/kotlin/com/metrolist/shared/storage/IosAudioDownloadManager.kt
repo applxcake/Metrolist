@@ -1,6 +1,6 @@
 package com.metrolist.shared.storage
 
-import com.metrolist.shared.api.playlistSongs
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
@@ -14,6 +14,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.playback.canReuseCachedAudio
+import com.metrolist.shared.playback.hasSameStoredAudio
 import com.metrolist.shared.playback.iosPlaybackAudioQuality
 import com.metrolist.shared.playback.resolveIosAudioResource
 import com.metrolist.shared.settings.Settings
@@ -30,6 +32,7 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -38,11 +41,15 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -67,6 +74,7 @@ import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
+import platform.Foundation.fileHandleForUpdatingAtPath
 import platform.Foundation.fileHandleForWritingAtPath
 import platform.Foundation.seekToFileOffset
 import kotlin.time.Clock
@@ -82,8 +90,13 @@ class IosAudioDownloadManager(
     private val managerScope = CoroutineScope(scope.coroutineContext + managerJob)
     private val queueMutex = Mutex()
 
-    // ponytail: one lock serializes cache/download writes; use per-song locks if cache misses block downloads.
     internal val storageMutex = Mutex()
+    private val songStorageLocks = List(32) { Mutex() }
+    private val activeTemporaryPaths = mutableSetOf<String>()
+    private val storageUsageRefreshes = Channel<Unit>(Channel.CONFLATED)
+    private val mutableStorageUsage = MutableStateFlow<IosStorageUsage?>(null)
+    val storageUsageUpdates = mutableStorageUsage.asStateFlow()
+    private var cacheGeneration = 0L
     private val json =
         Json {
             ignoreUnknownKeys = true
@@ -98,6 +111,7 @@ class IosAudioDownloadManager(
                 socketTimeoutMillis = 60_000
             }
         }
+    internal val playbackCache = IosPlaybackCache(httpClient, managerScope, onFilesChanged = ::invalidateStorageUsage)
     private val activeTransfers = mutableMapOf<String, Deferred<Unit>>()
     private val ready = CompletableDeferred<Unit>()
     private var processor: Job? = null
@@ -129,6 +143,7 @@ class IosAudioDownloadManager(
         started = true
         managerScope.launch {
             try {
+                playbackCache.initialize()
                 reconcileStorage()
                 queueMutex.withLock {
                     downloadQueue = IosDownloadQueue(Settings.shared.downloadQueueJson)
@@ -137,9 +152,28 @@ class IosAudioDownloadManager(
                     startProcessorLocked()
                 }
                 managerScope.launch {
+                    for (request in storageUsageRefreshes) {
+                        try {
+                            storageUsage()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Logger.w("IosAudioDownloadManager", "Could not refresh audio storage usage", error)
+                        }
+                    }
+                }
+                managerScope.launch {
                     SongLikeState.newLikes.collect { song ->
                         if (Settings.shared.autoDownloadOnLike) download(song)
                     }
+                }
+                managerScope.launch {
+                    snapshotFlow { Settings.shared.songCacheEnabled to Settings.shared.maxSongCacheSize }.collect { (enabled, limit) ->
+                        if (!enabled || limit == 0) playbackCache.invalidate()
+                    }
+                }
+                DownloadedPlaylists.observe(managerScope, database) { id, songs ->
+                    enqueueAll(songs, preserveBlockedRequests = true, trackedPlaylistId = id)
                 }
                 syncTrackedPlaylists()
             } catch (error: Exception) {
@@ -151,6 +185,7 @@ class IosAudioDownloadManager(
 
     fun close() {
         ready.cancel()
+        playbackCache.close()
         managerJob.cancel()
         httpClient.close()
     }
@@ -160,41 +195,15 @@ class IosAudioDownloadManager(
     suspend fun downloadAll(songs: List<SongItem>): Int = enqueueAll(songs)
 
     suspend fun downloadPlaylist(playlistId: String): Int {
-        trackPlaylist(playlistId)
-        val songs = GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs()
-        return enqueueAll(songs)
+        DownloadedPlaylists.track(playlistId)
+        return enqueueAll(DownloadedPlaylists.songs(playlistId, database))
     }
 
-    fun trackPlaylist(playlistId: String) {
-        val normalizedId = playlistId.removePrefix("VL")
-        if (!normalizedId.startsWith("PL") && normalizedId != "LM") return
-        val existing =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        Settings.shared.keepDownloadedPlaylistsJson = json.encodeToString(existing + normalizedId)
-    }
-
-    fun stopTrackingPlaylist(playlistId: String) {
-        val normalizedId = playlistId.removePrefix("VL")
-        val existing =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        Settings.shared.keepDownloadedPlaylistsJson = json.encodeToString(existing - normalizedId)
-    }
+    fun stopTrackingPlaylist(playlistId: String) = DownloadedPlaylists.stop(playlistId)
 
     suspend fun syncTrackedPlaylists() {
-        val playlistIds =
-            runCatching { json.decodeFromString<Set<String>>(Settings.shared.keepDownloadedPlaylistsJson) }
-                .getOrDefault(emptySet())
-        for (playlistId in playlistIds) {
-            try {
-                val songs = GlobalYouTubeRepository.instance.getPlaylist(playlistId).playlistSongs()
-                enqueueAll(songs, preserveBlockedRequests = true)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                // Keep the persisted playlist so a later startup can retry it.
-            }
+        DownloadedPlaylists.sync(database) { id, songs ->
+            enqueueAll(songs, preserveBlockedRequests = true, trackedPlaylistId = id)
         }
     }
 
@@ -324,8 +333,10 @@ class IosAudioDownloadManager(
 
     suspend fun clearCache() {
         ready.await()
+        playbackCache.invalidate()
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
+                cacheGeneration++
                 val entries = database.dao().cachedAudioByLastAccessed(KIND_CACHE)
                 var removed = true
                 entries.forEach { entry -> if (!removeStoredAudio(entry)) removed = false }
@@ -354,6 +365,8 @@ class IosAudioDownloadManager(
                     removeStoredAudio(entry)
                     return@withLock null
                 }
+                // Repairs downloads saved before durations were fixed at download time.
+                clearFragmentedMp4Durations(entry.filePath)
                 val dao = database.dao()
                 val size = audioSize(entry.filePath)
                 val format = dao.format(song.id).first()
@@ -369,6 +382,14 @@ class IosAudioDownloadManager(
                     clientName = "local",
                     profileId = "cached-audio",
                     requireBoundedRange = false,
+                    durationSeconds =
+                        song.duration?.takeIf { it > 0L }
+                            ?: dao
+                                .getSongById(song.id)
+                                ?.song
+                                ?.duration
+                                ?.takeIf { it > 0 }
+                                ?.toLong(),
                     allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
                 ).withCachedFormat(format)
             }
@@ -394,28 +415,55 @@ class IosAudioDownloadManager(
                 } == true
             }
         if (alreadyStored) return
-        val directResource = resource ?: resolvePlaybackResource(song, refresh = false)
-        saveAudio(song, directResource, KIND_CACHE)
-        evictCache()
+        // Automatic caching only publishes the bytes consumed by this playback session.
+        val directResource = resource ?: return
+        val capture = playbackCache.acquireForPublication(directResource) ?: return
+        try {
+            saveAudio(
+                song,
+                directResource,
+                KIND_CACHE,
+                cacheMayPublish = { capture.mayPublish && Settings.shared.songCacheEnabled },
+            ) { _, path ->
+                capture.copyCompleted(path)
+            }
+            capture.mayPublish = false
+            evictCache()
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { playbackCache.release(capture) }
+        }
     }
 
     suspend fun storageUsage(): IosStorageUsage {
         ready.await()
         return withContext(Dispatchers.Default) {
-            IosStorageUsage(
-                cacheBytes = directorySize(cacheDirectory),
-                downloadBytes = directorySize(downloadsDirectory),
-            )
+            storageMutex.withLock { refreshStorageUsageLocked() }
         }
     }
 
-    suspend fun reconcileStorage() =
+    private fun refreshStorageUsageLocked(): IosStorageUsage =
+        IosStorageUsage(
+            cacheBytes = totalAudioSize(listOf(directorySize(cacheDirectory), directorySize(playbackCache.directory))),
+            downloadBytes = directorySize(downloadsDirectory),
+        ).also { mutableStorageUsage.value = it }
+
+    private fun invalidateStorageUsage() {
+        // Startup reconciliation publishes the initial census after its cleanup finishes.
+        if (mutableStorageUsage.value != null) storageUsageRefreshes.trySend(Unit)
+    }
+
+    suspend fun reconcileStorage(): Unit =
         withContext(Dispatchers.Default) {
             storageMutex.withLock {
                 ensureDirectories()
                 listOf(downloadsDirectory, cacheDirectory).forEach(::removePartialFiles)
                 listOf(KIND_DOWNLOAD, KIND_CACHE).forEach { kind ->
                     val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
+                    database.dao().cachedAudioByLastAccessed(kind).forEach { entry ->
+                        rebasedAudioPath(entry.filePath, directory)
+                            ?.takeIf { fileManager.fileExistsAtPath(it) }
+                            ?.let { database.dao().upsert(entry.copy(filePath = it)) }
+                    }
                     val entries = database.dao().cachedAudioByLastAccessed(kind)
                     entries.forEach { entry ->
                         if (!shouldRetainAudioFile(entry, isValidAudio(entry.filePath, kind))) {
@@ -428,16 +476,18 @@ class IosAudioDownloadManager(
                         .contentsOfDirectoryAtPath(directory, error = null)
                         ?.filterIsInstance<String>()
                         ?.map { "$directory/$it" }
-                        ?.filterNot { it in knownPaths }
+                        ?.filterNot { it in knownPaths || it in activeTemporaryPaths }
                         ?.forEach(::deleteManagedFile)
                 }
                 evictCacheLocked()
+                refreshStorageUsageLocked()
             }
         }
 
     private suspend fun enqueueAll(
         songs: List<SongItem>,
         preserveBlockedRequests: Boolean = false,
+        trackedPlaylistId: String? = null,
     ): Int {
         ready.await()
         val candidates = songs.filter { !it.isLocal && it.id.isNotBlank() }.distinctBy(SongItem::id)
@@ -452,7 +502,11 @@ class IosAudioDownloadManager(
                     .mapTo(mutableSetOf()) { it.songId }
             }
         return queueMutex.withLock {
-            if (generation != enqueueGeneration) return@withLock 0
+            if (generation != enqueueGeneration ||
+                (trackedPlaylistId != null && !DownloadedPlaylists.contains(trackedPlaylistId))
+            ) {
+                return@withLock 0
+            }
             val enqueued = downloadQueue.enqueue(candidates, downloaded, observed, preserveBlockedRequests, now())
             if (enqueued > 0) {
                 persistQueueLocked()
@@ -576,7 +630,7 @@ class IosAudioDownloadManager(
                 .copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
                 .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)
         val quality = iosPlaybackAudioQuality(Settings.shared.audioQuality)
-        return resolveIosAudioResource(quality, refresh) { requestedQuality, isRefresh ->
+        return resolveIosAudioResource(quality, refresh, allowHlsFallback = false) { requestedQuality, isRefresh, _ ->
             if (isRefresh) {
                 resolver.refresh(song.id, hints, requestedQuality, sourceSong = song)
             } else {
@@ -585,133 +639,200 @@ class IosAudioDownloadManager(
         }
     }
 
-    private suspend fun saveAudio(
+    internal suspend fun saveAudio(
         song: SongItem,
         resource: PlaybackResource,
         kind: String,
+        cacheMayPublish: () -> Boolean = { true },
+        metadataTransaction: suspend (suspend () -> Unit) -> Unit = { database.withDatabaseTransaction(it) },
+        transfer: suspend (PlaybackResource, String) -> Pair<String?, Long> = ::streamToFile,
     ) = withContext(Dispatchers.Default) {
-        storageMutex.withLock {
-            require(resource.isDirectFile && !resource.isSabr) { "Resolved audio is not a downloadable file" }
-            require(resource.url.startsWith("https://", ignoreCase = true)) { "Audio resource must use HTTPS" }
-            ensureDirectories()
-            val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
-            val previous = database.dao().cachedAudio(song.id)
-            if (previous?.kind == kind && isValidAudio(previous.filePath, kind) &&
-                (kind != KIND_DOWNLOAD || canUseDownloadedAudio(previous, fileIsValid = true))
-            ) {
-                return@withLock
-            }
-            if (kind == KIND_CACHE && previous != null &&
-                shouldKeepDownloadInsteadOfCache(previous, isValidAudio(previous.filePath, KIND_DOWNLOAD))
-            ) {
-                return@withLock
-            }
-
+        songStorageLocks[(song.id.hashCode() and Int.MAX_VALUE) % songStorageLocks.size].withLock songLock@{
             val id = safeAudioFileId(song.id)
             val unique = NSUUID.UUID().UUIDString
+            val directory = if (kind == KIND_DOWNLOAD) downloadsDirectory else cacheDirectory
             val temporaryPath = "$directory/.$id-$unique.part"
+            val generation: Long
+            val previous: CachedAudioEntity?
+            var copiedCache: Pair<String?, Long>? = null
+            storageMutex.withLock {
+                require(resource.isDirectFile && !resource.isSabr) { "Resolved audio is not a downloadable file" }
+                require(resource.url.startsWith("https://", ignoreCase = true)) { "Audio resource must use HTTPS" }
+                ensureDirectories()
+                previous = database.dao().cachedAudio(song.id)
+                generation = cacheGeneration
+                if (kind == KIND_CACHE && !cacheMayPublish()) return@songLock
+                if (previous?.kind == kind && isValidAudio(previous.filePath, kind) &&
+                    (kind != KIND_DOWNLOAD || canUseDownloadedAudio(previous, fileIsValid = true))
+                ) {
+                    return@songLock
+                }
+                if (kind == KIND_CACHE && previous != null &&
+                    shouldKeepDownloadInsteadOfCache(previous, isValidAudio(previous.filePath, KIND_DOWNLOAD))
+                ) {
+                    return@songLock
+                }
+
+                if (kind == KIND_CACHE && resource.contentLengthBytes != null) {
+                    val reservation = resource.contentLengthBytes
+                    checkCacheBudget(reservation)
+                    evictCacheLocked(reservation)
+                }
+                if (kind == KIND_DOWNLOAD && previous?.kind == KIND_CACHE) {
+                    val format = database.dao().format(song.id).first()
+                    if (canReuseCachedAudio(resource, format?.itag, format?.mimeType, format?.codecs, previous.fileSize) &&
+                        format?.contentLength == previous.fileSize && isValidAudio(previous.filePath, KIND_CACHE) &&
+                        audioSize(previous.filePath) == previous.fileSize
+                    ) {
+                        check(
+                            availableSpace(directory) - STORAGE_RESERVE_BYTES >= previous.fileSize,
+                        ) { "Insufficient space for audio download" }
+                        if (!fileManager.copyItemAtPath(previous.filePath, toPath = temporaryPath, error = null)) {
+                            deleteManagedFile(temporaryPath)
+                            error("Could not copy cached audio")
+                        }
+                        copiedCache = previous.mimeType to previous.fileSize
+                    }
+                }
+                activeTemporaryPaths.add(temporaryPath)
+            }
             var finalPath: String? = null
             try {
-                val (mimeType, size) = streamToFile(resource, temporaryPath)
-                val storedMimeType =
-                    mimeType ?: resource.mimeType
-                        ?.substringBefore(';')
-                        ?.trim()
-                        ?.lowercase()
-                require(isIosPlayableAudioMimeType(storedMimeType)) { "Resolved audio format is not supported by iOS playback" }
-                val extension = audioExtension(storedMimeType)
-                val publishedPath = "$directory/$id-$unique$extension"
-                finalPath = publishedPath
-                check(fileManager.moveItemAtPath(temporaryPath, toPath = publishedPath, error = null)) { "Could not publish audio file" }
-                if (kind == KIND_DOWNLOAD) excludeFromBackup(publishedPath)
-                val currentTime = now()
-                replaceAudioAfterCommit(previous?.filePath, {
-                    database.withDatabaseTransaction {
-                        val dao = database.dao()
-                        if (dao.getSongById(song.id) == null) {
-                            dao.upsert(
-                                SongEntity(
-                                    id = song.id,
-                                    title = song.canonicalTitle ?: song.title,
-                                    customTitle = song.customTitle,
-                                    customArtist = song.customArtist,
-                                    duration = song.duration?.toInt() ?: -1,
-                                    thumbnailUrl = song.thumbnail,
-                                    albumId = song.album?.id,
-                                    albumName = song.album?.name,
-                                    explicit = song.isExplicit,
-                                    explicitness = song.artworkExplicitness,
-                                    year = song.year,
-                                    libraryAddToken = song.libraryAddToken,
-                                    libraryRemoveToken = song.libraryRemoveToken,
-                                    isLocal = song.isLocal,
-                                    isUploaded = song.isUploaded,
-                                    isVideo = song.isVideoSong,
-                                    isEpisode = song.isPodcast,
-                                    uploadEntityId = song.uploadEntityId,
-                                ),
-                            )
-                            (song.canonicalArtists ?: song.artists).forEachIndexed { index, artist ->
-                                val artistId = artist.id ?: ArtistEntity.generateArtistId()
+                val (mimeType, size) = copiedCache ?: transfer(resource, temporaryPath)
+                clearFragmentedMp4Durations(temporaryPath)
+                currentCoroutineContext().ensureActive()
+                storageMutex.withLock {
+                    if (!hasSameStoredAudio(previous, database.dao().cachedAudio(song.id)) ||
+                        (kind == KIND_CACHE && (cacheGeneration != generation || !cacheMayPublish()))
+                    ) {
+                        check(kind != KIND_DOWNLOAD) { "Audio storage changed during download" }
+                        return@withLock
+                    }
+                    check(
+                        isCompleteAudioDownload(size, resource.contentLengthBytes?.takeIf { it > 0L }) && audioSize(temporaryPath) == size,
+                    ) {
+                        "Stored audio is incomplete or has the wrong length"
+                    }
+                    val storedMimeType =
+                        mimeType ?: resource.mimeType
+                            ?.substringBefore(';')
+                            ?.trim()
+                            ?.lowercase()
+                    require(isIosPlayableAudioMimeType(storedMimeType)) { "Resolved audio format is not supported by iOS playback" }
+                    if (kind == KIND_CACHE) {
+                        checkCacheBudget(size)
+                        evictCacheLocked(size, completedTemporaryBytes = size)
+                    }
+                    val extension = audioExtension(storedMimeType)
+                    val publishedPath = "$directory/$id-$unique$extension"
+                    finalPath = publishedPath
+                    check(
+                        fileManager.moveItemAtPath(temporaryPath, toPath = publishedPath, error = null),
+                    ) { "Could not publish audio file" }
+                    if (kind == KIND_DOWNLOAD) excludeFromBackup(publishedPath)
+                    val currentTime = now()
+                    replaceAudioAfterCommit(previous?.filePath, {
+                        metadataTransaction {
+                            val dao = database.dao()
+                            val storedSong = dao.getSongById(song.id)?.song
+                            val durationSeconds =
+                                song.duration?.takeIf { it > 0L }
+                                    ?: resource.durationSeconds?.takeIf { it > 0L }
+                            if (storedSong == null) {
                                 dao.upsert(
-                                    dao.getArtistById(artistId)?.copy(
-                                        name = artist.name,
-                                        thumbnailUrl = artist.thumbnail ?: dao.getArtistById(artistId)?.thumbnailUrl,
-                                    ) ?: ArtistEntity(
-                                        id = artistId,
-                                        name = artist.name,
-                                        thumbnailUrl = artist.thumbnail,
-                                        isLocal = artist.id == null,
+                                    SongEntity(
+                                        id = song.id,
+                                        title = song.canonicalTitle ?: song.title,
+                                        customTitle = song.customTitle,
+                                        customArtist = song.customArtist,
+                                        duration = durationSeconds?.toInt() ?: -1,
+                                        thumbnailUrl = song.thumbnail,
+                                        albumId = song.album?.id,
+                                        albumName = song.album?.name,
+                                        explicit = song.isExplicit,
+                                        explicitness = song.artworkExplicitness,
+                                        year = song.year,
+                                        libraryAddToken = song.libraryAddToken,
+                                        libraryRemoveToken = song.libraryRemoveToken,
+                                        isLocal = song.isLocal,
+                                        isUploaded = song.isUploaded,
+                                        isVideo = song.isVideoSong,
+                                        isEpisode = song.isPodcast,
+                                        uploadEntityId = song.uploadEntityId,
                                     ),
                                 )
-                                dao.upsert(SongArtistMap(song.id, artistId, index))
+                                (song.canonicalArtists ?: song.artists).forEachIndexed { index, artist ->
+                                    val artistId = artist.id ?: ArtistEntity.generateArtistId()
+                                    dao.upsert(
+                                        dao.getArtistById(artistId)?.copy(
+                                            name = artist.name,
+                                            thumbnailUrl = artist.thumbnail ?: dao.getArtistById(artistId)?.thumbnailUrl,
+                                        ) ?: ArtistEntity(
+                                            id = artistId,
+                                            name = artist.name,
+                                            thumbnailUrl = artist.thumbnail,
+                                            isLocal = artist.id == null,
+                                        ),
+                                    )
+                                    dao.upsert(SongArtistMap(song.id, artistId, index))
+                                }
+                            } else if (storedSong.duration <= 0 && durationSeconds != null) {
+                                dao.update(storedSong.copy(duration = durationSeconds.toInt()))
+                            }
+                            val format =
+                                resource.toCachedFormatEntity(
+                                    id = song.id,
+                                    mimeType = storedMimeType,
+                                    contentLengthBytes = resource.contentLengthBytes?.takeIf { it > 0L } ?: size,
+                                )
+                            if (format != null) {
+                                dao.upsert(format)
+                            } else {
+                                dao.deleteFormat(song.id)
+                            }
+                            dao.upsert(
+                                CachedAudioEntity(
+                                    songId = song.id,
+                                    title = song.title,
+                                    artist =
+                                        (song.canonicalArtists ?: song.artists)
+                                            .joinToString(
+                                                ", ",
+                                            ) { it.name }
+                                            .ifBlank { song.customArtist.orEmpty() },
+                                    album = song.album?.name,
+                                    thumbnailUrl = song.thumbnail,
+                                    filePath = publishedPath,
+                                    mimeType = storedMimeType,
+                                    fileSize = size,
+                                    cachedAt = currentTime,
+                                    lastAccessedAt = currentTime,
+                                    cacheLocation = if (kind == KIND_DOWNLOAD) IOS_DOWNLOAD_LOCATION else IOS_CACHE_LOCATION,
+                                    kind = kind,
+                                ),
+                            )
+                            if (kind == KIND_DOWNLOAD) {
+                                dao.updateDownloadedInfo(song.id, true, Clock.System.now().toLocalDateTime(TimeZone.UTC))
+                                dao.updateCachedInfo(song.id, false)
+                            } else {
+                                dao.updateCachedInfo(song.id, true)
                             }
                         }
-                        val format =
-                            resource.toCachedFormatEntity(
-                                id = song.id,
-                                mimeType = storedMimeType,
-                                contentLengthBytes = resource.contentLengthBytes?.takeIf { it > 0L } ?: size,
-                            )
-                        if (format != null) {
-                            dao.upsert(format)
-                        } else {
-                            dao.deleteFormat(song.id)
-                        }
-                        dao.upsert(
-                            CachedAudioEntity(
-                                songId = song.id,
-                                title = song.title,
-                                artist =
-                                    (song.canonicalArtists ?: song.artists)
-                                        .joinToString(
-                                            ", ",
-                                        ) { it.name }
-                                        .ifBlank { song.customArtist.orEmpty() },
-                                album = song.album?.name,
-                                thumbnailUrl = song.thumbnail,
-                                filePath = publishedPath,
-                                mimeType = storedMimeType,
-                                fileSize = size,
-                                cachedAt = currentTime,
-                                lastAccessedAt = currentTime,
-                                cacheLocation = if (kind == KIND_DOWNLOAD) IOS_DOWNLOAD_LOCATION else IOS_CACHE_LOCATION,
-                                kind = kind,
-                            ),
-                        )
-                        if (kind == KIND_DOWNLOAD) {
-                            dao.updateDownloadedInfo(song.id, true, Clock.System.now().toLocalDateTime(TimeZone.UTC))
-                            dao.updateCachedInfo(song.id, false)
-                        } else {
-                            dao.updateCachedInfo(song.id, true)
-                        }
-                    }
-                    publishedPath to Unit
-                }, { deleteManagedFile(it) })
+                        finalPath = null
+                        publishedPath to Unit
+                    }, { deleteManagedFile(it) })
+                }
             } catch (error: Exception) {
                 deleteManagedFile(temporaryPath)
                 finalPath?.let(::deleteManagedFile)
                 throw error
+            } finally {
+                withContext(NonCancellable) {
+                    storageMutex.withLock {
+                        activeTemporaryPaths.remove(temporaryPath)
+                        deleteManagedFile(temporaryPath)
+                    }
+                }
             }
         }
     }
@@ -727,7 +848,16 @@ class IosAudioDownloadManager(
             return downloadAudioWithRanges(
                 client = httpClient,
                 resource = resource,
-                maxBytes = (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+                maxBytes =
+                    minOf(
+                        (availableBytes - STORAGE_RESERVE_BYTES).coerceAtLeast(0L),
+                        if (path.substringBeforeLast('/') == cacheDirectory) {
+                            val configured = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
+                            if (configured < 0L) MAXIMUM_CACHE_FILE_BYTES else minOf(configured, MAXIMUM_CACHE_FILE_BYTES)
+                        } else {
+                            Long.MAX_VALUE
+                        },
+                    ),
             ) { offset, bytes, length ->
                 file.seekToFileOffset(offset.toULong())
                 writeChunk(file, bytes, length)
@@ -737,18 +867,45 @@ class IosAudioDownloadManager(
         }
     }
 
+    private fun clearFragmentedMp4Durations(path: String) {
+        val file = NSFileHandle.fileHandleForUpdatingAtPath(path) ?: return
+        try {
+            val data = file.readDataUpToLength(FRAGMENTED_MP4_HEADER_BYTES.toULong(), error = null) ?: return
+            val header = data.bytes?.readBytes(data.length.toInt()) ?: return
+            if (!clearFragmentedMp4MovieDurations(header)) return
+            file.seekToFileOffset(0u)
+            writeChunk(file, header, header.size)
+        } finally {
+            file.closeFile()
+        }
+    }
+
     private suspend fun evictCache() = withContext(Dispatchers.Default) { storageMutex.withLock { evictCacheLocked() } }
 
-    private suspend fun evictCacheLocked() {
-        val maxMb = Settings.shared.maxSongCacheSize
-        if (maxMb < 0) return
-        val maxBytes = maxMb.toLong() * BYTES_PER_MEGABYTE
+    private fun checkCacheBudget(bytes: Long) {
+        val configuredBytes = Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE
+        check(configuredBytes < 0L || bytes <= configuredBytes) { "Audio exceeds cache budget" }
+    }
+
+    private suspend fun evictCacheLocked(
+        reservedBytes: Long = 0L,
+        completedTemporaryBytes: Long = 0L,
+    ) {
         var used = totalAudioSize(database.dao().cachedAudioByLastAccessed(KIND_CACHE).map { audioSize(it.filePath) })
+        val maxBytes =
+            audioCacheBudget(
+                Settings.shared.maxSongCacheSize.toLong() * BYTES_PER_MEGABYTE,
+                used,
+                availableSpace(cacheDirectory),
+                STORAGE_RESERVE_BYTES,
+                completedTemporaryBytes = completedTemporaryBytes,
+            )
         for (entry in database.dao().cachedAudioByLastAccessed(KIND_CACHE)) {
-            if (used <= maxBytes) break
+            if (used + reservedBytes <= maxBytes) break
             val size = audioSize(entry.filePath)
             if (removeStoredAudio(entry)) used = (used - size).coerceAtLeast(0L)
         }
+        check(reservedBytes == 0L || used + reservedBytes <= maxBytes) { "Insufficient space for audio cache" }
     }
 
     private fun updateRequestLocked(
@@ -839,20 +996,24 @@ class IosAudioDownloadManager(
         }
 
     private fun deleteManagedFile(path: String): Boolean {
-        if (!fileManager.fileExistsAtPath(path)) return true
-        val removed =
-            (isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) &&
-                fileManager.removeItemAtPath(path, error = null)
-        if (!removed) Logger.w("IosAudioDownloadManager", "Could not remove managed audio file")
-        return removed
+        try {
+            if (!fileManager.fileExistsAtPath(path)) return true
+            val removed =
+                (isManagedPath(path, downloadsDirectory) || isManagedPath(path, cacheDirectory)) &&
+                    fileManager.removeItemAtPath(path, error = null)
+            if (!removed) Logger.w("IosAudioDownloadManager", "Could not remove managed audio file")
+            return removed
+        } finally {
+            invalidateStorageUsage()
+        }
     }
 
     private fun removePartialFiles(directory: String) {
         fileManager
             .contentsOfDirectoryAtPath(directory, error = null)
             ?.filterIsInstance<String>()
-            ?.filter { it.endsWith(".part") }
-            ?.forEach { fileManager.removeItemAtPath("$directory/$it", error = null) }
+            ?.filter { it.endsWith(".part") && "$directory/$it" !in activeTemporaryPaths }
+            ?.forEach { deleteManagedFile("$directory/$it") }
     }
 
     private fun removeDirectoryFiles(
@@ -863,7 +1024,7 @@ class IosAudioDownloadManager(
         var removed = true
         names.forEach { name ->
             val path = "$directory/$name"
-            if (path !in retainedPaths && !deleteManagedFile(path)) removed = false
+            if (path !in retainedPaths && path !in activeTemporaryPaths && !deleteManagedFile(path)) removed = false
         }
         return removed
     }
@@ -888,6 +1049,7 @@ class IosAudioDownloadManager(
     }
 
     companion object {
+        private const val MAXIMUM_CACHE_FILE_BYTES = 512L * 1024 * 1024
         private const val STORAGE_RESERVE_BYTES = 16L * 1024L * 1024L
         private const val BYTES_PER_MEGABYTE = 1_048_576L
         private const val IOS_DOWNLOAD_LOCATION = "IOS_APPLICATION_SUPPORT"

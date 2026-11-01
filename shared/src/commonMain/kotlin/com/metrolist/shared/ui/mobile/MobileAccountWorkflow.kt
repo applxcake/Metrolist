@@ -28,7 +28,7 @@ internal class MobileAccountWorkflow(
 
     suspend fun restoreSession() = authManager.restoreSession()
 
-    fun logout() = authManager.clearAllCredentials()
+    suspend fun logout() = authManager.clearAllCredentials()
 
     fun startDiscordLogin(session: DiscordAuthSession) {
         generation++
@@ -42,6 +42,14 @@ internal class MobileAccountWorkflow(
         pendingSession = null
         loginInProgress = false
         error("discord_error_timeout")
+    }
+
+    fun failDiscordLogin(session: DiscordAuthSession) {
+        if (pendingSession !== session) return
+        generation++
+        pendingSession = null
+        loginInProgress = false
+        error("discord_error_no_browser")
     }
 
     suspend fun handleDiscordCallback(callback: String): Boolean {

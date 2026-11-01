@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -23,9 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -51,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -67,21 +72,27 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.more_actions
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.queued_songs
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
+import com.metrolist.shared.ui.components.CollectionPreviews
+import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +104,6 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun AlbumScreen(
     albumId: String,
-    initialGallery: List<AlbumSeed> = emptyList(),
     viewModel: AlbumViewModel =
         koinViewModel(
             key = albumId,
@@ -112,6 +122,8 @@ fun AlbumScreen(
 
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
+    // The tapped item already knows the cover and title; show them while the full page loads.
+    val preview = remember(albumId) { CollectionPreviews.album(albumId) }
     val songs = albumPage?.songs ?: emptyList()
     val isLoading by viewModel.isLoading
     val isLoadingMore by viewModel.isLoadingMore
@@ -129,8 +141,8 @@ fun AlbumScreen(
 
     val downloadedSongIds by
         remember(database) {
-            database.dao().cachedAudioByKind(KIND_DOWNLOAD).map { cached ->
-                cached.mapTo(mutableSetOf()) { it.songId }
+            database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).distinctUntilChanged().map { ids ->
+                withContext(Dispatchers.Default) { ids.toSet() }
             }
         }.collectAsState(emptySet())
 
@@ -138,6 +150,9 @@ fun AlbumScreen(
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
+
+    val addToPlaylist = LocalPlaylistAdder.current
+    val selection = rememberSelectionState(albumId)
 
     fun playQueue(
         songs: List<SongItem>,
@@ -201,48 +216,71 @@ fun AlbumScreen(
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    val selectionBar: @Composable () -> Unit = {
+        val selectedSongs = songs.filter { selection.isSelected(it.id) }
+        val allIds = songs.mapTo(mutableSetOf()) { it.id }
+        SongSelectionControls(
+            selectedCount = selectedSongs.size,
+            selectedSongs = selectedSongs,
+            onPlay = { playQueue(selectedSongs, 0) },
+            onShuffle = {
+                playerConnection?.shuffleQueue(selectedSongs, albumInfo?.title.orEmpty(), finite = true)
+            },
+            allSelected = selection.allSelected(allIds),
+            onDone = selection::exit,
+            onSelectAll = { selection.toggleAll(allIds) },
+            onPlayNext = { playerConnection?.addToQueue(selectedSongs, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(selectedSongs) },
+            onDownload = { downloadSongs(selectedSongs) },
+            onAddToPlaylist = { addToPlaylist(selectedSongs) },
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = albumInfo?.title ?: "",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back),
+            if (selection.active) {
+                selectionBar()
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = albumInfo?.title ?: "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showMenu = true }) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.back),
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                isLoading && albumInfo == null -> {
+                isLoading && albumInfo == null && preview == null -> {
                     CollectionLoadingPlaceholder(
-                        thumbnail = initialGallery.firstOrNull { it.id == albumId }?.thumbnail,
                         modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
                     )
                 }
@@ -257,11 +295,14 @@ fun AlbumScreen(
                     ) {
                         Text(text = error?.takeIf(String::isNotBlank) ?: stringResource(Res.string.album_load_error))
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { viewModel.refresh() }) { Text(stringResource(Res.string.retry)) }
+                        TextButton(
+                            onClick = { viewModel.refresh() },
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
-                songs.isEmpty() && albumInfo == null -> {
+                !isLoading && songs.isEmpty() && albumInfo == null -> {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -274,18 +315,22 @@ fun AlbumScreen(
                 }
 
                 else -> {
-                    albumInfo?.let { info ->
+                    (albumInfo ?: preview)?.let { info ->
                         AlbumContent(
                             album = info,
                             songs = songs,
                             text = albumContentText(),
                             paginationContent = {
-                                Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
-                                    if (isLoadingMore) {
-                                        ContainedLoadingIndicator()
-                                    } else if (error != null) {
-                                        TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }) {
-                                            Text(stringResource(Res.string.retry))
+                                if (albumInfo == null) {
+                                    CollectionSongsLoadingPlaceholder()
+                                } else {
+                                    Box(Modifier.padding(16.dp), contentAlignment = Alignment.Center) {
+                                        if (isLoadingMore) {
+                                            ContainedLoadingIndicator()
+                                        } else if (error != null) {
+                                            TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }, shapes = ButtonDefaults.shapes()) {
+                                                Text(stringResource(Res.string.retry))
+                                            }
                                         }
                                     }
                                 }
@@ -294,23 +339,37 @@ fun AlbumScreen(
                             searchAvailable = false,
                             sortAvailable = true,
                             isFavorite = isFavorite,
-                            onPlayAll = {
-                                if (songs.isNotEmpty()) {
-                                    playQueue(songs, 0)
+                            onPlayAll = { queue ->
+                                if (queue.isNotEmpty()) {
+                                    playQueue(queue, 0)
                                 }
                             },
-                            onShuffle = {
-                                if (songs.isNotEmpty()) {
-                                    playerConnection?.shuffleQueue(songs, info.title, finite = true, playlistPage = albumPage?.playlistPage)
+                            onShuffle = { queue ->
+                                if (queue.isNotEmpty()) {
+                                    playerConnection?.shuffleQueue(queue, info.title, finite = true, playlistPage = albumPage?.playlistPage)
                                 }
                             },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
                             onArtistClick = onArtistClick,
-                            onTrackClick = { song, index ->
-                                if (song.id == currentSong?.id) {
+                            onTrackLongClick = { song -> selection.begin(song.id) },
+                            trackTrailingContent = { song, _ ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (selection.active) {
+                                        Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
+                                    } else {
+                                        IconButton(onClick = { selectedMenuSong = song }, shapes = IconButtonDefaults.shapes()) {
+                                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                        }
+                                    }
+                                }
+                            },
+                            onTrackClick = { song, queue, index ->
+                                if (selection.active) {
+                                    selection.toggle(song.id)
+                                } else if (song.id == currentSong?.id) {
                                     playerConnection?.togglePlayPause()
                                 } else {
-                                    playQueue(songs, index)
+                                    playQueue(queue, index)
                                 }
                             },
                             onTrackMenuClick = { selectedMenuSong = it },

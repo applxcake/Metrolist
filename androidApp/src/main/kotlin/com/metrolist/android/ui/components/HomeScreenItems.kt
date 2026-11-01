@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
+import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -58,7 +59,6 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.filter_downloaded
-import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.saved_to_library
@@ -81,11 +81,16 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AutoPlaylistThumbnail
+import com.metrolist.shared.ui.components.EpisodePlayedIndicator
+import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.SongThumbnailPlayOverlay
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.artworkMenuActions
+import com.metrolist.shared.ui.theme.gridCellInset
+import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import kotlinx.coroutines.CoroutineScope
@@ -165,7 +170,7 @@ fun SongMetadataRow(
             buildString {
                 append(song.artists.joinToString { it.displayName })
                 song.duration?.let { duration ->
-                    if (isNotEmpty()) append(" · ")
+                    if (isNotEmpty()) append(" • ")
                     append("${duration / 60}:${(duration % 60).toString().padStart(2, '0')}")
                 }
             },
@@ -211,7 +216,7 @@ private fun MetadataRow(
             text = text,
             style = textStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -285,6 +290,10 @@ fun YtGridItem(
     isPlaying: Boolean = false,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val onMenuClick = (item as? SongItem)?.let { song -> onShowMenu?.let { show -> { show(song) } } } ?: onLongClick
+    // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
+    val inset = gridCellInset()
+    val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
             ?: when (item) {
@@ -296,29 +305,38 @@ fun YtGridItem(
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
-                .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(gridCellShape())
+                .focusedItemBorder(gridCellShape())
+                .artworkMenuActions(onMenuClick)
                 .then(
-                    if (onClick != null || onLongClick != null) {
-                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                    if (onClick != null || onMenuClick != null) {
+                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick ?: onMenuClick)
                     } else {
                         Modifier
                     },
-                ).padding(contentPadding),
+                ).padding(inset)
+                .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
         // up with the titles of the square song covers next to it.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize),
+            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
             contentAlignment = Alignment.Center,
         ) {
             Box {
                 if (item.thumbnail.isAutoPlaylistIcon()) {
-                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
                     AutoPlaylistThumbnail(
                         iconIdentifier = item.thumbnail,
                         modifier = base.shadow(8.dp, shape),
                         shape = shape,
+                    )
+                } else if (item is PlaylistItem) {
+                    val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize)
+                    val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
+                    PlaylistCoverImage(
+                        url = item.customThumbnail ?: item.thumbnail,
+                        modifier = imageModifier.shadow(8.dp, shape, clip = false),
                     )
                 } else if (item.thumbnail != null) {
                     val aspectRatio = item.thumbnailAspectRatio
@@ -326,7 +344,7 @@ fun YtGridItem(
                         if (fillWidth) {
                             Modifier.fillMaxWidth().aspectRatio(aspectRatio)
                         } else {
-                            Modifier.width(imageSize).aspectRatio(aspectRatio)
+                            Modifier.width(artworkSize).aspectRatio(aspectRatio)
                         }
                     val imageModifier = if (useInternalClip) base.clipToBounds().clip(shape) else base.clipToBounds()
 
@@ -351,25 +369,18 @@ fun YtGridItem(
                         onClick = onAlbumPlay,
                     )
                 }
-
-                // Three-dot menu button overlay for SongItems
-                if (item is SongItem && onShowMenu != null) {
-                    IconButton(
-                        onClick = { onShowMenu(item) },
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(28.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.MoreVert,
-                            contentDescription = stringResource(Res.string.more_options),
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+            }
+            if (item is EpisodeItem) {
+                EpisodePlayedIndicator(
+                    item.id,
+                    item.duration,
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
+                        .padding(4.dp),
+                    serverProgressPercent = item.playbackProgressPercent,
+                )
             }
         }
 
@@ -408,5 +419,7 @@ fun YtGridItem(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
+        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
     }
 }

@@ -276,31 +276,14 @@ internal object YouTubeAlbumParser {
 
         secondaryContents.forEach { section ->
             val shelf = section.jsonObject["musicCarouselShelfRenderer"]?.jsonObject
-            val shelfTitle =
-                shelf
-                    ?.get("header")
-                    ?.jsonObject
-                    ?.get("musicCarouselShelfBasicHeaderRenderer")
-                    ?.jsonObject
-                    ?.get("title")
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-
             val items =
                 shelf?.get("contents")?.jsonArray?.mapNotNull {
                     parseItem(it.jsonObject["musicTwoRowItemRenderer"]?.jsonObject) as? AlbumItem
                 } ?: emptyList()
 
-            if (shelfTitle?.contains("Other versions", ignoreCase = true) == true) {
-                otherVersions = items
-            } else if (shelfTitle?.contains("More from", ignoreCase = true) == true) {
-                artistAlbums = items
+            when (shelf?.get("itemSize")?.jsonPrimitive?.contentOrNull) {
+                "COLLECTION_STYLE_ITEM_SIZE_MEDIUM" -> otherVersions = otherVersions + items
+                "COLLECTION_STYLE_ITEM_SIZE_SMALL" -> artistAlbums = artistAlbums + items
             }
         }
 

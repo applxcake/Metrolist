@@ -14,6 +14,8 @@ import com.metrolist.desktop.state.content.PodcastState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
@@ -26,6 +28,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.BrowseContent
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun BrowseScreen(colorScheme: ColorScheme) {
@@ -36,9 +39,10 @@ fun BrowseScreen(colorScheme: ColorScheme) {
     Box(Modifier.fillMaxSize().cursorContextMenu(menu, openOnSecondaryClick = false)) {
         BrowseContent(
             page = BrowseState.browsePageData,
+            browseId = BrowseState.selectedBrowseId,
             title = BrowseState.browsePageData.title ?: BrowseState.selectedBrowseTitle,
             isLoading = BrowseState.isBrowseLoading,
-            isLoadingMore = false,
+            isLoadingMore = BrowseState.isLoadingMore,
             onBackClick = null,
             onItemClick = ::openBrowseItem,
             onItemLongClick = {
@@ -51,11 +55,9 @@ fun BrowseScreen(colorScheme: ColorScheme) {
                     menu.open()
                 }
             },
-            onSectionClick = { section ->
-                section.browseId?.let { BrowseState.fetchBrowseData(it, section.params, section.title) }
-            },
-            onLoadMore = {},
-            hasMore = false,
+            onLoadMore = BrowseState::loadMore,
+            loadMoreError = if (BrowseState.loadMoreFailed) stringResource(Res.string.error) else null,
+            hasMore = BrowseState.hasMore,
         )
         selectedAlbum.value?.let { album ->
             AlbumContextMenu(

@@ -25,9 +25,13 @@ class LyricsLineRomanizationTest {
     }
 
     @Test
-    fun koreanRomanizationPreservesTtieosseugi() {
+    fun koreanRomanizationPreservesOneTtieosseugiWhenSpacingSourcesOverlap() {
         val word = WordTimestamp("녕 ", 0.0, 1.0, hasTrailingSpace = true)
 
-        assertEquals("녕  ", romanizedSyllableText(word, hasMainTrailingSpace = false))
+        assertEquals("녕 ", romanizedSyllableText(word, hasMainTrailingSpace = false))
+        assertEquals("녕 ", romanizedSyllableText(word, hasMainTrailingSpace = true))
+        assertEquals("녕 ", romanizedSyllableText(word.copy(text = "녕\u00A0", hasTrailingSpace = false)))
+        assertEquals("녕 ", romanizedSyllableText(word.copy(text = "녕", hasTrailingSpace = false), hasMainTrailingSpace = true))
+        assertEquals("녕", romanizedSyllableText(word.copy(text = "녕", hasTrailingSpace = false)))
     }
 }

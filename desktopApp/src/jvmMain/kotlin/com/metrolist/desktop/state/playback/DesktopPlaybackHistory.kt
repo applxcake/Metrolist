@@ -28,6 +28,7 @@ internal class DesktopPlaybackHistory(
         }
 
     fun onPlayingChanged(isPlaying: Boolean) {
+        if (playing == isPlaying) return
         if (isPlaying) {
             playing = true
             startedAtMs = nowMs()
@@ -46,6 +47,20 @@ internal class DesktopPlaybackHistory(
         startedAtMs = 0L
         playedMs = 0L
         playing = false
+    }
+
+    fun updateMetadata(song: SongItem) {
+        if (song.id == currentSongId) currentSong = song
+    }
+
+    fun restart(
+        song: SongItem,
+        isPlaying: Boolean,
+    ): Pair<SongItem, Long>? {
+        val previous = currentSong?.let { it to (elapsedMs() ?: 0L) }
+        reset(song.id, song)
+        onPlayingChanged(isPlaying)
+        return previous
     }
 
     suspend fun recordPreviousSong(

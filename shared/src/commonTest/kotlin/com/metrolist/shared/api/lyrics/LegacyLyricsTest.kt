@@ -94,7 +94,7 @@ class LegacyLyricsTest {
     @Test
     fun lrcMetadataRepeatedTimestampsAndPlainTextAreReadable() {
         val lines = LyricsUtils.parseLyrics("[ar:Artist]\n[ti:Title]\n[offset:200]\n[00:01] [00:03.5]Again\n<Again:1:2>\n[00:05.123]Last")
-        assertEquals(listOf(1_000L, 3_500L, 5_123L), lines.map { it.time })
+        assertEquals(listOf(1_200L, 3_700L, 5_323L), lines.map { it.time })
         assertEquals(listOf("Again", "Again", "Last"), lines.map { it.text })
         assertEquals(lines[0].words, lines[1].words)
         assertEquals(listOf("Plain", "lyrics"), LyricsUtils.parseLyrics("Plain\nlyrics").map { it.text })

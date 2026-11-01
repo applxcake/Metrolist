@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.Image
@@ -23,15 +25,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,17 +49,22 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.HomeState
+import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
+import com.metrolist.desktop.storage.DownloadState
+import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.desktop.utils.readPlaylistCover
 import com.metrolist.innertubex.InnerTubeHttpException
+import com.metrolist.shared.api.PlaylistSongAlreadyPresentException
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.db.isHistoryPlaylistId
@@ -78,17 +88,24 @@ import com.metrolist.shared.generated.resources.playlist_cover_update_failed
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.playlist_rename_action
 import com.metrolist.shared.generated.resources.playlist_unavailable
+import com.metrolist.shared.generated.resources.playlist_update_failed
+import com.metrolist.shared.generated.resources.playlist_update_partially_failed
 import com.metrolist.shared.generated.resources.remove_custom_image
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.playlist.PlaylistPartiallyUpdatedException
 import com.metrolist.shared.settings.HiddenLibraryItems
+import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -101,11 +118,13 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.XdgUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import java.awt.FileDialog
@@ -127,15 +146,21 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     val currentSongs = PlaylistAlbumState.playlistData.playlistSongs()
     val songs = remember(currentSongs) { currentSongs }
     val suggestions = PlaylistAlbumState.playlistData.playlistSuggestions()
-    var sortMode by remember { mutableStateOf(Settings.shared.playlistSongSort) }
-    var sortDirection by remember { mutableStateOf(Settings.shared.playlistSongSortDirection) }
+    val sorting =
+        Settings.shared.playlistSongSorting(
+            "playlist:${playlistInfo?.id.orEmpty()}",
+            Settings.shared.playlistSongSort,
+            Settings.shared.playlistSongSortDirection,
+        )
+    val sortMode = sorting.sort
+    val sortDirection = sorting.direction
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
-    var selectionMode by remember(playlistInfo?.id) { mutableStateOf(false) }
-    var selectedKeys by remember(playlistInfo?.id) { mutableStateOf(emptySet<String>()) }
+    val selection = rememberSelectionState(playlistInfo?.id)
+    val metadataRevision by SongMetadataState.revision.collectAsState()
     val displayedSongs =
-        remember(songs, sortMode, sortDirection, reorderMode, searchQuery) {
-            val ordered = if (reorderMode) songs else songs.sortedForPlaylist(sortMode, sortDirection)
+        remember(songs, sortMode, sortDirection, reorderMode, searchQuery, metadataRevision, PlaylistAlbumState.playlistHasMore) {
+            val ordered = if (reorderMode || PlaylistAlbumState.playlistHasMore) songs else songs.sortedForPlaylist(sortMode, sortDirection)
             ordered.filterForPlaylistSearch(searchQuery)
         }
 
@@ -149,9 +174,10 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         }
 
     fun occurrenceKey(song: SongItem): String = occurrenceKeys.getValue(song)
-    val selectedSongs = if (selectedKeys.isEmpty()) emptyList() else displayedSongs.filter { occurrenceKey(it) in selectedKeys }
+    val selectedSongs = if (selection.count == 0) emptyList() else displayedSongs.filter { selection.isSelected(occurrenceKey(it)) }
 
     val listState = HomeState.rememberListState("playlist_${playlistInfo?.id ?: "unknown"}")
+
     val playlistMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
 
@@ -168,19 +194,20 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             coverLoading = false
         }
     }
+    var editSaving by remember(playlistInfo?.id) { mutableStateOf(false) }
+    var editFailed by remember(playlistInfo?.id) { mutableStateOf(false) }
+    var removingSongs by remember(playlistInfo?.id) { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
     var editDescription by remember { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deleteFailed by remember { mutableStateOf(false) }
     var showAddSongDialog by remember { mutableStateOf(false) }
 
-    val isEditable = playlistInfo.isUserCreatedPlaylist()
+    val isEditable = playlistInfo.isUserCreatedPlaylist() && !PlaylistAlbumState.playlistHasMore
     val isLocal = playlistInfo?.isLocal == true || playlistInfo?.id?.startsWith("LP") == true
     val canRemoveFromLibrary = !isLocal && (PlaylistAlbumState.isPlaylistBookmarked || isEditable)
-    val canEditCover =
-        playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED") &&
-            (isEditable || (isLocal && playlistInfo?.id?.startsWith("LP") == true))
-    val canEditSingle = isEditable || canEditCover
+    val canEditSingle = playlistInfo != null
+    var editError by remember { mutableStateOf<Throwable?>(null) }
     var coverError by remember { mutableStateOf(false) }
     val editCoverLabel = stringResource(Res.string.edit_playlist_cover)
 
@@ -232,7 +259,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             return
         }
         val bytes = stagedDesktopCoverBytes ?: return
-        if (info.isLocal) {
+        if (info.isLocal || !info.isEditable) {
             coverScope.launch {
                 val path = withContext(Dispatchers.IO) { persistDesktopCoverBytes(bytes, info.id) }
                 if (PlaylistAlbumState.selectedPlaylistId != info.id) {
@@ -258,6 +285,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     fun openDesktopEdit() {
+        editFailed = false
         editName = playlistInfo?.title.orEmpty()
         editDescription = playlistInfo?.description.orEmpty()
         clearStagedDesktopCover()
@@ -265,15 +293,32 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     fun saveDesktopEdit() {
-        applyStagedDesktopCover()
-        if (isEditable && editName.isNotBlank()) {
-            PlaylistAlbumState.updateSelectedPlaylist(editName, editDescription) {}
+        if (editSaving) return
+        if (isEditable) {
+            if (editName.isBlank()) return
+            editSaving = true
+            editFailed = false
+            PlaylistAlbumState.updateSelectedPlaylist(editName, editDescription) { result ->
+                editSaving = false
+                val error = result.exceptionOrNull()
+                if (error == null || error is PlaylistPartiallyUpdatedException) {
+                    applyStagedDesktopCover()
+                    clearStagedDesktopCover()
+                    showRenameDialog = false
+                    editError = error
+                } else {
+                    editFailed = true
+                }
+            }
+        } else {
+            applyStagedDesktopCover()
+            clearStagedDesktopCover()
+            showRenameDialog = false
         }
-        clearStagedDesktopCover()
-        showRenameDialog = false
     }
 
     fun cancelDesktopEdit() {
+        if (editSaving) return
         clearStagedDesktopCover()
         showRenameDialog = false
     }
@@ -314,13 +359,32 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
             trackContainer = { song, _, content ->
-                SongSwipeActions(song, enabled = !reorderMode && !selectionMode, content = content)
+                SongSwipeActions(song, enabled = !reorderMode && !selection.active, content = content)
             },
-            onDownload = { DownloadManager.downloadAll(songs) },
+            onDownload =
+                if (playlistDownloadState(songs, LibraryState.downloadStates) ==
+                    DownloadState.DOWNLOADED
+                ) {
+                    null
+                } else {
+                    {
+                        playlistInfo?.let { playlist ->
+                            PlaylistAlbumState.withCompletePlaylist { DownloadManager.downloadPlaylist(playlist.id, it) }
+                        }
+                    }
+                },
+            downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
+            hasMoreSongs = PlaylistAlbumState.playlistHasMore,
+            reorderMode = reorderMode && !PlaylistAlbumState.isPlaylistReordering,
+            onReorder = { from, to -> PlaylistAlbumState.moveDisplayedSong(from, to, selectedSongs) },
+            onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
+                if (PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistHasMore) {
+                    ContainedLoadingIndicator(Modifier.padding(16.dp))
+                }
                 PlaylistAlbumState.playlistLoadError?.let { error ->
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(stringResource(Res.string.playlist_unavailable), color = colorScheme.error)
@@ -338,6 +402,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                                     )
                                 }
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.retry)) }
                     }
                 }
@@ -351,12 +416,15 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 },
             text = playlistContentText(),
             onPlayAll = {
-                if (displayedSongs.isNotEmpty()) PlayerState.playTrack(displayedSongs[0], displayedSongs)
+                PlaylistAlbumState.withCompletePlaylist { all ->
+                    val queue = all.sortedForPlaylist(sortMode, sortDirection).filterForPlaylistSearch(searchQuery)
+                    queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) }
+                }
             },
             onShuffle = {
-                if (displayedSongs.isNotEmpty()) {
-                    val shuffled = displayedSongs.shuffled()
-                    PlayerState.playTrack(shuffled[0], shuffled)
+                PlaylistAlbumState.withCompletePlaylist { all ->
+                    val shuffled = all.filterForPlaylistSearch(searchQuery).shuffled()
+                    shuffled.firstOrNull()?.let { PlayerState.playTrack(it, shuffled) }
                 }
             },
             isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
@@ -364,32 +432,32 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onTrackClick = { song, index ->
                 if (index >= displayedSongs.size) {
                     PlayerState.playTrack(song, suggestions)
-                } else if (selectionMode) {
-                    val key = occurrenceKey(song)
-                    selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
+                } else if (selection.active) {
+                    selection.toggle(occurrenceKey(song))
                 } else {
-                    PlayerState.playTrack(song, displayedSongs)
+                    PlaylistAlbumState.withCompletePlaylist { all ->
+                        PlayerState.playTrack(song, all.sortedForPlaylist(sortMode, sortDirection).filterForPlaylistSearch(searchQuery))
+                    }
                 }
             },
             onTrackLongClick = { song ->
-                if (!reorderMode) {
-                    selectionMode = true
-                    selectedKeys = selectedKeys + occurrenceKey(song)
-                }
+                if (!reorderMode) selection.begin(occurrenceKey(song))
             },
             trackTrailingContent = { song, _ ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (selectionMode) {
+                    if (selection.active) {
                         val key = occurrenceKey(song)
-                        Checkbox(checked = key in selectedKeys, onCheckedChange = {
-                            selectedKeys = if (key in selectedKeys) selectedKeys - key else selectedKeys + key
-                        })
-                    }
-                    IconButton(onClick = {
-                        menuSong = song
-                        playlistMenu.open()
-                    }) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
+                    } else {
+                        IconButton(
+                            onClick = {
+                                menuSong = song
+                                playlistMenu.open()
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        }
                     }
                 }
             },
@@ -412,18 +480,23 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     sort = sortMode,
                     sortDirection = sortDirection,
                     reorderMode = reorderMode,
-                    canReorder = isEditable,
+                    canReorder = isEditable && !PlaylistAlbumState.playlistHasMore && !PlaylistAlbumState.isPlaylistReordering,
                     onSortChange = {
-                        sortMode = it
-                        Settings.shared.playlistSongSort = it
+                        val selected = it
+                        PlaylistAlbumState.withCompletePlaylist {
+                            Settings.shared.setPlaylistSongSorting(
+                                "playlist:${playlistInfo?.id.orEmpty()}",
+                                SavedPlaylistSongSorting(selected, Settings.shared.playlistSongSortDirection),
+                            )
+                        }
                     },
                     onSortDirectionChange = {
-                        sortDirection = it
-                        Settings.shared.playlistSongSortDirection = it
+                        Settings.shared.setPlaylistSongSorting(
+                            "playlist:${playlistInfo?.id.orEmpty()}",
+                            SavedPlaylistSongSorting(sortMode, it),
+                        )
                     },
                     onReorderModeChange = {
-                        selectionMode = false
-                        selectedKeys = emptySet()
                         searchQuery = ""
                         reorderMode = it
                     },
@@ -431,18 +504,16 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 )
             },
             selectionControls = {
-                if (selectionMode) {
+                if (selection.active) {
+                    val displayedKeys = displayedSongs.map(::occurrenceKey)
                     SongSelectionControls(
                         selectedCount = selectedSongs.size,
-                        allSelected = displayedSongs.isNotEmpty() && displayedSongs.all { occurrenceKey(it) in selectedKeys },
-                        onDone = {
-                            selectionMode = false
-                            selectedKeys = emptySet()
-                        },
-                        onSelectAll = {
-                            val keys = displayedSongs.mapTo(mutableSetOf(), ::occurrenceKey)
-                            selectedKeys = if (selectedKeys.containsAll(keys)) selectedKeys - keys else selectedKeys + keys
-                        },
+                        selectedSongs = selectedSongs,
+                        onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } } },
+                        allSelected = selection.allSelected(displayedKeys),
+                        onDone = selection::exit,
+                        onSelectAll = { selection.toggleAll(displayedKeys) },
                         onPlayNext = { PlayerState.playNext(selectedSongs) },
                         onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
                         onDownload = { DownloadManager.downloadAll(selectedSongs) },
@@ -450,9 +521,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         onRemove =
                             if (isEditable) {
                                 {
-                                    PlaylistAlbumState.removeSongs(selectedSongs)
-                                    selectedKeys = emptySet()
-                                    selectionMode = false
+                                    if (!removingSongs) {
+                                        removingSongs = true
+                                        PlaylistAlbumState.removeSongs(selectedSongs) { result ->
+                                            removingSongs = false
+                                            if (result.isSuccess) selection.exit()
+                                        }
+                                    }
                                 }
                             } else {
                                 null
@@ -475,14 +550,20 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                 removeLabel = stringResource(Res.string.remove_from_playlist),
                 onMoveUp =
-                    if (isEditable && !reorderMode) {
-                        { PlaylistAlbumState.moveSong(song, -1) }
+                    if (isEditable && !reorderMode && !PlaylistAlbumState.isPlaylistReordering) {
+                        {
+                            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                            PlaylistAlbumState.moveSong(song, -1)
+                        }
                     } else {
                         null
                     },
                 onMoveDown =
-                    if (isEditable && !reorderMode) {
-                        { PlaylistAlbumState.moveSong(song, 1) }
+                    if (isEditable && !reorderMode && !PlaylistAlbumState.isPlaylistReordering) {
+                        {
+                            listState.requestScrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                            PlaylistAlbumState.moveSong(song, 1)
+                        }
                     } else {
                         null
                     },
@@ -493,7 +574,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         playlistInfo?.let { playlist ->
             PlaylistContextMenu(
                 playlist = playlist,
-                songs = songs,
+                songs = songs.takeUnless { PlaylistAlbumState.playlistHasMore }.orEmpty(),
                 expanded = playlistActionsMenu.expanded,
                 offset = playlistActionsMenu.offset,
                 onRename =
@@ -569,25 +650,33 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            TextButton(onClick = { pickDesktopCover() }) {
+                            TextButton(onClick = { pickDesktopCover() }, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(Res.string.choose_from_library))
                             }
                             if (stagedDesktopCoverPath != null || hasDesktopCustom) {
-                                TextButton(onClick = {
-                                    clearStagedDesktopCover()
-                                    stagedDesktopCoverRemove = true
-                                }) { Text(stringResource(Res.string.remove_custom_image)) }
+                                TextButton(
+                                    onClick = {
+                                        clearStagedDesktopCover()
+                                        stagedDesktopCoverRemove = true
+                                    },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) { Text(stringResource(Res.string.remove_custom_image)) }
                             }
                         }
                     }
+                    if (editFailed) {
+                        Text(stringResource(Res.string.playlist_update_failed), color = colorScheme.error)
+                    }
                     if (isEditable) {
                         OutlinedTextField(
+                            enabled = !editSaving,
                             value = editName,
                             onValueChange = { editName = it },
                             label = { Text(stringResource(Res.string.playlist_name)) },
                             singleLine = true,
                         )
                         OutlinedTextField(
+                            enabled = !editSaving,
                             value = editDescription,
                             onValueChange = { editDescription = it },
                             label = { Text(stringResource(Res.string.description)) },
@@ -599,14 +688,19 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             confirmButton = {
                 if (isEditable) {
                     TextButton(
-                        enabled = editName.isNotBlank() && !coverLoading,
+                        enabled = editName.isNotBlank() && !coverLoading && !editSaving,
                         onClick = { saveDesktopEdit() },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.playlist_rename_action)) }
                 } else {
-                    TextButton(enabled = !coverLoading, onClick = { saveDesktopEdit() }) { Text(stringResource(Res.string.done)) }
+                    TextButton(enabled = !coverLoading, onClick = {
+                        saveDesktopEdit()
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.done)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { cancelDesktopEdit() }) { Text(stringResource(Res.string.cancel)) } },
+            dismissButton = {
+                TextButton(onClick = { cancelDesktopEdit() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+            },
         )
     }
 
@@ -651,6 +745,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(if (isLocal || isEditable) Res.string.delete else Res.string.remove_from_library))
                 }
@@ -662,6 +757,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         deleteFailed = false
                     },
                     modifier = Modifier.focusRequester(cancelFocusRequester),
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.cancel)) }
             },
         )
@@ -671,18 +767,54 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         AddSongDialog(
             existingSongIds = songs.mapTo(mutableSetOf()) { it.id },
             onDismiss = { showAddSongDialog = false },
-            onAddSong = { song, _ ->
-                PlaylistAlbumState.addSong(song) { }
+            onAddSong = { song, allowDuplicate ->
+                PlaylistAlbumState.addSong(song, allowDuplicate) { result ->
+                    result.onFailure { error ->
+                        coverScope.launch {
+                            val message =
+                                if (error is PlaylistSongAlreadyPresentException) {
+                                    getString(Res.string.song_already_in_playlist, song.title)
+                                } else {
+                                    getString(Res.string.error_occurred)
+                                }
+                            AppState.snackbarHostState.showSnackbar(message)
+                        }
+                    }
+                }
             },
         )
     }
 
+    editError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { editError = null },
+            confirmButton = {
+                TextButton(onClick = { editError = null }) { Text(stringResource(Res.string.ok)) }
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (error is PlaylistPartiallyUpdatedException) {
+                            Res.string.playlist_update_partially_failed
+                        } else {
+                            Res.string.playlist_update_failed
+                        },
+                    ),
+                )
+            },
+        )
+    }
     if (coverError) {
         AlertDialog(
             onDismissRequest = { coverError = false },
             title = { Text(stringResource(Res.string.edit_playlist_cover)) },
             text = { Text(stringResource(Res.string.playlist_cover_update_failed)) },
-            confirmButton = { TextButton(onClick = { coverError = false }) { Text(stringResource(Res.string.ok)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { coverError = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.ok)) }
+            },
         )
     }
 }

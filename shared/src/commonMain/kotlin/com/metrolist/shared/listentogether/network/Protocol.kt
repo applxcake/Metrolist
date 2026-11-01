@@ -52,6 +52,35 @@ object MessageTypes {
     const val SUGGESTION_APPROVED = "suggestion_approved"
     const val SUGGESTION_REJECTED = "suggestion_rejected"
     const val SERVER_CAPABILITIES = "server_capabilities"
+    const val ACK = "ack"
+    const val SERVER_RESTARTING = "server_restarting"
+    const val SUGGESTION_SUBMITTED = "suggestion_submitted"
+}
+
+/** Optional protocol features negotiated through [ClientCapabilities.features]. */
+object ProtocolFeatures {
+    const val REQUEST_ID = "request_id"
+    const val ORIGIN_TAG = "origin_tag"
+    const val DRIFT_REPORT = "drift_report"
+    const val DESYNC_CANARY = "desync_canary"
+    const val SERVER_RESTARTING = "server_restarting"
+    const val SUGGESTION_ACK = "suggestion_ack"
+    const val REPLACE_QUEUE = "replace_queue"
+    const val HOST_SEQUENCE = "host_sequence"
+    const val TRACK_REVISION = "track_revision"
+
+    val supported =
+        listOf(
+            REQUEST_ID,
+            ORIGIN_TAG,
+            DRIFT_REPORT,
+            DESYNC_CANARY,
+            SERVER_RESTARTING,
+            SUGGESTION_ACK,
+            REPLACE_QUEUE,
+            HOST_SEQUENCE,
+            TRACK_REVISION,
+        )
 }
 
 object RejectionReasons {
@@ -116,6 +145,7 @@ data class RoomState(
     val volume: Float = 1f,
     val queue: List<TrackInfo> = emptyList(),
     val revision: Long = 0L,
+    @SerialName("queue_title") val queueTitle: String? = null,
 )
 
 // Request payloads
@@ -155,12 +185,23 @@ data class PlaybackActionPayload(
     @SerialName("server_time") val serverTime: Long? = null,
     val revision: Long = 0L,
     @SerialName("captured_at_server_time") val capturedAtServerTime: Long? = null,
+    @SerialName("replace_queue") val replaceQueue: Boolean = false,
+    @SerialName("origin_user_id") val originUserId: String? = null,
+    @SerialName("host_sequence") val hostSequence: Long = 0L,
 )
 
 @Serializable
 data class PingPayload(
     @SerialName("client_time") val clientTime: Long,
     val sequence: Long,
+    /** Drift report: playback position of [trackId] at [positionCapturedAtServerTime]. */
+    @SerialName("has_position") val hasPosition: Boolean = false,
+    @SerialName("track_id") val trackId: String? = null,
+    val position: Long = 0L,
+    @SerialName("position_captured_at_server_time") val positionCapturedAtServerTime: Long = 0L,
+    /** Desync canary: [roomStateHash] of the room state this client believes in. */
+    @SerialName("has_state_hash") val hasStateHash: Boolean = false,
+    @SerialName("state_hash") val stateHash: Long = 0L,
 )
 
 @Serializable
@@ -169,11 +210,15 @@ data class PongPayload(
     @SerialName("server_receive_time") val serverReceiveTime: Long,
     @SerialName("server_send_time") val serverSendTime: Long,
     val sequence: Long,
+    @SerialName("drift_valid") val driftValid: Boolean = false,
+    @SerialName("drift_ms") val driftMs: Long = 0L,
+    @SerialName("state_mismatch") val stateMismatch: Boolean = false,
 )
 
 @Serializable
 data class BufferReadyPayload(
     @SerialName("track_id") val trackId: String,
+    @SerialName("track_revision") val trackRevision: Long = 0L,
 )
 
 @Serializable
@@ -305,6 +350,7 @@ data class SyncStatePayload(
     val queue: List<TrackInfo>? = null,
     val volume: Float? = null,
     val revision: Long = 0L,
+    @SerialName("queue_title") val queueTitle: String? = null,
 )
 
 // Reconnection payloads
@@ -339,6 +385,7 @@ data class ClientCapabilities(
     @SerialName("supports_protobuf") val supportsProtobuf: Boolean,
     @SerialName("supports_compression") val supportsCompression: Boolean,
     @SerialName("client_version") val clientVersion: String,
+    val features: List<String> = emptyList(),
 )
 
 @Serializable
@@ -346,4 +393,55 @@ data class ServerCapabilities(
     @SerialName("supports_protobuf") val supportsProtobuf: Boolean,
     @SerialName("supports_compression") val supportsCompression: Boolean,
     @SerialName("server_version") val serverVersion: String,
+    val features: List<String> = emptyList(),
+    @SerialName("can_host") val canHost: Boolean = false,
 )
+
+/** Sent before a graceful server restart (feature server_restarting). */
+@Serializable
+data class ServerRestartingPayload(
+    @SerialName("eta_ms") val etaMs: Long,
+    val reason: String? = null,
+)
+
+/** Tells a guest the ID of the suggestion it submitted (feature suggestion_ack). */
+@Serializable
+data class SuggestionSubmittedPayload(
+    @SerialName("suggestion_id") val suggestionId: String,
+    @SerialName("track_info") val trackInfo: TrackInfo,
+)
+
+/**
+ * Desync canary hash: CRC-32 (IEEE) of the current track ID followed by every
+ * upcoming queue track ID, each terminated by a newline. Must match the server.
+ */
+fun roomStateHash(
+    currentTrackId: String?,
+    queue: List<TrackInfo>,
+): Long {
+    var crc = 0xFFFFFFFFL
+
+    fun update(bytes: ByteArray) {
+        for (byte in bytes) {
+            crc = crc xor (byte.toLong() and 0xFF)
+            repeat(8) { crc = if (crc and 1L != 0L) (crc ushr 1) xor 0xEDB88320L else crc ushr 1 }
+        }
+    }
+    val newline = byteArrayOf('\n'.code.toByte())
+    currentTrackId?.let { update(it.encodeToByteArray()) }
+    update(newline)
+    queue.forEach {
+        update(it.id.encodeToByteArray())
+        update(newline)
+    }
+    return crc xor 0xFFFFFFFFL
+}
+
+internal fun validateRoomResponse(
+    roomCode: String,
+    userId: String,
+    state: RoomState,
+) {
+    require(roomCode.isNotBlank() && userId.isNotBlank() && state.hostId.isNotBlank()) { "Missing room identifiers" }
+    require(state.roomCode == roomCode) { "Room state does not match response" }
+}

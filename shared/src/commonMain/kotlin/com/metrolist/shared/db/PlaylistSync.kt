@@ -1,12 +1,17 @@
 package com.metrolist.shared.db
 
+import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.parseDisplayCount
+import com.metrolist.shared.playlist.LibraryDeletionTracker
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -35,6 +40,7 @@ suspend fun MusicDatabase.syncRemotePlaylists(remotePlaylists: Iterable<Playlist
         val dao = dao()
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         remotePlaylists.forEach { item ->
+            if (LibraryDeletionTracker.isDeleted(item)) return@forEach
             val existing = dao.findPlaylistEntity(item.id)
             dao.upsert(
                 existing?.copy(
@@ -68,13 +74,16 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
     songs: List<SongItem>,
 ) = withDatabaseTransaction {
     val dao = dao()
+    if (LibraryDeletionTracker.isDeleted(playlist) || LibraryDeletionTracker.isDeleted("playlist:${requestedId.removePrefix("VL")}")) {
+        return@withDatabaseTransaction
+    }
     val existing = dao.findPlaylistEntity(requestedId)
     if (existing != null && existing.browseId == null) return@withDatabaseTransaction
     val entity =
         (existing ?: PlaylistEntity(id = requestedId, name = playlist.title, bookmarkedAt = null)).copy(
             name = playlist.title,
             browseId = (existing?.browseId ?: requestedId).removePrefix("VL"),
-            thumbnailUrl = playlist.thumbnail,
+            thumbnailUrl = playlist.thumbnail.takeUnless { it == playlist.customThumbnail } ?: existing?.thumbnailUrl,
             isEditable = playlist.isEditable || existing?.isEditable == true,
             remoteSongCount = songs.size,
             description = playlist.description,
@@ -89,17 +98,77 @@ suspend fun MusicDatabase.cacheRemotePlaylist(
     }
 }
 
+internal suspend fun MusicDatabase.repairRemotePlaylistMembership(
+    repository: YouTubeRepository,
+    playlists: List<PlaylistItem>,
+    isCurrent: () -> Boolean,
+) {
+    val dao = dao()
+    for (playlist in playlists.distinctBy { it.id.removePrefix("VL") }) {
+        if (!isCurrent()) return
+        if (playlist.isLocal || LibraryDeletionTracker.isDeleted(playlist)) continue
+        val entity = dao.findPlaylistEntity(playlist.id) ?: continue
+        if (entity.isLocal || entity.browseId == null) continue
+        val count = dao.localPlaylistSongCount(entity.id)
+        val expectedCount = entity.remoteSongCount
+        if (expectedCount != null && expectedCount > 0 && count >= expectedCount) continue
+        if (expectedCount == 0 && count == 0 && entity.isAutoSync) continue
+        try {
+            val firstPage = repository.getPlaylistPageData(entity.browseId, applyContentFilters = false)
+            val page = repository.completePlaylistPage(firstPage, applyContentFilters = false)
+            if (!isCurrent()) return
+            if (page.isOffline) continue
+            val header = page.sections["header"]?.firstOrNull() as? PlaylistItem ?: continue
+            withDatabaseTransaction {
+                if (isCurrent() && dao.findPlaylistEntity(entity.id) != null) {
+                    cacheRemotePlaylist(entity.id, header, page.songs)
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep existing membership and retry on the next library refresh.
+        }
+    }
+}
+
+suspend fun MusicDatabase.cachedRemotePlaylistSections(id: String): Map<String, List<YTItem>>? {
+    val entity = dao().findPlaylistEntity(id) ?: return null
+    val browseId = entity.browseId ?: return null
+    val rows = dao().playlistSongs(entity.id).first()
+    if (rows.isEmpty()) return null
+    val songs = rows.map { it.song.toSongItem().copy(playlistSetVideoId = it.map.setVideoId) }
+    val header =
+        PlaylistItem(
+            id = browseId,
+            title = entity.name,
+            thumbnail = entity.thumbnailUrl,
+            songCount = (entity.remoteSongCount ?: songs.size).toString(),
+            isEditable = entity.isEditable,
+            description = entity.description,
+        )
+    return mapOf("header" to listOf(header), "Tracks" to songs)
+}
+
 suspend fun MusicDatabase.loadAndCachePlaylist(
     repository: YouTubeRepository,
     id: String,
-): Map<String, List<YTItem>> {
+    onFirstPage: suspend (PlaylistPage) -> Unit = {},
+): Map<String, List<YTItem>> = loadAndCachePlaylistPage(repository, id, onFirstPage).sections
+
+suspend fun MusicDatabase.loadAndCachePlaylistPage(
+    repository: YouTubeRepository,
+    id: String,
+    onFirstPage: suspend (PlaylistPage) -> Unit = {},
+): PlaylistPage {
     val remoteId = dao().findPlaylistEntity(id)?.browseId ?: id
-    val page =
-        repository.completePlaylistPage(
-            repository.getPlaylistPageData(remoteId, applyContentFilters = false),
-            applyContentFilters = false,
-        )
-    val header = checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem)
-    cacheRemotePlaylist(id, header, page.songs)
-    return page.sections
+    val firstPage = repository.getPlaylistPageData(remoteId, applyContentFilters = false)
+    onFirstPage(firstPage)
+    val page = repository.completePlaylistPage(firstPage, applyContentFilters = false)
+    val header =
+        checkNotNull(page.sections["header"]?.firstOrNull() as? PlaylistItem).let { playlist ->
+            playlist.copy(isEditable = playlist.isEditable || dao().findPlaylistEntity(id)?.isEditable == true)
+        }
+    if (!page.isOffline) cacheRemotePlaylist(id, header, page.songs)
+    return page.copy(sections = page.sections + ("header" to listOf(header)))
 }

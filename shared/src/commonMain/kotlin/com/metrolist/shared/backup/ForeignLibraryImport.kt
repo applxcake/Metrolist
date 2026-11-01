@@ -31,6 +31,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -51,6 +52,9 @@ enum class ForeignLibraryFamily {
 
     /** SimpMusic and its Echo fork. */
     SIMPMUSIC,
+
+    /** Prism database plus optional library files in its backup archive. */
+    PRISM,
 }
 
 data class ForeignArtist(
@@ -72,6 +76,10 @@ data class ForeignSong(
     val inLibraryAt: Long? = null,
     val totalPlayTimeMs: Long = 0,
     val isLocal: Boolean = false,
+    val isVideo: Boolean = false,
+    val isUploaded: Boolean = false,
+    val isEpisode: Boolean = false,
+    val isLive: Boolean = false,
 )
 
 data class ForeignPlaylist(
@@ -79,6 +87,10 @@ data class ForeignPlaylist(
     val browseId: String?,
     val songIds: List<String>,
     val isEditable: Boolean = false,
+    val description: String? = null,
+    val createdAt: Long? = null,
+    val updatedAt: Long? = null,
+    val thumbnailUrl: String? = null,
 )
 
 data class ForeignPlay(
@@ -142,6 +154,9 @@ fun SQLiteConnection.detectForeignLibraryFamily(): ForeignLibraryFamily? {
         has("song", "videoId", "title", "liked") && has("local_playlist", "id", "title") &&
             has("pair_song_local_playlist", "playlistId", "songId", "position") -> ForeignLibraryFamily.SIMPMUSIC
 
+        has("songs", "id", "title", "artistName", "durationSec", "liked", "likedAt", "lastPlayed") &&
+            has("play_events", "id", "songId", "timestamp", "playedMs") -> ForeignLibraryFamily.PRISM
+
         else -> null
     }
 }
@@ -156,6 +171,7 @@ fun SQLiteConnection.readForeignLibrary(): ForeignLibrary {
         ForeignLibraryFamily.VIMUSIC -> readViMusic(ViMusicNames.VIMUSIC, tables)
         ForeignLibraryFamily.KREATE -> readViMusic(ViMusicNames.KREATE, tables)
         ForeignLibraryFamily.SIMPMUSIC -> readSimpMusic(tables)
+        ForeignLibraryFamily.PRISM -> readPrism()
     }
 }
 
@@ -465,6 +481,56 @@ private fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): Fo
     return ForeignLibrary(ForeignLibraryFamily.SIMPMUSIC, songs, localPlaylists + savedPlaylists, plays, artists, albums)
 }
 
+private fun SQLiteConnection.readPrism(): ForeignLibrary {
+    val plays =
+        rows("SELECT songId, timestamp, playedMs FROM play_events ORDER BY timestamp, id") { row ->
+            ForeignPlay(row.text("songId").orEmpty(), row.long("timestamp") ?: 0, row.long("playedMs") ?: 0)
+        }
+    val playTime =
+        plays.filter { it.playedAt > 0 }.groupBy(ForeignPlay::songId).mapValues { (_, events) ->
+            events.sumOf { it.playTimeMs.coerceAtLeast(0) }
+        }
+    val songs =
+        rows("SELECT * FROM songs") { row ->
+            val id = row.text("id").orEmpty()
+            // Prism used a display placeholder for missing artist metadata before storing exact JSON credits.
+            val artists = row.text("artistsJson")?.let { runCatching { prismArtists(it) }.getOrNull() }
+            ForeignSong(
+                id = id,
+                title = row.text("title").orEmpty(),
+                artists =
+                    artists ?: row
+                        .text("artistName")
+                        .orEmpty()
+                        .takeUnless { it == "Unknown artist" && row.text("artistId") == null }
+                        .orEmpty()
+                        .split(", ")
+                        .filter(String::isNotBlank)
+                        .mapIndexed { index, name ->
+                            ForeignArtist(row.text("artistId")?.youtubeChannelId().takeIf { index == 0 }, name)
+                        },
+                albumId = row.text("albumId"),
+                albumName = row.text("albumTitle"),
+                durationSeconds = row.long("durationSec")?.toInt()?.takeIf { it > 0 },
+                thumbnailUrl = row.text("thumbnail"),
+                liked = row.long("liked") == 1L,
+                likedAt = row.long("likedAt")?.takeIf { it > 0 },
+                totalPlayTimeMs = playTime[id] ?: 0,
+                isLocal = id.startsWith("local:"),
+                isVideo = row.long("isVideo") == 1L,
+            )
+        }
+    // lastPlayed records track starts, not completed listening; do not invent events or durations from it.
+    return ForeignLibrary(ForeignLibraryFamily.PRISM, songs, emptyList(), plays, emptyList(), emptyList())
+}
+
+internal fun prismArtists(json: String): List<ForeignArtist> =
+    Json.parseToJsonElement(json).jsonArray.mapNotNull { element ->
+        val artist = element as? JsonObject ?: return@mapNotNull null
+        val name = (artist["name"] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+        ForeignArtist((artist["id"] as? JsonPrimitive)?.contentOrNull?.youtubeChannelId(), name)
+    }
+
 private fun SQLiteConnection.bookmarks(
     tables: Map<String, Set<String>>,
     table: String,
@@ -493,7 +559,7 @@ suspend fun MusicDatabase.importForeignLibrary(
     onNewLikes: (List<SongItem>) -> Unit = SongLikeState::appendLikes,
 ): ForeignImportSummary {
     val now = Clock.System.now().toEpochMilliseconds()
-    val sourceSongs = library.songs.filter { !it.isLocal && isYouTubeVideoId(it.id) }.associateBy(ForeignSong::id)
+    val sourceSongs = library.songs.filter { !it.isLocal && !it.isLive && isYouTubeVideoId(it.id) }.associateBy(ForeignSong::id)
     val wanted =
         buildSet {
             library.songs.forEach { if (it.liked || it.inLibraryAt != null || it.totalPlayTimeMs > 0) add(it.id) }
@@ -552,11 +618,18 @@ suspend fun MusicDatabase.importForeignLibrary(
                     isEditable = source.browseId == null || source.isEditable,
                     isLocal = source.browseId == null,
                     remoteSongCount = songIds.size.takeIf { source.browseId != null },
-                    thumbnailUrl = songIds.firstNotNullOfOrNull { sourceSongs[it]?.thumbnailUrl },
+                    thumbnailUrl = source.thumbnailUrl ?: songIds.firstNotNullOfOrNull { sourceSongs[it]?.thumbnailUrl },
+                    description = source.description,
+                    createdAt = (source.createdAt ?: now).timestamp(),
+                    lastUpdateTime = (source.updatedAt ?: now).timestamp(),
                 ).also { dao.insert(it) }
             var position = dao.nextPlaylistPosition(target.id)
+            val existingCounts = dao.playlistSongMaps(target.id, 0).groupingBy { it.songId }.eachCount()
+            val sourceCounts = mutableMapOf<String, Int>()
             songIds.forEach { songId ->
-                if (dao.checkInPlaylist(target.id, songId) == 0) {
+                val occurrence = (sourceCounts[songId] ?: 0) + 1
+                sourceCounts[songId] = occurrence
+                if (occurrence > (existingCounts[songId] ?: 0)) {
                     dao.insert(PlaylistSongMap(playlistId = target.id, songId = songId, position = position++))
                 }
             }
@@ -630,6 +703,13 @@ private fun ForeignSong.toSongItem() =
         album = albumName?.let { AlbumTiny(albumId, it) },
         duration = durationSeconds?.toLong(),
         isExplicit = explicit,
+        isUploaded = isUploaded,
+        musicVideoType =
+            when {
+                isEpisode -> "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+                isVideo -> "MUSIC_VIDEO_TYPE_OMV"
+                else -> null
+            },
     )
 
 private fun Long.timestamp(): LocalDateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.UTC)

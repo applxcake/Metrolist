@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.utils.getSystemLanguage
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,12 +13,14 @@ class DesktopLocaleManagerTest {
         assertEquals(DesktopLocaleManager.SYSTEM, DesktopLocaleManager.normalize("SYSTEM_DEFAULT"))
         assertEquals(DesktopLocaleManager.SYSTEM, DesktopLocaleManager.normalize("system"))
         assertEquals("pt-BR", DesktopLocaleManager.normalize("pt_BR"))
+        assertEquals("hi-Latn", DesktopLocaleManager.selectionTag("hin"))
     }
 
     @Test
     fun convertsAndroidResourceQualifiersToLanguageTags() {
         assertEquals("pt-BR", DesktopLocaleManager.languageTagFromValuesDirectory("values-pt-rBR"))
         assertEquals("sr-Latn", DesktopLocaleManager.languageTagFromValuesDirectory("values-b+sr+Latn"))
+        assertEquals("hi-Latn", DesktopLocaleManager.languageTagFromValuesDirectory("values-b+hi+Latn"))
         assertEquals("de", DesktopLocaleManager.languageTagFromValuesDirectory("values-de"))
     }
 
@@ -48,6 +51,7 @@ class DesktopLocaleManagerTest {
 
             assertEquals(Locale.forLanguageTag(appLanguage), Locale.getDefault())
             assertEquals(systemLocale, DesktopLocaleManager.systemLocale)
+            assertEquals(systemLocale.language, getSystemLanguage())
         } finally {
             Locale.setDefault(previousDefault)
         }

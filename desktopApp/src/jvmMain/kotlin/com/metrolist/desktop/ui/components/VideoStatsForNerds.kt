@@ -38,18 +38,26 @@ import com.metrolist.desktop.state.app.UiState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.video_stats_av_sync
+import com.metrolist.shared.generated.resources.video_stats_av_sync_value
 import com.metrolist.shared.generated.resources.video_stats_close
+import com.metrolist.shared.generated.resources.video_stats_codec_bitrate_value
 import com.metrolist.shared.generated.resources.video_stats_color_space
 import com.metrolist.shared.generated.resources.video_stats_container_format
 import com.metrolist.shared.generated.resources.video_stats_current_fps
 import com.metrolist.shared.generated.resources.video_stats_date
 import com.metrolist.shared.generated.resources.video_stats_dropped_frames
+import com.metrolist.shared.generated.resources.video_stats_dropped_frames_value
+import com.metrolist.shared.generated.resources.video_stats_fps_value
+import com.metrolist.shared.generated.resources.video_stats_latency_value
 import com.metrolist.shared.generated.resources.video_stats_media_stream
+import com.metrolist.shared.generated.resources.video_stats_media_stream_value
 import com.metrolist.shared.generated.resources.video_stats_mv_source
 import com.metrolist.shared.generated.resources.video_stats_na
 import com.metrolist.shared.generated.resources.video_stats_position_vol
+import com.metrolist.shared.generated.resources.video_stats_position_volume_value
 import com.metrolist.shared.generated.resources.video_stats_render_latency
 import com.metrolist.shared.generated.resources.video_stats_resolution
+import com.metrolist.shared.generated.resources.video_stats_resolution_optimal_value
 import com.metrolist.shared.generated.resources.video_stats_stream_source
 import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.video_stats_video_id_cpn
@@ -121,7 +129,7 @@ fun VideoStatsForNerdsOverlay(
                     stringResource(
                         Res.string.video_stats_na,
                     )
-                }} / ${stats.cpn.ifBlank { stringResource(Res.string.video_stats_na) }}",
+                }} /\u00a0${stats.cpn.ifBlank { stringResource(Res.string.video_stats_na) }}",
                 trailingContent = {
                     Text(
                         text = stringResource(Res.string.video_stats_close),
@@ -146,7 +154,11 @@ fun VideoStatsForNerdsOverlay(
             // Row 3: Video Codec
             val videoCodecInfo =
                 if (stats.videoCodec.isNotBlank()) {
-                    "${stats.videoCodec}${if (stats.videoBitrateKbps > 0) " (${stats.videoBitrateKbps} kbps)" else ""}"
+                    if (stats.videoBitrateKbps > 0) {
+                        stringResource(Res.string.video_stats_codec_bitrate_value, stats.videoCodec, stats.videoBitrateKbps)
+                    } else {
+                        stats.videoCodec
+                    }
                 } else {
                     stringResource(Res.string.video_stats_na)
                 }
@@ -163,27 +175,45 @@ fun VideoStatsForNerdsOverlay(
             // Row 4: Resolution
             val resText =
                 if (stats.videoResolution.isNotBlank()) {
-                    "${stats.videoResolution}${if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) " (Optimal: ${stats.optimalResolution})" else ""}"
+                    if (stats.optimalResolution.isNotBlank() && stats.optimalResolution != stats.videoResolution) {
+                        stringResource(Res.string.video_stats_resolution_optimal_value, stats.videoResolution, stats.optimalResolution)
+                    } else {
+                        stats.videoResolution
+                    }
                 } else {
                     stringResource(Res.string.video_stats_na)
                 }
             StatRow(stringResource(Res.string.video_stats_resolution), resText)
 
             // Row 5: Current FPS
-            val fpsText = "%.2f / %.2f nominal".format(stats.fps, stats.targetFps)
+            val fpsText = stringResource(Res.string.video_stats_fps_value, "%.2f".format(stats.fps), "%.2f".format(stats.targetFps))
             StatRow(stringResource(Res.string.video_stats_current_fps), fpsText)
 
             // Row 6: Dropped Frames
             val frameStatsText =
-                "${stats.droppedFrames} / $totalFramesCount dropped (%.2f%%)".format(dropPercent)
+                stringResource(
+                    Res.string.video_stats_dropped_frames_value,
+                    stats.droppedFrames,
+                    totalFramesCount,
+                    "%.2f".format(dropPercent),
+                )
             StatRow(stringResource(Res.string.video_stats_dropped_frames), frameStatsText)
 
             // Row 7: A/V Sync (Drift)
-            val syncText = "$sign$syncOffset ms (PTS: ${formatDuration(stats.videoPtsMs)} | Audio: ${formatDuration(stats.audioClockMs)})"
+            val syncText =
+                stringResource(
+                    Res.string.video_stats_av_sync_value,
+                    "$sign$syncOffset",
+                    formatDuration(stats.videoPtsMs),
+                    formatDuration(stats.audioClockMs),
+                )
             StatRow(stringResource(Res.string.video_stats_av_sync), syncText)
 
             // Row 8: Render Latency
-            StatRow(stringResource(Res.string.video_stats_render_latency), "%.2f ms".format(stats.renderDurationMs))
+            StatRow(
+                stringResource(Res.string.video_stats_render_latency),
+                stringResource(Res.string.video_stats_latency_value, "%.2f".format(stats.renderDurationMs)),
+            )
 
             // Row 9: Color Space
             val colorSpaceText =
@@ -208,14 +238,25 @@ fun VideoStatsForNerdsOverlay(
                 val readMb = stats.streamPositionBytes.toDouble() / (1024 * 1024)
                 val totalMb = stats.mediaSizeBytes.toDouble() / (1024 * 1024)
                 val pct = (stats.streamPositionBytes.toDouble() / stats.mediaSizeBytes) * 100.0
-                StatRow(stringResource(Res.string.video_stats_media_stream), "%.1f / %.1f MB (%.1f%%)".format(readMb, totalMb, pct))
+                StatRow(
+                    stringResource(Res.string.video_stats_media_stream),
+                    stringResource(
+                        Res.string.video_stats_media_stream_value,
+                        "%.1f".format(readMb),
+                        "%.1f".format(totalMb),
+                        "%.1f".format(pct),
+                    ),
+                )
             }
 
             // Row 12: Position / Volume
             val currentPosMs = stats.audioClockMs
-            val posStr = "${formatDuration(currentPosMs)} / ${formatDuration(totalDurationMs)}"
+            val posStr = "${formatDuration(currentPosMs)} /\u00a0${formatDuration(totalDurationMs)}"
             val volumeStr = "${(stats.volume * 100).roundToInt()}%"
-            StatRow(stringResource(Res.string.video_stats_position_vol), "$posStr | Vol: $volumeStr")
+            StatRow(
+                stringResource(Res.string.video_stats_position_vol),
+                stringResource(Res.string.video_stats_position_volume_value, posStr, volumeStr),
+            )
 
             // Row 13: Date
             StatRow(stringResource(Res.string.video_stats_date), currentDateTime)

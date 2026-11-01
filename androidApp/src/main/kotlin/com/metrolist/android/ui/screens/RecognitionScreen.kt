@@ -1,9 +1,13 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -11,12 +15,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,7 +52,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,24 +63,30 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -112,10 +120,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.recognition.MusicRecognitionService
+import com.metrolist.android.recognition.RecognitionWidgetService
 import com.metrolist.android.ui.screens.settings.SettingsSubScreen
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.RecognitionHistory
@@ -124,6 +140,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_playlist
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.device_has_no_microphone
@@ -142,10 +159,15 @@ import com.metrolist.shared.generated.resources.recognition
 import com.metrolist.shared.generated.resources.recognition_error
 import com.metrolist.shared.generated.resources.recognition_history
 import com.metrolist.shared.generated.resources.recognition_history_earlier
+import com.metrolist.shared.generated.resources.recognition_history_save_failed
 import com.metrolist.shared.generated.resources.recognition_listening_hint
 import com.metrolist.shared.generated.resources.recognition_match_found
+import com.metrolist.shared.generated.resources.recognition_microphone_permission_description
+import com.metrolist.shared.generated.resources.recognition_microphone_permission_not_granted
 import com.metrolist.shared.generated.resources.recognition_no_match_message
+import com.metrolist.shared.generated.resources.recognize
 import com.metrolist.shared.generated.resources.search_recognized_songs
+import com.metrolist.shared.generated.resources.shortcut_open_settings
 import com.metrolist.shared.generated.resources.tap_to_recognize
 import com.metrolist.shared.generated.resources.this_week
 import com.metrolist.shared.generated.resources.today
@@ -160,18 +182,21 @@ import com.metrolist.shared.recognition.toSongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
+import com.metrolist.shared.ui.components.sliders.rememberWavePhase
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -179,6 +204,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Clock
+import android.provider.Settings as AndroidSettings
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -197,20 +223,67 @@ fun RecognitionScreen(
         }
     val status by MusicRecognitionService.status.collectAsState()
     var hasPermission by remember { mutableStateOf(MusicRecognitionService.hasRecordPermission(context)) }
+    var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            hasPermission = MusicRecognitionService.hasRecordPermission(context)
+            if (hasPermission) showPermissionDialog = false
+        }
+    }
     val addToPlaylist = LocalPlaylistAdder.current
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             hasPermission = granted
-            if (granted) scope.launch { MusicRecognitionService.recognize(context) }
+            showPermissionDialog = !granted
+            if (granted) {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
+                )
+            }
         }
 
     fun startRecognition() {
         if (!hasMicrophone) return
         if (hasPermission) {
-            scope.launch { MusicRecognitionService.recognize(context) }
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, RecognitionWidgetService::class.java).setAction(RecognitionWidgetService.ACTION_START),
+            )
         } else {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    if (showPermissionDialog) {
+        val canRequestAgain =
+            activity?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.RECORD_AUDIO) } == true
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text(stringResource(Res.string.recognition_microphone_permission_not_granted)) },
+            text = { Text(stringResource(Res.string.recognition_microphone_permission_description)) },
+            confirmButton = {
+                Button(onClick = {
+                    showPermissionDialog = false
+                    if (canRequestAgain) {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    } else {
+                        context.startActivity(
+                            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                        )
+                    }
+                }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(if (canRequestAgain) Res.string.try_again else Res.string.shortcut_open_settings))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionDialog = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -236,7 +309,7 @@ fun RecognitionScreen(
         title = stringResource(Res.string.recognition),
         onNavigateBack = onNavigateBack,
         actions = {
-            IconButton(onClick = onNavigateToHistory) {
+            IconButton(onClick = onNavigateToHistory, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.History,
                     contentDescription = stringResource(Res.string.recognition_history),
@@ -307,7 +380,7 @@ fun RecognitionScreen(
                     }
 
                     is RecognitionStatus.NoMatch -> {
-                        RecognitionNoMatchContent(onTryAgain = ::startRecognition)
+                        RecognitionNoMatchContent(message = current.message, onTryAgain = ::startRecognition)
                     }
 
                     is RecognitionStatus.Error -> {
@@ -319,33 +392,12 @@ fun RecognitionScreen(
                     }
 
                     is RecognitionStatus.Success -> {
-                        var resolvedVideoId by remember(current.result.trackId) {
-                            mutableStateOf(current.result.youtubeVideoId)
-                        }
-                        LaunchedEffect(current.result.trackId) {
-                            if (resolvedVideoId.isNullOrBlank()) {
-                                val resolved = MusicRecognitionService.resolveYoutubeVideoId(current.result)
-                                if (!resolved.isNullOrBlank()) {
-                                    resolvedVideoId = resolved
-                                    val trackId = current.result.trackId.ifBlank { "${current.result.title}:${current.result.artist}" }
-                                    withContext(Dispatchers.IO) {
-                                        database.dao().updateRecognitionHistoryVideoId(trackId, resolved)
-                                    }
-                                }
-                            }
-                        }
-                        val effectiveResult =
-                            remember(current.result, resolvedVideoId) {
-                                if (resolvedVideoId != null && current.result.youtubeVideoId == null) {
-                                    current.result.copy(youtubeVideoId = resolvedVideoId)
-                                } else {
-                                    current.result
-                                }
-                            }
+                        val effectiveResult = current.result
                         val song = effectiveResult.toSongItem()
                         val isLiked = song != null && SongLikeState.isLiked(song.id)
                         RecognitionSuccessState(
                             result = effectiveResult,
+                            historySaved = current.historySaved,
                             song = song,
                             isLiked = isLiked,
                             onPlay = { song?.let { playerConnection?.playSong(it, "") } },
@@ -382,6 +434,7 @@ fun RecognitionHistoryContent(
     onDelete: (RecognitionHistory) -> Unit,
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
+    val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
 
@@ -404,9 +457,29 @@ fun RecognitionHistoryContent(
         SearchBarDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
-    val nowMs = remember { Clock.System.now().toEpochMilliseconds() }
+    var nowMs by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowMs = Clock.System.now().toEpochMilliseconds()
+                val zone = ZoneId.systemDefault()
+                val nextDay =
+                    Instant
+                        .ofEpochMilli(
+                            nowMs,
+                        ).atZone(zone)
+                        .toLocalDate()
+                        .plusDays(1)
+                        .atStartOfDay(zone)
+                        .toInstant()
+                        .toEpochMilli()
+                delay((nextDay - nowMs).coerceAtLeast(1))
+            }
+        }
+    }
     val grouped =
-        remember(history) {
+        remember(history, nowMs) {
             history.groupBy { entry ->
                 historyDateBucket(entry.recognizedAt.toInstant(TimeZone.UTC).toEpochMilliseconds(), nowMs)
             }
@@ -421,10 +494,9 @@ fun RecognitionHistoryContent(
                 tonalElevation = 0.dp,
             ) {
                 SearchBarDefaults.InputField(
-                    state = textFieldState,
+                    textFieldState = textFieldState,
+                    searchBarState = searchBarState,
                     onSearch = {},
-                    expanded = false,
-                    onExpandedChange = {},
                     modifier = Modifier.fillMaxSize(),
                     placeholder = {
                         Text(stringResource(Res.string.search_recognized_songs))
@@ -437,10 +509,10 @@ fun RecognitionHistoryContent(
                     },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
+                            IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(
                                     imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = null,
+                                    contentDescription = stringResource(Res.string.clear_search),
                                 )
                             }
                         }
@@ -505,7 +577,7 @@ private fun RecognitionHistoryRow(
             DateTimeFormatter
                 .ofLocalizedTime(FormatStyle.SHORT)
                 .format(
-                    java.time.Instant
+                    Instant
                         .ofEpochMilli(millis)
                         .atZone(ZoneId.systemDefault()),
                 )
@@ -554,7 +626,7 @@ private fun RecognitionHistoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${entry.artist}${entry.album?.let { " · $it" }.orEmpty()}",
+                    text = "${entry.artist}${entry.album?.let { " ·\u00a0$it" }.orEmpty()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -566,7 +638,7 @@ private fun RecognitionHistoryRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Delete,
                     contentDescription = stringResource(Res.string.delete),
@@ -639,6 +711,9 @@ private fun RecognitionHero(
     isListening: Boolean,
     onCapture: () -> Unit,
 ) {
+    if (kind == HeroKind.None) return
+    val captureLabel = stringResource(if (isListening) Res.string.cancel else Res.string.recognize)
+    val motionActive = recognitionMotionActive()
     val audioLevel by MusicRecognitionService.audioLevel.collectAsState()
     val smoothLevel by animateFloatAsState(
         targetValue = if (kind == HeroKind.Capture) audioLevel else 0f,
@@ -655,33 +730,10 @@ private fun RecognitionHero(
         }
     }
 
-    val twoPi = (2.0 * PI).toFloat()
-    val transition = rememberInfiniteTransition(label = "hero")
-    val outerRotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(20_000, easing = LinearEasing)),
-        label = "outer_rotation",
-    )
-    val innerRotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = -360f,
-        animationSpec = infiniteRepeatable(tween(15_000, easing = LinearEasing)),
-        label = "inner_rotation",
-    )
-    val morphA by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(8_000, easing = LinearEasing)),
-        label = "morph_a",
-    )
-    val morphB by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(10_000, easing = LinearEasing)),
-        label = "morph_b",
-    )
-
+    val outerPhase by rememberWavePhase(motionActive, 20_000L)
+    val innerPhase by rememberWavePhase(motionActive, 15_000L)
+    val phaseA by rememberWavePhase(motionActive, 8_000L)
+    val phaseB by rememberWavePhase(motionActive, 10_000L)
     // When the result shows, the blob is removed at once instead of shrinking into an empty circle.
     val heroHeight by animateDpAsState(
         targetValue = if (kind == HeroKind.None) 0.dp else HeroTotalHeight,
@@ -763,34 +815,41 @@ private fun RecognitionHero(
                         Modifier
                             .size(outerSize)
                             .graphicsLayer {
-                                rotationZ = outerRotation
+                                rotationZ = outerPhase * 360f
                                 scaleX = 1f + smoothLevel * 0.06f
                                 scaleY = 1f + smoothLevel * 0.06f
-                            }.clip(
-                                MorphingBlobShape(
-                                    amplitude2 = 0.035f + 0.02f * smoothLevel,
-                                    amplitude3 = 0.03f + 0.02f * smoothLevel,
-                                    phase2 = morphA,
-                                    phase3 = -morphB,
-                                ),
-                            ).background(outerColor),
+                            }.graphicsLayer {
+                                clip = true
+                                shape =
+                                    MorphingBlobShape(
+                                        amplitude2 = 0.035f + 0.02f * smoothLevel,
+                                        amplitude3 = 0.03f + 0.02f * smoothLevel,
+                                        phase2 = phaseA * (2 * PI).toFloat(),
+                                        phase3 = -phaseB * (2 * PI).toFloat(),
+                                    )
+                            }.background(outerColor),
                 )
                 Box(
                     modifier =
                         Modifier
                             .size(innerSize)
-                            .graphicsLayer { rotationZ = innerRotation }
-                            .clip(
-                                MorphingBlobShape(
-                                    amplitude2 = 0.02f + 0.015f * smoothLevel,
-                                    amplitude3 = 0.025f + 0.015f * smoothLevel,
-                                    phase2 = -morphB,
-                                    phase3 = morphA,
-                                ),
-                            ).background(MaterialTheme.colorScheme.primary)
+                            .graphicsLayer {
+                                rotationZ = -innerPhase * 360f
+                                clip = true
+                                shape =
+                                    MorphingBlobShape(
+                                        amplitude2 = 0.02f + 0.015f * smoothLevel,
+                                        amplitude3 = 0.025f + 0.015f * smoothLevel,
+                                        phase2 = -phaseB * (2 * PI).toFloat(),
+                                        phase3 = phaseA * (2 * PI).toFloat(),
+                                    )
+                            }.background(MaterialTheme.colorScheme.primary)
                             .then(
                                 if (kind == HeroKind.Capture) {
-                                    Modifier.tvFocusHighlight(CircleShape).clickable(onClick = onCapture)
+                                    Modifier
+                                        .tvFocusHighlight(CircleShape)
+                                        .semantics { contentDescription = captureLabel }
+                                        .clickable(role = Role.Button, onClickLabel = captureLabel, onClick = onCapture)
                                 } else {
                                     Modifier
                                 },
@@ -848,13 +907,7 @@ private fun RecognitionCaptureFooter(
             levels.add(latestLevel)
         }
     }
-    val transition = rememberInfiniteTransition(label = "footer")
-    val idlePhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2_400, easing = LinearEasing)),
-        label = "idle_wave",
-    )
+    val idlePhase = rememberWavePhase(isListening && recognitionMotionActive(), 2_400L)
 
     Box(
         modifier = Modifier.fillMaxWidth().height(152.dp),
@@ -880,7 +933,7 @@ private fun RecognitionCaptureFooter(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 RecognitionWaveform(
                     levels = levels,
-                    idlePhase = idlePhase,
+                    idlePhase = { idlePhase.value * (2 * PI).toFloat() },
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                 )
@@ -895,6 +948,7 @@ private fun RecognitionCaptureFooter(
                 FilledTonalButton(
                     onClick = onCancel,
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Close,
@@ -927,7 +981,7 @@ private fun RecognitionProcessingFooter() {
 @Composable
 private fun RecognitionWaveform(
     levels: List<Float>,
-    idlePhase: Float,
+    idlePhase: () -> Float,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -942,7 +996,7 @@ private fun RecognitionWaveform(
             val position = index / (count - 1).coerceAtLeast(1).toFloat()
             // Idle wave keeps the bars alive even in a quiet room; real audio rides on top of it.
             val idle =
-                0.18f + 0.22f * (0.5f + 0.5f * sin(position * 2f * PI.toFloat() * 1.5f + idlePhase)) *
+                0.18f + 0.22f * (0.5f + 0.5f * sin(position * 2f * PI.toFloat() * 1.5f + idlePhase())) *
                     (0.6f + 0.4f * sin(position * PI.toFloat()))
             val amount = maxOf(idle, level.coerceIn(0f, 1f))
             val barHeight = minHeight + (size.height - minHeight) * amount
@@ -962,6 +1016,18 @@ private fun RecognitionWaveform(
  * A softly morphing blob: a circle distorted by two low-frequency harmonics whose phases
  * are animated, so the outline breathes instead of looking like a star or a cookie.
  */
+private val blobBasis =
+    Array(241) { index ->
+        val angle = 2.0 * PI * index / 240
+        doubleArrayOf(cos(angle), sin(angle), cos(2 * angle), sin(2 * angle), cos(3 * angle), sin(3 * angle))
+    }
+
+@Composable
+private fun recognitionMotionActive(): Boolean {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    return lifecycle == Lifecycle.State.RESUMED && LocalRootContentActive.current && !LocalContentObscured.current
+}
+
 private data class MorphingBlobShape(
     val amplitude2: Float,
     val amplitude3: Float,
@@ -978,12 +1044,16 @@ private data class MorphingBlobShape(
         val baseRadius = minOf(size.width, size.height) / 2f
         val steps = 240
         val path = Path()
+        val cos2 = cos(phase2.toDouble())
+        val sin2 = sin(phase2.toDouble())
+        val cos3 = cos(phase3.toDouble())
+        val sin3 = sin(phase3.toDouble())
         for (i in 0..steps) {
-            val angle = 2.0 * PI * i / steps
-            val deviation = amplitude2 * cos(2 * angle + phase2) + amplitude3 * cos(3 * angle + phase3)
+            val basis = blobBasis[i]
+            val deviation = amplitude2 * (basis[2] * cos2 - basis[3] * sin2) + amplitude3 * (basis[4] * cos3 - basis[5] * sin3)
             val radius = baseRadius * (1f - amplitude2 - amplitude3 + deviation.toFloat())
-            val x = centerX + radius * cos(angle).toFloat()
-            val y = centerY + radius * sin(angle).toFloat()
+            val x = centerX + radius * basis[0].toFloat()
+            val y = centerY + radius * basis[1].toFloat()
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
@@ -996,6 +1066,7 @@ private fun formatElapsed(seconds: Int): String = "${seconds / 60}:${(seconds % 
 @Composable
 private fun RecognitionSuccessState(
     result: RecognitionResult,
+    historySaved: Boolean,
     song: SongItem?,
     isLiked: Boolean,
     onRetry: () -> Unit,
@@ -1077,6 +1148,15 @@ private fun RecognitionSuccessState(
             )
         }
 
+        if (!historySaved) {
+            Text(
+                text = stringResource(Res.string.recognition_history_save_failed),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+
         Spacer(Modifier.height(24.dp))
 
         RecognitionResultActions(
@@ -1102,7 +1182,7 @@ private fun connectedShapes(
     count: Int,
 ): ToggleButtonShapes =
     when {
-        count == 1 -> ToggleButtonDefaults.shapes()
+        count == 1 -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
         index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
         index == count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -1169,14 +1249,14 @@ private fun RecognitionResultActions(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val primaryColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.primary,
             contentColor = colorScheme.onPrimary,
             checkedContainerColor = colorScheme.primary,
             checkedContentColor = colorScheme.onPrimary,
         )
     val tonalColors =
-        ToggleButtonDefaults.toggleButtonColors(
+        ToggleButtonDefaults.colors(
             containerColor = colorScheme.secondaryContainer,
             contentColor = colorScheme.onSecondaryContainer,
             checkedContainerColor = colorScheme.primary,
@@ -1305,25 +1385,10 @@ private fun RecognitionBlobIcon(
     iconSize: androidx.compose.ui.unit.Dp = 56.dp,
 ) {
     val twoPi = (2.0 * PI).toFloat()
-    val transition = rememberInfiniteTransition(label = "blob_icon")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(20_000, easing = LinearEasing)),
-        label = "rotation",
-    )
-    val morphA by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(9_000, easing = LinearEasing)),
-        label = "morph_a",
-    )
-    val morphB by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = twoPi,
-        animationSpec = infiniteRepeatable(tween(11_000, easing = LinearEasing)),
-        label = "morph_b",
-    )
+    val motionActive = recognitionMotionActive()
+    val rotation by rememberWavePhase(motionActive, 20_000L)
+    val morphA by rememberWavePhase(motionActive, 9_000L)
+    val morphB by rememberWavePhase(motionActive, 11_000L)
     Box(
         modifier = modifier.size(blobSize + 10.dp),
         contentAlignment = Alignment.Center,
@@ -1332,15 +1397,17 @@ private fun RecognitionBlobIcon(
             modifier =
                 Modifier
                     .size(blobSize)
-                    .graphicsLayer { rotationZ = rotation }
-                    .clip(
-                        MorphingBlobShape(
-                            amplitude2 = 0.04f,
-                            amplitude3 = 0.035f,
-                            phase2 = morphA,
-                            phase3 = -morphB,
-                        ),
-                    ).background(containerColor),
+                    .graphicsLayer { rotationZ = rotation * 360f }
+                    .graphicsLayer {
+                        clip = true
+                        shape =
+                            MorphingBlobShape(
+                                amplitude2 = 0.04f,
+                                amplitude3 = 0.035f,
+                                phase2 = morphA * twoPi,
+                                phase3 = -morphB * twoPi,
+                            )
+                    }.background(containerColor),
         )
         Icon(
             imageVector = icon,
@@ -1379,6 +1446,7 @@ private fun RecognitionMessageContent(
             Button(
                 onClick = onRetry,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Refresh,
@@ -1393,10 +1461,13 @@ private fun RecognitionMessageContent(
 }
 
 @Composable
-private fun RecognitionNoMatchContent(onTryAgain: () -> Unit) {
+private fun RecognitionNoMatchContent(
+    message: String,
+    onTryAgain: () -> Unit,
+) {
     RecognitionMessageContent(
         title = stringResource(Res.string.no_match_found),
-        message = stringResource(Res.string.recognition_no_match_message),
+        message = message.ifBlank { stringResource(Res.string.recognition_no_match_message) },
         onRetry = onTryAgain,
     )
 }

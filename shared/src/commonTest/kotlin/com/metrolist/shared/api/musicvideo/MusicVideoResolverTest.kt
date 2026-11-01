@@ -25,6 +25,44 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
+    @Test
+    fun returnedOnlineFailuresAreRetriedWithoutCachingEvenOnWideSearch() =
+        runBlocking {
+            for (failWide in listOf(false, true)) {
+                var calls = 0
+                var failed = true
+                val resolver =
+                    MusicVideoResolver(
+                        search = { _, _ ->
+                            calls++
+                            SearchResultPage(emptyList(), onlineSearchFailed = failed && (!failWide || calls % 2 == 0))
+                        },
+                        counterpartLookup = { null },
+                        songLookup = { null },
+                        settings = Settings(MapSettings()),
+                    )
+                val track = song("TRACK", "Title", "Artist")
+                assertEquals(MusicVideoResult.Error, resolver.resolveMusicVideo(track))
+                assertEquals(0, resolver.getCacheEntryCount())
+                failed = false
+                assertEquals(MusicVideoResult.NotFound, resolver.resolveMusicVideo(track))
+                assertEquals(if (failWide) 4 else 3, calls)
+            }
+        }
+
+    @Test
+    fun returnedOnlineTrackFailureIsAnError() =
+        runBlocking {
+            val resolver =
+                MusicVideoResolver(
+                    search = { _, _ -> SearchResultPage(emptyList(), onlineSearchFailed = true) },
+                    counterpartLookup = { null },
+                    songLookup = { null },
+                    settings = Settings(MapSettings()),
+                )
+            assertEquals(MusicTrackResult.Error, resolver.resolveMusicTrack(song("VIDEO", "Title", "Artist", "MUSIC_VIDEO_TYPE_OMV")))
+        }
+
     private fun song(
         id: String,
         title: String,

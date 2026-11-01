@@ -2,14 +2,12 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastProtocol
@@ -18,6 +16,7 @@ import com.metrolist.shared.deviceconnect.DcSyncState
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast_connection_failed
+import com.metrolist.shared.generated.resources.cast_discovery_failed
 import com.metrolist.shared.generated.resources.cast_no_media
 import com.metrolist.shared.generated.resources.cast_playback_failed
 import com.metrolist.shared.generated.resources.cast_unsupported_stream
@@ -48,11 +47,14 @@ fun CastDeviceDialog(
         onStartDiscovery()
         onDispose(onStopDiscovery)
     }
-    Dialog(onDismissRequest = onDismiss) {
+    BasicAlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(max = 480.dp),
+    ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.widthIn(max = 480.dp),
+            shape = AlertDialogDefaults.shape,
+            color = AlertDialogDefaults.containerColor,
+            tonalElevation = AlertDialogDefaults.TonalElevation,
         ) {
             ConnectedDevicesContent(
                 devices = devices,
@@ -84,6 +86,7 @@ internal fun protocolName(protocol: CastProtocol): String =
 internal val CastError.stringResource: StringResource
     get() =
         when (this) {
+            CastError.DISCOVERY_FAILED -> Res.string.cast_discovery_failed
             CastError.NO_MEDIA -> Res.string.cast_no_media
             CastError.UNSUPPORTED_STREAM -> Res.string.cast_unsupported_stream
             CastError.CONNECTION_FAILED -> Res.string.cast_connection_failed

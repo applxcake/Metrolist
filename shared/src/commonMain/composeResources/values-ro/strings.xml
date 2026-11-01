@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See TRANSLATION_ATTRIBUTION.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Acasă</string>
     <string name="offline_mode">Mod offline</string>
     <string name="songs">Melodii</string>
@@ -84,7 +84,7 @@
     <string name="bitrate">Rată de biți</string>
     <string name="sample_rate">Rată de eșantionare</string>
     <string name="loudness">Intensitate sonoră</string>
-    <string name="loudness_value">%1$s dB</string>
+    <string name="loudness_value">%1$s dB</string>
     <string name="volume">Volum</string>
     <string name="file_size">Dimensiune fișier</string>
     <string name="unknown">Necunoscut</string>
@@ -112,24 +112,24 @@
         <item quantity="other">%1$d de albume</item>
     </plurals>
     <plurals name="n_week">
-        <item quantity="one">%1$d săptămână</item>
-        <item quantity="few">%1$d săptămâni</item>
-        <item quantity="other">%1$d de săptămâni</item>
+        <item quantity="one">%1$d săptămână</item>
+        <item quantity="few">%1$d săptămâni</item>
+        <item quantity="other">%1$d de săptămâni</item>
     </plurals>
     <plurals name="n_month">
-        <item quantity="one">%1$d lună</item>
-        <item quantity="few">%1$d luni</item>
-        <item quantity="other">%1$d de luni</item>
+        <item quantity="one">%1$d lună</item>
+        <item quantity="few">%1$d luni</item>
+        <item quantity="other">%1$d de luni</item>
     </plurals>
     <plurals name="n_year">
-        <item quantity="one">%1$d an</item>
-        <item quantity="few">%1$d ani</item>
-        <item quantity="other">%1$d de ani</item>
+        <item quantity="one">%1$d an</item>
+        <item quantity="few">%1$d ani</item>
+        <item quantity="other">%1$d de ani</item>
     </plurals>
     <string name="undo">Anulează</string>
     <string name="lyrics_not_found">Nu s-au găsit versuri</string>
     <string name="sleep_timer">Temporizator de somn</string>
-    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
     <string name="sleep_timer_end_current_song">Sfârșitul melodiei curente</string>
     <string name="sleep_timer_fade_out">Estompare audio</string>
     <string name="sleep_timer_fade_out_enabled">Audioul va fi estompat pe durata ultimului minut.</string>
@@ -145,9 +145,9 @@
     <string name="queue_loading">Se încarcă coada…</string>
     <string name="calculating">Se calculează…</string>
     <plurals name="queue_track_count_duration">
-        <item quantity="one">O piesă · %2$s</item>
-        <item quantity="few">%1$d piese · %2$s</item>
-        <item quantity="other">%1$d de piese · %2$s</item>
+        <item quantity="one">O piesă · %2$s</item>
+        <item quantity="few">%1$d piese · %2$s</item>
+        <item quantity="other">%1$d de piese · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sugerate</string>
     <string name="playback_notification_channel_name">Redare</string>
@@ -161,7 +161,6 @@
     <string name="action_logout">Deconectează-te</string>
     <string name="action_login">Autentifică-te</string>
     <string name="action_not_now">Nu acum</string>
-    <string name="login">Autentificare</string>
     <string name="youtube_session_expired_title">Este posibil să fi fost deconectat(ă)</string>
     <string name="youtube_session_expired_message">Conectează-te din nou pentru a restabili funcțiile ce necesită un cont YouTube. Poți folosi în continuare conținutul offline descărcat și din cache.</string>
     <string name="audio_quality">Calitate audio</string>
@@ -176,7 +175,7 @@
     <string name="skip_silence">Sari peste momentele fără sunet</string>
     <string name="audio_normalization">Normalizare audio</string>
     <string name="auto_skip_next_on_error">Sari automat la următoarea melodie atunci când apare o eroare</string>
-    <string name="auto_skip_next_on_error_desc">Asigură-ți experiența continuă de redare</string>
+    <string name="auto_skip_next_on_error_desc">Trece la melodia următoare în caz de eroare de redare</string>
     <string name="stop_music_on_task_clear">Oprește muzica la închiderea aplicației</string>
     <string name="storage">Stocare</string>
     <string name="music_video_quality" tools:ignore="MissingTranslation">Calitatea videoclipului muzical</string>
@@ -243,13 +242,12 @@
     <string name="explicit_only_desc">Ascunde melodiile care nu sunt marcate ca explicite</string>
     <string name="action_backup">Fă backup</string>
     <string name="action_restore">Restaurează</string>
-    <string name="backup_create_success">Backup creat cu succes</string>
-    <string name="backup_create_failed">Nu s-a putut creea backupul</string>
+    <string name="backup_create_success">Backup creat</string>
+    <string name="backup_create_failed">Nu s-a putut crea backupul</string>
     <string name="restore_failed">Nu s-a putut restaura backupul</string>
     <string name="dismiss">Închide</string>
     <string name="preview">Previzualizează</string>
     <string name="about">Despre</string>
-    <string name="app_version">Versiunea aplicației</string>
     <string name="credits_android_lead">Dezvoltator Android principal</string>
     <string name="credits_desktop_lead">Dezvoltator desktop principal</string>
     <string name="credits_creator">Creatorul Metrolist</string>
@@ -265,13 +263,11 @@
     <string name="sponsor_developer">Sponsorizează dezvoltatorul</string>
     <string name="credits_license_name">Licență</string>
     <string name="credits_license_desc">Metrolist este licențiat sub GPL-3.0</string>
-    <string name="yeah">Da!</string>
-    <string name="credits_collaborators_section">Echipa eroilor Metrolist</string>
     <string name="devmode_already_active" translatable="true">Modul dezvoltator este deja activat</string>
     <string name="discord_enable_rich_presence">Activează Discord Rich Presence</string>
     <string name="discord_listen_to_metrolist">Ascultă pe Metrolist</string>
     <string name="discord_login_description">Conectează-ți contul de Discord</string>
-    <string name="discord_rich_presence">Rich presence</string>
+    <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Stare</string>
     <string name="discord_button1_text_default">Ascultă pe YouTube Music</string>
     <string name="discord_button2_text_default">Vizitează Metrolist</string>
@@ -286,10 +282,10 @@
     <string name="discord_error_invalid_scope">Scop nevalid. Te rugăm să te autentifici din nou.</string>
     <string name="discord_error_timeout">Autorizarea a expirat. Te rugăm să încerci din nou.</string>
     <string name="discord_error_missing_code">Lipsește codul de autorizare în răspunsul de la Discord.</string>
-    <string name="discord_button1_label">Butonul 1 — etichetă</string>
-    <string name="discord_button1_url">Butonul 1 — URL</string>
-    <string name="discord_button2_label">Butonul 2 — etichetă</string>
-    <string name="discord_button2_url">Butonul 2 — URL</string>
+    <string name="discord_button1_label">Eticheta butonului 1</string>
+    <string name="discord_button1_url">URL-ul butonului 1</string>
+    <string name="discord_button2_label">Eticheta butonului 2</string>
+    <string name="discord_button2_url">URL-ul butonului 2</string>
     <string name="discord_refresh_rpc">Reîmprospătează RPC</string>
     <string name="discord_refresh_rpc_description">Retrimite presence-ul tău curent către Discord</string>
     <string name="discord_refresh_success">Presence reîmprospătat</string>
@@ -325,14 +321,13 @@
     <string name="appearance_theme">Temă</string>
     <string name="appearance_style">Stil</string>
     <string name="appearance_app_icon">Pictograma aplicației</string>
-    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
+    <string name="appearance_app_icon_description" translatable="false">%1$s · %2$s</string>
     <string name="appearance_app_icon_credit">Pictograme alternative de Kayé (@thy_k pe Discord)</string>
     <string name="material_you" translatable="false">Material You</string>
     <string name="material_you_description">Folosește o schemă de culori generată Material</string>
     <string name="song_artwork_colors">Culori din coperta de album a melodiei</string>
     <string name="song_artwork_colors_description">Înlocuiește culorile aplicației cu cele din coperta de album atunci când sunt disponibile</string>
     <string name="theme_palette_style">Stilul paletei</string>
-    <string name="theme_palette_style_system_description">Controlat de Android atunci când culorile de sistem sunt folosite</string>
     <string name="theme_palette_tonal_spot">Pată tonală</string>
     <string name="theme_palette_vibrant">Vibrant</string>
     <string name="theme_palette_rainbow">Curcubeu</string>
@@ -351,14 +346,14 @@
     <string name="app_font_picker_desc">Selectează un fișier TTF sau OTF. Metrolist îl va copia în stocarea privată a aplicației.</string>
     <string name="app_font_system">Prestabilit de sistem</string>
     <string name="app_font_applied">Se folosește %1$s</string>
-    <string name="app_font_invalid">Nu s-a putut folosi acel font. Alege un fișier TTF sau OTF mai mic de 20 MB.</string>
+    <string name="app_font_invalid">Nu s-a putut folosi acel font. Alege un fișier TTF sau OTF mai mic de 20 MB.</string>
     <string name="app_font_downloads">Descărcare rapidă fonturi</string>
     <string name="app_font_checking">Se verifică fontul instalat…</string>
     <string name="app_font_reset">Resetează fontul</string>
     <string name="app_font_reset_description">Folosește fontul sistemului și elimină fontul importat</string>
     <string name="app_font_downloading">Se descarcă %1$s…</string>
     <string name="app_font_active">Activ</string>
-    <string name="app_font_installed">Instalat · Atinge pentru a-l utiliza</string>
+    <string name="app_font_installed">Instalat · Atinge pentru a-l utiliza</string>
     <string name="app_font_download_and_use">Atinge pentru a-l descărca și utiliza</string>
     <string name="app_font_download_error">Nu s-a putut descărca %1$s. Verifică-ți conexiunea și încearcă din nou.</string>
     <string name="app_font_import_custom">Importă un fișier TTF sau OTF</string>
@@ -374,7 +369,6 @@
     <string name="artwork_sources">Surse pentru artă</string>
     <string name="immersive_player">Player imersiv</string>
     <string name="immersive_player_description">Ascunde barele de sistem atunci când playerul este extins</string>
-    <string name="navigation">Navigare</string>
     <string name="song_gestures">Gesturi pentru melodii</string>
     <string name="appearance_enable_swipe_to_change_track">Glisează coperta de album pentru a schimba piesele</string>
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">Redă videoclipuri în mini-player</string>
@@ -386,8 +380,8 @@
     <string name="appearance_show_home_tab">Afișează fila Acasă</string>
     <string name="appearance_show_search_tab">Afișează fila Căutare</string>
     <string name="appearance_show_library_tab">Afișează fila Bibliotecă</string>
-    <string name="mysterious_fourth_tab">A patra filă misterioasă</string>
-    <string name="mysterious_fourth_tab_description">Celelalte file se ascund. Deschide meniul contului pentru a ajunge la Setări și invită-le înapoi.</string>
+    <string name="mysterious_fourth_tab">Nicio filă vizibilă</string>
+    <string name="mysterious_fourth_tab_description">Celelalte file sunt ascunse. Deschide meniul contului pentru a ajunge la Setări și a le reactiva.</string>
     <string name="appearance_slim_bottom_nav">Bară de navigare subțire</string>
     <string name="appearance_slim_bottom_nav_description">Elimină etichetele din bara de navigare</string>
     <string name="appearance_swipe_song_gesture">Gest de glisare pentru melodii</string>
@@ -406,7 +400,7 @@
     <string name="lyrics_settings_title">Versuri</string>
     <string name="sources">Surse</string>
     <string name="lyrics_provider_better_lyrics_description">TTML sincronizat după cuvinte cu rolurile cântăreților, voci de fundal și transliterări atunci când sunt disponibile</string>
-    <string name="lyrics_provider_unison_description">Potrivire a surselor bazată pe colaborare colectivă pe baza ID-ului YouTube sau a metadatelor care poate returna versuri sincronizate după cuvinte, rânduri sau în format simplu</string>
+    <string name="lyrics_provider_unison_description">Sursă comunitară care caută după ID-ul YouTube sau metadate. Oferă versuri simple sau sincronizate pe rânduri ori cuvinte.</string>
     <string name="lyrics_provider_lrclib_description">Bază de date comunitară cu versuri sincronizate după rânduri sau simple</string>
     <string name="lyrics_provider_kugou_description">LRC sincronizat după rânduri cu potrivirea duratelor, util în special pentru muzica chinezească și asiatică</string>
     <string name="lyrics_provider_paxsenix_description">Caută și obține de pe Apple Music versuri sincronizate după cuvinte, voci de fundal și transliterări</string>
@@ -423,7 +417,7 @@
     <string name="lyrics_source_preference">Surse manuale pentru versuri</string>
     <string name="lyrics_hide_status_bar_fullscreen">Ascunde comenzile media în ecran complet</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Ascunde comenzile media atunci când modul ecran complet pentru versuri este activ</string>
-    <string name="lyrics_change_on_tap">Modifică versurile la atingere</string>
+    <string name="lyrics_change_on_tap">Sari la versul atins</string>
     <string name="lyrics_change_on_tap_desc">Atunci când această opțiune este activată, apăsarea pe un rând va derula melodia la începutul acelui rând. Când această opțiune este dezactivată, nu se va întâmpla nimic.</string>
     <string name="lyrics_auto_scroll">Derulează automat versurile</string>
     <string name="lyrics_auto_scroll_desc">Derulează automat versurile sincronizate cu redarea</string>
@@ -431,6 +425,8 @@
     <string name="lyrics_show_on_player_desc">Afișează versul activ sub coperta de album</string>
     <string name="lyrics_display">Afișare</string>
     <string name="privacy_settings_title">Confidențialitate</string>
+    <string name="sentry_reporting">Rapoarte despre blocări și performanță</string>
+    <string name="sentry_reporting_desc">Trimite către Sentry blocări, erori, date despre performanță și detalii de redare, cum ar fi informațiile despre melodie. Datele de autentificare sunt eliminate.</string>
     <string name="history_duration_desc">Timpul de redare minim înainte de salvarea în istoric</string>
     <string name="privacy_blocklists">Liste de blocare</string>
     <string name="blocked_songs">Melodii neapreciate</string>
@@ -454,13 +450,12 @@
     <string name="android_auto_pinned_playlist_mode_desc">Alege cum încep playlisturile fixate pentru condus</string>
     <string name="android_auto_play_in_order">Redă în ordine</string>
     <string name="android_auto_no_playlists">Niciun playlist disponibil.</string>
-    <string name="android_auto_local_playlist">Playlist Salvate</string>
+    <string name="android_auto_local_playlist">Playlist salvat</string>
     <string name="android_auto_youtube_playlist">Playlist YouTube</string>
-    <string name="android_auto_driving_playlists">Playlist Pentru condus</string>
+    <string name="android_auto_driving_playlists">Playlisturi pentru condus</string>
     <string name="my_top_100">Topul meu 100</string>
     <string name="uploaded_playlist_name">Încărcate</string>
     <string name="prompt_continue_playback">Întreabă înainte de a continua redarea</string>
-    <string name="prompt_continue_playback_desc">Restaurează coada anterioară întreruptă și întreabă înainte de continuarea redării atunci când aplicația se deschide</string>
     <string name="continue_playback_title">Continui redarea?</string>
     <string name="continue_playback_message">Continui redarea melodiei „%1$s”?</string>
     <string name="yes">Da</string>
@@ -468,18 +463,17 @@
     <string name="voice_search">Căutare vocală</string>
     <string name="voice_search_prompt">Ce vrei să asculți?</string>
     <string name="voice_search_unavailable">Căutarea vocală nu este disponibilă pe acest dispozitiv.</string>
-    <string name="voice_search_setting_desc">Utilizează butonul microfon pentru a căuta cu vocea. Ține apăsat elementul Căutare din bara de navigare pentru a recunoaște muzica redată în jur instantaneu.</string>
+    <string name="voice_search_setting_desc">Folosește butonul microfon pentru a căuta cu vocea. Ține apăsat elementul Căutare din bara de navigare pentru a recunoaște muzica redată în jur.</string>
     <string name="backup_restore_title">Backup și import</string>
-    <string name="import_youtube_playlist">Importă playlist de pe YouTube</string>
     <string name="spotify_sign_in">Autentifică-te la Spotify</string>
     <string name="spotify_sign_in_again">Autentifică-te din nou</string>
-    <string name="spotify_choose_playlists_supporting">Selectează playlisturile care vrei să le aduci pe Metrolist.</string>
+    <string name="spotify_choose_playlists_supporting">Selectează playlisturile pe care vrei să le imporți în Metrolist.</string>
     <plurals name="spotify_selected_playlist_count">
         <item quantity="one">Un playlist selectat</item>
         <item quantity="few">%1$d playlisturi selectate</item>
         <item quantity="other">%1$d de playlisturi selectate</item>
     </plurals>
-    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
+    <string name="spotify_preview_summary" translatable="false">%1$s / %2$s</string>
     <plurals name="spotify_playlist_count">
         <item quantity="one">Un playlist</item>
         <item quantity="few">%1$d playlisturi</item>
@@ -507,14 +501,13 @@
     <string name="backup_restore_import_desc">Restaurează un backup pentru Metrolist. Aplicația va reporni după o restaurare finalizată cu succes.</string>
     <string name="backup_restore_busy">Se lucrează…</string>
     <string name="backup_sensitive_title">Backup sensibil</string>
-    <string name="backup_sensitive_message">Backupul conține cheile tale API, credențialele contului, cookie-uri de autentificare, tokenuri de sesiune și alte informații personale. Orice cu acest fișier VA PUTEA să-ți acceseze conturile tale. Stochează-l în siguranță și NU-L PARTAJA NICIODATĂ.</string>
+    <string name="backup_sensitive_message">Backupul conține cheile tale API, datele de autentificare ale contului, cookie-uri de autentificare, tokenuri de sesiune și alte informații sensibile. Oricine deține acest fișier îți poate accesa conturile. Păstrează-l în siguranță și nu-l partaja niciodată.</string>
     <string name="restore_in_progress">Se restaurează backupul tău…\nMetrolist va fi repornit automat.</string>
     <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Atinge pentru a te deconecta</string>
     <string name="scrobble_enable">Activează scrobblingul</string>
     <string name="scrobble_now_playing">Actualizări pentru Se redă acum</string>
     <string name="scrobble_connecting">Se conectează…</string>
-    <string name="scrobble_login_failed">Autentificare eșuată</string>
     <string name="scrobble_connection_failed">Conectare eșuată</string>
     <string name="scrobble_sensitivity">Sensibilitate</string>
     <string name="scrobble_delay">Întârziere scrobble</string>
@@ -527,11 +520,6 @@
     <string name="lastfm_now_playing_description">Afișează piesa redată în prezent pe Last.fm</string>
     <string name="lastfm_connect_title">Conectează Last.fm</string>
     <string name="lastfm_connect_description">Introdu-ți credențialele pentru Last.fm pentru a activa scrobblingul</string>
-    <string name="lastfm_home_title_short">Secțiunea Acasă</string>
-    <string name="lastfm_show_on_home">Afișează pe ecranul Acasă</string>
-    <string name="lastfm_show_on_home_description">Afișează-ți artiștii de top și obsesiile pe ecranul Acasă</string>
-    <string name="lastfm_friends_title">Activitatea prietenilor</string>
-    <string name="lastfm_friends_description">Afișează ceea ce ascultă prietenii tăi în meniul lateral</string>
     <string name="listenbrainz_connect_token">Conectează-te cu un token de utilizator ListenBrainz</string>
     <string name="listenbrainz_enable_description">Trimite piesele redate către ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Afișează piesa redată în prezent pe ListenBrainz</string>
@@ -539,7 +527,7 @@
     <string name="listenbrainz_user_token">Token de utilizator</string>
     <string name="restore_database_incompatible">Acest backup folosește versiunea bazei de date %1$d, dar această aplicație suportă până la versiunea %2$d. Actualizează Metrolist și încearcă din nou.</string>
     <string name="restore_failed_detail">Nu s-a putut restaura backupul în timpul %1$s.\n\nMotiv: %2$s</string>
-    <string name="restore_error_unknown">Nu există detalii adiționale disponibile.</string>
+    <string name="restore_error_unknown">Nu există alte detalii.</string>
     <string name="restore_stage_reading_backup">citirii fișierului de backup</string>
     <string name="restore_stage_reading_settings">citirii setărilor moștenite</string>
     <string name="restore_stage_validating_database">verificării bazei de date a backupului</string>
@@ -564,14 +552,8 @@
     <string name="minimum_song_duration_desc">Ascunde melodiile mai scurte de %1$d (de) secunde</string>
     <string name="block_ai_slop_artists">Blochează artiștii generați de AI cunoscuți</string>
     <string name="block_ai_slop_artists_desc">Ascunde canalele listate de Override92/AiSList. Lista CC BY-NC 4.0 se reîmprospătează zilnic și rămâne disponibilă offline.</string>
-    <string name="content_filters_artist_display">Afișare artist</string>
-    <string name="show_subscriber_count">Afișează numărul de abonați</string>
-    <string name="show_subscriber_count_desc">Afișează numărul de abonați de pe YouTube pe paginile artiștilor</string>
-    <string name="show_monthly_listeners">Afișează ascultătorii lunari</string>
-    <string name="show_monthly_listeners_desc">Afișează ascultătorii lunari estimați pe paginile artiștilor</string>
     <string name="listen_together_entry_subtitle">Ascultă muzică cu prietenii în timp real.</string>
     <string name="listen_together_create_room_title">Creează o cameră</string>
-    <string name="listen_together_join_room_title">Alătură-te unei camere</string>
     <string name="listen_together_username_required">Numele de utilizator este necesar</string>
     <string name="listen_together_lobby_code">Cod lobby</string>
     <string name="listen_together_settings_description">Configurează serverul, numele de utilizator și mai multe</string>
@@ -604,7 +586,7 @@
     <string name="adjust_audio_equalizer">Ajustează egalizatorul audio</string>
     <string name="equalizer_not_found">Aplicația pentru egalizator nu a fost găsită</string>
     <string name="queue_current_playing">Piesa curentă, se redă</string>
-    <string name="queue_current_paused">Piesa curentă, pe pauza</string>
+    <string name="queue_current_paused">Piesa curentă, pe pauză</string>
     <string name="lyrics_timing_unsynced">Versuri nesincronizate</string>
     <string name="lyrics_timing_line_synced">Versuri sincronizate pe rânduri</string>
     <string name="lyrics_timing_word_synced">Versuri sincronizate pe cuvinte</string>
@@ -640,7 +622,7 @@
     <string name="updates_channel_description">Notificări pentru versiuni noi de Metrolist</string>
     <string name="updates_download_failed">Actualizarea nu a putut fi descărcată.</string>
     <string name="updates_digest_failed">Actualizarea descărcată nu se potrivește cu checksum-ul de pe GitHub.</string>
-    <string name="updates_installer_failed">Instalatorul de pachete al Android este indisponibil sau instalarea aplicațiilor este resstricționată pe acest dispozitiv.</string>
+    <string name="updates_installer_failed">Instalatorul de pachete Android este indisponibil sau instalarea aplicațiilor este restricționată pe acest dispozitiv.</string>
     <string name="updates_release_unavailable">Această lansare nu include un APK compatibil.</string>
     <string name="updates_release_notes_title">Ce este nou în Metrolist %1$s</string>
     <string name="device_connect_title">Conectare dispozitiv</string>
@@ -662,7 +644,6 @@
     <string name="add_a_song">Adaugă o melodie</string>
     <string name="added_song">S-a adăugat %1$s</string>
     <string name="add_to_favorites">Adaugă la favorite</string>
-    <string name="api_key">Cheie API</string>
     <string name="ai_default_json_array_prompt">Prompt JSON-array precis implicit</string>
     <string name="ai_prompt">Prompt</string>
     <string name="ai_prompt_line_count_description">Opțional. Folosește {lineCount} atunci când ai nevoie de numărul exact de rânduri de intrare în promptul tău.</string>
@@ -717,7 +698,6 @@
     <string name="could_not_finish_adding_song">Nu s-a putut finaliza adăugarea %1$s: %2$s</string>
     <string name="could_not_finish_removing_songs">Nu s-a putut finaliza eliminarea melodiilor: %1$s</string>
     <string name="could_not_queue_download">Nu s-a putut adăuga descărcarea în coadă</string>
-    <string name="credits">Credite</string>
     <string name="deepl_api_key">Cheie API DeepL</string>
     <string name="delete_all_recent_from_searches_question">Ștergi toate melodiile din căutările recente?</string>
     <string name="delete_all_recent_searches_question">Ștergeți toate căutările recente?</string>
@@ -738,12 +718,12 @@
     <string name="download_not_found">Descărcarea nu a fost găsită</string>
     <string name="download_notifications_required">Notificările sunt necesare pentru descărcări</string>
     <string name="drag_to_reorder">Trageți pentru a reordona</string>
-    <string name="duplicate_song">Duplică melodia</string>
+    <string name="duplicate_song">Melodie duplicată</string>
     <string name="duration">Durată</string>
     <string name="edit_song_description">Editează titlul și artistul melodiei</string>
     <string name="episode">Episod</string>
     <string name="episode_actions">Acțiuni episod</string>
-    <string name="error_occurred">A apărut o eroare :(</string>
+    <string name="error_occurred">A apărut o eroare</string>
     <string name="expand">Extinde</string>
     <string name="collapse">Restrânge</string>
     <string name="expanded">Extins</string>
@@ -759,13 +739,12 @@
     <string name="full_screen">Ecran complet</string>
     <string name="enter_pip" tools:ignore="MissingTranslation">Intră în Picture-in-Picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Intră în ecran complet</string>
-    <string name="genre">Gen</string>
-    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
+    <string name="hidden_item_fallback" translatable="false">%1$s - %2$s</string>
     <string name="hidden_item_type_auto">Playlist automat</string>
     <string name="hidden_item_type_other">Altele</string>
     <string name="history_also_delete_from_youtube">Șterge și de pe YouTube</string>
     <string name="history_delete_item_title">Ștergi elementul din istoric?</string>
-    <string name="history_deleting_message">Așteaptă până când intrarea din istoric este eliminată.</string>
+    <string name="history_deleting_message">Se elimină elementul din istoric.</string>
     <string name="history_deleting_title">Se șterge elementul din istoric</string>
     <string name="history_empty">Încă nu există istoric de redare</string>
     <string name="history_just_now">chiar acum</string>
@@ -798,14 +777,13 @@
     <string name="library_offline_songs">Melodii offline</string>
     <string name="library_top_songs">Melodiile tale de top</string>
     <string name="library_uploaded_songs">Melodiile tale încărcate</string>
-    <string name="linear">Liniar</string>
     <string name="listen_together_add_custom_server">Adaugă un server personalizat</string>
     <string name="listen_together_add_queue_title">Adaugă %1$s?</string>
     <string name="listen_together_server">Server</string>
     <string name="listen_together_servers">Servere</string>
     <string name="listen_together_share_logs">Partajează log-urile Listen Together</string>
     <string name="listen_together_users">Utilizatori</string>
-    <string name="listen_together_android_user">utilizator Android</string>
+    <string name="listen_together_android_user">Utilizator Android</string>
     <string name="listen_together_blocked_by_host">Blocat de gazdă</string>
     <string name="listen_together_log_host_changed">Gazda s-a schimbat</string>
     <string name="listen_together_log_join_rejected">Alăturare respinsă</string>
@@ -865,17 +843,15 @@
     <string name="profiles">Profiluri</string>
     <string name="queued_song">S-a adăugat la coadă %1$s</string>
     <string name="queue_source_added_manually">Adăugată manual</string>
-    <string name="queue_source_added_to_mix">Adaugată la mix</string>
+    <string name="queue_source_added_to_mix">Adăugată la mix</string>
     <string name="queue_source_started_from">A început de la %1$s</string>
     <string name="recent_from_searches">Din căutări recente</string>
     <string name="recent_searches">Căutări recente</string>
     <string name="recognition_failed">Recunoaștere eșuată</string>
-    <string name="recognition_failed_with_code">Recunoaștere eșuată (%1$d)</string>
     <string name="recognition_microphone_permission_not_granted">Permisiunea pentru microfon nu a fost acordată</string>
     <string name="recognition_no_match_try_clearer_section">Nicio potrivire găsită. Încearcă o secțiune mai gălăgioasă sau mai clară.</string>
     <string name="recognition_service_temporarily_unavailable">Serviciul de recunoaștere muzicală este indisponibil temporar</string>
     <string name="recognition_too_many_requests">Prea multe cereri de recunoaștere</string>
-    <string name="recognize">Recunoaște</string>
     <string name="recognize_nearby_music">Recunoaște muzica din apropiere</string>
     <string name="recommended">Recomandat</string>
     <string name="refresh">Reîmprospătează</string>
@@ -889,7 +865,7 @@
     <string name="remove_from_device">Elimină de pe dispozitiv</string>
     <string name="remove_from_favorites">Elimină din favorite</string>
     <string name="remove_from_recent_question">Elimini din recente?</string>
-    <string name="remove_from_saved_episodes">Eliminat din episoadele salvate</string>
+    <string name="remove_from_saved_episodes">Elimină din episoadele salvate</string>
     <string name="remove_from_speed_dial">Elimină de la Acces rapid</string>
     <string name="remove_recent_search_description">Elimini %1$s din căutările recente?</string>
     <string name="remove_recent_search_item_description">Elimini %1$s din căutările recente?</string>
@@ -910,11 +886,7 @@
     <string name="search_songs_artists_podcasts">Caută melodii, artiști, podcasturi</string>
     <string name="see_all">Vezi toate</string>
     <string name="select_all">Selectează tot</string>
-    <string name="select">Selectează</string>
-    <string name="unselect">Deselectează</string>
-    <string name="queue_selected">Selectată</string>
     <string name="select_track_by_artist">Selectează %1$s de %2$s</string>
-    <string name="settings_storage_used">%1$s utilizat</string>
     <string name="share_album">Distribuie albumul</string>
     <string name="share_artist">Distribuie artistul</string>
     <string name="share_playlist">Distribuie playlistul</string>
@@ -928,7 +900,6 @@
     <string name="switch_youtube_channel">Schimbă canalul de YouTube</string>
     <string name="skip">Omite</string>
     <string name="skipped_duplicate">S-a omis duplicatul</string>
-    <string name="slider">Slider</string>
     <string name="small_album_art">Copertă de album mică</string>
     <string name="solid_black">Negru solid</string>
     <string name="song_already_in_playlist">%1$s este deja în acest playlist.</string>
@@ -942,7 +913,7 @@
     <string name="song_saved_to_library_description">Salvată în biblioteca ta</string>
     <string name="song_updated">Melodie actualizată</string>
     <string name="source">Sursă</string>
-    <string name="start_typing_to_search_music">Începe să cauți pentru a căuta muzica ta</string>
+    <string name="start_typing_to_search_music">Începe să scrii pentru a căuta pe YouTube Music</string>
     <string name="statistics_activity">Activitate</string>
     <string name="statistics_detailed">Detaliat</string>
     <string name="statistics_duration_hours_minutes">%1$dh %2$dm</string>
@@ -951,7 +922,7 @@
     <string name="statistics_listening_habits">Obiceiuri de ascultare</string>
     <string name="statistics_overview">Prezentare generală</string>
     <string name="statistics_period_summary">În %1$s ai ascultat %2$s, timp de %3$s.</string>
-    <string name="statistics_play_count_duration">%1$s · %2$s</string>
+    <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Reîmprospătează statisticile</string>
     <string name="statistics_time">Timp</string>
     <string name="statistics_top_albums">Albume de top</string>
@@ -990,7 +961,6 @@
     <string name="use_suggestion">Utilizează sugestia</string>
     <string name="song">Melodie</string>
     <string name="video">Videoclip</string>
-    <string name="video_id">ID videoclip</string>
     <string name="you">Tu</string>
     <string name="library_filter_owned">Deținute</string>
     <string name="library_sort_updated">Actualizate</string>
@@ -1032,8 +1002,8 @@
     </plurals>
     <plurals name="hours">
         <item quantity="one">O oră</item>
-        <item quantity="few">%1$d ore</item>
-        <item quantity="other">%1$d de ore</item>
+        <item quantity="few">%1$d ore</item>
+        <item quantity="other">%1$d de ore</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">O dată</item>
@@ -1052,13 +1022,13 @@
     </plurals>
     <plurals name="minutes">
         <item quantity="one">Un minut</item>
-        <item quantity="few">%1$d minute</item>
-        <item quantity="other">%1$d de minute</item>
+        <item quantity="few">%1$d minute</item>
+        <item quantity="other">%1$d de minute</item>
     </plurals>
     <plurals name="minutes_short">
         <item quantity="one">Un min</item>
-        <item quantity="few">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="few">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">O piesă</item>
@@ -1091,9 +1061,9 @@
         <item quantity="other">S-au eliminat %1$d de melodii din playlist</item>
     </plurals>
     <plurals name="seconds_short">
-        <item quantity="one">%1$d s</item>
-        <item quantity="few">%1$d s</item>
-        <item quantity="other">%1$d s</item>
+        <item quantity="one">%1$d s</item>
+        <item quantity="few">%1$d s</item>
+        <item quantity="other">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">O melodie</item>
@@ -1117,7 +1087,6 @@
     <string name="cancel">Anulează</string>
     <string name="show_more">Afișează mai multe</string>
     <string name="show_less">Afișează mai puține</string>
-    <string name="genres">Genuri</string>
     <string name="close">Închide</string>
     <plurals name="n_time">
         <item quantity="one">%1$d dată</item>
@@ -1157,7 +1126,6 @@
     <string name="clear_image_cache_dialog">Sigur vrei să ștergi toate imaginile din cache?</string>
     <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Ești sigur că vrei să ștergi toate rezoluțiile videoclipurilor muzicale din cache?</string>
     <string name="disable">Dezactivează</string>
-    <string name="current_version">Versiune curentă</string>
     <string name="history_duration">Durata istoricului</string>
     <string name="information">Informații</string>
     <string name="description">Descriere</string>
@@ -1166,9 +1134,9 @@
     <string name="subscribe">Abonează-te</string>
     <string name="subscribed">Abonat</string>
     <plurals name="seconds">
-        <item quantity="one">%1$d secundă</item>
-        <item quantity="few">%1$d secunde</item>
-        <item quantity="other">%1$d de secunde</item>
+        <item quantity="one">%1$d secundă</item>
+        <item quantity="few">%1$d secunde</item>
+        <item quantity="other">%1$d de secunde</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Tranziție</string>
@@ -1196,8 +1164,8 @@
     <string name="add_to_queue_desc">Adaugă la sfârșitul cozii</string>
     <string name="download_desc">Fă disponibil pentru redare offline</string>
     <string name="refetch_desc">Preia metadatele cele mai recente de la YouTube Music</string>
-    <string name="cache_size_warning_title">Stai puțin!</string>
-    <string name="cache_size_warning_message">Ai ales o limită de dimensiune a cache-ului mai mică decât ceea ce utilizează aplicația în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din cache %2$spentru a se potrivi cu noua limită. Continui oricum?</string>
+    <string name="cache_size_warning_title">Atenție</string>
+    <string name="cache_size_warning_message">Ai ales o limită pentru cache mai mică decât dimensiunea folosită în prezent (%1$s). Dacă continui, aplicația poate elimina unele elemente din %2$s pentru a respecta noua limită. Continui?</string>
     <string name="lyrics_animation_style">Stil de animație pentru fiecare cuvânt</string>
     <string name="none">Niciuna</string>
     <string name="expressive_style">Expresiv</string>
@@ -1206,7 +1174,6 @@
     <string name="lyrics_line_spacing">Spațierea dintre versuri</string>
     <string name="subtitle_text_size">Dimensiune text subtitrări video</string>
     <string name="error_title">Eroare</string>
-    <string name="guest">Invitat</string>
     <string name="album_art">Coperta albumului</string>
     <string name="previous">Anterior</string>
     <string name="play_pause">Redare/Pauză</string>
@@ -1228,7 +1195,7 @@
     <string name="unmute">Pornește sunetul</string>
     <string name="listen_together_logs">Jurnale de conexiune</string>
     <string name="listen_together_no_logs">Niciun jurnal încă</string>
-    <string name="listen_together_auto_approval_joins">Aprobare automată a cererilor de alăurare</string>
+    <string name="listen_together_auto_approval_joins">Aprobare automată a cererilor de alăturare</string>
     <string name="listen_together_auto_approval_joins_desc">Aprobă automat cererile de alăturare în loc să le verifici manual</string>
     <string name="listen_together_auto_approval_suggestions">Aprobă automat sugestiile de melodii</string>
     <string name="listen_together_auto_approval_suggestions_desc">Aprobă și adaugă la coadă automat sugestiile de melodii de la invitați</string>
@@ -1237,7 +1204,6 @@
     <string name="listen_together_not_configured">Funcția Ascultă împreună nu este configurată. Te rugăm să setezi URL-ul serverului în Setări → Integrări → Ascultați împreună.</string>
     <string name="listen_together_room_created">Cameră creată: %1$s</string>
     <string name="invalid_room_code">Cod de cameră invalid</string>
-    <string name="leave_room">Părăsește camera</string>
     <string name="connect">Conectează-te</string>
     <string name="approve">Aprobă</string>
     <string name="reject">Respinge</string>
@@ -1294,19 +1260,18 @@
     <string name="onboarding_crash_reports_title">Ajută la îmbunătățirea Metrolist</string>
     <string name="onboarding_crash_reports_description">Partajează diagnostice opționale prin Sentry pentru a ne ajuta să găsim și să reparăm problemele mai rapid. Poți modifica acest lucru oricând în Setări.</string>
     <string name="onboarding_notifications_title">Permite notificări</string>
-    <string name="onboarding_notifications_description">Activează alerte pentru redare, descărcări și lansări noi.</string>
+    <string name="onboarding_notifications_description">Activează alerte pentru redare și descărcări.</string>
     <string name="onboarding_begin_setup">Începe configurarea</string>
     <string name="onboarding_migrate_library">Migrează-mi biblioteca</string>
     <string name="onboarding_sentry_opt_in">Raportarea folosind Sentry este opțională și va fi pornită doar dacă alegi Da.</string>
     <string name="onboarding_sentry_diagnostics">Rapoartele ne ajută să diagnosticăm crash-uri, erori ale aplicației și probleme privind redarea.</string>
     <string name="onboarding_sentry_private">Credențialele, tokenurile, cookie-urile și URL-urile semnate sunt excluse din rapoarte.</string>
     <string name="onboarding_privacy_policy">Citește-ne politica de confidențialitate</string>
-    <string name="onboarding_notification_new_releases">Alerte pentru lansări noi (în curând)</string>
     <string name="onboarding_notification_downloads">Progres descărcare</string>
     <string name="onboarding_notification_playback">Redare în fundal fiabilă</string>
     <string name="onboarding_step_of">Pasul %1$d din %2$d</string>
     <string name="onboarding_finish_title">Totul este pregătit</string>
-    <string name="onboarding_finish_description">Configurarea este finalizată. Începe să asculți sau adu-ți contul și datele cu tine mai întâi.</string>
+    <string name="onboarding_finish_description">Configurarea este finalizată. Ascultă muzică sau importă mai întâi contul și datele tale.</string>
     <string name="finish">Finalizare</string>
     <string name="onboarding_restore_backup">Restaurează din backup</string>
     <string name="onboarding_settings_hint">Accesează Setări din meniul din dreapta sus pentru a personaliza Metrolist după preferințele tale.</string>
@@ -1324,9 +1289,6 @@
     <string name="filter_channels">Canale</string>
     <string name="app_language">Limba aplicației</string>
     <string name="app_language_system">Implicită a sistemului</string>
-    <string name="charts">Clasamente</string>
-    <string name="album_charts">Albume de top</string>
-    <string name="recap_playlists">Playlisturi recap</string>
     <string name="search_placeholder">Caută muzică…</string>
     <string name="action_import">Importă</string>
     <string name="account_user_icon">Utilizator</string>
@@ -1342,7 +1304,7 @@
     <string name="cd_playback_position">Poziția redării</string>
     <string name="cd_account_menu">Meniu cont</string>
     <string name="playback_error">Eroare de redare</string>
-    <string name="spotify_login_title">Autentificare - Spotify</string>
+    <string name="spotify_login_title">Autentificare - Spotify</string>
     <string name="spotify_login_unavailable">Autentificarea la Spotify nu este disponibilă</string>
     <string name="spotify_webview_not_writable">Autentificarea la Spotify nu poate porni deoarece profilul WebView nu permite scrierea.</string>
     <string name="spotify_session_read_failed">Nu s-a putut citi sesiunea Spotify.</string>
@@ -1356,15 +1318,9 @@
     <string name="spotify_import_picker_description">Selectează un playlist pentru a-l adăuga într-o destinație existentă sau selectează mai multe pentru a le crea separat.</string>
     <string name="spotify_import_selected_count">%1$d selectate</string>
     <string name="spotify_import_playlist_label">playlist Spotify</string>
-    <string name="spotify_import_song_count">%1$d melodie</string>
-    <string name="spotify_import_song_count_plural">%1$d (de) melodii</string>
     <string name="spotify_import_review">Verifică (%1$d)</string>
-    <string name="spotify_import_review_title">Verifică playlisturi Spotify</string>
-    <string name="spotify_import_playlist_count">%1$d playlist / %2$d (de) melodii</string>
-    <string name="spotify_import_playlist_count_plural">%1$d playlisturi / %2$d (de) melodii</string>
     <string name="spotify_import_limit_warning">Importurile Spotify sunt limitate la primele 5.000 de elemente din fiecare playlist.</string>
     <string name="spotify_import_choose_destination">Alege destinația</string>
-    <string name="spotify_import_import_playlists">Importă playlisturi</string>
     <string name="spotify_import_destination_description">Creează un playlist YouTube Music sincronizat sau adaugă aceste melodii într-unul pe care îl poți edita.</string>
     <string name="spotify_import_create_new_playlist">Creează un playlist nou YouTube Music</string>
     <string name="spotify_import_existing_playlists">Playlisturi existente</string>
@@ -1380,12 +1336,10 @@
     <string name="spotify_import_imported_none">Nu s-a putut importa niciunul dintre playlisturile Spotify selectate.</string>
     <string name="spotify_import_canceled">Importul Spotify a fost anulat după %1$d din %2$d (de) playlisturi.</string>
     <string name="spotify_import_all_already_in_destination">Toate melodiile potrivite au fost adăugate deja în playlistul-destinație.</string>
-    <string name="spotify_import_imported_songs">S-au importat %1$d (de) melodii.</string>
-    <string name="spotify_imported_song">S-a importat %1$d melodie.</string>
     <string name="spotify_import_alert_title">Import Spotify</string>
     <string name="settings_localization">Localizare</string>
     <string name="settings_content_language">Limba prestabilită a conținutului</string>
-    <string name="settings_content_country">Țara prestabilită a conțnutului</string>
+    <string name="settings_content_country">Țara prestabilită a conținutului</string>
     <string name="settings_layouts">Aranjamente</string>
     <string name="settings_app_layout">Aranjamentul aplicației</string>
     <string name="settings_layout_canvas">Pânză</string>
@@ -1396,7 +1350,6 @@
     <string name="settings_system_window_frame_description">Folosește cadrul de sistem al ferestrei în loc de decorațiunile personalizate. Necesită o repornire.</string>
     <string name="settings_crop_album_art">Decupează coperta albumului</string>
     <string name="settings_crop_album_art_description">Decupează coperta de album pentru a se potrivi în interfața playerului</string>
-    <string name="settings_default">Prestabilit(ă)</string>
     <string name="settings_solid">Solid</string>
     <string name="settings_swap_player_controls">Inversează butoanele playerului și informațiile melodiei</string>
     <string name="settings_swap_player_controls_description">Poziționează comenzile playerului la mijloc și informațiile despre melodie la stânga</string>
@@ -1465,7 +1418,7 @@
     <string name="menu_exit_full_screen">Ieși din modul ecran complet</string>
     <string name="menu_minimize">Minimizare</string>
     <string name="menu_zoom">Mărire</string>
-    <string name="menu_miniplayer">MiniPlayer</string>
+    <string name="menu_miniplayer">Miniplayer</string>
     <string name="menu_keyboard_shortcuts">Comenzi rapide la tastatură</string>
     <string name="menu_application_logs">Jurnalele aplicației</string>
     <string name="menu_report_issue">Raportează o problemă…</string>
@@ -1501,8 +1454,7 @@
     <string name="stats_for_nerds">Statistici pentru pasionați</string>
     <string name="copy_debug_info">Copiază informațiile pentru depanare</string>
     <string name="copy_url_at_current_time">Copiază URL-ul la timpul curent</string>
-    <string name="offset_ms">%1$d ms</string>
-    <string name="positive_values_delay_lyrics">Valorile pozitive întârzie versurile</string>
+    <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Se încarcă rezultatele furnizorilor…</string>
     <string name="retry_cleanup">Reîncearcă curățarea</string>
     <string name="windows_login_helper">Asistent de conectare Windows</string>
@@ -1513,9 +1465,7 @@
     <string name="confirm_delete_stored_audio">Fișierele audio stocate selectate vor fi șterse.</string>
     <string name="clear_collection_confirm">Elimini %1$s?</string>
     <string name="confirm_clear_collection">Toate fișierele audio stocate din această colecție vor fi șterse.</string>
-    <string name="apply">Aplică</string>
     <string name="logout">Deconectare</string>
-    <string name="max_delay">Întârziere maximă: %1$d</string>
     <string name="library">Bibliotecă</string>
     <string name="lyrics">Versuri</string>
     <string name="error">Eroare</string>
@@ -1527,9 +1477,6 @@
     </plurals>
     <string name="check_for_updates">Verifică pentru actualizări</string>
     <string name="check_for_updates_desc">Verifică automat pentru versiuni noi ale aplicației</string>
-    <string name="blocked_users">Utilizatori blocați</string>
-    <string name="server">Server</string>
-    <string name="auto_approve_suggestions">Aprobă automat sugestiile de melodii</string>
     <string name="server_logs">Jurnale server</string>
     <string name="server_logs_desc">Jurnale pentru depanare și conexiune</string>
     <string name="username_to_block">Nume de utilizator de blocat</string>
@@ -1549,12 +1496,7 @@
     <string name="hidden_items_count">Elemente ascunse (%1$d)</string>
     <string name="hidden_library_items">Elemente ascunse din bibliotecă</string>
     <string name="delete_playlist_confirm">Ștergi playlistul?</string>
-    <string name="leave">Părăsește</string>
-    <string name="room_code">Codul camerei</string>
-    <string name="create_room">Creează cameră</string>
     <string name="join_room">Alătură-te camerei</string>
-    <string name="suggest_track">Sugerează o piesă</string>
-    <string name="reconnect">Reconectează-te</string>
     <string name="privacy_policy">Citește politica noastră de confidențialitate</string>
     <string name="log_in">Autentifică-te</string>
     <string name="restore_from_backup">Restabilește din backup</string>
@@ -1562,15 +1504,10 @@
     <string name="onboarding_backup_picker_error">Nu s-a putut deschide selectorul pentru backup: %1$s</string>
     <string name="onboarding_backup_restart_failed">Backupul este pregătit, dar Metrolist nu s-a putut reporni: %1$s</string>
     <string name="onboarding_backup_restore_failed">Restaurare eșuată: %1$s</string>
-    <string name="all">Toate</string>
-    <string name="errors">Erori</string>
-    <string name="toggle_sidebar">Comută bara laterală</string>
-    <string name="done_editing">Gata editarea</string>
     <string name="edit_sidebar">Editează bară laterală</string>
     <string name="exit_fullscreen">Ieși din modul ecran complet</string>
     <string name="fullscreen">Ecran complet</string>
     <string name="go_back">Mergi înapoi</string>
-    <string name="go_forward">Mergi înainte</string>
     <string name="search_music">Caută muzică</string>
     <string name="clear_search">Elimină căutarea</string>
     <string name="remove_from_search_history">Elimină %1$s din istoricul căutărilor</string>
@@ -1584,13 +1521,12 @@
     <string name="close_fullscreen_player">Închide playerul pe tot ecranul</string>
     <string name="exit_expanded_mode">Ieși din modul extins</string>
     <string name="close_queue">Închide coada</string>
-    <string name="no_recommendations">Fără recomandări</string>
     <string name="close_search">Închide căutarea</string>
     <string name="search_for_music">Caută muzică…</string>
     <string name="close_video_fullscreen">Închide modul pe tot ecranul pentru videoclip</string>
     <string name="thumbnail">Miniatură</string>
     <string name="miniplayer">Miniplayer</string>
-    <string name="no_track_playing">Acum se redă</string>
+    <string name="no_track_playing">Nicio piesă în redare</string>
     <string name="enter_focus_mode">Intră în modul de focalizare</string>
     <string name="close_miniplayer">Închide miniplayerul</string>
     <string name="exit_focus_mode">Ieși din modul de focalizare</string>
@@ -1606,22 +1542,22 @@
     <string name="shortcuts_volume">Volum</string>
     <string name="shortcuts_music_video">Videoclip muzical</string>
     <string name="shortcuts_navigation_interface">Navigare și interfață</string>
-    <string name="shortcut_play_pause">Redare / Pauză</string>
-    <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
+    <string name="shortcut_play_pause">Redare / Pauză</string>
+    <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
     <string name="shortcut_jump_percent" formatted="false">Sari la 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Piesa următoare</string>
     <string name="shortcut_previous_track">Piesa anterioară</string>
     <string name="shortcut_toggle_shuffle">Comută amestecarea</string>
     <string name="shortcut_cycle_repeat">Schimbă modul de repetare</string>
-    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10\u0025</string>
-    <string name="shortcut_volume_step">Creștere / scădere volum</string>
-    <string name="shortcut_mute_unmute">Mut / Activare Audio</string>
+    <string name="shortcut_volume_up_down">Crește / scade volumul cu 10\u0025</string>
+    <string name="shortcut_volume_step">Creștere / scădere volum</string>
+    <string name="shortcut_mute_unmute">Oprește / activează sunetul</string>
     <string name="shortcut_toggle_video">Comută între modul video și vizualizatorul video</string>
     <string name="shortcut_toggle_fullscreen_video">Comută modul ecran complet al videoclipului</string>
     <string name="shortcut_toggle_captions">Comută subtitrările</string>
     <string name="shortcut_open_search">Deschide căutarea</string>
-    <string name="shortcut_toggle_lyrics">Comută panoul cu versuri / sertar</string>
-    <string name="shortcut_toggle_queue">Comută panoul cozii / sertar</string>
+    <string name="shortcut_toggle_lyrics">Comută panoul cu versuri / sertar</string>
+    <string name="shortcut_toggle_queue">Comută panoul cozii / sertar</string>
     <string name="shortcut_open_settings">Deschide setările</string>
     <string name="shortcut_toggle_shortcuts">Comută foaia cu comenzi rapide</string>
     <string name="shortcut_developer_log">Vizualizatorul jurnalului pentru dezvoltatori</string>
@@ -1632,10 +1568,6 @@
     <string name="allow_song_to_be_liked_again">Permite aprecierea din nou a acestei melodii</string>
     <string name="automatic_mode">Mod automat</string>
     <string name="display_gaps_between_sections">Afișează spații între secțiunile versurilor</string>
-    <string name="download_album">Descarcă albumul</string>
-    <string name="download_all">Descarcă tot</string>
-    <string name="download_episodes">Descarcă episoade</string>
-    <string name="download_playlist">Descarcă playlist</string>
     <string name="downloading_percent">Se descarcă… %1$d%2$s</string>
     <string name="follow_agent_positioning_hints">Urmează indicațiile de poziționare ale agentului</string>
     <string name="hide_lyrics">Ascunde versurile</string>
@@ -1646,7 +1578,6 @@
     <string name="media_details">Detalii media</string>
     <string name="no_media_information_available">Nu sunt disponibile informații despre conținutul media</string>
     <string name="no_provider_results_found">Nu au fost găsite rezultate de la furnizor</string>
-    <string name="offset">Decalaj</string>
     <string name="remove_from_playlist">Elimină din playlist</string>
     <string name="remove_from_saved_podcasts">Elimină din podcasturi salvate</string>
     <string name="romanize_track">Romanizează piesa</string>
@@ -1674,9 +1605,6 @@
     <string name="dislike_this_song_on_youtube_music">Nu aprecia această melodie pe YouTube Music</string>
     <string name="library_status">Status bibliotecă</string>
     <string name="technical_information">Informații tehnice</string>
-    <string name="add_to_bottom_of_queue">Adaugă la sfârșitul cozii</string>
-    <string name="add_to_top_of_queue">Adaugă la începutul cozii</string>
-    <string name="change_playlist_name">Modifică numele playlistului</string>
     <plurals name="n_song">
         <item quantity="one">%1$d melodie</item>
         <item quantity="few">%1$d melodii</item>
@@ -1695,7 +1623,6 @@
     <string name="listen_together_how_it_works_body">Funcția Ascultați împreună îți permite să asculți muzică în sincronizare cu prietenii. Gazda controlează redarea, iar invitații o urmează automat.</string>
     <string name="listen_together_how_it_works_bullets">• Creează o cameră pentru a deveni gazda\n• Distribuie codul camerei prietenilor\n• Invitații se pot alătura folosind codul camerei\n• Doar gazda poate controla redarea</string>
     <string name="remove_server">Elimină serverul</string>
-    <string name="selected">Selectat</string>
     <string name="discord_disconnected">Deconectat</string>
     <string name="discord_logged_in">Autentificat</string>
     <string name="discord_account_section">Cont</string>
@@ -1710,7 +1637,7 @@
     <string name="listenbrainz_connected_as">Conectat ca %1$s</string>
     <string name="listenbrainz_not_connected">Neconectat</string>
     <string name="updates">Actualizări</string>
-    <string name="update_settings">Actualizare Setări</string>
+    <string name="update_settings">Setări pentru actualizări</string>
     <string name="update_downloading_manager">Se descarcă managerul de actualizări</string>
     <string name="update_failed">Actualizarea a eșuat</string>
     <string name="update_available">Actualizare disponibilă</string>
@@ -1720,21 +1647,6 @@
     <string name="top_tracks">Piese de top</string>
     <string name="radio">Radio</string>
     <string name="artist_actions">Acțiuni artist</string>
-    <string name="library_filter_playlists">Playlisturi</string>
-    <string name="library_filter_albums">Albume</string>
-    <string name="library_filter_podcasts">Podcasturi</string>
-    <string name="library_sort_recently_added">Data adăugării</string>
-    <string name="library_sort_name">Nume</string>
-    <string name="auto_playlist_liked_title">Apreciate</string>
-    <string name="auto_playlist_liked_subtitle">Melodii favorite</string>
-    <string name="auto_playlist_downloaded_title">Descărcate</string>
-    <string name="auto_playlist_downloaded_subtitle">Melodii offline</string>
-    <string name="auto_playlist_top_title">Topul meu 100</string>
-    <string name="auto_playlist_top_subtitle">Melodiile tale de top</string>
-    <string name="auto_playlist_cached_title">În cache</string>
-    <string name="auto_playlist_cached_subtitle">Melodii în cache</string>
-    <string name="auto_playlist_uploaded_title">Încărcate</string>
-    <string name="auto_playlist_uploaded_subtitle">Melodiile tale încărcate</string>
     <string name="create_playlist_dialog_title">Creează playlist</string>
     <string name="rename_playlist_dialog_title">Redenumește playlistul</string>
     <string name="playlist_create_action">Creează</string>
@@ -1750,9 +1662,9 @@
     <string name="downloaded_songs_title">Melodii descărcate</string>
     <string name="downloaded_songs_subtitle">Disponibil offline</string>
     <string name="downloaded_songs_empty">Nu există melodii descărcate</string>
-    <string name="downloaded_songs_empty_hint">Descărcarea este acum disponibilă!\nApasă butonul de descărcare de pe orice melodie pentru a o salva pentru redare offline.</string>
+    <string name="downloaded_songs_empty_hint">Apasă butonul de descărcare de pe o melodie pentru a o salva pentru redare offline.</string>
     <string name="cached_songs_title">Melodii în cache</string>
-    <string name="cached_songs_subtitle">%1$s MB în cache în timpul redării</string>
+    <string name="cached_songs_subtitle">%1$s MB în cache în timpul redării</string>
     <string name="cached_songs_empty">Nu există melodii în cache</string>
     <string name="cached_songs_empty_hint">Melodiile puse în cache în timpul redării vor apărea aici.</string>
     <string name="uploaded_songs_title">Melodii încărcate</string>
@@ -1772,16 +1684,16 @@
     <string name="tray_tooltip_paused">În pauză: %1$s • %2$s</string>
     <string name="tray_pause">Pauză</string>
     <string name="tray_play">Redă</string>
-    <string name="tray_next_track">Piesa Următoare</string>
+    <string name="tray_next_track">Piesa următoare</string>
     <string name="tray_previous_track">Piesa anterioară</string>
     <string name="tray_hide_window">Ascunde fereastra</string>
     <string name="tray_show_window">Arată fereastra</string>
-    <string name="tray_show_miniplayer">Afiseaza Miniplayer</string>
+    <string name="tray_show_miniplayer">Afișează miniplayerul</string>
     <string name="tray_settings">Setări</string>
     <string name="tray_quit_metrolist">Ieșire din Metrolist</string>
-    <string name="sign_in_discord">Conectare - Discord</string>
+    <string name="sign_in_discord">Conectare - Discord</string>
     <string name="discord_sign_in_unavailable">Conectarea prin Discord nu este disponibilă</string>
-    <string name="sign_in_youtube_music">Conectare - YouTube Music</string>
+    <string name="sign_in_youtube_music">Conectare - YouTube Music</string>
     <string name="webview_cleanup_failed">Profilul de autentificare WebView nu a putut fi eliminat.</string>
     <string name="clearing_signin_session">Se curăță sesiunea de conectare neterminată…</string>
     <string name="signin_cleanup_failed">Curățarea sesiunii de conectare a eșuat.</string>
@@ -1829,7 +1741,6 @@
     <string name="imported_playlist">Playlist importat</string>
     <string name="song_type">Melodie</string>
     <string name="playlist_imports_title">Importuri de playlisturi</string>
-    <string name="playlist_imports_description">Importă playlisturi din Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube și fișiere</string>
     <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Conectează-ți contul sau lipește un link Spotify</string>
     <string name="import_provider_apple_music" translatable="false">Apple Music</string>
@@ -1842,13 +1753,13 @@
     <string name="import_provider_tidal_desc">Conectează-ți contul sau lipește un link Tidal</string>
     <string name="import_provider_amazon" translatable="false">Amazon Music</string>
     <string name="import_provider_amazon_desc">Conectează-ți contul sau lipește un link Amazon Music</string>
-    <string name="import_provider_file">Fișier sau Text</string>
+    <string name="import_provider_file">Fișier sau text</string>
     <string name="import_provider_file_desc">Importă fișiere de playlist (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_connect_spotify_account">Autentifică-te folosind contul Spotify</string>
     <string name="import_spotify_account_playlists">Alege din biblioteca Spotify</string>
     <string name="import_paste_spotify_link">Lipește linkul playlistului Spotify</string>
     <string name="import_paste_spotify_hint" translatable="false">https://open.spotify.com/playlist/...</string>
-    <string name="import_connect_apple_music_account">Autentifica-te folosind contul Apple Music</string>
+    <string name="import_connect_apple_music_account">Autentifică-te folosind contul Apple Music</string>
     <string name="import_apple_music_account_playlists">Alege din biblioteca Apple Music</string>
     <string name="import_paste_apple_music_link">Lipește linkul Apple Music</string>
     <string name="import_paste_apple_music_hint" translatable="false">https://music.apple.com/.../playlist/...</string>
@@ -1883,18 +1794,17 @@
     <string name="amazon_music_login_failed">Autentificarea în Amazon Music a eșuat</string>
     <string name="import_notifier_title">Se importă playlistul</string>
     <string name="import_status_fetching_metadata">Se preiau metadatele playlistului…</string>
-    <string name="import_status_fetching_tracks">Se încarcă piesele: %1$d / %2$s…</string>
-    <string name="import_status_matching_tracks">Se potrivește piesa %1$d din %2$d: %3$s…</string>
+    <string name="import_status_fetching_tracks">Se încarcă piesele: %1$d / %2$s…</string>
     <string name="import_status_matching_tracks_short">Se potrivesc %1$d din %2$d…</string>
-    <string name="import_status_saving_tracks">Se salvează în bibliotecă: %1$d / %2$d…</string>
-    <string name="import_status_completed">Importul s-a finalizat cu succes</string>
+    <string name="import_status_saving_tracks">Se salvează în bibliotecă: %1$d / %2$d…</string>
+    <string name="import_status_completed">Importul s-a finalizat</string>
     <string name="import_status_failed">Importul a eșuat</string>
     <string name="import_notification_channel_name">Importuri de playlisturi</string>
     <string name="import_notification_channel_desc">Afișează progresul și rezultatele importurilor de playlisturi</string>
-    <string name="import_notification_in_progress">Se importă “%1$s”</string>
-    <string name="import_notification_success">S-au importat cu succes %1$d melodii în “%2$s”</string>
-    <string name="import_notification_partial">S-au importat %1$d melodii în “%2$s” (%3$d nu au fost găsite)</string>
-    <string name="import_notification_failed">Importul a eșuat “%1$s”: %2$s</string>
+    <string name="import_notification_in_progress">Se importă \u0022%1$s\u0022</string>
+    <string name="import_notification_success">S-au importat %1$d melodii în \u0022%2$s\u0022</string>
+    <string name="import_notification_partial">S-au importat %1$d melodii în \u0022%2$s\u0022 (%3$d nu au fost găsite)</string>
+    <string name="import_notification_failed">Importul pentru \u0022%1$s\u0022 a eșuat: %2$s</string>
     <string name="import_error_unsupported_link">Acest link nu este recunoscut sau nu este acceptat.</string>
     <string name="import_error_empty_playlist">Playlistul nu conține melodii ce pot fi importate.</string>
     <string name="import_error_load_failed">Nu s-a putut încărca playlistul: %1$s</string>
@@ -1904,7 +1814,6 @@
     <string name="import_duplicate_playlist_message">Există deja un playlist cu numele \"%1$s\" ce conține %2$d melodii. Vrei să-l importezi oricum?</string>
     <string name="import_duplicate_playlist_import_anyway">Importă oricum</string>
     <string name="import_duplicate_playlist_skip">Omite</string>
-    <string name="import_large_playlist_notice">Playlist mare detectat (%1$d melodii). Importul se desfășoară în fundal și vei fi notificat când se finalizează.</string>
     <string name="import_action_start">Începe importul</string>
     <string name="import_action_choose_file">Alege un fișier</string>
     <string name="import_cancel">Anulează importul</string>
@@ -1915,7 +1824,7 @@
     <string name="import_error_invalid_youtube_url">Adresa URL a playlistului YouTube nu este validă</string>
     <string name="import_error_no_tracks_recognized">Nu au fost recunoscute piese în textul sau linkul furnizat</string>
     <string name="import_default_imported_playlist_title">Playlist importat</string>
-    <string name="import_source_text_file">Text / Fișier</string>
+    <string name="import_source_text_file">Text / fișier</string>
     <string name="import_error_no_tracks_to_import">Nu există piese de importat</string>
     <string name="import_error_no_library_matches">Nu s-a putut găsi o potrivire pentru nicio piesă din bibliotecă</string>
     <string name="import_error_generic">Importul a eșuat</string>
@@ -1925,7 +1834,7 @@
     <string name="subtitles">Subtitrări</string>
     <string name="open_miniplayer">Deschide miniplayerul</string>
     <string name="active">Activ</string>
-    <string name="video_stats_video_id_cpn">ID Video / CPN</string>
+    <string name="video_stats_video_id_cpn">ID video / CPN</string>
     <string name="video_stats_na">N/A</string>
     <string name="video_stats_close">[x]</string>
     <string name="video_stats_mv_source">Sursă MV</string>
@@ -1939,7 +1848,7 @@
     <string name="video_stats_color_space">Spațiu de culoare</string>
     <string name="video_stats_stream_source">Sursă stream</string>
     <string name="video_stats_media_stream">Stream media</string>
-    <string name="video_stats_position_vol">Poziție / volum</string>
+    <string name="video_stats_position_vol">Poziție / volum</string>
     <string name="video_stats_date">Dată</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Videoclip muzical</string>
@@ -1948,11 +1857,8 @@
     <string name="playlist_type">Playlist</string>
     <string name="favorites">Favorite</string>
     <string name="user">Utilizator</string>
-    <string name="bitrate_value">%1$d kbit/s</string>
-    <string name="sample_rate_value">%1$d Hz</string>
-    <string name="device_connect_confirm_pairing">Confirmă asocierea</string>
-    <string name="device_connect_pairing_code">Cod: %1$s</string>
-    <string name="device_connect_confirm">Codurile coincid</string>
+    <string name="bitrate_value">%1$d kbit/s</string>
+    <string name="sample_rate_value">%1$d Hz</string>
     <string name="import_error_unsupported_playlist_entries">Această listă de redare conține fișiere locale sau linkuri directe pe care Android nu le poate accesa. Importă o listă cu linkuri YouTube sau alege fișierele locale pe computer.</string>
     <string name="import_error_local_files_require_local_playlist">Fișierele audio locale pot fi importate doar într-o listă de redare locală.</string>
     <string name="import_error_file_read_failed">Fișierul listei de redare nu a putut fi citit. Alege-l din nou și acordă acces la fișier.</string>
@@ -1970,7 +1876,7 @@
     <string name="device_connect_sync_conflict">Oprește redarea la distanță înainte de difuzare.</string>
     <string name="device_connect_pairing">Se asociază…</string>
     <string name="device_connect_device_type_unknown">Dispozitiv necunoscut</string>
-    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
+    <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="device_connect_picker_title">Conectează-te la un dispozitiv</string>
     <string name="device_connect_available">Disponibil</string>
     <string name="lyrics_show_translations">Afișează traducerile</string>
@@ -1989,11 +1895,10 @@
     <string name="device_connect_sync_too_large">Coada este prea lungă pentru a fi sincronizată.</string>
     <string name="device_connect_signed_out_pairing">Neautentificat: compară codul de asociere pe ambele dispozitive înainte de a aproba.</string>
     <string name="device_connect_pair_same_account_message">%1$s folosește același cont. Aprobi acest dispozitiv?</string>
-    <string name="device_connect_pair_code_message">Confirmă faptul că acest cod coincide cu cel de pe %1$s, apoi aprobă asocierea pe ambele dispozitive.</string>
+    <string name="device_connect_pair_code_message">Confirmă că acest cod coincide cu cel de pe %1$s, apoi aprobă asocierea pe ambele dispozitive.</string>
     <string name="device_connect_forget">Uită</string>
     <string name="device_connect_forget_title">Uiți de %1$s?</string>
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
-    <string name="canvas">Canvas</string>
     <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală</string>
     <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>
     <string name="youtube_canvas_quality_desc">Rezoluția folosită pentru videoclipurile muzicale YouTube afișate ca fundale canvas</string>
@@ -2009,7 +1914,7 @@
     <string name="openrouter_auth_code">Cod de autorizare</string>
     <string name="seek_duration_description_android">Secunde de omis prin atingerea dublă a copertei de album sau folosind butoanele pentru omitere</string>
     <string name="seek_duration_description_skip_controls">Secunde de omis folosind butoanele de omitere</string>
-    <string name="seek_feedback_seconds">%1$d s</string>
+    <string name="seek_feedback_seconds">%1$d s</string>
     <string name="seek_feedback_description">%1$s, %2$s</string>
     <string name="keep_screen_on">Menține ecranul pornit</string>
     <string name="keep_screen_on_both">%1$s + %2$s</string>
@@ -2037,8 +1942,8 @@
     <string name="show_player_cast_button">Afișează butonul de difuzare</string>
     <string name="show_player_video_button">Afișează selectorul audio/video</string>
     <string name="onboarding_language_lyrics_description">Alege limba aplicației și cum sunt afișate versurile.</string>
-    <string name="onboarding_playback_description">Alege dacă vrei să vezi videoclipuri și să redai muzică pe alte dispozitive.</string>
-    <string name="app_language_description">Limba care este utilizată în aplicație</string>
+    <string name="onboarding_playback_description">Alege dacă vrei să redai muzică pe televizoare și difuzoare.</string>
+    <string name="app_language_description">Limba folosită în aplicație</string>
     <string name="play_music_videos_description">Afișează videoclipul melodiilor care au unul (folosește mai multe date)</string>
     <string name="cast_description">Redă muzică pe televizor, Chromecast sau difuzoare Sonos conectate la aceeași rețea Wi-Fi</string>
     <!-- Statistics chart units and legend. -->
@@ -2047,7 +1952,6 @@
     <string name="statistics_chart_more">Mai multe</string>
     <string name="statistics_chart_hour">Oră</string>
     <string name="collection_sort_most_played">Cele mai redate</string>
-    <string name="library_grid_columns">Coloanele grilei bibliotecii</string>
     <string name="artist_play_all">Redă tot</string>
     <plurals name="downloads_failed_banner">
         <item quantity="one">O descărcare eșuată</item>
@@ -2070,7 +1974,7 @@
     <string name="equalizer_invalid_profile">Acest fișier nu este un profil pentru egalizator parametric</string>
     <string name="equalizer_autoeq_unavailable">Nu s-au putut încărca profilurile AutoEQ</string>
     <string name="skip_silence_instant">Omitere instantă a liniștii</string>
-    <string name="skip_silence_instant_desc">După 2 secunde de liniște, derulează înainte cu până la 15 secunde. S-ar putea să omită audio-ul mai liniștit.</string>
+    <string name="skip_silence_instant_desc">După 2 secunde de liniște, derulează înainte cu până la 15 secunde. S-ar putea să omită audio-ul mai liniștit.</string>
     <string name="share_lyrics">Distribuie versurile</string>
     <string name="share_as_text">Distribuie ca text</string>
     <string name="customize_colors">Personalizează culorile</string>
@@ -2081,7 +1985,7 @@
     <string name="lyrics_share_failed">Nu s-a putut crea sau exporta imaginea. Te rugăm să încerci din nou.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Salvează PNG</string>
-    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
+    <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
     <string name="edit_artist">Editează artistul</string>
     <string name="artist_name">Numele artistului</string>
     <string name="clear_artist_alias">Elimină aliasul artistului</string>
@@ -2103,20 +2007,19 @@
     <string name="density_very_compact">Foarte compactă (65%)</string>
     <string name="density_ultra_compact">Ultra compactă (55%)</string>
     <string name="loudness_level">Nivel zgomot</string>
-    <string name="loudness_level_aggressive">Agresiv (-7 dB)</string>
-    <string name="loudness_level_loud">Puternic (-11 dB)</string>
-    <string name="loudness_level_balanced">Echilibrat (-14 dB)</string>
-    <string name="loudness_level_quiet">Silențios (-19 dB)</string>
+    <string name="loudness_level_aggressive">Agresiv (-7 dB)</string>
+    <string name="loudness_level_loud">Puternic (-11 dB)</string>
+    <string name="loudness_level_balanced">Echilibrat (-14 dB)</string>
+    <string name="loudness_level_quiet">Silențios (-19 dB)</string>
     <string name="lyrics_share_limit">Poți selecta până la %1$d (de) linii.</string>
-    <string name="lyrics_share_selected_count">%1$d / %2$d selectate</string>
+    <string name="lyrics_share_selected_count">%1$d / %2$d selectate</string>
     <string name="lyrics_share_text_size">Dimensiunea textului: %1$d%</string>
     <string name="lyrics_share_content_scale">Scalarea conținutului: %1$d%</string>
     <string name="lyrics_share_auto_fit">Resetează la potrivirea automată</string>
     <string name="lyrics_share_scroll_options">Derulează sub previzualizare pentru a-ți personaliza imaginea.</string>
-    <string name="canvas_cache">Cache Canvas</string>
     <plurals name="download_queue_pending">
         <item quantity="one">O melodie în coada de descărcare</item>
-        <item quantity="few">%1$d melodii încoada de descărcare</item>
+        <item quantity="few">%1$d melodii în coada de descărcare</item>
         <item quantity="other">%1$d de melodii în coada de descărcare</item>
     </plurals>
     <string name="download_paused">Întreruptă</string>
@@ -2136,12 +2039,12 @@
     <string name="ai_model_custom_id">Folosește ID personalizat al modelului</string>
     <string name="ai_model_price">%1$s intrați %2$s ieșiți per 1M tokeni</string>
     <string name="ai_model_free">Gratuit</string>
-    <string name="ai_model_speed">~%1$s tokeni/s</string>
+    <string name="ai_model_speed">~%1$s tokeni/s</string>
     <string name="ai_model_load_failed">Nu s-au putut încărca modelele</string>
     <string name="ai_model_api_key_needed">Adaugă o cheie API pentru a încărca lista cu modele</string>
     <string name="ai_model_none_found">Niciun model nu corespunde căutării tale</string>
     <string name="openrouter_sign_in_title">Autentificare în browser</string>
-    <string name="openrouter_sign_in_description">Autentifică-te în browser sau Introdu o cheie API mai jos</string>
+    <string name="openrouter_sign_in_description">Autentifică-te în browser sau introdu o cheie API mai jos</string>
     <string name="ai_test_connection">Testează conexiunea</string>
     <string name="ai_test_connection_running">Se testează…</string>
     <string name="ai_test_connection_description">Trimite o solicitare de versuri eșantion folosind setările tale curente</string>
@@ -2154,7 +2057,7 @@
     <string name="lyrics_translation_unavailable">Traducerea versurilor este indisponibilă</string>
     <string name="export_as_format">Exportă ca \"%1$s\"</string>
     <string name="exporting_collection">Se exportă %1$s</string>
-    <string name="device_connect_pair_hint">Potenți a asocia un dispozitiv nou, deschide secțiunea Integrări din setări.</string>
+    <string name="device_connect_pair_hint">Pentru a asocia un dispozitiv nou, deschide secțiunea Integrări din setări.</string>
     <string name="playlist_order_original">Ordine playlist</string>
     <string name="tap_to_recognize">Atinge pentru a recunoaște</string>
     <string name="processing">Se procesează…</string>
@@ -2163,11 +2066,10 @@
     <string name="try_again">Încearcă din nou</string>
     <string name="play_on_app">Redă pe Metrolist</string>
     <string name="re_listen">Ascultă din nou</string>
-    <string name="stands_with_palestine">Acest proiect ține cu Palestina 🇵🇸</string>
+    <string name="stands_with_palestine">Acest proiect ține cu Palestina</string>
     <string name="mini_player_subscribe_artist">Abonează-te la artist</string>
     <string name="mini_player_unsubscribe_artist">Dezabonează-te de la artist</string>
     <string name="subscribed_to_artist">Te-ai abonat la %1$s</string>
-    <string name="grid_cell_size">Dimensiunea celulelor grilei</string>
     <string name="small">Mică</string>
     <string name="big">Mare</string>
     <string name="animated_artwork_cache">Cache pentru copertele de album animate</string>
@@ -2182,8 +2084,8 @@
     <string name="file_size_unit_terabyte">TB</string>
     <string name="partial_song_count">≥ %1$s</string>
     <string name="http_status_code">HTTP %1$d</string>
-    <string name="lyrics_offset_decrease">−%1$d ms</string>
-    <string name="lyrics_offset_increase">+%1$d ms</string>
+    <string name="lyrics_offset_decrease">−%1$d ms</string>
+    <string name="lyrics_offset_increase">+%1$d ms</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">S-au procesat %1$d din %2$d (de) piese</string>
     <string name="playlist_add_stopped">%1$d (de) piese au fost adăugate sau erau deja prezente; adăugarea a %2$d (de) piese rămâne neconfirmată. Piesele adăugate au fost păstrate.</string>
@@ -2191,8 +2093,13 @@
     <string name="upload_sign_in_required">Autentifică-te la YouTube Music înainte de a încărca melodii.</string>
     <string name="upload_unsupported_type">Tip de fișier neacceptat. Folosește mp3, m4a, wma, flac sau ogg.</string>
     <string name="upload_empty_file">Fișierul selectat este gol sau dimensiunea lui nu este disponibilă.</string>
-    <string name="upload_too_large">Fișierele încărcate pe YouTube Music trebuie să fie mai mici de 300 MB.</string>
+    <string name="upload_too_large">Fișierele încărcate pe YouTube Music trebuie să fie mai mici de 300 MB.</string>
     <string name="upload_http_error">Încărcarea a eșuat (%1$d).</string>
+    <string name="upload_already_exists">Această melodie este deja printre încărcările tale din YouTube Music.</string>
+    <string name="delete_upload">Șterge încărcarea</string>
+    <string name="delete_upload_question">Ștergi această încărcare din YouTube Music?</string>
+    <string name="like_all">Apreciază toate</string>
+    <string name="dislike_all">Apreciază negativ toate</string>
     <string name="downloads_empty">Nicio descărcare în progres</string>
     <string name="downloads_empty_hint">Melodiile pe care le salvezi pentru ascultare offline vor apărea aici în timp ce se descarcă.</string>
     <string name="edit_playlist_cover">Editează coperta playlistului</string>
@@ -2200,26 +2107,22 @@
     <string name="edit_playlist_cover_note_wait">După selectarea unei imagini, te rugăm să aștepți un moment pentru ca coperta nouă să apară la playlistul tău</string>
     <string name="choose_from_library">Alege din bibliotecă</string>
     <string name="remove_custom_image">Elimină imaginea personalizată</string>
-    <string name="playlist_cover_updated">Coperta playlistului a fost actualizată</string>
-    <string name="playlist_cover_removed">Coperta personalizată a fost eliminată</string>
     <string name="playlist_cover_update_failed">Nu s-a putut actualiza coperta playlistului</string>
     <string name="bottom_sheet_pane_title">Panou interior</string>
     <string name="lyrics_provider_lrcred_description">Bază de date cu versuri la nivel de linie și cuvânt cu cuvânt, oferind versuri etichetate temporal și sincronizate automat.</string>
     <string name="foreign_import_title">Importă dintr-o altă aplicație</string>
-    <string name="foreign_import_desc">Adaugă aprecieri, playlisturi și istoricul ascultare dintr-un backup InnerTune, OuterTunr, ViMusic, RiMusic, Kreate sau SimpMusic. Biblioteca ta curentă este păstrată.</string>
+    <string name="foreign_import_desc">Adaugă aprecieri, playlisturi și istoricul de ascultare dintr-un backup InnerTune, OuterTune, ViMusic, RiMusic, Kreate sau SimpMusic. Biblioteca ta curentă este păstrată.</string>
     <string name="foreign_import_success">S-au importat %1$d (de) melodii, %2$d (de) aprecieri, %3$d (de) playlisturi și %4$d (de) redări</string>
     <string name="foreign_import_unsupported">Acest fișier nu este un fișier de backup de la o aplicație de muzică acceptată</string>
     <string name="foreign_import_failed">Import eșuat: %1$s</string>
     <string name="listen_together_description">Ascultă muzică cu prietenii în timp real. Creează o cameră pentru a găzdui sau alătură-te unei camere existente cu un cod</string>
     <string name="listen_together_host_card_title">Găzduiește o cameră</string>
     <string name="listen_together_host_card_desc">Începe o sesiune și partajează codul. Prietenii vor auzi ceea ce redai, live.</string>
-    <string name="listen_together_join_with_code">Alătură-te cu un cod</string>
     <string name="listen_together_join_tab">Alătură-te</string>
     <string name="listen_together_enter_code_title">Introdu codul camerei</string>
     <string name="listen_together_enter_code_hint">Întreabă-ți prietenul pentru codul format din 8 caractere.</string>
     <string name="listen_together_room">Cameră</string>
     <string name="listen_together_now_playing">Acum se redă pentru toată lumea</string>
-    <string name="together">Împreună</string>
     <string name="recognition_network_error">Nu s-a putut accesa serviciul de recunoaștere. Verifică-ți conexiunea la internet și încearcă din nou.</string>
     <string name="seek_seconds_addup">Derulare progresivă</string>
     <string name="seek_seconds_addup_desc">Mărește numărul de secunde omise cu fiecare omitere rapidă</string>
@@ -2228,15 +2131,15 @@
     <string name="no_episode_description">Nicio descriere disponibilă pentru acest episod.</string>
     <plurals name="episode_duration_hours">
         <item quantity="one">O oră</item>
-        <item quantity="few">%1$d ore</item>
-        <item quantity="other">%1$d de ore</item>
+        <item quantity="few">%1$d ore</item>
+        <item quantity="other">%1$d de ore</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min</item>
-        <item quantity="few">%1$d min</item>
-        <item quantity="other">%1$d min</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="few">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
-    <string name="database_newer_version">Biblioteca ta a fost creată de o versiune mai recentă a aplicației Metrolist (baza de date %1$d; această aplicație acceptă %2$d) Instalează versiunea mai recentă pentru a deschide-o. Biblioteca ta nu a fost modificată.</string>
+    <string name="database_newer_version">Biblioteca ta a fost creată de o versiune mai recentă a aplicației Metrolist (baza de date %1$d; această aplicație acceptă %2$d). Instalează versiunea mai recentă pentru a deschide-o. Biblioteca ta nu a fost modificată.</string>
     <string name="varispeed">Activează varispeed</string>
     <string name="varispeed_description">Corelează tonalitatea cu viteza de redare, obținând astfel efecte de accelerare și de încetinire în stilul casetelor</string>
     <string name="audio_track_playback_params">Folosește procesare audio hardware</string>
@@ -2246,8 +2149,130 @@
     <string name="recognition_listening_hint">Ține-ți telefonul aproape de muzică</string>
     <string name="no_recognized_songs_hint">Melodiile pe care le identifici vor apărea aici.</string>
     <string name="recognition_no_match_message">Nu am putut identifica melodia.</string>
-    <string name="recognition_tip_move_closer">Mută-te mai aproape de muzică</string>
-    <string name="recognition_tip_reduce_noise">Redu zgomotul de fundal</string>
-    <string name="recognition_tip_clearer_part">Încearcă o parte mai gălăgioasă sau clară</string>
     <string name="recognition_history_earlier">Mai devreme</string>
+    <string name="import_error_playlist_tracks_unavailable">Nu s-au putut încărca melodiile listei de redare din %1$s. Exportă lista de redare și lipește lista de melodii.</string>
+    <string name="import_error_album_tracks_unavailable">Nu s-au putut încărca melodiile albumului din %1$s. Exportă albumul și lipește lista de melodii.</string>
+    <string name="verified_artists">Artiști verificați</string>
+    <string name="onboarding_welcome_privacy_description">Configurează preferințele de confidențialitate înainte de prima ascultare.</string>
+    <string name="import_notification_progress_channel_name">Progresul importului de playlisturi</string>
+    <string name="cast_discovery_failed">Nu s-au putut căuta dispozitive Cast. Închide și redeschide selectorul de dispozitive pentru a reîncerca.</string>
+    <string name="listen_together_pending_approvals">Aprobări în așteptare</string>
+    <string name="onboarding_library_migrated_title">Biblioteca ta a fost migrată.</string>
+    <string name="onboarding_continue_without_migration">Continuă cu o bibliotecă goală</string>
+    <string name="onboarding_migration_recovery_description">Poți reîncerca sau continua cu o bibliotecă goală. O copie de recuperare a bazei de date originale va rămâne pe acest dispozitiv. Poți restaura o copie de rezervă după configurare.</string>
+    <string name="onboarding_migration_failed">Nu s-a putut pregăti biblioteca. Datele originale au fost păstrate.</string>
+    <string name="onboarding_library_migrated_description">Playlisturile, istoricul, melodiile apreciate și datele bibliotecii sunt pregătite în această versiune de Metrolist.</string>
+    <string name="onboarding_notifications_denied">Notificările sunt dezactivate. Le poți activa ulterior din setările aplicației din Android sau poți alege Nu pentru a continua.</string>
+    <string name="mini_player_video_prerequisite">Activează mai întâi Redă videoclipuri muzicale în setările de redare.</string>
+    <string name="download_folder_access_failed">Nu s-a putut salva accesul la acest dosar. Alege un dosar cu acces de citire și scriere.</string>
+    <string name="download_migration_failed">Unele descărcări nu au putut fi mutate și au rămas în locația anterioară. Verifică accesul la stocare și spațiul liber, apoi reîncearcă.</string>
+    <string name="download_error_storage_full">Spațiu de stocare insuficient. Eliberează spațiu și reîncearcă.</string>
+    <string name="download_error_storage_access">Dosarul de descărcări nu poate fi accesat. Selectează-l din nou în setările de stocare și reîncearcă.</string>
+    <string name="download_error_network">Conexiunea a eșuat. Verifică conexiunea și reîncearcă.</string>
+    <string name="download_error_generic">Descărcarea a eșuat. Reîncearcă.</string>
+    <string name="amazon_music_marketplace">Alege piața Amazon Music</string>
+    <string name="import_cancelled_partial">Import anulat. Destinație: %2$s. Melodii salvate: cel puțin %1$d. Pentru a continua, importă din nou și alege această destinație.</string>
+    <string name="recognition_history_save_failed">Această melodie nu a putut fi salvată în istoricul de recunoaștere.</string>
+    <string name="device_connect_edit_name">Editează numele dispozitivului</string>
+    <string name="device_connect_server_failed">Conectarea dispozitivelor nu a putut porni. Verifică rețeaua și reîncearcă.</string>
+    <string name="device_connect_discovery_failed">Căutarea dispozitivelor a eșuat. Verifică accesul la rețeaua locală și caută din nou.</string>
+    <string name="home_offline_empty">Ești offline și nu există conținut salvat pentru Acasă. Conectează-te la internet și reîmprospătează pentru a încărca recomandări.</string>
+    <string name="home_load_failed">Nu s-a putut încărca pagina Acasă. Verifică conexiunea și reîncearcă.</string>
+    <string name="library_load_failed">Nu s-a putut încărca biblioteca. Verifică conexiunea și reîncearcă.</string>
+    <string name="recognition_microphone_permission_description">Permite accesul la microfon pentru a recunoaște muzica. Dacă solicitarea permisiunii nu mai apare, activeaz-o din setările aplicației.</string>
+    <string name="app_font_reset_confirm">Elimini fontul importat și folosești fontul sistemului?</string>
+    <string name="android_auto_playlists_load_failed">Nu s-au putut încărca toate playlisturile YouTube.</string>
+    <string name="import_choose_single_playlist">Alege un playlist sau melodiile apreciate pentru a le importa într-o destinație proprie.</string>
+    <string name="import_error_track_limit">Alege mai puține playlisturi. Un import poate conține cel mult %1$d melodii.</string>
+    <string name="updates_notification_settings">Setările de notificări Android</string>
+    <string name="widget_recognizer_open_result">Deschide melodia identificată</string>
+    <string name="statistics_load_failed">Nu s-au putut actualiza statisticile. Reîncearcă.</string>
+    <string name="desktop_platform_unsupported">Acest sistem de operare nu este acceptat de Metrolist. Folosește Windows 10 sau o versiune mai nouă, macOS ori o distribuție Linux diferită de Omarchy.</string>
+    <string name="shortcut_toggle_expanded">Extinde sau restrânge playerul</string>
+    <string name="desktop_display_unavailable">Metrolist nu s-a putut conecta la afișajul X al acestei sesiuni. Pornește aplicația din sesiunea desktop cu variabila DISPLAY setată.</string>
+    <string name="webkit_install_hint">Autentificarea integrată necesită WebKitGTK 4.1 (%1$s). Instalează-l folosind managerul de pachete al sistemului.</string>
+    <string name="webkit_install_command">Instalează-l cu:\n%1$s</string>
+    <string name="webkit_appimage_hint">Versiunile AppImage folosesc și ele bibliotecile WebKitGTK ale sistemului pentru autentificare.</string>
+    <string name="search_history_keyboard_hint">Folosește ↑/↓ pentru a selecta, Enter pentru a căuta sau Delete pentru a elimina.</string>
+    <string name="video_stats_codec_bitrate_value">%1$s (%2$d kbps)</string>
+    <string name="video_stats_resolution_optimal_value">%1$s (Optimă: %2$s)</string>
+    <string name="video_stats_fps_value">%1$s / %2$s nominal</string>
+    <string name="video_stats_dropped_frames_value">%1$d / %2$d pierdute (%3$s%)</string>
+    <string name="video_stats_av_sync_value">%1$s ms (PTS: %2$s | Audio: %3$s)</string>
+    <string name="video_stats_latency_value">%1$s ms</string>
+    <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
+    <string name="video_stats_position_volume_value">%1$s | Volum: %2$s</string>
+    <string name="download_folder_unavailable">Nu s-a putut folosi acest dosar. Alege un dosar cu drept de scriere la care sistemul sau mediul izolat permite accesul Metrolist.</string>
+    <string name="window_maximize">Maximizează</string>
+    <string name="window_restore">Restabilește fereastra</string>
+    <string name="equalizer_stream_unavailable">Egalizatorul și preamplificatorul nu sunt disponibile pentru acest flux. Modificările se aplică la redarea unei melodii acceptate.</string>
+    <string name="sleep_timer_end_current_song_description">Temporizator de somn: sfârșitul melodiei curente</string>
+    <string name="repeat_mode_description">Repetare: %1$s</string>
+    <string name="statistics_plays_label">Redări</string>
+    <plurals name="statistics_plays">
+        <item quantity="one">%1$d redare</item>
+        <item quantity="few">%1$d redări</item>
+        <item quantity="other">%1$d de redări</item>
+    </plurals>
+    <string name="queue_youtube_history_paused_desc">Reia istoricul de ascultare pentru a pune redările în coadă când ești offline.</string>
+    <string name="search_online_failed">Căutarea online nu a reușit. Verifică conexiunea și reîncearcă.</string>
+    <string name="search_load_more_failed">Nu s-au putut încărca mai multe rezultate.</string>
+    <string name="discord_error_gateway_configuration">Discord a respins configurația conexiunii. Actualizează Metrolist înainte de a reîncerca.</string>
+    <string name="discord_preview_buttons_adjusted">Discord scurtează etichetele lungi ale butoanelor și omite butoanele cu linkuri prea lungi. Această previzualizare arată butoanele care vor fi trimise.</string>
+    <string name="discord_presence_status_warning">Activarea Rich Presence trimite starea Online către Discord și poate înlocui starea Invizibil sau Nu deranja, inclusiv când redarea se oprește.</string>
+    <string name="discord_refresh_queued">Actualizarea prezenței a fost pusă în coadă.</string>
+    <string name="metroeq_delete_profile_confirm">Ștergi profilul salvat „%1$s”?</string>
+    <string name="metroeq_switch_profile_confirm">Salvezi modificările înainte de a schimba profilul?</string>
+    <string name="metroeq_discard_changes">Renunță</string>
+    <string name="listen_together_suggestion_submitted">Sugestie trimisă gazdei</string>
+    <string name="listen_together_suggestion_approved">Sugestia ta de melodie a fost aprobată</string>
+    <string name="listen_together_suggestion_rejected">Sugestia ta de melodie a fost respinsă</string>
+    <string name="listen_together_queue_too_large">Coada camerei este prea lungă. Elimină câteva melodii și reîncearcă.</string>
+    <string name="listen_together_track_load_failed">Nu s-a putut încărca melodia camerei</string>
+    <string name="listen_together_became_host">Acum ești gazda și controlezi redarea din cameră</string>
+    <string name="listen_together_participants">Participanți</string>
+    <string name="listen_together_submitting_join">Se trimite cererea de alăturare…</string>
+    <string name="listen_together_connection_lost_guest">Conexiune pierdută. Reîncearcă pentru a relua redarea din cameră sau părăsește camera pentru a controla singur redarea.</string>
+    <string name="listen_together_suggestion_waiting">Se așteaptă ca gazda să îți verifice sugestia</string>
+    <string name="playlist_update_partially_failed">Playlistul a fost redenumit, dar descrierea nu a putut fi salvată. Încearcă să editezi din nou descrierea.</string>
+    <string name="import_error_resolution_failed">Nu s-au putut căuta melodii. Verifică conexiunea și încearcă din nou importul.</string>
+    <string name="import_error_incomplete_source">Nu s-a putut încărca întregul playlist. Reîncearcă.</string>
+    <string name="ios_screen_privacy">Ascunde previzualizările și înregistrările ecranului</string>
+    <string name="ios_screen_privacy_description">Ascunde conținutul aplicației în comutatorul de aplicații și în timpul înregistrării sau oglindirii ecranului. iOS permite în continuare capturile de ecran.</string>
+    <string name="speed_dial_surprise_action">Deschide un element aleatoriu</string>
+    <string name="playback_position_time">%1$s din %2$s</string>
+    <string name="listen_together_invitation_leave_message">Ești în camera %1$s. Vrei să o părăsești pentru a deschide formularul de alăturare la camera %2$s?</string>
+    <string name="onboarding_privacy_open_failed">Nu s-a putut deschide politica de confidențialitate. Poți copia adresa de mai jos și o poți deschide în browser.</string>
+    <string name="deselect_track_by_artist">Deselectează %1$s de %2$s</string>
+    <string name="pause_track_by_artist">Pune pe pauză %1$s de %2$s</string>
+    <string name="settings_requires_enabled">Activează %1$s pentru a modifica această setare.</string>
+    <string name="theme_color_purple">Mov</string>
+    <string name="theme_color_teal">Verde-albăstrui</string>
+    <string name="theme_color_green">Verde</string>
+    <string name="theme_color_rose">Roz</string>
+    <string name="theme_color_red">Roșu</string>
+    <string name="theme_color_gold">Auriu</string>
+    <string name="backup_unsupported_format">Acest format de copie de rezervă nu este acceptat de această versiune de Metrolist.</string>
+    <string name="backup_unsupported_database">Versiunea bazei de date din această copie de rezervă nu este acceptată de această versiune de Metrolist.</string>
+    <string name="backup_too_large">Copia de rezervă depășește o limită acceptată de dimensiune sau de număr de înregistrări.</string>
+    <string name="backup_invalid_data">Copia de rezervă nu a putut fi citită sau validată. Poate fi deteriorată sau poate conține date neacceptate.</string>
+    <string name="search_history_removal_failed">Nu s-a putut șterge istoricul căutărilor contului. Reîncearcă atunci când ai conexiune la internet.</string>
+    <string name="ios_song_cache_transfer_description">După ce se termină o melodie, descarcă o copie separată pentru redare offline. Aceasta consumă date suplimentare.</string>
+    <string name="top_period_all_time">Dintotdeauna</string>
+    <string name="top_period_past_24_hours">Ultimele 24 de ore</string>
+    <string name="top_period_past_week">Ultima săptămână</string>
+    <string name="top_period_past_month">Ultima lună</string>
+    <string name="top_period_past_year">Ultimul an</string>
+    <string name="new_badge">Nou</string>
+    <string name="onboarding_notification_new_releases">Alerte pentru lansări noi (în curând)</string>
+    <string name="metroeq_q_value">Q: %1$s</string>
+    <string name="metroeq_frequency_value">%1$s Hz</string>
+    <string name="sponsorblock_podcasts">SponsorBlock (podcasturi)</string>
+    <string name="sponsorblock_podcasts_description">Omite sponsorii, autopromovarea și îndemnurile la interacțiune doar în episoadele de podcast. (https://sponsor.ajay.app)</string>
+    <string name="sponsorblock_skipped">Segment promoțional omis</string>
+    <string name="episode_played">Redat</string>
+    <string name="lastfm_service_error">Autentificarea în Last.fm nu este disponibilă. Încearcă din nou mai târziu.</string>
+    <string name="crash_logs">Jurnale de blocare</string>
+    <string name="crash_restart">Repornește aplicația</string>
+    <string name="database_downgrade">Revenirea la o versiune mai veche a bazei de date nu este niciodată acceptată, deoarece ar duce la pierderea datelor. Instalează din nou versiunea mai nouă de Metrolist.</string>
 </resources>

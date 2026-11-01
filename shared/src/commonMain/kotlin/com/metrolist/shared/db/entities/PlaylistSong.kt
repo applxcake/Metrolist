@@ -7,6 +7,7 @@ package com.metrolist.shared.db.entities
 
 import androidx.room.Embedded
 import androidx.room.Relation
+import com.metrolist.shared.model.SongItem
 
 data class PlaylistSong(
     @Embedded val map: PlaylistSongMap,
@@ -17,3 +18,9 @@ data class PlaylistSong(
     )
     val song: Song,
 )
+
+fun PlaylistSong.toSongItem(): SongItem =
+    song.toSongItem().copy(
+        playlistSetVideoId = map.setVideoId,
+        playlistAddedOrder = map.id,
+    )

@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Precision
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
 
 internal data class LayerArt(
@@ -64,6 +66,8 @@ fun LiquidBackground(
     modifier: Modifier = Modifier,
     isLyricsVisible: Boolean = false,
     animate: Boolean = true,
+    isPlaying: Boolean = true,
+    visible: Boolean = true,
 ) {
     val context = LocalPlatformContext.current
     val request =
@@ -76,31 +80,34 @@ fun LiquidBackground(
                 .precision(Precision.INEXACT)
                 .build()
         }
-    val painter = rememberAsyncImagePainter(model = request)
+    val painter = key(artworkUrl) { rememberAsyncImagePainter(model = request) }
     val painterState by painter.state.collectAsState()
 
     var activeArt by remember(artworkUrl) {
         mutableStateOf(artworkUrl?.let { liquidArtCache[it] })
     }
     var previousArt by remember(artworkUrl) {
-        mutableStateOf(if (activeArt == null) lastRenderedArt else null)
+        mutableStateOf(if (!artworkUrl.isNullOrBlank() && activeArt == null) lastRenderedArt else null)
     }
     val crossfadeAlpha =
         remember(artworkUrl) {
             Animatable(if (activeArt != null && previousArt != null) 0f else 1f)
         }
 
-    LaunchedEffect(painterState) {
+    LaunchedEffect(artworkUrl, painterState) {
         val state = painterState
-        if (state is AsyncImagePainter.State.Success) {
+        if (artworkUrl.isNullOrBlank() || state is AsyncImagePainter.State.Error) {
+            activeArt = null
+            previousArt = null
+            lastRenderedArt = null
+            crossfadeAlpha.snapTo(1f)
+        } else if (state is AsyncImagePainter.State.Success) {
             val newPainter = state.painter
             val bitmapImage = state.result.image as? BitmapImage
             val pixelW = bitmapImage?.width?.toFloat()
             val pixelH = bitmapImage?.height?.toFloat()
             val newArt = LayerArt(newPainter, pixelW, pixelH, state.result.image)
-            if (artworkUrl != null) {
-                cacheLiquidArt(artworkUrl, newArt)
-            }
+            cacheLiquidArt(artworkUrl, newArt)
             lastRenderedArt = newArt
 
             val prev = activeArt ?: previousArt
@@ -120,14 +127,19 @@ fun LiquidBackground(
 
     // Rotations take over a minute per turn, so 20fps is visually identical and lets the display idle between frames.
     val rotationTimeMs = remember { mutableLongStateOf(globalLiquidRotationTimeMs) }
-    LaunchedEffect(animate) {
-        if (!animate) return@LaunchedEffect
-        val origin = withFrameMillis { it } - rotationTimeMs.longValue
-        while (true) {
-            withPlaybackAnimationFrame(50.milliseconds) {
-                val cur = it - origin
-                rotationTimeMs.longValue = cur
-                globalLiquidRotationTimeMs = cur
+    val visibility = LocalVisualWorkActive.current
+    val rotationEnabled = animate && isPlaying && visible
+    LaunchedEffect(rotationEnabled, visibility) {
+        if (!rotationEnabled) return@LaunchedEffect
+        visibility.collectLatest { shown ->
+            if (!shown) return@collectLatest
+            val origin = withFrameMillis { it } - rotationTimeMs.longValue
+            while (true) {
+                withPlaybackAnimationFrame(50.milliseconds) {
+                    val cur = it - origin
+                    rotationTimeMs.longValue = cur
+                    globalLiquidRotationTimeMs = cur
+                }
             }
         }
     }
@@ -140,7 +152,14 @@ fun LiquidBackground(
                 .clipToBounds(),
     ) {
         val hasActive = activeArt != null
-        val currentActive = activeArt ?: previousArt ?: lastRenderedArt
+        val currentActive =
+            if (artworkUrl.isNullOrBlank() ||
+                painterState is AsyncImagePainter.State.Error
+            ) {
+                null
+            } else {
+                activeArt ?: previousArt
+            }
         val currentPrev = if (hasActive) previousArt else null
 
         if (currentActive != null) {

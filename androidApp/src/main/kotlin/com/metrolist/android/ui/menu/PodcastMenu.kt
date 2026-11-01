@@ -18,7 +18,7 @@ fun PodcastMenu(
     onDownload: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
 ) {
-    val download = rememberMediaDownloadAction(podcast, onDownload)
+    val download = rememberMediaDownloadAction(podcast, onDismiss, onDownload)
     val pin = rememberSpeedDialToggle(podcast)
     val model =
         podcastMediaMenuModel(
@@ -35,7 +35,7 @@ fun PodcastMenu(
             onDownload = download.invoke,
             onRemoveFromLibrary = onRemoveFromLibrary,
         )
-    MediaMenuBottomSheet(onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = { if (!download.isConfirming()) onDismiss() }) {
         MediaMenuSheetContent(model)
     }
     download.confirmationDialog(onDismiss)

@@ -13,8 +13,20 @@ import java.nio.ByteBuffer
 internal class NormalizationAudioProcessor(
     private val gain: (PlaybackResource?) -> Float,
 ) : BaseAudioProcessor() {
-    @Volatile
     var resource: PlaybackResource? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            refreshGain()
+        }
+
+    @Volatile
+    var normalizationGain: Float = 1f
+        private set
+
+    fun refreshGain() {
+        normalizationGain = gain(resource)
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         // Bypass non-PCM16 output instead of failing sink configuration.
@@ -26,11 +38,13 @@ internal class NormalizationAudioProcessor(
         // An empty replaceOutputBuffer() can return the shared EMPTY_BUFFER that is also our input.
         if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
-        val boost = gain(resource).coerceAtLeast(1f)
+        val boost = normalizationGain.coerceAtLeast(1f)
         if (boost == 1f) {
             output.put(inputBuffer)
         } else {
-            while (inputBuffer.hasRemaining()) output.putShort(normalizationBoostPcm16(inputBuffer.short, boost))
+            while (inputBuffer.hasRemaining()) {
+                output.putShort(normalizationBoostPcm16(inputBuffer.short, boost))
+            }
         }
         output.flip()
     }

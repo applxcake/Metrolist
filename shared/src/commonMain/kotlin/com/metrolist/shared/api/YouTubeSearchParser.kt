@@ -8,6 +8,28 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 internal object YouTubeSearchParser {
+    internal fun parseCardShelfItem(cardShelf: JsonObject): YTItem? =
+        parseItem(
+            buildJsonObject {
+                cardShelf["title"]?.jsonObject?.let { put("title", it) }
+                val nav =
+                    cardShelf["onTap"]?.jsonObject
+                        ?: cardShelf["title"]
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
+                if (nav != null) put("navigationEndpoint", nav)
+                cardShelf["thumbnail"]?.jsonObject?.let { put("thumbnail", it) }
+                cardShelf["subtitle"]?.jsonObject?.let { put("subtitle", it) }
+                cardShelf["badges"]?.let { put("badges", it) }
+                cardShelf["subtitleBadges"]?.let { put("subtitleBadges", it) }
+            },
+        )
+
     internal fun parseSearchResponse(response: JsonObject): List<YTItem> {
         val items = mutableListOf<YTItem>()
         val contents =
@@ -39,25 +61,7 @@ internal object YouTubeSearchParser {
 
             val cardShelf = sectionObj["musicCardShelfRenderer"]?.jsonObject
             if (cardShelf != null) {
-                val cardItem =
-                    parseItem(
-                        buildJsonObject {
-                            cardShelf["title"]?.jsonObject?.let { put("title", it) }
-                            val nav =
-                                cardShelf["onTap"]?.jsonObject
-                                    ?: cardShelf["title"]
-                                        ?.jsonObject
-                                        ?.get("runs")
-                                        ?.jsonArray
-                                        ?.getOrNull(0)
-                                        ?.jsonObject
-                                        ?.get("navigationEndpoint")
-                                        ?.jsonObject
-                            if (nav != null) put("navigationEndpoint", nav)
-                            cardShelf["thumbnail"]?.jsonObject?.let { put("thumbnail", it) }
-                            cardShelf["subtitle"]?.jsonObject?.let { put("subtitle", it) }
-                        },
-                    )
+                val cardItem = parseCardShelfItem(cardShelf)
                 if (cardItem != null) items.add(cardItem)
 
                 cardShelf["contents"]?.jsonArray?.forEach { item ->

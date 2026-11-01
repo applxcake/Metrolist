@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal fun CoroutineScope.launchVisitorDataFetch(
     shouldFetch: Boolean,
@@ -16,9 +17,9 @@ internal fun CoroutineScope.launchVisitorDataFetch(
     onFailure: (Throwable) -> Unit = {},
 ): Job? {
     if (!shouldFetch) return null
-    return launch(dispatcher) {
+    return launch {
         try {
-            val visitorData = fetch()
+            val visitorData = withContext(dispatcher) { fetch() }
             if (visitorData.isNullOrBlank()) onBlank() else save(visitorData)
         } catch (error: CancellationException) {
             throw error

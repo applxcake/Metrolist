@@ -4,19 +4,28 @@ import android.database.Cursor
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
+import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.RemoteHistoryDate
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.entities.Event
-import com.metrolist.shared.db.estimateHistoryPlayedAtMs
 import com.metrolist.shared.db.historyAlbumStatistics
 import com.metrolist.shared.db.historyArtistStatistics
 import com.metrolist.shared.db.historySongStatistics
+import com.metrolist.shared.db.historyStatisticsSnapshot
 import com.metrolist.shared.db.historyStatisticsTotals
 import com.metrolist.shared.db.historyTimeBuckets
+import com.metrolist.shared.db.parseHistoryDate
+import com.metrolist.shared.db.recentVisibleHistory
 import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.db.visibleHistoryIds
+import com.metrolist.shared.db.visibleHistoryPage
+import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +35,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import timber.log.Timber
+import java.util.Locale
 import kotlin.time.Instant
 
 private const val HISTORY_LOG_TAG = "PlayHistory"
@@ -42,6 +52,8 @@ data class HistoryEntry(
     val playedAt: Long,
     val source: String,
     val remoteFeedbackToken: String?,
+    val remoteDateLabel: String? = null,
+    val remoteOrder: Int = 0,
 )
 
 data class HistorySongStat(
@@ -127,23 +139,61 @@ class PlayHistoryRepository(
 
     private fun placeholders(count: Int): String = List(count) { "?" }.joinToString(",")
 
-    suspend fun getRecentHistory(limit: Int = 500): List<HistoryEntry> =
-        withContext(Dispatchers.IO) {
-            val filter = visibleHistoryFilter()
-            query(
-                """SELECT e.id, e.songId, s.title, s.albumName,
-               COALESCE(s.thumbnailUrl, '') as thumbnail_url,
-               COALESCE(s.duration, -1) as duration,
-               e.playTime, e.timestamp as played_at_ms,
-               e.source, e.remoteFeedbackToken, e.playTimeKnown,
-               h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
-               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
-               FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
-               WHERE 1 = 1 ${filter.sql}
-               ORDER BY e.timestamp DESC LIMIT ?""",
-                (filter.args + limit).toTypedArray(),
-            ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
+    suspend fun getRecentHistory(
+        limit: Int = 500,
+        before: HistoryCursor? = null,
+    ): List<HistoryEntry> =
+        withContext(Dispatchers.Default) {
+            database.recentVisibleHistory(limit, before = before, catalogArtistIds = true).map {
+                HistoryEntry(
+                    it.id,
+                    it.songId,
+                    it.title,
+                    it.artists,
+                    it.album,
+                    it.duration,
+                    it.playTimeMs,
+                    it.thumbnailUrl,
+                    it.playedAt,
+                    it.source,
+                    it.remoteFeedbackToken,
+                    remoteDateLabel = it.remoteDateLabel,
+                    remoteOrder = it.remoteOrder,
+                )
+            }
         }
+
+    suspend fun getHistoryPage(
+        limit: Int,
+        offset: Int,
+        query: String,
+        sortMode: HistorySortMode,
+        direction: SortDirection,
+    ): List<HistoryEntry> =
+        database.visibleHistoryPage(limit, offset, query, sortMode, direction, catalogArtistIds = true).map {
+            HistoryEntry(
+                it.id,
+                it.songId,
+                it.title,
+                it.artists,
+                it.album,
+                it.duration,
+                it.playTimeMs,
+                it.thumbnailUrl,
+                it.playedAt,
+                it.source,
+                it.remoteFeedbackToken,
+                remoteDateLabel = it.remoteDateLabel,
+                remoteOrder = it.remoteOrder,
+            )
+        }
+
+    suspend fun getHistoryIds(query: String): Set<Long> = database.visibleHistoryIds(query, catalogArtistIds = true)
+
+    suspend fun getStatisticsSnapshot(
+        sinceMs: Long,
+        untilMs: Long,
+    ) = database.historyStatisticsSnapshot(sinceMs, untilMs, catalogArtistIds = true)
 
     suspend fun getHistoryTotals(
         sinceMs: Long,
@@ -212,10 +262,10 @@ class PlayHistoryRepository(
                e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken, e.playTimeKnown,
                h.eventId, h.title, h.artists, h.album, h.duration, h.thumbnailUrl, h.remoteFeedbackToken,
-               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists
+               (SELECT GROUP_CONCAT(name, ', ') FROM (SELECT a.name FROM song_artist_map m JOIN artist a ON a.id = m.artistId WHERE m.songId = e.songId ORDER BY m.position)) AS catalogArtists, e.remoteDateLabel, e.remoteOrder
                FROM event e LEFT JOIN song s ON e.songId = s.id LEFT JOIN history_snapshot h ON h.eventId = e.id
                WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
-               ORDER BY e.timestamp DESC LIMIT ?""",
+               ORDER BY e.timestamp DESC, e.remoteOrder DESC, e.id DESC LIMIT ?""",
                 (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
             ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
         }
@@ -224,7 +274,7 @@ class PlayHistoryRepository(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<String, Int> =
-        database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = false, catalogArtistIds = true).associate {
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = false, localTime = true, catalogArtistIds = true).associate {
             it.bucket to
                 it.playCount
         }
@@ -233,7 +283,7 @@ class PlayHistoryRepository(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
     ): Map<Int, Int> =
-        database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = false, catalogArtistIds = true).associate {
+        database.historyTimeBuckets(sinceMs, untilMs, hourly = true, localTime = true, catalogArtistIds = true).associate {
             it.bucket.toInt() to
                 it.playCount
         }
@@ -285,12 +335,15 @@ class PlayHistoryRepository(
         deleteRemote: Boolean = false,
     ) = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext
-        val idList = ids.toList()
-        if (deleteRemote) {
-            val tokens = dao.historyTokens(idList).mapNotNull { it?.takeIf(String::isNotBlank) }.distinct()
-            GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
-        }
-        db().delete("event", "id IN (${placeholders(idList.size)})", idList.map(Long::toString).toTypedArray())
+        database.deleteHistoryEntries(
+            ids,
+            removeRemote =
+                if (deleteRemote) {
+                    { tokens -> GlobalYouTubeRepository.instance.removeHistoryItems(tokens) }
+                } else {
+                    null
+                },
+        )
     }
 
     suspend fun updateHistoryEntry(
@@ -302,7 +355,7 @@ class PlayHistoryRepository(
         database.updateHistoryEntry(id, title, artists, album)
     }
 
-    suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) { database.syncYouTubeHistory(::estimatePlayedAtMs) }
+    suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) { database.syncYouTubeHistory(::parseRemoteDate) }
 
     private fun <T> query(
         sql: String,
@@ -331,14 +384,17 @@ class PlayHistoryRepository(
             playTimeMs = c.getLong(6).takeIf { c.getInt(10) != 0 },
             playedAt = c.getLong(7),
             source = c.getString(8) ?: "LOCAL",
+            remoteDateLabel = c.getString(19),
+            remoteOrder = c.getInt(20),
             remoteFeedbackToken = if (hasSnapshot) c.getString(17) ?: c.getString(9) else c.getString(9),
         )
     }
 
-    private fun estimatePlayedAtMs(
+    private fun parseRemoteDate(
         playedText: String,
-        index: Int,
-    ): Long? = estimateHistoryPlayedAtMs(playedText, index, System.currentTimeMillis())
+        now: Long,
+        contentLanguage: String,
+    ): RemoteHistoryDate? = parseHistoryDate(playedText, now, Locale.forLanguageTag(contentLanguage))
 
     private fun queryInt(
         sql: String,

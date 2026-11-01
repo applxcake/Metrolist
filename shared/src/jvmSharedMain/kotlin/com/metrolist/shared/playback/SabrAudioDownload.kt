@@ -20,11 +20,12 @@ suspend fun downloadSabrAudio(
     destination: File,
     awaitReady: suspend () -> Unit = {},
     onProgress: (Long, Long?) -> Unit = { _, _ -> },
+    maxBytes: Long = 512L * 1024 * 1024,
 ) {
     val bootstrap = requireNotNull(resource.sabrBootstrap)
     // Without a playback clock, the existing transport advances with downloaded segments.
     val chunks = SabrAudioStream(GlobalYouTube.client, bootstrap, logger = MetrolistInnerTubeLogger).chunks()
-    writeSabrAudio(chunks, destination, bootstrap.contentLengthBytes ?: resource.contentLengthBytes, awaitReady, onProgress)
+    writeSabrAudio(chunks, destination, bootstrap.contentLengthBytes ?: resource.contentLengthBytes, awaitReady, onProgress, maxBytes)
 }
 
 internal suspend fun writeSabrAudio(
@@ -33,17 +34,17 @@ internal suspend fun writeSabrAudio(
     contentLength: Long?,
     awaitReady: suspend () -> Unit = {},
     onProgress: (Long, Long?) -> Unit = { _, _ -> },
+    maxBytes: Long = 512L * 1024 * 1024,
 ) {
     try {
         withContext(Dispatchers.IO) {
-            val maxBytes = 512L * 1024 * 1024
             var written = 0L
             if (contentLength != null && contentLength !in 1..maxBytes) throw IOException("Invalid SABR audio size")
             destination.outputStream().buffered().use { output ->
                 chunks.collect { chunk ->
                     currentCoroutineContext().ensureActive()
                     awaitReady()
-                    if (chunk.startRange != written || chunk.endRangeExclusive > (contentLength ?: maxBytes)) {
+                    if (chunk.startRange != written || chunk.endRangeExclusive > minOf(contentLength ?: maxBytes, maxBytes)) {
                         throw IOException("SABR audio has an invalid byte range")
                     }
                     if (destination.absoluteFile.parentFile!!.usableSpace <= chunk.data.size + 16L * 1024 * 1024) {

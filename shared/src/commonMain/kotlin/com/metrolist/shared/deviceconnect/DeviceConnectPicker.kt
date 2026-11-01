@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.deviceconnect
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.approve
 import com.metrolist.shared.generated.resources.device_connect_account_mismatch
+import com.metrolist.shared.generated.resources.device_connect_account_unresolved
 import com.metrolist.shared.generated.resources.device_connect_available
 import com.metrolist.shared.generated.resources.device_connect_discovered
 import com.metrolist.shared.generated.resources.device_connect_pair_code_accessibility
@@ -29,6 +33,7 @@ import com.metrolist.shared.generated.resources.listen_together_connected
 import com.metrolist.shared.generated.resources.listen_together_disconnected
 import com.metrolist.shared.generated.resources.reject
 import com.metrolist.shared.generated.resources.scrobble_connecting
+import com.metrolist.shared.ui.components.AlertDialog
 import org.jetbrains.compose.resources.stringResource
 
 /** Shows incoming pairing approvals wherever the user currently is, since the other device starts them. */
@@ -79,6 +84,10 @@ fun deviceConnectPeerStatus(
 
             peer.state == DeviceConnectManager.PeerState.ACCOUNT_MISMATCH -> {
                 Res.string.device_connect_account_mismatch
+            }
+
+            peer.state == DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED -> {
+                Res.string.device_connect_account_unresolved
             }
 
             peer.state == DeviceConnectManager.PeerState.ERROR -> {
@@ -134,12 +143,12 @@ fun DeviceConnectPairingDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onApprove) {
+            TextButton(onClick = onApprove, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.approve))
             }
         },
         dismissButton = {
-            TextButton(onClick = onReject) {
+            TextButton(onClick = onReject, shapes = ButtonDefaults.shapes()) {
                 Text(stringResource(Res.string.reject))
             }
         },
