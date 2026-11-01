@@ -290,10 +290,10 @@
     <string name="discord_error_invalid_scope">Неверная область доступа. Войдите снова.</string>
     <string name="discord_error_timeout">Срок авторизации истёк. Повторите попытку.</string>
     <string name="discord_error_missing_code">В ответе Discord отсутствует код авторизации.</string>
-    <string name="discord_button1_label">Кнопка 1 - Надпись</string>
-    <string name="discord_button1_url">Кнопка 1 - URL</string>
-    <string name="discord_button2_label">Кнопка 2 - Надпись</string>
-    <string name="discord_button2_url">Кнопка 2 - URL</string>
+    <string name="discord_button1_label">Кнопка 1 - Надпись</string>
+    <string name="discord_button1_url">Кнопка 1 - URL</string>
+    <string name="discord_button2_label">Кнопка 2 - Надпись</string>
+    <string name="discord_button2_url">Кнопка 2 - URL</string>
     <string name="discord_refresh_rpc">Обновить RPC</string>
     <string name="discord_refresh_rpc_description">Повторно отправить текущий статус в Discord</string>
     <string name="discord_refresh_success">Presence обновлён</string>
@@ -605,7 +605,7 @@
     <string name="updates_title">Обновление приложения</string>
     <string name="updates_check">Проверить на наличие обновлений</string>
     <string name="updates_checking">Проверка обновлений…</string>
-    <string name="updates_no_updates">Ваша версия - актуальная</string>
+    <string name="updates_no_updates">Ваша версия - актуальная</string>
     <string name="updates_error">Не удалось проверить на наличие обновлений</string>
     <string name="updates_status_current">Обновлено до Metrolist %1$s</string>
     <string name="updates_auto_check">Автоматически проверять на наличие обновлений</string>
@@ -1332,7 +1332,7 @@
     <string name="cd_playback_position">Позиция воспроизведения</string>
     <string name="cd_account_menu">Меню аккаунта</string>
     <string name="playback_error">Ошибка воспроизведения</string>
-    <string name="spotify_login_title">Вход - Spotify</string>
+    <string name="spotify_login_title">Вход - Spotify</string>
     <string name="spotify_login_unavailable">Авторизация Spotify недоступна</string>
     <string name="spotify_webview_not_writable">Авторизация Spotify не может начаться, так как профиль WebView недоступен для записи.</string>
     <string name="spotify_session_read_failed">Не удалось прочесть сессию Spotify.</string>
@@ -1577,7 +1577,7 @@
     <string name="shortcuts_volume">Громкость</string>
     <string name="shortcuts_music_video">Клип</string>
     <string name="shortcuts_navigation_interface">Навигация и интерфейс</string>
-    <string name="shortcut_play_pause">Играть / Пауза</string>
+    <string name="shortcut_play_pause">Играть / Пауза</string>
     <string name="shortcut_seek_backward_forward">Перемотать назад / вперед на 5с</string>
     <string name="shortcut_jump_percent" formatted="false">Перейти к 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Следующий трек</string>
@@ -1586,7 +1586,7 @@
     <string name="shortcut_cycle_repeat">Режим цикличного повтора</string>
     <string name="shortcut_volume_up_down">Увеличение / уменьшение громкости на 10\u0025</string>
     <string name="shortcut_volume_step">Увеличение / уменьшение шага громкости</string>
-    <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
+    <string name="shortcut_mute_unmute">Выкл. звук / Вкл. звук</string>
     <string name="shortcut_toggle_video">Переключить режим видео / просмотра</string>
     <string name="shortcut_toggle_fullscreen_video">Переключить полноэкранное видео</string>
     <string name="shortcut_toggle_captions">Переключить субтитры</string>
@@ -1724,9 +1724,9 @@
     <string name="tray_show_miniplayer">Показать мини-плеер</string>
     <string name="tray_settings">Настройки</string>
     <string name="tray_quit_metrolist">Выйти из Metrolist</string>
-    <string name="sign_in_discord">Войти - Discord</string>
+    <string name="sign_in_discord">Войти - Discord</string>
     <string name="discord_sign_in_unavailable">Вход в Discord недоступен</string>
-    <string name="sign_in_youtube_music">Войти - YouTube Music</string>
+    <string name="sign_in_youtube_music">Войти - YouTube Music</string>
     <string name="webview_cleanup_failed">Не удалось удалить профиль входа WebView.</string>
     <string name="clearing_signin_session">Очистка незавершенной сессии входа…</string>
     <string name="signin_cleanup_failed">Очистка сессии входа не удалась.</string>
@@ -1845,7 +1845,7 @@
     <string name="import_error_invalid_youtube_url">Неверный URL плейлиста YouTube</string>
     <string name="import_error_no_tracks_recognized">Не удалось распознать треки по предоставленному тексту или ссылке</string>
     <string name="import_default_imported_playlist_title">Импортированный плейлист</string>
-    <string name="import_source_text_file">Текст / Файл</string>
+    <string name="import_source_text_file">Текст / Файл</string>
     <string name="import_error_no_tracks_to_import">Нет треков для импорта</string>
     <string name="import_error_no_library_matches">Не удалось сопоставить треки с музыкальной библиотекой</string>
     <string name="import_error_generic">Ошибка импорта</string>
