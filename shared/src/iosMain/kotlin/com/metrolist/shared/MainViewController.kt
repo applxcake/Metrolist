@@ -434,7 +434,7 @@ fun MetrolistIOSApp() {
                                 ids.count { downloadManager.removeDownload(it) }
                             }.await()
                     },
-                    iosSettingsPageContent = { page, onDownloads, onCache ->
+                    iosSettingsPageContent = { page, onDownloads ->
                         when (page) {
                             SettingsPageId.STORAGE -> {
                                 Column(
@@ -444,7 +444,7 @@ fun MetrolistIOSApp() {
                                             rememberScrollState(),
                                         ).padding(bottom = LocalSettingsPageBottomPadding.current),
                                 ) {
-                                    IosStorageSettingsPage(downloadManager, onDownloads, onCache)
+                                    IosStorageSettingsPage(downloadManager, onDownloads)
                                 }
                             }
 

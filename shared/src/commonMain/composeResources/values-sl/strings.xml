@@ -289,6 +289,8 @@
     <string name="discord_error_invalid_scope">Neveljaven obseg. Prijavite se znova.</string>
     <string name="discord_error_timeout">Čas za avtorizacijo je potekel. Poskusite znova.</string>
     <string name="discord_error_missing_code">V odgovoru storitve Discord manjka koda za povezavo.</string>
+    <string name="sentry_reporting">Poročila o zrušitvah in delovanju</string>
+    <string name="sentry_reporting_desc">Pošilja zrušitve, napake, podatke o delovanju in podrobnosti predvajanja, kot so podatki o skladbi, v Sentry. Poverilnice so odstranjene.</string>
     <string name="import_playlist">Uvozi seznam predvajanja</string>
     <string name="playlist_name">Ime seznama predvajanja</string>
     <string name="lyrics_timing_unsynced">Nesinhronizirano besedilo</string>

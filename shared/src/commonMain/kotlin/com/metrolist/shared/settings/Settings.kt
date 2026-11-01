@@ -167,6 +167,7 @@ import kotlin.enums.enumEntries
 import kotlin.properties.PropertyDelegateProvider
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
+import kotlin.reflect.KProperty0
 import kotlin.uuid.Uuid
 import com.russhwolf.settings.Settings as KmpSettings
 
@@ -179,6 +180,7 @@ class Settings(
 ) {
     private val settingTypes = mutableMapOf<String, SettingType>()
     private val preferenceRefreshers = mutableMapOf<String, () -> Unit>()
+    private val preferenceDefaults = mutableMapOf<String, Any?>()
 
     init {
         if ((settings as? DeferredSecretMigrationSettings)?.secretRecoveryPending != true) migrateInitialSettings()
@@ -478,8 +480,6 @@ class Settings(
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     // --- Visibility Toggles ---
-    var showArtistSubscriberCount by preference(true)
-    var showMonthlyListeners by preference(true)
     var showLikedPlaylist by preference(true)
     var showDownloadedPlaylist by preference(true)
     var showTopPlaylist by preference(true)
@@ -543,7 +543,6 @@ class Settings(
     var lastFmSession by preference("")
     var lastFmEnabled by preference(true)
     var lastFmUseNowPlaying by preference(true)
-    var lastFmShowOnHome by preference(true)
     var lastFmShowFriends by preference(true)
     var lastFmActivityEnabled by preference(true)
     var lastFmFriendsCacheUser by preference("")
@@ -551,7 +550,6 @@ class Settings(
     var lastFmDelayPercent by preference(0.5f)
     var lastFmMinDuration by preference(30)
     var lastFmMaxDelay by preference(180)
-    var lastFmArtistAvatarsJson by preference("{}")
     var artistBannerSource by preference("YOUTUBE")
     var artistIconSource by preference("YOUTUBE")
     var artistCustomBannersJson by preference("{}")
@@ -868,6 +866,9 @@ class Settings(
         { name, value -> settings.putInt(name, value.ordinal) },
     )
 
+    @Suppress("UNCHECKED_CAST")
+    fun <T> defaultValue(property: KProperty0<T>): T = preferenceDefaults.getValue(property.name) as T
+
     private fun <T> preference(
         key: String?,
         defaultValue: T,
@@ -877,6 +878,7 @@ class Settings(
     ) = PropertyDelegateProvider<Settings, Preference<T>> { _, property ->
         val name = key ?: property.name
         settingTypes[name] = type
+        preferenceDefaults[property.name] = defaultValue
         Preference(name, defaultValue, getter, setter).also {
             preferenceRefreshers[name] = it::refresh
         }

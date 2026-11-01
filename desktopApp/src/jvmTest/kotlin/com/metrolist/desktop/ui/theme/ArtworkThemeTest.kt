@@ -37,7 +37,7 @@ class ArtworkThemeTest {
     }
 
     @Test
-    fun missingArtworkClearsPreviousSongAndUsesSavedTheme() =
+    fun missingArtworkClearsPreviousSongAndUsesTheMaterialYouFallback() =
         runTest {
             for (missingUrl in listOf("", "  ")) {
                 updateArtworkTheme("song-a") { Color.Red }
@@ -50,7 +50,7 @@ class ArtworkThemeTest {
                 }
                 assertEquals(0, loadCount)
                 assertNull(UiState.artworkSeedColor)
-                assertEquals(Color(0xFF336699), UiState.seedColor)
+                assertEquals(DefaultThemeColor, UiState.seedColor)
             }
         }
 
@@ -61,9 +61,6 @@ class ArtworkThemeTest {
 
             updateArtworkTheme("song-b") { error("Image decoding failed") }
             assertNull(UiState.artworkSeedColor)
-            assertEquals(Color(0xFF336699), UiState.seedColor)
-
-            Settings.shared.selectedThemeColor = 0L
             assertEquals(DefaultThemeColor, UiState.seedColor)
 
             updateArtworkTheme("song-c") { Color.Green }
@@ -74,14 +71,16 @@ class ArtworkThemeTest {
         }
 
     @Test
-    fun artworkTogglePreservesCurrentArtworkWhileCustomColorChanges() =
+    fun materialYouTogglePreservesCurrentArtworkWhileCustomColorChanges() =
         runTest {
             updateArtworkTheme("song-a") { Color.Red }
-            Settings.shared.dynamicTheme = false
+            Settings.shared.materialYouEnabled = false
             Settings.shared.selectedThemeColor = 0xFF112233
             assertEquals(Color(0xFF112233), UiState.seedColor)
-            Settings.shared.dynamicTheme = true
+            Settings.shared.materialYouEnabled = true
             assertEquals(Color.Red, UiState.seedColor)
+            Settings.shared.dynamicTheme = false
+            assertEquals(DefaultThemeColor, UiState.seedColor)
         }
 
     @Test

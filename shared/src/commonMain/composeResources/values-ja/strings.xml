@@ -149,6 +149,8 @@
     <string name="lyrics_text_position_center">中央</string>
     <string name="lyrics_text_position_right">右</string>
     <string name="privacy_settings_title">プライバシー</string>
+    <string name="sentry_reporting">クラッシュとパフォーマンスのレポート</string>
+    <string name="sentry_reporting_desc">クラッシュ、エラー、パフォーマンスデータ、曲情報などの再生の詳細を Sentry に送信します。認証情報は削除されます。</string>
     <string name="backup_restore_title">バックアップと復元</string>
     <string name="import_playlist">プレイリストをインポート</string>
     <string name="playlist_name">プレイリストの名前</string>
@@ -251,7 +253,6 @@
     <string name="error_occurred">エラーが発生しました</string>
     <string name="mini_player_subscribe_artist">アーティストを登録</string>
     <string name="mini_player_unsubscribe_artist">アーティストの登録を解除</string>
-    <string name="grid_cell_size">グリッドのマス目のサイズ</string>
     <string name="small">小</string>
     <string name="big">大</string>
     <string name="animated_artwork_cache">動くアートワークのキャッシュ</string>

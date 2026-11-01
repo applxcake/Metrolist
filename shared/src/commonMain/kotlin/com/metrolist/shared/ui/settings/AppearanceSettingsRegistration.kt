@@ -21,7 +21,6 @@ import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.AppLayout
 import com.metrolist.shared.settings.DensityScale
-import com.metrolist.shared.settings.GridItemSize
 import com.metrolist.shared.settings.LibraryGridColumnsRange
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -86,27 +85,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         icon = MetrolistIcons.Outlined.Palette,
         tone = SettingsTone.ORANGE,
     ) {
-        // Applies to home, speed dial, library and browse grids.
-        val gridSizeChoices =
-            GridItemSize.entries.map { size ->
-                SettingsChoice(
-                    size.name,
-                    stringResource(if (size == GridItemSize.BIG) Res.string.big else Res.string.small),
-                )
-            }
-        group("gridSize", stringResource(Res.string.grid_cell_size)) {
-            choice(
-                id = "gridItemSize",
-                title = stringResource(Res.string.grid_cell_size),
-                valueLabel = gridSizeChoices.first { it.id == settings.gridItemSize.name }.label,
-                choices = gridSizeChoices,
-                selectedChoiceId = settings.gridItemSize.name,
-            ) {
-                settings.gridItemSize = GridItemSize.valueOf(it)
-                // Picking Small/Big resets the library grid to that size after a pinch.
-                settings.libraryPinchColumns = 0
-            }
-        }
         group("theme", stringResource(Res.string.appearance_theme)) {
             choice(
                 id = "themeMode",
@@ -148,23 +126,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 description = stringResource(Res.string.ui_enhancements_description),
                 checked = settings.uiEnhancements,
             ) { settings.uiEnhancements = it }
-            switch(
-                id = "dynamicTheme",
-                title = stringResource(Res.string.song_artwork_colors),
-                description = stringResource(Res.string.song_artwork_colors_description),
-                checked = settings.dynamicTheme,
-                enabled = settings.materialYouEnabled,
-            ) { dynamic ->
-                settings.dynamicTheme = dynamic
-                if (!dynamic && settings.selectedThemeColor == 0L) {
-                    host.currentSeedColor?.let { seed ->
-                        settings.selectedThemeColor = seed
-                        host.onSeedColorSelected(seed)
-                    }
-                }
-            }
-            val selectedSeedColor = settings.selectedThemeColor.takeIf { it != 0L } ?: host.currentSeedColor
-            if (!settings.dynamicTheme && selectedSeedColor != null) {
+            if (!settings.materialYouEnabled) {
                 custom(
                     id = "themeColor",
                     title = stringResource(Res.string.settings_theme_color),
@@ -173,7 +135,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     ThemeSeedColorSetting(
                         title = stringResource(Res.string.settings_theme_color),
                         description = stringResource(Res.string.settings_theme_color_description),
-                        selectedValue = selectedSeedColor,
+                        selectedValue = settings.selectedThemeColor,
                         onColorSelected = { color ->
                             settings.selectedThemeColor = color
                             host.onSeedColorSelected(color)
@@ -181,6 +143,13 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     )
                 }
             }
+            switch(
+                id = "dynamicTheme",
+                title = stringResource(Res.string.song_artwork_colors),
+                description = stringResource(Res.string.song_artwork_colors_description),
+                checked = settings.dynamicTheme,
+                enabled = settings.materialYouEnabled,
+            ) { settings.dynamicTheme = it }
             choice(
                 id = "paletteStyle",
                 title = stringResource(Res.string.theme_palette_style),
@@ -349,11 +318,6 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     )
                 }
                 switch(
-                    id = "swipeThumbnail",
-                    title = stringResource(Res.string.appearance_enable_swipe_to_change_track),
-                    checked = settings.swipeThumbnail,
-                ) { settings.swipeThumbnail = it }
-                switch(
                     id = "playVideosInMiniPlayer",
                     title = stringResource(Res.string.appearance_play_videos_in_mini_player),
                     description =
@@ -367,14 +331,14 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     enabled = settings.musicVideoPlaybackEnabled,
                     checked = settings.playVideosInMiniPlayer,
                 ) { settings.playVideosInMiniPlayer = it }
-                slider(
+                inlineSlider(
                     id = "swipeSensitivity",
                     title = stringResource(Res.string.appearance_mini_player_swipe_sensitivity),
                     valueLabel = "${settings.swipeSensitivity.roundToInt()}${stringResource(Res.string.percent_symbol)}",
                     value = settings.swipeSensitivity,
+                    defaultValue = settings.defaultValue(settings::swipeSensitivity),
                     range = 0f..100f,
                     steps = 99,
-                    valueFormatter = { "${it.roundToInt()}${stringResource(Res.string.percent_symbol)}" },
                 ) { settings.swipeSensitivity = it }
             }
             group("tabs", stringResource(Res.string.appearance_navigation_tabs)) {
@@ -474,6 +438,11 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
             group("gestures", stringResource(Res.string.song_gestures)) {
+                switch(
+                    id = "swipeThumbnail",
+                    title = stringResource(Res.string.appearance_enable_swipe_to_change_track),
+                    checked = settings.swipeThumbnail,
+                ) { settings.swipeThumbnail = it }
                 switch(
                     id = "swipeToSong",
                     title = stringResource(Res.string.appearance_swipe_song_gesture),

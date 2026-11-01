@@ -45,6 +45,9 @@ import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.storage.SongCacheLimitsMb
+import com.metrolist.shared.storage.cacheAllocationBytes
+import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
@@ -74,7 +77,6 @@ private data class StorageConfirmation(
 fun IosStorageSettingsPage(
     manager: IosAudioDownloadManager,
     onNavigateToDownloads: () -> Unit,
-    onNavigateToCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
@@ -93,8 +95,8 @@ fun IosStorageSettingsPage(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var sliderRevision by remember { mutableIntStateOf(0) }
-    val cacheLimits = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
-    val imageLimits = remember { cacheLimits.dropLast(1) }
+    val cacheLimits = SongCacheLimitsMb
+    val imageLimits = remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192) }
 
     suspend fun refreshImageUsage() {
         val (images, diskCapacity) =
@@ -196,8 +198,19 @@ fun IosStorageSettingsPage(
         }
     }
 
+    val clearDownloads = stringResource(Res.string.clear_all_downloads)
+    val clearDownloadsMessage = stringResource(Res.string.clear_all_downloads_dialog)
+    val clearSongs = stringResource(Res.string.clear_song_cache)
+    val clearSongsMessage = stringResource(Res.string.clear_song_cache_dialog)
+    val clearImages = stringResource(Res.string.clear_image_cache)
+    val clearImagesMessage = stringResource(Res.string.clear_image_cache_dialog)
+
     StorageContent(modifier) {
-        StorageSummary((usage?.totalBytes ?: 0L) + imageBytes, capacity, loading = usage == null)
+        StorageSummary(
+            (usage?.cacheBytes ?: 0L) + imageBytes,
+            cacheAllocationBytes(maxCacheMb, maxImageMb),
+            loading = usage == null,
+        )
         StorageSection {
             StorageUsageRow(
                 MetrolistIcons.Outlined.Download,
@@ -205,14 +218,21 @@ fun IosStorageSettingsPage(
                 sizeLabel(usage?.downloadBytes ?: 0L),
                 storageUsageFraction(usage?.downloadBytes ?: 0L, capacity),
                 isFirst = true,
-                onClick = onNavigateToDownloads,
+                onClick = {
+                    if (!busy) {
+                        confirmation =
+                            StorageConfirmation(clearDownloads, clearDownloadsMessage) { manager.clearDownloads() }
+                    }
+                },
+                onClickLabel = clearDownloads,
             )
             StorageUsageRow(
                 MetrolistIcons.Outlined.MusicNote,
                 songTitle,
                 sizeLabel(usage?.cacheBytes ?: 0L),
                 storageUsageFraction(usage?.cacheBytes ?: 0L, if (maxCacheMb < 0) capacity else maxCacheMb * 1024L * 1024L),
-                onClick = onNavigateToCache,
+                onClick = { if (!busy) confirmation = StorageConfirmation(clearSongs, clearSongsMessage) { manager.clearCache() } },
+                onClickLabel = clearSongs,
             )
             StorageUsageRow(
                 MetrolistIcons.Outlined.Image,
@@ -220,6 +240,18 @@ fun IosStorageSettingsPage(
                 sizeLabel(imageBytes),
                 storageUsageFraction(imageBytes, maxImageMb * 1024L * 1024L),
                 isLast = true,
+                onClick = {
+                    if (!busy) {
+                        confirmation =
+                            StorageConfirmation(clearImages, clearImagesMessage) {
+                                withContext(Dispatchers.IO) {
+                                    imageCache.clear()
+                                    imageLoader.memoryCache?.clear()
+                                }
+                            }
+                    }
+                },
+                onClickLabel = clearImages,
             )
         }
         StorageSection(downloadsTitle) {
@@ -237,13 +269,9 @@ fun IosStorageSettingsPage(
                     autoDownloadOnLike = !autoDownloadOnLike
                     Settings.shared.autoDownloadOnLike = autoDownloadOnLike
                 },
+                isLast = true,
                 trailingContent = { Switch(autoDownloadOnLike, onCheckedChange = null) },
             )
-            val clear = stringResource(Res.string.clear_all_downloads)
-            val message = stringResource(Res.string.clear_all_downloads_dialog)
-            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                confirmation = StorageConfirmation(clear, message) { manager.clearDownloads() }
-            })
         }
         StorageSection(songTitle) {
             StorageSettingRow(
@@ -260,18 +288,14 @@ fun IosStorageSettingsPage(
             StorageSliderRow(
                 stringResource(Res.string.max_song_cache_size),
                 "${sizeLabel(usage?.cacheBytes ?: 0L)}/${limitLabel(maxCacheMb)}",
-                cacheLimits.indexOf(maxCacheMb).coerceAtLeast(0).toFloat(),
+                songCacheLimitIndex(maxCacheMb).toFloat(),
                 { requestLimit(cacheLimits[it.roundToInt()], image = false) },
                 cacheLimits.lastIndex,
                 revision = sliderRevision,
                 enabled = !busy && usage != null,
                 isFirst = false,
+                isLast = true,
             )
-            val clear = stringResource(Res.string.clear_song_cache)
-            val message = stringResource(Res.string.clear_song_cache_dialog)
-            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                confirmation = StorageConfirmation(clear, message) { manager.clearCache() }
-            })
         }
         StorageSection(imageTitle) {
             StorageSliderRow(
@@ -282,18 +306,8 @@ fun IosStorageSettingsPage(
                 imageLimits.lastIndex,
                 revision = sliderRevision,
                 enabled = !busy && usage != null,
+                isLast = true,
             )
-            val clear = stringResource(Res.string.clear_image_cache)
-            val message = stringResource(Res.string.clear_image_cache_dialog)
-            StorageSettingRow(clear, isLast = true, enabled = !busy, onClick = {
-                confirmation =
-                    StorageConfirmation(clear, message) {
-                        withContext(Dispatchers.IO) {
-                            imageCache.clear()
-                            imageLoader.memoryCache?.clear()
-                        }
-                    }
-            })
         }
     }
     confirmation?.let { prompt ->

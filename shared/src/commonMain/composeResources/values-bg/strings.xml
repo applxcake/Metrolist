@@ -155,6 +155,8 @@
     <string name="lyrics_text_position_center">Център</string>
     <string name="lyrics_text_position_right">Надясно</string>
     <string name="privacy_settings_title">Поверителност</string>
+    <string name="sentry_reporting">Отчети за сривове и производителност</string>
+    <string name="sentry_reporting_desc">Изпраща сривове, грешки, данни за производителността и подробности за възпроизвеждането, като информация за песента, към Sentry. Идентификационните данни се премахват.</string>
     <string name="backup_restore_title">Архивиране и възстановяване</string>
     <string name="import_playlist">Внасяне на плейлист</string>
     <string name="playlist_name">Име на плейлист</string>
@@ -258,7 +260,6 @@
     <string name="error_occurred">Възникна грешка</string>
     <string name="mini_player_subscribe_artist">Абониране за изпълнителя</string>
     <string name="mini_player_unsubscribe_artist">Отписване от изпълнителя</string>
-    <string name="grid_cell_size">Размер на мрежовата клетка</string>
     <string name="small">Малък</string>
     <string name="big">Голям</string>
     <string name="animated_artwork_cache">Кеш за анимирани изображения</string>

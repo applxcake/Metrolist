@@ -314,6 +314,8 @@
     <string name="lyrics_auto_scroll">Automatski pomeraj tekst</string>
     <string name="lyrics_display">Displej</string>
     <string name="privacy_settings_title">Privatnost</string>
+    <string name="sentry_reporting">Izveštaji o padovima i performansama</string>
+    <string name="sentry_reporting_desc">Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pesmi, na Sentry. Pristupni podaci se uklanjaju.</string>
     <string name="privacy_blocklists">Blok-liste</string>
     <string name="blocked_songs">Pesme označene sa \"ne sviđa mi se\"</string>
     <string name="blocked_artists">Blokirani izvođači</string>
@@ -341,12 +343,10 @@
     <string name="scrobble_delay">Kašnjenje skroblovanja</string>
     <string name="scrobble_max_delay">Maksimalno kašnjenje</string>
     <string name="lastfm_connect_title">Poveži Last.fm</string>
-    <string name="lastfm_home_title_short">Početna stranica</string>
     <string name="listenbrainz_connect_title">Poveži ListenBrainz</string>
     <string name="listenbrainz_user_token">Korisnički token</string>
     <string name="content_filters_filtering">Filtriranje</string>
     <string name="hide_podcasts">Sakrij podkaste</string>
-    <string name="content_filters_artist_display">Prikaz izvođača</string>
     <string name="listen_together_lobby_code">Kod lobby-ja</string>
     <string name="listen_together_copy_link">Kopiraj link</string>
     <string name="listen_together_copy_code">Kopiraj kôd</string>

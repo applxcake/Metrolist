@@ -335,6 +335,8 @@
     <string name="lyrics_auto_scroll">Automatické posúvanie textu</string>
     <string name="lyrics_display">Zobrazenie</string>
     <string name="privacy_settings_title">Súkromie</string>
+    <string name="sentry_reporting">Hlásenia o zlyhaniach a výkone</string>
+    <string name="sentry_reporting_desc">Odosiela do Sentry zlyhania, chyby, údaje o výkone a podrobnosti o prehrávaní, napríklad informácie o skladbe. Prihlasovacie údaje sa odstraňujú.</string>
     <string name="history_duration_desc">Minimálny čas prehrávania pred uložením do histórie</string>
     <string name="blocked_songs">Nepáčiace sa skladby</string>
     <string name="blocked_artists">Blokovaný interpret</string>
@@ -370,9 +372,6 @@
     <string name="lastfm_now_playing_description">Zobraziť práve prehrávanú skladbu na Last.fm</string>
     <string name="lastfm_connect_title">Pripojiť Last.fm</string>
     <string name="lastfm_connect_description">Zadajte svoje prihlasovacie údaje do služby Last.fm a povoľte skrobblovanie</string>
-    <string name="lastfm_home_title_short">Sekcia Domov</string>
-    <string name="lastfm_show_on_home">Zobraziť na domovskej stránke</string>
-    <string name="lastfm_show_on_home_description">Zobrazte svojich najlepších umelcov a aktuálne posadnutosti na domovskej obrazovke</string>
     <string name="equalizer">Ekvalizér</string>
     <string name="lyrics_timing_unsynced">Nesynchronizovaný text</string>
     <string name="lyrics_timing_line_synced">Text synchronizovaný po riadkoch</string>
@@ -557,10 +556,6 @@
     <string name="minimum_song_duration">Minimálna dĺžka skladby</string>
     <string name="minimum_song_duration_desc">Skryť skladby kratšie ako %1$d sekúnd</string>
     <string name="block_ai_slop_artists">Blokovať známych umelcov tvoriacich pomocou AI</string>
-    <string name="show_subscriber_count">Zobraziť počet odberateľov</string>
-    <string name="show_subscriber_count_desc">Zobraziť počet odberateľov na YouTube na stránkach interpretov</string>
-    <string name="show_monthly_listeners">Zobraziť mesačných poslucháčov</string>
-    <string name="show_monthly_listeners_desc">Zobraziť odhadovaný počet mesačných poslucháčov na stránkach interpretov</string>
     <string name="listen_together_entry_subtitle">Počúvajte hudbu s priateľmi v reálnom čase.</string>
     <string name="listen_together_create_room_title">Vytvoriť miestnosť</string>
     <string name="listen_together_username_required">Používateľské meno je povinné</string>
@@ -745,7 +740,6 @@
     <string name="error_occurred">Vyskytla sa chyba</string>
     <string name="mini_player_subscribe_artist">Odoberať interpreta</string>
     <string name="mini_player_unsubscribe_artist">Zrušiť odber interpreta</string>
-    <string name="grid_cell_size">Veľkosť bunky mriežky</string>
     <string name="small">Malé</string>
     <string name="big">Veľké</string>
     <string name="animated_artwork_cache">Vyrovnávacia pamäť animovaných obrázkov</string>

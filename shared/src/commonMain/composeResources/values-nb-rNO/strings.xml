@@ -154,6 +154,8 @@
     <string name="lyrics_text_position_center">Senter</string>
     <string name="lyrics_text_position_right">Høyre</string>
     <string name="privacy_settings_title">Personvern</string>
+    <string name="sentry_reporting">Krasj- og ytelsesrapporter</string>
+    <string name="sentry_reporting_desc">Sender krasj, feil, ytelsesdata og avspillingsdetaljer som sporinformasjon til Sentry. Påloggingsinformasjon fjernes.</string>
     <string name="backup_restore_title">Sikkerhetskopiering og gjenoppretting</string>
     <string name="import_playlist">Importer spilleliste</string>
     <string name="playlist_name">Spillelistenavn</string>
@@ -248,7 +250,6 @@
     <string name="error_occurred">Det oppstod en feil</string>
     <string name="mini_player_subscribe_artist">Abonner på artisten</string>
     <string name="mini_player_unsubscribe_artist">Avslutt abonnement på artisten</string>
-    <string name="grid_cell_size">Rutenettscellestørrelse</string>
     <string name="small">Liten</string>
     <string name="big">Stor</string>
     <string name="animated_artwork_cache">Hurtigbuffer for animerte bilder</string>

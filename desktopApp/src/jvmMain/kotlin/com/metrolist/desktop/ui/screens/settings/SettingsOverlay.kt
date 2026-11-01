@@ -458,7 +458,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 HomeState.fetchHomeData()
                             }
                         },
-                        currentSeedColor = UiState.seedColor.value.toLong(),
                         playbackSpeedEnabled = !isInListenTogetherRoom,
                         playbackSpeedOverride = 1f.takeIf { isInListenTogetherRoom },
                         playbackSpeedDescription =
@@ -481,10 +480,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         onNavigateToDownloads = {
                                             UiState.showSettings = false
                                             LibraryState.navigateToAutoPlaylist("downloaded")
-                                        },
-                                        onNavigateToCache = {
-                                            UiState.showSettings = false
-                                            LibraryState.navigateToAutoPlaylist("cached")
                                         },
                                     )
                                 }

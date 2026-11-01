@@ -136,6 +136,8 @@
     <string name="lyrics_text_position_center">ਵਿਚਕਾਰ</string>
     <string name="lyrics_text_position_right">ਸੱਜੇ</string>
     <string name="privacy_settings_title">ਗੋਪਨੀਯਤਾ</string>
+    <string name="sentry_reporting">ਕ੍ਰੈਸ਼ ਅਤੇ ਪ੍ਰਦਰਸ਼ਨ ਰਿਪੋਰਟਾਂ</string>
+    <string name="sentry_reporting_desc">ਕ੍ਰੈਸ਼, ਗਲਤੀਆਂ, ਪ੍ਰਦਰਸ਼ਨ ਡਾਟਾ ਅਤੇ ਟਰੈਕ ਜਾਣਕਾਰੀ ਵਰਗੇ ਪਲੇਬੈਕ ਵੇਰਵੇ Sentry ਨੂੰ ਭੇਜਦਾ ਹੈ। ਕ੍ਰੀਡੈਂਸ਼ੀਅਲ ਹਟਾ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ।</string>
     <string name="backup_restore_title">ਬੈਕਅੱਪ ਅਤੇ ਰੀਸਟੋਰ</string>
     <string name="import_playlist">ਪਲੇਲਿਸਟ ਅਯਾਤ ਕਰੋ</string>
     <string name="playlist_name">ਪਲੇਲਿਸਟ ਦਾ ਨਾਮ</string>

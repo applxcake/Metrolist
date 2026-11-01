@@ -141,6 +141,8 @@
     <string name="lyrics_text_position_center">Па цэнтры</string>
     <string name="lyrics_text_position_right">Па правым краі</string>
     <string name="privacy_settings_title">Прыватнасць</string>
+    <string name="sentry_reporting">Справаздачы пра збоі і прадукцыйнасць</string>
+    <string name="sentry_reporting_desc">Адпраўляе ў Sentry збоі, памылкі, даныя пра прадукцыйнасць і звесткі пра прайграванне, напрыклад інфармацыю пра трэк. Уліковыя даныя выдаляюцца.</string>
     <string name="backup_restore_title">Рэзервовае капіраванне ды аднаўленне</string>
     <string name="import_playlist">Імпартаваць плей-ліст</string>
     <string name="playlist_name">Назва плей-ліста</string>

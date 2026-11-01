@@ -425,6 +425,8 @@
     <string name="lyrics_show_on_player_desc">Mostra a linha da letra ativa abaixo da capa do álbum</string>
     <string name="lyrics_display">Exibição</string>
     <string name="privacy_settings_title">Privacidade</string>
+    <string name="sentry_reporting">Relatórios de falhas e desempenho</string>
+    <string name="sentry_reporting_desc">Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas.</string>
     <string name="history_duration_desc">Tempo de reprodução mínimo antes de salvar para o histórico</string>
     <string name="privacy_blocklists">Listas de bloqueio</string>
     <string name="blocked_songs">Músicas marcadas como Não gostei</string>
@@ -518,9 +520,6 @@
     <string name="lastfm_now_playing_description">Mostra a faixa tocando atualmente no Last.fm</string>
     <string name="lastfm_connect_title">Conectar Last.fm</string>
     <string name="lastfm_connect_description">Insira suas credenciais do Last.fm para habilitar o scrobbling</string>
-    <string name="lastfm_home_title_short">Seção Início</string>
-    <string name="lastfm_show_on_home">Mostrar no Início</string>
-    <string name="lastfm_show_on_home_description">Exibe seus maiores artistas e obsessões na tela de Início</string>
     <string name="listenbrainz_connect_token">Conectar com um token de usuário do ListenBrainz</string>
     <string name="listenbrainz_enable_description">Envie faixas reproduzidas ao ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Mostra a faixa tocando atualmente no ListenBrainz</string>
@@ -553,11 +552,6 @@
     <string name="minimum_song_duration_desc">Oculte músicas com menos de %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas gerados por IA conhecidos</string>
     <string name="block_ai_slop_artists_desc">Oculte canais listados por Override92/AiSList. A lista CC BY-NC 4.0 atualiza diariamente e fica disponível offline.</string>
-    <string name="content_filters_artist_display">Exibição do artista</string>
-    <string name="show_subscriber_count">Exibir contagem de inscritos</string>
-    <string name="show_subscriber_count_desc">Exibe contagem de inscritos no YouTube nas páginas de artista</string>
-    <string name="show_monthly_listeners">Exibir ouvintes mensais</string>
-    <string name="show_monthly_listeners_desc">Exibe ouvintes mensais estimados nas páginas dos artistas</string>
     <string name="listen_together_entry_subtitle">Ouça música com amigos em tempo real.</string>
     <string name="listen_together_create_room_title">Criar uma sala</string>
     <string name="listen_together_username_required">Nome de usuário é obrigatório</string>
@@ -1679,7 +1673,6 @@
     <string name="app_logs">Registros do aplicativo</string>
     <string name="settings_history_playlists">Playlists do histórico de reprodução</string>
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
-    <string name="playlist_imports_description">Importe playlists do Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube e arquivos</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
     <string name="check_for_updates">Verificar atualizações</string>
     <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
@@ -2059,7 +2052,6 @@
     <string name="mini_player_unsubscribe_artist">Cancelar inscrição no artista</string>
     <string name="ai_test_connection_description">Envie uma solicitação de letra de exemplo usando suas configurações atuais</string>
     <string name="subscribed_to_artist">Inscrição em %1$s confirmada</string>
-    <string name="grid_cell_size">Tamanho da célula da grade</string>
     <string name="small">Pequeno</string>
     <string name="big">Grande</string>
     <string name="animated_artwork_cache">Cache de imagens animadas</string>

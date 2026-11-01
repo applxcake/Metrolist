@@ -9,7 +9,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             SettingsPageId.APPEARANCE -> {
                 listOf(
                     "theme",
-                    "gridSize",
                     "playerAppearance",
                     "tabs",
                     "desktopLayouts",
@@ -19,7 +18,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.PLAYER -> {
-                listOf("audio", "crossfade", "video", "cast", "queue", "device")
+                listOf("audio", "sound", "video", "cast", "queue", "device")
             }
 
             SettingsPageId.LYRICS -> {
@@ -27,7 +26,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.CONTENT -> {
-                listOf("localization", "filtering", "homeSections", "autoPlaylists", "artistDisplay", "artistSources")
+                listOf("localization", "filtering", "homeSections", "autoPlaylists", "artistSources")
             }
 
             SettingsPageId.PRIVACY -> {
@@ -58,8 +57,8 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     listOf(
                         "themeMode",
                         "materialYou",
-                        "dynamicTheme",
                         "themeColor",
+                        "dynamicTheme",
                         "paletteStyle",
                         "fonts",
                         "appIcon",
@@ -81,9 +80,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                 SettingsPageId.PLAYER to "audio" -> {
                     listOf(
                         "audioQuality",
-                        "audioNormalization",
-                        "loudnessLevel",
-                        "equalizer",
                         "seekDuration",
                         "playbackSpeed",
                         "sponsorBlockEnabled",
@@ -143,7 +139,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "pauseSearchHistory",
                         "hideRecentSearches",
                         "clearSearchHistory",
-                        "hiddenItems",
                         "blockScreenshots",
                         "historyPlaylists",
                         "historyDuration",

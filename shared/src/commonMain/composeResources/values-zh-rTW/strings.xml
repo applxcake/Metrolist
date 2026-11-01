@@ -307,6 +307,8 @@
     <string name="lyrics_text_position_center">置中</string>
     <string name="lyrics_text_position_right">靠右</string>
     <string name="privacy_settings_title">隱私</string>
+    <string name="sentry_reporting">當機與效能報告</string>
+    <string name="sentry_reporting_desc">將當機、錯誤、效能資料與曲目資訊等播放詳細資料傳送至 Sentry。憑證會被移除。</string>
     <string name="backup_restore_title">備份與還原</string>
     <string name="import_playlist">匯入播放清單</string>
     <string name="playlist_name">名稱</string>
@@ -420,7 +422,6 @@
     <string name="error_occurred">發生錯誤</string>
     <string name="mini_player_subscribe_artist">訂閱藝人</string>
     <string name="mini_player_unsubscribe_artist">取消訂閱藝人</string>
-    <string name="grid_cell_size">網格大小</string>
     <string name="small">小</string>
     <string name="big">大</string>
     <string name="animated_artwork_cache">動態圖片快取</string>

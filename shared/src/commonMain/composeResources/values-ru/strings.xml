@@ -433,6 +433,8 @@
     <string name="lyrics_show_on_player_desc">Показывает активную строку текста песни под обложкой альбома.</string>
     <string name="lyrics_display">Отображение</string>
     <string name="privacy_settings_title">Конфиденциальность</string>
+    <string name="sentry_reporting">Отчёты о сбоях и производительности</string>
+    <string name="sentry_reporting_desc">Отправляет в Sentry сбои, ошибки, данные о производительности и сведения о воспроизведении, например информацию о треке. Учётные данные удаляются.</string>
     <string name="history_duration_desc">Минимальное время воспроизведения перед сохранением в историю</string>
     <string name="privacy_blocklists">Черный список</string>
     <string name="blocked_songs">Не понравившиеся песни</string>
@@ -531,9 +533,6 @@
     <string name="lastfm_now_playing_description">Показывать текущий трек на Last.fm</string>
     <string name="lastfm_connect_title">Подключить Last.fm</string>
     <string name="lastfm_connect_description">Введите учетные данные Last.fm для включения скробблинга</string>
-    <string name="lastfm_home_title_short">Раздел «Главная»</string>
-    <string name="lastfm_show_on_home">Показывать на «Главной»</string>
-    <string name="lastfm_show_on_home_description">Отображает ваших топ исполнителей и вашу одержимость на Главном экране</string>
     <string name="listenbrainz_connect_token">Подключить с токеном пользователя ListenBrainz</string>
     <string name="listenbrainz_enable_description">Отправляет прослушанные треки в ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Показывает текущий трек в ListenBrainz</string>
@@ -566,11 +565,6 @@
     <string name="minimum_song_duration_desc">Скрывает песни короче %1$d секунд</string>
     <string name="block_ai_slop_artists">Заблокировать известных AI-сгенерированных исполнителей</string>
     <string name="block_ai_slop_artists_desc">Скрывает каналы, указанные в списке Override92/AiSList. Список CC BY-NC 4.0 обновляется ежедневно и доступен офлайн.</string>
-    <string name="content_filters_artist_display">Отображение исполнителя</string>
-    <string name="show_subscriber_count">Показывать количество подписчиков</string>
-    <string name="show_subscriber_count_desc">Показывает количество YouTube подписчиков на страницах исполнителей</string>
-    <string name="show_monthly_listeners">Показывать кол-во ежемесячных слушателей</string>
-    <string name="show_monthly_listeners_desc">Показывает приблизительное кол-во ежемесячных слушателей на страницах исполнителей</string>
     <string name="listen_together_entry_subtitle">Слушайте музыку с друзьями в реальном времени.</string>
     <string name="listen_together_create_room_title">Создать комнату</string>
     <string name="listen_together_username_required">Имя пользователя обязательно</string>
@@ -1787,7 +1781,6 @@
     <string name="imported_playlist">Импортированный плейлист</string>
     <string name="song_type">Песня</string>
     <string name="playlist_imports_title">Импорты плейлиста</string>
-    <string name="playlist_imports_description">Импортируйте плейлисты из Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube и файлов</string>
     <string name="import_provider_spotify_desc">Подключите ваш аккаунт или вставьте ссылку на Spotify</string>
     <string name="import_provider_apple_music_desc">Подключите ваш аккаунт или вставьте ссылку на Apple Music</string>
     <string name="import_provider_youtube_desc">Импортируйте публичные плейлисты из ссылок YouTube или YouTube Music</string>
@@ -1985,7 +1978,6 @@
     <string name="subscribed_to_artist">Подписка на %1$s оформлена</string>
     <string name="mini_player_subscribe_artist">Подписаться на исполнителя</string>
     <string name="mini_player_unsubscribe_artist">Отписаться от исполнителя</string>
-    <string name="grid_cell_size">Размер ячейки сетки</string>
     <string name="small">Маленький</string>
     <string name="big">Большой</string>
     <string name="animated_artwork_cache">Кэш анимированных изображений</string>

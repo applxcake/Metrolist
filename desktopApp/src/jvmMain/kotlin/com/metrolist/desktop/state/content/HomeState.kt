@@ -192,7 +192,5 @@ internal fun HomeViewModel.HomeUiState.forDesktopDiscovery(): HomeViewModel.Home
         similarRecommendations = emptyList(),
         userPlaylists = emptyList(),
         sections = uncategorizedHomeSections(discovery),
-        lastFmArtistMatches = emptyList(),
-        lastFmObsession = null,
     )
 }

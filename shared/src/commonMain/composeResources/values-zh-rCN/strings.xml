@@ -376,6 +376,8 @@
     <string name="lyrics_show_on_player_desc">在专辑封面下方显示当前歌词行。</string>
     <string name="lyrics_display">显示</string>
     <string name="privacy_settings_title">隐私</string>
+    <string name="sentry_reporting">崩溃和性能报告</string>
+    <string name="sentry_reporting_desc">将崩溃、错误、性能数据以及曲目信息等播放详情发送到 Sentry。凭据会被移除。</string>
     <string name="history_duration_desc">保存到历史记录前的最短播放时间</string>
     <string name="privacy_blocklists">屏蔽列表</string>
     <string name="blocked_songs">不喜欢的歌曲</string>
@@ -528,7 +530,6 @@
     <string name="error_occurred">发生错误</string>
     <string name="mini_player_subscribe_artist">订阅艺人</string>
     <string name="mini_player_unsubscribe_artist">取消订阅艺人</string>
-    <string name="grid_cell_size">网格大小</string>
     <string name="small">小</string>
     <string name="big">大</string>
     <string name="animated_artwork_cache">动态图片缓存</string>

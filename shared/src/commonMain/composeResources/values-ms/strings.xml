@@ -402,6 +402,8 @@
     <string name="lyrics_show_on_player_desc">Paparkan baris lirik yang sedang dimainkan di bawah seni album.</string>
     <string name="lyrics_display">Paparan</string>
     <string name="privacy_settings_title">Privasi</string>
+    <string name="sentry_reporting">Laporan ranap dan prestasi</string>
+    <string name="sentry_reporting_desc">Menghantar ranap, ralat, data prestasi dan butiran main balik seperti maklumat lagu kepada Sentry. Bukti kelayakan dibuang.</string>
     <string name="history_duration_desc">Tempoh main semula minimum sebelum disimpan ke dalam sejarah</string>
     <string name="privacy_blocklists">Senarai sekatan</string>
     <string name="blocked_songs">Lagu yang tidak disukai</string>
@@ -470,9 +472,6 @@
     <string name="lastfm_now_playing_description">Paparkan lagu yang sedang dimainkan di Last.fm</string>
     <string name="lastfm_connect_title">Sambungkan Last.fm</string>
     <string name="lastfm_connect_description">Masukkan kelayakan Last.fm anda untuk mendayakan scrobbling</string>
-    <string name="lastfm_home_title_short">Bahagian utama</string>
-    <string name="lastfm_show_on_home">Paparkan di Laman Utama</string>
-    <string name="lastfm_show_on_home_description">Paparkan artis dan obsesi teratas anda pada skrin Utama</string>
     <string name="listenbrainz_connect_token">Sambung menggunakan token pengguna ListenBrainz</string>
     <string name="listenbrainz_enable_description">Hantar trek yang dimainkan ke ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Tunjukkan trek yang sedang dimainkan di ListenBrainz</string>
@@ -505,11 +504,6 @@
     <string name="minimum_song_duration_desc">Sembunyikan lagu yang lebih pendek daripada %1$d saat</string>
     <string name="block_ai_slop_artists">Sekat artis yang dijana AI yang diketahui</string>
     <string name="block_ai_slop_artists_desc">Sembunyikan saluran yang disenaraikan oleh Override92/AiSList. Senarai CC BY-NC 4.0 disegarkan setiap hari dan kekal tersedia di luar talian.</string>
-    <string name="content_filters_artist_display">Paparan artis</string>
-    <string name="show_subscriber_count">Tunjukkan kiraan pelanggan</string>
-    <string name="show_subscriber_count_desc">Tunjukkan kiraan pelanggan YouTube pada halaman artis</string>
-    <string name="show_monthly_listeners">Tunjukkan pendengar bulanan</string>
-    <string name="show_monthly_listeners_desc">Tunjukkan anggaran pendengar bulanan pada halaman artis</string>
     <string name="listen_together_entry_subtitle">Dengar muzik dengan rakan-rakan dalam masa nyata.</string>
     <string name="listen_together_create_room_title">Cipta bilik</string>
     <string name="listen_together_username_required">Nama pengguna diperlukan</string>
@@ -970,7 +964,6 @@
     <string name="menu_controls">Kawalan</string>
     <string name="mini_player_subscribe_artist">Langgan artis</string>
     <string name="mini_player_unsubscribe_artist">Nyahlanggan artis</string>
-    <string name="grid_cell_size">Saiz sel grid</string>
     <string name="small">Kecil</string>
     <string name="big">Besar</string>
     <string name="animated_artwork_cache">Cache imej animasi</string>

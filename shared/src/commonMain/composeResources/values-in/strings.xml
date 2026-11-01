@@ -369,6 +369,8 @@
     <string name="lyrics_show_on_player">Tampilkan lirik di pemutar</string>
     <string name="lyrics_display">Tampilan</string>
     <string name="privacy_settings_title">Privasi</string>
+    <string name="sentry_reporting">Laporan error dan performa</string>
+    <string name="sentry_reporting_desc">Mengirim error, crash, data performa, dan detail pemutaran seperti info lagu ke Sentry. Kredensial dihapus.</string>
     <string name="history_duration_desc">Durasi pemutaran minimum sebelum disimpan ke riwayat</string>
     <string name="privacy_blocklists">Daftar blokir</string>
     <string name="blocked_songs">Lagu tidak disukai</string>
@@ -440,9 +442,6 @@
     <string name="lastfm_now_playing_description">Tampilkan lagu yang sedang diputar di Last.fm</string>
     <string name="lastfm_connect_title">Hubungkan Last.fm</string>
     <string name="lastfm_connect_description">Masukkan kredensial Last.fm untuk mengaktifkan scrobble</string>
-    <string name="lastfm_home_title_short">Bagian beranda</string>
-    <string name="lastfm_show_on_home">Tampilkan di Beranda</string>
-    <string name="lastfm_show_on_home_description">Tampilkan artis teratas dan obsesi Anda di Beranda</string>
     <string name="listenbrainz_now_playing_description">Tampilkan lagu yang sedang diputar di ListenBrainz</string>
     <string name="listenbrainz_connect_title">Hubungkan ListenBrainz</string>
     <string name="listenbrainz_user_token">Token pengguna</string>
@@ -464,11 +463,6 @@
     <string name="hide_short_songs_desc">Sembunyikan pratinjau, audio Shorts, dan lagu lainnya di bawah ambang durasi</string>
     <string name="minimum_song_duration">Durasi lagu minimum</string>
     <string name="minimum_song_duration_desc">Sembunyikan lagu lebih pendek dari %1$d detik</string>
-    <string name="content_filters_artist_display">Tampilan artis</string>
-    <string name="show_subscriber_count">Tampilkan jumlah pelanggan</string>
-    <string name="show_subscriber_count_desc">Tampilkan jumlah pelanggan YouTube di halaman artis</string>
-    <string name="show_monthly_listeners">Tampilkan pendengar bulanan</string>
-    <string name="show_monthly_listeners_desc">Tampilkan perkiraan pendengar bulanan di halaman artis</string>
     <string name="listen_together_entry_subtitle">Dengarkan musik bersama teman secara real-time.</string>
     <string name="listen_together_create_room_title">Buat ruang</string>
     <string name="listen_together_username_required">Username dibutuhkan</string>
@@ -1590,7 +1584,6 @@
     <string name="mini_player_subscribe_artist">Berlangganan artis</string>
     <string name="playlist_order_original">Urutan playlist</string>
     <string name="subscribed_to_artist">Berlangganan ke %1$s</string>
-    <string name="grid_cell_size">Ukuran sel grid</string>
     <string name="small">Kecil</string>
     <string name="big">Besar</string>
     <string name="animated_artwork_cache">Cache gambar animasi</string>

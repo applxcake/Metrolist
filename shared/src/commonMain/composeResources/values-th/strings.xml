@@ -149,6 +149,8 @@
     <string name="lyrics_text_position_center">กึ่งกลาง</string>
     <string name="lyrics_text_position_right">ขวา</string>
     <string name="privacy_settings_title">ความเป็นส่วนตัว</string>
+    <string name="sentry_reporting">รายงานข้อขัดข้องและประสิทธิภาพ</string>
+    <string name="sentry_reporting_desc">ส่งข้อขัดข้อง ข้อผิดพลาด ข้อมูลประสิทธิภาพ และรายละเอียดการเล่น เช่น ข้อมูลเพลง ไปยัง Sentry โดยนำข้อมูลเข้าสู่ระบบออก</string>
     <string name="backup_restore_title">สำรองข้อมูลและกู้คืน</string>
     <string name="import_playlist">นำเข้าเพลย์ลิสต์</string>
     <string name="playlist_name">ชื่อเพลย์ลิสต์</string>
@@ -251,7 +253,6 @@
     <string name="error_occurred">เกิดข้อผิดพลาด</string>
     <string name="mini_player_subscribe_artist">ติดตามศิลปิน</string>
     <string name="mini_player_unsubscribe_artist">เลิกติดตามศิลปิน</string>
-    <string name="grid_cell_size">ขนาดช่องตาราง</string>
     <string name="small">เล็ก</string>
     <string name="big">ใหญ่</string>
     <string name="animated_artwork_cache">แคชภาพเคลื่อนไหว</string>

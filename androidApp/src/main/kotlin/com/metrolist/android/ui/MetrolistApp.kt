@@ -213,7 +213,6 @@ import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
-import com.metrolist.android.ui.theme.resolveThemeColorPolicy
 import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.update.AppUpdateManager
@@ -336,7 +335,7 @@ import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.settings.SettingsPageId
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
@@ -385,13 +384,7 @@ fun MetrolistApp(
 
     val themeMode = Settings.shared.themeMode
     val materialYouEnabled = Settings.shared.materialYouEnabled
-    val themeColorPolicy =
-        resolveThemeColorPolicy(
-            materialYouEnabled = materialYouEnabled,
-            songArtworkColorsEnabled = Settings.shared.dynamicTheme,
-            supportsSystemDynamicColors = hasDynamicColorSdk,
-            hasCustomThemeColor = Settings.shared.selectedThemeColor != 0L,
-        )
+    val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
 
     val darkTheme =
         when (themeMode) {
@@ -435,15 +428,18 @@ fun MetrolistApp(
         playbackViewModel.seedColor
             .collectAsState()
             .value
-            .takeIf { themeColorPolicy.useSongArtworkColors }
+            .takeIf { songArtworkColorsEnabled }
     MetrolistTheme(
         darkTheme = darkTheme,
-        // With artwork colours on but no artwork (player closed, no song, load failed) use the regular
-        // Material You palette instead of a seed-based TonalSpot scheme built from a placeholder colour.
-        dynamicColor =
-            themeColorPolicy.useSystemDynamicColors ||
-                (themeColorPolicy.useSongArtworkColors && artworkSeedColor == null && hasDynamicColorSdk),
-        themeColor = artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor),
+        // Material You uses wallpaper colours whenever no artwork colour applies (player closed, no song, load failed).
+        dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null,
+        themeColor =
+            resolveThemeSeedColor(
+                materialYouEnabled = materialYouEnabled,
+                songArtworkColorsEnabled = songArtworkColorsEnabled,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = artworkSeedColor,
+            ),
         pureBlack = pureBlack,
     ) {
         val composeView = LocalView.current
@@ -2484,7 +2480,6 @@ fun getEntryProvider(
             StorageSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
-                onNavigateToCache = { navigator.navigate(Screen.AutoPlaylist("cached")) },
             )
         }
     }.let { provider ->

@@ -278,8 +278,6 @@ fun ArtistScreenHost(
             }
         },
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
-        showMonthlyListeners = Settings.shared.showMonthlyListeners,
-        showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         description = displayArtist?.description?.takeIf(String::isNotBlank),
         headerVideoLayer =
             uiState.appleMusicVideoUrl

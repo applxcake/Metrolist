@@ -42,10 +42,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSettingsHost) {
     val settings = Settings.shared
-    val historyChoices =
-        listOf(5f, 10f, 15f, 30f, 60f).map { seconds ->
-            SettingsChoice(seconds.toInt().toString(), stringResource(Res.string.settings_seconds_value, seconds.toInt()))
-        }
     page(
         id = SettingsPageId.PRIVACY,
         title = stringResource(Res.string.privacy_settings_title),
@@ -78,14 +74,16 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                 checked = settings.queueYouTubeHistoryWhenOffline,
             ) { settings.queueYouTubeHistoryWhenOffline = it }
             if (!settings.pauseListenHistory) {
-                choice(
+                inlineSlider(
                     id = "historyDuration",
                     title = stringResource(Res.string.history_duration),
                     description = stringResource(Res.string.history_duration_desc),
                     valueLabel = stringResource(Res.string.settings_seconds_value, settings.historyDuration.roundToInt()),
-                    choices = historyChoices,
-                    selectedChoiceId = settings.historyDuration.roundToInt().toString(),
-                ) { settings.historyDuration = it.toFloat() }
+                    value = settings.historyDuration,
+                    defaultValue = settings.defaultValue(settings::historyDuration),
+                    range = 5f..60f,
+                    steps = 10,
+                ) { settings.historyDuration = it.roundToInt().toFloat() }
             }
             switch("pauseSearchHistory", stringResource(Res.string.pause_search_history), checked = settings.pauseSearchHistory) {
                 settings.pauseSearchHistory = it
@@ -130,20 +128,12 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                     checked = settings.blockScreenshots,
                 ) { settings.blockScreenshots = it }
             }
-            if (SettingsPageId.HIDDEN_LIBRARY_ITEMS in host.availablePages) {
-                navigation(
-                    id = "hiddenItems",
-                    title = stringResource(Res.string.hidden_playlists),
-                    destination = SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                    description = stringResource(Res.string.hidden_playlists_desc),
-                )
-            }
         }
         group("diagnostics", stringResource(Res.string.privacy_diagnostics)) {
             switch(
                 id = "sentry",
-                title = stringResource(Res.string.sentry_error_reporting),
-                description = stringResource(Res.string.sentry_error_reporting_desc),
+                title = stringResource(Res.string.sentry_reporting),
+                description = stringResource(Res.string.sentry_reporting_desc),
                 checked = settings.sentryEnabled,
             ) {
                 host.onSettingChanged(SettingsChangeEffect.SENTRY, it)
@@ -178,6 +168,14 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                     title = stringResource(Res.string.blocked_artists),
                     destination = SettingsPageId.BLOCKED_ARTISTS,
                     description = stringResource(Res.string.blocked_artists_desc),
+                )
+            }
+            if (SettingsPageId.HIDDEN_LIBRARY_ITEMS in host.availablePages) {
+                navigation(
+                    id = "hiddenItems",
+                    title = stringResource(Res.string.hidden_playlists),
+                    destination = SettingsPageId.HIDDEN_LIBRARY_ITEMS,
+                    description = stringResource(Res.string.hidden_playlists_desc),
                 )
             }
         }
@@ -237,7 +235,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             icon = MetrolistIcons.Outlined.Block,
             tone = SettingsTone.CYAN,
         ) {
-            group("blockedSongs", stringResource(Res.string.blocked_songs)) {
+            group("blockedSongs", stringResource(Res.string.blocked_songs), stringResource(Res.string.blocked_songs_ytm_note)) {
                 if (blockedSongs.isEmpty()) {
                     action(
                         id = "empty",

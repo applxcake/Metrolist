@@ -415,6 +415,8 @@
     <string name="lyrics_show_on_player_desc">एल्बम आर्ट के नीचे सक्रिय लिरिक्स पंक्ति दिखाएँ।</string>
     <string name="lyrics_display">प्रदर्शन</string>
     <string name="privacy_settings_title">गोपनीयता</string>
+    <string name="sentry_reporting">क्रैश और परफ़ॉर्मेंस रिपोर्ट</string>
+    <string name="sentry_reporting_desc">क्रैश, गड़बड़ियां, परफ़ॉर्मेंस डेटा और ट्रैक की जानकारी जैसी प्लेबैक जानकारी Sentry को भेजता है। क्रेडेंशियल हटा दिए जाते हैं।</string>
     <string name="history_duration_desc">इतिहास में सेव करने से पहले न्यूनतम प्लेबैक समय</string>
     <string name="privacy_blocklists">ब्लॉकलिस्ट</string>
     <string name="blocked_songs">पसंद नहीं केए गये गाने</string>
@@ -502,9 +504,6 @@
     <string name="lastfm_now_playing_description">Last.fm पर वर्तमान में बज रहे गाने को दिखाएँ</string>
     <string name="lastfm_connect_title">Last.fm को कनेक्ट करें</string>
     <string name="lastfm_connect_description">स्क्रॉब्लिंग सक्षम करने के लिए अपने Last.fm लॉगइन विवरण दर्ज करें</string>
-    <string name="lastfm_home_title_short">होम सेक्शन</string>
-    <string name="lastfm_show_on_home">होम पर दिखाएं</string>
-    <string name="lastfm_show_on_home_description">अपने शीर्ष कलाकार और जुनून होम स्क्रीन पर दिखाएं</string>
     <string name="listenbrainz_connect_token">ListenBrainz उपयोगकर्ता टोकन के साथ जुड़ें</string>
     <string name="listenbrainz_enable_description">ListenBrainz पर बज चुके ट्रैक्स भेजें</string>
     <string name="listenbrainz_now_playing_description">ListenBrainz पर वर्तमान में बज रहे ट्रैक को दिखाएं</string>
@@ -537,11 +536,6 @@
     <string name="minimum_song_duration_desc">%1$d सेकंड से कम लंबाई वाले गाने छिपाएं</string>
     <string name="block_ai_slop_artists">ज्ञात AI-जनित कलाकारों को रोकें</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList द्वारा सूचीबद्ध चैनलों को छिपाएं। CC BY-NC 4.0 सूची रोजाना अपडेट होती है और ऑफलाइन उपलब्ध रहती है।</string>
-    <string name="content_filters_artist_display">कलाकार प्रदर्शन</string>
-    <string name="show_subscriber_count">सदस्य संख्या दिखाएं</string>
-    <string name="show_subscriber_count_desc">कलाकार पेज पर YouTube सदस्य संख्या दिखाएं</string>
-    <string name="show_monthly_listeners">मासिक श्रोता दिखाएं</string>
-    <string name="show_monthly_listeners_desc">कलाकार पेज पर अनुमानित मासिक श्रोता दिखाएं</string>
     <string name="listen_together_entry_subtitle">दोस्तों के साथ real-time में संगीत सुनें।</string>
     <string name="listen_together_create_room_title">रूम बनाएं</string>
     <string name="listen_together_username_required">यूजरनेम आवश्यक है</string>
@@ -872,7 +866,6 @@
     <string name="top_playlist_empty_hint">अपनी टॉप 100 बनाने के लिए कुछ संगीत सुनें।</string>
     <string name="imported_playlist">आयातित प्लेलिस्ट</string>
     <string name="playlist_imports_title">प्लेलिस्ट आयात</string>
-    <string name="playlist_imports_description">Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube और फ़ाइलों से प्लेलिस्ट आयात करें</string>
     <string name="import_provider_youtube_desc">YouTube या YouTube Music लिंक से पब्लिक प्लेलिस्ट आयात करें</string>
     <string name="import_provider_file_desc">प्लेलिस्ट फाइलें आयात करें (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="import_spotify_account_playlists">Spotify लाइब्रेरी से चुनें</string>

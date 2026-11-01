@@ -3,9 +3,6 @@ package com.metrolist.shared.viewmodels
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.innertubex.InnerTube
-import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
-import com.metrolist.shared.api.lastfm.LastFM
-import com.metrolist.shared.api.lastfm.LastFmObsession
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
@@ -74,10 +71,6 @@ import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 
-private const val MAX_LASTFM_AVATAR_CACHE_CHARS = 256 * 1024
-private const val MAX_LASTFM_AVATAR_ENTRIES = 256
-private const val MAX_LASTFM_AVATAR_KEY_CHARS = 256
-private const val MAX_LASTFM_AVATAR_URL_CHARS = 2048
 private const val HOME_CHIP_FRESHNESS_MS = 120_000L
 private const val HOME_CHIP_CACHE_SIZE = 6
 private const val HOME_LOG_TAG = "HomeViewModel"
@@ -132,18 +125,6 @@ internal fun HomeViewModel.HomeUiState.asOfflineSnapshot(): HomeViewModel.HomeUi
 
 internal fun HomeViewModel.HomeUiState.loadingChip(chip: Chip): HomeViewModel.HomeUiState =
     pendingHomeChipContent(this, chip).copy(isLoading = true)
-
-internal fun decodeCachedLastFmAvatars(value: String): Map<String, String>? {
-    if (value.length > MAX_LASTFM_AVATAR_CACHE_CHARS) return null
-    val decoded = runCatching { Json.decodeFromString<Map<String, String>>(value) }.getOrNull() ?: return null
-    return decoded.takeIf { map ->
-        map.size <= MAX_LASTFM_AVATAR_ENTRIES &&
-            map.all { (key, url) ->
-                key.isNotBlank() && key.length <= MAX_LASTFM_AVATAR_KEY_CHARS &&
-                    url.isNotBlank() && url.length <= MAX_LASTFM_AVATAR_URL_CHARS
-            }
-    }
-}
 
 internal fun List<ArtistTiny>.withFallbackMetadata(fallback: List<ArtistTiny>): List<ArtistTiny> {
     val fallbackArtists = fallback.associateBy { it.name }
@@ -224,19 +205,10 @@ class HomeViewModel(
 
     // Last loaded page per genre/mood chip, so reopening one shows instantly while it refreshes silently.
     @Volatile private var chipContentCache: Map<HomeChipKey, HomeUiState> = emptyMap()
-    private var lastFmJob: Job? = null
-    private var lastFmUser: String? = null
-    private var lastFmUpdatedAt = 0L
-    private var lastFmGeneration = 0L
     private var chipUpdatedAt: Map<HomeChipKey, Long> = emptyMap()
 
     @Volatile private var lastKnownLocaleSignature: String =
         GlobalYouTube.innerTube.locale.let { "${it.hl}:${it.gl}" }
-    private val cachedLastFmAvatars: MutableMap<String, String> =
-        decodeCachedLastFmAvatars(Settings.shared.lastFmArtistAvatarsJson)
-            ?.filterValues { url -> !url.contains(LASTFM_PLACEHOLDER_HASH) }
-            ?.toMutableMap()
-            ?: mutableMapOf<String, String>().also { Settings.shared.lastFmArtistAvatarsJson = "{}" }
 
     @Volatile private var speedDialRecommendationItems: List<YTItem> = emptyList()
     private var paginationJob: Job? = null
@@ -278,9 +250,6 @@ class HomeViewModel(
                         isLoadingMore = false,
                         error = null,
                         speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
-                        // Clear stale last.fm data — fresh data loads in finally block
-                        lastFmArtistMatches = emptyList(),
-                        lastFmObsession = null,
                     )
                 _uiState.value = restored.withoutBlockedContent()
                 if (restoredState.selectedChip != null) {
@@ -517,7 +486,6 @@ class HomeViewModel(
         isRefresh: Boolean = false,
         onComplete: () -> Unit = {},
     ) {
-        refreshLastFm()
         val generation = ++contentLoadGeneration
         val sessionKey = GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
         cancelPagination()
@@ -1147,73 +1115,6 @@ class HomeViewModel(
         chipUpdatedAt = chipUpdatedAt.filterKeys { it in chipContentCache } + (key to getCurrentTimeMillis())
     }
 
-    private fun refreshLastFm() {
-        val user = Settings.shared.lastFmUsername
-        val enabled = Settings.shared.lastFmShowOnHome && user.isNotBlank() && LastFM.apiKeyConfigured()
-        if (enabled && lastFmUser == user && (lastFmJob?.isActive == true || getCurrentTimeMillis() - lastFmUpdatedAt < 300_000L)) return
-        lastFmJob?.cancel()
-        val generation = ++lastFmGeneration
-        if (lastFmUser != user || !enabled) {
-            fun HomeUiState.withoutLastFm() = copy(lastFmArtistMatches = emptyList(), lastFmObsession = null, lastFmEnabled = enabled)
-            _uiState.update { it.withoutLastFm() }
-            cachedAllContent = cachedAllContent?.withoutLastFm()
-            cachedSelectedChipContent = cachedSelectedChipContent?.withoutLastFm()
-            chipContentCache = chipContentCache.mapValues { it.value.withoutLastFm() }
-            lastFmUpdatedAt = 0L
-        }
-        lastFmUser = user
-        if (!enabled) return
-        lastFmJob =
-            scope.launch(Dispatchers.Default) {
-                try {
-                    supervisorScope {
-                        val obsession = async { LastFM.getObsession(httpClient, user) }
-                        val artists = LastFM.getTopArtists(httpClient, user, "7day", 10).getOrDefault(emptyList())
-                        val thumbnails =
-                            artists.map { artist ->
-                                async {
-                                    cachedLastFmAvatars[artist.name] ?: homeRequestResult {
-                                        (
-                                            GlobalYouTubeRepository.instance
-                                                .searchFiltered(
-                                                    artist.name,
-                                                    SearchFilter.ARTIST,
-                                                    recordSearchHistory = false,
-                                                ).items
-                                                .firstOrNull() as? ArtistItem
-                                        )?.thumbnail
-                                    }.getOrNull()
-                                }
-                            }
-                        val matches =
-                            artists.mapIndexed { index, artist ->
-                                LastFmArtistMatch(artist.name, artist.playcount, thumbnails[index].await())
-                            }
-                        val currentObsession = obsession.await()
-                        if (generation != lastFmGeneration || Settings.shared.lastFmUsername != user ||
-                            !Settings.shared.lastFmShowOnHome
-                        ) {
-                            return@supervisorScope
-                        }
-                        matches.forEach { match -> match.lastFmImageUrl?.let { cachedLastFmAvatars[match.name] = it } }
-                        Settings.shared.lastFmArtistAvatarsJson = Json.encodeToString(cachedLastFmAvatars)
-                        lastFmUpdatedAt = getCurrentTimeMillis()
-
-                        fun HomeUiState.withLastFm() =
-                            copy(lastFmArtistMatches = matches, lastFmObsession = currentObsession, lastFmEnabled = true)
-                        _uiState.update { it.withLastFm() }
-                        cachedAllContent = cachedAllContent?.withLastFm()
-                        cachedSelectedChipContent = cachedSelectedChipContent?.withLastFm()
-                        chipContentCache = chipContentCache.mapValues { it.value.withLastFm() }
-                    }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    Logger.d(HOME_LOG_TAG, "Last.fm refresh failed: ${error.message}")
-                }
-            }
-    }
-
     private fun chipCacheKey(chip: Chip): HomeChipKey =
         HomeChipKey(
             currentContentLocaleSignature(),
@@ -1452,10 +1353,6 @@ class HomeViewModel(
         val userPlaylists: List<UserPlaylist> = emptyList(),
         // Uncategorized sections
         val sections: List<HomeSection> = emptyList(),
-        // Last.fm integration
-        val lastFmArtistMatches: List<LastFmArtistMatch> = emptyList(),
-        val lastFmObsession: LastFmObsession? = null,
-        val lastFmEnabled: Boolean = true,
     ) {
         fun loadedHomeSongs(): List<SongItem> =
             buildList {
@@ -1509,13 +1406,6 @@ class HomeViewModel(
         val browseId: String? = null,
         val params: String? = null,
         val label: String? = null,
-    )
-
-    @Serializable
-    data class LastFmArtistMatch(
-        val name: String,
-        val playcount: String? = null,
-        val lastFmImageUrl: String? = null,
     )
 }
 

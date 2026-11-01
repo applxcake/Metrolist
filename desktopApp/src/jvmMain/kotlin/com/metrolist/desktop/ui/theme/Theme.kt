@@ -21,7 +21,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistTypography
 import com.metrolist.shared.ui.theme.currentAppLocaleList
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
@@ -86,7 +86,7 @@ fun MetrolistTheme(
 
     SharedMetrolistTheme(
         seedColor =
-            resolveDesktopThemeSeedColor(
+            resolveThemeSeedColor(
                 materialYouEnabled = Settings.shared.materialYouEnabled,
                 songArtworkColorsEnabled = Settings.shared.dynamicTheme,
                 selectedThemeColor = Settings.shared.selectedThemeColor,
@@ -104,15 +104,3 @@ fun MetrolistTheme(
         )
     }
 }
-
-internal fun resolveDesktopThemeSeedColor(
-    materialYouEnabled: Boolean,
-    songArtworkColorsEnabled: Boolean,
-    selectedThemeColor: Long,
-    artworkSeedColor: Color?,
-): Color =
-    if (materialYouEnabled && songArtworkColorsEnabled && artworkSeedColor != null) {
-        artworkSeedColor
-    } else {
-        parseThemeSeedColor(selectedThemeColor)
-    }

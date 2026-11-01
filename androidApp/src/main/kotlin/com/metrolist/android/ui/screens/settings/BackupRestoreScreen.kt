@@ -159,7 +159,6 @@ import com.metrolist.shared.generated.resources.local_playlist
 import com.metrolist.shared.generated.resources.n_song
 import com.metrolist.shared.generated.resources.or_choose_existing_playlist
 import com.metrolist.shared.generated.resources.playlist
-import com.metrolist.shared.generated.resources.playlist_imports_description
 import com.metrolist.shared.generated.resources.playlist_imports_title
 import com.metrolist.shared.generated.resources.playlist_name
 import com.metrolist.shared.generated.resources.restore_confirm_message
@@ -1825,7 +1824,6 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
 
         SettingsSubScreenGroup(
             title = stringResource(Res.string.playlist_imports_title),
-            description = stringResource(Res.string.playlist_imports_description),
             items =
                 listOf(
                     SettingsSubScreenItem(

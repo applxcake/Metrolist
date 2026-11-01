@@ -396,6 +396,8 @@
     <string name="lyrics_show_on_player_desc">Mostrar a linha ativa da letra por baixo da capa do álbum.</string>
     <string name="lyrics_display">Visualização</string>
     <string name="privacy_settings_title">Privacidade</string>
+    <string name="sentry_reporting">Relatórios de falhas e desempenho</string>
+    <string name="sentry_reporting_desc">Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas.</string>
     <string name="history_duration_desc">Tempo mínimo de reprodução antes de guardar no histórico</string>
     <string name="privacy_blocklists">Listas de bloqueio</string>
     <string name="blocked_songs">Músicas de que não gosto</string>
@@ -493,10 +495,6 @@
     <string name="minimum_song_duration_desc">Ocultar músicas com menos de %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas identificados como gerados por IA</string>
     <string name="block_ai_slop_artists_desc">Ocultar os canais listados por Override92/AiSList. A lista CC BY-NC 4.0 é atualizada diariamente e continua disponível sem ligação à Internet.</string>
-    <string name="show_subscriber_count">Mostrar o número de subscritores</string>
-    <string name="show_subscriber_count_desc">Mostrar o número de subscritores do YouTube nas páginas dos artistas</string>
-    <string name="show_monthly_listeners">Mostrar o número de ouvintes mensais</string>
-    <string name="show_monthly_listeners_desc">Mostrar o número estimado de ouvintes mensais nas páginas dos artistas</string>
     <string name="listen_together_entry_subtitle">Oiça música com amigos em tempo real.</string>
     <string name="listen_together_create_room_title">Criar uma sala</string>
     <string name="listen_together_username_required">O nome de utilizador é obrigatório</string>
@@ -686,7 +684,6 @@
     <string name="error_occurred">Ocorreu um erro</string>
     <string name="mini_player_subscribe_artist">Subscrever o artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar subscrição do artista</string>
-    <string name="grid_cell_size">Tamanho da grelha</string>
     <string name="small">Pequena</string>
     <string name="big">Grande</string>
     <string name="animated_artwork_cache">Cache de imagens animadas</string>

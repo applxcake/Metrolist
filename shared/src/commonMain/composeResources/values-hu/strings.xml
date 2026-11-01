@@ -155,6 +155,8 @@
     <string name="lyrics_text_position_center">Középre</string>
     <string name="lyrics_text_position_right">Jobbra</string>
     <string name="privacy_settings_title">Adatvédelem</string>
+    <string name="sentry_reporting">Összeomlási és teljesítményjelentések</string>
+    <string name="sentry_reporting_desc">Elküldi a Sentrynek az összeomlásokat, hibákat, teljesítményadatokat és a lejátszás részleteit, például a szám adatait. A hitelesítő adatok eltávolításra kerülnek.</string>
     <string name="backup_restore_title">Biztonsági mentés és visszaállítás</string>
     <string name="import_playlist">Lejátszási lista importálása</string>
     <string name="playlist_name">Lejátszási lista neve</string>
@@ -258,7 +260,6 @@
     <string name="error_occurred">Hiba történt</string>
     <string name="mini_player_subscribe_artist">Feliratkozás az előadóra</string>
     <string name="mini_player_unsubscribe_artist">Leiratkozás az előadóról</string>
-    <string name="grid_cell_size">Cella méret</string>
     <string name="small">Kicsi</string>
     <string name="big">Nagy</string>
     <string name="animated_artwork_cache">Animált képek gyorsítótára</string>

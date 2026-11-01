@@ -160,6 +160,8 @@
     <string name="lyrics_text_position_center">Κέντρο</string>
     <string name="lyrics_text_position_right">Δεξιά</string>
     <string name="privacy_settings_title">Απόρρητο</string>
+    <string name="sentry_reporting">Αναφορές σφαλμάτων και απόδοσης</string>
+    <string name="sentry_reporting_desc">Στέλνει στο Sentry σφάλματα, κολλήματα, δεδομένα απόδοσης και λεπτομέρειες αναπαραγωγής, όπως πληροφορίες κομματιού. Τα διαπιστευτήρια αφαιρούνται.</string>
     <string name="backup_restore_title">Αντίγραφα ασφαλείας και επαναφορά</string>
     <string name="import_playlist">Εισαγωγή λίστας</string>
     <string name="playlist_name">Όνομα λίστας</string>
@@ -254,7 +256,6 @@
     <string name="error_occurred">Παρουσιάστηκε σφάλμα</string>
     <string name="mini_player_subscribe_artist">Εγγραφή στον καλλιτέχνη</string>
     <string name="mini_player_unsubscribe_artist">Κατάργηση εγγραφής στον καλλιτέχνη</string>
-    <string name="grid_cell_size">Μέγεθος κελιού πλέγματος</string>
     <string name="small">Μικρό</string>
     <string name="big">Μεγάλο</string>
     <string name="animated_artwork_cache">Κρυφή μνήμη κινούμενων εικόνων</string>

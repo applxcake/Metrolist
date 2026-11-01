@@ -149,6 +149,8 @@
     <string name="lyrics_text_position_center">Giữa</string>
     <string name="lyrics_text_position_right">Phải</string>
     <string name="privacy_settings_title">Quyền riêng tư</string>
+    <string name="sentry_reporting">Báo cáo sự cố và hiệu suất</string>
+    <string name="sentry_reporting_desc">Gửi sự cố, lỗi, dữ liệu hiệu suất và chi tiết phát như thông tin bài hát tới Sentry. Thông tin đăng nhập sẽ bị xoá.</string>
     <string name="backup_restore_title">Sao lưu và khôi phục</string>
     <string name="import_playlist">Nhập danh sách phát</string>
     <string name="playlist_name">Tên danh sách phát</string>
@@ -251,7 +253,6 @@
     <string name="error_occurred">Đã xảy ra lỗi</string>
     <string name="mini_player_subscribe_artist">Đăng ký nghệ sĩ</string>
     <string name="mini_player_unsubscribe_artist">Hủy đăng ký nghệ sĩ</string>
-    <string name="grid_cell_size">Kích thước ô lưới</string>
     <string name="small">Nhỏ</string>
     <string name="big">Lớn</string>
     <string name="animated_artwork_cache">Bộ nhớ đệm ảnh động</string>

@@ -425,6 +425,8 @@
     <string name="lyrics_show_on_player_desc">Muestra la línea de letra activa debajo de la portada del álbum</string>
     <string name="lyrics_display">Visualización</string>
     <string name="privacy_settings_title">Privacidad</string>
+    <string name="sentry_reporting">Informes de errores y rendimiento</string>
+    <string name="sentry_reporting_desc">Envía a Sentry fallos, errores, datos de rendimiento y detalles de reproducción, como la información de la pista. Las credenciales se eliminan.</string>
     <string name="history_duration_desc">Tiempo mínimo de reproducción antes de guardar en el historial</string>
     <string name="privacy_blocklists">Listas de bloqueo</string>
     <string name="blocked_songs">Canciones bloqueadas</string>
@@ -518,9 +520,6 @@
     <string name="lastfm_now_playing_description">Mostrar la canción que se está reproduciendo en Last.fm</string>
     <string name="lastfm_connect_title">Conectar Last.fm</string>
     <string name="lastfm_connect_description">Introduce tus credenciales de Last.fm para activar el scrobbling</string>
-    <string name="lastfm_home_title_short">Sección de Inicio</string>
-    <string name="lastfm_show_on_home">Mostrar Inicio</string>
-    <string name="lastfm_show_on_home_description">Muestra tus artistas favoritos y tus obsesiones en la pantalla de inicio</string>
     <string name="listenbrainz_connect_token">Conéctese con un token de usuario de ListenBrainz</string>
     <string name="listenbrainz_enable_description">Enviar canciones reproducidas a ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Mostrar la canción que se está reproduciendo actualmente en ListenBrainz</string>
@@ -553,11 +552,6 @@
     <string name="minimum_song_duration_desc">Ocultar canciones más cortas que %1$d segundos</string>
     <string name="block_ai_slop_artists">Bloquear artistas que usan IA</string>
     <string name="block_ai_slop_artists_desc">Ocultar los canales listados por Override92/AiSList. La lista CC BY-NC 4.0 se actualiza diariamente y permanece disponible sin conexión.</string>
-    <string name="content_filters_artist_display">Visualización del artista</string>
-    <string name="show_subscriber_count">Mostrar el número de suscriptores</string>
-    <string name="show_subscriber_count_desc">Mostrar el recuento de suscriptores de YouTube en las páginas de artistas</string>
-    <string name="show_monthly_listeners">Mostrar oyentes mensuales</string>
-    <string name="show_monthly_listeners_desc">Mostrar oyentes mensuales estimados en las páginas de artistas</string>
     <string name="listen_together_entry_subtitle">Escucha música con amigos en tiempo real.</string>
     <string name="listen_together_create_room_title">Crear una sala</string>
     <string name="listen_together_username_required">Se requiere el nombre de usuario</string>
@@ -1747,7 +1741,6 @@
     <string name="imported_playlist">Lista de reproducción importada</string>
     <string name="song_type">Canción</string>
     <string name="playlist_imports_title">Importación de listas</string>
-    <string name="playlist_imports_description">Importa listas de reproducción de Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube y archivos</string>
     <string name="import_provider_spotify_desc">Conecta tu cuenta o pega un enlace de Spotify</string>
     <string name="import_provider_apple_music_desc">Conecta tu cuenta o pega un enlace de Apple Music</string>
     <string name="import_provider_youtube_desc">Importa listas públicas desde enlaces de YouTube o YouTube Music</string>
@@ -2013,7 +2006,6 @@
     <string name="subscribed_to_artist">Suscripción a %1$s confirmada</string>
     <string name="mini_player_subscribe_artist">Suscribirse al artista</string>
     <string name="mini_player_unsubscribe_artist">Cancelar suscripción al artista</string>
-    <string name="grid_cell_size">Tamaño de la celda de la cuadrícula</string>
     <string name="small">Pequeño</string>
     <string name="big">Grande</string>
     <string name="animated_artwork_cache">Caché de imágenes animadas</string>

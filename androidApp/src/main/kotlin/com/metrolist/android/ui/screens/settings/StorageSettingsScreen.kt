@@ -106,6 +106,9 @@ import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.storage.ResizableImageDiskCache
+import com.metrolist.shared.storage.SongCacheLimitsMb
+import com.metrolist.shared.storage.cacheAllocationBytes
+import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
@@ -134,7 +137,6 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 fun StorageSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDownloads: () -> Unit,
-    onNavigateToCache: () -> Unit,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
@@ -221,7 +223,6 @@ fun StorageSettingsScreen(
             }
         }
 
-    val totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
     val songCacheSizeText =
         if (isCalculatingSizes) {
             stringResource(Res.string.calculating)
@@ -600,7 +601,11 @@ fun StorageSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                StorageSummary(usedBytes = totalCacheSize, loading = isCalculatingSizes)
+                StorageSummary(
+                    usedBytes = songCacheSize + imageCacheSize + animatedCoverCacheSize,
+                    totalBytes = cacheAllocationBytes(maxSongCacheSize, maxImageCacheSize, maxAnimatedCoverCacheSize),
+                    loading = isCalculatingSizes,
+                )
             }
 
             Column(
@@ -616,20 +621,24 @@ fun StorageSettingsScreen(
                     sizeText = downloadSizeText,
                     progress = downloadProgress,
                     isFirst = true,
-                    onClick = onNavigateToDownloads,
+                    onClick = { clearDownloadsDialog = true },
+                    onClickLabel = stringResource(Res.string.clear_all_downloads),
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.MusicNote,
                     label = stringResource(Res.string.song_cache),
                     sizeText = songCacheSizeText,
                     progress = songCacheProgress,
-                    onClick = onNavigateToCache,
+                    onClick = { clearSongCacheDialog = true },
+                    onClickLabel = stringResource(Res.string.clear_song_cache),
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Image,
                     label = stringResource(Res.string.image_cache),
                     sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
+                    onClick = { clearImageCacheDialog = true },
+                    onClickLabel = stringResource(Res.string.clear_image_cache),
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Equalizer,
@@ -637,6 +646,8 @@ fun StorageSettingsScreen(
                     sizeText = animatedCoverCacheSizeText,
                     progress = animatedCoverProgress,
                     isLast = true,
+                    onClick = { clearAnimatedCoverCacheDialog = true },
+                    onClickLabel = stringResource(Res.string.clear_animated_artwork_cache),
                 )
             }
 
@@ -734,7 +745,7 @@ fun StorageSettingsScreen(
                                 },
                             ),
                         isFirst = false,
-                        isLast = false,
+                        isLast = !isCustomLocation,
                     )
                     if (isCustomLocation) {
                         SettingsSubScreenItemRow(
@@ -745,18 +756,9 @@ fun StorageSettingsScreen(
                                     onClick = { customFolderPickerLauncher.launch(null) },
                                 ),
                             isFirst = false,
-                            isLast = false,
+                            isLast = true,
                         )
                     }
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.clear_all_downloads),
-                                onClick = { clearDownloadsDialog = true },
-                            ),
-                        isFirst = false,
-                        isLast = true,
-                    )
                 }
             }
 
@@ -804,8 +806,7 @@ fun StorageSettingsScreen(
             SettingsSubScreenGroup(
                 title = stringResource(Res.string.song_cache),
             ) {
-                val songCacheValues =
-                    remember { listOf(0, 128, 256, 512, 1024, 2048, 4096, 8192, -1) }
+                val songCacheValues = SongCacheLimitsMb
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -819,11 +820,7 @@ fun StorageSettingsScreen(
                                 -1 -> "$songCacheSizeText/${stringResource(Res.string.unlimited)}"
                                 else -> "$songCacheSizeText/${formatFileSize(maxSongCacheSize * 1024 * 1024L)}"
                             },
-                        value =
-                            songCacheValues
-                                .indexOf(maxSongCacheSize)
-                                .toFloat()
-                                .coerceIn(0f, (songCacheValues.size - 1).toFloat()),
+                        value = songCacheLimitIndex(maxSongCacheSize).toFloat(),
                         onValueChangeFinished = {
                             val newValue = songCacheValues[it.roundToInt()]
                             requestCacheLimit(
@@ -891,17 +888,6 @@ fun StorageSettingsScreen(
                                 onClick = { showCacheDirectory = true },
                             ),
                         isFirst = false,
-                        isLast = false,
-                    )
-
-                    // Clear button
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.clear_song_cache),
-                                onClick = { clearSongCacheDialog = true },
-                            ),
-                        isFirst = false,
                         isLast = true,
                     )
                 }
@@ -949,17 +935,6 @@ fun StorageSettingsScreen(
                         steps = imageCacheValues.size - 1,
                         enabled = !isCalculatingSizes,
                         isFirst = true,
-                        isLast = false,
-                    )
-
-                    // Clear button
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.clear_image_cache),
-                                onClick = { clearImageCacheDialog = true },
-                            ),
-                        isFirst = false,
                         isLast = true,
                     )
                 }
@@ -1013,16 +988,6 @@ fun StorageSettingsScreen(
                         steps = animatedCoverCacheValues.size - 1,
                         enabled = !isCalculatingSizes,
                         isFirst = true,
-                        isLast = false,
-                    )
-
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.clear_animated_artwork_cache),
-                                onClick = { clearAnimatedCoverCacheDialog = true },
-                            ),
-                        isFirst = false,
                         isLast = true,
                     )
                 }
@@ -1040,8 +1005,9 @@ private fun CacheInfoCard(
     isFirst: Boolean = false,
     isLast: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
-    StorageUsageRow(icon, label, sizeText, progress, isFirst, isLast, onClick)
+    StorageUsageRow(icon, label, sizeText, progress, isFirst, isLast, onClick, onClickLabel)
 }
 
 @Composable

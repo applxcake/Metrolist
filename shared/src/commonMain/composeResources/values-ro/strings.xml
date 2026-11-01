@@ -425,6 +425,8 @@
     <string name="lyrics_show_on_player_desc">Afișează versul activ sub coperta de album</string>
     <string name="lyrics_display">Afișare</string>
     <string name="privacy_settings_title">Confidențialitate</string>
+    <string name="sentry_reporting">Rapoarte despre blocări și performanță</string>
+    <string name="sentry_reporting_desc">Trimite către Sentry blocări, erori, date despre performanță și detalii de redare, cum ar fi informațiile despre melodie. Datele de autentificare sunt eliminate.</string>
     <string name="history_duration_desc">Timpul de redare minim înainte de salvarea în istoric</string>
     <string name="privacy_blocklists">Liste de blocare</string>
     <string name="blocked_songs">Melodii neapreciate</string>
@@ -518,9 +520,6 @@
     <string name="lastfm_now_playing_description">Afișează piesa redată în prezent pe Last.fm</string>
     <string name="lastfm_connect_title">Conectează Last.fm</string>
     <string name="lastfm_connect_description">Introdu-ți credențialele pentru Last.fm pentru a activa scrobblingul</string>
-    <string name="lastfm_home_title_short">Secțiunea Acasă</string>
-    <string name="lastfm_show_on_home">Afișează pe ecranul Acasă</string>
-    <string name="lastfm_show_on_home_description">Afișează-ți artiștii de top și obsesiile pe ecranul Acasă</string>
     <string name="listenbrainz_connect_token">Conectează-te cu un token de utilizator ListenBrainz</string>
     <string name="listenbrainz_enable_description">Trimite piesele redate către ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Afișează piesa redată în prezent pe ListenBrainz</string>
@@ -553,11 +552,6 @@
     <string name="minimum_song_duration_desc">Ascunde melodiile mai scurte de %1$d (de) secunde</string>
     <string name="block_ai_slop_artists">Blochează artiștii generați de AI cunoscuți</string>
     <string name="block_ai_slop_artists_desc">Ascunde canalele listate de Override92/AiSList. Lista CC BY-NC 4.0 se reîmprospătează zilnic și rămâne disponibilă offline.</string>
-    <string name="content_filters_artist_display">Afișare artist</string>
-    <string name="show_subscriber_count">Afișează numărul de abonați</string>
-    <string name="show_subscriber_count_desc">Afișează numărul de abonați de pe YouTube pe paginile artiștilor</string>
-    <string name="show_monthly_listeners">Afișează ascultătorii lunari</string>
-    <string name="show_monthly_listeners_desc">Afișează ascultătorii lunari estimați pe paginile artiștilor</string>
     <string name="listen_together_entry_subtitle">Ascultă muzică cu prietenii în timp real.</string>
     <string name="listen_together_create_room_title">Creează o cameră</string>
     <string name="listen_together_username_required">Numele de utilizator este necesar</string>
@@ -1747,7 +1741,6 @@
     <string name="imported_playlist">Playlist importat</string>
     <string name="song_type">Melodie</string>
     <string name="playlist_imports_title">Importuri de playlisturi</string>
-    <string name="playlist_imports_description">Importă playlisturi din Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube și fișiere</string>
     <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Conectează-ți contul sau lipește un link Spotify</string>
     <string name="import_provider_apple_music" translatable="false">Apple Music</string>
@@ -2077,7 +2070,6 @@
     <string name="mini_player_subscribe_artist">Abonează-te la artist</string>
     <string name="mini_player_unsubscribe_artist">Dezabonează-te de la artist</string>
     <string name="subscribed_to_artist">Te-ai abonat la %1$s</string>
-    <string name="grid_cell_size">Dimensiunea celulelor grilei</string>
     <string name="small">Mică</string>
     <string name="big">Mare</string>
     <string name="animated_artwork_cache">Cache pentru copertele de album animate</string>

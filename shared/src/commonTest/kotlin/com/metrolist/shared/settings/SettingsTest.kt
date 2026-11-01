@@ -49,6 +49,15 @@ class SettingsTest {
     }
 
     @Test
+    fun defaultValuesIgnoreStoredValuesAndCustomKeys() {
+        val settings = Settings(MapSettings())
+        settings.lyricsTextSize = 20f
+        settings.globalLyricsOffsetMs = 400
+        assertEquals(36f, settings.defaultValue(settings::lyricsTextSize))
+        assertEquals(0, settings.defaultValue(settings::globalLyricsOffsetMs))
+    }
+
+    @Test
     fun lyricsPlusLighterDefaultsToTrueAndSurvivesRestartAndBackup() {
         val backing = MapSettings()
         val settings = Settings(backing)

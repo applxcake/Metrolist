@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.shared.ui.components.lyrics
 
@@ -12,15 +12,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,10 +47,19 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_offset_decrease
+import com.metrolist.shared.generated.resources.lyrics_offset_earlier
+import com.metrolist.shared.generated.resources.lyrics_offset_in_sync
 import com.metrolist.shared.generated.resources.lyrics_offset_increase
+import com.metrolist.shared.generated.resources.lyrics_offset_later
 import com.metrolist.shared.generated.resources.milliseconds_unit
-import com.metrolist.shared.generated.resources.reset
+import com.metrolist.shared.generated.resources.settings_reset_to_default
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private const val OFFSET_STEP_MS = 50
+private const val OFFSET_SLIDER_LIMIT_MS = 3_000
 
 @Composable
 fun LyricsOffsetEditor(
@@ -64,68 +83,116 @@ fun LyricsOffsetEditor(
         setOffset((value.toLong() + delta).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt())
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        HorizontalDivider(color = contentColor.copy(alpha = 0.25f))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    val buttonColors =
+        IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = contentColor.copy(alpha = 0.12f),
+            contentColor = contentColor,
+        )
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = contentColor,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { setOffset(0) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(Res.string.reset))
+            IconButton(onClick = { setOffset(0) }, enabled = offsetMs != 0, shapes = IconButtonDefaults.shapes()) {
+                Icon(
+                    MetrolistIcons.Outlined.Replay,
+                    contentDescription = stringResource(Res.string.settings_reset_to_default),
+                    tint = contentColor.copy(alpha = if (offsetMs != 0) 1f else 0.38f),
+                )
             }
             if (onDone != null) {
-                TextButton(
+                FilledTonalIconButton(
                     onClick = {
                         focusManager.clearFocus()
                         onDone()
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    colors = buttonColors,
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Text(stringResource(Res.string.done))
+                    Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.done))
                 }
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { adjustOffset(-50) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(Res.string.lyrics_offset_decrease, 50))
+            FilledTonalIconButton(
+                onClick = { adjustOffset(-OFFSET_STEP_MS) },
+                colors = buttonColors,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(56.dp),
+            ) {
+                Icon(MetrolistIcons.Filled.Remove, contentDescription = stringResource(Res.string.lyrics_offset_decrease, OFFSET_STEP_MS))
             }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { value ->
-                    if (value.isEmpty() || value == "-" || value.removePrefix("-").all(Char::isDigit)) {
-                        input = value
-                        value.toIntOrNull()?.let(onOffsetChange)
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                isError = input.toIntOrNull() == null,
-                suffix = { Text(stringResource(Res.string.milliseconds_unit)) },
-                textStyle = MaterialTheme.typography.titleLarge.copy(color = contentColor, textAlign = TextAlign.End),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                colors =
-                    OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = contentColor,
-                        unfocusedTextColor = contentColor,
-                        focusedSuffixColor = contentColor.copy(alpha = 0.7f),
-                        unfocusedSuffixColor = contentColor.copy(alpha = 0.7f),
-                        focusedBorderColor = contentColor.copy(alpha = 0.7f),
-                        unfocusedBorderColor = contentColor.copy(alpha = 0.45f),
-                    ),
-            )
-            TextButton(onClick = { adjustOffset(50) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(Res.string.lyrics_offset_increase, 50))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    BasicTextField(
+                        value = input,
+                        onValueChange = { value ->
+                            if (value.isEmpty() || value == "-" || value.removePrefix("-").all(Char::isDigit)) {
+                                input = value
+                                value.toIntOrNull()?.let(onOffsetChange)
+                            }
+                        },
+                        singleLine = true,
+                        textStyle =
+                            MaterialTheme.typography.displaySmall.copy(
+                                color = if (input.toIntOrNull() == null) MaterialTheme.colorScheme.error else contentColor,
+                                textAlign = TextAlign.Center,
+                            ),
+                        cursorBrush = SolidColor(contentColor),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = title },
+                    )
+                    Text(
+                        text = stringResource(Res.string.milliseconds_unit),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = contentColor.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+                    )
+                }
+                Text(
+                    text =
+                        when {
+                            offsetMs > 0 -> stringResource(Res.string.lyrics_offset_earlier, offsetMs)
+                            offsetMs < 0 -> stringResource(Res.string.lyrics_offset_later, abs(offsetMs))
+                            else -> stringResource(Res.string.lyrics_offset_in_sync)
+                        },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor.copy(alpha = 0.7f),
+                )
+            }
+            FilledTonalIconButton(
+                onClick = { adjustOffset(OFFSET_STEP_MS) },
+                colors = buttonColors,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(56.dp),
+            ) {
+                Icon(MetrolistIcons.Filled.Add, contentDescription = stringResource(Res.string.lyrics_offset_increase, OFFSET_STEP_MS))
             }
         }
+        val range = -OFFSET_SLIDER_LIMIT_MS.toFloat()..OFFSET_SLIDER_LIMIT_MS.toFloat()
+        val sliderState =
+            remember { SliderState(value = 0f, trackRange = range, steps = 2 * OFFSET_SLIDER_LIMIT_MS / OFFSET_STEP_MS - 1) }
+        sliderState.value = offsetMs.toFloat().coerceIn(range)
+        Slider(
+            state = sliderState,
+            onValueChange = { setOffset((it / OFFSET_STEP_MS).roundToInt() * OFFSET_STEP_MS) },
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = contentColor,
+                    activeTrackColor = contentColor,
+                    inactiveTrackColor = contentColor.copy(alpha = 0.24f),
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
+        )
     }
 }

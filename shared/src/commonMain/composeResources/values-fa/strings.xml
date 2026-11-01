@@ -190,6 +190,8 @@
     <string name="lyrics_text_position_center">وسط</string>
     <string name="lyrics_text_position_right">راست</string>
     <string name="privacy_settings_title">حریم‌خصوصی</string>
+    <string name="sentry_reporting">گزارش‌های خرابی و عملکرد</string>
+    <string name="sentry_reporting_desc">خرابی‌ها، خطاها، داده‌های عملکرد و جزئیات پخش مانند اطلاعات آهنگ را به Sentry می‌فرستد. اطلاعات ورود حذف می‌شوند.</string>
     <string name="backup_restore_title">پشتیبان‌گیری و بازگردانی</string>
     <string name="import_playlist">واردکردن فهرست‌ پخش</string>
     <string name="playlist_name">نام فهرست‌پخش</string>
@@ -354,7 +356,6 @@
     <string name="error_occurred">خطایی رخ داد</string>
     <string name="mini_player_subscribe_artist">اشتراک هنرمند</string>
     <string name="mini_player_unsubscribe_artist">لغو اشتراک هنرمند</string>
-    <string name="grid_cell_size">اندازه‌ی سلول های شبکه</string>
     <string name="small">کوچیک</string>
     <string name="big">بزرگ</string>
     <string name="animated_artwork_cache">حافظهٔ پنهان تصاویر متحرک</string>

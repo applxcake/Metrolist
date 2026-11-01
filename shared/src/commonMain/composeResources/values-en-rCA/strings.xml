@@ -9,6 +9,8 @@
     <string name="song_cache_location_custom">Custom folder</string>
     <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
     <string name="lyrics_text_position_center">Centre</string>
+    <string name="sentry_reporting">Crash and performance reports</string>
+    <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
     <string name="equalizer_create_custom">Create custom EQ</string>
     <string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
     <string name="lyrics_timing_unsynced">Unsynced lyrics</string>

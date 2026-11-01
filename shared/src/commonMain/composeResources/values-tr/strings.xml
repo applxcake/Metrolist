@@ -421,6 +421,8 @@
     <string name="lyrics_show_on_player_desc">Albüm kapağının altında etkin şarkı sözü satırını göster.</string>
     <string name="lyrics_display">Görünüm</string>
     <string name="privacy_settings_title">Gizlilik</string>
+    <string name="sentry_reporting">Çökme ve performans raporları</string>
+    <string name="sentry_reporting_desc">Çökmeleri, hataları, performans verilerini ve parça bilgisi gibi oynatma ayrıntılarını Sentry’ye gönderir. Kimlik bilgileri kaldırılır.</string>
     <string name="history_duration_desc">Geçmişe kaydedilmeden önce gereken minimum çalma süresi</string>
     <string name="privacy_blocklists">Engelleme listeleri</string>
     <string name="blocked_songs">Beğenilmeyen şarkılar</string>
@@ -509,9 +511,6 @@
     <string name="lastfm_now_playing_description">Şu anda çalan parçayı Last.fm’de göster</string>
     <string name="lastfm_connect_title">Last.fm’i bağla</string>
     <string name="lastfm_connect_description">Scrobble’ı etkinleştirmek için Last.fm kimlik bilgilerinizi girin</string>
-    <string name="lastfm_home_title_short">Ana sayfa bölümü</string>
-    <string name="lastfm_show_on_home">Ana sayfada göster</string>
-    <string name="lastfm_show_on_home_description">En popüler sanatçılarınızı ve mevcut takıntınızı Ana Ekranda görüntüleyin</string>
     <string name="listenbrainz_connect_token">ListenBrainz kullanıcı belirteci ile bağlanın</string>
     <string name="listenbrainz_enable_description">Çalınan parçaları ListenBrainz’e gönderin</string>
     <string name="listenbrainz_now_playing_description">Şu anda çalan parçayı ListenBrainz’de göster</string>
@@ -544,11 +543,6 @@
     <string name="minimum_song_duration_desc">%1$d saniyeden kısa şarkıları gizle</string>
     <string name="block_ai_slop_artists">Bilinen yapay zekâ sanatçılarını engelle</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList tarafından listelenen kanalları gizle. CC BY-NC 4.0 listesi günlük yenilenir ve çevrimdışı kullanılabilir.</string>
-    <string name="content_filters_artist_display">Sanatçı görünümü</string>
-    <string name="show_subscriber_count">Abone sayısını göster</string>
-    <string name="show_subscriber_count_desc">Sanatçı sayfalarında YouTube abone sayısını göster</string>
-    <string name="show_monthly_listeners">Aylık dinleyici sayısını göster</string>
-    <string name="show_monthly_listeners_desc">Sanatçı sayfalarında tahmini aylık dinleyici sayısını göster</string>
     <string name="listen_together_entry_subtitle">Arkadaşlarınızla gerçek zamanlı müzik dinleyin.</string>
     <string name="listen_together_create_room_title">Bir oda oluştur</string>
     <string name="listen_together_username_required">Kullanıcı adı gerekli</string>
@@ -1715,7 +1709,6 @@
     <string name="imported_playlist">Çalma listesi içe aktarıldı</string>
     <string name="song_type">Şarkı</string>
     <string name="playlist_imports_title">Çalma listesi içe aktarmaları</string>
-    <string name="playlist_imports_description">Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube ve dosyalardan çalma listelerini içe aktar</string>
     <string name="import_provider_spotify" translatable="false">Spotify</string>
     <string name="import_provider_spotify_desc">Hesabınızı bağlayın veya bir Spotify bağlantısı yapıştırın</string>
     <string name="import_provider_apple_music" translatable="false">Apple Music</string>
@@ -1885,7 +1878,6 @@
     <string name="subscribed_to_artist">%1$s sanatçısına abone olundu</string>
     <string name="mini_player_subscribe_artist">Sanatçıya abone ol</string>
     <string name="mini_player_unsubscribe_artist">Sanatçı aboneliğini iptal et</string>
-    <string name="grid_cell_size">Izgara boyutu</string>
     <string name="small">Küçük</string>
     <string name="big">Büyük</string>
     <string name="animated_artwork_cache">Hareketli görsel önbelleği</string>

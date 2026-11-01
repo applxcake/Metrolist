@@ -161,6 +161,8 @@
     <string name="lyrics_text_position_center">מרכז</string>
     <string name="lyrics_text_position_right">ימין</string>
     <string name="privacy_settings_title">פרטיות</string>
+    <string name="sentry_reporting">דוחות קריסה וביצועים</string>
+    <string name="sentry_reporting_desc">שולח ל-Sentry קריסות, שגיאות, נתוני ביצועים ופרטי השמעה כמו מידע על הטראק. פרטי ההתחברות מוסרים.</string>
     <string name="backup_restore_title">גיבוי ושחזור</string>
     <string name="import_playlist">ייבוא פלייליסט</string>
     <string name="playlist_name">שם פלייליסט</string>
@@ -265,7 +267,6 @@
     <string name="error_occurred">אירעה שגיאה</string>
     <string name="mini_player_subscribe_artist">הרשמה כמנוי לאמן</string>
     <string name="mini_player_unsubscribe_artist">ביטול המנוי לאמן</string>
-    <string name="grid_cell_size">גודל תא הרשת</string>
     <string name="small">קטן</string>
     <string name="big">גדול</string>
     <string name="animated_artwork_cache">מטמון תמונות מונפשות</string>

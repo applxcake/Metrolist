@@ -419,6 +419,8 @@
     <string name="lyrics_show_on_player_desc">Mostra la línia de lletra activa sota la caràtula</string>
     <string name="lyrics_display">Visualització</string>
     <string name="privacy_settings_title">Privadesa</string>
+    <string name="sentry_reporting">Informes d’errors i rendiment</string>
+    <string name="sentry_reporting_desc">Envia a Sentry els errors, les fallades, les dades de rendiment i detalls de la reproducció com la informació de la pista. Les credencials s’eliminen.</string>
     <string name="history_duration_desc">Temps mínim de reproducció abans de guardar a l\u0027historial</string>
     <string name="privacy_blocklists">Llistes de bloqueig</string>
     <string name="blocked_songs">Cançons no agradades</string>
@@ -511,9 +513,6 @@
     <string name="lastfm_now_playing_description">Mostra la pista actual a Last.fm</string>
     <string name="lastfm_connect_title">Connecta Last.fm</string>
     <string name="lastfm_connect_description">Introdueix les teves credencials de Last.fm per activar el scrobbling</string>
-    <string name="lastfm_home_title_short">Secció Inici</string>
-    <string name="lastfm_show_on_home">Mostra a l\u0027Inici</string>
-    <string name="lastfm_show_on_home_description">Mostra els teus principals artistes i obsessió a la pantalla d\u0027Inici</string>
     <string name="listenbrainz_connect_token">Connecta amb un token d\u0027usuari de ListenBrainz</string>
     <string name="listenbrainz_enable_description">Envia les pistes reproduïdes a ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Mostra la pista en reproducció a ListenBrainz</string>
@@ -546,11 +545,6 @@
     <string name="minimum_song_duration_desc">Amaga les cançons més curtes que %1$d segons</string>
     <string name="block_ai_slop_artists">Bloqueja els artistes coneguts generats per IA</string>
     <string name="block_ai_slop_artists_desc">Amaga els canals llistats per Override92/AiSList. La llista CC BY-NC 4.0 s\u0027actualitza diàriament i roman disponible offline.</string>
-    <string name="content_filters_artist_display">Visualització de l\u0027artista</string>
-    <string name="show_subscriber_count">Mostra el nombre de subscriptors</string>
-    <string name="show_subscriber_count_desc">Mostra el nombre de subscriptors de YouTube a les pàgines d\u0027artista</string>
-    <string name="show_monthly_listeners">Mostra els oients mensuals</string>
-    <string name="show_monthly_listeners_desc">Mostra els oients mensuals estimats a les pàgines d\u0027artista</string>
     <string name="listen_together_entry_subtitle">Escolta música amb amics en temps real.</string>
     <string name="listen_together_create_room_title">Crea una sala</string>
     <string name="listen_together_username_required">El nom d\u0027usuari és obligatori</string>
@@ -1734,7 +1728,6 @@
     <string name="imported_playlist">Llista importada</string>
     <string name="song_type">Cançó</string>
     <string name="playlist_imports_title">Importacions de llistes de reproducció</string>
-    <string name="playlist_imports_description">Importa llistes de reproducció de Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube i fitxers</string>
     <string name="import_provider_spotify_desc">Connecta el teu compte o enganxa un enllaç de Spotify</string>
     <string name="import_provider_apple_music_desc">Connecta el teu compte o enganxa un enllaç d\u0027Apple Music</string>
     <string name="import_provider_youtube_desc">Importa llistes de reproducció públiques des d\u0027enllaços de YouTube o YouTube Music</string>
@@ -2003,7 +1996,6 @@
     <string name="subscribed_to_artist">Subscripció a %1$s confirmada</string>
     <string name="mini_player_subscribe_artist">Subscriu-te a l’artista</string>
     <string name="mini_player_unsubscribe_artist">Cancel·la la subscripció a l’artista</string>
-    <string name="grid_cell_size">Mida de les caselles</string>
     <string name="small">Petita</string>
     <string name="big">Gran</string>
     <string name="animated_artwork_cache">Memòria cau d’imatges animades</string>

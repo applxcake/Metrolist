@@ -323,6 +323,8 @@
     <string name="lyrics_text_position_center">Centar</string>
     <string name="lyrics_text_position_right">Desno</string>
     <string name="privacy_settings_title">Privatnost</string>
+    <string name="sentry_reporting">Izvješća o rušenjima i performansama</string>
+    <string name="sentry_reporting_desc">Šalje rušenja, pogreške, podatke o performansama i pojedinosti reprodukcije, poput podataka o pjesmi, na Sentry. Vjerodajnice se uklanjaju.</string>
     <string name="backup_restore_title">Sigurnosna kopija i obnova</string>
     <string name="import_playlist">Uvezi playlistu</string>
     <string name="playlist_name">Ime playliste</string>
@@ -410,7 +412,6 @@
     <string name="error_occurred">Došlo je do pogreške</string>
     <string name="mini_player_subscribe_artist">Pretplati se na izvođača</string>
     <string name="mini_player_unsubscribe_artist">Otkaži pretplatu na izvođača</string>
-    <string name="grid_cell_size">Veličina ćelija mreže</string>
     <string name="small">Malo</string>
     <string name="big">Veliko</string>
     <string name="animated_artwork_cache">Predmemorija animiranih slika</string>

@@ -155,6 +155,8 @@
     <string name="lyrics_text_position_center">നടുക്ക്</string>
     <string name="lyrics_text_position_right">വലത്</string>
     <string name="privacy_settings_title">സ്വകാര്യത</string>
+    <string name="sentry_reporting">ക്രാഷ്, പ്രകടന റിപ്പോർട്ടുകൾ</string>
+    <string name="sentry_reporting_desc">ക്രാഷുകൾ, പിശകുകൾ, പ്രകടന ഡാറ്റ, ട്രാക്ക് വിവരങ്ങൾ പോലുള്ള പ്ലേബാക്ക് വിശദാംശങ്ങൾ എന്നിവ Sentry-ലേക്ക് അയയ്ക്കുന്നു. ക്രെഡൻഷ്യലുകൾ നീക്കം ചെയ്യുന്നു.</string>
     <string name="backup_restore_title">ബാക്കപ്പും വീണ്ടെടുക്കലും</string>
     <string name="import_playlist">പ്ലേലിസ്റ്റ് ഇറക്കുമതി ചെയ്യുക</string>
     <string name="playlist_name">പ്ലേലിസ്റ്റ് പേര്</string>
@@ -249,7 +251,6 @@
     <string name="error_occurred">ഒരു പിശക് സംഭവിച്ചു</string>
     <string name="mini_player_subscribe_artist">കലാകാരനെ സബ്‌സ്‌ക്രൈബ് ചെയ്യുക</string>
     <string name="mini_player_unsubscribe_artist">കലാകാരന്റെ സബ്‌സ്‌ക്രിപ്‌ഷൻ റദ്ദാക്കുക</string>
-    <string name="grid_cell_size">ഗ്രിഡ് സെൽ വലുപ്പം</string>
     <string name="small">ചെറുത്</string>
     <string name="big">വലുത്</string>
     <string name="animated_artwork_cache">ആനിമേറ്റഡ് ചിത്രങ്ങളുടെ കാഷെ</string>

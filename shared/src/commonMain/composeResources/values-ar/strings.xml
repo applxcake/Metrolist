@@ -260,6 +260,8 @@
     <string name="lyrics_text_position_center">المنتصف</string>
     <string name="lyrics_text_position_right">يمين</string>
     <string name="privacy_settings_title">خصوصية</string>
+    <string name="sentry_reporting">تقارير الأعطال والأداء</string>
+    <string name="sentry_reporting_desc">يرسل الأعطال والأخطاء وبيانات الأداء وتفاصيل التشغيل مثل معلومات المقطع إلى Sentry. تُزال بيانات الاعتماد.</string>
     <string name="backup_restore_title">النسخ الاحتياطي والاستعادة</string>
     <string name="import_playlist">استورد قائمة الأغاني</string>
     <string name="playlist_name">اسم قائمة الأغاني</string>
@@ -368,7 +370,6 @@
     <string name="error_occurred">حدث خطأ</string>
     <string name="mini_player_subscribe_artist">الاشتراك في الفنان</string>
     <string name="mini_player_unsubscribe_artist">إلغاء الاشتراك في الفنان</string>
-    <string name="grid_cell_size">حجم خلايا الشبكة</string>
     <string name="small">صغير</string>
     <string name="big">كبير</string>
     <string name="animated_artwork_cache">ذاكرة التخزين المؤقت للصور المتحركة</string>

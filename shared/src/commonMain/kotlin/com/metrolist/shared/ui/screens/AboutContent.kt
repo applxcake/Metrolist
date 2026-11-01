@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,8 +24,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,7 +38,6 @@ import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.brand_discord
 import com.metrolist.shared.generated.resources.brand_github
 import com.metrolist.shared.generated.resources.brand_telegram
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.credits_android_designer
 import com.metrolist.shared.generated.resources.credits_android_developer
 import com.metrolist.shared.generated.resources.credits_android_lead
@@ -173,7 +169,7 @@ object AboutContributors {
         listOf(
             AboutContributor(
                 name = "Adriel O'Connel",
-                role = AboutContributorRole.DISCORD_RICH_PRESENCE,
+                role = AboutContributorRole.MULTIPLATFORM_DEVELOPMENT,
                 githubHandle = "adrielGGmotion",
                 sponsorUrl = "https://github.com/sponsors/adrielGGmotion",
                 avatarShape = AboutAvatarShape.COOKIE_4_SIDED,
@@ -370,11 +366,12 @@ fun AuthorInfoSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    val avatarShape = contributorShape(contributor)
                     AsyncImage(
                         url = contributor.avatarUrl,
-                        modifier = Modifier.size(72.dp).clip(CircleShape),
+                        modifier = Modifier.size(72.dp).clip(avatarShape),
                         contentDescription = contributor.name,
-                        shape = CircleShape,
+                        shape = avatarShape,
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -388,13 +385,6 @@ fun AuthorInfoSheet(
                             text = roleLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Close,
-                            contentDescription = sharedStringResource(Res.string.close),
-                            tint = colorScheme.onSurfaceVariant,
                         )
                     }
                 }

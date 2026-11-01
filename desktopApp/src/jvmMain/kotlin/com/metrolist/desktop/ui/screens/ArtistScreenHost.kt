@@ -154,8 +154,6 @@ fun ArtistScreenHost() {
         showSubscribe = true,
         onSubscribeClick = ArtistState::toggleArtistSubscription,
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
-        showMonthlyListeners = Settings.shared.showMonthlyListeners,
-        showSubscriberCount = Settings.shared.showArtistSubscriberCount,
         listState = listState,
         headerWindowInsets = WindowInsets(0),
         modifier = Modifier.cursorContextMenu(artistMenu, openOnSecondaryClick = false),

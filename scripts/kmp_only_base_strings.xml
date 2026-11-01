@@ -99,15 +99,27 @@
     <string name="settings_more_options">More settings</string>
     <string name="settings_navigation_gestures">Navigation and gestures</string>
     <string name="settings_navigation_gestures_description">Start page, navigation tabs and swipe actions</string>
-    <string name="settings_appearance_advanced">Advanced appearance</string>
-    <string name="settings_appearance_advanced_description">Display scaling and window behavior</string>
     <string name="settings_queue_description">Queue restoration, shuffle and automatic downloads</string>
-    <string name="settings_playback_advanced">Advanced playback</string>
-    <string name="settings_playback_advanced_description">Pitch, seeking and audio processing</string>
     <string name="settings_home_library">Home and library</string>
     <string name="settings_home_library_description">Home sections and automatic playlist shortcuts</string>
-    <string name="settings_content_advanced">Advanced content</string>
-    <string name="settings_content_advanced_description">Artist details and artwork sources</string>
-    <string name="settings_lyrics_advanced">Advanced lyrics</string>
-    <string name="settings_lyrics_advanced_description">Timing, line spacing and singer alignment</string>
+    <!-- Translators: Short heading and switch label for TV and speaker playback in the Player settings. -->
+    <string name="settings_cast_title">Cast</string>
+    <!-- Translators: Heading for loudness normalization, MetroEQ and crossfade in the Player settings. -->
+    <string name="settings_sound">Sound</string>
+    <!-- Translators: Content description of the icon button that restores a setting's default value. -->
+    <string name="settings_reset_to_default">Reset to default</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown before the music. -->
+    <string name="lyrics_offset_earlier">%1$d ms earlier</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown after the music. -->
+    <string name="lyrics_offset_later">%1$d ms later</string>
+    <!-- Translators: Status under the lyrics offset value when no offset is applied. -->
+    <string name="lyrics_offset_in_sync">In sync</string>
+    <!-- Translators: Note at the top of the Disliked songs settings page. -->
+    <string name="blocked_songs_ytm_note">YouTube Music still uses all your dislikes to tune recommendations, but it can’t list them, so some may be missing here.</string>
+    <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
+    <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
+    <!-- Translators: Switch label for sending crash and performance reports to Sentry in the Privacy settings. -->
+    <string name="sentry_reporting">Crash and performance reports</string>
+    <!-- Translators: Supporting text beneath the crash and performance reports switch in the Privacy settings. -->
+    <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
 </resources>

@@ -374,8 +374,6 @@ internal fun SettingsSubScreenItemRow(
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                             ),
-                        maxLines = 1,
-                        modifier = Modifier.singleLineMarquee(),
                     )
                 }
             }

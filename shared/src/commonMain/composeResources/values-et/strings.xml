@@ -304,6 +304,8 @@
     <string name="lyrics_text_position_center">Keskel</string>
     <string name="lyrics_text_position_right">Paremal</string>
     <string name="privacy_settings_title">Privaatsus</string>
+    <string name="sentry_reporting">Krahhi- ja jõudlusaruanded</string>
+    <string name="sentry_reporting_desc">Saadab Sentryle krahhid, vead, jõudlusandmed ja esituse üksikasjad, näiteks loo teabe. Sisselogimisandmed eemaldatakse.</string>
     <string name="backup_restore_title">Varukoopia ja taastamine</string>
     <string name="import_playlist">Impordi esitusloend</string>
     <string name="playlist_name">Esitusloendi nimi</string>
@@ -390,7 +392,6 @@
     <string name="error_occurred">Ilmnes viga</string>
     <string name="mini_player_subscribe_artist">Telli esitaja</string>
     <string name="mini_player_unsubscribe_artist">Loobu esitaja tellimusest</string>
-    <string name="grid_cell_size">Ruudustiku elemendi suurus</string>
     <string name="small">Väike</string>
     <string name="big">Suur</string>
     <string name="animated_artwork_cache">Animeeritud piltide vahemälu</string>

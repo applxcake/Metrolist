@@ -70,17 +70,6 @@ private data class LastFmUserInfoResponse(
 )
 
 @Serializable
-data class LastFmTopArtist(
-    val name: String = "",
-    val playcount: String? = null,
-    val listeners: String? = null,
-    val url: String = "",
-    val image: List<LastFmUserImage> = emptyList(),
-    @SerialName("@attr")
-    val attr: LastFmRankAttr? = null,
-)
-
-@Serializable
 data class LastFmRankAttr(
     val rank: String = "",
 )
@@ -100,13 +89,6 @@ data class LastFmTopTrack(
 @Serializable
 data class LastFmTrackArtist(
     val name: String = "",
-)
-
-@Serializable
-data class LastFmObsession(
-    val artist: String = "",
-    val track: String = "",
-    val imageUrl: String? = null,
 )
 
 @Serializable
@@ -625,30 +607,6 @@ object LastFM {
             ScrapedArtistPage()
         }
 
-    suspend fun getTopArtists(
-        httpClient: HttpClient,
-        user: String,
-        period: String = "7day",
-        limit: Int = 10,
-    ): Result<List<LastFmTopArtist>> =
-        runCatching {
-            val response =
-                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
-                    parameter("method", "user.getTopArtists")
-                    parameter("user", user)
-                    parameter("api_key", apiKey)
-                    parameter("period", period)
-                    parameter("limit", limit)
-                    parameter("format", "json")
-                }
-            val payload = validateResponse(response.status.value, response.bodyAsText())
-            payload.jsonObject["topartists"]?.jsonObject?.get("artist")
-                ?: throw Exception("No top artists found")
-            json.decodeFromJsonElement<List<LastFmTopArtist>>(
-                payload.jsonObject["topartists"]!!.jsonObject["artist"]!!,
-            )
-        }
-
     suspend fun getTopTracks(
         httpClient: HttpClient,
         user: String,
@@ -669,48 +627,5 @@ object LastFM {
             json.decodeFromJsonElement<List<LastFmTopTrack>>(
                 payload.jsonObject["toptracks"]!!.jsonObject["track"]!!,
             )
-        }
-
-    suspend fun getObsession(
-        httpClient: HttpClient,
-        user: String,
-    ): LastFmObsession? =
-        try {
-            val url = "https://www.last.fm/user/$user"
-            val response =
-                httpClient.get(url) {
-                    headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-                }
-            if (response.status.value !in 200..299) {
-                YtLogger.w(TAG, "obsession fetch for $user returned HTTP ${response.status.value}")
-                return null
-            }
-            val html = response.bodyAsText()
-
-            if (html.length < 10000 || html.contains("Rate Limited")) return null
-
-            val trackName =
-                Regex("""data-analytics-action="ObsessionTrackName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.trim() ?: return null
-            val artistName =
-                Regex("""data-analytics-action="ObsessionArtistName"[^>]*>\s*([^<]+)\s*<""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.trim() ?: return null
-            val imageUrl =
-                Regex("""<img[^>]*class="[^"]*obsession-artist-image[^"]*"[^>]*src="([^"]+)""")
-                    .find(html)
-                    ?.groupValues
-                    ?.getOrNull(1)
-
-            LastFmObsession(artist = artistName, track = trackName, imageUrl = imageUrl)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
         }
 }

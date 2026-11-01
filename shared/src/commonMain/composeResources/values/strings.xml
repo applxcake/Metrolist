@@ -111,6 +111,8 @@
     <string name="shuffle">Shuffle</string>
     <!-- Translators: Imperative action label for reset in the settings. -->
     <string name="reset">Reset</string>
+    <!-- Translators: Content description of the icon button that restores a setting's default value. -->
+    <string name="settings_reset_to_default">Reset to default</string>
     <!-- Translators: Label for mix in the Home and browse screens. -->
     <string name="mix">Mix</string>
 
@@ -604,7 +606,7 @@
     <!-- Translators: YouTube canvas mode that plays the full video. -->
     <string name="youtube_canvas_mode_full_video">Full music video</string>
     <!-- Translators: Imperative action label for enable animated covers in the settings. -->
-    <string name="enable_animated_covers">Enable animated covers</string>
+    <string name="enable_animated_covers">Animated covers</string>
     <string name="disable_animated_artwork_on_mobile_data">Disable animated artwork on mobile data</string>
     <string name="disable_animated_artwork_on_mobile_data_desc">Show static artwork on mobile data, even when animations are cached</string>
     <!-- Translators: Supporting text beneath the enable animated covers option in the settings. -->
@@ -663,7 +665,7 @@
     <!-- Translators: Supporting text beneath the hide explicit option in the settings. -->
     <string name="hide_explicit_desc">Hide explicit songs from browsing, search, and playback</string>
     <!-- Translators: Imperative action label for explicit only in the settings. -->
-    <string name="explicit_only">Show explicit songs only</string>
+    <string name="explicit_only">Explicit songs only</string>
     <!-- Translators: Supporting text beneath the explicit only option in the settings. -->
     <string name="explicit_only_desc">Hide songs that are not marked explicit</string>
 
@@ -747,7 +749,7 @@
 
     <!-- Discord Settings -->
     <!-- Translators: Imperative action label for enable rich presence in the Discord integration. -->
-    <string name="discord_enable_rich_presence">Enable Discord Rich Presence</string>
+    <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <!-- Translators: Label for listen to metrolist in the Discord integration. -->
     <string name="discord_listen_to_metrolist">Listen to Metrolist</string>
     <!-- Translators: Supporting text beneath the login option in the Discord integration. -->
@@ -824,6 +826,8 @@
     <string name="settings_playback">Playback</string>
     <!-- Translators: Supporting text beneath the player audio option in the settings. -->
     <string name="settings_player_audio_description">Audio, transitions, queue</string>
+    <!-- Translators: Heading for loudness normalization, MetroEQ and crossfade in the Player settings. -->
+    <string name="settings_sound">Sound</string>
     <!-- Translators: Supporting text beneath the track transition fade option in the settings. -->
     <string name="track_transition_fade_desc">Smoothly fades between the current and next track</string>
     <!-- Translators: Heading for content in the settings. -->
@@ -1071,11 +1075,11 @@
     <!-- Translators: Option or section label for navigation tabs in the Appearance settings. -->
     <string name="appearance_navigation_tabs">Navigation tabs</string>
     <!-- Translators: Imperative action label for show home tab in the Appearance settings. -->
-    <string name="appearance_show_home_tab">Show Home tab</string>
+    <string name="appearance_show_home_tab">Home tab</string>
     <!-- Translators: Imperative action label for show search tab in the Appearance settings. -->
-    <string name="appearance_show_search_tab">Show Search tab</string>
+    <string name="appearance_show_search_tab">Search tab</string>
     <!-- Translators: Imperative action label for show library tab in the Appearance settings. -->
-    <string name="appearance_show_library_tab">Show Library tab</string>
+    <string name="appearance_show_library_tab">Library tab</string>
     <!-- Translators: Option or section label for mysterious fourth tab in the settings and app-wide dialogs. -->
     <string name="mysterious_fourth_tab">The mysterious fourth tab</string>
     <!-- Translators: Supporting text beneath the mysterious fourth tab option in the app-wide dialogs. -->
@@ -1099,15 +1103,15 @@
     <!-- Translators: Option or section label for auto playlists in the Appearance settings. -->
     <string name="appearance_auto_playlists">Auto playlists</string>
     <!-- Translators: Imperative action label for show liked playlist in the Appearance settings. -->
-    <string name="appearance_show_liked_playlist">Show "Liked" playlist</string>
+    <string name="appearance_show_liked_playlist">"Liked" playlist</string>
     <!-- Translators: Imperative action label for show downloaded playlist in the Appearance settings. -->
-    <string name="appearance_show_downloaded_playlist">Show "Downloaded" playlist</string>
+    <string name="appearance_show_downloaded_playlist">"Downloaded" playlist</string>
     <!-- Translators: Imperative action label for show top playlist in the Appearance settings. -->
-    <string name="appearance_show_top_playlist">Show "Top" playlist</string>
+    <string name="appearance_show_top_playlist">"Top" playlist</string>
     <!-- Translators: Confirmation message about show uploaded playlist in the Appearance settings. -->
-    <string name="appearance_show_uploaded_playlist">Show "Uploaded" playlist</string>
+    <string name="appearance_show_uploaded_playlist">"Uploaded" playlist</string>
     <!-- Translators: Imperative action label for show cached playlist in the Appearance settings. -->
-    <string name="appearance_show_cached_playlist">Show "Cached" playlist</string>
+    <string name="appearance_show_cached_playlist">"Cached" playlist</string>
 
     <!-- Player Settings -->
     <!-- Translators: Heading for player settings in the settings. -->
@@ -1167,7 +1171,7 @@
     <!-- Translators: Supporting text beneath the auto scroll option in the lyrics. -->
     <string name="lyrics_auto_scroll_desc">Scroll synced lyrics automatically with playback</string>
     <!-- Translators: Imperative action label for show on player in the lyrics. -->
-    <string name="lyrics_show_on_player">Show lyrics on player</string>
+    <string name="lyrics_show_on_player">Lyrics on player</string>
     <!-- Translators: Supporting text beneath the show on player option in the lyrics. -->
     <string name="lyrics_show_on_player_desc">Show the active lyric line below the album art</string>
     <!-- Translators: Heading for general lyric-display options. -->
@@ -1184,10 +1188,10 @@
     <string name="privacy_settings_title">Privacy</string>
     <!-- Translators: Option or section label for diagnostics in the Privacy settings. -->
     <string name="privacy_diagnostics">Diagnostics</string>
-    <!-- Translators: Error message about sentry error reporting in the settings. -->
-    <string name="sentry_error_reporting">Sentry error and performance reporting</string>
-    <!-- Translators: Supporting text beneath the sentry error reporting option in the settings. -->
-    <string name="sentry_error_reporting_desc">Send crashes, native tombstones, performance data, error messages with credentials removed, and playback diagnostics including track metadata, stream clients, user agents, and recent playback events. Enabled by default.</string>
+    <!-- Translators: Switch label for sending crash and performance reports to Sentry in the Privacy settings. -->
+    <string name="sentry_reporting">Crash and performance reports</string>
+    <!-- Translators: Supporting text beneath the crash and performance reports switch in the Privacy settings. -->
+    <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
     <!-- Translators: Supporting text beneath the duration option in the listening history. -->
     <string name="history_duration_desc">Minimum playback time before saving to history</string>
     <!-- Translators: Option or section label for blocklists in the Privacy settings. -->
@@ -1196,6 +1200,8 @@
     <string name="blocked_songs">Disliked songs</string>
     <!-- Translators: Supporting text beneath the blocked songs option in the settings. -->
     <string name="blocked_songs_desc">Songs skipped and hidden from queues, recommendations, and stats</string>
+    <!-- Translators: Note at the top of the Disliked songs settings page. -->
+    <string name="blocked_songs_ytm_note">YouTube Music still uses all your dislikes to tune recommendations, but it can’t list them, so some may be missing here.</string>
     <!-- Translators: Option or section label for blocked artists in the settings. -->
     <string name="blocked_artists">Blocked artists</string>
     <!-- Translators: Supporting text beneath the blocked artists option in the settings. -->
@@ -1361,7 +1367,7 @@
     <!-- Translators: Option or section label for tap to disconnect in the scrobbling settings. -->
     <string name="scrobble_tap_to_disconnect">Tap to disconnect</string>
     <!-- Translators: Imperative action label for scrobble enable in the scrobbling settings. -->
-    <string name="scrobble_enable">Enable scrobbling</string>
+    <string name="scrobble_enable">Scrobbling</string>
     <!-- Translators: Option or section label for now playing in the scrobbling settings. -->
     <string name="scrobble_now_playing">Now Playing updates</string>
     <!-- Translators: Status while connecting a scrobbling service account. -->
@@ -1393,15 +1399,9 @@
     <!-- Translators: Supporting text beneath the connect option in the Last.fm settings. -->
     <string name="lastfm_connect_description">Enter your Last.fm credentials to enable scrobbling</string>
     <!-- Translators: Heading for home in the Last.fm settings. -->
-    <!-- Translators: Option or section label for home title short in the Last.fm settings. -->
-    <string name="lastfm_home_title_short">Home section</string>
     <!-- Translators: Option or section label for source badge in the Last.fm settings. -->
     <!-- Translators: Heading for obsession in the Last.fm settings. -->
     <!-- Translators: Option or section label for play count in the Last.fm settings. %1$s is the localized play count. -->
-    <!-- Translators: Imperative action label for show on home in the Last.fm settings. -->
-    <string name="lastfm_show_on_home">Show on Home</string>
-    <!-- Translators: Supporting text beneath the show on home option in the Last.fm settings. -->
-    <string name="lastfm_show_on_home_description">Display your top artists and obsession on the Home screen</string>
     <!-- Translators: Heading for friends in the Last.fm settings. -->
     <!-- Translators: Supporting text beneath the friends option in the Last.fm settings. -->
     <!-- Translators: Imperative action label for connect token in the ListenBrainz settings. -->
@@ -1474,16 +1474,6 @@
     <string name="block_ai_slop_artists">Block known AI-generated artists</string>
     <!-- Translators: Supporting text beneath the block AI slop artists option in the settings. -->
     <string name="block_ai_slop_artists_desc">Hide channels listed by Override92/AiSList. The CC BY-NC 4.0 list refreshes daily and remains available offline.</string>
-    <!-- Translators: Option or section label for content filters artist display in the settings. -->
-    <string name="content_filters_artist_display">Artist display</string>
-    <!-- Translators: Imperative action label for show subscriber count in the settings. -->
-    <string name="show_subscriber_count">Show subscriber count</string>
-    <!-- Translators: Supporting text beneath the show subscriber count option in the settings. -->
-    <string name="show_subscriber_count_desc">Show YouTube subscriber count on artist pages</string>
-    <!-- Translators: Imperative action label for show monthly listeners in the settings. -->
-    <string name="show_monthly_listeners">Show monthly listeners</string>
-    <!-- Translators: Supporting text beneath the show monthly listeners option in the settings. -->
-    <string name="show_monthly_listeners_desc">Show estimated monthly listeners on artist pages</string>
 
     <!-- Settings: Listen Together -->
     <!-- Translators: Imperative action label for create room; retained for translation compatibility but not currently referenced by app code. -->
@@ -1620,7 +1610,7 @@
     <!-- Translators: Progress or status message for providers loading in the lyrics. -->
     <string name="lyrics_providers_loading">Searching lyrics providers…</string>
     <!-- Translators: Imperative action label for use rounded rect play button in the settings. -->
-    <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
+    <string name="use_rounded_rect_play_button">Rounded rectangle play button</string>
     <!-- Translators: Option or section label for artwork in the settings. -->
     <string name="artwork">Artwork</string>
     <!-- Translators: Heading for artwork in the Apple Music playlist import. -->
@@ -1642,7 +1632,7 @@
     <!-- Translators: Option or section label for auto check in the update settings. -->
     <string name="updates_auto_check">Automatically check for updates</string>
     <!-- Translators: Imperative action label for notifications in the update settings. -->
-    <string name="updates_notifications">Enable update notifications</string>
+    <string name="updates_notifications">Update notifications</string>
     <!-- Translators: Option or section label for changelogs in the update settings. -->
     <string name="updates_changelogs">Changelogs</string>
     <!-- Translators: Option or section label for last check in the update settings. -->
@@ -2270,7 +2260,7 @@
     <!-- Translators: Heading for romanized-lyrics display options. -->
     <string name="lyrics_romanization_display">Display</string>
     <!-- Translators: Option or section label for lyrics romanization enable in the lyrics romanization settings. -->
-    <string name="lyrics_romanization_enable">Show lyrics in Latin letters</string>
+    <string name="lyrics_romanization_enable">Lyrics in Latin letters</string>
     <!-- Translators: Supporting text beneath the lyrics romanization enable option in the lyrics romanization settings. -->
     <string name="lyrics_romanization_enable_description">Show how lyrics sound in Latin letters, for languages such as Japanese, Korean or Russian</string>
     <!-- Translators: Supporting text beneath the languages option in the lyrics romanization settings. -->
@@ -2949,7 +2939,7 @@
 
     <!-- Romanization Settings -->
     <!-- Translators: Option to show translations included with lyrics. -->
-    <string name="lyrics_show_translations">Show translations</string>
+    <string name="lyrics_show_translations">Translations</string>
     <!-- Translators: Heading for romanize in the lyrics. -->
     <string name="lyrics_romanize_title">Romanization</string>
     <!-- Translators: Option or section label for offline content in the settings. -->
@@ -2999,7 +2989,7 @@
     <string name="sonos" translatable="false">Sonos</string>
     <!-- Translators: Supporting text beneath the google cast option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for romanize as main in the lyrics. -->
-    <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
+    <string name="lyrics_romanize_as_main">Romanized lyrics as main</string>
     <!-- Translators: Heading for syllable in the lyrics romanization settings. -->
     <string name="lyrics_romanization_syllable_title">Syllable romanization under words</string>
     <!-- Translators: Supporting text beneath the syllable option in the lyrics romanization settings. -->
@@ -3854,7 +3844,7 @@
 
     <!-- Desktop: storage settings -->
     <!-- Translators: Imperative action label for enable song cache in the settings. -->
-    <string name="enable_song_cache">Enable song cache</string>
+    <string name="enable_song_cache">Song cache</string>
     <!-- Translators: Supporting text beneath the enable song cache option in the settings. -->
     <string name="enable_song_cache_desc">Automatically cache songs during playback</string>
 
@@ -4129,7 +4119,7 @@
     <!-- Translators: Imperative action label for select to cancel in the player menu. -->
     <string name="select_to_cancel">Select to cancel</string>
     <!-- Translators: Imperative action label for show interval indicator in the player menu. -->
-    <string name="show_interval_indicator">Show interval indicator</string>
+    <string name="show_interval_indicator">Interval indicator</string>
     <!-- Translators: Imperative action label for show lyrics in the player menu. -->
     <string name="show_lyrics">Show lyrics</string>
     <!-- Translators: Imperative action label for show queue in the player menu. -->
@@ -4594,8 +4584,6 @@
     <!-- Playlist Imports -->
     <!-- Translators: Heading for playlist imports in the Backup & Restore. -->
     <string name="playlist_imports_title">Playlist imports</string>
-    <!-- Translators: Supporting text beneath the playlist imports option in the Backup & Restore. -->
-    <string name="playlist_imports_description">Import playlists from Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, and files</string>
     <!-- Translators: Label for provider spotify in the playlist import. -->
     <string name="import_provider_spotify" translatable="false">Spotify</string>
     <!-- Translators: Supporting text beneath the provider spotify option in the playlist import. -->
@@ -4874,11 +4862,11 @@
     <string name="tempo_and_pitch">Tempo and pitch</string>
     <string name="playback_pitch">Pitch (semitones)</string>
     <!-- Translators: Option label for linking pitch to playback speed in the settings. -->
-    <string name="varispeed">Enable varispeed</string>
+    <string name="varispeed">Varispeed</string>
     <!-- Translators: Supporting text beneath the varispeed option in the settings. -->
     <string name="varispeed_description">Link pitch to playback speed, resulting in tape-style speedup and slowdown effects</string>
     <!-- Translators: Option label for using Android AudioTrack hardware processing in the settings. -->
-    <string name="audio_track_playback_params">Use hardware audio processing</string>
+    <string name="audio_track_playback_params">Hardware audio processing</string>
     <!-- Translators: Supporting text beneath the hardware audio processing option in the settings. -->
     <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values. Requires an app restart.</string>
     <string name="share_lyrics">Share lyrics</string>
@@ -4932,13 +4920,15 @@
     <string name="no_device_found">No device found</string>
     <string name="no_compatible_devices">No compatible Google Cast, FCast, DLNA, or Metrolist device found.</string>
     <string name="playlist_order_original">Playlist order</string>
-    <string name="show_player_cast_button">Show Cast button</string>
-    <string name="show_player_video_button">Show audio/video picker</string>
+    <string name="show_player_cast_button">Cast button</string>
+    <string name="show_player_video_button">Audio/video picker</string>
     <string name="onboarding_language_lyrics_description">Choose the app language and how lyrics appear.</string>
     <string name="onboarding_playback_description">Choose whether to play music on TVs and speakers.</string>
     <string name="app_language_description">The language used in the app</string>
     <string name="play_music_videos_description">Show the video for songs that have one (uses more data)</string>
     <string name="cast_description">Play music on your TV, Chromecast or Sonos speakers using the same Wi-Fi</string>
+    <!-- Translators: Short heading and switch label for TV and speaker playback in the Player settings. -->
+    <string name="settings_cast_title">Cast</string>
 
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Listens</string>
@@ -4948,7 +4938,6 @@
     <string name="statistics_chart_range" translatable="false">%1$s–%2$s</string>
     <string name="statistics_chart_detail" translatable="false">%1$s · %2$s: %3$s</string>
     <string name="collection_sort_most_played">Most played</string>
-    <string name="grid_cell_size">Grid cell size</string>
     <string name="small">Small</string>
     <string name="big">Big</string>
     <string name="artist_play_all">Play all</string>
@@ -4974,6 +4963,8 @@
     <!-- Translators: Message explaining want to play their favorite song in the About screen. -->
     <!-- Translators: Message explaining project stands with Palestine in the About screen. -->
     <string name="stands_with_palestine">This project stands with Palestine</string>
+    <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
+    <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
     <!-- Translators: Label for about mini player follow artist in the mini player. -->
     <string name="mini_player_subscribe_artist">Subscribe to artist</string>
     <!-- Translators: Content description for the artist subscription button in the mini player. -->
@@ -5001,6 +4992,12 @@
     <string name="recognition_no_match_message">We could not identify this song.</string>
     <string name="lyrics_offset_decrease">−%1$d ms</string>
     <string name="lyrics_offset_increase">+%1$d ms</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown before the music. -->
+    <string name="lyrics_offset_earlier">%1$d ms earlier</string>
+    <!-- Translators: Status under the lyrics offset value. %1$d is the offset in milliseconds; lyrics are shown after the music. -->
+    <string name="lyrics_offset_later">%1$d ms later</string>
+    <!-- Translators: Status under the lyrics offset value when no offset is applied. -->
+    <string name="lyrics_offset_in_sync">In sync</string>
     <string name="milliseconds_unit">ms</string>
     <string name="playlist_add_progress">Processed %1$d of %2$d tracks</string>
     <string name="playlist_add_stopped">%1$d tracks completed or already present; %2$d tracks remain unconfirmed. Completed additions were kept.</string>
@@ -5303,15 +5300,7 @@
     <string name="settings_more_options">More settings</string>
     <string name="settings_navigation_gestures">Navigation and gestures</string>
     <string name="settings_navigation_gestures_description">Start page, navigation tabs and swipe actions</string>
-    <string name="settings_appearance_advanced">Advanced appearance</string>
-    <string name="settings_appearance_advanced_description">Display scaling and window behavior</string>
     <string name="settings_queue_description">Queue restoration, shuffle and automatic downloads</string>
-    <string name="settings_playback_advanced">Advanced playback</string>
-    <string name="settings_playback_advanced_description">Pitch, seeking and audio processing</string>
     <string name="settings_home_library">Home and library</string>
     <string name="settings_home_library_description">Home sections and automatic playlist shortcuts</string>
-    <string name="settings_content_advanced">Advanced content</string>
-    <string name="settings_content_advanced_description">Artist details and artwork sources</string>
-    <string name="settings_lyrics_advanced">Advanced lyrics</string>
-    <string name="settings_lyrics_advanced_description">Timing, line spacing and singer alignment</string>
 </resources>

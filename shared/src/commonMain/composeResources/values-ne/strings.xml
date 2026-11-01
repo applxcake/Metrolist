@@ -417,6 +417,8 @@
     <string name="lyrics_show_on_player_desc">एल्बम कलाको तल सक्रिय गीतको लिरिक देखाउनुहोस्।</string>
     <string name="lyrics_display">प्रदर्शन</string>
     <string name="privacy_settings_title">गोपनीयता</string>
+    <string name="sentry_reporting">क्र्यास र कार्यसम्पादन रिपोर्टहरू</string>
+    <string name="sentry_reporting_desc">क्र्यास, त्रुटि, कार्यसम्पादन डेटा र ट्र्याक जानकारी जस्ता प्लेब्याक विवरणहरू Sentry मा पठाउँछ। प्रमाणपत्रहरू हटाइन्छन्।</string>
     <string name="history_duration_desc">इतिहासमा सेभ गर्नु अघि न्यूनतम प्लेब्याक समय</string>
     <string name="privacy_blocklists">रोकिएका सूचीहरू</string>
     <string name="blocked_songs">अप्रिय गीतहरू</string>
@@ -505,9 +507,6 @@
     <string name="lastfm_now_playing_description">Last.fm मा हाल बज्दै गरेको ट्र्याक देखाउनुहोस्</string>
     <string name="lastfm_connect_title">Last.fm जोड्नुहोस्</string>
     <string name="lastfm_connect_description">तपाईंको Last.fm खाता विवरण प्रविष्ट गर्नुहोस् र स्क्रोब्लिङ सक्रिय बनाउनुहोस्</string>
-    <string name="lastfm_home_title_short">होम सेक्शन</string>
-    <string name="lastfm_show_on_home">होममा देखाउनुहोस्</string>
-    <string name="lastfm_show_on_home_description">आफ्नो शीर्ष कलाकार र मनपरने कुरा होम स्क्रिनमा देखाउनुहोस्</string>
     <string name="listenbrainz_connect_token">ListenBrainz प्रयोगकर्ता टोकनसँग जोड्नुहोस्</string>
     <string name="listenbrainz_enable_description">ListenBrainz मा सुनिसकेका ट्र्याकहरू पठाउनुहोस्</string>
     <string name="listenbrainz_now_playing_description">ListenBrainz मा हाल बज्दै रहेको ट्र्याक देखाउनुहोस्</string>
@@ -540,11 +539,6 @@
     <string name="minimum_song_duration_desc">%1$d सेकेन्डभन्दा छोटा गीतहरू लुकाउनुहोस्</string>
     <string name="block_ai_slop_artists">परिचित AI-सृजित कलाकारहरूलाई अवरुद्ध गर्नुहोस्</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList मा सूचीबद्ध च्यानलहरू लुकाउनुहोस्। CC BY-NC 4.0 सूची दैनिक रूपमा अपडेट हुन्छ र अफलाइनमा पनि उपलब्ध रहन्छ।</string>
-    <string name="content_filters_artist_display">कलाकार प्रदर्शन</string>
-    <string name="show_subscriber_count">सब्स्क्राइबर संख्या देखाउनुहोस्</string>
-    <string name="show_subscriber_count_desc">कलाकार पृष्ठहरूमा YouTube सब्सक्राइबर संख्या देखाउनुहोस्</string>
-    <string name="show_monthly_listeners">मासिक श्रोताहरूको संख्या देखाउनुहोस्</string>
-    <string name="show_monthly_listeners_desc">कलाकारका पृष्ठहरूमा अनुमानित मासिक श्रोताहरूको संख्या देखाउनुहोस्</string>
     <string name="listen_together_entry_subtitle">साथीहरूसँग रियल-टाइममा संगीत सुन्नुहोस्।</string>
     <string name="listen_together_create_room_title">रुम सिर्जना गर्नुहोस्</string>
     <string name="listen_together_username_required">प्रयोगकर्ताको नाम आवश्यक छ</string>

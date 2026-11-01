@@ -70,6 +70,8 @@
     <string name="statistics_chart_more">වැඩි</string>
     <string name="statistics_chart_hour">පැය</string>
     <string name="hide_from_library_local">මෙම උපාංගයේ සඟවන්න</string>
+    <string name="sentry_reporting">බිඳවැටීම් සහ කාර්ය සාධන වාර්තා</string>
+    <string name="sentry_reporting_desc">බිඳවැටීම්, දෝෂ, කාර්ය සාධන දත්ත සහ ගීත තොරතුරු වැනි වාදන විස්තර Sentry වෙත යවයි. අක්තපත්‍ර ඉවත් කෙරේ.</string>
     <string name="collection_sort_most_played">වැඩිපුරම වාදනය කළ</string>
     <string name="artist_play_all">සියල්ල වාදනය කරන්න</string>
     <string name="play_next">ඊළඟට වාදනය කරන්න</string>

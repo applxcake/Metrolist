@@ -202,6 +202,8 @@
     <string name="lyrics_text_position_center">মাঝে</string>
     <string name="lyrics_text_position_right">ডানে</string>
     <string name="privacy_settings_title">গোপনীয়তা</string>
+    <string name="sentry_reporting">ক্র্যাশ ও পারফরম্যান্স রিপোর্ট</string>
+    <string name="sentry_reporting_desc">ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।</string>
     <string name="backup_restore_title">ব্যাকআপ এবং রিস্টোর</string>
     <string name="import_playlist">প্লেলিস্ট ইমপোর্ট করুন</string>
     <string name="playlist_name">প্লেলিস্টের নাম</string>
@@ -305,7 +307,6 @@
     <string name="error_occurred">একটি ত্রুটি ঘটেছে</string>
     <string name="mini_player_subscribe_artist">শিল্পীর সদস্যতা নিন</string>
     <string name="mini_player_unsubscribe_artist">শিল্পীর সদস্যতা বাতিল করুন</string>
-    <string name="grid_cell_size">গ্রিড সেল সাইজ</string>
     <string name="small">ছোট</string>
     <string name="big">বড়</string>
     <string name="animated_artwork_cache">অ্যানিমেটেড ছবির ক্যাশ</string>

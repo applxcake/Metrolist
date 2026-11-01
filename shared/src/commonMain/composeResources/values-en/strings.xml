@@ -99,6 +99,8 @@
     <string name="credits_collaborators_section">Collaborators</string>
     <string name="credits_leads_section">Leads</string>
     <string name="credits_creator_section">Creator</string>
+    <string name="sentry_reporting">Crash and performance reports</string>
+    <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
 <string name="metroeq_profiles">Saved profiles</string>
 <string name="metroeq_preset_treble">Treble boost</string>
 <string name="metroeq_save_as">Save as</string>

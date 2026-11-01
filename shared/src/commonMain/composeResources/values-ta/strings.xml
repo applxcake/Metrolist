@@ -155,6 +155,8 @@
     <string name="lyrics_text_position_center">நடுவண்</string>
     <string name="lyrics_text_position_right">வலது</string>
     <string name="privacy_settings_title">தனியுரிமை</string>
+    <string name="sentry_reporting">செயலிழப்பு மற்றும் செயல்திறன் அறிக்கைகள்</string>
+    <string name="sentry_reporting_desc">செயலிழப்புகள், பிழைகள், செயல்திறன் தரவு மற்றும் பாடல் தகவல் போன்ற இயக்க விவரங்களை Sentry-க்கு அனுப்புகிறது. நற்சான்றுகள் அகற்றப்படும்.</string>
     <string name="backup_restore_title">காப்புப்பிரதி மற்றும் மீட்டமை</string>
     <string name="import_playlist">பிளேலிச்ட்டை இறக்குமதி செய்யுங்கள்</string>
     <string name="playlist_name">பிளேலிச்ட் பெயர்</string>
@@ -249,7 +251,6 @@
     <string name="error_occurred">பிழை ஏற்பட்டது</string>
     <string name="mini_player_subscribe_artist">கலைஞருக்கு சந்தா செய்யவும்</string>
     <string name="mini_player_unsubscribe_artist">கலைஞரின் சந்தாவை ரத்து செய்யவும்</string>
-    <string name="grid_cell_size">கட்டம் செல் அளவு</string>
     <string name="small">சிறிய</string>
     <string name="big">பெரியது</string>
     <string name="animated_artwork_cache">அசைவூட்டப்பட்ட படங்களின் தற்காலிகச் சேமிப்பு</string>

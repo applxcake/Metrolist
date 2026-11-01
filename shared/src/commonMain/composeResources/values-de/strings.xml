@@ -417,6 +417,8 @@
     <string name="lyrics_show_on_player_desc">Die aktive Lyrics-Zeile unter dem Albumcover anzeigen</string>
     <string name="lyrics_display">Anzeige</string>
     <string name="privacy_settings_title">Privatsphäre</string>
+    <string name="sentry_reporting">Absturz- und Leistungsberichte</string>
+    <string name="sentry_reporting_desc">Sendet Abstürze, Fehler, Leistungsdaten und Wiedergabedetails wie Titelinformationen an Sentry. Zugangsdaten werden entfernt.</string>
     <string name="history_duration_desc">Mindestwiedergabezeit vor dem Speichern im Verlauf</string>
     <string name="privacy_blocklists">Blockierlisten</string>
     <string name="blocked_songs">Gedislikte Songs</string>
@@ -505,9 +507,6 @@
     <string name="lastfm_now_playing_description">Aktuell wiedergegebenen Song auf Last.fm anzeigen</string>
     <string name="lastfm_connect_title">Last.fm verbinden</string>
     <string name="lastfm_connect_description">Gib deine Last.fm-Anmeldedaten ein, um Scrobbeln zu aktivieren</string>
-    <string name="lastfm_home_title_short">Startseite-Bereich</string>
-    <string name="lastfm_show_on_home">Auf Startseite anzeigen</string>
-    <string name="lastfm_show_on_home_description">Top-Künstler und aktuelle Obsession auf der Startseite anzeigen</string>
     <string name="listenbrainz_connect_token">Mit ListenBrainz-Benutzer-Token verbinden</string>
     <string name="listenbrainz_enable_description">Gespielte Songs an ListenBrainz übermitteln</string>
     <string name="listenbrainz_now_playing_description">Aktuell wiedergegebenen Song auf ListenBrainz anzeigen</string>
@@ -540,11 +539,6 @@
     <string name="minimum_song_duration_desc">Songs ausblenden, die kürzer als %1$d Sekunden sind</string>
     <string name="block_ai_slop_artists">Bekannte KI-Künstler blockieren</string>
     <string name="block_ai_slop_artists_desc">Kanäle ausblenden, die von Override92/AiSList gelistet sind. Die CC BY-NC 4.0-Liste wird täglich aktualisiert und bleibt offline verfügbar.</string>
-    <string name="content_filters_artist_display">Künstleransicht</string>
-    <string name="show_subscriber_count">Abonnentenzahl anzeigen</string>
-    <string name="show_subscriber_count_desc">YouTube-Abonnentenzahl auf Künstlerseiten anzeigen</string>
-    <string name="show_monthly_listeners">Monatliche Hörer anzeigen</string>
-    <string name="show_monthly_listeners_desc">Geschätzte monatliche Hörer auf Künstlerseiten anzeigen</string>
     <string name="listen_together_entry_subtitle">Höre Musik gemeinsam mit Freunden in Echtzeit.</string>
     <string name="listen_together_create_room_title">Einen Raum erstellen</string>
     <string name="listen_together_username_required">Benutzername ist erforderlich</string>
@@ -1705,7 +1699,6 @@
     <string name="imported_playlist">Importierte Playlist</string>
     <string name="song_type">Song</string>
     <string name="playlist_imports_title">Playlist-Importe</string>
-    <string name="playlist_imports_description">Importiere Playlists von Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube und Dateien</string>
     <string name="import_provider_spotify_desc">Verbinde deinen Account oder füge einen Spotify-Link ein</string>
     <string name="import_provider_apple_music_desc">Verbinde deinen Account oder füge einen Apple Music-Link ein</string>
     <string name="import_provider_youtube_desc">Importiere öffentliche Playlists von YouTube- oder YouTube Music-Links</string>
@@ -2017,7 +2010,6 @@
     <string name="mini_player_subscribe_artist">Künstler abonnieren</string>
     <string name="mini_player_unsubscribe_artist">Künstler deabonnieren</string>
     <string name="subscribed_to_artist">%1$s abonniert</string>
-    <string name="grid_cell_size">Größe der Rasterzellen</string>
     <string name="small">Klein</string>
     <string name="big">Groß</string>
     <string name="animated_artwork_cache">Cache für animierte Grafiken</string>

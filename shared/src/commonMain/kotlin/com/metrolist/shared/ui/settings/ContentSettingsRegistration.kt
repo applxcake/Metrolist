@@ -101,6 +101,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 title = stringResource(Res.string.hide_explicit),
                 description = stringResource(Res.string.hide_explicit_desc),
                 checked = settings.hideExplicit,
+                enabled = !settings.explicitOnly,
             ) {
                 settings.hideExplicit = it
                 if (it) settings.explicitOnly = false
@@ -112,6 +113,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 title = stringResource(Res.string.explicit_only),
                 description = stringResource(Res.string.explicit_only_desc),
                 checked = settings.explicitOnly,
+                enabled = !settings.hideExplicit,
             ) {
                 settings.explicitOnly = it
                 if (it) settings.hideExplicit = false
@@ -190,20 +192,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 BlockedContent.contentFiltersChanged()
                 host.onSettingChanged(SettingsChangeEffect.CONTENT, null)
             }
-        }
-        group("artistDisplay", stringResource(Res.string.content_filters_artist_display)) {
-            switch(
-                id = "subscriberCount",
-                title = stringResource(Res.string.show_subscriber_count),
-                description = stringResource(Res.string.show_subscriber_count_desc),
-                checked = settings.showArtistSubscriberCount,
-            ) { settings.showArtistSubscriberCount = it }
-            switch(
-                id = "monthlyListeners",
-                title = stringResource(Res.string.show_monthly_listeners),
-                description = stringResource(Res.string.show_monthly_listeners_desc),
-                checked = settings.showMonthlyListeners,
-            ) { settings.showMonthlyListeners = it }
         }
         val artistIconSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_ICON_SOURCE].orEmpty()
         val artistBannerSourceChoices = host.hostChoices[SettingsHostChoice.ARTIST_BANNER_SOURCE].orEmpty()

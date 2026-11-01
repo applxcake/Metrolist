@@ -516,14 +516,6 @@ private fun buildIntegrationsRegistry(
                     enabled = settings.lastFmEnabled,
                 ) { settings.lastFmUseNowPlaying = it }
             }
-            group("lastFmHome", stringResource(Res.string.lastfm_home_title_short)) {
-                switch(
-                    id = "lastFmShowHome",
-                    title = stringResource(Res.string.lastfm_show_on_home),
-                    description = stringResource(Res.string.lastfm_show_on_home_description),
-                    checked = settings.lastFmShowOnHome,
-                ) { settings.lastFmShowOnHome = it }
-            }
             group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
                 slider(
                     id = "lastFmDelay",

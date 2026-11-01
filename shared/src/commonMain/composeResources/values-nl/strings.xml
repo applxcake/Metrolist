@@ -410,6 +410,8 @@
     <string name="lyrics_show_on_player_desc">Laat de actieve muziektekst zien onder de albumhoes.</string>
     <string name="lyrics_display">Laat zien</string>
     <string name="privacy_settings_title">Privacy</string>
+    <string name="sentry_reporting">Crash- en prestatierapporten</string>
+    <string name="sentry_reporting_desc">Stuurt crashes, fouten, prestatiegegevens en afspeelgegevens zoals nummerinformatie naar Sentry. Inloggegevens worden verwijderd.</string>
     <string name="history_duration_desc">Minimale afspeeltijd voor opslaan naar geschiedenis</string>
     <string name="privacy_blocklists">Blokkeer lijsten</string>
     <string name="blocked_songs">Nummers die je niet leuk vindt</string>
@@ -1138,7 +1140,6 @@
     <string name="add_to_favorites">Toevoegen aan favorieten</string>
     <string name="mini_player_subscribe_artist">Abonneren op artiest</string>
     <string name="mini_player_unsubscribe_artist">Abonnement op artiest opzeggen</string>
-    <string name="grid_cell_size">Rastercelgrootte</string>
     <string name="small">Klein</string>
     <string name="big">Groot</string>
     <string name="animated_artwork_cache">Cache voor geanimeerde afbeeldingen</string>

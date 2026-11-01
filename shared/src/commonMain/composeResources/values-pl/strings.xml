@@ -433,6 +433,8 @@
     <string name="lyrics_show_on_player_desc">Wyświetla aktualną linię tekstu pod okładką albumu</string>
     <string name="lyrics_display">Wyświetlanie</string>
     <string name="privacy_settings_title">Prywatność</string>
+    <string name="sentry_reporting">Raporty awarii i wydajności</string>
+    <string name="sentry_reporting_desc">Wysyła do Sentry awarie, błędy, dane o wydajności i szczegóły odtwarzania, takie jak informacje o utworze. Dane logowania są usuwane.</string>
     <string name="history_duration_desc">Minimalny czas odtwarzania wymagany przed zapisaniem w historii</string>
     <string name="privacy_blocklists">Listy blokowania</string>
     <string name="blocked_songs">Nielubiane utwory</string>
@@ -531,9 +533,6 @@
     <string name="lastfm_now_playing_description">Pokaż aktualnie odtwarzany utwór na Last.fm</string>
     <string name="lastfm_connect_title">Połącz z Last.fm</string>
     <string name="lastfm_connect_description">Wprowadź swoje dane logowania do Last.fm, aby włączyć scrobblowanie</string>
-    <string name="lastfm_home_title_short">Strona główna</string>
-    <string name="lastfm_show_on_home">Wyświetl w ekranie głównym</string>
-    <string name="lastfm_show_on_home_description">Wyświetlaj najpopularniejszych wykonawców i obsesję na ekranie głównym</string>
     <string name="listenbrainz_connect_token">Połącz tokenem użytkownika ListenBrainz</string>
     <string name="listenbrainz_enable_description">Przesyłaj odtworzone utwory do ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Wyświetlaj aktualnie odtwarzany utwór w ListenBrainz</string>
@@ -566,11 +565,6 @@
     <string name="minimum_song_duration_desc">Ukrywaj utwory krótsze niż %1$d sekund</string>
     <string name="block_ai_slop_artists">Zablokuj znanych wykonawców korzystających z AI</string>
     <string name="block_ai_slop_artists_desc">Ukryj kanały wymienione przez Override92/AiSList. Lista objęta licencją CC BY-NC 4.0 odświeża się codziennie i jest dostępna w trybie offline.</string>
-    <string name="content_filters_artist_display">Profile wykonawców</string>
-    <string name="show_subscriber_count">Pokaż liczbę subskrypcji</string>
-    <string name="show_subscriber_count_desc">Pokaż liczbę subskrybentów YouTube na stronach wykonawców</string>
-    <string name="show_monthly_listeners">Pokaż liczbę miesięcznych słuchaczy</string>
-    <string name="show_monthly_listeners_desc">Pokaż szacowaną liczbę miesięcznych słuchaczy na stronach wykonawców</string>
     <string name="listen_together_entry_subtitle">Słuchaj muzyki ze znajomymi w czasie rzeczywistym.</string>
     <string name="listen_together_create_room_title">Utwórz pokój</string>
     <string name="listen_together_username_required">Nazwa użytkownika jest wymagana</string>
@@ -1788,7 +1782,6 @@
     <string name="imported_playlist">Zaimportowana playlista</string>
     <string name="song_type">Utwór</string>
     <string name="playlist_imports_title">Import playlist</string>
-    <string name="playlist_imports_description">Importuj playlisty ze Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube i plików lokalnych</string>
     <string name="import_provider_spotify_desc">Połącz konto lub wklej link do Spotify</string>
     <string name="import_provider_apple_music_desc">Połącz konto lub wklej link do Apple Music</string>
     <string name="import_provider_youtube_desc">Importuj publiczne playlisty z linków YouTube lub YouTube Music</string>
@@ -2107,7 +2100,6 @@
     <string name="updates_installing_title">Instalowanie aktualizacji</string>
     <string name="updates_installing_description">Pobieranie i instalowanie aktualizacji</string>
     <string name="subscribed_to_artist">Subskrybujesz: %1$s</string>
-    <string name="grid_cell_size">Rozmiar komórki siatki</string>
     <string name="small">Mały</string>
     <string name="big">Duży</string>
     <string name="animated_artwork_cache">Pamięć podręczna animowanych okładek</string>

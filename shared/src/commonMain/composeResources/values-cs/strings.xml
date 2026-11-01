@@ -433,6 +433,8 @@
     <string name="lyrics_show_on_player_desc">Zobrazit aktivní řádek textu skladby pod obalem alba</string>
     <string name="lyrics_display">Zobrazení</string>
     <string name="privacy_settings_title">Soukromí</string>
+    <string name="sentry_reporting">Hlášení pádů a výkonu</string>
+    <string name="sentry_reporting_desc">Odesílá do Sentry pády, chyby, údaje o výkonu a podrobnosti o přehrávání, například informace o skladbě. Přihlašovací údaje se odstraňují.</string>
     <string name="history_duration_desc">Minimální doba přehrání před uložením do historie</string>
     <string name="privacy_blocklists">Zablokované seznamy</string>
     <string name="blocked_songs">Skladby, které se mi nelíbí</string>
@@ -531,9 +533,6 @@
     <string name="lastfm_now_playing_description">Zobrazit aktuálně přehrávanou skladbu na Last.fm</string>
     <string name="lastfm_connect_title">Připojit Last.fm účet</string>
     <string name="lastfm_connect_description">Zadej své přihlašovací údaje na Last.fm pro povolení scroblování</string>
-    <string name="lastfm_home_title_short">Domovská sekce</string>
-    <string name="lastfm_show_on_home">Zobrazit na domovské stránce</string>
-    <string name="lastfm_show_on_home_description">Zobrazit své top umělce a závislost na domovské stránce</string>
     <string name="listenbrainz_connect_token">Připojit se pomocí uživatelského tokenu ListenBrainz</string>
     <string name="listenbrainz_enable_description">Odeslat přehrané skladby na ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Zobrazit aktuálně přehrávanou skladbu na ListenBrainz</string>
@@ -566,11 +565,6 @@
     <string name="minimum_song_duration_desc">Skrýt skladby kratší než %1$d sekund</string>
     <string name="block_ai_slop_artists">Zablokovat známé AI generované umělce</string>
     <string name="block_ai_slop_artists_desc">Skrýt kanály ze seznamu Override92/AiSList. CC BY-NC 4.0 seznam se aktualizuje denně a zůstavá dostupný offline.</string>
-    <string name="content_filters_artist_display">Zobrazení umělců</string>
-    <string name="show_subscriber_count">Zobrazit počet odběratelů</string>
-    <string name="show_subscriber_count_desc">Zobrazit počet YouTube odběratelů na stránkách umělců</string>
-    <string name="show_monthly_listeners">Zobrazit počet měsíčních posluchačů</string>
-    <string name="show_monthly_listeners_desc">Ukázat odhadovaný počet měsíčních posluchačů na stránkách umělců</string>
     <string name="listen_together_entry_subtitle">Poslouchej hudbu s přáteli v reálném čase.</string>
     <string name="listen_together_create_room_title">Vytvořit místnost</string>
     <string name="listen_together_username_required">Uživatelské jméno je povinné</string>
@@ -1919,7 +1913,6 @@
     <string name="expand_sidebar">Rozbalit postranní panel</string>
     <string name="song_type">Skladba</string>
     <string name="playlist_imports_title">Importy playlistů</string>
-    <string name="playlist_imports_description">Importuj playlisty ze Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube a souborů</string>
     <string name="import_provider_spotify_desc">Připoj svůj účet nebo vlož Spotify odkaz</string>
     <string name="import_provider_apple_music_desc">Připoj svůj účet nebo vlož Apple Music odkaz</string>
     <string name="import_provider_youtube_desc">Importuj veřejné playlisty z YouTube nebo YouTube Music odkazy</string>
@@ -2105,7 +2098,6 @@
     <string name="ai_test_translation_result">Ukázkový překlad: %1$s</string>
     <string name="openrouter_signed_in_description">Přihlášen. Váš API klíč je ignorován dokud budete přihlášení.</string>
     <string name="subscribed_to_artist">Odběr interpreta %1$s potvrzen</string>
-    <string name="grid_cell_size">Velikost položek mřížky</string>
     <string name="small">Malé</string>
     <string name="big">Velké</string>
     <string name="animated_artwork_cache">Mezipaměť animovaných obrázků</string>

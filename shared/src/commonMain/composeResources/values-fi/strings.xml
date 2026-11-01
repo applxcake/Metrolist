@@ -417,6 +417,8 @@
     <string name="lyrics_show_on_player_desc">Näyttää nykyisen sanoitusrivin albumin kannen alla.</string>
     <string name="lyrics_display">Näkymä</string>
     <string name="privacy_settings_title">Tietosuoja</string>
+    <string name="sentry_reporting">Kaatumis- ja suorituskykyraportit</string>
+    <string name="sentry_reporting_desc">Lähettää Sentryyn kaatumiset, virheet, suorituskykytiedot ja toiston tiedot, kuten kappaleen tiedot. Kirjautumistiedot poistetaan.</string>
     <string name="history_duration_desc">Kuunteluaika, jonka jälkeen kappale lisätään historiaan</string>
     <string name="privacy_blocklists">Estolistat</string>
     <string name="blocked_songs">Ei-tykätyt kappaleet</string>
@@ -505,9 +507,6 @@
     <string name="lastfm_now_playing_description">Näytä kuuntelussa oleva kappale Last.fm:issä</string>
     <string name="lastfm_connect_title">Yhdistä Last.fm</string>
     <string name="lastfm_connect_description">Syötä Last.fm-tunnuksesi ottaaksesi scrobblaamisen käyttöön</string>
-    <string name="lastfm_home_title_short">Kotinäyttö</string>
-    <string name="lastfm_show_on_home">Näytä kotinäytössä</string>
-    <string name="lastfm_show_on_home_description">Näytä suosikkiartistisi ja pakkomielteesi kotinäytöllä</string>
     <string name="listenbrainz_connect_token">Yhdistä ListenBrainz käyttäjätokenilla</string>
     <string name="listenbrainz_enable_description">Lähetä toistetut kappaleet ListenBrainziin</string>
     <string name="listenbrainz_now_playing_description">Näytä kuuntelussa oleva kappale ListenBrainzissa</string>
@@ -540,11 +539,6 @@
     <string name="minimum_song_duration_desc">Piilota alle %1$d sekunnin kappaleet</string>
     <string name="block_ai_slop_artists">Piilota tunnetut tekoälyartistit</string>
     <string name="block_ai_slop_artists_desc">Piilota Override92:en/AiSList:in merkitsemät artistit. CC BY-NC 4.0 -lisensoitu lista päivitetään joka päivä ja toimii offline-tilassa.</string>
-    <string name="content_filters_artist_display">Artistinäkymä</string>
-    <string name="show_subscriber_count">Näytä tilaajien määrä</string>
-    <string name="show_subscriber_count_desc">Näyttää Youtube-tilaajien määrän artistisivulla</string>
-    <string name="show_monthly_listeners">Näytä kuukausittainen kuuntelijamäärä</string>
-    <string name="show_monthly_listeners_desc">Näytä arvioitu kuukausittaisten kuuntelijoiden määrä artistisivulla</string>
     <string name="listen_together_entry_subtitle">Kuuntele musiikkia kavereiden kanssa reaaliajassa.</string>
     <string name="listen_together_create_room_title">Luo huone</string>
     <string name="listen_together_username_required">Käyttäjänimi vaaditaan</string>
@@ -1749,7 +1743,6 @@
     <string name="expand_sidebar">Laajenna sivupalkki</string>
     <string name="song_type">Kappale</string>
     <string name="playlist_imports_title">Soittolistojen tuonti</string>
-    <string name="playlist_imports_description">Tuo soittolistoja Spotifysta, Apple Musicista, Deezeristä, Tidalista, Amazon Musicista, Youtubesta ja tiedostoista</string>
     <string name="import_provider_spotify_desc">Yhdistä tilisi tai liitä Spotify-linkki</string>
     <string name="import_provider_apple_music_desc">Yhdistä tilisi tai liitä Apple Music -linkki</string>
     <string name="import_provider_youtube_desc">Tuo julkisia soittolistoja YouTubesta tai liitä Youtube Music -linkki</string>
@@ -1966,7 +1959,6 @@
     <string name="subscribed_to_artist">Tilattu: %1$s</string>
     <string name="mini_player_subscribe_artist">Tilaa artisti</string>
     <string name="mini_player_unsubscribe_artist">Peru artistin tilaus</string>
-    <string name="grid_cell_size">Ruudukon solun koko</string>
     <string name="small">Pieni</string>
     <string name="big">Suuri</string>
     <string name="animated_artwork_cache">Animoitujen kuvien välimuisti</string>

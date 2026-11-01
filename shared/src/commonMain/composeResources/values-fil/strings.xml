@@ -399,6 +399,8 @@
     <string name="lyrics_show_on_player_desc">Ipakita ang kasalukuyang linya ng liriko sa ilalim ng album art.</string>
     <string name="lyrics_display">Display</string>
     <string name="privacy_settings_title">Pagkapribado</string>
+    <string name="sentry_reporting">Mga ulat ng crash at performance</string>
+    <string name="sentry_reporting_desc">Ipinapadala sa Sentry ang mga crash, error, data ng performance, at detalye ng playback gaya ng impormasyon ng track. Inaalis ang mga kredensyal.</string>
     <string name="history_duration_desc">Minimum na oras ng playback bago i-save sa history</string>
     <string name="privacy_blocklists">Blocklists</string>
     <string name="blocked_songs">Kantang hindi gusto</string>
@@ -480,8 +482,6 @@
     <string name="lastfm_now_playing_description">Ipakita ang kasalukuyang pinapatugtog sa Last.fm</string>
     <string name="lastfm_connect_title">Ikonekta ang Last.fm</string>
     <string name="lastfm_connect_description">Ilagay ang iyong Last.fm credentials para paganahin ang scrobbling</string>
-    <string name="lastfm_show_on_home">Ipakita sa Home</string>
-    <string name="lastfm_show_on_home_description">Ipakita ang mga top artist at kasalukuyang paborito mo sa Home screen</string>
     <string name="listenbrainz_connect_token">Kumonekta gamit ang ListenBrainz user token</string>
     <string name="listenbrainz_enable_description">Ipadala ang mga natugtog na track sa ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Ipakita ang kasalukuyang pinapatugtog na track sa ListenBrainz</string>
@@ -513,11 +513,6 @@
     <string name="minimum_song_duration_desc">Itago ang mga kantang mas maikli sa %1$d segundo</string>
     <string name="block_ai_slop_artists">Harangin ang mga kilalang artist na gawa ng AI</string>
     <string name="block_ai_slop_artists_desc">Itago ang mga channel na nakalista sa Override92/AiSList. Araw-araw ina-update ang listahang CC BY-NC 4.0 at available pa rin offline.</string>
-    <string name="content_filters_artist_display">Display ng artist</string>
-    <string name="show_subscriber_count">Ipakita ang bilang ng subscriber</string>
-    <string name="show_subscriber_count_desc">Ipakita ang bilang ng subscriber sa YouTube sa mga page ng artist</string>
-    <string name="show_monthly_listeners">Ipakita ang buwanang tagapakinig</string>
-    <string name="show_monthly_listeners_desc">Ipakita ang tinatayang buwanang tagapakinig sa mga pahina ng artist</string>
     <string name="listen_together_entry_subtitle">Makinig ng musika kasama ang mga kaibigan nang real-time.</string>
     <string name="listen_together_create_room_title">Gumawa ng room</string>
     <string name="listen_together_username_required">Kailangan ang username</string>
@@ -1699,7 +1694,6 @@
     <string name="expand_sidebar">I-expand ang sidebar</string>
     <string name="song_type">Kanta</string>
     <string name="playlist_imports_title">Mga na-import na playlist</string>
-    <string name="playlist_imports_description">Mag-import ng mga playlist mula sa Spotify, Apple Music, Deezer, Tidal, Amazon Music, YouTube, at mga file</string>
     <string name="import_provider_spotify_desc">Ikonekta ang iyong account o mag-paste ng Spotify link</string>
     <string name="import_provider_apple_music_desc">Ikonekta ang iyong account o mag-paste ng Apple Music link</string>
     <string name="import_provider_youtube_desc">Mag-import ng mga pampublikong playlist mula sa YouTube o mga link ng YouTube Music</string>
@@ -1830,7 +1824,6 @@
     <string name="subscribed_to_artist">Naka-subscribe kay %1$s</string>
     <string name="mini_player_subscribe_artist">Mag-subscribe sa artist</string>
     <string name="mini_player_unsubscribe_artist">Mag-unsubscribe sa artist</string>
-    <string name="grid_cell_size">Sukat ng grid cell</string>
     <string name="small">Maliit</string>
     <string name="big">Malaki</string>
     <string name="animated_artwork_cache">Cache ng gumagalaw na larawan</string>

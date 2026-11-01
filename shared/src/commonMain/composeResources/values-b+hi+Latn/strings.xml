@@ -416,6 +416,8 @@
     <string name="lyrics_show_on_player_desc">Album ki kala ke niche chal rahi lyric pankti ko dikhaye.</string>
     <string name="lyrics_display">Dikhawat</string>
     <string name="privacy_settings_title">Gopniyta</string>
+    <string name="sentry_reporting">Crash aur performance reports</string>
+    <string name="sentry_reporting_desc">Crashes, errors, performance data aur playback details jaise track info Sentry ko bhejta hai. Credentials hata diye jaate hain.</string>
     <string name="history_duration_desc">Itihas me darj karne se pehle ki kam se kam gaane chalane ki awdhi</string>
     <string name="privacy_blocklists">Rokne ki suchiya</string>
     <string name="blocked_songs">Napasand kiye gaye gaane</string>
@@ -503,9 +505,6 @@
     <string name="lastfm_now_playing_description">Last.fm me abhi chal raha gaana dikhaye</string>
     <string name="lastfm_connect_title">Last.fm jode</string>
     <string name="lastfm_connect_description">Record shuru karne ke liye Last.fm khate ki jaankariya dale</string>
-    <string name="lastfm_home_title_short">Mukhya bhag</string>
-    <string name="lastfm_show_on_home">Mukhya par dikhaye</string>
-    <string name="lastfm_show_on_home_description">Aapke sabse pasandida kalakar aur dhun ko mukhya bhaag par dikhaye</string>
     <string name="listenbrainz_connect_token">ListenBrainz ke user ki token se jode</string>
     <string name="listenbrainz_enable_description">Chalaye gaano ko ListenBrainz ko jama kare</string>
     <string name="listenbrainz_now_playing_description">Chal rahe gaane ko ListenBrainz par dikhaye</string>
@@ -538,11 +537,6 @@
     <string name="minimum_song_duration_desc">%1$d seconds se chhote gaano ko chupaye</string>
     <string name="block_ai_slop_artists">Jaane pehchane AI se banaye gaye kalakaro ko chupaye</string>
     <string name="block_ai_slop_artists_desc">Override92/AiSList ke dwara jaari kiye gaye channelo ko chupaye. CC BY-NC 4.0 ki suchi har roz taazi hoti hai aur bina network ke bhi rahte hai.</string>
-    <string name="content_filters_artist_display">Kalakar pradarshan</string>
-    <string name="show_subscriber_count">Subscriber sankhya dikhaye</string>
-    <string name="show_subscriber_count_desc">Kalakar pristh par YouTube subscriber ki sankhya dikhaye</string>
-    <string name="show_monthly_listeners">Masik shrota dikhaye</string>
-    <string name="show_monthly_listeners_desc">Kalakar pristh par anumanit masik shrota dikhaye</string>
     <string name="listen_together_entry_subtitle">Dosto ke saath gaane sune.</string>
     <string name="listen_together_create_room_title">Kamra banaye</string>
     <string name="listen_together_username_required">Naam jaruri hai</string>

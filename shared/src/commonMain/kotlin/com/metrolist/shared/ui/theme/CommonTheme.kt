@@ -69,6 +69,22 @@ fun parseThemeSeedColor(value: Long): Color {
     }
 }
 
+/**
+ * Without Material You the saved palette always applies. With it, artwork colours win when available; platforms
+ * without wallpaper colours then use the default seed, so switching Material You off always shows the saved palette.
+ */
+fun resolveThemeSeedColor(
+    materialYouEnabled: Boolean,
+    songArtworkColorsEnabled: Boolean,
+    selectedThemeColor: Long,
+    artworkSeedColor: Color?,
+): Color =
+    when {
+        !materialYouEnabled -> parseThemeSeedColor(selectedThemeColor)
+        songArtworkColorsEnabled && artworkSeedColor != null -> artworkSeedColor
+        else -> DefaultThemeColor
+    }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistTheme(

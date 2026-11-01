@@ -152,6 +152,7 @@ private fun StorageTile(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     checked: Boolean? = null,
+    onClickLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
     val shape =
@@ -167,7 +168,7 @@ private fun StorageTile(
                 when {
                     onClick == null -> Modifier
                     checked != null -> Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { onClick() }
-                    else -> Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                    else -> Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                 },
             ),
         shape = shape,
@@ -186,8 +187,9 @@ fun StorageUsageRow(
     isFirst: Boolean = false,
     isLast: Boolean = false,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
 ) {
-    StorageTile(isFirst, isLast, onClick) {
+    StorageTile(isFirst, isLast, onClick, onClickLabel = onClickLabel) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

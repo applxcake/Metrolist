@@ -194,8 +194,6 @@ fun ArtistScreen(
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
     onUnblockClick: () -> Unit = {},
-    showMonthlyListeners: Boolean = true,
-    showSubscriberCount: Boolean = true,
     description: String? = artist?.description,
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
     overlay: @Composable () -> Unit = {},
@@ -237,8 +235,6 @@ fun ArtistScreen(
                 showSubscribe = showSubscribe,
                 onSubscribeClick = onSubscribeClick,
                 onUnblockClick = onUnblockClick,
-                showMonthlyListeners = showMonthlyListeners,
-                showSubscriberCount = showSubscriberCount,
                 description = description,
                 headerVideoLayer = headerVideoLayer,
             )
@@ -369,8 +365,6 @@ private fun ArtistScreenContent(
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
     onUnblockClick: () -> Unit = {},
-    showMonthlyListeners: Boolean = true,
-    showSubscriberCount: Boolean = true,
     description: String? = artist.description,
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
 ) {
@@ -390,8 +384,6 @@ private fun ArtistScreenContent(
                     isMedium = isMedium,
                     isSubscribed = isSubscribed,
                     showSubscribe = showSubscribe,
-                    showMonthlyListeners = showMonthlyListeners,
-                    showSubscriberCount = showSubscriberCount,
                     onBackClick = onBackClick,
                     onMenuClick = onMenuClick,
                     onRefreshClick = onRefreshClick,
@@ -528,8 +520,6 @@ private fun ArtistHeader(
     isMedium: Boolean,
     isSubscribed: Boolean,
     showSubscribe: Boolean,
-    showMonthlyListeners: Boolean,
-    showSubscriberCount: Boolean,
     onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)?,
     onRefreshClick: (() -> Unit)?,
@@ -575,8 +565,6 @@ private fun ArtistHeader(
                         isMedium = isMedium,
                         isSubscribed = isSubscribed,
                         showSubscribe = showSubscribe,
-                        showMonthlyListeners = showMonthlyListeners,
-                        showSubscriberCount = showSubscriberCount,
                         onPlayAllClick = onPlayAllClick,
                         onShuffleClick = onShuffleClick,
                         onMixClick = onMixClick,
@@ -740,8 +728,6 @@ private fun ArtistHeaderDetails(
     isMedium: Boolean,
     isSubscribed: Boolean,
     showSubscribe: Boolean,
-    showMonthlyListeners: Boolean,
-    showSubscriberCount: Boolean,
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
@@ -768,11 +754,11 @@ private fun ArtistHeaderDetails(
         val monthlyAudience =
             artist.monthlyListeners
                 ?.let { monthlyAudienceText(it, stringResource(Res.string.monthly_audience_short)) }
-        if (showMonthlyListeners && monthlyAudience != null) {
+        if (monthlyAudience != null) {
             Text(monthlyAudience, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(16.dp))
-        val subscriberCount = artist.subscribers?.takeIf { showSubscriberCount && it.isNotBlank() }
+        val subscriberCount = artist.subscribers?.takeIf { it.isNotBlank() }
         val buttonPadding = if (isWide) 20.dp else 14.dp
         FlowRow(
             modifier = Modifier.fillMaxWidth(),

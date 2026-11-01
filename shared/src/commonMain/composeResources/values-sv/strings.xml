@@ -413,6 +413,8 @@
     <string name="lyrics_show_on_player_desc">Visa den aktuella textraden under skivomslaget.</string>
     <string name="lyrics_display">Visning</string>
     <string name="privacy_settings_title">Integritet</string>
+    <string name="sentry_reporting">Krasch- och prestandarapporter</string>
+    <string name="sentry_reporting_desc">Skickar krascher, fel, prestandadata och uppspelningsdetaljer som spårinformation till Sentry. Inloggningsuppgifter tas bort.</string>
     <string name="history_duration_desc">Minsta uppspelningstid innan det sparas i historiken</string>
     <string name="privacy_blocklists">Blockeringslistor</string>
     <string name="blocked_songs">Ogillade låtar</string>
@@ -501,9 +503,6 @@
     <string name="lastfm_now_playing_description">Visa låten som spelas just nu på Last.fm</string>
     <string name="lastfm_connect_title">Anslut Last.fm</string>
     <string name="lastfm_connect_description">Ange dina Last.fm-uppgifter för att aktivera scrobbling</string>
-    <string name="lastfm_home_title_short">Hemavdelning</string>
-    <string name="lastfm_show_on_home">Visa på hemskärmen</string>
-    <string name="lastfm_show_on_home_description">Visa dina främsta artister och din största favorit på hemskärmen</string>
     <string name="listenbrainz_connect_token">Anslut med en ListenBrainz-användartoken</string>
     <string name="listenbrainz_enable_description">Skicka spelade låtar till ListenBrainz</string>
     <string name="listenbrainz_now_playing_description">Visa låten som spelas just nu på ListenBrainz</string>
@@ -536,11 +535,6 @@
     <string name="minimum_song_duration_desc">Dölj låtar som är kortare än %1$d sekunder</string>
     <string name="block_ai_slop_artists">Blockera kända AI-genererade artister</string>
     <string name="block_ai_slop_artists_desc">Dölj kanaler som listas av Override92/AiSList. Listan (licensierad under CC BY-NC 4.0) uppdateras dagligen och är tillgänglig även offline.</string>
-    <string name="content_filters_artist_display">Artistvisning</string>
-    <string name="show_subscriber_count">Visa antal prenumeranter</string>
-    <string name="show_subscriber_count_desc">Visa antal YouTube-prenumeranter på artistsidor</string>
-    <string name="show_monthly_listeners">Visa månatliga lyssnare</string>
-    <string name="show_monthly_listeners_desc">Visa uppskattat antal månatliga lyssnare på artistsidor</string>
     <string name="listen_together_entry_subtitle">Lyssna på musik med vänner i realtid.</string>
     <string name="listen_together_create_room_title">Skapa ett rum</string>
     <string name="listen_together_username_required">Användarnamn krävs</string>

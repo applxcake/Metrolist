@@ -58,10 +58,10 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         tone = SettingsTone.ROSE,
     ) {
         if (host.platform != SettingsPlatform.IOS) {
-            group("cast", stringResource(Res.string.cast)) {
+            group("cast", stringResource(Res.string.settings_cast_title)) {
                 switch(
                     id = "castEnabled",
-                    title = stringResource(Res.string.cast),
+                    title = stringResource(Res.string.settings_cast_title),
                     description = stringResource(Res.string.cast_description),
                     checked = settings.castEnabled,
                 ) {
@@ -79,29 +79,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             ) {
                 settings.audioQuality = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-            }
-            switch("audioNormalization", stringResource(Res.string.audio_normalization), checked = settings.audioNormalization) {
-                settings.audioNormalization = it
-                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-            }
-            choice(
-                id = "loudnessLevel",
-                title = stringResource(Res.string.loudness_level),
-                valueLabel = loudnessLevelChoices.first { it.id == settings.loudnessLevel.name }.label,
-                choices = loudnessLevelChoices,
-                selectedChoiceId = settings.loudnessLevel.name,
-                enabled = settings.audioNormalization,
-            ) {
-                settings.loudnessLevel = LoudnessLevel.valueOf(it)
-                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
-            }
-            if (SettingsPageId.EQUALIZER in host.availablePages) {
-                navigation(
-                    "equalizer",
-                    stringResource(Res.string.metroeq),
-                    SettingsPageId.EQUALIZER,
-                    description = stringResource(Res.string.adjust_audio_equalizer),
-                )
             }
             if (host.platform != SettingsPlatform.IOS) {
                 switch(
@@ -143,7 +120,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.auto_skip_next_on_error_desc),
                 checked = settings.autoSkipNextOnError,
             ) { settings.autoSkipNextOnError = it }
-            slider(
+            inlineSlider(
                 id = "seekDuration",
                 title = stringResource(Res.string.seek_duration),
                 description =
@@ -156,9 +133,9 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     ),
                 valueLabel = stringResource(Res.string.settings_seconds_value, settings.seekDurationSeconds),
                 value = settings.seekDurationSeconds.toFloat(),
+                defaultValue = settings.defaultValue(settings::seekDurationSeconds).toFloat(),
                 range = 5f..30f,
                 steps = 4,
-                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.roundToInt(), it.roundToInt()) },
             ) { settings.seekDurationSeconds = it.roundToInt() }
             if (host.platform != SettingsPlatform.DESKTOP) {
                 switch(
@@ -229,7 +206,30 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
             }
         }
-        group("crossfade", stringResource(Res.string.crossfade)) {
+        group("sound", stringResource(Res.string.settings_sound)) {
+            switch("audioNormalization", stringResource(Res.string.audio_normalization), checked = settings.audioNormalization) {
+                settings.audioNormalization = it
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            choice(
+                id = "loudnessLevel",
+                title = stringResource(Res.string.loudness_level),
+                valueLabel = loudnessLevelChoices.first { it.id == settings.loudnessLevel.name }.label,
+                choices = loudnessLevelChoices,
+                selectedChoiceId = settings.loudnessLevel.name,
+                enabled = settings.audioNormalization,
+            ) {
+                settings.loudnessLevel = LoudnessLevel.valueOf(it)
+                host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+            }
+            if (SettingsPageId.EQUALIZER in host.availablePages) {
+                navigation(
+                    "equalizer",
+                    stringResource(Res.string.metroeq),
+                    SettingsPageId.EQUALIZER,
+                    description = stringResource(Res.string.adjust_audio_equalizer),
+                )
+            }
             switch(
                 id = "crossfadeEnabled",
                 title = stringResource(Res.string.crossfade),
@@ -239,7 +239,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.crossfadeEnabled = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
-            slider(
+            inlineSlider(
                 id = "crossfadeDuration",
                 title = stringResource(Res.string.crossfade_duration),
                 valueLabel =
@@ -249,10 +249,10 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                         settings.crossfadeDuration.roundToInt(),
                     ),
                 value = settings.crossfadeDuration,
+                defaultValue = settings.defaultValue(settings::crossfadeDuration),
                 range = 1f..15f,
                 steps = 13,
                 enabled = settings.crossfadeEnabled,
-                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.roundToInt(), it.roundToInt()) },
             ) {
                 settings.crossfadeDuration = it.roundToInt().toFloat()
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)

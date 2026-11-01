@@ -11,11 +11,13 @@
 
 package com.metrolist.shared.ui.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +72,7 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
+import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -423,14 +427,17 @@ internal fun ThemeSeedColorSetting(
     ) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val paletteStyle = Settings.shared.themePaletteStyle
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             presets.forEach { (color, labelResource) ->
                 val label = stringResource(labelResource)
                 val isSelected = color.toHexRgb() == selectedColor.toHexRgb()
+                val scheme = remember(color, isDark, paletteStyle) { themeColorScheme(color, isDark, paletteStyle) }
                 Surface(
                     modifier =
                         Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .semantics {
                                 contentDescription = label
                                 selected = isSelected
@@ -440,14 +447,21 @@ internal fun ThemeSeedColorSetting(
                                 shape = CircleShape,
                             ),
                     shape = CircleShape,
-                    color = color,
+                    color = scheme.surfaceContainerHighest,
                     onClick = {
                         hex = color.toHexRgb()
                         onColorSelected(color.value.toLong())
                         focusManager.clearFocus()
                         keyboardController?.hide()
                     },
-                ) {}
+                ) {
+                    // Same split as Android's wallpaper colour picker: primary on top, secondary and tertiary below.
+                    Canvas(Modifier.fillMaxSize().padding(if (isSelected) 6.dp else 4.dp)) {
+                        drawArc(scheme.primary, 180f, 180f, useCenter = true)
+                        drawArc(scheme.secondary, 90f, 90f, useCenter = true)
+                        drawArc(scheme.tertiary, 0f, 90f, useCenter = true)
+                    }
+                }
             }
         }
         val isFullValidHex = hex.length == 6 && hex.toLongOrNull(16) != null

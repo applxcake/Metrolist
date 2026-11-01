@@ -109,7 +109,6 @@ import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.cached_playlist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.continue_playback_message
@@ -239,8 +238,8 @@ import com.metrolist.shared.ui.settings.rememberIosFontActions
 import com.metrolist.shared.ui.settings.rememberIosLogExportAction
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.theme.MetrolistTheme
-import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
+import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.ui.utils.setText
 import com.metrolist.shared.utils.BlockScreenshots
@@ -292,7 +291,7 @@ fun MobileApp(
     onDownloadSongs: suspend (List<SongItem>) -> Int,
     onDownloadPlaylist: suspend (String) -> Int,
     onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
-    iosSettingsPageContent: @Composable (SettingsPageId, () -> Unit, () -> Unit) -> Unit,
+    iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
     formatHistoryMonth: (Long) -> String,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
     initialSettingsPage: SettingsPageId? = null,
@@ -706,7 +705,13 @@ fun MobileApp(
                 ?.takeIf { Settings.shared.materialYouEnabled && Settings.shared.dynamicTheme },
         )
     MetrolistTheme(
-        seedColor = artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor),
+        seedColor =
+            resolveThemeSeedColor(
+                materialYouEnabled = Settings.shared.materialYouEnabled,
+                songArtworkColorsEnabled = Settings.shared.dynamicTheme,
+                selectedThemeColor = Settings.shared.selectedThemeColor,
+                artworkSeedColor = artworkSeedColor,
+            ),
         darkTheme = darkTheme,
         pureBlack = pureBlack,
     ) {
@@ -1274,8 +1279,6 @@ fun MobileApp(
                                         onClose = ::back,
                                         onOpenArtist = { open(MobileRoute.Artist(it, "")) },
                                         bottomContentPadding = padding.calculateBottomPadding(),
-                                        currentSeedColor =
-                                            (artworkSeedColor ?: parseThemeSeedColor(Settings.shared.selectedThemeColor)).value.toLong(),
                                         onSeedColorSelected = { appRevision++ },
                                         onClearSearchHistory = searchViewModel::clearSearchHistory,
                                         availablePages =
@@ -1363,12 +1366,9 @@ fun MobileApp(
 
                                                 SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE -> {
                                                     val downloadsTitle = stringResource(Res.string.downloaded)
-                                                    val cacheTitle = stringResource(Res.string.cached_playlist)
-                                                    iosSettingsPageContent(
-                                                        page,
-                                                        { open(MobileRoute.SongCollection("downloaded", downloadsTitle)) },
-                                                        { open(MobileRoute.SongCollection("cached", cacheTitle)) },
-                                                    )
+                                                    iosSettingsPageContent(page) {
+                                                        open(MobileRoute.SongCollection("downloaded", downloadsTitle))
+                                                    }
                                                 }
 
                                                 else -> {
@@ -1494,6 +1494,7 @@ fun MobileApp(
                                         Settings.shared.devtoolsUnlocked = true
                                         appRevision++
                                     },
+                                    onPlayFavoriteSong = ::playVideo,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

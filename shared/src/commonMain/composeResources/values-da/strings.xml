@@ -74,6 +74,8 @@
     <string name="statistics_chart_more">Flere</string>
     <string name="statistics_chart_hour">Time</string>
     <string name="hide_from_library_local">Skjul lokalt</string>
+    <string name="sentry_reporting">Nedbruds- og ydelsesrapporter</string>
+    <string name="sentry_reporting_desc">Sender nedbrud, fejl, ydelsesdata og afspilningsdetaljer som nummeroplysninger til Sentry. Loginoplysninger fjernes.</string>
     <string name="collection_sort_most_played">Mest afspillede</string>
     <string name="artist_play_all">Afspil alle</string>
     <string name="play_next">Afspil som næste</string>

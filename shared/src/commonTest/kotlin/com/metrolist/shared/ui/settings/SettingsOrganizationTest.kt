@@ -31,8 +31,8 @@ class SettingsOrganizationTest {
             original
                 .withSubpage(
                     SettingsPageId.PLAYER,
-                    SettingsPageId.PLAYER_ADVANCED,
-                    "Advanced playback",
+                    SettingsPageId.PLAYER_STYLE,
+                    "Player style",
                     "Audio processing",
                     "More settings",
                     groupIds = setOf("processing"),
@@ -47,7 +47,7 @@ class SettingsOrganizationTest {
                 )
 
         val parent = organized[SettingsPageId.PLAYER]!!
-        val advanced = organized[SettingsPageId.PLAYER_ADVANCED]!!
+        val style = organized[SettingsPageId.PLAYER_STYLE]!!
         assertEquals(original.rootGroups, organized.rootGroups)
         assertSame(
             quality,
@@ -57,7 +57,7 @@ class SettingsOrganizationTest {
                 .single(),
         )
         assertEquals(
-            listOf(SettingsPageId.PLAYER_ADVANCED, SettingsPageId.PLAYER_QUEUE),
+            listOf(SettingsPageId.PLAYER_STYLE, SettingsPageId.PLAYER_QUEUE),
             parent.groups
                 .last()
                 .items
@@ -65,31 +65,31 @@ class SettingsOrganizationTest {
         )
         assertSame(
             pitch,
-            advanced.groups
+            style.groups
                 .first()
                 .items
                 .single(),
         )
-        advanced.groups
+        style.groups
             .first()
             .items
             .single()
             .onCheckedChange!!(true)
         assertTrue(changed)
-        assertFalse(advanced.groups.last().enabled)
-        assertEquals("Processing options", advanced.groups.last().description)
+        assertFalse(style.groups.last().enabled)
+        assertEquals("Processing options", style.groups.last().description)
         assertFalse(
-            advanced.groups
+            style.groups
                 .last()
                 .items
                 .single()
                 .enabled,
         )
         val result = settingsSearchResults(organized, "native output").single()
-        assertEquals(SettingsPageId.PLAYER_ADVANCED, result.page.id)
+        assertEquals(SettingsPageId.PLAYER_STYLE, result.page.id)
         assertSame(processing, result.item)
         assertEquals("Native output", result.context)
-        assertEquals(SettingsPageId.PLAYER_ADVANCED, settingsSearchResults(organized, "pitch").single().page.id)
+        assertEquals(SettingsPageId.PLAYER_STYLE, settingsSearchResults(organized, "pitch").single().page.id)
         assertEquals(
             listOf(quality, pitch, processing, queue),
             organized.pages
@@ -106,14 +106,14 @@ class SettingsOrganizationTest {
         val organized =
             original.withSubpage(
                 SettingsPageId.PLAYER,
-                SettingsPageId.PLAYER_ADVANCED,
-                "Advanced playback",
+                SettingsPageId.PLAYER_STYLE,
+                "Player style",
                 "Audio processing",
                 "More settings",
                 itemIds = setOf("androidOnly"),
             )
         assertSame(original, organized)
-        assertNull(organized[SettingsPageId.PLAYER_ADVANCED])
+        assertNull(organized[SettingsPageId.PLAYER_STYLE])
         assertTrue(organized[SettingsPageId.PLAYER]!!.groups.flatMap { it.items }.none { it.destination != null })
     }
 

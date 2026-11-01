@@ -128,6 +128,8 @@
     <string name="lyrics_text_position_center">কেন্দ্র</string>
     <string name="lyrics_text_position_right">ডান</string>
     <string name="privacy_settings_title">গোপনীয়তা</string>
+    <string name="sentry_reporting">ক্র্যাশ ও পারফরম্যান্স রিপোর্ট</string>
+    <string name="sentry_reporting_desc">ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।</string>
     <string name="backup_restore_title">ব্যাকআপ এবং পুনঃস্থাপন</string>
     <string name="import_playlist">প্লেলিস্ট আমদানি করুন</string>
     <string name="playlist_name">প্লেলিস্টের নাম</string>

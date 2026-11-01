@@ -70,6 +70,8 @@
     <string name="statistics_chart_more">Vairāk</string>
     <string name="statistics_chart_hour">Stunda</string>
     <string name="hide_from_library_local">Paslēpt lokāli</string>
+    <string name="sentry_reporting">Avāriju un veiktspējas pārskati</string>
+    <string name="sentry_reporting_desc">Sūta uz Sentry avārijas, kļūdas, veiktspējas datus un atskaņošanas informāciju, piemēram, dziesmas datus. Pieteikšanās dati tiek noņemti.</string>
     <string name="collection_sort_most_played">Visvairāk atskaņotās</string>
     <string name="artist_play_all">Atskaņot visu</string>
     <string name="play_next">Atskaņot nākamo</string>

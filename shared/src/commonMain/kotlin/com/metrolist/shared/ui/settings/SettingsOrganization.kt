@@ -3,65 +3,33 @@ package com.metrolist.shared.ui.settings
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.queue
-import com.metrolist.shared.generated.resources.settings_appearance_advanced
-import com.metrolist.shared.generated.resources.settings_appearance_advanced_description
-import com.metrolist.shared.generated.resources.settings_content_advanced
-import com.metrolist.shared.generated.resources.settings_content_advanced_description
 import com.metrolist.shared.generated.resources.settings_home_library
 import com.metrolist.shared.generated.resources.settings_home_library_description
-import com.metrolist.shared.generated.resources.settings_lyrics_advanced
-import com.metrolist.shared.generated.resources.settings_lyrics_advanced_description
 import com.metrolist.shared.generated.resources.settings_more_options
 import com.metrolist.shared.generated.resources.settings_navigation_gestures
 import com.metrolist.shared.generated.resources.settings_navigation_gestures_description
-import com.metrolist.shared.generated.resources.settings_playback_advanced
-import com.metrolist.shared.generated.resources.settings_playback_advanced_description
 import com.metrolist.shared.generated.resources.settings_queue_description
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun organizeSettingsRegistry(registry: SettingsUiRegistry): SettingsUiRegistry {
     val moreSettings = stringResource(Res.string.settings_more_options)
-    var organized = registry
-    organized =
-        organized.withSubpage(
+    return registry
+        .withSubpage(
             SettingsPageId.APPEARANCE,
             SettingsPageId.APPEARANCE_NAVIGATION,
             stringResource(Res.string.settings_navigation_gestures),
             stringResource(Res.string.settings_navigation_gestures_description),
             moreSettings,
             groupIds = setOf("tabs", "gestures", "misc"),
-        )
-    organized =
-        organized.withSubpage(
-            SettingsPageId.APPEARANCE,
-            SettingsPageId.APPEARANCE_ADVANCED,
-            stringResource(Res.string.settings_appearance_advanced),
-            stringResource(Res.string.settings_appearance_advanced_description),
-            moreSettings,
-            groupIds = setOf("displayDensity"),
-            itemIds = setOf("systemWindowFrame", "disableWaylandScaleFix"),
-        )
-    organized =
-        organized.withSubpage(
+        ).withSubpage(
             SettingsPageId.PLAYER,
             SettingsPageId.PLAYER_QUEUE,
             stringResource(Res.string.queue),
             stringResource(Res.string.settings_queue_description),
             moreSettings,
             groupIds = setOf("queue"),
-        )
-    organized =
-        organized.withSubpage(
-            SettingsPageId.PLAYER,
-            SettingsPageId.PLAYER_ADVANCED,
-            stringResource(Res.string.settings_playback_advanced),
-            stringResource(Res.string.settings_playback_advanced_description),
-            moreSettings,
-            itemIds = setOf("skipSilenceInstant", "seekExtraSeconds", "varispeed", "audioTrackPlaybackParams", "playbackPitch"),
-        )
-    organized =
-        organized.withSubpage(
+        ).withSubpage(
             SettingsPageId.CONTENT,
             SettingsPageId.CONTENT_HOME,
             stringResource(Res.string.settings_home_library),
@@ -69,23 +37,6 @@ internal fun organizeSettingsRegistry(registry: SettingsUiRegistry): SettingsUiR
             moreSettings,
             groupIds = setOf("homeSections", "autoPlaylists"),
         )
-    organized =
-        organized.withSubpage(
-            SettingsPageId.CONTENT,
-            SettingsPageId.CONTENT_ADVANCED,
-            stringResource(Res.string.settings_content_advanced),
-            stringResource(Res.string.settings_content_advanced_description),
-            moreSettings,
-            groupIds = setOf("artistDisplay", "artistSources"),
-        )
-    return organized.withSubpage(
-        SettingsPageId.LYRICS,
-        SettingsPageId.LYRICS_ADVANCED,
-        stringResource(Res.string.settings_lyrics_advanced),
-        stringResource(Res.string.settings_lyrics_advanced_description),
-        moreSettings,
-        itemIds = setOf("globalLyricsOffset", "lyricsLineSpacing", "subtitleTextSize", "respectAgentPositioning"),
-    )
 }
 
 // Move registrations intact so callbacks, prerequisites and search metadata stay with each control.
