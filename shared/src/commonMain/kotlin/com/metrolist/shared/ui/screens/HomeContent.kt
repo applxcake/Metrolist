@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -808,7 +809,8 @@ private fun HomeGallery(
         return
     }
     val state = rememberPagerState { pageCount }
-    val flingBehavior = PagerDefaults.flingBehavior(state)
+    // The default snap distance of one page makes narrow cards crawl; let a fling carry momentum.
+    val flingBehavior = PagerDefaults.flingBehavior(state, pagerSnapDistance = PagerSnapDistance.atMost(pageCount))
     HorizontalPager(
         state = state,
         pageSize = PageSize.Fixed(itemWidth),

@@ -296,14 +296,14 @@ class HomeSectionCategorizationTest {
             HomeUiState(
                 newReleases = listOf(album("release")),
                 quickPicks = listOf(song("quick")),
-                keepListening = listOf(song("listen")),
+                keepListening = (1..5).map { song("listen$it") },
                 moodsAndGenres = listOf(HomeViewModel.Genre("Chill", "mood", params = "chill")),
             )
 
         val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
 
         assertEquals(listOf("keep_listening", "moods"), shelves.map { it.key })
-        assertEquals(2, shelves.first().rows)
+        assertEquals(HomeShelfStyle.CAROUSEL, shelves.first().style)
         assertEquals("chill", (shelves.last().items.single() as BrowseItem).params)
     }
 
@@ -317,13 +317,27 @@ class HomeSectionCategorizationTest {
             )
         val state =
             HomeUiState(
-                keepListening = listOf(song("recent")),
+                keepListening = listOf(song("recent"), song("older"), song("oldest")),
                 sections = uncategorizedHomeSections(listOf(source)),
             )
         val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
         assertEquals(1, shelves.size)
-        assertEquals(listOf("recent", "UCartist", "album"), shelves.single().items.map { it.id })
-        assertEquals(2, shelves.single().rows)
+        assertEquals(listOf("recent", "older", "oldest", "UCartist", "album"), shelves.single().items.map { it.id })
+    }
+
+    @Test
+    fun keepListeningStaysHiddenBelowFiveItemsWithoutConsumingThem() {
+        val source =
+            HomeSection("API listen again", listOf(song("recent"), album("album")), browseId = "FEmusic_listen_again")
+        val state =
+            HomeUiState(
+                keepListening = listOf(song("recent"), song("older")),
+                quickPicks = listOf(song("older")),
+                sections = uncategorizedHomeSections(listOf(source)),
+            )
+        val shelves = HomeShelfBuilder.build(state, dummyText(), 400.dp)
+        assertEquals(listOf("quick_picks"), shelves.map { it.key })
+        assertEquals(listOf("older"), shelves.single().items.map { it.id })
     }
 
     @Test
@@ -351,7 +365,7 @@ class HomeSectionCategorizationTest {
         val state =
             HomeUiState(
                 speedDialItems = (1..4).map { song("dial-$it") },
-                keepListening = (1..4).map { song("listen-$it") },
+                keepListening = (1..5).map { song("listen-$it") },
                 quickPicks = (1..4).map { song("quick-$it") },
                 forgottenFavorites = (1..4).map { song("forgotten-$it") },
                 newReleases = (1..4).map { album("release-$it") },
@@ -407,7 +421,7 @@ class HomeSectionCategorizationTest {
     @Test
     fun keepListeningExpansionUsesSourceBrowseEndpointOrLocalItems() {
         val text = dummyText()
-        val songs = (1..4).map { song("listen-$it") }
+        val songs = (1..5).map { song("listen-$it") }
         val source = HomeSection(text.keepListening, songs, browseId = "FEmusic_listen_again_custom", params = "listen-params")
         val remote = HomeShelfBuilder.build(HomeUiState(data = listOf(source), keepListening = songs), text, 400.dp).single()
 

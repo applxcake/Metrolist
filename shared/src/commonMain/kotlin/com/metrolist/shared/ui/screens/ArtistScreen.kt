@@ -498,6 +498,7 @@ private fun LazyListScope.renderArtistSections(
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
                             isLatestRelease = title == "latest_release",
+                            songRows = if (title == topTracksSection) 5 else 4,
                             onItemsVisible = onItemsVisible,
                             continuationContent =
                                 if (title in loadableSections && sectionContinuation != null) {
@@ -872,6 +873,7 @@ private fun ArtistSectionContent(
     currentSongId: String?,
     isPlaying: Boolean,
     isLatestRelease: Boolean,
+    songRows: Int,
     onItemsVisible: ((List<YTItem>) -> Unit)?,
     continuationContent: (@Composable () -> Unit)?,
     onItemClick: (YTItem) -> Unit,
@@ -946,7 +948,7 @@ private fun ArtistSectionContent(
             }
         }
     } else if (items.all { it is SongItem }) {
-        val pages = remember(items) { items.chunked(5) }
+        val pages = remember(items, songRows) { items.chunked(songRows) }
         val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
         val flingBehavior = PagerDefaults.flingBehavior(pagerState)
         CarouselControls(
@@ -963,14 +965,14 @@ private fun ArtistSectionContent(
         ) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.heightIn(min = 280.dp).carouselScroll(pagerState, flingBehavior),
+                modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
                 contentPadding = PaddingValues(horizontal = horizontalPadding),
                 pageSpacing = 8.dp,
                 flingBehavior = flingBehavior,
                 verticalAlignment = Alignment.Top,
             ) { page ->
                 if (page == pages.size) {
-                    Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
                         continuationContent?.invoke()
                     }
                 } else {

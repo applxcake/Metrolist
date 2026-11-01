@@ -14,6 +14,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.HomeViewModel.HomeUiState
 
 object HomeShelfBuilder {
+    private const val MIN_KEEP_LISTENING_ITEMS = 5
+
     fun build(
         state: HomeUiState,
         text: HomeContentText,
@@ -69,17 +71,17 @@ object HomeShelfBuilder {
                         state.keepListening +
                             state.sections.filter { it.browseId?.startsWith("FEmusic_listen_again") == true }.flatMap { it.items }
                     ).distinctBy(::canonicalHomeItemId)
-                        .filter { seenItemKeys.add(canonicalHomeItemId(it)) }
-                if (uniqueKeepListening.isNotEmpty() && seenShelfTitles.add(text.keepListening.trim().lowercase())) {
+                        .filterNot { canonicalHomeItemId(it) in seenItemKeys }
+                if (uniqueKeepListening.size >= MIN_KEEP_LISTENING_ITEMS && seenShelfTitles.add(text.keepListening.trim().lowercase())) {
+                    seenItemKeys += uniqueKeepListening.map(::canonicalHomeItemId)
                     add(
                         HomeShelf(
                             key = "keep_listening",
                             title = text.keepListening,
                             items = uniqueKeepListening,
-                            style = HomeShelfStyle.SONG_GRID,
+                            style = HomeShelfStyle.CAROUSEL,
                             headerAction =
                                 if (listenAgainSection != null) HomeShelfHeaderAction.BROWSE else HomeShelfHeaderAction.LOCAL,
-                            rows = 2,
                             browseId = listenAgainSection?.browseId,
                             params = listenAgainSection?.params,
                         ),
@@ -282,7 +284,8 @@ object HomeShelfBuilder {
             }
 
             state.sections
-                .filter { it.hasTitle && isVisible(it.visibilityKey, it.title) }
+                // Listen again feeds the Keep listening shelf, which stays hidden below its minimum size.
+                .filter { it.hasTitle && it.browseId?.startsWith("FEmusic_listen_again") != true && isVisible(it.visibilityKey, it.title) }
                 .forEachIndexed { index, section ->
                     val sectionTitleKey = section.title.trim().lowercase()
                     run {
