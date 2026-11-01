@@ -76,6 +76,36 @@ fun LyricsDrawer(
     onClose: () -> Unit = { UiState.showLyricsDrawer = false },
     isVisible: Boolean = true,
 ) {
+    AnimatedVisibility(
+        visible = drawerOpen,
+        modifier = modifier.fillMaxHeight(),
+        enter =
+            expandHorizontally(
+                expandFrom = Alignment.End,
+                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
+            ) + fadeIn(animationSpec = tween(200)),
+        exit =
+            shrinkHorizontally(
+                shrinkTowards = Alignment.End,
+                animationSpec = tween(durationMillis = 250, easing = EaseOutCubic),
+            ) + fadeOut(animationSpec = tween(150)),
+    ) {
+        DesktopLyricsContent(
+            onClose = onClose,
+            colorScheme = colorScheme,
+            modifier = Modifier.width(animatedDrawerWidth),
+            isVisible = isVisible,
+        )
+    }
+}
+
+@Composable
+internal fun DesktopLyricsContent(
+    onClose: () -> Unit = { UiState.showLyricsDrawer = false },
+    colorScheme: ColorScheme = MaterialTheme.colorScheme,
+    modifier: Modifier = Modifier,
+    isVisible: Boolean = true,
+) {
     val activeSeedColor = UiState.seedColor
 
     val isImmersiveBg = Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID
@@ -103,205 +133,186 @@ fun LyricsDrawer(
     val headerTextColor = if (isImmersiveBg) Color.White else colorScheme.onSurface
     val headerIconTint = if (isImmersiveBg) Color.White.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant
 
-    AnimatedVisibility(
-        visible = drawerOpen,
+    Surface(
         modifier = modifier.fillMaxHeight(),
-        enter =
-            expandHorizontally(
-                expandFrom = Alignment.End,
-                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-            ) + fadeIn(animationSpec = tween(200)),
-        exit =
-            shrinkHorizontally(
-                shrinkTowards = Alignment.End,
-                animationSpec = tween(durationMillis = 250, easing = EaseOutCubic),
-            ) + fadeOut(animationSpec = tween(150)),
+        shape = RoundedCornerShape(16.dp),
+        color = if (isImmersiveBg) Color.Black else colorScheme.surface,
+        tonalElevation = 1.dp,
     ) {
-        Surface(
-            modifier =
-                Modifier
-                    .width(animatedDrawerWidth)
-                    .fillMaxHeight(),
-            shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
-            color = if (isImmersiveBg) Color.Black else colorScheme.surfaceContainer,
-            tonalElevation = 2.dp,
-        ) {
-            val drawerContent = @Composable {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    var showLyricsMenu by remember { mutableStateOf(false) }
-                    Surface(
-                        color = headerBg,
-                        shape = RoundedCornerShape(16.dp),
-                        tonalElevation = if (isImmersiveBg) 0.dp else 2.dp,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+        val drawerContent = @Composable {
+            Column(modifier = Modifier.fillMaxSize()) {
+                var showLyricsMenu by remember { mutableStateOf(false) }
+                Surface(
+                    color = headerBg,
+                    shape = RoundedCornerShape(16.dp),
+                    tonalElevation = if (isImmersiveBg) 0.dp else 2.dp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            stringResource(Res.string.lyrics),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = headerTextColor,
+                            modifier = Modifier.weight(1f),
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                stringResource(Res.string.lyrics),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = headerTextColor,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box {
-                                    IconButton(
-                                        onClick = { showLyricsMenu = !showLyricsMenu },
-                                        modifier = Modifier.size(36.dp),
-                                        shapes = IconButtonDefaults.shapes(),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.Outlined.MoreVert,
-                                            contentDescription = stringResource(Res.string.lyrics_menu),
-                                            modifier = Modifier.size(20.dp),
-                                            tint = headerIconTint,
-                                        )
-                                    }
-                                    LyricsActionsMenuCard(
-                                        expanded = showLyricsMenu,
-                                        colorScheme = colorScheme,
-                                        onDismiss = { showLyricsMenu = false },
-                                        onShowLyricsOffset = {
-                                            showLyricsMenu = false
-                                            LyricsState.showLyricsOffsetEditor = true
-                                        },
-                                    )
-                                }
+                            Box {
                                 IconButton(
-                                    onClick = {
-                                        showLyricsMenu = false
-                                        LyricsState.showLyricsOffsetEditor = false
-                                        onClose()
-                                    },
+                                    onClick = { showLyricsMenu = !showLyricsMenu },
                                     modifier = Modifier.size(36.dp),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Default.Close,
-                                        contentDescription = stringResource(Res.string.close),
+                                        MetrolistIcons.Outlined.MoreVert,
+                                        contentDescription = stringResource(Res.string.lyrics_menu),
                                         modifier = Modifier.size(20.dp),
                                         tint = headerIconTint,
                                     )
                                 }
+                                LyricsActionsMenuCard(
+                                    expanded = showLyricsMenu,
+                                    colorScheme = colorScheme,
+                                    onDismiss = { showLyricsMenu = false },
+                                    onShowLyricsOffset = {
+                                        showLyricsMenu = false
+                                        LyricsState.showLyricsOffsetEditor = true
+                                    },
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    showLyricsMenu = false
+                                    LyricsState.showLyricsOffsetEditor = false
+                                    onClose()
+                                },
+                                modifier = Modifier.size(36.dp),
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    contentDescription = stringResource(Res.string.close),
+                                    modifier = Modifier.size(20.dp),
+                                    tint = headerIconTint,
+                                )
                             }
                         }
                     }
+                }
 
-                    Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        val currentSongId = PlayerState.currentTrack?.id
-                        LaunchedEffect(
-                            currentSongId,
-                            drawerOpen,
-                            Settings.shared.lyricsProviderOrder,
-                            Settings.shared.lyricsEnabledProviders,
-                        ) {
-                            if (drawerOpen && currentSongId != null) {
-                                PlayerState.currentTrack?.let { track ->
-                                    val currentProvider =
-                                        LyricsState.currentLyricsProvider?.let {
-                                            LyricsProvider.parseTokenFromSettings(it)
-                                        }
-                                    val isCurrentProviderDisabled =
-                                        currentProvider in LyricsProvider.userConfigurable &&
-                                            currentProvider !in LyricsState.lyricsEnabledProviders
-                                    if (LyricsState.currentLyrics == null || isCurrentProviderDisabled) {
-                                        LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    val currentSongId = PlayerState.currentTrack?.id
+                    LaunchedEffect(
+                        currentSongId,
+                        Settings.shared.lyricsProviderOrder,
+                        Settings.shared.lyricsEnabledProviders,
+                    ) {
+                        if (currentSongId != null) {
+                            PlayerState.currentTrack?.let { track ->
+                                val currentProvider =
+                                    LyricsState.currentLyricsProvider?.let {
+                                        LyricsProvider.parseTokenFromSettings(it)
                                     }
+                                val isCurrentProviderDisabled =
+                                    currentProvider in LyricsProvider.userConfigurable &&
+                                        currentProvider !in LyricsState.lyricsEnabledProviders
+                                if (LyricsState.currentLyrics == null || isCurrentProviderDisabled) {
+                                    LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
                                 }
                             }
                         }
-                        DesktopLyricsContent(textColor = textBackgroundColor, isVisible = drawerOpen && isVisible)
-                        if (showLyricsMenu) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .clickable(
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                        ) { showLyricsMenu = false },
-                            )
-                        }
                     }
-
-                    AnimatedVisibility(
-                        visible = LyricsState.showLyricsOffsetEditor,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
-                    ) {
-                        LyricsOffsetEditor(
-                            offsetMs = LyricsState.currentLyricsOffsetMs,
-                            onOffsetChange = { offset ->
-                                LyricsState.updateLyricsOffset(offset)
-                            },
-                            onDone = { LyricsState.showLyricsOffsetEditor = false },
-                            contentColor = textBackgroundColor,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.fillMaxSize()) {
-                when (Settings.shared.playerBackgroundStyle) {
-                    PlayerBackgroundStyle.GRADIENT -> {
-                        PlayerGradientBackground(getGradientColors(activeSeedColor), animate = false) {
-                            drawerContent()
-                        }
-                    }
-
-                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                        PlayerGradientBackground(
-                            getGradientColors(activeSeedColor),
-                            animate = true,
-                            active = PlayerState.isPlaying && drawerOpen,
-                        ) {
-                            drawerContent()
-                        }
-                    }
-
-                    PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                    DesktopLyricsContent(textColor = textBackgroundColor, isVisible = isVisible)
+                    if (showLyricsMenu) {
                         Box(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX = 1.6f
-                                        scaleY = 1.6f
-                                    }.blur(60.dp),
-                        ) {
-                            AsyncImage(
-                                url = PlayerState.currentArtworkUrl ?: "",
-                                artworkPreview = PlayerState.artworkPreview,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop,
-                            )
-                        }
-                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                        drawerContent()
-                    }
-
-                    PlayerBackgroundStyle.LIQUID -> {
-                        LiquidBackground(
-                            artworkUrl = PlayerState.currentArtworkUrl,
-                            isPlaying = PlayerState.isPlaying,
-                            visible = drawerOpen,
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) { showLyricsMenu = false },
                         )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = LyricsState.showLyricsOffsetEditor,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    LyricsOffsetEditor(
+                        offsetMs = LyricsState.currentLyricsOffsetMs,
+                        onOffsetChange = { offset ->
+                            LyricsState.updateLyricsOffset(offset)
+                        },
+                        onDone = { LyricsState.showLyricsOffsetEditor = false },
+                        contentColor = textBackgroundColor,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (Settings.shared.playerBackgroundStyle) {
+                PlayerBackgroundStyle.GRADIENT -> {
+                    PlayerGradientBackground(getGradientColors(activeSeedColor), animate = false) {
                         drawerContent()
                     }
+                }
 
-                    PlayerBackgroundStyle.SOLID -> {
-                        Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
-                            drawerContent()
-                        }
+                PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
+                    PlayerGradientBackground(
+                        getGradientColors(activeSeedColor),
+                        animate = true,
+                        active = PlayerState.isPlaying,
+                    ) {
+                        drawerContent()
+                    }
+                }
+
+                PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = 1.6f
+                                    scaleY = 1.6f
+                                }.blur(60.dp),
+                    ) {
+                        AsyncImage(
+                            url = PlayerState.currentArtworkUrl ?: "",
+                            artworkPreview = PlayerState.artworkPreview,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+                    drawerContent()
+                }
+
+                PlayerBackgroundStyle.LIQUID -> {
+                    LiquidBackground(
+                        artworkUrl = PlayerState.currentArtworkUrl,
+                        isPlaying = PlayerState.isPlaying,
+                        visible = true,
+                    )
+                    drawerContent()
+                }
+
+                PlayerBackgroundStyle.SOLID -> {
+                    Box(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer)) {
+                        drawerContent()
                     }
                 }
             }

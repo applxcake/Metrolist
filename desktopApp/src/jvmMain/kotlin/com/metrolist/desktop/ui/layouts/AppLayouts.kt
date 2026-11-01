@@ -7,11 +7,28 @@
     ExperimentalMaterial3Api::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class,
     ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
 )
 
 package com.metrolist.desktop.ui.layouts
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,17 +49,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.state.app.DesktopNavigation
@@ -53,6 +77,8 @@ import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
+import com.metrolist.desktop.ui.components.DesktopLyricsContent
+import com.metrolist.desktop.ui.components.DesktopQueueContent
 import com.metrolist.desktop.ui.components.DeviceConnectModalSideSheet
 import com.metrolist.desktop.ui.components.DeviceConnectSideSheet
 import com.metrolist.desktop.ui.components.LyricsDrawer
@@ -62,6 +88,7 @@ import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.VideoMiniViewer
 import com.metrolist.desktop.ui.components.deviceConnectSideSheetWidth
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_sidebar
@@ -88,6 +115,7 @@ import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationId
 import com.metrolist.shared.ui.navigation.screenForNavigationId
 import org.jetbrains.compose.resources.stringResource
+import java.awt.Cursor
 
 data class LayoutState(
     val searchText: String,
@@ -103,6 +131,7 @@ private var selectedNavId by
     mutableStateOf(
         if (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab()) == "LIBRARY") NavigationId.LIBRARY else NavigationId.HOME,
     )
+private var isSidebarExpanded by mutableStateOf(false)
 
 private fun currentSelectedNavIndex(
     visibleItems: List<NavItem>,
@@ -181,9 +210,20 @@ private fun DesktopNavigationScaffold(
             )
         }
 
+    val displayedItems =
+        if (!isNavigationRail || isSidebarExpanded || LibraryState.isEditingSidebar) {
+            allItems
+        } else {
+            allItems.filter { item ->
+                item.key != NavigationId.LISTEN_TOGETHER &&
+                    item.key != NavigationId.STATISTICS &&
+                    item.key != NavigationId.HISTORY
+            }
+        }
+
     AdaptiveNavigationScaffold(
         layout = adaptiveLayout,
-        items = allItems,
+        items = displayedItems,
         selectedKey = selectedNavId,
         onSelect = { id ->
             val destination = screenForNavigationId(id) ?: return@AdaptiveNavigationScaffold
@@ -207,27 +247,80 @@ private fun DesktopNavigationScaffold(
                 Modifier
             }
         },
-        isSidebarExpanded = false,
-        isSidebarExpandable = false,
-        navigationHeader = {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                IconButton(
-                    onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
-                    modifier = Modifier.size(36.dp),
-                    shapes = IconButtonDefaults.shapes(),
+        isSidebarExpanded = isSidebarExpanded || LibraryState.isEditingSidebar,
+        isSidebarExpandable = true,
+        onToggleSidebar = {
+            if (LibraryState.isEditingSidebar) {
+                LibraryState.isEditingSidebar = false
+            }
+            isSidebarExpanded = !isSidebarExpanded
+        },
+        navigationHeader = { type ->
+            if (type == NavigationSuiteType.WideNavigationRailExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Icon(
-                        imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                        contentDescription =
-                            stringResource(
-                                if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
-                            ),
-                        tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    IconButton(
+                        onClick = {
+                            if (LibraryState.isEditingSidebar) {
+                                LibraryState.isEditingSidebar = false
+                            }
+                            isSidebarExpanded = false
+                        },
+                        modifier = Modifier.size(48.dp),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.MenuOpen,
+                            contentDescription = stringResource(Res.string.close),
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
+                        modifier = Modifier.size(36.dp),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
+                            contentDescription =
+                                stringResource(
+                                    if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
+                                ),
+                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    IconButton(
+                        onClick = {
+                            LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar
+                            if (LibraryState.isEditingSidebar) {
+                                isSidebarExpanded = true
+                            }
+                        },
+                        modifier = Modifier.size(36.dp),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            imageVector = if (LibraryState.isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
+                            contentDescription =
+                                stringResource(
+                                    if (LibraryState.isEditingSidebar) Res.string.done else Res.string.edit_sidebar,
+                                ),
+                            tint = if (LibraryState.isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         },
@@ -365,6 +458,39 @@ private fun WindowScope.AdaptiveDesktopLayout(
 }
 
 @Composable
+private fun PaneResizeHandle(
+    onDrag: (Float) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val resizeCursor = remember { PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR)) }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .width(12.dp)
+                .pointerHoverIcon(resizeCursor)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onDoubleClick = onReset,
+                    onClick = {},
+                ).draggable(
+                    orientation = Orientation.Horizontal,
+                    interactionSource = interactionSource,
+                    state = rememberDraggableState { delta -> onDrag(delta) },
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        VerticalDragHandle(
+            interactionSource = interactionSource,
+        )
+    }
+}
+
+@Composable
 private fun ColumnScope.MainLayoutContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
@@ -372,48 +498,136 @@ private fun ColumnScope.MainLayoutContent(
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
-        val availablePlayerDrawerWidth =
-            if (UiState.showPersistentPlayerDrawer && UiState.showLyricsDrawer) {
-                availableSupportingWidth / 2
-            } else {
-                availableSupportingWidth
-            }
         val playerDrawersOverlayContent = availableSupportingWidth < 280.dp
         val overlayWidth = maxWidth
         val deviceConnectWidth = deviceConnectSideSheetWidth(maxWidth)
         val deviceConnectOverlaysContent = maxWidth - deviceConnectWidth < LayoutConstants.MinimumPrimaryPaneWidth
+
         SideEffect {
             if (!PlayerState.isExpanded) {
                 UiState.playerPanels.canShowBoth = availableSupportingWidth >= 560.dp
             }
             UiState.isDeviceConnectPanelModal = deviceConnectOverlaysContent
         }
+
+        val isQueueOpen = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
+        val isLyricsOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
+        val density = LocalDensity.current
+
+        var queuePaneWidth by remember { mutableStateOf(360.dp) }
+        var lyricsPaneWidth by remember { mutableStateOf(360.dp) }
+
+        val maxQueueWidth =
+            if (isQueueOpen && isLyricsOpen) {
+                (availableSupportingWidth - lyricsPaneWidth).coerceAtLeast(280.dp)
+            } else {
+                availableSupportingWidth.coerceAtLeast(280.dp)
+            }
+        val maxLyricsWidth =
+            if (isQueueOpen && isLyricsOpen) {
+                (availableSupportingWidth - queuePaneWidth).coerceAtLeast(280.dp)
+            } else {
+                availableSupportingWidth.coerceAtLeast(280.dp)
+            }
+
         Box(Modifier.fillMaxSize()) {
             Row(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(colorScheme.surfaceContainer),
+                        .background(colorScheme.surfaceContainer)
+                        .padding(8.dp),
             ) {
                 StandardContentSurface(
                     route = route,
                     layoutState = layoutState,
                     colorScheme = colorScheme,
-                    modifier = Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
 
                 if (!playerDrawersOverlayContent) {
-                    PersistentPlayerDrawer(
-                        colorScheme = colorScheme,
-                        availableWidth = availablePlayerDrawerWidth,
-                        modifier = Modifier.fillMaxHeight(),
-                    )
+                    AnimatedVisibility(
+                        visible = isQueueOpen,
+                        enter =
+                            expandHorizontally(
+                                expandFrom = Alignment.End,
+                                animationSpec =
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                            ) + fadeIn(animationSpec = tween(200)),
+                        exit =
+                            shrinkHorizontally(
+                                shrinkTowards = Alignment.End,
+                                animationSpec =
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                            ) + fadeOut(animationSpec = tween(150)),
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            PaneResizeHandle(
+                                onDrag = { deltaPx ->
+                                    val deltaDp = with(density) { -deltaPx.toDp() }
+                                    queuePaneWidth = (queuePaneWidth + deltaDp).coerceIn(280.dp, maxQueueWidth)
+                                },
+                                onReset = { queuePaneWidth = 360.dp },
+                            )
+                            DesktopQueueContent(
+                                onDismiss = { UiState.showPersistentPlayerDrawer = false },
+                                colorScheme = colorScheme,
+                                modifier =
+                                    Modifier
+                                        .width(
+                                            queuePaneWidth.coerceIn(280.dp, maxQueueWidth),
+                                        ).fillMaxHeight(),
+                            )
+                        }
+                    }
 
-                    LyricsDrawer(
-                        colorScheme = colorScheme,
-                        availableWidth = availablePlayerDrawerWidth,
-                        modifier = Modifier.fillMaxHeight(),
-                    )
+                    AnimatedVisibility(
+                        visible = isLyricsOpen,
+                        enter =
+                            expandHorizontally(
+                                expandFrom = Alignment.End,
+                                animationSpec =
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                            ) + fadeIn(animationSpec = tween(200)),
+                        exit =
+                            shrinkHorizontally(
+                                shrinkTowards = Alignment.End,
+                                animationSpec =
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                            ) + fadeOut(animationSpec = tween(150)),
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            PaneResizeHandle(
+                                onDrag = { deltaPx ->
+                                    val deltaDp = with(density) { -deltaPx.toDp() }
+                                    lyricsPaneWidth = (lyricsPaneWidth + deltaDp).coerceIn(280.dp, maxLyricsWidth)
+                                },
+                                onReset = { lyricsPaneWidth = 360.dp },
+                            )
+                            DesktopLyricsContent(
+                                onClose = { UiState.showLyricsDrawer = false },
+                                colorScheme = colorScheme,
+                                modifier =
+                                    Modifier
+                                        .width(
+                                            lyricsPaneWidth.coerceIn(280.dp, maxLyricsWidth),
+                                        ).fillMaxHeight(),
+                                isVisible = !PlayerState.isExpanded && !UiState.videoFullscreenObscuresPlayer,
+                            )
+                        }
+                    }
                 }
 
                 if (!deviceConnectOverlaysContent) {
@@ -445,7 +659,8 @@ private fun StandardContentSurface(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = colorScheme.surfaceContainer,
+        color = colorScheme.surface,
+        tonalElevation = 1.dp,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val navigator = LocalNavigator.current

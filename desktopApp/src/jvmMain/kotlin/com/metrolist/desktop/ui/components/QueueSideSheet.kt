@@ -149,9 +149,9 @@ internal fun DesktopQueueContent(
 
     Surface(
         modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
-        color = colorScheme.surfaceContainerLowest,
-        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(16.dp),
+        color = colorScheme.surface,
+        tonalElevation = 1.dp,
     ) {
         Box(Modifier.fillMaxSize()) {
             QueueScreen(

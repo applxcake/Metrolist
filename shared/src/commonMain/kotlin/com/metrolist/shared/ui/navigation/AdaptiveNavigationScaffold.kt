@@ -4,7 +4,10 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.WideNavigationRailItemDefaults
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteColors
@@ -407,12 +411,21 @@ private fun <T> DesktopWideNavigationScaffold(
     LaunchedEffect(isSidebarExpanded) {
         if (isSidebarExpanded) railState.expand() else railState.collapse()
     }
+    val animatedWidth by animateDpAsState(
+        targetValue = if (isSidebarExpanded) WideNavigationRailExpandedWidth else WideNavigationRailCollapsedWidth,
+        animationSpec =
+            spring(
+                dampingRatio = 0.82f,
+                stiffness = 380f,
+            ),
+        label = "sidebarWidth",
+    )
 
     Row(modifier = modifier) {
         Surface(
             modifier =
                 Modifier
-                    .width(if (isSidebarExpanded) WideNavigationRailExpandedWidth else WideNavigationRailCollapsedWidth)
+                    .width(animatedWidth)
                     .fillMaxHeight(),
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
@@ -459,10 +472,11 @@ private fun <T> DesktopWideNavigationScaffold(
                                 containerColor = Color.Transparent,
                             ),
                         contentPadding =
-                            PaddingValues(
-                                start = 4.dp,
-                                end = if (isSidebarExpanded) 4.dp else 0.dp,
-                            ),
+                            if (isSidebarExpanded) {
+                                PaddingValues(horizontal = 4.dp)
+                            } else {
+                                PaddingValues(0.dp)
+                            },
                     ) {
                         if (isEditing && onReorderFinished != null && onToggleVisibility != null) {
                             val itemKeys = items.map { it.key }
@@ -504,18 +518,42 @@ private fun <T> DesktopWideNavigationScaffold(
                                     selected = selected,
                                     onClick = { onSelect(item.key) },
                                     icon = {
-                                        Icon(
-                                            imageVector = if (selected) item.selectedIcon else item.icon,
-                                            contentDescription = null,
-                                        )
+                                        AnimatedContent(
+                                            targetState = selected,
+                                            contentAlignment = Alignment.Center,
+                                            transitionSpec = {
+                                                (
+                                                    fadeIn(animationSpec = tween(180)) +
+                                                        scaleIn(
+                                                            initialScale = 0.8f,
+                                                            animationSpec =
+                                                                spring(
+                                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                    stiffness = Spring.StiffnessMediumLow,
+                                                                ),
+                                                        )
+                                                ) togetherWith (
+                                                    fadeOut(animationSpec = tween(120)) +
+                                                        scaleOut(
+                                                            targetScale = 0.85f,
+                                                            animationSpec = tween(120),
+                                                        )
+                                                )
+                                            },
+                                            contentKey = { it },
+                                        ) { isSelected ->
+                                            Icon(
+                                                imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                                contentDescription = null,
+                                            )
+                                        }
                                     },
                                     label = {
                                         Text(
-                                            item.label,
+                                            text = item.label,
                                             textAlign = if (isSidebarExpanded) TextAlign.Start else TextAlign.Center,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     },
                                     railExpanded = isSidebarExpanded,
@@ -525,7 +563,21 @@ private fun <T> DesktopWideNavigationScaffold(
                                         } else {
                                             NavigationItemIconPosition.Top
                                         },
-                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    colors =
+                                        WideNavigationRailItemDefaults.colors(
+                                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            selectedTextColorTopIconPosition = MaterialTheme.colorScheme.onSurface,
+                                            selectedTextColorStartIconPosition = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            selectedIndicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ),
+                                    modifier =
+                                        if (isSidebarExpanded) {
+                                            Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        } else {
+                                            Modifier.padding(vertical = 4.dp)
+                                        },
                                 )
                             }
                         }
@@ -541,7 +593,15 @@ private fun <T> DesktopWideNavigationScaffold(
                 }
             }
         }
-        content()
+        Box(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+        ) {
+            content()
+        }
     }
 }
 

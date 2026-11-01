@@ -208,6 +208,7 @@ kotlin {
                 implementation(libs.foundation)
                 implementation(libs.material3)
                 implementation(libs.material3.adaptive)
+                implementation(libs.material3.adaptive.layout)
                 implementation(libs.ui)
                 implementation(libs.components.resources)
             }
