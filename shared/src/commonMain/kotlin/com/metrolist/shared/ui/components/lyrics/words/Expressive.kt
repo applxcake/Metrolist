@@ -9,9 +9,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -19,14 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -34,19 +36,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
-
-private data class HyphenGroupWord(
-    val pos: Int,
-    val size: Int,
-    val isLast: Boolean,
-    val groupStartMs: Long,
-    val groupEndMs: Long,
-)
 
 private fun String.containsRtl(): Boolean = isRtlText(this)
 
@@ -113,14 +108,6 @@ private class ExpressiveClusterStatics(
     val height: FloatArray,
 )
 
-private class ExpressiveWholeLineWordBounds(
-    val left: FloatArray,
-    val top: FloatArray,
-    val right: FloatArray,
-    val bottom: FloatArray,
-    val found: BooleanArray,
-)
-
 private class ExpressiveHyphenGroups(
     val hasGroup: BooleanArray,
     val pos: IntArray,
@@ -148,6 +135,28 @@ internal fun ExpressiveWordAnimation(
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
 ) {
+    val useOgRtlEngine = remember(mainText) { mainText.containsRtl() || mainText.containsJoinedIndic() }
+    if (useOgRtlEngine) {
+        OgRtlExpressiveWordAnimation(
+            mainText = mainText,
+            words = words,
+            isActiveLine = isActiveLine,
+            positionProvider = positionProvider,
+            adjustedEndTimeMs = adjustedEndTimeMs,
+            lyricStyle = lyricStyle,
+            lineColor = lineColor,
+            expressiveAccent = expressiveAccent,
+            focusedAlpha = focusedAlpha,
+            alignment = alignment,
+            textMeasurer = textMeasurer,
+            isPlaying = isPlaying,
+            romanizedWords = romanizedWords,
+            romanizedText = romanizedText,
+            showSyllableRomanization = showSyllableRomanization,
+        )
+        return
+    }
+
     val latestPosition by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle, density) { with(density) { lyricStyle.fontSize.toPx() } }
@@ -407,11 +416,6 @@ internal fun ExpressiveWordAnimation(
                 }
             }
 
-        val drawWholeLine =
-            remember(formattedMainText) {
-                formattedMainText.containsRtl() || formattedMainText.containsJoinedIndic()
-            }
-
         val clusterStatics =
             remember(
                 textLayoutResult,
@@ -455,35 +459,6 @@ internal fun ExpressiveWordAnimation(
                     heightArr[i] = bounds.height
                 }
                 ExpressiveClusterStatics(visible, lineIdxArr, leftArr, topArr, widthArr, heightArr)
-            }
-
-        val wholeLineWordBounds =
-            remember(drawWholeLine, effectiveWords.size, clusterCount, charToWordData, clusterStatics) {
-                val wCount = effectiveWords.size
-                val lefts = FloatArray(wCount) { Float.MAX_VALUE }
-                val tops = FloatArray(wCount) { Float.MAX_VALUE }
-                val rights = FloatArray(wCount) { Float.MIN_VALUE }
-                val bottoms = FloatArray(wCount) { Float.MIN_VALUE }
-                val found = BooleanArray(wCount)
-                if (drawWholeLine) {
-                    val (wordIdxMap, _, _) = charToWordData
-                    for (i in 0 until clusterCount) {
-                        if (!clusterStatics.visible[i]) continue
-                        val wIdx = wordIdxMap[i]
-                        if (wIdx in 0 until wCount) {
-                            val l = clusterStatics.left[i]
-                            val t = clusterStatics.top[i]
-                            val r = l + clusterStatics.width[i]
-                            val b = t + clusterStatics.height[i]
-                            if (l < lefts[wIdx]) lefts[wIdx] = l
-                            if (r > rights[wIdx]) rights[wIdx] = r
-                            if (t < tops[wIdx]) tops[wIdx] = t
-                            if (b > bottoms[wIdx]) bottoms[wIdx] = b
-                            found[wIdx] = true
-                        }
-                    }
-                }
-                ExpressiveWholeLineWordBounds(lefts, tops, rights, bottoms, found)
             }
 
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
@@ -652,49 +627,6 @@ internal fun ExpressiveWordAnimation(
                     }
             }
 
-            if (drawWholeLine) {
-                drawText(
-                    textLayoutResult = textLayoutResult,
-                    topLeft = padOffset,
-                    color = unlitColor,
-                    shadow = LyricsClearShadow,
-                )
-                for (wIdx in 0 until effectiveCount) {
-                    if (!wholeLineWordBounds.found[wIdx]) continue
-                    val isSung = wordIsSung[wIdx]
-                    val isAct = wordIsActive[wIdx]
-                    val sungFactor = wordSungFactors[wIdx]
-                    val left = wholeLineWordBounds.left[wIdx] + extraPaddingPx
-                    val top = wholeLineWordBounds.top[wIdx] + extraPaddingPx
-                    val right = wholeLineWordBounds.right[wIdx] + extraPaddingPx
-                    val bottom = wholeLineWordBounds.bottom[wIdx] + extraPaddingPx
-                    if (isSung) {
-                        clipRect(left = left, top = top, right = right, bottom = bottom) {
-                            drawText(
-                                textLayoutResult = textLayoutResult,
-                                topLeft = padOffset,
-                                color = expressiveAccent,
-                                shadow = LyricsClearShadow,
-                            )
-                        }
-                    } else if (isAct && sungFactor > 0f) {
-                        clipRect(left = left, top = top, right = right, bottom = bottom) {
-                            drawText(
-                                textLayoutResult = textLayoutResult,
-                                topLeft = padOffset,
-                                color =
-                                    baseColorCache.get(
-                                        expressiveAccent,
-                                        effFocusedAlpha + (1f - effFocusedAlpha) * sungFactor,
-                                    ),
-                                shadow = LyricsClearShadow,
-                            )
-                        }
-                    }
-                }
-                return@Canvas
-            }
-
             val (wordIdxMap, charInWordMap, wordLenMap) = charToWordData
             for (wordIdx in words.indices) {
                 wordWobbles[wordIdx] = experimentalWordWobble(words[wordIdx], smoothPosition)
@@ -845,14 +777,13 @@ internal fun ExpressiveWordAnimation(
                     if (!isWordSung && charLp > 0f && charLp < 1f && cWidth > 0.5f) {
                         val fXL = cWidth * charLp
                         val eW = (cWidth * 0.45f).coerceAtLeast(1f)
-                        val sWL = (fXL - eW).coerceAtLeast(0f)
                         val baseColor = baseColorCache.get(expressiveAccent, baseAlpha)
                         val wipeBrush =
                             Brush.linearGradient(
                                 0f to litColor,
                                 1f to baseColor,
-                                start = Offset(sWL, 0f),
-                                end = Offset(maxOf(sWL + 0.5f, fXL), 0f),
+                                start = Offset(fXL - eW, 0f),
+                                end = Offset(maxOf(fXL - eW + 0.5f, fXL), 0f),
                             )
                         drawText(
                             textLayoutResult = letterLayouts[i],
@@ -940,6 +871,418 @@ internal fun ExpressiveWordAnimation(
                     unlitColor = unlitColor,
                     lineColor = Color.Unspecified,
                     curSimpleState = 1f,
+                    expressiveAccent = expressiveAccent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OgRtlExpressiveWordAnimation(
+    mainText: String,
+    words: List<WordTimestamp>,
+    isActiveLine: Boolean,
+    positionProvider: () -> Long,
+    adjustedEndTimeMs: Long?,
+    lyricStyle: TextStyle,
+    lineColor: () -> Color,
+    expressiveAccent: Color,
+    focusedAlpha: () -> Float,
+    alignment: TextAlign,
+    textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = false,
+) {
+    val currentPositionProvider by rememberUpdatedState(positionProvider)
+    val density = LocalDensity.current
+    val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
+    val gradientWidth = fontSizePx * 0.4f
+    val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val widthPx = constraints.maxWidth
+        if (widthPx <= 0) return@BoxWithConstraints
+
+        val formattedMainText =
+            rememberFormattedMainText(
+                mainText = mainText,
+                words = words,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
+                lyricStyle = lyricStyle,
+                textMeasurer = textMeasurer,
+                widthPx = widthPx,
+            )
+
+        val textLayoutResult =
+            remember(formattedMainText, lyricStyle, widthPx) {
+                textMeasurer.measure(
+                    text = AnnotatedString(formattedMainText),
+                    style = lyricStyle,
+                    softWrap = true,
+                    constraints = Constraints(minWidth = widthPx, maxWidth = widthPx),
+                )
+            }
+
+        val metrics = remember(textLayoutResult) { WordLineMetrics(textLayoutResult) }
+        val lineCount = metrics.lineCount
+        val lineLefts = metrics.lineLefts
+        val lineRights = metrics.lineRights
+        val lineStarts = metrics.lineStarts
+        val lineWidths = metrics.lineWidths
+        val totalWidth = metrics.totalWidth
+        val lineIsRtl = metrics.lineIsRtl
+        val lineBaselines = metrics.lineBaselines
+        val lineBottoms = metrics.lineBottoms
+
+        val alignedSyllables =
+            remember(words, formattedMainText) { alignSyllablesForFormatting(words, formattedMainText) }
+
+        val romanClusters =
+            rememberRomanClusters(
+                showSyllableRomanization = showSyllableRomanization,
+                alignedSyllables = alignedSyllables,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                textMeasurer = textMeasurer,
+                lyricStyle = lyricStyle,
+                expressiveAccent = expressiveAccent,
+            )
+
+        val hasSyllableRomanization =
+            showSyllableRomanization && romanClusters.isNotEmpty()
+
+        val lineExtraHeight =
+            remember(hasSyllableRomanization, fontSizePx) {
+                if (hasSyllableRomanization) (fontSizePx * 1.05f) else 0f
+            }
+
+        val reconstructedWords =
+            remember(alignedSyllables, formattedMainText) {
+                reconstructWords(alignedSyllables, formattedMainText)
+            }
+
+        val charPositionMaps =
+            rememberCharXMap(
+                mainText = formattedMainText,
+                textLayoutResult = textLayoutResult,
+                lineCount = lineCount,
+                lineIsRtl = lineIsRtl,
+                lineStarts = lineStarts,
+                alignedSyllables = alignedSyllables,
+                romanClusters = romanClusters,
+                alignment = alignment,
+            )
+        val charXMap = charPositionMaps.charXMap
+        val romanStartShift = charPositionMaps.romanStartShift
+
+        fun globalX(offset: Int): Float {
+            if (offset < 0) return 0f
+            return charXMap[offset.coerceIn(0, charXMap.size - 1)]
+        }
+
+        val sylBounds =
+            remember(alignedSyllables, charXMap, textLayoutResult, formattedMainText) {
+                buildSyllableBounds(alignedSyllables, charXMap, textLayoutResult, formattedMainText)
+            }
+
+        val clusters =
+            remember(
+                formattedMainText,
+                textLayoutResult,
+                reconstructedWords,
+                alignedSyllables,
+                lyricStyle,
+            ) {
+                val metaList = buildInitialClusterMetas(formattedMainText, textLayoutResult, lineIsRtl)
+
+                for ((wordIdx, word) in reconstructedWords.withIndex()) {
+                    val wordText = word.syllables.joinToString("") { it.syllable.text }
+                    val isWordJoining = isJoiningScript(wordText)
+                    for (syl in word.syllables) {
+                        val sylText = syl.syllable.text
+                        if (sylText.isEmpty()) continue
+
+                        val isJoining = isWordJoining || isJoiningScript(sylText)
+                        val sylStartMs = (syl.syllable.startTime * 1000).toLong()
+                        val sylEndMs = (syl.syllable.endTime * 1000).toLong()
+
+                        for (m in metasInRange(metaList, syl.startOffset, syl.endOffset)) {
+                            val isWhitespace = formattedMainText[m.start].isWhitespace()
+                            val joiningMeta = !isWhitespace && isJoining
+                            m.isHeavy = true
+                            m.isJoiningScript = joiningMeta
+                            m.wordIndex = if (!isWhitespace) wordIdx else -1
+                            m.wordStartMs = if (joiningMeta) word.wordStartTimeMs else sylStartMs
+                            m.wordEndMs = if (joiningMeta) word.wordEndTimeMs else sylEndMs
+                        }
+                    }
+                }
+
+                buildVisualClusters(
+                    metaList = metaList,
+                    alignedSyllables = alignedSyllables,
+                    formattedMainText = formattedMainText,
+                    lineBaselines = lineBaselines,
+                    lyricStyle = lyricStyle,
+                    expressiveAccent = expressiveAccent,
+                    textMeasurer = textMeasurer,
+                )
+            }
+
+        val lineStartTime = remember(words) { words.firstOrNull()?.let { (it.startTime * 1000).toLong() } ?: 0L }
+        val lineEndTime = remember(words) { words.lastOrNull()?.let { (it.endTime * 1000).toLong() } ?: 0L }
+        val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
+
+        val animState = remember(mainText) { LyricAnimationState() }
+        val playbackSpeed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+        val activeSylIdxState = rememberActiveSyllableIdxState(alignedSyllables) { currentPositionProvider() }
+        val activeInfoState =
+            rememberActiveSylInfoState(activeSylIdxState, alignedSyllables, textLayoutResult, formattedMainText)
+        val activeSylProgressState =
+            rememberActiveSylProgressState(activeSylIdxState, alignedSyllables) { currentPositionProvider() }
+
+        val lineEndX = if (alignedSyllables.isEmpty()) 0f else globalX(alignedSyllables.last().endOffset)
+        val lastSylIdx = alignedSyllables.lastIndex
+        val lineStartMs =
+            alignedSyllables.firstOrNull()?.let { (it.syllable.startTime * 1000).toLong() } ?: Long.MAX_VALUE
+        val reachedLineEnd by remember(lineStartMs) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                val currentPosition = currentPositionProvider()
+                currentPosition > 0L && currentPosition >= lineStartMs
+            }
+        }
+
+        LaunchWiperAnimation(
+            animState = animState,
+            isActiveLine = isActiveLine,
+            alignedSyllables = alignedSyllables,
+            sylBounds = sylBounds,
+            totalWidth = totalWidth,
+            isPlaying = isPlaying,
+            playbackSpeed = playbackSpeed,
+            activeSylIdxState = activeSylIdxState,
+            currentPositionProvider = { currentPositionProvider() },
+            lineEndX = lineEndX,
+            reachedLineEnd = reachedLineEnd,
+        )
+
+        LaunchLineColorAnimations(
+            animState = animState,
+            isActiveLine = isActiveLine,
+            lineStartTime = lineStartTime,
+            effectiveEndTimeMs = effectiveEndTimeMs,
+            currentPositionProvider = { currentPositionProvider() },
+        )
+
+        LaunchedEffect(Unit) { animState.isFirstRun = false }
+
+        val curGX by animState.globalX.asState()
+        val finishing = { !isActiveLine && reachedLineEnd && lastSylIdx >= 0 && curGX in 1f..(lineEndX - 0.5f) }
+        val curColorState by animState.colorState.asState()
+        val curSimpleState by animState.simpleState.asState()
+
+        val litColorCache = remember { ColorAlphaCache() }
+        val unlitColorCache = remember { ColorAlphaCache() }
+        val pastBrushCache = remember { SolidColorCache() }
+        val unlitBrushCache = remember { SolidColorCache() }
+        val activeUnlitBrushCache = remember { SolidColorCache() }
+        val activeUnlitColorCache = remember { ColorAlphaCache() }
+        val statics =
+            remember(
+                clusters,
+                romanStartShift,
+                lineExtraHeight,
+                lineIsRtl,
+                lineLefts,
+                lineRights,
+                lineStarts,
+                lineWidths,
+            ) {
+                buildClusterStatics(
+                    clusters = clusters,
+                    romanStartShift = romanStartShift,
+                    lineExtraHeight = lineExtraHeight,
+                    lineIsRtl = lineIsRtl,
+                    lineLefts = lineLefts,
+                    lineRights = lineRights,
+                    lineStarts = lineStarts,
+                    lineWidths = lineWidths,
+                    computePivotY = {
+                        it.subLayout.size.height
+                            .toFloat()
+                    },
+                )
+            }
+        val wipeScratch = remember { WipeResult() }
+        val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
+        val romanStatics =
+            remember(
+                romanLines,
+                charXMap,
+                formattedMainText,
+                romanStartShift,
+                lineBaselines,
+                lineBottoms,
+                lineLefts,
+                lineRights,
+                lineStarts,
+                lineIsRtl,
+                alignment,
+                widthPx,
+                lineCount,
+                fontSizePx,
+                lineExtraHeight,
+                totalWidth,
+                extraPaddingPx,
+            ) {
+                buildRomanStatics(
+                    romanLines = romanLines,
+                    charXMap = charXMap,
+                    mainText = formattedMainText,
+                    romanStartShift = romanStartShift,
+                    lineBaselines = lineBaselines,
+                    lineBottoms = lineBottoms,
+                    lineLefts = lineLefts,
+                    lineRights = lineRights,
+                    lineStarts = lineStarts,
+                    lineIsRtl = lineIsRtl,
+                    alignment = alignment,
+                    canvasWidthPx = widthPx.toFloat(),
+                    lineCount = lineCount,
+                    fontSizePx = fontSizePx,
+                    lineExtraHeight = lineExtraHeight,
+                    totalWidth = totalWidth,
+                    extraPaddingPx = extraPaddingPx,
+                )
+            }
+
+        Canvas(
+            modifier =
+                Modifier
+                    .lyricsWordCanvasLayout(
+                        mainText = mainText,
+                        textLayoutResult = textLayoutResult,
+                        lineCount = lineCount,
+                        lineExtraHeight = lineExtraHeight,
+                        hasSyllableRomanization = hasSyllableRomanization,
+                        fontSizePx = fontSizePx,
+                        extraPaddingPx = extraPaddingPx,
+                    ).graphicsLayer {
+                        clip = false
+                    },
+        ) {
+            val isFinishing = finishing()
+            val showActiveWipe = isActiveLine || isFinishing
+            val activeInfo = if (showActiveWipe) activeInfoState.value else null
+            val wipeSylIdx = if (isFinishing) lastSylIdx else (activeInfo?.index ?: -1)
+            val wipeLineIdx = if (isFinishing) lineCount - 1 else (activeInfo?.lineIdx ?: -1)
+            val isActiveSylLastOfLine = activeInfo?.isLastOfLine ?: false
+            val activeSylProgress = if (showActiveWipe) activeSylProgressState.value else 0f
+
+            val litColor = litColorCache.get(expressiveAccent, 1f)
+            val unlitColor = unlitColorCache.get(expressiveAccent, focusedAlpha())
+            val pastColor = if (curColorState <= 0f) litColor else lerp(litColor, unlitColor, curColorState)
+            val lineColorValue = if (showActiveWipe) Color.Unspecified else lineColor()
+            val inactiveBrush =
+                if (!showActiveWipe) {
+                    SolidColor(lerp(lineColorValue, expressiveAccent, curSimpleState.coerceIn(0f, 1f)))
+                } else {
+                    null
+                }
+
+            val pastBrush = pastBrushCache.get(pastColor)
+            val unlitBrush = unlitBrushCache.get(unlitColor)
+            val startAlpha = focusedAlpha()
+            val fadeAlpha = (startAlpha + (1f - startAlpha) * activeSylProgress.coerceIn(0f, 1f)).coerceIn(startAlpha, 1f)
+            val activeUnlitColor =
+                if (isActiveLine && wipeSylIdx != -1) {
+                    activeUnlitColorCache.get(expressiveAccent, fadeAlpha)
+                } else {
+                    unlitColor
+                }
+            val activeUnlitBrush = activeUnlitBrushCache.get(activeUnlitColor)
+
+            val n = clusters.size
+            for (idx in 0 until n) {
+                val vc = clusters[idx]
+                val isRtlLine = statics.isRtlLine[idx]
+                val lgs = statics.lineStart[idx]
+                val lw = statics.lineWidth[idx]
+                val topLeft = Offset(statics.baseX[idx] + extraPaddingPx, statics.baseY[idx] + extraPaddingPx)
+
+                val lastSylIdxOfCluster = if (vc.lastSyllableIndex != -1) vc.lastSyllableIndex else vc.syllableIndex
+                val isPastSylCluster =
+                    (wipeLineIdx != -1 && vc.lineIdx < wipeLineIdx) ||
+                        (isActiveLine && wipeSylIdx != -1 && lastSylIdxOfCluster != -1 && lastSylIdxOfCluster < wipeSylIdx)
+                val isActiveSylCluster = isActiveLine && wipeSylIdx != -1 && lastSylIdxOfCluster == wipeSylIdx
+                val clusterUnlitBrush =
+                    when {
+                        isPastSylCluster -> pastBrush
+                        isActiveSylCluster -> activeUnlitBrush
+                        else -> unlitBrush
+                    }
+                val clusterUnlitColor =
+                    when {
+                        isPastSylCluster -> pastColor
+                        isActiveSylCluster -> activeUnlitColor
+                        else -> unlitColor
+                    }
+
+                if (inactiveBrush != null) {
+                    drawClusterText(
+                        vc = vc,
+                        topLeft = topLeft,
+                        brush = inactiveBrush,
+                        shadow = LyricsClearShadow,
+                    )
+                } else {
+                    drawWipeText(
+                        vc = vc,
+                        topLeft = topLeft,
+                        isRtlLine = isRtlLine,
+                        lineStart = lgs,
+                        lineWidth = lw,
+                        localStart = statics.localStart[idx],
+                        localEnd = statics.localEnd[idx],
+                        activeSylIdx = wipeSylIdx,
+                        activeLineIdx = wipeLineIdx,
+                        curGX = curGX,
+                        isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                        activeSylProgress = if (isFinishing) 1f else activeSylProgress,
+                        gradientWidth = gradientWidth,
+                        pastBrush = pastBrush,
+                        unlitBrush = clusterUnlitBrush,
+                        litColor = litColor,
+                        unlitColor = clusterUnlitColor,
+                        wipe = wipeScratch,
+                        shadow = LyricsClearShadow,
+                    )
+                }
+            }
+
+            if (romanLines.isNotEmpty()) {
+                drawRomanizedWordClusters(
+                    romanStatics = romanStatics,
+                    isActiveLine = showActiveWipe,
+                    activeSylIdx = wipeSylIdx,
+                    activeLineIdx = wipeLineIdx,
+                    curGX = curGX,
+                    isActiveSylLastOfLine = isActiveSylLastOfLine || isFinishing,
+                    activeSylProgress = if (isFinishing) 1f else activeSylProgress,
+                    gradientWidth = gradientWidth,
+                    pastBrush = pastBrush,
+                    unlitBrush = unlitBrush,
+                    litColor = litColor,
+                    unlitColor = unlitColor,
+                    lineColor = lineColorValue,
+                    curSimpleState = curSimpleState,
                     expressiveAccent = expressiveAccent,
                 )
             }
