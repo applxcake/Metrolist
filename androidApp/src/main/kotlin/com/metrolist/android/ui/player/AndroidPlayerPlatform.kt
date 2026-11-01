@@ -125,13 +125,26 @@ class AndroidPlayerPlatform(
         val crossfade = playerConnection.crossfadeState.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
         val nextArtwork by remember(crossfade, currentSongId) {
             derivedStateOf {
-                crossfade.value
-                    ?.nextSongFor(currentSongId)
-                    ?.thumbnail
+                val transition = crossfade.value ?: return@derivedStateOf null
+                if (transition.progress >= 1f) {
+                    null
+                } else if (transition.nextSong.id == currentSongId) {
+                    transition.outgoingSong?.thumbnail
+                } else {
+                    transition.nextSong.thumbnail
+                }
             }
         }
         return remember(nextArtwork, crossfade) {
-            PlayerArtworkCrossfade(nextArtworkUrl = nextArtwork, progressProvider = { crossfade.value?.progress ?: 0f })
+            PlayerArtworkCrossfade(
+                nextArtworkUrl = nextArtwork,
+                progressProvider = {
+                    val transition = crossfade.value
+                    transition?.let {
+                        if (it.nextSong.id == currentSongId) 1f - it.progress else it.progress
+                    } ?: 0f
+                },
+            )
         }
     }
 

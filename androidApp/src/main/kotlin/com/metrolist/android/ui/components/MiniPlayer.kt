@@ -55,11 +55,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,7 +85,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -130,6 +131,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -145,8 +147,6 @@ import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
-import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
-import com.metrolist.shared.ui.components.sliders.progressAtPixel
 import com.metrolist.shared.ui.haptics.HapticFeedbackManager
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
@@ -164,9 +164,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import kotlin.math.PI
 import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 
 private val MiniPlayerProgressDiameter = 48.dp
 
@@ -192,6 +190,53 @@ fun MiniPlayer(
     val isListenTogetherGuest = isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST
     val isMuted = volume <= 0.01f
     val isPlaybackLoading by playerConnection.isPlaybackLoading.collectAsState(initial = false)
+    val currentPosition by playerConnection.currentPosition.collectAsState(initial = 0L)
+    val duration by playerConnection.duration.collectAsState(initial = 0L)
+    val playbackSpeed by playerConnection.playbackSpeedFlow.collectAsState(initial = 1f)
+    val castState by playerConnection.castState.collectAsState()
+    val interpolationSpeed = if (castState.isConnected) 1f else playbackSpeed
+    val latestPosition by rememberUpdatedState(currentPosition)
+    val latestSpeed by rememberUpdatedState(interpolationSpeed)
+    val latestDuration by rememberUpdatedState(duration)
+    val displayedPosition by
+        produceState(
+            currentPosition,
+            currentSong?.id,
+            duration,
+            interpolationSpeed,
+            isPlaying,
+            isPlaybackLoading,
+            currentPosition.takeUnless {
+                isPlaying &&
+                    !isPlaybackLoading
+            },
+        ) {
+            value = currentPosition
+            if (isPlaying && !isPlaybackLoading) {
+                var sampledPosition = currentPosition
+                var sampleFrameNanos = 0L
+                while (true) {
+                    withFrameNanos { frameNanos ->
+                        val newSample = latestPosition
+                        if (newSample != sampledPosition || sampleFrameNanos == 0L) {
+                            sampledPosition = newSample
+                            sampleFrameNanos = frameNanos
+                        }
+                        value =
+                            interpolatePlaybackPosition(
+                                sampledPositionMs = sampledPosition,
+                                elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
+                                playbackSpeed = latestSpeed,
+                                durationMs = latestDuration,
+                            )
+                    }
+                }
+            }
+        }
+    val rawProgress = if (duration > 0L) (displayedPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
+    val progress = remember(rawProgress) { derivedStateOf { rawProgress } }
+    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
     val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
@@ -205,11 +250,23 @@ fun MiniPlayer(
     val song = SongMetadataState.apply(currentSong!!)
     val nextArtworkUrl by remember(crossfadeState, song.id) {
         derivedStateOf {
-            crossfadeState.value
-                ?.nextSongFor(song.id)
-                ?.thumbnail
+            val transition = crossfadeState.value ?: return@derivedStateOf null
+            if (transition.progress >= 1f) {
+                null
+            } else if (transition.nextSong.id == song.id) {
+                transition.outgoingSong?.thumbnail
+            } else {
+                transition.nextSong.thumbnail
+            }
         }
     }
+    val artworkCrossfadeProgress =
+        remember(crossfadeState, song.id) {
+            {
+                val transition = crossfadeState.value
+                if (transition?.nextSong?.id == song.id) 1f - transition.progress else transition?.progress ?: 0f
+            }
+        }
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
@@ -218,18 +275,6 @@ fun MiniPlayer(
     val layoutDirection = LocalLayoutDirection.current
     val useDesktopUi = LocalUseDesktopUi.current
     val isModern = Settings.shared.miniPlayerType == MiniPlayerType.MODERN && !useDesktopUi
-    var progressWidthPx by remember { mutableIntStateOf(0) }
-    val progressLengthPx =
-        if (isModern) (with(LocalDensity.current) { MiniPlayerProgressDiameter.toPx() } * PI).roundToInt() else progressWidthPx
-    val progress =
-        playerConnection.progress.collectPlaybackDisplayState(miniPlayerActive) {
-            progressAtPixel(it, progressLengthPx)
-        }
-    val bufferedProgress =
-        playerConnection.bufferedProgress.collectPlaybackDisplayState(miniPlayerActive && !isModern) {
-            progressAtPixel(it, progressLengthPx)
-        }
-
     val dragOffset = remember { mutableStateOf(Offset.Zero) }
     var offsetResetJob by remember { mutableStateOf<Job?>(null) }
     val animationSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow) }
@@ -294,12 +339,11 @@ fun MiniPlayer(
                 ),
     ) {
         MiniPlayerCard(
-            modifier = Modifier.onSizeChanged { progressWidthPx = it.width },
             currentSong = song,
             marqueeModifier = marqueeModifier,
             nextArtworkUrl = nextArtworkUrl,
             active = miniPlayerActive,
-            artworkCrossfadeProgress = { crossfadeState.value?.progress ?: 0f },
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
             isPlaying = isPlaying,
             isPlaybackLoading = isPlaybackLoading && miniPlayerActive,
             progress = { progress.value },

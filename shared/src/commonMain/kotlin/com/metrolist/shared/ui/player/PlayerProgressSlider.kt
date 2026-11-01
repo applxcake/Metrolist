@@ -17,8 +17,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -28,6 +31,7 @@ import androidx.compose.ui.semantics.stateDescription
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.playback_position_time
+import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
@@ -54,16 +58,54 @@ internal fun PlayerProgressSlider(
     val positionActive = LocalPlayerPositionActive.current
     var trackWidthPx by remember { mutableIntStateOf(0) }
     val progressWidthPx = trackWidthPx
-    val progress =
-        key(songId) {
-            viewModel.currentPosition.collectPlaybackDisplayState(positionActive) { position ->
-                progressAtPixel(if (duration > 0L) position.toFloat() / duration else 0f, progressWidthPx)
+    val currentPosition by key(songId) { viewModel.currentPosition.collectWhilePlayerActive(positionActive) }
+    val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
+    val interpolationSpeed = if (isCasting) 1f else playbackSpeed
+    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
+    val isProgressAnimating = active && isPlaying && !isPlaybackLoading
+    val latestPosition by rememberUpdatedState(currentPosition)
+    val latestSpeed by rememberUpdatedState(interpolationSpeed)
+    val latestDuration by rememberUpdatedState(duration)
+    val displayedPosition by
+        produceState(
+            currentPosition,
+            songId,
+            duration,
+            interpolationSpeed,
+            isProgressAnimating,
+            currentPosition.takeUnless { isProgressAnimating },
+        ) {
+            value = currentPosition
+            if (isProgressAnimating) {
+                var sampledPosition = currentPosition
+                var sampleFrameNanos = 0L
+                while (true) {
+                    withFrameNanos { frameNanos ->
+                        val newSample = latestPosition
+                        if (newSample != sampledPosition || sampleFrameNanos == 0L) {
+                            sampledPosition = newSample
+                            sampleFrameNanos = frameNanos
+                        }
+                        value =
+                            interpolatePlaybackPosition(
+                                sampledPositionMs = sampledPosition,
+                                elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
+                                playbackSpeed = latestSpeed,
+                                durationMs = latestDuration,
+                            )
+                    }
+                }
             }
+        }
+    val progress =
+        if (duration > 0L) {
+            progressAtPixel(displayedPosition.toFloat() / duration, progressWidthPx)
+        } else {
+            0f
         }
     val currentSecond by key(songId) {
         viewModel.currentPosition.collectPlaybackDisplayState(positionActive) { it.coerceAtLeast(0L) / 1_000L }
     }
-    val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
     val bufferedProgress by viewModel.bufferedProgress.collectPlaybackDisplayState(positionActive) {
         progressAtPixel(it, progressWidthPx)
     }
@@ -86,8 +128,8 @@ internal fun PlayerProgressSlider(
                         stateDescription = timeDescription
                     },
             // Only seed in composition; subsequent samples update SliderState through the provider.
-            value = remember { progress.value },
-            valueProvider = { if (isDraggingSlider) sliderValue else progress.value },
+            value = remember { progress },
+            valueProvider = { if (isDraggingSlider) sliderValue else progress },
             onValueChange = { newValue ->
                 if (canSeek) {
                     isDraggingSlider = true

@@ -390,6 +390,28 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun heldCrossfadePreloadStaysPausedUntilFadeInAndUsesBothOutputGains() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        player.setVolume(0.8f)
+        player.setSleepTimerGain(0.5f)
+        underlyingPlayer().playWhenReady = true
+        assertTrue(player.startNextPlayback())
+        player.holdNextPlaybackAtStart()
+        player.pause()
+        player.resume()
+        assertFalse(incoming.playWhenReady)
+        player.setCrossfadeVolumes(25f, 75f)
+        assertEquals(0.1f, underlyingPlayer().volume, 0.00001f)
+        assertEquals(0.3f, incoming.volume, 0.00001f)
+        player.resumeNextPlayback()
+        assertTrue(incoming.playWhenReady)
+    }
+
+    @Test
     fun preparedSuccessorStartsInEndCallbackBeforeQueueCompletionIsCollected() {
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
         ExoPlaybackPlayer::class.java

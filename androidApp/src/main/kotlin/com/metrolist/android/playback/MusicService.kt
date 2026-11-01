@@ -707,6 +707,11 @@ class MusicService :
         serviceScope.launch { castManager.seekTo(positionMs) }
     }
 
+    fun seekTo(positionMs: Long) {
+        transitions.cancelAndroidCrossfade()
+        player.seekTo(positionMs)
+    }
+
     fun setCastVolume(volume: Float) {
         serviceScope.launch { castManager.setVolume(volume) }
     }

@@ -744,6 +744,9 @@ class MusicPlayerRestoreTest {
                     ),
                 )
 
+            assertTrue(player.isPreloadedNextActive(token))
+            assertFalse(player.isPreloadedNextActive(token.copy(generation = token.generation + 1L)))
+            assertEquals(0L, player.nextPlayerPosition)
             val queue = MusicQueue().apply { setQueue(listOf(current, next)) }
             player.seekTo(500L)
             player.pause()
@@ -761,6 +764,7 @@ class MusicPlayerRestoreTest {
             assertTrue(player.currentPosition.value < 500L)
             // The paused preload is resumed by promotion, so observers must never see a paused handoff.
             assertTrue(player.isPlaying.value)
+            assertFalse(player.isPreloadedNextActive(token))
             assertFalse(player.swapToNext(token, nextResource) { queue.getNext() })
             assertEquals(1, queue.currentIndex.value)
         } finally {
