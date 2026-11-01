@@ -343,6 +343,7 @@ class MediaSessionPlayer(
     private val onQueueChanged: (replacesQueue: Boolean) -> Unit = {},
     private val artworkUri: (String?) -> Uri? = { it?.let(::canonicalArtworkUrl)?.toUri() },
     private val mediaItemResolver: (MediaItem) -> SongItem? = { null },
+    currentArtworkUri: (String?) -> Uri? = artworkUri,
     private val automotivePlaybackRequestGate: AutomotivePlaybackRequestGate? = null,
     private val isAutomotiveSongBlocked: (SongItem) -> Boolean = BlockedContent::isBlocked,
     private val isDeviceConnectFollowing: () -> Boolean = { false },
@@ -361,7 +362,7 @@ class MediaSessionPlayer(
     private val timelineCache = MediaSessionTimelineCache(artworkUri)
     private var publishedTimeline: Timeline? = null
     private val currentItemCache = MediaSessionItemCache(artworkUri)
-    private val metadataItemCache = MediaSessionItemCache(artworkUri)
+    private val metadataItemCache = MediaSessionItemCache(currentArtworkUri)
     private val timelineDurationPublicationTracker = TimelineDurationPublicationTracker()
     private val castTimelineDurationPublicationTracker = CastTimelineDurationPublicationTracker()
 

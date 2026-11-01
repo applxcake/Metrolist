@@ -28,12 +28,15 @@ import java.util.concurrent.ConcurrentHashMap
 internal fun mediaArtworkUri(
     context: Context,
     url: String?,
-): Uri? = mediaArtworkUri(context.packageName, url)
+    isCurrent: Boolean = false,
+): Uri? = mediaArtworkUri(context.packageName, url, isCurrent)
 
 internal fun mediaArtworkUri(
     packageName: String,
     url: String?,
+    isCurrent: Boolean = false,
 ): Uri? {
+    if (isCurrent) MediaArtworkProvider.currentArtwork = url?.let { canonicalArtworkUrl(it) to it }
     if (url == null) return null
     val uri = url.toUri()
     if (uri.scheme == "content" || uri.scheme == "android.resource") return uri
@@ -60,6 +63,10 @@ class MediaArtworkProvider : ContentProvider() {
     companion object {
         // Cached artwork reveals listening history, so only trusted connected media controllers may read it.
         internal val allowedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        // Queue and Auto browsing can evict approvals while the current metadata still holds its URI.
+        @Volatile
+        internal var currentArtwork: Pair<String, String>? = null
         private val approvedArtwork =
             object : LinkedHashMap<String, String>(32, 0.75f, true) {
                 override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 2_000
@@ -86,7 +93,10 @@ class MediaArtworkProvider : ContentProvider() {
             throw SecurityException()
         }
         val key = uri.getQueryParameter("key") ?: throw FileNotFoundException()
-        val url = synchronized(approvedArtwork) { approvedArtwork[key] } ?: throw FileNotFoundException()
+        val url =
+            currentArtwork?.takeIf { it.first == key }?.second
+                ?: synchronized(approvedArtwork) { approvedArtwork[key] }
+                ?: throw FileNotFoundException()
         val appContext = context ?: throw FileNotFoundException()
         return try {
             runBlocking(Dispatchers.IO) {
