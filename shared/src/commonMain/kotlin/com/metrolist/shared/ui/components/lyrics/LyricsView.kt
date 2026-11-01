@@ -1040,7 +1040,7 @@ fun LyricsView(
                                 .fadingEdge(
                                     top = fadeTop,
                                     bottom = fadeBottom,
-                                    blendMode = if (isLiquidBackground) BlendMode.Plus else BlendMode.SrcOver,
+                                    blendMode = if (isPlusLighter) BlendMode.Plus else BlendMode.SrcOver,
                                 ),
                     ) {
                         if (!isLrcSynced) {
