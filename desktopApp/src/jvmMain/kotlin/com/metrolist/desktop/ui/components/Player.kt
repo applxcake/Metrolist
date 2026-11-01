@@ -518,9 +518,9 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
     ) {
         Text(
             text = formatDuration(displayPosition),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 52.dp),
+            modifier = Modifier.widthIn(min = 40.dp),
             textAlign = TextAlign.Center,
         )
         PlayerSlider(
@@ -555,9 +555,9 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
         )
         Text(
             text = formatDuration(playerDuration),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 52.dp),
+            modifier = Modifier.widthIn(min = 40.dp),
             textAlign = TextAlign.Center,
         )
     }
@@ -1192,38 +1192,28 @@ fun StandardBottomPlayer(
                         }
                     }
 
-                    val songInfoWeight =
-                        when {
-                            isMedium || isExpanded -> 1.2f
-                            else -> 1f
-                        }
-                    val controlsWeight =
-                        when {
-                            isMedium -> 1.1f
-                            else -> 1f
-                        }
-
                     if (swapControls) {
-                        controlsSection(Modifier.weight(controlsWeight))
+                        actionsSection(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
                         Spacer(Modifier.width(sectionGap))
-                        songInfoSection(Modifier.weight(songInfoWeight), true)
-                        if (isWide) Spacer(Modifier.width(sectionGap))
+                        controlsSection(Modifier.wrapContentWidth(Alignment.CenterHorizontally))
+                        Spacer(Modifier.width(sectionGap))
+                        songInfoSection(Modifier.weight(1f), true)
                     } else {
-                        songInfoSection(Modifier.weight(songInfoWeight), false)
+                        songInfoSection(Modifier.weight(1f), false)
                         Spacer(Modifier.width(sectionGap))
-                        controlsSection(Modifier.weight(controlsWeight))
-                        if (isWide) Spacer(Modifier.width(sectionGap))
-                    }
-
-                    if (isWide) {
-                        // Reserve enough width for all five primary actions and overflow.
-                        actionsSection(Modifier.width(300.dp))
+                        controlsSection(Modifier.wrapContentWidth(Alignment.CenterHorizontally))
+                        Spacer(Modifier.width(sectionGap))
+                        actionsSection(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
                     }
                 }
-            }
-
-            if (!isWide) {
-                actionsSection(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             }
         }
     }

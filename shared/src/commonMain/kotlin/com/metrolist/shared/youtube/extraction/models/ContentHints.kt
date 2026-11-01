@@ -42,7 +42,8 @@ fun SongItem.toContentHints(wantVideo: Boolean? = null): ContentHints {
         playbackClientOverrideId =
             devtoolsPlaybackSelection
                 .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID || it == PlaybackClientCatalog.SABR_FIRST_ID }
-                ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null },
+                ?.takeIf { PlaybackClientCatalog.findDevtoolsOverride(it) != null }
+                ?: if (liveHint == true) "ANDROID" else null,
         sabrFirst = devtoolsPlaybackSelection == PlaybackClientCatalog.SABR_FIRST_ID,
         wantVideo = !uploaded && (wantVideo ?: (isVideoSong || liveHint == true)),
         maxVideoHeight =

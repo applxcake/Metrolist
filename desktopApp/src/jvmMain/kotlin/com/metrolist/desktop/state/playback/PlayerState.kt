@@ -59,6 +59,7 @@ import com.metrolist.shared.generated.resources.playback_error_unable_to_play_li
 import com.metrolist.shared.generated.resources.sponsorblock_skipped
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
@@ -2369,10 +2370,14 @@ object PlayerState {
         forceDirect: Boolean = false,
         audioQuality: AudioQuality? = null,
     ): PlaybackResource? {
+        val isLiveStream = hints.isLive == true || song?.isLive == true
         val playbackHints =
             hints.copy(
+                isLive = if (isLiveStream) true else hints.isLive,
                 wantVideo = hints.wantVideo && Settings.shared.musicVideoPlaybackEnabled,
-                playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
+                playbackClientOverrideId =
+                    if (forceDirect) null
+                    else forcedPlaybackClientId() ?: if (isLiveStream) "ANDROID" else null,
                 sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
         val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality, forceDirect)
@@ -3217,7 +3222,9 @@ object PlayerState {
                                 thumbnail = info.thumbnail,
                                 duration = info.durationSeconds,
                                 album = null,
-                                musicVideoType = info.musicVideoType ?: MUSIC_VIDEO_TYPE_VIDEO,
+                                musicVideoType =
+                                    info.musicVideoType
+                                        ?: if (info.isLive) MUSIC_VIDEO_TYPE_LIVE else MUSIC_VIDEO_TYPE_VIDEO,
                             )
                         }
                             ?: withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
