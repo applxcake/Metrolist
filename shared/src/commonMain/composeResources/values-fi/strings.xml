@@ -1274,7 +1274,7 @@
     <string name="cd_playback_position">Toiston sijainti</string>
     <string name="cd_account_menu">Tilivalikko</string>
     <string name="playback_error">Virhe toistossa</string>
-    <string name="spotify_login_title">Kirjaudu sisään - Spotify</string>
+    <string name="spotify_login_title">Kirjaudu sisään - Spotify</string>
     <string name="spotify_webview_not_writable">Spotifyhin ei voida kirjautua, sillä sen WebView-profiili ei ole kirjoitettavissa.</string>
     <string name="filter_channels">Kanavat</string>
     <string name="app_language">Sovelluksen kieli</string>
@@ -1557,7 +1557,7 @@
     <string name="shortcuts_volume">Äänenvoimakkuus</string>
     <string name="shortcuts_music_video">Musiikkivideo</string>
     <string name="shortcuts_navigation_interface">Navigaatio ja käyttöliittymä</string>
-    <string name="shortcut_play_pause">Toista / Pysäytä</string>
+    <string name="shortcut_play_pause">Toista / Pysäytä</string>
     <string name="shortcut_seek_backward_forward">Hyppää 5s eteen- / taaksepäin</string>
     <string name="shortcut_jump_percent" formatted="false">Hyppää 0\u0025 – 90 \u0025:iin</string>
     <string name="shortcut_next_track">Seuraava kappale</string>
@@ -1565,7 +1565,7 @@
     <string name="shortcut_toggle_shuffle">Laita sekoitus päälle/pois</string>
     <string name="shortcut_volume_up_down">Nosta tai laske äänenvoimakkuutta 10\u0025</string>
     <string name="shortcut_volume_step">Äänenvoimakkuuden askellus</string>
-    <string name="shortcut_mute_unmute">Mykistä / poista mykistys</string>
+    <string name="shortcut_mute_unmute">Mykistä / poista mykistys</string>
     <string name="shortcut_toggle_video">Vaihda videon tilaa</string>
     <string name="shortcut_toggle_fullscreen_video">Siirry / poistu koko näytöstä</string>
     <string name="shortcut_toggle_captions">Laita tekstitykset päälle/pois</string>
@@ -1700,9 +1700,9 @@
     <string name="tray_show_miniplayer">Näytä minisoitin</string>
     <string name="tray_settings">Asetukset</string>
     <string name="tray_quit_metrolist">Sulje Metrolist</string>
-    <string name="sign_in_discord">Kirjaudu sisään - Discord</string>
+    <string name="sign_in_discord">Kirjaudu sisään - Discord</string>
     <string name="discord_sign_in_unavailable">Discord-kirjautuminen ei ole saatavilla</string>
-    <string name="sign_in_youtube_music">Kirjaudu sisään - Youtube Music</string>
+    <string name="sign_in_youtube_music">Kirjaudu sisään - Youtube Music</string>
     <string name="webview_cleanup_failed">WebView-kirjautumisprofiilia ei voitu poistaa.</string>
     <string name="clearing_signin_session">Tyhjennetään keskeytettyä kirjautumisprofiilia…</string>
     <string name="signin_cleanup_failed">Kirjautumissession tyhjentäminen epäonnistui.</string>
@@ -1814,7 +1814,7 @@
     <string name="import_error_invalid_youtube_url">Virheellinen YouTube-soittolistan URL-osoite</string>
     <string name="import_error_no_tracks_recognized">Annetusta tekstistä tai linkistä ei löytynyt kappaleita</string>
     <string name="import_default_imported_playlist_title">Soittolista tuotu</string>
-    <string name="import_source_text_file">Teksti / Tiedosto</string>
+    <string name="import_source_text_file">Teksti / Tiedosto</string>
     <string name="import_error_no_tracks_to_import">Ei tuotavia kappaleita</string>
     <string name="import_error_no_library_matches">Yhdellekään kappaleelle ei löytynyt vastaavuuksia</string>
     <string name="import_error_generic">Tuonti epäonnistui</string>
@@ -1837,7 +1837,7 @@
     <string name="video_stats_color_space">Väriavaruus</string>
     <string name="video_stats_stream_source">Striimin lähde</string>
     <string name="video_stats_media_stream">Mediastriimi</string>
-    <string name="video_stats_position_vol">Sijainti / Vol</string>
+    <string name="video_stats_position_vol">Sijainti / Vol</string>
     <string name="video_stats_date">Päivämäärä</string>
     <string name="album_type">Albumi</string>
     <string name="music_video_type">Musiikkivideo</string>
@@ -2071,7 +2071,6 @@
     <string name="audio_track_playback_params">Käytä laitteen audioprosessointia</string>
     <string name="import_error_playlist_tracks_unavailable">Soittolistan kappaleita ei voitu ladata palvelusta %1$s. Vie soittolista ja liitä kappaleluettelo.</string>
     <string name="import_error_album_tracks_unavailable">Albumin kappaleita ei voitu ladata palvelusta %1$s. Vie albumi ja liitä kappaleluettelo.</string>
-
     <string name="verified_artists">Vahvistetut artistit</string>
     <string name="onboarding_welcome_privacy_description">Määritä yksityisyysasetuksesi ennen ensimmäistä kuuntelua.</string>
     <string name="import_notification_progress_channel_name">Soittolistojen tuonnin edistyminen</string>
