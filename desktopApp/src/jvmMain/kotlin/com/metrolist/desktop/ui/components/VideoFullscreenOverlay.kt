@@ -83,6 +83,7 @@ import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.close_video_fullscreen
 import com.metrolist.shared.generated.resources.copy_debug_info
@@ -388,23 +389,16 @@ private fun VideoPlayerArea(
 
             // Subtitle Overlay
             if (PlayerState.isSubtitleActive && !showLyrics) {
-                val playbackPos by PlayerState.playbackPosition.collectAsState()
                 val castState by PlayerState.castManager.state.collectAsState()
-                val rawPosition =
-                    if (PlayerState.isVideoActive) {
-                        val stats = PlayerState.getVideoStats()
-                        if (stats.videoPtsMs > 0L) stats.videoPtsMs else playbackPos
-                    } else {
-                        playbackPos
-                    }
                 val smoothPosition =
                     rememberCaptionLyricsPositionState(
                         lyrics = LyricsState.currentLyricsEntries,
+                        currentPositionFlow = PlayerState.playbackPosition,
                         timingOffsetMs = LyricsState.currentLyricsOffsetMs,
-                        currentPosition = rawPosition,
                         isPlaying = PlayerState.isPlaying,
                         songId = PlayerState.currentTrack?.id,
                         isCasting = castState.isConnected,
+                        finalLineDurationMs = LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS,
                     )
                 val animatedBottomPadding by animateDpAsState(
                     targetValue = if (areControlsVisible) 220.dp else 120.dp,

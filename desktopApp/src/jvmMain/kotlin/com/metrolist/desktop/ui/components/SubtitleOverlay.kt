@@ -63,7 +63,7 @@ fun SubtitleOverlay(
 
     val lineEndTime =
         if (currentLine != null) {
-            LyricsUtils.getLineEndTime(currentLine, nextLine)
+            LyricsUtils.getLineEndTime(currentLine, nextLine, LyricsUtils.FINAL_DYNAMIC_LINE_DURATION_MS)
         } else {
             0L
         }
