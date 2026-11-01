@@ -64,6 +64,35 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun localPreparationRomanizesWithoutRequestingMissingTranslations() =
+        runBlocking {
+            Settings.shared.lyricsRomanizationEnabled = true
+            Settings.shared.lyricsRomanizeLanguages = "Korean:true"
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Automatic"
+            Settings.shared.lyricsAiTargetLanguage = "fr"
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    error("Local preparation must not use the translator")
+                },
+            ).use { client ->
+                val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                val original = listOf(LyricsEntry(10_000, "안녕", translatedText = "Bonjour"))
+                var failures = 0
+                val prepared = repository.enrichLyricsEntries("song", original, allowRemoteTranslation = false) { failures++ }
+                assertEquals("annyeong", prepared.single().romanizedText)
+                assertEquals("Bonjour", prepared.single().translatedText)
+                assertEquals(10_000L, prepared.single().time)
+                assertEquals(0, requests)
+                assertEquals(0, failures)
+            }
+        }
+
+    @Test
     fun videoSpecificLyricsRespectDisabledConfigurableProviders() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -620,7 +649,48 @@ class LyricsRepositoryTest {
     }
 
     @Test
-    fun automaticSelectionPrefersWordsOverEarlierLines() =
+    fun storedBetterLyricsOrderWinsBeforeRicherFallbacks() =
+        runTest {
+            Settings.shared.lyricsProviderOrder = "BetterLyrics,Lyprio"
+            Settings.shared.lyricsEnabledProviders = "BETTERLYRICS,LYPRIO"
+            val calls = mutableListOf<LyricsProvider>()
+            val preferred = LyricsWithProvider("[00:01]Preferred original lyrics", "BetterLyrics")
+            val fallback =
+                LyricsWithProvider(
+                    MlxBuilder().line(1_000, 2_000, words = listOf(MlxWord("Fallback words", 1_000, 2_000))).build(),
+                    "Lyprio/KUGOU",
+                )
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider {
+                        calls += provider
+                        if (provider == LyricsProvider.BETTERLYRICS) {
+                            delay(4_000)
+                            return preferred
+                        }
+                        return fallback
+                    }
+                }
+            HttpClient(MockEngine { error("No network expected") }).use { client ->
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client))
+                val updates = mutableListOf<LyricsWithProvider>()
+                assertEquals(preferred, repository.getLyrics("video", "Song", "Artist", null, onLyricsAvailable = { updates += it }))
+                assertEquals(listOf(preferred), updates)
+                assertEquals(listOf(LyricsProvider.BETTERLYRICS), calls)
+                assertEquals(4_000L, testScheduler.currentTime)
+            }
+        }
+
+    @Test
+    fun configuredOrderPrefersEarlierLinesOverLaterWords() =
         runBlocking {
             val calls = mutableListOf<LyricsProvider>()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line").build()
@@ -662,14 +732,14 @@ class LyricsRepositoryTest {
                         preferredProviders = listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS),
                     )
 
-                assertEquals("LYRICSPLUS", result?.provider)
-                assertEquals(wordSynced, result?.lyrics)
-                assertEquals(listOf(LyricsProvider.YOUTUBE, LyricsProvider.LYRICSPLUS), calls)
+                assertEquals("YOUTUBE", result?.provider)
+                assertEquals(lineSynced, result?.lyrics)
+                assertEquals(listOf(LyricsProvider.YOUTUBE), calls)
             }
         }
 
     @Test
-    fun automaticResultsArriveBeforeSlowerProvidersAndOnlyImprove() =
+    fun firstUsableResultStopsTheOrderedSearch() =
         runTest {
             val providers =
                 listOf(
@@ -702,10 +772,7 @@ class LyricsRepositoryTest {
                         provider: LyricsProvider,
                         isVideoContext: Boolean,
                     ): LyricsWithProvider {
-                        if (provider == LyricsProvider.LYRICSPLUS) {
-                            assertEquals(listOf(results[1], results[2]), updates.map { it.second.lyrics })
-                            delay(5_000)
-                        }
+                        if (provider == LyricsProvider.LYRICSPLUS) delay(5_000)
                         return LyricsWithProvider(results[providers.indexOf(provider)], provider.name)
                     }
                 }
@@ -719,14 +786,14 @@ class LyricsRepositoryTest {
                         preferredProviders = providers,
                         onLyricsAvailable = { updates += testScheduler.currentTime to it },
                     )
-                assertEquals(listOf(0L, 0L, 5_000L), updates.map { it.first })
-                assertEquals(listOf(results[1], results[2], results[4]), updates.map { it.second.lyrics })
+                assertEquals(listOf(0L), updates.map { it.first })
+                assertEquals(listOf(results[1]), updates.map { it.second.lyrics })
                 assertEquals(updates.last().second, result)
             }
         }
 
     @Test
-    fun usableLyricsArePublishedBeforeTwoLaterProvidersTimeOut() =
+    fun usableLyricsDoNotWaitForLowerPriorityProviders() =
         runTest {
             val updates = mutableListOf<LyricsWithProvider>()
             val fetcher =
@@ -758,14 +825,15 @@ class LyricsRepositoryTest {
                             updates += it
                         },
                     )
-                assertEquals(20_000L, testScheduler.currentTime)
+                assertEquals(0L, testScheduler.currentTime)
                 assertEquals(updates.single(), result)
             }
         }
 
     @Test
-    fun videoSpecificLyricsArePublishedBeforeLaterProvidersTimeOut() =
+    fun videoSpecificLyricsStopAtFirstUsableProvider() =
         runTest {
+            Settings.shared.lyricsEnabledProviders = "NONE"
             val updates = mutableListOf<LyricsWithProvider>()
             val fetcher =
                 object : LyricsFetcher {
@@ -805,7 +873,7 @@ class LyricsRepositoryTest {
                             updates += it
                         },
                     )
-                assertTrue(testScheduler.currentTime >= 10_000L)
+                assertEquals(0L, testScheduler.currentTime)
                 assertEquals(updates.single(), result)
             }
         }
@@ -958,9 +1026,9 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun pendingLyprioCanUpgradeFallbacksAndWinWordTimingTies() =
+    fun pendingPreferredProviderWinsRegardlessOfFallbackTiming() =
         runTest {
-            val words = MlxBuilder().meta("Lyprio").line(1_000, 2_000, words = listOf(MlxWord("Words", 1_000, 2_000))).build()
+            val preferred = MlxBuilder().meta("Lyprio").line(1_000, "Preferred line").build()
             val fallbacks =
                 listOf(
                     MlxBuilder().meta("Fallback").unsyncedLine("Plain").build(),
@@ -984,7 +1052,7 @@ class LyricsRepositoryTest {
                             calls += provider
                             if (provider == LyricsProvider.LYPRIO) {
                                 delay(4_000.milliseconds)
-                                return LyricsWithProvider(words, "Lyprio")
+                                return LyricsWithProvider(preferred, "Lyprio")
                             }
                             assertEquals(startedAt + 3_000, testScheduler.currentTime)
                             return LyricsWithProvider(fallback, "Fallback")
@@ -1001,7 +1069,7 @@ class LyricsRepositoryTest {
                             preferredProviders = providers,
                         )
                     assertEquals("Lyprio", result?.provider)
-                    assertEquals(words, result?.lyrics)
+                    assertEquals(preferred, result?.lyrics)
                     assertEquals(providers, calls)
                     assertEquals(startedAt + 4_000, testScheduler.currentTime)
                 }
@@ -1135,10 +1203,10 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSelectionSearchesPastPlainLyricsFailuresAndTimeoutsUntilWords() =
+    fun orderedSelectionSearchesPastInvalidLyricsFailuresAndTimeouts() =
         runTest {
             val calls = mutableListOf<LyricsProvider>()
-            val initial = MlxBuilder().meta("Initial").unsyncedLine("Initial").build()
+            val initial = "[ar:Metadata without lyrics]"
             val wordSynced =
                 MlxBuilder()
                     .meta("Word")
@@ -1217,7 +1285,7 @@ class LyricsRepositoryTest {
         runTest {
             val firstLine = MlxBuilder().meta("First").line(1_000, "First").build()
             val fasterLine = MlxBuilder().meta("Faster").line(1_000, "Faster").build()
-            val initial = MlxBuilder().meta("Initial").unsyncedLine("Initial").build()
+            val initial = "[ar:Metadata without lyrics]"
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -1273,7 +1341,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("First", result?.provider)
-                assertEquals(10_210L, testScheduler.currentTime)
+                assertEquals(200L, testScheduler.currentTime)
             }
         }
 
@@ -1394,7 +1462,7 @@ class LyricsRepositoryTest {
 
                     assertEquals("Paxsenix", result?.provider)
                     assertEquals(
-                        listOf(LyricsProvider.PAXSENIX) + LyricsProvider.afterUserLyricsFallbacks,
+                        listOf(LyricsProvider.PAXSENIX),
                         calls,
                     )
                     assertTrue(LyricsProvider.LYPRIO !in calls)
@@ -1405,7 +1473,7 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun automaticSelectionPrefersLinesOverEarlierPlainLyrics() =
+    fun configuredOrderPrefersEarlierPlainLyricsOverLaterLines() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val lineSynced = MlxBuilder().meta("Line").line(1_000, "Line synced").build()
@@ -1429,12 +1497,12 @@ class LyricsRepositoryTest {
                     )
 
                 assertNotNull(result)
-                assertEquals("LyricsPlus", result.provider)
+                assertEquals("YouTube", result.provider)
             }
         }
 
     @Test
-    fun automaticSelectionUsesBestResultAndKeepsOrderWithinEachTier() =
+    fun orderedSelectionUsesProviderResultsAndKeepsOrderForEveryTimingKind() =
         runBlocking {
             val plain = MlxBuilder().meta("Plain").unsyncedLine("Plain text").build()
             val line = MlxBuilder().meta("Line").line(1_000, "Line text").build()
@@ -1647,7 +1715,7 @@ class LyricsRepositoryTest {
                 assertNotNull(result)
                 assertEquals("YouTube Subtitle", result.provider)
                 assertEquals(
-                    listOf(LyricsProvider.ZEMER, LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC),
+                    listOf(LyricsProvider.ZEMER, LyricsProvider.YOUTUBESUBTITLE),
                     calls.map { it.second },
                 )
                 assertTrue(calls.all { it.first == "music-video-id" })
@@ -1657,15 +1725,15 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun videoSpecificLyricsRankTimingBeforeConfiguredOrder() =
+    fun videoSpecificLyricsRespectConfiguredOrderRegardlessOfTiming() =
         runTest {
             val words = MlxBuilder().meta("SimpMusic").line(12_000, 13_000, words = listOf(MlxWord("Video words", 12_000, 13_000))).build()
             val line = MlxBuilder().meta("YouTube Subtitle").line(12_000, "Video line").build()
             val plain = MlxBuilder().meta("Zemer").unsyncedLine("Video text").build()
             Settings.shared.lyricsProviderOrder = "ZEMER,LYPRIO"
             for ((zemer, subtitle, simp, expected) in listOf(
-                listOf(plain, line, words, "SimpMusic"),
-                listOf(plain, line, plain, "YouTube Subtitle"),
+                listOf(plain, line, words, "Zemer"),
+                listOf(plain, line, plain, "Zemer"),
                 listOf(line, line, line, "Zemer"),
                 listOf(words, line, words, "Zemer"),
             )) {
@@ -1695,7 +1763,6 @@ class LyricsRepositoryTest {
                         LyricsRepository(fetcher, LyricsTranslationClient(client))
                             .getVideoSpecificLyrics("video-id", "Song", "Artist", null)
                     assertEquals(expected, result?.provider)
-                    if (expected == "SimpMusic") assertEquals(12_000L, LyricsUtils.parseLyrics(result!!.lyrics).first().time)
                 }
             }
         }
@@ -1747,12 +1814,12 @@ class LyricsRepositoryTest {
         }
 
     @Test
-    fun retimingSourceComparisonCannotDowngradeQualityAndUsesProviderOrderForTies() {
+    fun retimingSourceComparisonUsesProviderOrderBeforeTiming() {
         val words = MlxBuilder().meta("Provider").line(1_000, 2_000, words = listOf(MlxWord("Sung words", 1_000, 2_000))).build()
         val line = MlxBuilder().meta("Provider").line(1_000, "Sung line").build()
         val order = listOf(LyricsProvider.ZEMER, LyricsProvider.LYPRIO, LyricsProvider.YOUTUBESUBTITLE)
-        assertFalse(prefersLyrics(LyricsWithProvider(line, "Zemer"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
-        assertTrue(prefersLyrics(LyricsWithProvider(words, "YouTube Subtitle"), LyricsWithProvider(line, "Zemer"), order))
+        assertTrue(prefersLyrics(LyricsWithProvider(line, "Zemer"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
+        assertFalse(prefersLyrics(LyricsWithProvider(words, "YouTube Subtitle"), LyricsWithProvider(line, "Zemer"), order))
         assertTrue(prefersLyrics(LyricsWithProvider(words, "Zemer"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
         assertFalse(prefersLyrics(LyricsWithProvider(words, "YouTube Subtitle"), LyricsWithProvider(words, "Lyprio/KKBOX"), order))
     }
@@ -1795,7 +1862,6 @@ class LyricsRepositoryTest {
                         LyricsProvider.ZEMER,
                         LyricsProvider.YOUTUBESUBTITLE,
                         LyricsProvider.YOUTUBE,
-                        LyricsProvider.SIMPMUSIC,
                     ),
                     calls,
                 )
@@ -2150,7 +2216,7 @@ class LyricsRepositoryTest {
                     )
 
                 assertEquals("LRCLIB", fetch(false)?.provider)
-                assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE), calls)
+                assertEquals(listOf(LyricsProvider.LRCLIB), calls)
                 calls.clear()
                 assertEquals("LRCLIB", fetch(true)?.provider)
                 assertEquals(LyricsProvider.afterUserLyricsFallbacks + LyricsProvider.LRCLIB, calls)

@@ -553,7 +553,10 @@ class MusicPlayer internal constructor(
     private fun configureAudioSession() {
         runCatching {
             val session = AVAudioSession.sharedInstance()
-            session.setCategory(AVAudioSessionCategoryPlayback, error = null)
+            // Reapplying the category to an active session can reconfigure the audio route on resume.
+            if (session.category != AVAudioSessionCategoryPlayback) {
+                session.setCategory(AVAudioSessionCategoryPlayback, error = null)
+            }
             session.setActive(true, error = null)
         }
     }
@@ -580,7 +583,6 @@ class MusicPlayer internal constructor(
                     if (wasPlayingBeforeInterruption) {
                         wasPlayingBeforeInterruption = false
                         if (shouldResume) {
-                            configureAudioSession()
                             resume()
                         }
                     }

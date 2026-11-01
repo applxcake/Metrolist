@@ -2,12 +2,15 @@ package com.metrolist.android.playback
 
 import android.os.Bundle
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.StuckPlayerException
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
+import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -17,9 +20,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
@@ -62,6 +67,50 @@ class AndroidPlaybackResourceRecoveryTest {
             PlaybackFailureCategory.DECODER,
             TestPlaybackException(PlaybackException.ERROR_CODE_DECODING_FAILED).media3PlaybackFailureCategory(),
         )
+    }
+
+    @Test
+    fun stuckPlaybackRebuildsThePlayerWithABoundedRetryBudget() {
+        val error =
+            TestPlaybackException(
+                PlaybackException.ERROR_CODE_TIMEOUT,
+                StuckPlayerException(StuckPlayerException.STUCK_PLAYING_NO_PROGRESS, 60_000),
+            )
+        val category = error.media3PlaybackFailureCategory()
+        assertEquals(PlaybackFailureCategory.RENDERER, category)
+        assertTrue(
+            PlaybackRecoveryPolicy.canRecover(
+                PlaybackFailure("audio_stream", "Media3 playback failed", cause = error, category = category, isMediaSourceFailure = false),
+            ),
+        )
+        var remaining = PlaybackRecoveryBudget.starting(0)
+        repeat(3) {
+            val decision = PlaybackRecoveryPolicy.decide(category, remaining, 0)
+            assertEquals(PlaybackRecoveryAction.REBUILD_RENDERER, decision.action)
+            remaining = decision.budget
+        }
+        assertEquals(PlaybackRecoveryAction.NONE, PlaybackRecoveryPolicy.decide(category, remaining, 0).action)
+        assertEquals(
+            PlaybackFailureCategory.UNKNOWN,
+            TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, IllegalStateException("unrelated")).media3PlaybackFailureCategory(),
+        )
+    }
+
+    @Test
+    fun onlyConfirmedStuckEndingsCompleteTheCurrentPlaybackInstance() {
+        for (type in listOf(
+            StuckPlayerException.STUCK_BUFFERING_NOT_LOADING,
+            StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS,
+            StuckPlayerException.STUCK_PLAYING_NO_PROGRESS,
+            StuckPlayerException.STUCK_PLAYING_NOT_ENDING,
+            StuckPlayerException.STUCK_SUPPRESSED,
+        )) {
+            val error = TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, StuckPlayerException(type, 60_000))
+            assertEquals(type == StuckPlayerException.STUCK_PLAYING_NOT_ENDING, shouldCompleteStuckPlayback(error, 1L, 1L))
+            assertFalse(shouldCompleteStuckPlayback(error, 0L, 0L))
+            assertFalse(shouldCompleteStuckPlayback(error, 2L, 1L))
+        }
+        assertFalse(shouldCompleteStuckPlayback(TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT), 1L, 1L))
     }
 
     @Test
@@ -193,7 +242,8 @@ class AndroidPlaybackResourceRecoveryTest {
 
     private class TestPlaybackException(
         code: Int,
-    ) : PlaybackException("output failed", null, code, Bundle.EMPTY, 0L)
+        cause: Throwable? = null,
+    ) : PlaybackException("output failed", cause, code, Bundle.EMPTY, 0L)
 
     private inner class RecordingResolver(
         private val failure: Exception? = null,

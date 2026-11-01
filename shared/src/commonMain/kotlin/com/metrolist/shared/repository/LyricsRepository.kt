@@ -12,6 +12,7 @@ import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.romanizer.LyricsRomanizer
+import com.metrolist.shared.api.lyrics.romanizer.prepareJapaneseRomanizer
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsEntry
@@ -84,10 +85,10 @@ internal fun prefersLyrics(
     current: LyricsWithProviderModel,
     providers: List<LyricsProvider> = configuredLyricsProviders(),
 ): Boolean {
-    val candidateTiming = lyricsTimingKind(LyricsUtils.parseLyrics(candidate.lyrics))
-    val currentTiming = lyricsTimingKind(LyricsUtils.parseLyrics(current.lyrics))
-    if (candidateTiming != currentTiming) return candidateTiming > currentTiming
-    return providerPriority(candidate.provider, providers) < providerPriority(current.provider, providers)
+    val candidatePriority = providerPriority(candidate.provider, providers)
+    val currentPriority = providerPriority(current.provider, providers)
+    if (candidatePriority != currentPriority) return candidatePriority < currentPriority
+    return lyricsTimingKind(LyricsUtils.parseLyrics(candidate.lyrics)) > lyricsTimingKind(LyricsUtils.parseLyrics(current.lyrics))
 }
 
 const val LOCAL_LYRICS_PROVIDER = "METROLIST_LOCAL"
@@ -237,6 +238,7 @@ class LyricsRepository(
     private val databaseDao: DatabaseDao? = null,
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val prepareJapaneseDictionary: suspend () -> Boolean = ::prepareJapaneseRomanizer,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -331,16 +333,13 @@ class LyricsRepository(
         if (!skipCache && cachedResult != null &&
             (
                 cachedResult.isUserSelected || isLocalLyricsProvider(cachedResult.provider) ||
-                    (
-                        lyricsTimingKind(LyricsUtils.parseLyrics(cachedResult.lyrics)) == LyricsTimingKind.WORD_SYNCED &&
-                            providerPriority(cachedResult.provider, providers) == 0
-                    )
+                    providerPriority(cachedResult.provider, providers) == 0
             )
         ) {
             return cachedResult
         }
 
-        // Keep offline lyrics as a candidate while providers get a chance to improve their timing.
+        // Keep offline lyrics while higher-priority providers get a chance to replace them.
         var finalResult = cachedResult.takeUnless { skipCache }
         var bestTimingKind = finalResult?.let { lyricsTimingKind(LyricsUtils.parseLyrics(it.lyrics)) } ?: LyricsTimingKind.UNSYNCED
         var bestProviderIndex = finalResult?.let { providerPriority(it.provider, providers) } ?: Int.MAX_VALUE
@@ -359,8 +358,8 @@ class LyricsRepository(
                     continue
                 }
                 val timingKind = lyricsTimingKind(parsed)
-                if (finalResult == null || timingKind > bestTimingKind ||
-                    (timingKind == bestTimingKind && providerIndex < bestProviderIndex)
+                if (finalResult == null || providerIndex < bestProviderIndex ||
+                    (providerIndex == bestProviderIndex && timingKind > bestTimingKind)
                 ) {
                     finalResult = candidate
                     bestTimingKind = timingKind
@@ -377,7 +376,7 @@ class LyricsRepository(
                 for ((fetchIndex, provider) in fetchOrder.withIndex()) {
                     val index = providers.indexOf(provider).takeIf { it >= 0 } ?: Int.MAX_VALUE
                     currentCoroutineContext().ensureActive()
-                    if (bestTimingKind == LyricsTimingKind.WORD_SYNCED && index >= bestProviderIndex) continue
+                    if (finalResult != null && index >= bestProviderIndex) continue
                     val fetch =
                         if (provider == LyricsProvider.LYPRIO && fetchIndex < fetchOrder.lastIndex) {
                             // The grace timeout starts fallbacks without discarding a pending higher-priority result.
@@ -392,7 +391,7 @@ class LyricsRepository(
                             fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
                         }
                     acceptFetch(fetch, index)
-                    if (bestTimingKind == LyricsTimingKind.WORD_SYNCED &&
+                    if (finalResult != null &&
                         fetchOrder.drop(fetchIndex + 1).none { providerPriority(it.name, providers) < bestProviderIndex }
                     ) {
                         break
@@ -636,9 +635,7 @@ class LyricsRepository(
                 }
             }
             val best = bestResult
-            if (best != null && lyricsTimingKind(LyricsUtils.parseLyrics(best.lyrics)) == LyricsTimingKind.WORD_SYNCED &&
-                providerPriority(best.provider, providers) <= index
-            ) {
+            if (best != null && providerPriority(best.provider, providers) <= index) {
                 break
             }
         }
@@ -758,6 +755,8 @@ class LyricsRepository(
         videoId: String,
         entries: List<LyricsEntry>,
         forceAiTranslation: Boolean = false,
+        allowRemoteTranslation: Boolean = true,
+        onDictionaryPreparation: suspend () -> Unit = {},
         onTranslationFailure: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         if (entries.isEmpty()) return entries
@@ -776,6 +775,11 @@ class LyricsRepository(
         var enriched = entries
         val sourceLines = nonEmpty.map { (_, entry) -> translationSourceLine(entry) }
         val dictionaryDetectionText = romanizationDetectionText(entries)
+        val prepareDictionary: suspend () -> Boolean = {
+            // Installation can download a dictionary; let callers display lyrics before it starts.
+            onDictionaryPreparation()
+            prepareJapaneseDictionary()
+        }
         val enabledLanguages =
             Settings.shared.lyricsRomanizeLanguages
                 .split(',')
@@ -823,7 +827,7 @@ class LyricsRepository(
             val aiResult =
                 if (cachedTranslation != null) {
                     cachedTranslation.result
-                } else if (activationMode == "Manual" && !forceAiTranslation) {
+                } else if (!allowRemoteTranslation || (activationMode == "Manual" && !forceAiTranslation)) {
                     null
                 } else {
                     val lockKey = "$videoId|$targetLanguage|$translationStyle|$sourceHash|$configKey"
@@ -866,7 +870,7 @@ class LyricsRepository(
                     )
                 if (romanizationEnabled && enabledLanguages.isNotEmpty() && needsJapaneseDictionaryForAlignment) {
                     currentCoroutineContext().ensureActive()
-                    LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+                    LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages, prepareDictionary)
                 }
                 enriched =
                     withContext(Dispatchers.Default) {
@@ -933,7 +937,7 @@ class LyricsRepository(
             nonEmpty.any { (index, _) -> needsJapaneseDictionaryPreparation(enriched[index], romanizationEnabled) }
         if (enabledLanguages.isNotEmpty() && needsJapaneseDictionary) {
             currentCoroutineContext().ensureActive()
-            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages)
+            LyricsRomanizer.prepareJapaneseRomanizationIfNeeded(dictionaryDetectionText, enabledLanguages, prepareDictionary)
         }
         if (romanizationEnabled && enabledLanguages.isNotEmpty()) {
             val fullText = sourceLines.joinToString("\n")

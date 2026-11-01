@@ -8,6 +8,8 @@ package com.metrolist.desktop.utils
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.innertubex.utils.YouTubeUrlParser
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.utils.parseYouTubeUrl
 import dev.nucleusframework.media.control.MediaControlEvent
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 
 // System media controls: SMTC on Windows, Now Playing on macOS, MPRIS on Linux.
 object SystemMediaManager {
@@ -40,12 +43,20 @@ object SystemMediaManager {
     fun initialize() {
         if (initialized || !MediaControlService.isAvailable()) return
         initialized = true
-        scope.launch {
-            // Keep the MPRIS bus name scripts and widgets already use.
-            mutex.withLock { MediaControlService.configure(dbusName = "org.mpris.MediaPlayer2.metrolist", displayName = "Metrolist") }
-        }
         observerJob =
             scope.launch(Dispatchers.Main) {
+                // Configure the AUMID and Start-menu shortcut before any call can create the native session.
+                withContext(Dispatchers.IO) {
+                    mutex.withLock {
+                        MediaControlService.configure(
+                            dbusName = "org.mpris.MediaPlayer2.metrolist",
+                            displayName = getString(Res.string.app_name),
+                        )
+                        MediaControlService.attach { event ->
+                            scope.launch(Dispatchers.Main) { handle(event) }
+                        }
+                    }
+                }
                 launch {
                     fun state(position: Long): MediaPlaybackState =
                         MediaPlaybackState(
@@ -105,14 +116,6 @@ object SystemMediaManager {
                         }
                 }
             }
-
-        scope.launch {
-            mutex.withLock {
-                MediaControlService.attach { event ->
-                    scope.launch(Dispatchers.Main) { handle(event) }
-                }
-            }
-        }
     }
 
     private fun handle(event: MediaControlEvent) {

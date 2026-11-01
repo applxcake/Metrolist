@@ -267,19 +267,7 @@ suspend fun setStoredPlaylistCover(
         val normalized = coverUrl.trim()
         require(normalized.isNotEmpty()) { "Playlist cover must not be empty" }
         database.withDatabaseTransaction {
-            val entity =
-                database.dao().findPlaylistEntity(id)
-                    ?: playlist?.takeUnless { it.isLocal }?.let {
-                        PlaylistEntity(
-                            id = id,
-                            name = it.title,
-                            browseId = id.removePrefix("VL"),
-                            thumbnailUrl = it.thumbnail,
-                            isEditable = it.isEditable,
-                            description = it.description,
-                            bookmarkedAt = null,
-                        )
-                    } ?: throw NoSuchElementException()
+            val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
             database.dao().upsert(
                 entity.copy(
                     customThumbnailUrl = normalized,
@@ -294,26 +282,46 @@ suspend fun uploadStoredPlaylistCover(
     repository: YouTubeRepository,
     id: String,
     image: ByteArray,
+    playlist: PlaylistItem? = null,
 ): Result<String?> =
     playlistMutation {
         require(image.isNotEmpty()) { "Playlist cover image must not be empty" }
-        val entity = database.dao().findPlaylistEntity(id) ?: throw NoSuchElementException()
-        check(entity.isEditable)
+        val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
+        // The loaded page reflects current ownership; a stored row can be stale. YouTube still enforces it.
+        val isEditable = entity.isEditable || (playlist?.isEditable == true && !playlist.isLocal)
+        check(isEditable) { "Playlist cover cannot be uploaded to a read-only playlist" }
         val remoteId = remotePlaylistId(entity, id) ?: throw IllegalStateException("Playlist is not synced")
         val remoteThumbnail = repository.setPlaylistThumbnail(remoteId, image).getOrThrow()
         val effective = remoteThumbnail?.takeIf { it.isNotBlank() }
         database.withDatabaseTransaction {
-            val current = database.dao().findPlaylistEntity(entity.id) ?: throw NoSuchElementException()
-            database.dao().update(
+            val current = database.dao().findPlaylistEntity(entity.id) ?: entity
+            database.dao().upsert(
                 current.copy(
                     customThumbnailUrl = effective ?: current.customThumbnailUrl,
                     thumbnailUrl = effective ?: current.thumbnailUrl,
+                    isEditable = isEditable,
                     lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
                 ),
             )
         }
         effective
     }
+
+private fun unsavedRemotePlaylistEntity(
+    id: String,
+    playlist: PlaylistItem?,
+): PlaylistEntity =
+    playlist?.takeUnless { it.isLocal }?.let {
+        PlaylistEntity(
+            id = id,
+            name = it.title,
+            browseId = id.removePrefix("VL"),
+            thumbnailUrl = it.thumbnail,
+            isEditable = it.isEditable,
+            description = it.description,
+            bookmarkedAt = null,
+        )
+    } ?: throw NoSuchElementException()
 
 suspend fun removeStoredPlaylistCover(
     database: MusicDatabase,

@@ -38,6 +38,49 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class DeviceConnectManagerIntegrationTest {
     @Test
+    fun pitchSyncUsesAuthenticatedCapabilityAndSurvivesTransfer() =
+        runBlocking {
+            for (supportsPitch in listOf(true, false)) {
+                val initial = playingState().copy(speed = 1.25f, pitch = 0.8f)
+                val targetPort = MemoryPlaybackPort(initial)
+                val controllerPort = MemoryPlaybackPort(DcLocalPlaybackState())
+                val target = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO, supportsPlaybackPitch = supportsPitch)
+                val controller = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
+                try {
+                    target.remote.attach(targetPort)
+                    controller.remote.attach(controllerPort)
+                    pairAndAwaitPlaybackLink(target, controller)
+                    controller.remote.discoverPlayback()
+                    withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.pitch == 0.8f } }
+                    assertTrue(controller.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = 1.5f)))
+                    if (supportsPitch) {
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.pitch == 1.5f } }
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) { targetPort.state.first { it.pitch == 1.5f } }
+                        assertEquals(1.25f, targetPort.state.value.speed)
+                        assertTrue(target.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = 0.5f)))
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.pitch == 0.5f } }
+                        controller.remote.transferTo(RIGHT_ID)
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) {
+                            controllerPort.audioOutputEnabled.first { it }
+                            controllerPort.state.first { it.playing && it.pitch == 0.5f }
+                        }
+                        assertEquals(1.25f, controllerPort.state.value.speed)
+                    } else {
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) { controller.remote.state.first { it.error == DcSyncError.NOT_ALLOWED } }
+                        assertEquals(0.8f, targetPort.state.value.pitch)
+                        assertTrue(controller.remote.intercept(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = 1.75f)))
+                        withTimeout(TEST_TIMEOUT_MS.milliseconds) { controllerPort.state.first { it.speed == 1.75f } }
+                        assertEquals(0.8f, targetPort.state.value.pitch)
+                    }
+                    assertTrue(target.isConnectedTo(RIGHT_ID))
+                    assertTrue(controller.isConnectedTo(LEFT_ID))
+                } finally {
+                    release(target, controller)
+                }
+            }
+        }
+
+    @Test
     fun manualConnectionUsesTheListenerWithoutDiscoveryAndReconnectsWithSavedProofs() =
         runBlocking {
             val host = getLocalIpV4Address()
@@ -1667,6 +1710,7 @@ private fun manager(
     info: DeviceInfoPayload,
     supportsCodePairing: Boolean = true,
     supportsPlaybackClock: Boolean = true,
+    supportsPlaybackPitch: Boolean = true,
 ): DeviceConnectManager =
     DeviceConnectManager(
         settings = settings,
@@ -1674,6 +1718,7 @@ private fun manager(
         localInfoProvider = { info },
         supportsCodePairing = supportsCodePairing,
         supportsPlaybackClock = supportsPlaybackClock,
+        supportsPlaybackPitch = supportsPlaybackPitch,
     )
 
 private suspend fun connect(

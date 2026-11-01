@@ -363,14 +363,15 @@ internal fun handleShortcut(
         shift && (keyCodeMatches(keyCode, Key.Equals, AwtKeyEvent.VK_EQUALS) || keyCodeMatches(keyCode, Key.Plus, AwtKeyEvent.VK_ADD))
     if (ctrl || meta || alt || (shift && !shiftedPlus)) return false
 
-    // AWT dispatch precedes Compose focus navigation. Leave arrows to focused controls,
+    // AWT dispatch precedes Compose focus handling. Leave Space/arrows to focused controls,
     // including at list boundaries; +/- remain available for volume outside text inputs.
-    val isPlaybackArrow =
-        keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
-            keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN) ||
+    val isBackgroundPlaybackKey =
+        keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) ||
             keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) ||
-            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT)
-    if (isPlaybackArrow && (!isPlaybackBackgroundFocused || ctrl || meta || shift || alt)) return false
+            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT) ||
+            keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
+            keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN)
+    if (isBackgroundPlaybackKey && !isPlaybackBackgroundFocused) return false
 
     return when {
         !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {
@@ -384,7 +385,6 @@ internal fun handleShortcut(
         }
 
         keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) -> {
-            if (!isPlaybackBackgroundFocused) return false
             PlayerState.togglePlay()
             true
         }
@@ -763,8 +763,7 @@ internal class ShortcutPressTracker {
         action: () -> Boolean,
     ): Boolean {
         if (event.id == AwtKeyEvent.KEY_RELEASED) {
-            handled.remove(event.keyCode)
-            return false
+            return handled.remove(event.keyCode)
         }
         if (event.id != AwtKeyEvent.KEY_PRESSED) return false
         if (event.keyCode in handled) return true

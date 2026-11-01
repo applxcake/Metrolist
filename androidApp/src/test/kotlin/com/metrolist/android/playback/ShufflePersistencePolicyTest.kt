@@ -29,6 +29,43 @@ class ShufflePersistencePolicyTest {
     }
 
     @Test
+    fun browseReplacementResolvesShuffleBeforeResetAndKeepsSelectedOccurrence() {
+        val duplicate = song("duplicate", QUEUE_SOURCE_ADDED_MANUALLY)
+        val songs = listOf(duplicate, song("other", QUEUE_SOURCE_ADDED_MANUALLY), duplicate.copy())
+        for (currentShuffle in listOf(false, true)) {
+            for (persistentShuffle in listOf(false, true)) {
+                for (requestedShuffle in listOf(null, false, true)) {
+                    val queue = MusicQueue().apply { setQueue(listOf(song("old", QUEUE_SOURCE_ADDED_MANUALLY))) }
+                    if (currentShuffle) queue.toggleShuffle()
+                    val shuffleEnabled =
+                        newQueueShuffleEnabled(
+                            requestedShuffle = requestedShuffle,
+                            currentShuffle = queue.isShuffled,
+                            persistentShuffle = persistentShuffle,
+                        )
+
+                    queue.setQueue(songs, 2)
+                    if (shuffleEnabled) queue.toggleShuffle(preserveHistory = requestedShuffle != true)
+
+                    val expectedShuffle =
+                        when (requestedShuffle) {
+                            true -> true
+                            false -> false
+                            null -> currentShuffle && persistentShuffle
+                        }
+                    assertEquals(expectedShuffle, queue.isShuffled)
+                    val snapshot = queue.snapshot()
+                    assertEquals(songs, snapshot.originalItems)
+                    assertEquals(2, snapshot.originalIndices[snapshot.currentIndex])
+                    if (queue.isShuffled) queue.toggleShuffle()
+                    assertEquals(if (requestedShuffle == true) listOf(songs[2], songs[0], songs[1]) else songs, queue.items.value)
+                    assertEquals(if (requestedShuffle == true) 0 else 2, queue.currentIndex.value)
+                }
+            }
+        }
+    }
+
+    @Test
     fun startupShuffleRequiresRememberSetting() {
         assertTrue(restoredShuffleMode(persistedShuffle = true, rememberShuffleAndRepeat = true))
         assertFalse(restoredShuffleMode(persistedShuffle = true, rememberShuffleAndRepeat = false))

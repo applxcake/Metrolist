@@ -9,8 +9,8 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             SettingsPageId.APPEARANCE -> {
                 listOf(
                     "theme",
+                    "gridSize",
                     "playerAppearance",
-                    "desktopPlayerAppearance",
                     "tabs",
                     "desktopLayouts",
                     "gestures",
@@ -19,11 +19,11 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.PLAYER -> {
-                listOf("audio", "queue", "video", "cast", "crossfade", "device")
+                listOf("audio", "crossfade", "video", "cast", "queue", "device")
             }
 
             SettingsPageId.LYRICS -> {
-                listOf("behavior", "display", "accessibility", "lyricsAdvanced", "alignment")
+                listOf("behavior", "lyricsAdvanced", "display", "accessibility", "alignment")
             }
 
             SettingsPageId.CONTENT -> {
@@ -79,28 +79,12 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                     )
                 }
 
-                SettingsPageId.APPEARANCE to "desktopPlayerAppearance" -> {
-                    listOf(
-                        "playerType",
-                        "roundedPlayButton",
-                        "showPlayerCastButton",
-                        "musicVideoPlaybackEnabled",
-                        "showPlayerVideoButton",
-                        "musicVideoQuality",
-                        "playerArtwork",
-                        "cropAlbumArt",
-                        "sliderStyle",
-                        "sliderThickness",
-                        "playerBackground",
-                        "swapPlayerControls",
-                    )
-                }
-
                 SettingsPageId.PLAYER to "audio" -> {
                     listOf(
                         "audioQuality",
                         "audioNormalization",
                         "loudnessLevel",
+                        "equalizer",
                         "seekDuration",
                         "playbackSpeed",
                         "sponsorBlockEnabled",

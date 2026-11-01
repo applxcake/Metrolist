@@ -26,6 +26,12 @@ Compose desktop renders Android-only escapes literally. Use a plain `'` instead 
 
 The Android catalog generator converts plain apostrophes to `\u0027` in text, including plural items and nested markup, so AAPT can compile them without changing the shared catalog.
 
+## Translation mechanics
+
+Run `python3 scripts/check_translation_mechanics.py` after catalog changes. CI checks indexed placeholder types against the base and requires all CLDR 48 cardinal categories, including fractional and million-count forms. Fixed single-count and dual forms may spell out the selection count argument; other placeholders must match. Identical plural text is valid for invariant words and abbreviations, so wording still needs translator review.
+
+Use `--missing-report /tmp/missing-translations.json` to list missing keys per locale without adding translations. The report compares each catalog directly with the base, including regional catalogs. Keep missing translations in Weblate; use explicit `null` for untranslated KMP-only table entries.
+
 ## Importing official translations
 
 Part of the locale data comes from the official Metrolist Android app at a pinned revision. Credits are in [translation-attribution.md](translation-attribution.md).

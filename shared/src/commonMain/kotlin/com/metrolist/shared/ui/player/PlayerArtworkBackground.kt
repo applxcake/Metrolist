@@ -72,6 +72,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
+import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -607,16 +608,19 @@ private fun rememberFullscreenArtworkBitmap(
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(thumbnailUrl, targetSize) {
+    val request =
+        remember(context, thumbnailUrl, targetSize) {
+            ImageRequest
+                .Builder(context)
+                .data(thumbnailUrl)
+                .size(targetSize.width, targetSize.height)
+                .scale(Scale.FILL)
+                .build()
+        }
+    PrefetchPlayerArtwork(request, targetSize)
+    LaunchedEffect(request) {
         val loaded =
             withContext(Dispatchers.IO) {
-                val request =
-                    ImageRequest
-                        .Builder(context)
-                        .data(thumbnailUrl)
-                        .size(targetSize.width, targetSize.height)
-                        .scale(Scale.FILL)
-                        .build()
                 val result = runCatching { SingletonImageLoader.get(context).execute(request) }.getOrNull()
                 (result as? SuccessResult)?.image?.toImageBitmap()
             }

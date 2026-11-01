@@ -6,10 +6,13 @@
 
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -356,6 +360,16 @@ fun LibraryScreen(
                 },
             )
         }
+        VerticalScrollbar(
+            adapter = rememberScrollbarAdapter(libraryGridState),
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 8.dp, horizontal = 4.dp),
+            style =
+                defaultScrollbarStyle().copy(
+                    minimalHeight = 32.dp,
+                    unhoverColor = colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    hoverColor = colorScheme.onSurfaceVariant,
+                ),
+        )
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
             ExtendedFloatingActionButton(
                 expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,

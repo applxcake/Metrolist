@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -113,5 +114,167 @@ class MobilePlaylistEditorTest {
             editor.confirm()
             assertNull(editor.playlist)
             assertFalse(editor.busy)
+        }
+
+    @Test
+    fun chosenCoverIsStagedUntilSaveAndDiscardedOnDismiss() =
+        runTest {
+            val bytes = byteArrayOf(1, 2, 3)
+            val saved = mutableListOf<Pair<String, ByteArray?>>()
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { _, _ -> Result.success(Unit) },
+                    { error("Unexpected delete") },
+                    pickCover = { bytes },
+                    saveCover = { id, image ->
+                        saved += id to image
+                        Result.success(Unit)
+                    },
+                )
+            editor.show(playlist, deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            assertContentEquals(bytes, editor.coverBytes)
+            assertTrue(saved.isEmpty())
+            editor.dismiss()
+            assertNull(editor.coverBytes)
+            editor.show(playlist, deleting = false)
+            editor.confirm()
+            runCurrent()
+            assertTrue(saved.isEmpty())
+            editor.show(playlist, deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            editor.confirm()
+            runCurrent()
+            assertEquals(playlist.id, saved.single().first)
+            assertContentEquals(bytes, saved.single().second)
+            assertNull(editor.playlist)
+        }
+
+    @Test
+    fun pickerCancellationRetainsStagedCoverAndBlocksDuplicateRequests() =
+        runTest {
+            val bytes = byteArrayOf(1)
+            val pending = CompletableDeferred<ByteArray?>()
+            var picks = 0
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { _, _ -> error("Unexpected rename") },
+                    { error("Unexpected delete") },
+                    pickCover = { if (++picks == 1) bytes else pending.await() },
+                    saveCover = { _, _ -> error("Unexpected save") },
+                )
+            editor.show(playlist, deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            editor.chooseCover()
+            editor.chooseCover()
+            editor.confirm()
+            editor.dismiss()
+            editor.show(playlist.copy(id = "LPother"), deleting = false)
+            runCurrent()
+            assertEquals(2, picks)
+            assertEquals(playlist, editor.playlist)
+            assertTrue(editor.busy)
+            pending.complete(null)
+            runCurrent()
+            assertContentEquals(bytes, editor.coverBytes)
+            assertFalse(editor.busy)
+            assertFalse(editor.coverFailed)
+        }
+
+    @Test
+    fun failedCoverSaveRetainsSelectionForRetry() =
+        runTest {
+            var attempts = 0
+            val bytes = byteArrayOf(1)
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { _, _ -> Result.success(Unit) },
+                    { error("Unexpected delete") },
+                    pickCover = { bytes },
+                    saveCover = { id, image ->
+                        assertEquals(playlist.id, id)
+                        assertContentEquals(bytes, image)
+                        if (++attempts == 1) Result.failure(IllegalStateException()) else Result.success(Unit)
+                    },
+                )
+            editor.show(playlist, deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            editor.confirm()
+            runCurrent()
+            assertTrue(editor.coverFailed)
+            assertEquals(playlist, editor.playlist)
+            assertContentEquals(bytes, editor.coverBytes)
+            editor.confirm()
+            runCurrent()
+            assertEquals(2, attempts)
+            assertNull(editor.playlist)
+            assertFalse(editor.coverFailed)
+        }
+
+    @Test
+    fun removalIsStagedAndInvalidImageDoesNotClearIt() =
+        runTest {
+            val saved = mutableListOf<ByteArray?>()
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { _, _ -> Result.success(Unit) },
+                    { error("Unexpected delete") },
+                    pickCover = { byteArrayOf() },
+                    saveCover = { _, bytes ->
+                        saved += bytes
+                        Result.success(Unit)
+                    },
+                )
+            editor.show(playlist.copy(customThumbnail = "/old.jpg"), deleting = false)
+            editor.removeCustomCover()
+            assertTrue(saved.isEmpty())
+            editor.chooseCover()
+            runCurrent()
+            assertTrue(editor.coverFailed)
+            assertTrue(editor.removeCover)
+            editor.confirm()
+            runCurrent()
+            assertEquals(1, saved.size)
+            assertNull(saved.single())
+            assertNull(editor.playlist)
+        }
+
+    @Test
+    fun failedRenameDoesNotApplyCoverAndRemoteEditsDoNotPickLocalCovers() =
+        runTest {
+            var picks = 0
+            val editor =
+                MobilePlaylistEditor(
+                    backgroundScope,
+                    { _, _ -> Result.failure(IllegalStateException()) },
+                    { error("Unexpected delete") },
+                    canEditRemote = { true },
+                    pickCover = {
+                        picks++
+                        byteArrayOf(1)
+                    },
+                    saveCover = { _, _ -> error("Unexpected save") },
+                )
+            editor.show(playlist, deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            editor.confirm()
+            runCurrent()
+            assertTrue(editor.failed)
+            assertContentEquals(byteArrayOf(1), editor.coverBytes)
+            editor.dismiss()
+            editor.show(playlist.copy(isLocal = false, isEditable = true), deleting = false)
+            editor.chooseCover()
+            runCurrent()
+            assertFalse(editor.canEditCover)
+            assertEquals(1, picks)
         }
 }

@@ -684,32 +684,7 @@ class PlaylistMutationsTest {
     @Test
     fun remoteCoverUploadStoresRemoteThumbnail() =
         withDatabase { database ->
-            val engine =
-                MockEngine { request ->
-                    when {
-                        request.url.encodedPath.contains("playlist_image_upload") -> {
-                            respond(
-                                content = """{"encryptedBlobId":"blob123"}""",
-                                status = HttpStatusCode.OK,
-                                headers =
-                                    io.ktor.http.Headers.build {
-                                        append(HttpHeaders.ContentType, "application/json")
-                                        append("X-Goog-Upload-Id", "upload123")
-                                    },
-                            )
-                        }
-
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
-                            respondJson(
-                                """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/custom=s0","width":60},{"url":"https://example.com/custom=s0-w200","width":200}]}}}}}}}}""",
-                            )
-                        }
-
-                        else -> {
-                            error("Unexpected request: ${request.url}")
-                        }
-                    }
-                }
+            val engine = coverUploadEngine()
             val playlist = PlaylistEntity(id = "remote-cover", name = "Remote", browseId = "VLPLcover", isEditable = true)
             database.dao().insert(playlist)
             val result = uploadStoredPlaylistCover(database, authenticatedRepository(engine), playlist.id, byteArrayOf(1, 2, 3))
@@ -718,6 +693,19 @@ class PlaylistMutationsTest {
             val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
             assertEquals("https://example.com/custom=s0-w200", stored.customThumbnailUrl)
             assertEquals("https://example.com/custom=s0-w200", stored.thumbnailUrl)
+        }
+
+    @Test
+    fun ownedRemoteCoverUploadUsesLoadedPlaylistWhenStoredRowIsStale() =
+        withDatabase { database ->
+            database.dao().insert(PlaylistEntity(id = "VLPLstale", name = "Remote", browseId = "PLstale", isEditable = false))
+            val playlist = PlaylistItem(id = "VLPLstale", title = "Remote", thumbnail = null, isEditable = true)
+            val result =
+                uploadStoredPlaylistCover(database, authenticatedRepository(coverUploadEngine()), playlist.id, byteArrayOf(1), playlist)
+            assertEquals("https://example.com/custom=s0-w200", result.getOrThrow())
+            val stored = requireNotNull(database.dao().findPlaylistEntity(playlist.id))
+            assertTrue(stored.isEditable)
+            assertEquals("https://example.com/custom=s0-w200", stored.customThumbnailUrl)
         }
 
     @Test
@@ -1793,6 +1781,33 @@ class PlaylistMutationsTest {
             album = null,
             playlistSetVideoId = playlistSetVideoId,
         )
+
+    private fun coverUploadEngine(): MockEngine =
+        MockEngine { request ->
+            when {
+                request.url.encodedPath.contains("playlist_image_upload") -> {
+                    respond(
+                        content = """{"encryptedBlobId":"blob123"}""",
+                        status = HttpStatusCode.OK,
+                        headers =
+                            io.ktor.http.Headers.build {
+                                append(HttpHeaders.ContentType, "application/json")
+                                append("X-Goog-Upload-Id", "upload123")
+                            },
+                    )
+                }
+
+                request.url.encodedPath.endsWith("/browse/edit_playlist") -> {
+                    respondJson(
+                        """{"newHeader":{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/custom=s0","width":60},{"url":"https://example.com/custom=s0-w200","width":200}]}}}}}}}}""",
+                    )
+                }
+
+                else -> {
+                    error("Unexpected request: ${request.url}")
+                }
+            }
+        }
 
     private fun authenticatedRepository(engine: MockEngine): YouTubeRepository = YouTubeRepository(authenticatedInnerTube(engine))
 

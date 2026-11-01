@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -50,7 +49,11 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.LocalIsTv
 
-/** Metrolist's slider visuals with native seeking on every platform and in style previews. */
+/**
+ * Shared player seek bar and style previews.
+ * DEFAULT (Standard) must remain the stock Material 3 Slider. Do not replace or restyle its thumb or track,
+ * change its dimensions, or apply the custom thickness setting to it. Only the player palette colors are passed.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PlaybackProgressSlider(
@@ -68,9 +71,6 @@ fun PlaybackProgressSlider(
     valueProvider: () -> Float = { value },
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val isTv = LocalIsTv.current
-    val focusColor = MaterialTheme.colorScheme.primary
 
     val latestValueProvider by rememberUpdatedState(valueProvider)
     val sliderState =
@@ -87,47 +87,27 @@ fun PlaybackProgressSlider(
         }
     }
 
-    val trackThickness = trackThicknessDp.coerceIn(2f, 10f).dp
+    val focused by interactionSource.collectIsFocusedAsState()
+    val isTv = LocalIsTv.current
+    val focusColor = MaterialTheme.colorScheme.primary
     if (style == SliderStyle.DEFAULT) {
         Slider(
             state = sliderState,
-            modifier = modifier.fillMaxWidth(),
+            // The TV focus ring wraps the slider from outside so the stock thumb and track stay untouched.
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
             enabled = enabled,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
+            colors = colors,
             interactionSource = interactionSource,
-            track = { state ->
-                SliderDefaults.Track(
-                    sliderState = state,
-                    modifier = Modifier.height(trackThickness),
-                    colors = colors,
-                    enabled = enabled,
-                )
-            },
-            thumb = {
-                SliderDefaults.Thumb(
-                    interactionSource = interactionSource,
-                    colors = colors,
-                    enabled = enabled,
-                    modifier =
-                        Modifier.drawWithContent {
-                            drawContent()
-                            if (isTv && focused) {
-                                drawRoundRect(
-                                    color = focusColor,
-                                    topLeft = Offset(-6.dp.toPx(), -4.dp.toPx()),
-                                    size = Size(size.width + 12.dp.toPx(), size.height + 8.dp.toPx()),
-                                    cornerRadius = CornerRadius(8.dp.toPx()),
-                                    style = Stroke(3.dp.toPx()),
-                                )
-                            }
-                        },
-                )
-            },
         )
         return
     }
 
+    val trackThickness = trackThicknessDp.coerceIn(2f, 10f).dp
     val dragging by interactionSource.collectIsDraggedAsState()
     val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor

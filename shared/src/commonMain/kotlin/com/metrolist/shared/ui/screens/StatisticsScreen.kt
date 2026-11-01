@@ -78,7 +78,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_album
 import com.metrolist.shared.generated.resources.n_artist
 import com.metrolist.shared.generated.resources.n_month
@@ -110,7 +109,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SegmentedToggle
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.statistics.ActivityHeatmap
 import com.metrolist.shared.ui.statistics.HourlyActivityChart
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
@@ -540,6 +539,7 @@ fun StatisticsDetailScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .artworkMenuActions(if (isTrack) onSongMenu?.let { { it(item) } } else null)
                         .then(
                             (onItemClick ?: onPlayItem.takeIf { isTrack })?.let { click ->
                                 Modifier.combinedClickable(
@@ -548,7 +548,7 @@ fun StatisticsDetailScreen(
                                     onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null,
                                 )
                             } ?: Modifier,
-                        ).onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),
+                        ),
                 ) {
                     Box(
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(artworkShape),
@@ -559,15 +559,6 @@ fun StatisticsDetailScreen(
                             modifier = Modifier.fillMaxSize(),
                             shape = artworkShape,
                         )
-                        if (isTrack && onSongMenu != null) {
-                            FilledTonalIconButton(
-                                onClick = { onSongMenu(item) },
-                                modifier = Modifier.align(Alignment.TopEnd),
-                                shapes = IconButtonDefaults.shapes(),
-                            ) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
-                            }
-                        }
                         if (isTrack && onPlayItem != null) {
                             FilledTonalIconButton(
                                 onClick = { onPlayItem(item) },
@@ -674,10 +665,10 @@ private fun StatisticsCarousel(
                     Column(
                         Modifier
                             .width(thumbnailSize)
+                            .artworkMenuActions(if (isTrack) onSongMenu?.let { { it(item) } } else null)
                             .combinedClickable(enabled = item.isClickable, role = Role.Button, onClick = {
                                 onItemClick(item)
-                            }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null)
-                            .onSecondaryClick(if (isTrack) onSongMenu?.let { { it(item) } } else null),
+                            }, onLongClick = if (isTrack) onSongMenu?.let { { it(item) } } else null),
                     ) {
                         Box(
                             modifier =
@@ -707,15 +698,6 @@ private fun StatisticsCarousel(
                                         RoundedCornerShape(uiEnhanced(8.dp, 12.dp))
                                     },
                             )
-                            if (isTrack && onSongMenu != null) {
-                                FilledTonalIconButton(
-                                    onClick = { onSongMenu(item) },
-                                    modifier = Modifier.align(Alignment.TopEnd),
-                                    shapes = IconButtonDefaults.shapes(),
-                                ) {
-                                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
-                                }
-                            }
                             if (isTrack && onPlayItem != null) {
                                 FilledTonalIconButton(
                                     onClick = { onPlayItem(item) },

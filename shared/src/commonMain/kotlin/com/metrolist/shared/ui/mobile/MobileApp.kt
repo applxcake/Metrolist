@@ -277,6 +277,8 @@ fun MobileApp(
     playerServices: PlayerPlatformServices,
     lyricsShareAction: @Composable (PlayerViewModel) -> ((String) -> Unit)?,
     onExportStatistics: suspend (ImageBitmap) -> Boolean,
+    onPickPlaylistCover: suspend () -> ByteArray?,
+    onSavePlaylistCover: suspend (String, ByteArray?) -> Result<Unit>,
     touchExplorationEnabled: Boolean,
     resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
@@ -407,11 +409,17 @@ fun MobileApp(
     var menuItem by remember { mutableStateOf<Pair<YTItem, (() -> Unit)?>?>(null) }
     var menuRemoveLabel by remember { mutableStateOf<String?>(null) }
     val playlistWorkflow = rememberMobilePlaylistWorkflow(database, scope)
+    val pickPlaylistCover = rememberUpdatedState(onPickPlaylistCover)
+    val savePlaylistCover = rememberUpdatedState(onSavePlaylistCover)
     val playlistEditor =
         remember(database, scope) {
             MobilePlaylistEditor(
                 scope = scope,
                 canEditRemote = { GlobalYouTubeRepository.instance.canManagePlaylists() },
+                pickCover = { pickPlaylistCover.value() },
+                saveCover = { id, bytes ->
+                    savePlaylistCover.value(id, bytes).onSuccess { libraryViewModel.refresh(force = true) }
+                },
                 rename = { id, name ->
                     renameStoredPlaylist(database, GlobalYouTubeRepository.instance, id, name).onSuccess {
                         routeStack.indices.forEach { index ->
@@ -1526,6 +1534,7 @@ fun MobileApp(
                                     type = route.type,
                                     title = route.title,
                                     localPlaylistId = route.localPlaylistId,
+                                    onEditCover = { playlistEditor.show(it, deleting = false) },
                                     database = database,
                                     playbackController = playbackController,
                                     onBack = ::back,
@@ -1590,6 +1599,7 @@ fun MobileApp(
                                         type = "liked",
                                         title = route.title.ifBlank { likedSongsName },
                                         localPlaylistId = null,
+                                        onEditCover = { playlistEditor.show(it, deleting = false) },
                                         database = database,
                                         playbackController = playbackController,
                                         onBack = ::back,

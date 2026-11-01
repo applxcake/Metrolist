@@ -28,6 +28,17 @@ class DownloadPlaylistFilterTest {
         )
 
     @Test
+    fun pickerExcludesBrowseFeedsButKeepsLocalAndRemotePlaylists() {
+        for (id in listOf("RDPN", "VLRDPN", "SE", "VLSE", "FEmusic_library_podcasts", "FEmusic_episodes", "MPSPshow")) {
+            assertFalse(remote.copy(browseId = id).supportsDownloadPlaylistFilter(), id)
+            assertTrue(local.copy(browseId = id).supportsDownloadPlaylistFilter(), id)
+        }
+        for (id in listOf("PLremote", "VLPLremote", "LM", "VLLM", "LM:account", "SS", "VLSS", "RDCLmusic", null)) {
+            assertTrue(remote.copy(browseId = id, name = "New Episodes").supportsDownloadPlaylistFilter(), id)
+        }
+    }
+
+    @Test
     fun membershipFiltersComposeWithSearchAndSortAndKeepDownloadOrder() {
         val state = DownloadPlaylistFilterState(local, songIds = setOf("c", "a", "not-downloaded"))
         assertEquals(listOf("a", "c"), state.apply(songs).map { it.id })
@@ -51,11 +62,7 @@ class DownloadPlaylistFilterTest {
                 )
             filter.select(local)
             assertTrue(filter.state.value.loading)
-            assertTrue(
-                filter.state.value
-                    .apply(songs)
-                    .isEmpty(),
-            )
+            assertEquals(songs, filter.state.value.apply(songs))
             runCurrent()
             assertEquals(listOf(songs[0]), filter.state.value.apply(songs))
             filter.setExcluded(true)
@@ -69,7 +76,7 @@ class DownloadPlaylistFilterTest {
         }
 
     @Test
-    fun failedAndPendingRefreshNeverExposeNonMembersAndRetryFetchesFreshMembership() =
+    fun failedAndPendingRefreshKeepDownloadsVisibleUntilRetryCompletes() =
         runTest {
             var requests = 0
             val filter =
@@ -80,26 +87,17 @@ class DownloadPlaylistFilterTest {
                 })
             filter.setExcluded(true)
             filter.select(remote)
-            assertTrue(
-                filter.state.value
-                    .apply(songs)
-                    .isEmpty(),
-            )
+            assertEquals(songs, filter.state.value.apply(songs))
             runCurrent()
             assertEquals(listOf(songs[1], songs[2]), filter.state.value.apply(songs))
             filter.refresh()
-            assertTrue(
-                filter.state.value
-                    .apply(songs)
-                    .isEmpty(),
-            )
+            assertEquals(songs, filter.state.value.apply(songs))
             runCurrent()
             assertTrue(filter.state.value.failed)
-            assertTrue(
-                filter.state.value
-                    .apply(songs)
-                    .isEmpty(),
-            )
+            assertEquals(songs, filter.state.value.apply(songs))
+            filter.setExcluded(false)
+            assertEquals(songs, filter.state.value.apply(songs))
+            filter.setExcluded(true)
             filter.refresh()
             runCurrent()
             assertFalse(filter.state.value.failed)

@@ -52,6 +52,14 @@ class LyricsTimingTest {
     }
 
     @Test
+    fun lineSelectionChangesAtTheSourceTimestampWithoutAnImplicitLead() {
+        assertEquals(-1, LyricsUtils.findCurrentLineIndex(lines, 999))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, 1_000))
+        assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, 1_999))
+        assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, 2_000))
+    }
+
+    @Test
     fun positiveOffsetAdvancesLineSelectionAndNegativeOffsetDelaysIt() {
         assertEquals(0, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(1_500, 0)))
         assertEquals(1, LyricsUtils.findCurrentLineIndex(lines, lyricsPositionForOffset(1_500, 500)))

@@ -483,6 +483,13 @@ fun SettingsScreen(
                                 openSupportedLinks()
                             }
 
+                            SettingsPageId.APPEARANCE_NAVIGATION,
+                            SettingsPageId.APPEARANCE_ADVANCED,
+                            SettingsPageId.PLAYER_QUEUE,
+                            SettingsPageId.PLAYER_ADVANCED,
+                            SettingsPageId.CONTENT_HOME,
+                            SettingsPageId.CONTENT_ADVANCED,
+                            SettingsPageId.LYRICS_ADVANCED,
                             SettingsPageId.APPEARANCE,
                             SettingsPageId.PLAYER,
                             SettingsPageId.CONTENT,

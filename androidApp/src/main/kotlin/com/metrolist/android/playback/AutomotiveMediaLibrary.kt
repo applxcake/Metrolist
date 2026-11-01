@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.util.LruCache
 import androidx.compose.runtime.snapshotFlow
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.MediaConstants
@@ -51,6 +52,7 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
 
 internal object AutomotiveMediaIds {
     const val ROOT = "auto:root"
@@ -69,6 +71,17 @@ internal object AutomotiveMediaIds {
     const val YOUTUBE_PLAYLISTS = "auto:youtube-playlists"
     const val PODCASTS = "auto:podcasts"
     const val PINNED_PLAYLISTS = "auto:pinned-playlists"
+
+    private const val SHUFFLE_SUFFIX = "/__shuffle__"
+
+    fun shuffle(parentId: String): String = parentId + SHUFFLE_SUFFIX
+
+    fun shuffleParent(mediaId: String): String? =
+        mediaId.takeIf { it.endsWith(SHUFFLE_SUFFIX) }?.removeSuffix(SHUFFLE_SUFFIX)?.takeIf(::supportsShuffle)
+
+    fun supportsShuffle(parentId: String): Boolean =
+        parentId == LIKED || parentId == DOWNLOADS ||
+            albumId(parentId) != null || localPlaylistId(parentId) != null || youtubePlaylistId(parentId) != null
 
     private const val BROWSE_SONG_PREFIX = "auto:browse-song:"
     private const val SONG_PREFIX = "auto:song:"
@@ -216,6 +229,7 @@ internal data class AutomotiveSongQueue(
     val songs: List<SongItem>,
     val startIndex: Int,
     val playlistPage: PlaylistPage? = null,
+    val shuffle: Boolean = false,
 )
 
 internal suspend fun automotiveLikedSongs(
@@ -343,7 +357,7 @@ internal class AutomotiveMediaLibrary(
             )
         }.distinctUntilChanged().collect { source ->
             invalidateChangedLikeQueues()
-            onChanged(source.likes.size)
+            onChanged(source.likes.size + if (source.likes.isNotEmpty()) 1 else 0)
         }
     }
 
@@ -641,7 +655,13 @@ internal class AutomotiveMediaLibrary(
                 }
             }
         val contextualItems = cacheSongQueue(items, parentId, liked = parentId == AutomotiveMediaIds.LIKED)
-        return AutomotivePaging.page(contextualItems, page, pageSize)
+        val children =
+            if (contextualItems.isNotEmpty() && AutomotiveMediaIds.supportsShuffle(parentId)) {
+                listOf(shuffleItem(parentId)) + contextualItems
+            } else {
+                contextualItems
+            }
+        return AutomotivePaging.page(children, page, pageSize)
     }
 
     private suspend fun youtubePlaylistFolders(): List<MediaItem> {
@@ -695,6 +715,7 @@ internal class AutomotiveMediaLibrary(
 
     suspend fun item(mediaId: String): MediaItem? {
         invalidateChangedLikeQueues()
+        AutomotiveMediaIds.shuffleParent(mediaId)?.let { return shuffleItem(it) }
         if (mediaId == AutomotiveMediaIds.ROOT) return rootItem
         if (mediaId == AutomotiveMediaIds.COLLECTIONS) return folder(mediaId, context.getString(R.string.library))
         mediaItems[mediaId]?.let { item ->
@@ -973,8 +994,18 @@ internal class AutomotiveMediaLibrary(
 
     fun playableItem(song: SongItem): MediaItem = song(song)
 
-    suspend fun resolveSongQueue(mediaItem: MediaItem): AutomotiveSongQueue? {
+    suspend fun resolveSongQueue(
+        mediaItem: MediaItem,
+        random: Random = Random.Default,
+    ): AutomotiveSongQueue? {
         invalidateChangedLikeQueues()
+        AutomotiveMediaIds.shuffleParent(mediaItem.mediaId)?.let { parent ->
+            val firstSong =
+                children(parent, 0, PINNED_PLAYLIST_INITIAL_SONGS)
+                    .firstOrNull { AutomotiveMediaIds.songId(it.mediaId) != null } ?: return null
+            val queue = resolveSongQueue(firstSong, random) ?: return null
+            return queue.copy(startIndex = random.nextInt(queue.songs.size), shuffle = true)
+        }
         val selection = AutomotiveMediaIds.browseSong(mediaItem.mediaId)
         if (selection?.parentId == AutomotiveMediaIds.SONGS) {
             val songs =
@@ -1003,7 +1034,7 @@ internal class AutomotiveMediaLibrary(
                 val remotePlaylist = isNetworkConnected() && AutomotiveMediaIds.youtubePlaylistId(parent) != null
                 val pageSize =
                     if (remotePlaylist) {
-                        ((selection?.index ?: 0).toLong() + 1)
+                        ((selection?.index ?: 0).toLong() + 2)
                             .coerceAtMost(
                                 Int.MAX_VALUE.toLong(),
                             ).toInt()
@@ -1253,20 +1284,23 @@ internal class AutomotiveMediaLibrary(
         pageSize: Int,
     ): List<MediaItem> {
         if (page < 0 || pageSize <= 0) return emptyList()
-        val requiredCount = ((page.toLong() + 1L) * pageSize.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val requiredCount = ((page.toLong() + 1L) * pageSize - 1).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
         val songs = filterSongs(playlistSongs(playlistId, requiredCount, refresh = page == 0))
         val parent = AutomotiveMediaIds.youtubePlaylist(playlistId)
         val cursor = remotePlaylists[playlistId.removePrefix("VL")]?.page
         remoteQueueParents[parent] = AutomotiveSongQueue(songs, 0, cursor)
-        val offset = (page.toLong() * pageSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        return AutomotivePaging.page(songs, page, pageSize).mapIndexed { index, track ->
-            val mediaId = AutomotiveMediaIds.browseSong(parent, offset + index, track.id)
-            song(track)
-                .buildUpon()
-                .setMediaId(mediaId)
-                .build()
-                .also { cacheMediaItem(it) }
-        }
+        if (songs.isEmpty()) return emptyList()
+        val offset = (page.toLong() * pageSize - 1).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        val shuffle = if (page == 0) listOf(shuffleItem(parent)) else emptyList()
+        return shuffle +
+            songs.drop(offset).take(pageSize - shuffle.size).mapIndexed { index, track ->
+                val mediaId = AutomotiveMediaIds.browseSong(parent, offset + index, track.id)
+                song(track)
+                    .buildUpon()
+                    .setMediaId(mediaId)
+                    .build()
+                    .also { cacheMediaItem(it) }
+            }
     }
 
     private suspend fun playlistSongs(
@@ -1345,6 +1379,21 @@ internal class AutomotiveMediaLibrary(
                 }
         }
     }
+
+    private fun shuffleItem(parentId: String): MediaItem =
+        MediaItem
+            .Builder()
+            .setMediaId(AutomotiveMediaIds.shuffle(parentId))
+            .setMediaMetadata(
+                MediaMetadata
+                    .Builder()
+                    .setTitle(context.getString(R.string.shuffle))
+                    .setArtworkUri("android.resource://${context.packageName}/${R.drawable.shuffle}".toUri())
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build(),
+            ).build()
 
     private fun song(song: SongItem): MediaItem {
         val mediaId = AutomotiveMediaIds.song(song.id)

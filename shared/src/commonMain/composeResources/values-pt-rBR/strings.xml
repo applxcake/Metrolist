@@ -1481,8 +1481,6 @@
     <string name="no_subscribed_channels">Não há canal inscrito</string>
     <string name="no_downloaded_episodes">Não há nenhum episódio baixado</string>
     <string name="app_language_system">Padrão do sistema</string>
-    <string name="spotify_import_imported_songs">Importou %1$d músicas.</string>
-    <string name="spotify_imported_song">Importou %1$d música.</string>
     <string name="spotify_import_canceled">Importação do Spotify cancelado depois %1$d de %2$d playlists.</string>
     <string name="spotify_import_limit_warning">Importações do Spotify estão limitadas às primeiras 5.000 faixas em cada playlist.</string>
     <string name="spotify_import_choose_destination">Escolha o destino</string>

@@ -6,18 +6,19 @@ import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.COM.COMUtils
 import com.sun.jna.platform.win32.Shell32
 import com.sun.jna.platform.win32.WinReg
+import dev.nucleusframework.core.runtime.NucleusApp
 import java.io.File
 
 internal object WindowsAppIdentity {
-    private const val APP_ID = "Metrolist.Desktop"
+    internal val appId: String get() = NucleusApp.aumid
 
     fun initialize(displayName: String) {
         if (!OsUtil.isWindows) return
         runCatching {
-            COMUtils.checkRC(Shell32.INSTANCE.SetCurrentProcessExplicitAppUserModelID(WString(APP_ID)))
+            COMUtils.checkRC(Shell32.INSTANCE.SetCurrentProcessExplicitAppUserModelID(WString(appId)))
             val resources = System.getProperty("compose.application.resources.dir")?.let(::File) ?: return@runCatching
             val icon = resolveWindowsIdentityIcon(resources) ?: error("Packaged Windows identity icon is missing")
-            val key = "Software\\Classes\\AppUserModelId\\$APP_ID"
+            val key = "Software\\Classes\\AppUserModelId\\$appId"
             Advapi32Util.registryCreateKey(WinReg.HKEY_CURRENT_USER, key)
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "DisplayName", displayName)
             Advapi32Util.registrySetStringValue(WinReg.HKEY_CURRENT_USER, key, "IconUri", icon.absolutePath)

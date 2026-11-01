@@ -6,6 +6,7 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MlxBuilder
 import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
@@ -41,9 +42,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -60,12 +63,247 @@ import kotlin.test.assertTrue
 
 class PlayerLyricsRetryTest {
     @Test
+    fun lyricsPublishBeforeDictionaryPreparationAndKeepTheirTimelineAfterEnrichment() {
+        val preparing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        withLyricsPlayer(
+            audioResponse = { LyricsWithProvider("[00:01]あい\n[00:02]うえ", "LRCLIB") },
+            prepareJapaneseDictionary = {
+                preparing.complete(Unit)
+                release.await()
+                false
+            },
+        ) { vm, controller, _, _ ->
+            Settings.shared.lyricsRomanizationEnabled = true
+            Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+            val song = requireNotNull(controller.state.value.currentSong)
+            vm.loadLyrics(song.id, song.title)
+            withTimeout(5_000) { preparing.await() }
+            val plain = vm.uiState.value
+            assertEquals(listOf("あい", "うえ"), plain.lyrics.map { it.text })
+            assertTrue(plain.lyrics.all { it.romanizedText == null })
+            assertFalse(plain.isLyricsLoading)
+            vm.setLyricsOffset(song.id, 350)
+            release.complete(Unit)
+            val enriched = withTimeout(5_000) { vm.uiState.first { it.lyrics.firstOrNull()?.romanizedText == "ai" } }
+            assertEquals(plain.lyrics.map { it.time }, enriched.lyrics.map { it.time })
+            assertEquals(1, LyricsUtils.findCurrentLineIndex(enriched.lyrics, 2_500))
+            assertEquals(plain.rawLyrics, enriched.rawLyrics)
+            assertEquals(plain.lyricsProvider, enriched.lyricsProvider)
+            assertEquals(350, enriched.lyricsOffsetMs)
+            assertFalse(enriched.isLyricsLoading)
+        }
+    }
+
+    @Test
+    fun cachedTranslationStaysVisibleWhilePreferredCandidatePreparesItsDictionary() {
+        val preparationCalls = AtomicInteger()
+        val releaseProvider = CompletableDeferred<Unit>()
+        val preparing = CompletableDeferred<Unit>()
+        val releaseDictionary = CompletableDeferred<Unit>()
+        val fallback = MlxBuilder().line(1_000, "Original lyrics").build() + "\n[translatedLyrics]\n[00:01.000]Traduction"
+        val replacement = "[00:03]あい"
+        withLyricsPlayer(
+            audioResponse = {
+                releaseProvider.await()
+                LyricsWithProvider(replacement, "LRCLIB")
+            },
+            prepareJapaneseDictionary = {
+                preparationCalls.incrementAndGet()
+                preparing.complete(Unit)
+                releaseDictionary.await()
+                false
+            },
+        ) { vm, controller, database, _ ->
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val song = requireNotNull(controller.state.value.currentSong)
+                database.dao().saveLyrics(LyricsEntity(song.id, fallback, "LYRICSPLUS"))
+                vm.loadLyrics(song.id, song.title)
+                val translated =
+                    withTimeout(5_000) {
+                        vm.uiState.first { it.lyrics.singleOrNull()?.translatedText == "Traduction" }
+                    }
+                releaseProvider.complete(Unit)
+                withTimeout(5_000) { preparing.await() }
+                assertEquals(translated.lyrics, vm.uiState.value.lyrics)
+                assertEquals(fallback, vm.uiState.value.rawLyrics)
+                assertEquals("LYRICSPLUS", vm.uiState.value.lyricsProvider)
+                assertFalse(vm.uiState.value.isLyricsLoading)
+
+                vm.loadLyrics(song.id, song.title, skipCache = true)
+                withTimeout(5_000) { while (preparationCalls.get() < 2) delay(1) }
+                assertEquals(translated.lyrics, vm.uiState.value.lyrics)
+                assertFalse(vm.uiState.value.isLyricsLoading)
+
+                releaseDictionary.complete(Unit)
+                val preferred = withTimeout(5_000) { vm.uiState.first { it.rawLyrics == replacement } }
+                assertEquals("あい", preferred.lyrics.single().text)
+                assertEquals("ai", preferred.lyrics.single().romanizedText)
+                assertEquals("LRCLIB", preferred.lyricsProvider)
+            } finally {
+                releaseProvider.complete(Unit)
+                releaseDictionary.complete(Unit)
+            }
+        }
+    }
+
+    @Test
+    fun retimedCachedLyricsStayVisibleWhilePreferredCandidatePreparesItsDictionary() {
+        val requested = CompletableDeferred<Unit>()
+        val releaseProvider = CompletableDeferred<Unit>()
+        val preparing = CompletableDeferred<Unit>()
+        val releaseDictionary = CompletableDeferred<Unit>()
+        val replacement = "[00:03]あい"
+        withLyricsPlayer(
+            audioResponse = {
+                requested.complete(Unit)
+                releaseProvider.await()
+                LyricsWithProvider(replacement, "LRCLIB")
+            },
+            prepareJapaneseDictionary = {
+                preparing.complete(Unit)
+                releaseDictionary.await()
+                false
+            },
+        ) { vm, controller, database, _ ->
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val song = requireNotNull(controller.state.value.currentSong)
+                database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Cached lyrics", "LYRICSPLUS"))
+                vm.loadLyrics(song.id, song.title)
+                withTimeout(5_000) { requested.await() }
+                controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+                val cachedVideo = withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                assertEquals(6_000L, cachedVideo.lyrics.single().time)
+                assertEquals("LYRICSPLUS", cachedVideo.lyricsProvider)
+
+                releaseProvider.complete(Unit)
+                withTimeout(5_000) { preparing.await() }
+                assertEquals(cachedVideo.lyrics, vm.uiState.value.lyrics)
+                assertEquals(cachedVideo.rawLyrics, vm.uiState.value.rawLyrics)
+                assertEquals(cachedVideo.lyricsProvider, vm.uiState.value.lyricsProvider)
+                assertTrue(vm.uiState.value.mvLyricsRetimed)
+                assertFalse(vm.uiState.value.isLyricsLoading)
+
+                releaseDictionary.complete(Unit)
+                val preferredVideo =
+                    withTimeout(5_000) {
+                        vm.uiState.first { it.rawLyrics == replacement && it.mvLyricsRetimed }
+                    }
+                assertEquals(8_000L, preferredVideo.lyrics.single().time)
+                assertEquals("ai", preferredVideo.lyrics.single().romanizedText)
+                assertEquals("LRCLIB", preferredVideo.lyricsProvider)
+            } finally {
+                releaseProvider.complete(Unit)
+                releaseDictionary.complete(Unit)
+            }
+        }
+    }
+
+    @Test
+    fun dictionaryCompletionPreservesVideoLyricsDuringBothAudioEnrichmentPasses() {
+        val preparing = List(4) { CompletableDeferred<Unit>() }
+        val release = List(4) { CompletableDeferred<Unit>() }
+        val calls = AtomicInteger()
+        withLyricsPlayer(
+            audioResponse = { LyricsWithProvider("[00:01]あい", "LRCLIB") },
+            videoResponse = { LyricsWithProvider("[00:20]うえ", "SimpMusic", isUserSelected = true) },
+            prepareJapaneseDictionary = {
+                val index = calls.getAndIncrement()
+                preparing.getOrNull(index)?.complete(Unit)
+                release.getOrNull(index)?.await()
+                false
+            },
+        ) { vm, controller, _, _ ->
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                withTimeout(5_000) { preparing[0].await() }
+                assertEquals(
+                    1_000L,
+                    vm.uiState.value.lyrics
+                        .single()
+                        .time,
+                )
+                controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+                release[1].complete(Unit)
+                withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                val video = vm.uiState.value
+                assertEquals(20_000L, video.lyrics.single().time)
+                assertEquals("SimpMusic", video.lyricsProvider)
+
+                // Pause the next pass so neither stale publication can be masked by another retime.
+                for ((completed, next) in listOf(0 to 2, 2 to 3)) {
+                    release[completed].complete(Unit)
+                    withTimeout(5_000) { preparing[next].await() }
+                    assertEquals(video.lyrics, vm.uiState.value.lyrics)
+                    assertEquals(video.lyricsProvider, vm.uiState.value.lyricsProvider)
+                    assertEquals(video.rawLyrics, vm.uiState.value.rawLyrics)
+                    assertTrue(vm.uiState.value.mvLyricsRetimed)
+                }
+            } finally {
+                release.forEach { it.complete(Unit) }
+            }
+        }
+    }
+
+    @Test
+    fun lateDictionaryPreparationCannotReplaceAManualSelection() {
+        val preparing = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        withLyricsPlayer(
+            audioResponse = { LyricsWithProvider("[00:01]あい", "LRCLIB") },
+            prepareJapaneseDictionary = {
+                preparing.complete(Unit)
+                withContext(NonCancellable) { release.await() }
+                false
+            },
+        ) { vm, controller, _, _ ->
+            try {
+                Settings.shared.lyricsRomanizationEnabled = true
+                Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                withTimeout(5_000) { preparing.await() }
+                assertEquals(
+                    "あい",
+                    vm.uiState.value.lyrics
+                        .single()
+                        .text,
+                )
+                vm.selectLyricsProviderResult(
+                    song.id,
+                    LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
+                )
+                release.complete(Unit)
+                withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" } }
+                assertEquals(
+                    "My chosen lyrics",
+                    vm.uiState.value.lyrics
+                        .single()
+                        .text,
+                )
+                assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+            } finally {
+                release.complete(Unit)
+            }
+        }
+    }
+
+    @Test
     fun cachedLyricsBecomeReadyWhileOfflineSongwriterLookupIsPending() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Settings.shared.enableAnimatedCovers = false
-            Settings.shared.lyricsRomanizationEnabled = false
-            Settings.shared.lyricsAiTranslationEnabled = false
+            Settings.shared.lyricsRomanizationEnabled = true
+            Settings.shared.lyricsRomanizeLanguages = "Korean:true"
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiTargetLanguage = "fr"
             val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
             val scope = CoroutineScope(SupervisorJob() + dispatcher)
             val client = HttpClient(MockEngine { error("Unexpected network request") })
@@ -103,7 +341,20 @@ class PlayerLyricsRetryTest {
                 }
             try {
                 val song = SongItem("song", "Song", null, emptyList(), AlbumTiny("album", "Album"))
-                database.dao().saveLyrics(LyricsEntity(song.id, "[00:01.00]Cached lyrics", "LRCLIB"))
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), api)
+                database.dao().saveLyrics(
+                    LyricsEntity(
+                        song.id,
+                        "[00:01.00]안녕",
+                        "LRCLIB",
+                        translatedLyrics = "Bonjour",
+                        translationLanguage = "fr",
+                        translationMode = Settings.shared.lyricsAiTranslationMode,
+                        translationSourceHash = "안녕".hashCode().toString(),
+                        translationConfigKey = repository.buildTranslationConfigKey(),
+                        isUserSelected = true,
+                    ),
+                )
                 val vm =
                     withContext(dispatcher) {
                         PlayerViewModel(
@@ -111,7 +362,7 @@ class PlayerLyricsRetryTest {
                             imageLoader,
                             PlatformContext.INSTANCE,
                             TestPlatform,
-                            LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), api),
+                            repository,
                             AnimatedArtworkService(client),
                             MusicVideoResolver(),
                             scope,
@@ -122,10 +373,22 @@ class PlayerLyricsRetryTest {
                 withTimeout(5_000L) { songwriterRequested.await() }
                 withContext(dispatcher) {
                     assertEquals(
-                        "Cached lyrics",
+                        "안녕",
                         vm.uiState.value.lyrics
                             .single()
                             .text,
+                    )
+                    assertEquals(
+                        "annyeong",
+                        vm.uiState.value.lyrics
+                            .single()
+                            .romanizedText,
+                    )
+                    assertEquals(
+                        "Bonjour",
+                        vm.uiState.value.lyrics
+                            .single()
+                            .translatedText,
                     )
                     assertFalse(vm.uiState.value.isLyricsLoading)
                 }
@@ -231,7 +494,8 @@ class PlayerLyricsRetryTest {
             vm.loadLyrics(song.id, song.title)
             withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "SimpMusic" } }
+            withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+            assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
             val plain = LyricsProviderResult(LyricsProvider.LYPRIO, "Lyprio/AUDIOMACK", "Chosen plain lyrics", LyricsTimingKind.UNSYNCED)
             vm.selectLyricsProviderResult(song.id, plain)
             withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == plain.lyrics } }
@@ -307,15 +571,16 @@ class PlayerLyricsRetryTest {
         }
 
     @Test
-    fun automaticVideoFallbackRestoresAudioProviderAndKeepsRawSource() =
+    fun richerVideoFallbackKeepsPreferredAudioProviderAndRawSource() =
         withLyricsPlayer { vm, controller, _, _ ->
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
             withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
             val raw = vm.uiState.value.rawLyrics
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "SimpMusic" && it.mvLyricsRetimed } }
-            assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
+            withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+            assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
+            assertEquals(LyricsTimingKind.LINE_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
             assertEquals(raw, vm.uiState.value.rawLyrics)
             assertFalse(vm.uiState.value.lyricsUserSelected)
             controller.state.value = controller.state.value.copy(isVideoModeActive = false)
@@ -557,9 +822,7 @@ class PlayerLyricsRetryTest {
         }
 
     @Test
-    fun automaticLyricsDisplayBeforeLaterQualityUpgrade() {
-        val requested = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
+    fun changingProviderOrderReloadsTheSameSong() {
         val words =
             MlxBuilder()
                 .meta("Words")
@@ -568,26 +831,34 @@ class PlayerLyricsRetryTest {
         withLyricsPlayer(
             audioResponse = { provider ->
                 if (provider == LyricsProvider.LRCLIB) {
-                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                    LyricsWithProvider("[00:01]안녕", "LRCLIB")
                 } else {
-                    requested.complete(Unit)
-                    release.await()
                     LyricsWithProvider(words, "LYRICSPLUS")
                 }
             },
         ) { vm, controller, database, _ ->
+            Settings.shared.lyricsRomanizationEnabled = true
+            Settings.shared.lyricsRomanizeLanguages = "Korean:true"
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { requested.await() }
+            withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
             assertEquals(
-                "Early lyrics",
+                "안녕",
                 vm.uiState.value.lyrics
                     .single()
                     .text,
             )
+            assertEquals(
+                "annyeong",
+                vm.uiState.value.lyrics
+                    .single()
+                    .romanizedText,
+            )
             assertFalse(vm.uiState.value.isLyricsLoading)
             vm.setLyricsOffset(song.id, 450)
-            release.complete(Unit)
+            withTimeout(5_000) { database.dao().lyrics(song.id).first { it?.offsetMs == 450 } }
+            Settings.shared.lyricsProviderOrder = "LYRICSPLUS,LRCLIB"
+            vm.loadLyrics(song.id, song.title)
             withTimeout(5_000) { vm.uiState.first { it.rawLyrics == words } }
             withTimeout(5_000) { database.dao().lyrics(song.id).first { it?.lyrics == words } }
             assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
@@ -596,13 +867,13 @@ class PlayerLyricsRetryTest {
     }
 
     @Test
-    fun manualSelectionCancelsAutomaticQualityUpgrade() {
+    fun manualSelectionCancelsPendingAutomaticSearch() {
         val requested = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         withLyricsPlayer(
             audioResponse = { provider ->
                 if (provider == LyricsProvider.LRCLIB) {
-                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                    null
                 } else {
                     requested.complete(Unit)
                     withContext(NonCancellable) { release.await() }
@@ -619,12 +890,6 @@ class PlayerLyricsRetryTest {
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
             withTimeout(5_000) { requested.await() }
-            assertEquals(
-                "Early lyrics",
-                vm.uiState.value.lyrics
-                    .single()
-                    .text,
-            )
             vm.selectLyricsProviderResult(
                 song.id,
                 LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
@@ -637,13 +902,13 @@ class PlayerLyricsRetryTest {
     }
 
     @Test
-    fun changingTracksCancelsAutomaticQualityUpgrade() {
+    fun changingTracksCancelsPendingAutomaticSearch() {
         val requested = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
         withLyricsPlayer(
             audioResponse = { provider ->
                 if (provider == LyricsProvider.LRCLIB) {
-                    LyricsWithProvider("[00:01]Early lyrics", "LRCLIB")
+                    null
                 } else {
                     requested.complete(Unit)
                     withContext(NonCancellable) { release.await() }
@@ -668,8 +933,9 @@ class PlayerLyricsRetryTest {
 
     private fun withLyricsPlayer(
         audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
+        prepareJapaneseDictionary: suspend () -> Boolean = { error("Unexpected dictionary preparation") },
         videoResponse: suspend () -> LyricsWithProvider = {
-            // The video source must beat the cached audio's line timing to replace it.
+            // Richer video timing must not replace a higher-priority audio source.
             val lyrics =
                 MlxBuilder()
                     .meta("SimpMusic")
@@ -722,7 +988,12 @@ class PlayerLyricsRetryTest {
                         imageLoader,
                         PlatformContext.INSTANCE,
                         TestPlatform,
-                        LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao()),
+                        LyricsRepository(
+                            fetcher,
+                            LyricsTranslationClient(client),
+                            database.dao(),
+                            prepareJapaneseDictionary = prepareJapaneseDictionary,
+                        ),
                         AnimatedArtworkService(client),
                         MusicVideoResolver(
                             counterpartLookup = {
@@ -753,7 +1024,7 @@ class PlayerLyricsRetryTest {
             withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == song.id } }
             withContext(dispatcher) { block(vm, controller, database, requests) }
         } finally {
-            scope.cancel()
+            scope.coroutineContext.job.cancelAndJoin()
             imageLoader.shutdown()
             client.close()
             database.close()

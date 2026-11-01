@@ -6,12 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +46,9 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.ui.TokenLoginBody
 import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.buildTokenText
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.hasAuthCookie
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.parseToken
 import com.metrolist.shared.ui.resolveCredentials
 import com.metrolist.shared.ui.sanitizeCookie
@@ -103,6 +105,7 @@ fun TokenLoginDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
+        icon = { Icon(MetrolistIcons.Outlined.Token, contentDescription = null) },
         title = {
             Text(
                 text = tokenLoginText.title,
@@ -183,7 +186,7 @@ fun TokenLoginDialog(
         },
         confirmButton = {},
         dismissButton = {
-            OutlinedButton(
+            TextButton(
                 onClick = { if (!isSaving) onDismiss() },
                 enabled = !isSaving,
                 shapes = ButtonDefaults.shapes(),

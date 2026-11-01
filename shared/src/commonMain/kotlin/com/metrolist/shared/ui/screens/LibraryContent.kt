@@ -2,21 +2,7 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.SharedTransitionScope.SharedContentState
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateBounds
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -54,6 +40,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -66,7 +53,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -182,7 +168,6 @@ data class LibraryAutoPlaylist(
     val badge: String? = null,
 )
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun LibraryContent(
     text: LibraryContentText,
@@ -204,7 +189,6 @@ fun LibraryContent(
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String) -> Unit,
     itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
-    sharedTransitionScope: SharedTransitionScope? = null,
     bottomPadding: Dp = 0.dp,
     extraBottomPadding: Dp = 96.dp,
     scrollState: LazyGridState,
@@ -311,15 +295,8 @@ fun LibraryContent(
             ContainedLoadingIndicator(Modifier.align(Alignment.Center))
             return@Box
         }
-        LookaheadScope {
-            // Lazy grids animate placement themselves; bounds animate size without chasing scroll.
-            val boundsAnimation =
-                Modifier.animateBounds(
-                    lookaheadScope = this,
-                    boundsTransform = { _, _ ->
-                        spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
-                    },
-                )
+        // Dispose the previous layout and its animations before measuring the new column widths.
+        key(isGridView) {
             DragScrollableGrid(
                 columns =
                     if (!isGridView) {
@@ -391,17 +368,13 @@ fun LibraryContent(
                     span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                 ) { index ->
                     val playlist = searchedAutoPlaylists[index]
-                    Box(
-                        Modifier
-                            .animateItem()
-                            .then(boundsAnimation),
-                    ) {
+                    Box(Modifier.animateItem()) {
                         itemContainer(
                             HiddenLibraryItem(HiddenLibraryItemType.AUTO, playlist.type, playlist.title, subtitle = playlist.subtitle),
                             null,
                             { onAutoPlaylistClick(playlist.type) },
                         ) {
-                            AutoPlaylistItem(playlist, isGridView, sharedTransitionScope)
+                            AutoPlaylistItem(playlist, isGridView)
                         }
                     }
                 }
@@ -434,11 +407,7 @@ fun LibraryContent(
                         span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                     ) { index ->
                         val item = searchedItems[index]
-                        Box(
-                            Modifier
-                                .animateItem()
-                                .then(boundsAnimation),
-                        ) {
+                        Box(Modifier.animateItem()) {
                             itemContainer(
                                 HiddenLibraryItem.from(item),
                                 item,
@@ -448,7 +417,6 @@ fun LibraryContent(
                                     text = text,
                                     item = item,
                                     isGridView = isGridView,
-                                    sharedTransitionScope = sharedTransitionScope,
                                     onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
                                     onMoveUp =
                                         if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
@@ -728,115 +696,32 @@ private fun LibrarySortType.isAvailableFor(filter: LibraryFilter?): Boolean =
         }
     }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun SharedTransitionScope?.sharedElementModifier(
-    state: SharedContentState?,
-    animatedVisibilityScope: AnimatedVisibilityScope?,
-): Modifier =
-    if (this != null && state != null && animatedVisibilityScope != null) {
-        with(this) {
-            Modifier.sharedElement(
-                sharedContentState = state,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-        }
-    } else {
-        Modifier
-    }
-
-@Composable
-private fun SharedTransitionScope?.rememberKey(key: String): SharedContentState? =
-    this?.let { with(it) { rememberSharedContentState(key) } }
-
-@Composable
-private fun LibraryCardLayout(
-    isGridView: Boolean,
-    content: @Composable AnimatedContentScope?.(Boolean) -> Unit,
-) {
-    AnimatedContent(
-        targetState = isGridView,
-        transitionSpec = {
-            (fadeIn() togetherWith fadeOut()).using(
-                SizeTransform(clip = true, sizeAnimationSpec = {
-                    _,
-                    _,
-                    ->
-                    snap()
-                }),
-            )
-        },
-        label = "Library layout",
-    ) { content(this, it) }
-}
-
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun AutoPlaylistItem(
     playlist: LibraryAutoPlaylist,
     isGridView: Boolean,
-    sharedTransitionScope: SharedTransitionScope?,
 ) {
-    val prefix = "library_auto_"
-    val artworkState = sharedTransitionScope.rememberKey("${prefix}artwork_${playlist.type}")
-    val iconState = sharedTransitionScope.rememberKey("${prefix}icon_${playlist.type}")
-
-    LibraryCardLayout(
-        isGridView = isGridView,
-    ) { grid ->
-        val titleState = sharedTransitionScope.rememberKey("${prefix}title_${playlist.type}")
-        val subtitleState = sharedTransitionScope.rememberKey("${prefix}subtitle_${playlist.type}")
-        val artworkModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = artworkState,
-                animatedVisibilityScope = this@LibraryCardLayout,
+    if (isGridView) {
+        Box(Modifier.fillMaxWidth()) {
+            GridCard(
+                cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
+                title = playlist.title,
+                subtitle = playlist.subtitle,
+                thumbnail = Settings.shared.collectionCovers[playlist.type],
+                icon = playlist.icon,
             )
-        val titleModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = titleState,
-                animatedVisibilityScope = this@LibraryCardLayout,
+            playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth()) {
+            ListCard(
+                cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
+                title = playlist.title,
+                subtitle = playlist.subtitle,
+                thumbnail = Settings.shared.collectionCovers[playlist.type],
+                icon = playlist.icon,
             )
-        val subtitleModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = subtitleState,
-                animatedVisibilityScope = this@LibraryCardLayout,
-            )
-        val iconModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = iconState,
-                animatedVisibilityScope = this@LibraryCardLayout,
-            )
-
-        if (grid) {
-            Box(Modifier.fillMaxWidth()) {
-                GridCard(
-                    cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
-                    title = playlist.title,
-                    subtitle = playlist.subtitle,
-                    thumbnail = Settings.shared.collectionCovers[playlist.type],
-                    icon = playlist.icon,
-                    artworkModifier = artworkModifier,
-                    titleModifier = titleModifier,
-                    subtitleModifier = subtitleModifier,
-                    iconModifier = iconModifier,
-                )
-                playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.TopEnd).padding(8.dp)) }
-            }
-        } else {
-            Box(Modifier.fillMaxWidth()) {
-                ListCard(
-                    cover = libraryCover(playlist.type).takeIf { Settings.shared.collectionCovers[playlist.type] == null },
-                    title = playlist.title,
-                    subtitle = playlist.subtitle,
-                    thumbnail = Settings.shared.collectionCovers[playlist.type],
-                    icon = playlist.icon,
-                    artworkModifier = artworkModifier,
-                    titleModifier = titleModifier,
-                    subtitleModifier = subtitleModifier,
-                    iconModifier = iconModifier,
-                )
-                playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) }
-            }
+            playlist.badge?.let { AutoPlaylistBadge(it, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)) }
         }
     }
 }
@@ -863,13 +748,11 @@ private fun AutoPlaylistBadge(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun LibraryItem(
     text: LibraryContentText,
     item: YTItem,
     isGridView: Boolean,
-    sharedTransitionScope: SharedTransitionScope?,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onAlbumPlay: (() -> Unit)? = null,
@@ -886,75 +769,45 @@ private fun LibraryItem(
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val artistId = (item as? ArtistItem)?.id
-    val artworkState = sharedTransitionScope.rememberKey("library_artwork_${item.id}")
-
-    LibraryCardLayout(
-        isGridView = isGridView,
-    ) { grid ->
-        val titleState = sharedTransitionScope.rememberKey("library_title_${item.id}")
-        val subtitleState = sharedTransitionScope.rememberKey("library_subtitle_${item.id}")
-        val artworkModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = artworkState,
-                animatedVisibilityScope = this@LibraryCardLayout,
-            )
-        val titleModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = titleState,
-                animatedVisibilityScope = this@LibraryCardLayout,
-            )
-        val subtitleModifier =
-            sharedTransitionScope.sharedElementModifier(
-                state = subtitleState,
-                animatedVisibilityScope = this@LibraryCardLayout,
-            )
-
-        val localArtwork =
-            (item as? PlaylistItem)
-                ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
-                ?.artworkThumbnails
-        if (grid) {
-            Column {
-                Box {
-                    GridCard(
-                        title = item.displayTitle,
-                        subtitle = subtitle,
-                        thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
-                        localArtwork = localArtwork,
-                        isPlaylistArtwork = item is PlaylistItem,
-                        icon = null,
-                        artistId = artistId,
-                        artworkModifier = artworkModifier,
-                        titleModifier = titleModifier,
-                        subtitleModifier = subtitleModifier,
-                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
-                        artworkAspectRatio = item.thumbnailAspectRatio,
-                    )
-                    if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
-                }
-                ManualOrderControls(text, onMoveUp, onMoveDown)
+    val localArtwork =
+        (item as? PlaylistItem)
+            ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
+            ?.artworkThumbnails
+    if (isGridView) {
+        Column {
+            Box {
+                GridCard(
+                    title = item.displayTitle,
+                    subtitle = subtitle,
+                    thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
+                    localArtwork = localArtwork,
+                    isPlaylistArtwork = item is PlaylistItem,
+                    icon = null,
+                    artistId = artistId,
+                    artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                    artworkAspectRatio = item.thumbnailAspectRatio,
+                )
+                if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    ListCard(
-                        title = item.displayTitle,
-                        subtitle = subtitle,
-                        thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
-                        localArtwork = localArtwork,
-                        isPlaylistArtwork = item is PlaylistItem,
-                        icon = null,
-                        artistId = artistId,
-                        artworkModifier = artworkModifier,
-                        titleModifier = titleModifier,
-                        subtitleModifier = subtitleModifier,
-                        artworkOverlay = albumPlayOverlay(onAlbumPlay),
-                        artworkAspectRatio = item.thumbnailAspectRatio,
-                    )
-                }
-                if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
-                ManualOrderControls(text, onMoveUp, onMoveDown)
+            ManualOrderControls(text, onMoveUp, onMoveDown, isGridView = true)
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                ListCard(
+                    title = item.displayTitle,
+                    subtitle = subtitle,
+                    thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
+                    localArtwork = localArtwork,
+                    isPlaylistArtwork = item is PlaylistItem,
+                    icon = null,
+                    artistId = artistId,
+                    artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                    artworkAspectRatio = item.thumbnailAspectRatio,
+                )
             }
+            if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
+            ManualOrderControls(text, onMoveUp, onMoveDown, isGridView = false)
         }
     }
 }
@@ -964,14 +817,21 @@ private fun ManualOrderControls(
     text: LibraryContentText,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
+    isGridView: Boolean,
 ) {
     if (onMoveUp == null && onMoveDown == null) return
     Row(horizontalArrangement = Arrangement.End) {
         IconButton(onClick = onMoveUp ?: {}, enabled = onMoveUp != null, shapes = IconButtonDefaults.shapes()) {
-            Icon(MetrolistIcons.Outlined.KeyboardArrowUp, contentDescription = text.moveUp)
+            Icon(
+                if (isGridView) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft else MetrolistIcons.Outlined.KeyboardArrowUp,
+                contentDescription = text.moveUp,
+            )
         }
         IconButton(onClick = onMoveDown ?: {}, enabled = onMoveDown != null, shapes = IconButtonDefaults.shapes()) {
-            Icon(MetrolistIcons.Outlined.KeyboardArrowDown, contentDescription = text.moveDown)
+            Icon(
+                if (isGridView) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight else MetrolistIcons.Outlined.KeyboardArrowDown,
+                contentDescription = text.moveDown,
+            )
         }
     }
 }

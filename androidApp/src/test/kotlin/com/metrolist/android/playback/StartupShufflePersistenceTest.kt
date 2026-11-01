@@ -152,7 +152,7 @@ class StartupShufflePersistenceTest {
                     }
 
                     "toggleShuffle" -> {
-                        queue.toggleShuffle()
+                        queue.toggleShuffle(preserveHistory = args!![0] as Boolean)
                         queue.isShuffled
                     }
 

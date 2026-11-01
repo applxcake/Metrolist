@@ -1020,10 +1020,6 @@
         <item quantity="one">%1$d Download eingereiht</item>
         <item quantity="other">%1$d Downloads eingereiht</item>
     </plurals>
-    <plurals name="queued_songs">
-        <item quantity="one">%1$d/%2$d Songs der Warteschlange hinzugefügt</item>
-        <item quantity="other">%1$d/%2$d Songs der Warteschlange hinzugefügt</item>
-    </plurals>
     <plurals name="removed_downloads">
         <item quantity="one">%1$d Download entfernt</item>
         <item quantity="other">%1$d Downloads entfernt</item>
@@ -1309,8 +1305,6 @@
     <string name="spotify_import_imported_none">Keine der ausgewählten Spotify-Playlists konnte importiert werden.</string>
     <string name="spotify_import_canceled">Spotify-Import nach %1$d von %2$d Playlists abgebrochen.</string>
     <string name="spotify_import_all_already_in_destination">Alle gefundenen Songs waren bereits in der Ziel-Playlist.</string>
-    <string name="spotify_import_imported_songs">%1$d Songs importiert.</string>
-    <string name="spotify_imported_song">%1$d Song importiert.</string>
     <string name="spotify_import_alert_title">Spotify-Import</string>
     <string name="settings_localization">Lokalisierung</string>
     <string name="settings_content_language">Standard-Inhaltssprache</string>

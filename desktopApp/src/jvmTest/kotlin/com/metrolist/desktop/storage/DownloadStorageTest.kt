@@ -3,8 +3,6 @@ package com.metrolist.desktop.storage
 import com.metrolist.desktop.ui.screens.downloadedCollectionSnapshot
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
-import com.metrolist.shared.api.lyrics.MlxBuilder
-import com.metrolist.shared.api.lyrics.MlxWord
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.searchOfflineMedia
 import com.metrolist.shared.db.upsertHistorySong
@@ -67,7 +65,7 @@ class DownloadStorageTest {
             val release = CompletableDeferred<Unit>()
             var fail = true
             var calls = 0
-            var fetchedLyrics = LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
+            val fetchedLyrics = LyricsWithProvider("[00:01.00]Saved words for offline listening", "LrcLib")
             val fetcher =
                 object : LyricsFetcher {
                     override suspend fun getLyrics(
@@ -106,20 +104,7 @@ class DownloadStorageTest {
                 fail = true
                 assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
                 assertEquals(saved, database.dao().cachedLyrics(song.id))
-                assertEquals(3, calls)
-
-                fail = false
-                fetchedLyrics =
-                    LyricsWithProvider(
-                        MlxBuilder().meta("LrcLib").line(1_000, 2_000, words = listOf(MlxWord("Saved words", 1_000, 2_000))).build(),
-                        "LrcLib",
-                    )
-                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
-                assertEquals(fetchedLyrics.lyrics, database.dao().cachedLyrics(song.id)?.lyrics)
-                assertEquals(4, calls)
-                fail = true
-                assertEquals(fetchedLyrics, repository.prefetchDownloadLyrics(song, listOf(LyricsProvider.LRCLIB)))
-                assertEquals(4, calls)
+                assertEquals(2, calls)
             } finally {
                 client.close()
                 database.close()

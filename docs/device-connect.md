@@ -25,13 +25,15 @@ Controllers stop local audio, video and preloads instead of decoding muted media
 
 On Android, a received queue-track change replaces the active player media directly. It must not enter same-track warm replacement, which waits for a second player to buffer and match the outgoing timeline. Queue edits that keep the current occurrence do not reload audio.
 
-`DeviceConnectPlaybackPort.setControllerPlayback` applies received state without loading media. Null exits controller mode with the queue paused and is a no-op on an audible target. A disconnect or rejected pull-back request must not start local playback. Failed unconfirmed transfers restore the saved position without counting time spent waiting as played audio. Keep playback speed consistent while retaining local pitch settings.
+`DeviceConnectPlaybackPort.setControllerPlayback` applies received state without loading media. Null exits controller mode with the queue paused and is a no-op on an audible target. A disconnect or rejected pull-back request must not start local playback. Failed unconfirmed transfers restore the saved position without counting time spent waiting as played audio. Keep playback speed and pitch consistent across the target and its controllers, including transfers and pull-back.
 
 Volume commands accept finite values from 0 to 1 and change the audible target's app volume without reloading playback. Full state and scalar updates report that volume to every attached controller. Controllers retain their own local volume for disconnect or pull-back, and transferring playback preserves the new target's volume. Older playback versions cannot join a playback session.
 
 ## Compatibility and queues
 
 Peers require exact playback version 4 (including batch reordering, volume commands and feedback). The authenticated optional `supportsPlaybackClock` capability defaults to false when absent. Never infer support from unauthenticated state.
+
+The authenticated optional `supportsPlaybackPitch` capability defaults to false. Send `PITCH` commands only to targets that advertise it. Controllers reject pitch commands locally when the target lacks this capability; speed and other playback controls remain available. Snapshots and scalar updates carry an optional `pitch` multiplier from 0.5 to 2. Missing pitch preserves the receiving player's current pitch. Older peers ignore the added JSON fields, so playback version 4 remains compatible. Speed commands leave pitch unchanged, and pitch does not affect the playback clock.
 
 Capable peers may use scalar `UPDATE` messages referencing an accepted `queueRevision` and nonempty `queueStateId`. Validate indices and scalar values. A cache miss requests full `STATE`; new queues still need song, occurrence, shareability and transport-size validation. Preserve duplicate occurrences and revision checks for indexed commands.
 

@@ -331,6 +331,7 @@
     <string name="subscribers">Tellijad</string>
     <plurals name="song_count">
         <item quantity="other">%1$d lugu</item>
+        <item quantity="one">%1$d lugu</item>
     </plurals>
     <string name="animated_cover_resolution_desc">Ühe eraldusvõimega klipid kasutavad oma algset eraldusvõimet.</string>
     <string name="apple_music_artist_images_title">Apple Music artisti pildid</string>

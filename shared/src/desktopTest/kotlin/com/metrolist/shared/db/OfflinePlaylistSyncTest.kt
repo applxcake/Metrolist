@@ -133,13 +133,9 @@ class OfflinePlaylistSyncTest {
                     filter.select(playlist)
                     val failed = withTimeout(5_000) { filter.state.first { !it.loading } }
                     assertTrue(failed.failed)
-                    assertTrue(failed.apply(downloads).isEmpty())
+                    assertEquals(downloads, failed.apply(downloads))
                     filter.setExcluded(true)
-                    assertTrue(
-                        filter.state.value
-                            .apply(downloads)
-                            .isEmpty(),
-                    )
+                    assertEquals(downloads, filter.state.value.apply(downloads))
                     assertEquals(downloads.map { it.id }, database.cachedRemotePlaylistSections("PLtest")?.playlistSongs()?.map { it.id })
                 }
 

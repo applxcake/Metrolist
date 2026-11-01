@@ -29,9 +29,16 @@ enum class SettingsPlatform {
 
 enum class SettingsPageId {
     APPEARANCE,
+    APPEARANCE_NAVIGATION,
+    APPEARANCE_ADVANCED,
     PLAYER,
+    PLAYER_QUEUE,
+    PLAYER_ADVANCED,
     CONTENT,
+    CONTENT_HOME,
+    CONTENT_ADVANCED,
     LYRICS,
+    LYRICS_ADVANCED,
     PRIVACY,
     ANDROID_AUTO,
     FONTS,

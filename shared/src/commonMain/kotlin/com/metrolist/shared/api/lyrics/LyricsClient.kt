@@ -6,8 +6,8 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.repository.usableProviderLyrics
 import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
@@ -115,7 +115,6 @@ class LyricsClient(
             LyricsProvider.AUTO -> {
                 var failure: Exception? = null
                 var lyrics: LyricsWithProvider? = null
-                var bestTimingKind = LyricsTimingKind.UNSYNCED
                 val providers =
                     LyricsProvider.preferredProvidersForFetch(
                         LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder),
@@ -125,14 +124,9 @@ class LyricsClient(
                     try {
                         for (result in listOfNotNull(getLyrics(title, artist, duration, album, videoId, candidate, isVideoContext))) {
                             val parsed = LyricsUtils.parseLyrics(result.lyrics)
-                            if (parsed.none { it.text.isNotBlank() }) continue
-                            val timingKind = lyricsTimingKind(parsed)
-                            if (lyrics == null || timingKind > bestTimingKind) {
-                                lyrics = result
-                                bestTimingKind = timingKind
-                            }
+                            if (usableProviderLyrics(parsed)) lyrics = result
                         }
-                        if (bestTimingKind == LyricsTimingKind.WORD_SYNCED) break
+                        if (lyrics != null) break
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {

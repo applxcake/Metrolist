@@ -5,8 +5,6 @@
 package com.metrolist.shared.ui.mobile
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -167,7 +165,6 @@ import com.metrolist.shared.model.toSongItem as episodeToSongItem
     ExperimentalFoundationApi::class,
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalSharedTransitionApi::class,
 )
 @Composable
 internal fun MobileLibrary(
@@ -289,88 +286,85 @@ internal fun MobileLibrary(
             },
             modifier = Modifier.fillMaxSize(),
         ) {
-            SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-                LibraryContent(
-                    text = libraryContentText(),
-                    items = uiState.items,
-                    searchQuery = searchQuery,
-                    isSearchOpen = isSearchOpen,
-                    onSearchQueryChange = { searchQuery = it },
-                    onSearchToggle = {
-                        isSearchOpen = !isSearchOpen
-                        if (!isSearchOpen) searchQuery = ""
-                    },
-                    contentMatchedSongs = contentMatchedSongs,
-                    contentSearchHasMore = contentSearchHasMore,
-                    onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
-                    onSearchDescendingChange = viewModel::setSearchDescending,
-                    autoPlaylists = autoPlaylists,
-                    hiddenItemKeys = HiddenLibraryItems.keys(),
-                    isLoading = uiState.isLoading,
-                    isGridView = isGridView,
-                    selectedFilter = selectedFilter,
-                    manualOrder = manualOrder,
-                    topPadding = MdSpacing.xs + MdSpacing.xxs,
-                    compactGrid = true,
-                    onFilterChange = { filter ->
-                        selectedFilter = filter
-                        Settings.shared.libraryFilter =
-                            when (filter) {
-                                null -> LibraryFilterType.ALL
-                                LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
-                                LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
-                                LibraryFilter.OWNED -> LibraryFilterType.OWNED
-                                LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
-                                LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
-                                LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
-                            }
-                    },
-                    onGridViewChange = {
-                        isGridView = it
-                        Settings.shared.libraryGridView = it
-                    },
-                    onManualOrderChange = {
-                        manualOrder = it
-                        Settings.shared.libraryManualOrder = it
-                    },
-                    onItemClick = onItemClick,
-                    onAutoPlaylistClick = { type ->
-                        autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
-                    },
-                    itemContainer = { hiddenItem, ytItem, onClick, content ->
-                        var autoMenuExpanded by remember { mutableStateOf(false) }
-                        val onMenuClick: (() -> Unit)? =
-                            if (ytItem == null) {
-                                { autoMenuExpanded = true }
-                            } else {
-                                onItemLongClick?.let { callback -> { callback(ytItem) } }
-                            }
-                        Box {
-                            LibraryItemContainer(
-                                isGridView = isGridView,
-                                onMenuClick = onMenuClick,
-                                modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
-                                content = content,
-                            )
-                            DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
-                                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(Res.string.hide_from_library_local)) },
-                                        onClick = {
-                                            HiddenLibraryItems.hide(hiddenItem)
-                                            autoMenuExpanded = false
-                                        },
-                                    )
-                                }
+            LibraryContent(
+                text = libraryContentText(),
+                items = uiState.items,
+                searchQuery = searchQuery,
+                isSearchOpen = isSearchOpen,
+                onSearchQueryChange = { searchQuery = it },
+                onSearchToggle = {
+                    isSearchOpen = !isSearchOpen
+                    if (!isSearchOpen) searchQuery = ""
+                },
+                contentMatchedSongs = contentMatchedSongs,
+                contentSearchHasMore = contentSearchHasMore,
+                onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
+                onSearchDescendingChange = viewModel::setSearchDescending,
+                autoPlaylists = autoPlaylists,
+                hiddenItemKeys = HiddenLibraryItems.keys(),
+                isLoading = uiState.isLoading,
+                isGridView = isGridView,
+                selectedFilter = selectedFilter,
+                manualOrder = manualOrder,
+                topPadding = MdSpacing.xs + MdSpacing.xxs,
+                compactGrid = true,
+                onFilterChange = { filter ->
+                    selectedFilter = filter
+                    Settings.shared.libraryFilter =
+                        when (filter) {
+                            null -> LibraryFilterType.ALL
+                            LibraryFilter.TRACKS -> LibraryFilterType.TRACKS
+                            LibraryFilter.PLAYLISTS -> LibraryFilterType.PLAYLISTS
+                            LibraryFilter.OWNED -> LibraryFilterType.OWNED
+                            LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
+                            LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
+                            LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
+                        }
+                },
+                onGridViewChange = {
+                    isGridView = it
+                    Settings.shared.libraryGridView = it
+                },
+                onManualOrderChange = {
+                    manualOrder = it
+                    Settings.shared.libraryManualOrder = it
+                },
+                onItemClick = onItemClick,
+                onAutoPlaylistClick = { type ->
+                    autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
+                },
+                itemContainer = { hiddenItem, ytItem, onClick, content ->
+                    var autoMenuExpanded by remember { mutableStateOf(false) }
+                    val onMenuClick: (() -> Unit)? =
+                        if (ytItem == null) {
+                            { autoMenuExpanded = true }
+                        } else {
+                            onItemLongClick?.let { callback -> { callback(ytItem) } }
+                        }
+                    Box {
+                        LibraryItemContainer(
+                            isGridView = isGridView,
+                            onMenuClick = onMenuClick,
+                            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
+                            content = content,
+                        )
+                        DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.hide_from_library_local)) },
+                                    onClick = {
+                                        HiddenLibraryItems.hide(hiddenItem)
+                                        autoMenuExpanded = false
+                                    },
+                                )
                             }
                         }
-                    },
-                    scrollState = rememberLazyGridState(),
-                    onPlayAlbum = onPlayAlbum,
-                    sharedTransitionScope = this,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+                    }
+                },
+                scrollState = rememberLazyGridState(),
+                onPlayAlbum = onPlayAlbum,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         if (onCreatePlaylist != null) {
             AnimatedVisibility(
@@ -395,6 +389,7 @@ internal fun MobileSongCollectionScreen(
     type: String,
     title: String,
     localPlaylistId: String?,
+    onEditCover: (PlaylistItem) -> Unit,
     database: MusicDatabase,
     playbackController: PlaybackController,
     onBack: () -> Unit,
@@ -407,6 +402,9 @@ internal fun MobileSongCollectionScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val storedPlaylist by remember(database, localPlaylistId) {
+        localPlaylistId?.let { database.dao().playlist(it) } ?: flowOf(null)
+    }.collectAsState(null)
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
     val isLikedCollection = localPlaylistId == null && type == "liked"
     val playlistSortingKey = localPlaylistId?.let { "local:$it" } ?: "special:$type"
@@ -694,11 +692,12 @@ internal fun MobileSongCollectionScreen(
 
         else -> {
             val playlist =
-                remember(type, localPlaylistId, resolvedTitle, songs) {
+                remember(type, localPlaylistId, resolvedTitle, songs, storedPlaylist) {
                     PlaylistItem(
                         id = localPlaylistId ?: type,
-                        title = resolvedTitle,
-                        thumbnail = songs.firstOrNull()?.thumbnail,
+                        title = storedPlaylist?.title ?: resolvedTitle,
+                        thumbnail = storedPlaylist?.thumbnailUrl ?: songs.firstOrNull()?.thumbnail,
+                        customThumbnail = storedPlaylist?.playlist?.customThumbnailUrl,
                         author = null,
                         songCount = "${songs.size}",
                         isLocal = localPlaylistId != null,
@@ -760,6 +759,7 @@ internal fun MobileSongCollectionScreen(
                 )
             }
             PlaylistContent(
+                onEditCover = if (localPlaylistId != null) ({ onEditCover(playlist) }) else null,
                 isTrackSelected = { selection.isSelected(key(it)) },
                 trackContainer = { song, _, content ->
                     SongSwipeActions(song, onSwipeFeedback, enabled = !playlistReorderMode, content = content)

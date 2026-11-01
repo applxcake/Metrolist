@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
@@ -83,6 +85,8 @@ private fun LoadingArtwork(
                 .scale(decodeScale)
                 .build()
         }
+    var artworkSize by remember { mutableStateOf(IntSize.Zero) }
+    PrefetchPlayerArtwork(request, artworkSize)
     // Keep the successful painter: AsyncImagePainter clears itself before a replacement request finishes.
     var preview by remember { mutableStateOf<Painter?>(null) }
     val painter =
@@ -112,7 +116,7 @@ private fun LoadingArtwork(
             },
         label = "miniPlayerArtworkFade",
     )
-    Box(modifier.then(sizeResolver), contentAlignment = Alignment.Center) {
+    Box(modifier.then(sizeResolver).onSizeChanged { artworkSize = it }, contentAlignment = Alignment.Center) {
         Image(
             painter = previewPainter ?: painter,
             contentDescription = contentDescription,

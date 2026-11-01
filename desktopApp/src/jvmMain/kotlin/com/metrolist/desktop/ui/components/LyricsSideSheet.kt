@@ -223,9 +223,7 @@ internal fun DesktopLyricsContent(
                                 val isCurrentProviderDisabled =
                                     currentProvider in LyricsProvider.userConfigurable &&
                                         currentProvider !in LyricsState.lyricsEnabledProviders
-                                if (LyricsState.currentLyrics == null || isCurrentProviderDisabled) {
-                                    LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
-                                }
+                                LyricsState.fetchLyrics(track, skipCache = isCurrentProviderDisabled)
                             }
                         }
                     }

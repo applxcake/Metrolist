@@ -161,6 +161,7 @@
     <string name="subscribers">ਸਬਸਕ੍ਰਾਈਬਰ</string>
     <plurals name="song_count">
         <item quantity="other">%1$d ਗੀਤ</item>
+        <item quantity="one">%1$d ਗੀਤ</item>
     </plurals>
     <string name="enable_animated_covers_desc">ਉਪਲਬਧ ਹੋਣ ’ਤੇ Spotify ਅਤੇ Apple Music ਦੇ ਐਨੀਮੇਟਡ ਕਵਰ ਦਿਖਾਓ। ਇਹ ਵਧੇਰੇ ਸਟੋਰੇਜ ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਵਰਤਦਾ ਹੈ।</string>
     <string name="animated_cover_resolution">ਐਨੀਮੇਟਡ ਕਵਰ ਗੁਣਵੱਤਾ</string>

@@ -57,6 +57,9 @@ import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.IosPlaybackController
 import com.metrolist.shared.playback.IosPlayerPlatformServices
 import com.metrolist.shared.playback.MusicPlayer
+import com.metrolist.shared.playlist.removeStoredPlaylistCover
+import com.metrolist.shared.playlist.setStoredPlaylistCover
+import com.metrolist.shared.playlist.storeIosPlaylistCover
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.contentCountryCodes
@@ -67,6 +70,7 @@ import com.metrolist.shared.ui.listentogether.listenTogetherPresentationMessages
 import com.metrolist.shared.ui.mobile.IosLoginScreen
 import com.metrolist.shared.ui.mobile.MobileApp
 import com.metrolist.shared.ui.mobile.iosLyricsShareAction
+import com.metrolist.shared.ui.mobile.pickIosPlaylistCover
 import com.metrolist.shared.ui.mobile.rememberVoiceOverEnabled
 import com.metrolist.shared.ui.onboarding.IosOnboarding
 import com.metrolist.shared.ui.settings.BackupRestorePage
@@ -385,6 +389,25 @@ fun MetrolistIOSApp() {
             key(appGeneration) {
                 MobileApp(
                     onExportStatistics = { IosNativeFiles.shareImage(presenter, it) },
+                    onPickPlaylistCover = { pickIosPlaylistCover(presenter) },
+                    onSavePlaylistCover = { id, bytes ->
+                        try {
+                            val entity = checkNotNull(database.dao().findPlaylistEntity(id))
+                            check(entity.isLocal || entity.browseId == null)
+                            storeIosPlaylistCover(bytes, entity.customThumbnailUrl) { path ->
+                                if (path == null) {
+                                    removeStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id).getOrThrow()
+                                } else {
+                                    setStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, path).getOrThrow()
+                                }
+                            }
+                            Result.success(Unit)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Result.failure(error)
+                        }
+                    },
                     database = database,
                     initialSettingsPage = initialSettingsPage,
                     playbackController = playbackController,

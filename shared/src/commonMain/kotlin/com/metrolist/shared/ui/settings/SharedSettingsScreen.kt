@@ -250,6 +250,7 @@ internal fun SharedSettingsRegistryScreen(
                 SettingsNavigationPane(
                     registry = registry,
                     selectedPageId = detailPageId,
+                    bottomContentPadding = host.bottomContentPadding,
                     onPageSelected = ::openPage,
                     onSearchResultSelected = { pageId, itemId ->
                         if (registry[pageId]?.custom == true && pageId !in host.inlinePages) {
@@ -552,6 +553,7 @@ private fun CompactSettingsDetail(
 private fun SettingsNavigationPane(
     registry: SettingsUiRegistry,
     selectedPageId: SettingsPageId?,
+    bottomContentPadding: Dp,
     onPageSelected: (SettingsPageId) -> Unit,
     onSearchResultSelected: (SettingsPageId, String?) -> Unit,
     modifier: Modifier = Modifier,
@@ -565,6 +567,7 @@ private fun SettingsNavigationPane(
             DragScrollableColumn(
                 state = navigationListState,
                 modifier = Modifier.fillMaxSize().desktopArrowScroll(navigationListState),
+                contentPadding = PaddingValues(bottom = bottomContentPadding),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 registry.rootGroups.filter { it.pages.isNotEmpty() }.forEach { group ->
@@ -596,6 +599,7 @@ private fun SettingsNavigationPane(
                 query = query,
                 onResultSelected = onSearchResultSelected,
                 compact = true,
+                contentPadding = PaddingValues(bottom = bottomContentPadding),
             )
         }
     }
@@ -660,7 +664,9 @@ private fun SettingsDetailPane(
     onSettingValueChanged: () -> Unit,
 ) {
     if (page.custom) {
-        host.pageContent(page.id)
+        Box(Modifier.fillMaxSize().padding(bottom = host.bottomContentPadding)) {
+            host.pageContent(page.id)
+        }
     } else {
         SettingsPageList(
             page = page,

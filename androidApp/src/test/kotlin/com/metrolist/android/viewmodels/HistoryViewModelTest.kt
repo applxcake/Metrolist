@@ -22,6 +22,45 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
     @Test
+    fun unmatchedSearchKeepsQueryAndClearingItRestoresHistory() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val entries = listOf(entry(1))
+                val model =
+                    HistoryViewModel(
+                        { _, _, query, _, _ -> entries.filter { it.title.contains(query, ignoreCase = true) } },
+                        { emptySet() },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading }
+                assertEquals(1, model.uiState.value.uiDisplayedEntries.size)
+
+                model.setQuery("unmatched")
+                advanceUntilIdle()
+                val noResults = model.uiState.first { !it.isLoading }
+                assertEquals("unmatched", noResults.query)
+                assertTrue(noResults.uiEntries.isEmpty())
+                assertTrue(noResults.uiDisplayedEntries.isEmpty())
+                assertFalse(noResults.hasMore)
+                assertNull(noResults.error)
+
+                model.setQuery("")
+                advanceUntilIdle()
+                val restored = model.uiState.first { !it.isLoading }
+                assertEquals("", restored.query)
+                assertEquals(entries, restored.entries)
+                assertEquals(listOf("1"), restored.uiDisplayedEntries.map { it.id })
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
     fun failedDeletionKeepsRowsAndSelectionAndRetryDeletes() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

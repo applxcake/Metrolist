@@ -48,6 +48,8 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
@@ -183,7 +185,10 @@ private fun DesktopMiniPlayerProgress(
             enabled = enabled && duration > 0,
             animate = active,
             bufferedFraction = buffered,
-            modifier = Modifier.weight(1f).height(40.dp),
+            modifier =
+                Modifier.weight(1f).then(
+                    if (Settings.shared.sliderStyle == SliderStyle.DEFAULT) Modifier else Modifier.height(40.dp),
+                ),
         )
         Text(formatDuration(duration), color = contentColor, style = MaterialTheme.typography.labelSmall)
     }

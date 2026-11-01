@@ -63,6 +63,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +99,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
+import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -325,75 +329,56 @@ internal fun AccountMenuContent(
         modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AccountMenuHero(
-            isSignedIn = isSignedIn,
-            accountName = accountName,
-            accountSubtitle = accountSubtitle,
-            accountImageUrl = accountImageUrl,
-            onClick = {
-                onDismiss()
-                if (isSignedIn) {
-                    onNavigateToSettings()
-                } else {
-                    onSignIn()
-                }
-            },
-            onClose = onClose,
-            modifier =
-                Modifier.expressiveEntrance(0).then(
-                    if (!isSignedIn && initialFocusRequester != null) {
-                        Modifier.focusRequester(initialFocusRequester)
-                    } else {
-                        Modifier
-                    },
-                ),
-            focusModifier = focusModifier,
-        )
-
-        AccountMenuGroup(Modifier.expressiveEntrance(1)) {
-            SettingsNavigationRow(
-                title =
+        AccountMenuGroup(Modifier.expressiveEntrance(0)) {
+            AccountMenuHero(
+                isSignedIn = isSignedIn,
+                accountName = accountName,
+                accountSubtitle = accountSubtitle,
+                accountImageUrl = accountImageUrl,
+                onClick = {
+                    onDismiss()
+                    if (isSignedIn) onNavigateToSettings() else onSignIn()
+                },
+                onAvatarClick = {
+                    onDismiss()
+                    if (isSignedIn) onSwitchChannel() else onSignIn()
+                },
+                onLogout = { showLogoutDialog = true },
+                isLoggingOut = isLoggingOut,
+                onClose = onClose,
+                initialFocusRequester = initialFocusRequester,
+                focusModifier = focusModifier,
+            )
+            val tokenInteraction = remember { MutableInteractionSource() }
+            val tokenPressed by tokenInteraction.collectIsPressedAsState()
+            val tokenShape = segmentedGroupShape(isFirst = false, isLast = true, pressed = tokenPressed)
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .then(focusModifier(tokenShape))
+                        .clip(tokenShape)
+                        .background(colorScheme.surfaceContainer)
+                        .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
+                            onDismiss()
+                            onTokenLogin()
+                        }.padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    MetrolistIcons.Outlined.Token,
+                    contentDescription = null,
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
                     stringResource(
                         if (isSignedIn) Res.string.account_login_with_token_hint else Res.string.account_login_with_token,
                     ),
-                icon = MetrolistIcons.Outlined.Token,
-                iconSize = 28.dp,
-                iconTint = colorScheme.primary,
-                trailingContent = null,
-                first = true,
-                last = !isSignedIn,
-                onClick = {
-                    onDismiss()
-                    onTokenLogin()
-                },
-                focusModifier = focusModifier,
-            )
-            if (isSignedIn) {
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.switch_youtube_channel),
-                    icon = MetrolistIcons.Outlined.SwitchAccount,
-                    iconSize = 28.dp,
-                    iconTint = colorScheme.primary,
-                    trailingContent = null,
-                    first = false,
-                    last = false,
-                    onClick = {
-                        onDismiss()
-                        onSwitchChannel()
-                    },
-                    focusModifier = focusModifier,
-                )
-                SettingsNavigationRow(
-                    title = stringResource(Res.string.action_logout),
-                    icon = MetrolistIcons.AutoMirrored.Outlined.Logout,
-                    iconSize = 28.dp,
-                    iconTint = colorScheme.primary,
-                    trailingContent = null,
-                    first = false,
-                    last = true,
-                    modifier = initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier,
-                    onClick = { if (!isLoggingOut) showLogoutDialog = true },
-                    focusModifier = focusModifier,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -531,12 +516,16 @@ private fun AccountMenuHero(
     accountSubtitle: String?,
     accountImageUrl: String?,
     onClick: () -> Unit,
+    onAvatarClick: () -> Unit,
+    onLogout: () -> Unit,
+    isLoggingOut: Boolean,
     onClose: (() -> Unit)?,
+    initialFocusRequester: FocusRequester?,
     modifier: Modifier = Modifier,
     focusModifier: @Composable (Shape) -> Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val heroShape = RoundedCornerShape(28.dp)
+    val heroShape = segmentedGroupShape(isFirst = true, isLast = false, pressed = false)
     val avatarShape = MaterialShapes.Cookie9Sided.toShape()
     val reveal = remember { Animatable(0f) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
@@ -555,6 +544,8 @@ private fun AccountMenuHero(
             stringResource(Res.string.account_sign_in)
         }
     val subtitle = accountSubtitle?.takeIf { isSignedIn && it.isNotBlank() }
+    val avatarAction = stringResource(if (isSignedIn) Res.string.switch_youtube_channel else Res.string.account_sign_in)
+    val avatarDescription = stringResource(Res.string.account_user_icon)
 
     Row(
         modifier =
@@ -569,13 +560,20 @@ private fun AccountMenuHero(
     ) {
         Box(
             modifier =
-                Modifier.size(64.dp).graphicsLayer {
-                    val value = reveal.value
-                    val scale = (0.6f + 0.4f * value) * pressScale
-                    scaleX = scale
-                    scaleY = scale
-                    rotationZ = (1f - value) * -45f
-                },
+                Modifier
+                    .size(64.dp)
+                    .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
+                    .then(focusModifier(avatarShape))
+                    .clip(avatarShape)
+                    .clickable(role = Role.Button, onClickLabel = avatarAction, onClick = onAvatarClick)
+                    .semantics { contentDescription = avatarDescription }
+                    .graphicsLayer {
+                        val value = reveal.value
+                        val scale = (0.6f + 0.4f * value) * pressScale
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = (1f - value) * -45f
+                    },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().clip(avatarShape).background(colorScheme.primary))
@@ -612,6 +610,23 @@ private fun AccountMenuHero(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (isSignedIn) {
+                TextButton(
+                    onClick = onLogout,
+                    enabled = !isLoggingOut,
+                    modifier = Modifier.heightIn(min = 48.dp).then(focusModifier(CircleShape)),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error),
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        MetrolistIcons.AutoMirrored.Outlined.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.action_logout))
+                }
             }
         }
         if (onClose != null) {

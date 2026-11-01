@@ -64,6 +64,7 @@ class DeviceConnectRemote(
 
     @Volatile private var peers = emptySet<String>()
     private val clockPeers = mutableSetOf<String>()
+    private val pitchPeers = mutableSetOf<String>()
     private val wireQueueCache = DcWireQueueCache()
     private var lastClockBroadcastMs = 0L
     private val controllers = mutableSetOf<String>()
@@ -179,6 +180,10 @@ class DeviceConnectRemote(
                 val commandRevision = if (expectedSession == null) canonical?.queueRevision ?: 0L else revision
                 if (isFollowing) {
                     val target = state.value.targetId ?: return@enqueue
+                    if (command.action == DcPlaybackAction.PITCH && target !in pitchPeers) {
+                        _state.value = _state.value.copy(error = DcSyncError.NOT_ALLOWED)
+                        return@enqueue
+                    }
                     sendChecked(
                         target,
                         DcSyncMessage(
@@ -241,10 +246,12 @@ class DeviceConnectRemote(
     fun onPeerConnected(
         peerId: String,
         supportsPlaybackClock: Boolean = false,
+        supportsPlaybackPitch: Boolean = false,
     ) {
         enqueue {
             peers += peerId
             if (supportsPlaybackClock) clockPeers += peerId else clockPeers -= peerId
+            if (supportsPlaybackPitch) pitchPeers += peerId else pitchPeers -= peerId
         }
     }
 
@@ -255,6 +262,7 @@ class DeviceConnectRemote(
         enqueue {
             peers -= peerId
             clockPeers -= peerId
+            pitchPeers -= peerId
             if (isFollowing && peerId == state.value.targetId) {
                 endSession(pause = true, error = DcSyncError.UNAVAILABLE.takeUnless { intentional })
             } else if (controllers.remove(peerId)) {
@@ -271,6 +279,7 @@ class DeviceConnectRemote(
                 endSession(pause)
                 peers = emptySet()
                 clockPeers.clear()
+                pitchPeers.clear()
             } finally {
                 stopped.complete(Unit)
             }
@@ -514,6 +523,7 @@ class DeviceConnectRemote(
                 durationMs = message.durationMs,
                 playing = message.playing,
                 speed = message.speed,
+                pitch = message.pitch ?: current.playback.pitch,
                 volume = message.volume,
                 repeatMode = message.repeatMode,
                 ready = message.ready,
@@ -762,7 +772,8 @@ class DeviceConnectRemote(
         }
         val changed =
             queueChanged || trackChanged || local.repeatMode != current.playback.repeatMode ||
-                local.title != current.playback.title || local.ready != current.playback.ready || local.volume != current.playback.volume
+                local.title != current.playback.title || local.ready != current.playback.ready || local.volume != current.playback.volume ||
+                local.pitch != current.playback.pitch
         if (!changed) {
             canonical =
                 current.copy(
@@ -1011,6 +1022,7 @@ class DeviceConnectRemote(
                 durationMs = current.playback.durationMs,
                 playing = current.playback.playing,
                 speed = current.playback.speed,
+                pitch = current.playback.pitch,
                 volume = current.playback.volume,
                 repeatMode = current.playback.repeatMode,
                 seek = seek,

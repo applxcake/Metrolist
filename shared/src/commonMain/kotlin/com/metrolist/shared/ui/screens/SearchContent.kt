@@ -1393,15 +1393,16 @@ private fun TopResultCard(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 72.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable { onItemClick(mainItem) }
                                         .onSecondaryClick { onItemLongClick(mainItem) }
-                                        .padding(horizontal = 8.dp),
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
                             ) {
                                 Box(
                                     modifier =
                                         Modifier
-                                            .size(if (isWide) 100.dp else 72.dp)
+                                            .size(56.dp)
                                             .clip(artistArtworkShape(mainItem.id))
                                             .background(MaterialTheme.colorScheme.secondaryContainer),
                                     contentAlignment = Alignment.Center,
@@ -1414,7 +1415,7 @@ private fun TopResultCard(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(20.dp))
+                                Spacer(Modifier.width(16.dp))
                                 Column {
                                     Text(
                                         text = mainItem.displayTitle,

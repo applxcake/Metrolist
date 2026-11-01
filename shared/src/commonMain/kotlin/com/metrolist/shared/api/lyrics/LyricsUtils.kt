@@ -88,14 +88,12 @@ object LyricsUtils {
                 line.words.orEmpty().any { it.endTime > it.startTime }
         }
 
-    internal const val LINE_SELECTION_LOOK_AHEAD_MS = 100L
-
     fun findCurrentLineIndex(
         lines: List<LyricsEntry>,
         position: Long,
     ): Int {
         for (index in lines.indices) {
-            if (lines[index].time >= position + LINE_SELECTION_LOOK_AHEAD_MS) return index - 1
+            if (lines[index].time > position) return index - 1
         }
         return lines.lastIndex
     }
@@ -106,13 +104,10 @@ object LyricsUtils {
         finalLineDurationMs: Long? = null,
     ): Long {
         val words = line.words
+        val wordsEnd = words?.maxOfOrNull { (it.endTime * 1000).toLong() }
         return when {
-            line.endTime != null -> {
-                line.endTime
-            }
-
-            !words.isNullOrEmpty() -> {
-                (words.last().endTime * 1000).toLong()
+            line.endTime != null || wordsEnd != null -> {
+                maxOf(line.endTime ?: Long.MIN_VALUE, wordsEnd ?: Long.MIN_VALUE)
             }
 
             nextLine != null -> {

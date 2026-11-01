@@ -382,6 +382,14 @@ class IosAudioDownloadManager(
                     clientName = "local",
                     profileId = "cached-audio",
                     requireBoundedRange = false,
+                    durationSeconds =
+                        song.duration?.takeIf { it > 0L }
+                            ?: dao
+                                .getSongById(song.id)
+                                ?.song
+                                ?.duration
+                                ?.takeIf { it > 0 }
+                                ?.toLong(),
                     allowPlaybackTrackingFallback = !song.isLocal && !song.isUploaded && !song.isPodcast && !song.id.startsWith("local_"),
                 ).withCachedFormat(format)
             }
@@ -726,14 +734,18 @@ class IosAudioDownloadManager(
                     replaceAudioAfterCommit(previous?.filePath, {
                         metadataTransaction {
                             val dao = database.dao()
-                            if (dao.getSongById(song.id) == null) {
+                            val storedSong = dao.getSongById(song.id)?.song
+                            val durationSeconds =
+                                song.duration?.takeIf { it > 0L }
+                                    ?: resource.durationSeconds?.takeIf { it > 0L }
+                            if (storedSong == null) {
                                 dao.upsert(
                                     SongEntity(
                                         id = song.id,
                                         title = song.canonicalTitle ?: song.title,
                                         customTitle = song.customTitle,
                                         customArtist = song.customArtist,
-                                        duration = song.duration?.toInt() ?: -1,
+                                        duration = durationSeconds?.toInt() ?: -1,
                                         thumbnailUrl = song.thumbnail,
                                         albumId = song.album?.id,
                                         albumName = song.album?.name,
@@ -764,6 +776,8 @@ class IosAudioDownloadManager(
                                     )
                                     dao.upsert(SongArtistMap(song.id, artistId, index))
                                 }
+                            } else if (storedSong.duration <= 0 && durationSeconds != null) {
+                                dao.update(storedSong.copy(duration = durationSeconds.toInt()))
                             }
                             val format =
                                 resource.toCachedFormatEntity(

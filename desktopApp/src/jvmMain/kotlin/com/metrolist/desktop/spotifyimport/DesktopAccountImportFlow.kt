@@ -30,8 +30,6 @@ import com.metrolist.shared.generated.resources.spotify_import_error_no_matched_
 import com.metrolist.shared.generated.resources.spotify_import_imported_all
 import com.metrolist.shared.generated.resources.spotify_import_imported_none
 import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
-import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
@@ -86,8 +84,6 @@ internal fun DesktopAccountImportFlow(
     val importedNone = stringResource(Res.string.spotify_import_imported_none)
     val canceled = stringResource(Res.string.spotify_import_canceled)
     val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
 
     val scope = rememberCoroutineScope()
     val playlistManager = remember(database) { PlaylistImportManager(database, GlobalYouTubeRepository.instance) }
@@ -235,8 +231,6 @@ internal fun DesktopAccountImportFlow(
             importedNone = importedNone,
             canceled = canceled,
             allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
         )
 
     when (stage) {

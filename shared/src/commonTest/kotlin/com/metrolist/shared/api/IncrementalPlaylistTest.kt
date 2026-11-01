@@ -2,13 +2,16 @@ package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeHttpException
+import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.PlaylistSongSort
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.viewmodels.DownloadPlaylistFilter
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -24,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -165,7 +169,32 @@ class IncrementalPlaylistTest {
                 assertTrue(repository.getPlaylistResult("PLsource", allowOfflineFallback = false).isFailure)
                 assertEquals(100, first.songs.size)
                 assertFailsWith<InnerTubeHttpException> { repository.playlistSongIds("PLsource", allowOfflineFallback = false) }
+                val downloads = first.songs.distinctBy { it.id } + SongItem("other", "Other", null, emptyList(), null)
+                val filter =
+                    DownloadPlaylistFilter(
+                        this,
+                        localMembership = { error("Remote playlists must load every page") },
+                        remoteMembership = { repository.playlistSongIds(it, allowOfflineFallback = false) },
+                    )
+                filter.setExcluded(true)
+                filter.select(PlaylistEntity(id = "remote", name = "Remote", browseId = "PLsource"))
+                val failed = withTimeout(5_000) { filter.state.first { !it.loading } }
+                assertTrue(failed.failed)
+                assertEquals(downloads, failed.apply(downloads))
+                filter.setExcluded(false)
+                assertEquals(downloads, filter.state.value.apply(downloads))
                 fail = false
+                filter.refresh()
+                val loaded = withTimeout(5_000) { filter.state.first { !it.loading } }
+                assertFalse(loaded.failed)
+                assertEquals(listOf("song"), loaded.apply(downloads).map { it.id })
+                filter.setExcluded(true)
+                assertEquals(
+                    listOf("other"),
+                    filter.state.value
+                        .apply(downloads)
+                        .map { it.id },
+                )
                 assertEquals(200, repository.completePlaylistPage(first, false).songs.size)
                 assertEquals(setOf("song"), repository.playlistSongIds("PLsource", allowOfflineFallback = false))
             } finally {

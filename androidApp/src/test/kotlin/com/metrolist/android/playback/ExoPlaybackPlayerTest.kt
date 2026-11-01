@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.app.Application
 import android.media.AudioManager
 import android.os.Looper
+import android.os.PowerManager
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +42,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -113,6 +116,30 @@ class ExoPlaybackPlayerTest {
             // Progress sampling polls while playback is wanted, so stop it before runTest drains the scheduler.
             player.pause()
         }
+
+    @Test
+    fun freshShuffleKeepsSelectedTrackAndMovesEveryOtherOccurrenceUpcoming() {
+        val songs = listOf(song().copy(id = "first"), song(), song().copy(id = "last"), song())
+        player.setQueue(songs, startIndex = songs.lastIndex, preparePlayback = false)
+        val selected =
+            player.queueState.value.entries
+                .last()
+
+        assertTrue(player.toggleShuffle(preserveHistory = false))
+
+        assertEquals(0, player.currentMediaItemIndex.value)
+        assertEquals(
+            selected,
+            player.queueState.value.entries
+                .first(),
+        )
+        assertEquals(songs.last(), player.currentSong.value)
+        assertEquals(songs, player.queueSnapshot().originalItems)
+        assertEquals(songs.lastIndex, player.queueSnapshot().originalIndices.first())
+        assertEquals(songs.size, player.songQueue.value.size)
+        assertFalse(player.toggleShuffle())
+        assertEquals(listOf(songs.last()) + songs.dropLast(1), player.songQueue.value)
+    }
 
     @Test
     fun audioTrackFailureDisablesOffloadAcrossPreferenceChanges() {
@@ -257,6 +284,19 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun controllerPitchUpdatesReachPlaybackAndLegacyStatePreservesPitch() {
+        player.setControllerPlayback(DcLocalPlaybackState(speed = 1.5f, pitch = 0.75f, ready = true))
+        assertEquals(1.5f, player.playbackSpeed.value, 0f)
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        assertEquals(0.75f, underlyingPlayer().playbackParameters.pitch, 0f)
+        player.setControllerPlayback(DcLocalPlaybackState(speed = 1.25f, ready = true))
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        player.setControllerPlayback(null)
+        assertEquals(0.75f, player.playbackPitch.value, 0f)
+        assertFalse(player.isPlaying.value)
+    }
+
+    @Test
     fun leavingControllerModeAppliesThePublishedTempoToLocalPlayback() {
         player.setPlaybackPitch(1.25f)
         player.setControllerPlayback(DcLocalPlaybackState(speed = 1.75f, positionMs = 24_000L, ready = true))
@@ -286,6 +326,33 @@ class ExoPlaybackPlayerTest {
         player.setTransitionVolume(50f)
         assertEquals(0.5f, exo.volume, 0f)
         assertEquals(bufferedSample, processSample(processor))
+    }
+
+    @Test
+    fun disconnectPauseStopsBothPlayersAndCancelsPendingFocusRecovery() {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        underlyingPlayer().playWhenReady = true
+        assertTrue(player.startNextPlayback())
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        val focusRecovery = ExoPlaybackPlayer::class.java.getDeclaredField("pendingFocusRecovery").apply { isAccessible = true }
+        assertNotNull(focusRecovery.get(player))
+
+        player.pause()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertFalse(underlyingPlayer().playWhenReady)
+        assertFalse(incoming.playWhenReady)
+        assertEquals(null, focusRecovery.get(player))
     }
 
     @Test

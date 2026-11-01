@@ -25,17 +25,33 @@ class FormatUtilsTest {
 
     @Test
     fun playbackPitchConvertsToSemitonesAndBack() {
-        assertEquals(0, playbackPitchToSemitones(1f))
-        assertEquals(-12, playbackPitchToSemitones(0.5f))
-        assertEquals(12, playbackPitchToSemitones(2f))
-        assertEquals(12, playbackPitchToSemitones(4f))
-        assertEquals(0.5f, semitonesToPlaybackPitch(-12))
-        assertEquals(1f, semitonesToPlaybackPitch(0))
-        assertEquals(2f, semitonesToPlaybackPitch(12))
-        assertEquals(2f, semitonesToPlaybackPitch(24))
-        for (semitones in -12..12) {
-            assertEquals(semitones, playbackPitchToSemitones(semitonesToPlaybackPitch(semitones)))
+        assertEquals(0f, playbackPitchToSemitones(1f))
+        assertEquals(-12f, playbackPitchToSemitones(0.5f))
+        assertEquals(12f, playbackPitchToSemitones(2f))
+        assertEquals(12f, playbackPitchToSemitones(4f))
+        assertEquals(-12f, playbackPitchToSemitones(0.25f))
+        assertEquals(0.5f, semitonesToPlaybackPitch(-12f))
+        assertEquals(1f, semitonesToPlaybackPitch(0f))
+        assertEquals(2f, semitonesToPlaybackPitch(12f))
+        assertEquals(2f, semitonesToPlaybackPitch(24f))
+        assertEquals(0.5f, semitonesToPlaybackPitch(-24f))
+        for (step in -240..240) {
+            val semitones = step / 20f
+            assertEquals(semitones, playbackPitchToSemitones(semitonesToPlaybackPitch(semitones)), 0.00001f)
         }
+    }
+
+    @Test
+    fun playbackPitchFormatsSignedFractionalSemitonesWithSpeedPrecision() {
+        val separator = localeDecimalSeparator()
+        assertEquals("+1${separator}25", formatPlaybackPitch(1.25f))
+        assertEquals("-0${separator}05", formatPlaybackPitch(-0.05f))
+        assertEquals("0${separator}00", formatPlaybackPitch(0f))
+        assertEquals("+12${separator}00", formatPlaybackPitch(12f))
+        assertEquals("-12${separator}00", formatPlaybackPitch(-12f))
+        assertEquals("0${separator}00", formatPlaybackPitch(-0.001f))
+        assertEquals("0${separator}00", formatPlaybackPitch(0.001f))
+        assertEquals("+1${separator}25", formatPlaybackPitch(1.249999f))
     }
 
     @Test

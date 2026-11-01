@@ -1394,8 +1394,6 @@
     <string name="spotify_import_imported_none">Impossibile importare le playlist di Spotify selezionate.</string>
     <string name="spotify_import_canceled">Importazione da Spotify annullata dopo %1$d su %2$d playlist.</string>
     <string name="spotify_import_all_already_in_destination">Tutti i brani corrispondenti sono già presenti nella playlist di destinazione.</string>
-    <string name="spotify_import_imported_songs">Importati %1$d brani.</string>
-    <string name="spotify_imported_song">Importato %1$d brano.</string>
     <string name="spotify_import_alert_title">Importa da Spotify</string>
     <string name="settings_localization">Localizzazione</string>
     <string name="settings_content_language">Lingua dei contenuti predefinita</string>

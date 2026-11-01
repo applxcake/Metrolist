@@ -1345,8 +1345,6 @@
     <string name="spotify_import_imported_none">No se pudo importar ninguna de las listas de Spotify seleccionadas.</string>
     <string name="spotify_import_canceled">Importación de Spotify cancelada después de %1$d de %2$d listas.</string>
     <string name="spotify_import_all_already_in_destination">Todas las canciones encontradas ya estaban en la lista de destino.</string>
-    <string name="spotify_import_imported_songs">Se importaron %1$d canciones.</string>
-    <string name="spotify_imported_song">Se importó %1$d canción.</string>
     <string name="spotify_import_alert_title">Importación de Spotify</string>
     <string name="settings_localization">Localización</string>
     <string name="settings_content_language">Idioma de contenido predeterminado</string>
@@ -2049,6 +2047,7 @@
     <plurals name="download_queue_pending">
         <item quantity="one">%1$d canción en cola de descarga</item>
         <item quantity="other">%1$d canciones en cola de descarga</item>
+        <item quantity="many">%1$d canciones en cola de descarga</item>
     </plurals>
     <string name="download_paused">Pausado</string>
     <string name="downloads_empty">No hay descargas en progreso</string>
@@ -2118,10 +2117,12 @@
     <plurals name="episode_duration_hours">
         <item quantity="one">%1$d h</item>
         <item quantity="other">%1$d h</item>
+        <item quantity="many">%1$d h</item>
     </plurals>
     <plurals name="episode_duration_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
+        <item quantity="many">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Tu biblioteca fue creada por una versión más reciente de Metrolist (base de datos %1$d; esta aplicación soporta %2$d). Instala la aplicación más reciente para abrirla. Tu biblioteca no ha sido modificada.</string>
     <string name="device_connect_pair_hint">Para emparejar un nuevo dispositivo, abre Integraciones en Configuración.</string>

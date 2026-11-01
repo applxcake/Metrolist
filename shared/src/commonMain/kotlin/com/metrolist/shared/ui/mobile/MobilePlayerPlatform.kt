@@ -46,7 +46,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
+import com.metrolist.shared.ui.menu.equalizerMenuAction
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -227,16 +229,8 @@ internal class MobilePlayerPlatform(
                     onAltShare = { viewModel.copySongLink(true) },
                     additionalActions =
                         listOfNotNull(
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.BarChart,
-                                title = stringResource(Res.string.equalizer),
-                                onClick = { showEqualizer = true },
-                            ),
-                            PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.Tune,
-                                title = stringResource(Res.string.playback_speed),
-                                onClick = { showPlaybackSpeed = true },
-                            ),
+                            equalizerMenuAction(onOpen = { showEqualizer = true }, showDescription = false),
+                            tempoPitchMenuAction(varispeed = true) { showPlaybackSpeed = true },
                             PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Info,
                                 title = stringResource(Res.string.details),

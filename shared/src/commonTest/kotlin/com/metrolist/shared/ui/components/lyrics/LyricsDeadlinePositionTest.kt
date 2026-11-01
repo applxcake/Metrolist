@@ -86,24 +86,24 @@ class LyricsDeadlinePositionTest {
                         ).collect { updates.add(it) }
                     }
                 runCurrent()
-                assertEquals(0, samples.subscriptionCount.value)
+                assertEquals(1, samples.subscriptionCount.value)
                 samples.value = 1_000L
-                advanceTimeBy(1_000)
+                advanceTimeBy(5_000)
                 runCurrent()
-                assertTrue(updates.isEmpty())
+                assertEquals(LyricsDeadlinePosition(1_000L, 0), updates.last())
 
                 visibility.value = true
                 runCurrent()
                 assertEquals(1, samples.subscriptionCount.value)
-                assertEquals(listOf(LyricsDeadlinePosition(1_000L, 1)), updates)
+                assertEquals(LyricsDeadlinePosition(1_000L, 1), updates.last())
 
                 visibility.value = false
                 runCurrent()
-                assertEquals(0, samples.subscriptionCount.value)
+                assertEquals(1, samples.subscriptionCount.value)
                 samples.value = 7_000L
                 advanceTimeBy(6_000)
                 runCurrent()
-                assertEquals(1, updates.size)
+                assertEquals(LyricsDeadlinePosition(7_000L, 1), updates.last())
 
                 visibility.value = true
                 runCurrent()
@@ -284,7 +284,7 @@ class LyricsDeadlinePositionTest {
     @Test
     fun captionDeadlinesIncludeEndsAndTrailingVisibilityWithoutOverflow() {
         val lyrics = listOf(LyricsEntry(1_000L, "First", endTime = 2_000L), LyricsEntry(10_000L, "Last"))
-        assertEquals(listOf(901L, 1_000L, 2_001L, 9_901L, 10_000L, 15_001L, 17_001L), buildCaptionLyricsDeadlines(lyrics, 5_000L))
+        assertEquals(listOf(1_000L, 2_001L, 10_000L, 15_001L, 17_001L), buildCaptionLyricsDeadlines(lyrics, 5_000L))
         assertTrue(buildCaptionLyricsDeadlines(lyrics, null).all { it >= 0L })
         val deadlines = buildCaptionLyricsDeadlines(lyrics, 5_000L)
         var publishedPosition = 0L

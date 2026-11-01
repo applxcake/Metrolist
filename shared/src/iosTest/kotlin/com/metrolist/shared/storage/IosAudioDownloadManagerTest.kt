@@ -8,6 +8,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -58,6 +59,48 @@ class IosAudioDownloadManagerTest {
     fun resetMainDispatcher() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun storedAudioPreservesCatalogDurationForPlaybackWithoutQueueMetadata() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val manager = IosAudioDownloadManager(database, backgroundScope)
+            try {
+                manager.storageUsage()
+                for (kind in listOf(KIND_CACHE, KIND_DOWNLOAD)) {
+                    for (storedDuration in listOf(null, -1, 0, 200)) {
+                        val song = SongItem("duration-$kind-$storedDuration", "test", null, emptyList(), null)
+                        if (storedDuration != null) {
+                            database.dao().upsert(SongEntity(song.id, song.title, duration = storedDuration, liked = true))
+                        }
+                        val resource =
+                            PlaybackResource(
+                                song.id,
+                                "https://rr1.googlevideo.com/videoplayback",
+                                emptyMap(),
+                                null,
+                                null,
+                                durationSeconds = 198L,
+                            )
+                        manager.saveAudio(song, resource, kind) { _, path -> writeTestAudio(path) }
+                        val expectedDuration = storedDuration?.takeIf { it > 0 }?.toLong() ?: 198L
+                        val storedSong = checkNotNull(database.dao().getSongById(song.id)).song
+                        assertEquals(expectedDuration.toInt(), storedSong.duration)
+                        assertEquals(storedDuration != null, storedSong.liked)
+                        assertEquals(expectedDuration, manager.getCachedPlaybackResource(song)?.durationSeconds)
+                        assertEquals(201L, manager.getCachedPlaybackResource(song.copy(duration = 201L))?.durationSeconds)
+                    }
+                }
+            } finally {
+                manager.clearDownloads()
+                manager.clearCache()
+                manager.close()
+                backgroundScope.coroutineContext.job.cancelAndJoin()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
 
     @Test
     fun savingCacheCopiesOnlyMatchingCompleteRepresentations() =

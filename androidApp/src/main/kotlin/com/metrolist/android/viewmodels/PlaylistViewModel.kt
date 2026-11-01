@@ -894,7 +894,7 @@ class PlaylistViewModel(
                 onResult(Result.failure(IllegalStateException(getString(Res.string.playlist_unavailable))))
                 return@launch
             }
-            val result = uploadStoredPlaylistCover(database, repositoryProvider(), id, image)
+            val result = uploadStoredPlaylistCover(database, repositoryProvider(), id, image, _playlistInfo.value)
             result.onSuccess { remoteThumbnail ->
                 val current = _playlistInfo.value
                 if (current != null) {

@@ -4,7 +4,9 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import android.util.LruCache
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.room.Room
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -77,6 +79,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
@@ -155,6 +158,151 @@ class AutomotiveBrowseTest {
     private fun library() = AutomotiveMediaLibrary(context, database, repository)
 
     @Test
+    fun collectionShuffleIsFirstPlayableRowAndResolvesAfterServiceRestart() =
+        runBlocking {
+            database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "episode", position = 1))
+            database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "song", position = 2))
+            database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "episode", position = 3))
+            database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "song", position = 4))
+            for ((parent, expectedSongs) in listOf(
+                AutomotiveMediaIds.localPlaylist("local") to listOf("song", "episode", "song", "episode", "song"),
+                AutomotiveMediaIds.youtubePlaylist("VLPLremote") to listOf("remote-song"),
+                AutomotiveMediaIds.album("album") to listOf("song"),
+                AutomotiveMediaIds.LIKED to listOf("song"),
+                AutomotiveMediaIds.DOWNLOADS to listOf(KIND_DOWNLOAD),
+            )) {
+                val library = library()
+                val items = library.children(parent, 0, 100)
+                val shuffle = items.first()
+                assertEquals("$parent/__shuffle__", shuffle.mediaId)
+                assertEquals(context.getString(R.string.shuffle), shuffle.mediaMetadata.title.toString())
+                assertEquals(true, shuffle.mediaMetadata.isPlayable)
+                assertEquals(false, shuffle.mediaMetadata.isBrowsable)
+                assertEquals(MediaMetadata.MEDIA_TYPE_MUSIC, shuffle.mediaMetadata.mediaType)
+                assertEquals("android.resource", shuffle.mediaMetadata.artworkUri?.scheme)
+                assertTrue(shuffle.mediaMetadata.supportedCommands.isEmpty())
+                assertNull(AutomotiveMediaIds.songId(shuffle.mediaId))
+                val pages = (0..expectedSongs.size).flatMap { library.children(parent, it, 1) }
+                assertEquals(items.map { it.mediaId }, pages.map { it.mediaId })
+                assertTrue(library.children(parent, expectedSongs.size + 1, 1).isEmpty())
+                assertEquals(expectedSongs.indices.toList(), items.drop(1).map { AutomotiveMediaIds.browseSong(it.mediaId)!!.index })
+                assertFalse(library.resolveSongQueue(items[1])!!.shuffle)
+
+                val restored = library()
+                assertEquals(shuffle.mediaId, restored.item(shuffle.mediaId)?.mediaId)
+                val request = MediaItem.Builder().setMediaId(shuffle.mediaId).build()
+                val queue = restored.resolveSongQueue(request, Random(4))!!
+                val expectedStartIndex = Random(4).nextInt(expectedSongs.size)
+                assertEquals(expectedSongs, queue.songs.map { it.id })
+                assertEquals(expectedStartIndex, queue.startIndex)
+                if (expectedSongs.size > 1) assertEquals(1, queue.startIndex)
+                assertTrue(queue.shuffle)
+                assertNull(restored.resolveSong(request))
+                assertTrue(restored.resolveAddition(request).isEmpty())
+                val resolution = resolveAutomotiveSongRequest(1, 0, null, queue, emptyList())!!
+                val gate = AutomotivePlaybackRequestGate()
+                val result =
+                    gate.resolve(
+                        gate.start(false),
+                        resolution.songs.map(restored::playableItem),
+                        resolution.startIndex,
+                        C.TIME_UNSET,
+                        shuffleModeEnabled = queue.shuffle,
+                        playlistPage = queue.playlistPage,
+                    )
+                val applied =
+                    gate.consume(
+                        result.mediaItems,
+                        result.startIndex,
+                        result.startPositionMs,
+                    ) as AutomotiveMediaItemsApplication.Apply
+                assertEquals(true, applied.shuffleModeEnabled)
+                assertEquals(expectedSongs, applied.mediaItems.map { AutomotiveMediaIds.songId(it.mediaId) })
+                assertEquals(C.TIME_UNSET, result.startPositionMs)
+                for (currentShuffle in listOf(false, true)) {
+                    for (persistentShuffle in listOf(false, true)) {
+                        val playback = MusicQueue().apply { setQueue(resolution.songs, result.startIndex) }
+                        if (newQueueShuffleEnabled(applied.shuffleModeEnabled, currentShuffle, persistentShuffle)) {
+                            playback.toggleShuffle(preserveHistory = applied.shuffleModeEnabled != true)
+                        }
+                        assertTrue(playback.isShuffled)
+                        assertEquals(0, playback.currentIndex.value)
+                        assertEquals(expectedStartIndex, playback.snapshot().originalIndices.first())
+                        val playbackIds = playback.items.value.map { it.id }
+                        assertEquals(expectedSongs[expectedStartIndex], playbackIds.first())
+                        assertEquals(expectedSongs.sorted(), playbackIds.sorted())
+                        assertEquals(queue.songs, playback.snapshot().originalItems)
+                        playback.toggleShuffle()
+                        assertFalse(playback.isShuffled)
+                        assertEquals(0, playback.currentIndex.value)
+                        assertEquals(
+                            listOf(queue.songs[expectedStartIndex]) + queue.songs.filterIndexed { index, _ -> index != expectedStartIndex },
+                            playback.items.value,
+                        )
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun shuffleRemotePlaylistRetainsContinuationAndDuplicateOccurrences() =
+        runBlocking {
+            client.close()
+            val initialIds = List(50) { "same" }
+            var requests = 0
+            client =
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        val continued = (request.body as TextContent).text.contains("continuation")
+                        respond(
+                            if (continued) {
+                                playlistResponse(listOf("last"), continuationPage = true)
+                            } else {
+                                playlistResponse(initialIds, continuation = "next")
+                            },
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            repository = YouTubeRepository(InnerTube(client))
+            val library = library()
+            val request = MediaItem.Builder().setMediaId(AutomotiveMediaIds.shuffle(AutomotiveMediaIds.youtubePlaylist("PLremote"))).build()
+            val queue = library.resolveSongQueue(request)!!
+            assertTrue(queue.shuffle)
+            assertEquals(initialIds, queue.songs.map { it.id })
+            assertEquals(1, requests)
+            assertTrue(queue.playlistPage!!.hasMore)
+            val completed = repository.continuePlaylistPage(queue.playlistPage, applyContentFilters = false)
+            assertEquals(initialIds + "last", completed.songs.map { it.id })
+        }
+
+    @Test
+    fun emptyAndBlockedCollectionsHaveNoShuffleAndUnsupportedParentsRejectIt() =
+        runBlocking {
+            Settings.shared.blockedSongIds = "song"
+            val library = library()
+            for (parent in listOf(
+                AutomotiveMediaIds.LIKED,
+                AutomotiveMediaIds.album("album"),
+                AutomotiveMediaIds.localPlaylist("missing"),
+            )) {
+                assertTrue(library.children(parent, 0, 10).isEmpty())
+                assertNull(library.resolveSongQueue(MediaItem.Builder().setMediaId(AutomotiveMediaIds.shuffle(parent)).build()))
+            }
+            for (parent in listOf(
+                AutomotiveMediaIds.ROOT,
+                AutomotiveMediaIds.HOME,
+                AutomotiveMediaIds.PLAYLISTS,
+                AutomotiveMediaIds.SONGS,
+            )) {
+                val id = AutomotiveMediaIds.shuffle(parent)
+                assertNull(AutomotiveMediaIds.shuffleParent(id))
+                assertNull(library.resolveSongQueue(MediaItem.Builder().setMediaId(id).build()))
+            }
+        }
+
+    @Test
     fun browseSongsAdvertiseQueueActionAndResolveOnlyTheSelectedSong() =
         runBlocking {
             val library = library()
@@ -167,7 +315,7 @@ class AutomotiveBrowseTest {
                 AutomotiveMediaIds.youtubePlaylist("VLPLremote"),
             )) {
                 val children = library.children(parent, 0, 100)
-                val songs = children.filter { it.mediaMetadata.isPlayable == true }
+                val songs = children.filter { AutomotiveMediaIds.songId(it.mediaId) != null }
                 assertTrue(parent, songs.isNotEmpty())
                 for (song in songs) {
                     assertEquals(listOf(MediaSessionConstants.ACTION_ADD_TO_QUEUE), song.mediaMetadata.supportedCommands)
@@ -182,7 +330,7 @@ class AutomotiveBrowseTest {
     fun evictedMediaDropsSongAndQueueAliasesAndRebuildsSelection() =
         runBlocking {
             val library = library()
-            val selected = library.children(AutomotiveMediaIds.LIKED, 0, 20).first()
+            val selected = library.children(AutomotiveMediaIds.LIKED, 0, 20)[1]
             assertNotNull(library.resolveCachedSong(selected))
             repeat(2_100) { index ->
                 library.playableItem(SongItem("cache-$index", "Track", null, emptyList(), null))
@@ -394,11 +542,11 @@ class AutomotiveBrowseTest {
             assertEquals(listOf("remote-song"), library.resolvePinnedPlaylist(pin)!!.songs.map { it.id })
             assertEquals(
                 listOf("remote-song"),
-                library.children(AutomotiveMediaIds.localPlaylist("stored"), 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+                library.children(AutomotiveMediaIds.localPlaylist("stored"), 0, 100).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
             )
             assertEquals(
                 listOf("song"),
-                library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+                library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 100).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
             )
         }
 
@@ -434,7 +582,7 @@ class AutomotiveBrowseTest {
             assertTrue(library.children(AutomotiveMediaIds.YOUTUBE_PLAYLISTS, 2, 1).isEmpty())
             assertEquals(
                 listOf("song", "episode"),
-                library.children(second.mediaId, 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+                library.children(second.mediaId, 0, 100).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
             )
             assertEquals(0, requests)
         }
@@ -507,13 +655,13 @@ class AutomotiveBrowseTest {
             for (id in listOf("PLremote", "VLPLremote")) {
                 assertEquals(
                     listOf("song"),
-                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 0, 1).map { AutomotiveMediaIds.songId(it.mediaId) },
+                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 1, 1).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
                 )
                 assertEquals(
                     listOf("episode"),
-                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 1, 1).map { AutomotiveMediaIds.songId(it.mediaId) },
+                    library.children(AutomotiveMediaIds.youtubePlaylist(id), 2, 1).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
                 )
-                assertTrue(library.children(AutomotiveMediaIds.youtubePlaylist(id), 2, 1).isEmpty())
+                assertTrue(library.children(AutomotiveMediaIds.youtubePlaylist(id), 3, 1).isEmpty())
             }
         }
 
@@ -537,7 +685,12 @@ class AutomotiveBrowseTest {
             val library = library()
             assertEquals(
                 listOf("remote-song"),
-                library.children(AutomotiveMediaIds.youtubePlaylist("VLPLremote"), 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) },
+                library
+                    .children(
+                        AutomotiveMediaIds.youtubePlaylist("VLPLremote"),
+                        0,
+                        100,
+                    ).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) },
             )
             assertTrue(requests > 1)
         }
@@ -547,8 +700,8 @@ class AutomotiveBrowseTest {
         runBlocking {
             database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "episode", position = 1))
             val library = library()
-            val first = library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 1).single()
-            val second = library.children(AutomotiveMediaIds.localPlaylist("local"), 1, 1).single()
+            val first = library.children(AutomotiveMediaIds.localPlaylist("local"), 1, 1).single()
+            val second = library.children(AutomotiveMediaIds.localPlaylist("local"), 2, 1).single()
             assertEquals(listOf("song", "episode"), library.resolveSongQueue(first)!!.songs.map { it.id })
             assertEquals(0, library.resolveSongQueue(first)!!.startIndex)
             assertEquals(1, library.resolveSongQueue(second)!!.startIndex)
@@ -564,10 +717,10 @@ class AutomotiveBrowseTest {
             )
             var connected = true
             val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
-            val onlineItem = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 0, 1).single()
+            val onlineItem = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 1, 1).single()
             connected = false
             assertEquals(null, library.resolveSongQueue(onlineItem))
-            val item = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 1, 1).single()
+            val item = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 2, 1).single()
             assertEquals(listOf("song", "episode"), library.resolveSongQueue(item)!!.songs.map { it.id })
             assertEquals(1, library.resolveSongQueue(item)!!.startIndex)
             val pin = MediaItem.Builder().setMediaId(AutomotiveMediaIds.pinnedYoutubePlaylist("PLremote")).build()
@@ -590,7 +743,7 @@ class AutomotiveBrowseTest {
                 val favourites = library.children(AutomotiveMediaIds.LIKED, 0, 20)
                 val history = library.children(AutomotiveMediaIds.HISTORY, 0, 20)
                 assertEquals("song", AutomotiveMediaIds.songId(history.first().mediaId))
-                val selection = library.resolveSongQueue(favourites.first())!!
+                val selection = library.resolveSongQueue(favourites[1])!!
                 val queue = MusicQueue().apply { setQueue(selection.songs, selection.startIndex) }
 
                 assertEquals(liked.map { it.id }, selection.songs.map { it.id })
@@ -610,7 +763,7 @@ class AutomotiveBrowseTest {
             SongLikeState.refreshFromSettings()
             try {
                 val library = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { true })
-                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 2)[1]
+                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 3)[2]
                 val updated = listOf(SongItem("new", "New", null, emptyList(), null)) + liked
                 Settings.shared.likedSongsJson = Json.encodeToString(updated)
                 SongLikeState.refreshFromSettings()
@@ -633,7 +786,7 @@ class AutomotiveBrowseTest {
             Settings.shared.likedSongsJson = Json.encodeToString(liked)
             SongLikeState.refreshFromSettings()
             try {
-                val selection = library().children(AutomotiveMediaIds.LIKED, 0, 2)[1]
+                val selection = library().children(AutomotiveMediaIds.LIKED, 0, 3)[2]
                 for (connected in listOf(true, false)) {
                     val restored = AutomotiveMediaLibrary(context, database, repository, isNetworkConnected = { connected })
                     val resolved = restored.resolveSongQueue(selection)!!
@@ -663,7 +816,7 @@ class AutomotiveBrowseTest {
                 val secondPage = library.children(AutomotiveMediaIds.LIKED, 1, 2)
                 library.children(AutomotiveMediaIds.DOWNLOADS, 0, 2)
 
-                for ((item, expectedIndex) in listOf(firstPage.first() to 0, secondPage.first() to 1)) {
+                for ((item, expectedIndex) in listOf(firstPage[1] to 0, secondPage.first() to 1)) {
                     val context = library.resolveSongQueue(item)!!
                     val playable =
                         offlineAutomotiveQueue(AutomotiveSongResolution(context.songs, context.startIndex), false) {
@@ -751,7 +904,7 @@ class AutomotiveBrowseTest {
             database.dao().insert(PlaylistSongMap(playlistId = "local", songId = "song", position = 2))
             var connected = true
             val library = AutomotiveMediaLibrary(context, database, repository, { connected })
-            val items = library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 100)
+            val items = library.children(AutomotiveMediaIds.localPlaylist("local"), 0, 100).drop(1)
             assertEquals(3, items.map { it.mediaId }.distinct().size)
             library.children(AutomotiveMediaIds.SONGS, 0, 100)
             for (online in listOf(true, false)) {
@@ -781,9 +934,9 @@ class AutomotiveBrowseTest {
             var connected = true
             val library = AutomotiveMediaLibrary(context, database, repository, { connected })
             val parent = AutomotiveMediaIds.youtubePlaylist("PLfresh")
-            assertEquals(listOf("first", "second"), library.children(parent, 0, 100).map { AutomotiveMediaIds.songId(it.mediaId) })
+            assertEquals(listOf("first", "second"), library.children(parent, 0, 100).mapNotNull { AutomotiveMediaIds.songId(it.mediaId) })
             response = playlistResponse(listOf("second", "new"))
-            val refreshed = library.children(parent, 0, 100)
+            val refreshed = library.children(parent, 0, 100).drop(1)
             assertEquals(listOf("second", "new"), refreshed.map { AutomotiveMediaIds.songId(it.mediaId) })
             assertEquals(listOf("second", "new"), library.resolveSongQueue(refreshed.first())!!.songs.map { it.id })
             assertEquals(2, requests)
@@ -905,9 +1058,9 @@ class AutomotiveBrowseTest {
             repository = YouTubeRepository(InnerTube(client))
             val library = library()
             val parent = AutomotiveMediaIds.youtubePlaylist("PLremote")
-            val first = library.children(parent, 0, 2)
+            val first = library.children(parent, 0, 3).drop(1)
             assertTrue(library.resolveSongQueue(first[1])!!.playlistPage!!.hasMore)
-            val second = library.children(parent, 1, 2)
+            val second = library.children(parent, 1, 3)
             assertEquals(listOf("same", "last"), second.map { AutomotiveMediaIds.songId(it.mediaId) })
             val queue = library.resolveSongQueue(second[0])!!
             assertEquals(2, queue.startIndex)
@@ -1004,7 +1157,7 @@ class AutomotiveBrowseTest {
             val library = AutomotiveMediaLibrary(context, database, repository, { false })
             assertEquals(
                 listOf("canonical"),
-                library.children(AutomotiveMediaIds.album("canonical-album"), 0, 20).map {
+                library.children(AutomotiveMediaIds.album("canonical-album"), 0, 20).mapNotNull {
                     AutomotiveMediaIds.songId(it.mediaId)
                 },
             )
@@ -1061,18 +1214,24 @@ class AutomotiveBrowseTest {
                     assertTrue(library.children(AutomotiveMediaIds.LIKED, 0, 20).isEmpty())
                     response.complete(listOf(remote))
                     refresh.await()
-                    assertEquals(1, notifications.receive())
-                    val selection = library.children(AutomotiveMediaIds.LIKED, 0, 20).single()
+                    assertEquals(2, notifications.receive())
+                    val selection = library.children(AutomotiveMediaIds.LIKED, 0, 20).drop(1).single()
                     assertEquals(remote.id, AutomotiveMediaIds.songId(selection.mediaId))
                     assertEquals(listOf(remote), library.resolveSongQueue(selection)!!.songs)
 
                     val replacement = remote.copy(id = "replacement")
                     SongLikeState.replaceLikesLocally(listOf(replacement))
-                    assertEquals(1, notifications.receive())
+                    assertEquals(2, notifications.receive())
                     assertNull(library.resolveSongQueue(selection))
                     assertEquals(
                         replacement.id,
-                        AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId),
+                        AutomotiveMediaIds.songId(
+                            library
+                                .children(AutomotiveMediaIds.LIKED, 0, 20)
+                                .drop(1)
+                                .single()
+                                .mediaId,
+                        ),
                     )
                     SongLikeState.replaceLikesLocally(emptyList())
                     assertEquals(0, notifications.receive())
@@ -1080,8 +1239,17 @@ class AutomotiveBrowseTest {
                     Settings.shared.dataSyncId = ""
                     SongLikeState.activateCurrentAccount()
                     Snapshot.sendApplyNotifications()
-                    assertEquals(1, notifications.receive())
-                    assertEquals("song", AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+                    assertEquals(2, notifications.receive())
+                    assertEquals(
+                        "song",
+                        AutomotiveMediaIds.songId(
+                            library
+                                .children(AutomotiveMediaIds.LIKED, 0, 20)
+                                .drop(1)
+                                .single()
+                                .mediaId,
+                        ),
+                    )
                 } finally {
                     observer.cancelAndJoin()
                 }
@@ -1108,13 +1276,31 @@ class AutomotiveBrowseTest {
             connected = true
             library.refreshLikedSongs()
             assertEquals(1, requests)
-            assertEquals(cached.id, AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+            assertEquals(
+                cached.id,
+                AutomotiveMediaIds.songId(
+                    library
+                        .children(AutomotiveMediaIds.LIKED, 0, 20)
+                        .drop(1)
+                        .single()
+                        .mediaId,
+                ),
+            )
 
             Settings.shared.dataSyncId = ""
             SongLikeState.activateCurrentAccount()
             library.refreshLikedSongs()
             assertEquals(1, requests)
-            assertEquals("song", AutomotiveMediaIds.songId(library.children(AutomotiveMediaIds.LIKED, 0, 20).single().mediaId))
+            assertEquals(
+                "song",
+                AutomotiveMediaIds.songId(
+                    library
+                        .children(AutomotiveMediaIds.LIKED, 0, 20)
+                        .drop(1)
+                        .single()
+                        .mediaId,
+                ),
+            )
         }
 
     @Test
@@ -1150,7 +1336,7 @@ class AutomotiveBrowseTest {
             SongLikeState.refreshFromSettings()
             try {
                 val library = library()
-                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 3)[1]
+                val selection = library.children(AutomotiveMediaIds.LIKED, 0, 3)[2]
                 Settings.shared.likedSongsJson = Json.encodeToString(liked.filterNot { it.id == "removed" })
                 SongLikeState.refreshFromSettings()
                 assertEquals(null, library.resolveSongQueue(selection))
@@ -1229,8 +1415,8 @@ class AutomotiveBrowseTest {
             repository = YouTubeRepository(InnerTube(client))
             Settings.shared.blockedSongIds = "blocked"
             val library = library()
-            val page = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 0, 1)
-            assertEquals(listOf("playable"), page.map { AutomotiveMediaIds.songId(it.mediaId) })
+            val page = library.children(AutomotiveMediaIds.youtubePlaylist("PLremote"), 1, 1)
+            assertEquals(listOf("playable"), page.mapNotNull { AutomotiveMediaIds.songId(it.mediaId) })
             assertEquals(2, requests)
             assertEquals(listOf("playable"), library.resolveSongQueue(page.single())!!.songs.map { it.id })
         }

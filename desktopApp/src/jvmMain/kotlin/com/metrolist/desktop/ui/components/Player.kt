@@ -603,6 +603,7 @@ fun StandardBottomPlayer(
             val isExpanded = width >= 960.dp && width < 1280.dp
             val isLargeOrExtraLarge = width >= 1280.dp
             val isWide = isExpanded || isLargeOrExtraLarge
+            val actionsInline = isLargeOrExtraLarge
 
             val controlsButtonHeight =
                 if (isCompact) {
@@ -1192,37 +1193,27 @@ fun StandardBottomPlayer(
                         }
                     }
 
-                    val songInfoWeight =
-                        when {
-                            isMedium || isExpanded -> 1.2f
-                            else -> 1f
-                        }
-                    val controlsWeight =
-                        when {
-                            isMedium -> 1.1f
-                            else -> 1f
-                        }
-
+                    // Equal side columns keep the transport centered independently of metadata width.
+                    val centerWidth = if (isMedium) 220.dp else 280.dp
                     if (swapControls) {
-                        controlsSection(Modifier.weight(controlsWeight))
+                        controlsSection(Modifier.weight(1f))
                         Spacer(Modifier.width(sectionGap))
-                        songInfoSection(Modifier.weight(songInfoWeight), true)
-                        if (isWide) Spacer(Modifier.width(sectionGap))
+                        songInfoSection(Modifier.width(centerWidth), true)
                     } else {
-                        songInfoSection(Modifier.weight(songInfoWeight), false)
+                        songInfoSection(Modifier.weight(1f), false)
                         Spacer(Modifier.width(sectionGap))
-                        controlsSection(Modifier.weight(controlsWeight))
-                        if (isWide) Spacer(Modifier.width(sectionGap))
+                        controlsSection(Modifier.width(centerWidth))
                     }
-
-                    if (isWide) {
-                        // Reserve enough width for all five primary actions and overflow.
-                        actionsSection(Modifier.width(300.dp))
+                    Spacer(Modifier.width(sectionGap))
+                    if (actionsInline) {
+                        actionsSection(Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
 
-            if (!isWide) {
+            if (!actionsInline) {
                 actionsSection(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             }
         }

@@ -995,6 +995,7 @@ class PlayerConnection(
 
     fun setPlaybackPitch(pitch: Float) {
         val normalizedPitch = normalizePlaybackTempo(pitch) ?: return
+        if (AndroidDeviceConnect.manager.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = normalizedPitch))) return
         Settings.shared.playbackPitch = normalizedPitch
         musicService?.player?.setPlaybackPitch(normalizedPitch)
     }

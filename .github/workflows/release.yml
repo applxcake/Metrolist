@@ -346,6 +346,93 @@ jobs:
 
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
 
+  distribution:
+    name: Generate distribution recipes
+    needs: [prepare, publish]
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download published assets and metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json tagName,isDraft,isPrerelease,url,publishedAt,body,assets > release.json
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --dir distribution-assets --pattern SHA256SUMS \
+            --pattern 'metrolist-installer-windows-*.exe' \
+            --pattern 'metrolist-desktop-linux-*.AppImage' \
+            --pattern 'metrolist-desktop-macos-*.dmg'
+
+      - name: Generate recipes from verified assets
+        run: >-
+          python3 scripts/generate_distribution.py
+          --assets distribution-assets --release release.json --output distribution
+
+      - name: Upload distribution recipes for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: distribution-recipes
+          path: distribution/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+  propose-distribution:
+    name: Propose ${{ matrix.kind }} update
+    needs: [prepare, distribution]
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: winget
+            repository: ${{ vars.WINGET_REPOSITORY }}
+          - kind: homebrew
+            repository: ${{ vars.HOMEBREW_REPOSITORY }}
+          - kind: nix
+            repository: ${{ vars.NIX_REPOSITORY }}
+          - kind: flatpak
+            repository: ${{ vars.FLATPAK_REPOSITORY }}
+    env:
+      PACKAGING_PR_TOKEN: ${{ secrets.PACKAGING_PR_TOKEN }}
+      PACKAGING_REPOSITORY: ${{ matrix.repository }}
+    steps:
+      - name: Check out repository
+        if: env.PACKAGING_PR_TOKEN != '' && env.PACKAGING_REPOSITORY != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download distribution recipes
+        if: env.PACKAGING_PR_TOKEN != '' && env.PACKAGING_REPOSITORY != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: distribution-recipes
+          path: distribution
+
+      - name: Open draft packaging proposal
+        if: env.PACKAGING_PR_TOKEN != '' && env.PACKAGING_REPOSITORY != ''
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGING_PR_TOKEN }}
+          PACKAGE_KIND: ${{ matrix.kind }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
+          FLATPAK_BINARY_EXCEPTION: ${{ vars.FLATPAK_BINARY_EXCEPTION }}
+        run: >-
+          python3 scripts/propose_distribution.py "$PACKAGE_KIND"
+          --generated distribution --repository "$PACKAGING_REPOSITORY" --version "$APP_VERSION"
+
   finalize-sentry:
     name: Finalize Sentry releases
     needs:
@@ -386,7 +473,7 @@ jobs:
           set -euo pipefail
           gh api --paginate \
             "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
-            --jq '.artifacts[].id' > artifact-ids.txt
+            --jq '.artifacts[] | select(.name | startswith("release-")) | .id' > artifact-ids.txt
           while IFS= read -r artifact_id; do
             [[ -z "$artifact_id" ]] || gh api --method DELETE \
               "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"

@@ -149,7 +149,13 @@ interface PlaybackController {
 internal fun preferredPlaybackDurationMs(
     metadataSeconds: Long?,
     nativeDurationMs: Long,
-): Long = metadataSeconds?.takeIf { it > 0L }?.times(1_000L) ?: nativeDurationMs.coerceAtLeast(0L)
+): Long {
+    metadataSeconds?.takeIf { it > 0L }?.let { return it * 1_000L }
+    // Match the queue's whole-second duration when only a fractional file timeline is available.
+    val milliseconds = nativeDurationMs.coerceAtLeast(0L)
+    val remainder = milliseconds % 1_000L
+    return if (remainder == 0L) milliseconds else milliseconds + minOf(1_000L - remainder, Long.MAX_VALUE - milliseconds)
+}
 
 internal fun isQualifiedLocalPlay(
     playTimeMs: Long,

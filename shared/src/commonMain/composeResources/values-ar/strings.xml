@@ -165,14 +165,6 @@
     <string name="up_next">القادم</string>
     <string name="queue_loading">جارٍ تحميل قائمة الانتظار…</string>
     <string name="calculating">جاري الحساب…</string>
-    <plurals name="queue_track_count_duration">
-        <item quantity="zero">%1$d اغنيه · %2$s</item>
-        <item quantity="one">%1$d اغنية · %2$s</item>
-        <item quantity="two">%1$d اغنية · %2$s</item>
-        <item quantity="few">%1$d اغاني · %2$s</item>
-        <item quantity="many">%1$d اغاني · %2$s</item>
-        <item quantity="other">%1$d اغنية · %2$s</item>
-    </plurals>
     <string name="suggested_tracks">ترشيحات</string>
     <string name="playback_notification_channel_name">التشغيل</string>
     <string name="settings">إعدادات</string>
@@ -299,6 +291,7 @@
         <item quantity="few">%1$d أغانٍ</item>
         <item quantity="many">%1$d أغنية</item>
         <item quantity="other">%1$d أغنية</item>
+        <item quantity="zero">%1$d أغنية</item>
     </plurals>
     <string name="animated_cover_resolution_desc">تستخدم المقاطع ذات الدقة الواحدة دقتها الأصلية.</string>
     <string name="apple_music_artist_images_title">صور فناني Apple Music</string>

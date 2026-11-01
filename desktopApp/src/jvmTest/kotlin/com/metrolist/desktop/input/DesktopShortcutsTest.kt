@@ -28,6 +28,73 @@ class DesktopShortcutsTest {
     }
 
     @Test
+    fun settingsTypingBypassesGlobalShortcutsRegardlessOfBackgroundFocus() {
+        UiState.showSettings = true
+        try {
+            for (backgroundFocused in listOf(false, true)) {
+                for (key in listOf(
+                    Key.Spacebar,
+                    Key.DirectionLeft,
+                    Key.DirectionRight,
+                    Key.DirectionUp,
+                    Key.DirectionDown,
+                    Key.Slash,
+                    Key.M,
+                    Key.T,
+                    KeyEvent.VK_SPACE,
+                    KeyEvent.VK_LEFT,
+                    KeyEvent.VK_RIGHT,
+                    KeyEvent.VK_UP,
+                    KeyEvent.VK_DOWN,
+                    KeyEvent.VK_SLASH,
+                    KeyEvent.VK_M,
+                    KeyEvent.VK_T,
+                )) {
+                    assertFalse(
+                        handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused),
+                    )
+                    assertTrue(UiState.showSettings)
+                }
+            }
+        } finally {
+            UiState.showSettings = false
+        }
+    }
+
+    @Test
+    fun textInputKeepsPressTypedAndReleaseEventsForShortcutCharacters() {
+        val tracker = ShortcutPressTracker()
+        val owner = object : Component() {}
+        for ((key, character) in listOf(
+            KeyEvent.VK_SPACE to ' ',
+            KeyEvent.VK_SLASH to '/',
+            KeyEvent.VK_M to 'm',
+            KeyEvent.VK_T to 't',
+            KeyEvent.VK_1 to '1',
+            KeyEvent.VK_EQUALS to '=',
+        )) {
+            for (id in listOf(KeyEvent.KEY_PRESSED, KeyEvent.KEY_TYPED, KeyEvent.KEY_RELEASED)) {
+                val event = KeyEvent(owner, id, 123L, 0, if (id == KeyEvent.KEY_TYPED) KeyEvent.VK_UNDEFINED else key, character)
+                assertFalse(
+                    tracker.dispatch(event) {
+                        handleShortcut(
+                            false,
+                            false,
+                            false,
+                            event.keyCode,
+                            true,
+                            {},
+                            {},
+                            isPlaybackBackgroundFocused = true,
+                            modalActive = false,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
     fun overlayShortcutsCanStillCloseTheirOwnOverlay() {
         try {
             UiState.showFloatingSearch = true
@@ -43,14 +110,13 @@ class DesktopShortcutsTest {
     }
 
     @Test
-    fun modifiedLettersAreLeftToMenusAndFocusedButtonsKeepSpace() {
+    fun modifiedLettersAreLeftToMenus() {
         val volume = PlayerState.volume
         for (key in listOf(Key.N, Key.M, Key.R, Key.S, Key.Spacebar)) {
             assertFalse(handleShortcut(true, false, false, key, false, {}, {}))
             assertFalse(handleShortcut(false, true, false, key, false, {}, {}))
             assertFalse(handleShortcut(false, false, false, key, false, {}, {}, alt = true))
         }
-        assertFalse(handleShortcut(false, false, false, Key.Spacebar, false, {}, {}))
         assertEquals(volume, PlayerState.volume)
     }
 
@@ -73,7 +139,8 @@ class DesktopShortcutsTest {
             )
         }
         assertEquals(1, toggles)
-        tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") }
+        assertTrue(tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") })
+        assertFalse(tracker.dispatch(event(KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE)) { error("release") })
         tracker.dispatch(event(KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE)) {
             toggles++
             true
@@ -298,7 +365,7 @@ class DesktopShortcutsTest {
     }
 
     @Test
-    fun seekArrowsFollowBackgroundFocusAndRemainAvailableToFocusedContent() {
+    fun seekArrowsOnlyWorkWithBackgroundFocus() {
         for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
             assertFalse(handleShortcut(false, false, false, key, false, {}, {}))
             assertTrue(handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true))
@@ -307,8 +374,33 @@ class DesktopShortcutsTest {
     }
 
     @Test
-    fun textInputModalsAndSelectionModifiersKeepSeekArrowsEvenWithBackgroundFocus() {
+    fun modifiedTrackSkipArrowsRemainAvailableWithControlOrBackgroundFocus() {
         for (key in listOf(Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
+            for (backgroundFocused in listOf(false, true)) {
+                assertTrue(handleShortcut(false, true, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused))
+            }
+        }
+    }
+
+    @Test
+    fun spaceOnlyWorksWithBackgroundFocus() {
+        try {
+            for (key in listOf(Key.Spacebar, KeyEvent.VK_SPACE)) {
+                for (backgroundFocused in listOf(false, true, false)) {
+                    assertEquals(
+                        backgroundFocused,
+                        handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = backgroundFocused),
+                    )
+                }
+            }
+        } finally {
+            PlayerState.pause()
+        }
+    }
+
+    @Test
+    fun textInputModalsAndSelectionModifiersKeepPlaybackKeys() {
+        for (key in listOf(Key.Spacebar, Key.DirectionLeft, Key.DirectionRight, KeyEvent.VK_SPACE, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT)) {
             assertFalse(handleShortcut(false, false, false, key, true, {}, {}, isPlaybackBackgroundFocused = true))
             assertFalse(
                 handleShortcut(false, false, false, key, false, {}, {}, isPlaybackBackgroundFocused = true, modalActive = true),

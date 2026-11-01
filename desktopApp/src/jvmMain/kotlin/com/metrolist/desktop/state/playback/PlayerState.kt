@@ -494,6 +494,7 @@ object PlayerState {
                         positionMs = pendingResumePosition?.second ?: player.currentPlaybackPositionMs(),
                         durationMs = if (pendingResumePosition != null) playbackDuration.value else player.duration.value,
                         speed = if (deviceConnect.isActive) syncSession.baseSpeed else player.playbackSpeed(),
+                        pitch = player.playbackPitch.value,
                         volume = localVolume,
                         ready =
                             player.playbackReady && player.loadFailure.value == null &&
@@ -2026,6 +2027,7 @@ object PlayerState {
         }
         if (!shouldCommit()) return@withContext
         applyPlaybackSpeed(state.speed)
+        state.pitch?.let(player::setPlaybackPitch)
         setPlayingFromSync(state.playing)
         scrobbleManager.setReportingEnabled(
             externalReportingEnabled,
@@ -2279,6 +2281,7 @@ object PlayerState {
     fun setPlaybackPitch(pitch: Float) {
         if (!pitch.isFinite()) return
         val normalizedPitch = pitch.coerceIn(0.5f, 2f)
+        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = normalizedPitch))) return
         Settings.shared.playbackPitch = normalizedPitch
         player.setPlaybackPitch(normalizedPitch)
     }

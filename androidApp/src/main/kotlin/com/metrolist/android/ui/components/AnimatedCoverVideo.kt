@@ -42,7 +42,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.FileDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -50,6 +49,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.metrolist.android.playback.buildVideoDataSourceFactory
 import com.metrolist.android.playback.buildVideoMediaSource
+import com.metrolist.android.playback.createArtworkVideoLoadControl
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.player.canvasCacheIdentity
 import com.metrolist.android.ui.player.prepareCanvasClips
@@ -386,7 +386,7 @@ private class ArtworkVideoSession {
                         .Builder(context)
                         .setLooper(handler.looper)
                         .setTrackSelector(selector)
-                        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(10_000, 30_000, 1_000, 2_000).build())
+                        .setLoadControl(createArtworkVideoLoadControl())
                         .setMediaSourceFactory(factory)
                         .build()
                 player = videoPlayer

@@ -158,7 +158,6 @@ fun BottomSheet(
                     if (!dragAccepted) return@awaitEachGesture
 
                     val onDismiss = currentPrepareDismissal?.invoke()
-                    val dragStartTarget = state.targetValue
                     velocityTracker.resetTracking()
                     var verticalGesture: Boolean? = null
                     val drag =
@@ -187,7 +186,7 @@ fun BottomSheet(
                             }
                     } finally {
                         state.isDragging = false
-                        if (!completed) state.resumeAnimation(dragStartTarget)
+                        if (!completed) state.resumeAnimation()
                     }
                     if (completed) {
                         val velocity = -velocityTracker.calculateVelocity().y
@@ -399,7 +398,6 @@ class BottomSheetState(
         private set
 
     val value by animatable.asState()
-    internal val targetValue: Dp get() = animatable.targetValue
 
     val isDismissed by derivedStateOf {
         abs(value.value - dismissedBound.value) < 0.5f
@@ -460,10 +458,18 @@ class BottomSheetState(
         }
     }
 
-    internal fun resumeAnimation(target: Dp) {
+    internal fun resumeAnimation() {
         coroutineScope.launch {
+            // Rotation can change every bound while a drag is being cancelled.
+            val target =
+                when (targetAnchor) {
+                    EXPANDED_ANCHOR -> expandedBound
+                    COLLAPSED_ANCHOR -> collapsedBound
+                    DISMISSED_ANCHOR -> dismissedBound
+                    else -> error("Unknown BottomSheet anchor")
+                }
             animatable.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
-            if (target == dismissedBound) completeDismissal()
+            if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
         }
     }
 

@@ -127,7 +127,7 @@ class LyricsClientTest {
                     assertEquals("LyricsPlus", client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.provider)
                     Settings.shared.lyricsProviderOrder = "LRCLIB,LYRICSPLUS"
                     syllabus = """[{"text":"Hello","time":1000,"duration":1000}]"""
-                    assertEquals("LyricsPlus", client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.provider)
+                    assertEquals("LrcLib", client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.provider)
                     Settings.shared.lyricsEnabledProviders = "LRCLIB"
                     paths.clear()
                     assertEquals("LrcLib", client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.AUTO)?.provider)

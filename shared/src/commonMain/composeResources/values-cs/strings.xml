@@ -1378,8 +1378,6 @@
     <string name="spotify_import_imported_none">Nepodařilo se importovat žádný z vybraných Spotify playlistů.</string>
     <string name="spotify_import_canceled">Import ze Spotify byl zrušen po %1$d z %2$d playlistů.</string>
     <string name="spotify_import_all_already_in_destination">Všechny spárované skladby byly již v cílovém playlistu.</string>
-    <string name="spotify_import_imported_songs">Importováno %1$d skladeb.</string>
-    <string name="spotify_imported_song">Importována %1$d skladba.</string>
     <string name="spotify_import_alert_title">Import ze Spotify</string>
     <string name="settings_localization">Lokalizace</string>
     <string name="settings_content_language">Výchozí jazyk obsahu</string>

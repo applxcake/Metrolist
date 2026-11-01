@@ -70,6 +70,7 @@ internal class AndroidDeviceConnectPlayback(
                         positionMs = player.getRealtimePositionMs(),
                         durationMs = player.duration.value,
                         speed = player.playbackSpeed(),
+                        pitch = player.playbackPitch.value,
                         volume = player.volume.value,
                         ready =
                             player.isReady && syncTargetLoaded &&
@@ -122,6 +123,7 @@ internal class AndroidDeviceConnectPlayback(
                 if (trackChanged || previousQueue != desiredQueue) player.restoreQueue(desiredQueue, currentTrackChanged = trackChanged)
                 shuffleModeEnabled.value = player.isShuffleEnabled
                 player.setPlaybackSpeed(desired.speed)
+                desired.pitch?.let(player::setPlaybackPitch)
                 if (song != null && !canUseDeviceConnectTrack(song, AndroidDeviceConnect.manager.remote.isFollowing, trackChanged)) {
                     syncTargetLoaded = false
                     player.pause()

@@ -15,6 +15,75 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectClockCompatibilityTest {
     @Test
+    fun targetPublishesPitchChangesObservedFromItsPlayer() =
+        runTest {
+            val port = ClockPort(playback().copy(speed = 1.25f, pitch = 0.75f))
+            val sent = mutableListOf<DcSyncMessage>()
+            val remote =
+                DeviceConnectRemote(this, { "target" }, { _, message ->
+                    sent += message
+                    true
+                })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("controller", supportsPlaybackClock = true, supportsPlaybackPitch = true)
+                remote.onMessage("controller", DcSyncMessage(DcSyncMessageType.ATTACH))
+                runCurrent()
+                sent.clear()
+                port.state = port.state.copy(pitch = 1.1f)
+                remote.localStateChanged()
+                runCurrent()
+                val update = sent.single()
+                assertEquals(DcSyncMessageType.UPDATE, update.type)
+                assertEquals(1.1f, update.pitch)
+                assertEquals(1.25f, update.speed)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
+    fun controllerRejectsInvalidPitchInFullAndScalarState() =
+        runTest {
+            val port = ClockPort()
+            val sent = mutableListOf<DcSyncMessage>()
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, message ->
+                    sent += message
+                    true
+                })
+            try {
+                remote.attach(port)
+                remote.onPeerConnected("target", supportsPlaybackClock = true, supportsPlaybackPitch = true)
+                val initial = snapshot().copy(playback = playback().copy(speed = 1.25f, pitch = 0.8f))
+                remote.onMessage("target", DcSyncMessage(DcSyncMessageType.STATE, snapshot = initial))
+                runCurrent()
+                for (pitch in listOf(0.49f, 2.01f, Float.NaN, Float.POSITIVE_INFINITY)) {
+                    remote.onMessage("target", update().copy(revision = 2, pitch = pitch))
+                    runCurrent()
+                    assertEquals(DcSyncError.INVALID_MESSAGE, sent.last().error)
+                    assertEquals(0.8f, port.state.pitch)
+                    remote.onMessage(
+                        "target",
+                        DcSyncMessage(
+                            DcSyncMessageType.STATE,
+                            snapshot = initial.copy(revision = 2, playback = initial.playback.copy(pitch = pitch)),
+                        ),
+                    )
+                    runCurrent()
+                    assertEquals(DcSyncError.INVALID_MESSAGE, sent.last().error)
+                    assertEquals(0.8f, port.state.pitch)
+                }
+                remote.onMessage("target", update().copy(revision = 2, speed = 1.5f))
+                runCurrent()
+                assertEquals(0.8f, port.state.pitch)
+                assertEquals(1.5f, port.state.speed)
+            } finally {
+                remote.close()
+            }
+        }
+
+    @Test
     fun controllerRejectsInvalidVolumeInFullAndScalarState() =
         runTest {
             val port = ClockPort()

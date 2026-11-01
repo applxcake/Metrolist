@@ -32,11 +32,9 @@ import com.metrolist.shared.generated.resources.spotify_import_error_sign_in_fai
 import com.metrolist.shared.generated.resources.spotify_import_imported_all
 import com.metrolist.shared.generated.resources.spotify_import_imported_none
 import com.metrolist.shared.generated.resources.spotify_import_imported_partial
-import com.metrolist.shared.generated.resources.spotify_import_imported_songs
 import com.metrolist.shared.generated.resources.spotify_import_loading_library
 import com.metrolist.shared.generated.resources.spotify_import_loading_playlists
 import com.metrolist.shared.generated.resources.spotify_import_skipped_playlists
-import com.metrolist.shared.generated.resources.spotify_imported_song
 import com.metrolist.shared.network.sharedHttpEngine
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
@@ -80,8 +78,6 @@ internal fun DesktopSpotifyImportFlow(
     val importedNone = stringResource(Res.string.spotify_import_imported_none)
     val canceled = stringResource(Res.string.spotify_import_canceled)
     val allAlreadyInDestination = stringResource(Res.string.spotify_import_all_already_in_destination)
-    val importedSongsFormat = stringResource(Res.string.spotify_import_imported_songs)
-    val importedSongFormat = stringResource(Res.string.spotify_imported_song)
     val scope = rememberCoroutineScope()
     val logger = remember { Logger.getLogger("SpotifyImport") }
     val spotifyManager =
@@ -255,8 +251,6 @@ internal fun DesktopSpotifyImportFlow(
             importedNone = importedNone,
             canceled = canceled,
             allAlreadyInDestination = allAlreadyInDestination,
-            importedSongsFormat = importedSongsFormat,
-            importedSongFormat = importedSongFormat,
         )
 
     when (stage) {

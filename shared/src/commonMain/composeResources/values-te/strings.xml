@@ -57,8 +57,8 @@
     <string name="completed_downloads">డౌన్‌లోడ్లు అయిపోయాయి</string>
     <string name="download_completion_summary">%1$dడౌన్‌లోడ్లు అయ్యింది, %2$d డౌన్‌లోడ్లు అవ్వలేదు</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">%1$d పాట నించి %2$d డౌన్‌లోడ్లు అయింది, %3$d కి ఎరర్ వచింది</item>
-        <item quantity="other">%1$d పాటలు నించి %2$d డౌన్‌లోడ్లు అయింది, %3$d కి ఎరర్ వచింది</item>
+        <item quantity="one">%2$d పాట నించి %1$d డౌన్‌లోడ్లు అయింది, %3$d కి ఎరర్ వచింది</item>
+        <item quantity="other">%2$d పాటలు నించి %1$d డౌన్‌లోడ్లు అయింది, %3$d కి ఎరర్ వచింది</item>
     </plurals>
     <string name="download_pause_all">అన్నీ ఆపేయ్</string>
     <string name="download_resume_all">అన్ని ముదలుపెటు</string>

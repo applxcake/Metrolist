@@ -10,15 +10,15 @@ fun formatPlaybackSpeed(speed: Float): String = formatPlaybackSpeed(speed.toDoub
 
 fun formatPlaybackSpeed(speed: Double): String = speed.formatFixed(2)
 
-fun formatPlaybackPitch(semitones: Int): String =
-    when {
-        semitones > 0 -> "+$semitones"
-        else -> semitones.toString()
-    }
+fun formatPlaybackPitch(semitones: Float): String {
+    val rounded = (semitones * 100).roundToInt() / 100f
+    val value = rounded.toDouble().formatFixed(2)
+    return if (rounded > 0) "+$value" else value
+}
 
-fun playbackPitchToSemitones(pitch: Float): Int = (12 * log2(pitch.coerceIn(0.5f, 2f))).roundToInt().coerceIn(-12, 12)
+fun playbackPitchToSemitones(pitch: Float): Float = (12 * log2(pitch.coerceIn(0.5f, 2f))).coerceIn(-12f, 12f)
 
-fun semitonesToPlaybackPitch(semitones: Int): Float = 2f.pow(semitones.coerceIn(-12, 12) / 12f)
+fun semitonesToPlaybackPitch(semitones: Float): Float = 2f.pow(semitones.coerceIn(-12f, 12f) / 12f)
 
 fun normalizePlaybackTempo(value: Float): Float? {
     if (!value.isFinite()) return null

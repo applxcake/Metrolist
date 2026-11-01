@@ -428,7 +428,13 @@ object PlaylistAlbumState {
         AppState.scope.launch {
             val result =
                 withContext(Dispatchers.IO) {
-                    uploadStoredPlaylistCover(database, GlobalYouTubeRepository.instance, id, image)
+                    uploadStoredPlaylistCover(
+                        database,
+                        GlobalYouTubeRepository.instance,
+                        id,
+                        image,
+                        playlistData["header"]?.firstOrNull() as? PlaylistItem,
+                    )
                 }
             if (result.isSuccess) {
                 fetchPlaylistData(id, pendingPlaylistThumbnail, addToHistory = false)

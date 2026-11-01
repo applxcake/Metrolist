@@ -6,9 +6,9 @@ On Linux, automatic audio output selection requires a playback-capable ALSA `def
 
 Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 
-Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Check opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
+Settings fades and scales in and out like the shortcuts overlay, remaining mounted until its exit transition finishes. Its dismissible scrim is a sibling of the settings card, so Space typed in search cannot bubble to the scrim's click handler. Check typing multiword queries, moving the caret with Left/Right, opening, closing with Escape, the close button and the scrim, and reopening during the exit transition.
 
-Clicking a content list, grid or horizontal shelf gives it keyboard focus, including clicks on its empty space. Up/Down scroll the page; Left/Right scroll the selected horizontal shelf and follow its layout direction. Arrow scrolling keeps focus at list boundaries, and focused controls receive keys first. Playback seeking with Left/Right and volume adjustment with Up/Down apply only while the playback background has focus; the existing modified track-skip shortcuts remain global outside text input and dialogs. Verify clicks on Home background and New releases, held arrows, nested shelves, search fields and sliders on Windows and Linux/XWayland.
+Clicking a content list, grid or horizontal shelf gives it keyboard focus, including clicks on its empty space. Space and arrow keys stay with focused controls, including buttons, sliders, switches, tabs, chips, list items and text fields. Only while the playback background has focus does Space toggle playback, Left/Right seek and Up/Down adjust volume. Clicking background, artwork or other non-focusable content restores background focus; clicked controls and scroll containers take focus instead. Dialogs retain these keys; modified track-skip shortcuts remain available outside text input and dialogs. Verify Home, Library, settings search, held keys and returning from controls to the background in regular and expanded players on Windows and Linux/XWayland. Tab to each player slider, click or drag it, then check that arrows and Home/End still adjust that slider. Clicking blank space on the Settings card must keep keyboard focus in Settings, including subsequent Tab navigation.
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
@@ -20,7 +20,7 @@ Storage settings fill the detail pane with 16 dp horizontal and 28 dp vertical c
 
 In the wide Settings layout, Escape returns from a submenu to its parent tab before closing the modal. At the tab's top level, Escape closes Settings. Compact settings keep their page-by-page back navigation.
 
-Library retains its scroll position when navigating away and returning through Back or the Library navigation item, in both grid and list views. The desktop content host owns this state for the current session; it is not saved across app restarts.
+Library has a draggable vertical scrollbar in both grid and list views. Clicking the active Library navigation item returns to the top, matching Android. Back and switching from another top-level tab retain the scroll position. The desktop layout owns this state for the current session; it is not saved across app restarts. Verify long Tracks lists, grid resizing, short and empty libraries, and returning from a detail page.
 
 Touchscreen input reported as primary mouse input supports vertical dragging in lists, grids and scrolling columns, including settings and dialogs. Drags wait for touch slop and lock to the initial dominant direction, so taps remain clickable and vertical swipes over horizontal shelves scroll the page. Native Android and iOS scrolling is unchanged. On touchscreen hardware, verify Home shelves, both Statistics layouts, library grids, settings, dialogs and queue reordering; also check mouse clicks, text selection, sliders, wheel scrolling and horizontal dragging.
 
@@ -30,7 +30,9 @@ The forward mouse side button restores the next route in navigation history once
 
 Closing and reopening Settings restores the selected page for the current app session. Playlist-import and developer-tools shortcuts still open their requested page.
 
-The bottom player gives song metadata more of the row at expanded widths (960–1279 dp). Inline lyrics beside the metadata appear only at extra-large widths (1600 dp and above), and do not reserve space when disabled or unavailable. Queue, Sleep Timer, Shuffle, Lyrics and Repeat stay directly accessible: below 960 dp the connected actions use a separate row, and wider layouts reserve 300 dp beside the playback controls. The sleep button opens the existing timer dialog, highlights while a timer is active and cancels it when clicked again; Listen Together guests retain the existing playback restrictions. Verify these actions and the overflow menu while resizing across 600 and 960 dp, including with swapped controls. Check title and artist readability around 1000, 1192, 1280, 1400 and 1600 dp in both control orders; text that still exceeds its available width uses the existing marquee.
+The bottom player centers its transport controls between equal-width side columns. The swap-controls preference still exchanges transport and metadata. Below 1280 dp, secondary actions use a separate row so metadata, transport and volume remain usable. Volume has an always-visible slider outside the overflow menu; clicking its speaker toggles mute and restores the previous level, and scrolling over it adjusts volume in five-percent steps. Inline lyrics beside the metadata appear only at 1600 dp and above. Queue, Sleep Timer, Shuffle, Lyrics and Repeat remain directly accessible at standard desktop widths; the sleep button opens the timer dialog and cancels an active timer. Listen Together guests retain their playback restrictions. Verify resizing across 600, 960 and 1280 dp, both control orders, long metadata, volume dragging, mute restoration and wheel adjustment.
+
+The desktop volume slider uses Material's shrinking track corners so short end segments shrink smoothly into the thumb gap instead of disappearing at the corner-size threshold. Check slow dragging near both minimum and maximum volume in the bottom player, expanded player and fullscreen video controls, including compact widths and right-to-left layouts.
 
 The player overflow menu uses the shared artist action: one navigable artist opens directly, while multiple artists open a scrollable chooser. This applies to the bottom, expanded and fullscreen players.
 
@@ -133,6 +135,18 @@ The Windows taskbar thumbnail controls use outlined ICO glyphs from `desktopApp/
 
 Sidecar binaries under `desktopApp/src/desktopMain/resources/{linux,macos,windows}/` are gitignored. `generateSidecarChecksums` records checksums for those present during packaging.
 
+### Windows media session identity
+
+Windows releases use a jpackage app image in the portable ZIP. The separate [MetrolistManager installer](https://github.com/MetrolistGroup/MetrolistManager) installs that image and creates `%APPDATA%/Microsoft/Windows/Start Menu/Programs/Metrolist.lnk`, plus an optional desktop shortcut. It does not currently stamp an AppUserModelID on those shortcuts.
+
+`desktopApp/src/desktopMain/resources/nucleus/nucleus-app.properties` declares `app.aumid=Metrolist.Desktop`. The resource is included in the application JAR for both Gradle launches and packaged builds. `WindowsAppIdentity` reads the same ID as Nucleus, sets it before creating app windows, and registers the existing app-name resource and packaged PNG under `HKCU/Software/Classes/AppUserModelId/Metrolist.Desktop`. Without this metadata, Nucleus replaces the process ID with its main-class fallback when configuring SMTC.
+
+Media setup completes before listeners or metadata updates can create a session. The pinned Nucleus backend stamps the existing `Metrolist.lnk` Start-menu shortcut with `System.AppUserModel.ID` during configuration, allowing Windows to resolve the session name and executable icon. This uses the installer's existing shortcut; it does not create one for a portable or Gradle launch. The Windows shell expects [matching process and shortcut AppUserModelIDs](https://learn.microsoft.com/en-us/windows/win32/shell/appids).
+
+On Windows 10 and 11, verify a fresh manager installation and an upgrade from a previous release. Start playback after launching from the Start menu, the optional desktop shortcut and the executable. Check that the session's `SourceAppUserModelId` is `Metrolist.Desktop`, the Start-menu shortcut has the same `System.AppUserModel.ID`, and both Windows media controls and Fluent Flyout show Metrolist with its icon. Test play/pause, next/previous, seeks, relaunch and an installation path containing spaces and non-ASCII characters. Linux backend tests cannot verify these shell and SMTC behaviors.
+
+A ZIP-only launch without a registered Start-menu shortcut still lacks shell application discovery for consumers that require it. Creating a shortcut for portable users and stamping both shortcuts at install time need a packaging decision and companion work in MetrolistManager; its pinned source is outside this repository. Check portable and Gradle launches separately from installed builds.
+
 ### macOS first launch
 
 Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).
@@ -150,7 +164,7 @@ make flatpak-bundle
 
 `make flatpak-run` runs from the build directory without installing. The manifest uses GNOME Platform/SDK 50 and a pinned, checksum-verified Temurin 25. Update the manifest and `FLATPAK_RUNTIME_VERSION` in `Makefile` together when changing the runtime.
 
-Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView. Other Linux launchers default both to `1` to avoid black-screen and GBM errors but keep values the user already exported. The README links to these local build instructions, not a published KMP Flathub package. The manifest is not ready for Flathub. Submission requires vendored dependencies and a pinned source instead of the local directory.
+Flatpak permits network access for Gradle downloads and copies the verified jpackage image into `/app`. It forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `WEBKIT_DISABLE_COMPOSITING_MODE=1` for the sandboxed WebView. Other Linux launchers default both to `1` to avoid black-screen and GBM errors but keep values the user already exported. The README links to these local build instructions, not a published KMP Flathub package. The local manifest is not ready for Flathub. [Distribution packaging](distribution.md#flatpak-and-flathub) covers the offline release-artifact recipe, permissions and remaining source-build requirements.
 
 ## Runtime and CDS cache
 

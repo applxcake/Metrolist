@@ -750,6 +750,8 @@ private fun parseLrcToMlx(
     }
 
     val builder = MlxBuilder().meta("Unison", ignoreRetiming = ignoreRetiming).song(title = title, artist = artist)
+    val sourceOffsetMs = lrcOffsetMs(lrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     entries.sortedBy { it.ms }.forEach { builder.line(it.ms, it.text) }
     return builder.build()
 }

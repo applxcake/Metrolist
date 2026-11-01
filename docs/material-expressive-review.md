@@ -34,9 +34,30 @@ The source review covered theme entry points and overrides, font selection, navi
 - Hide Android's floating recognition button while a search query is submitted so it cannot cover result-row menus above the mini player. Recognition remains available from the main search screen and Home.
 - Emphasized type roles are not adopted: the app's baseline display and headline roles are already bold, so the default Emphasized weights would render lighter.
 
+## Dialog and typography consistency
+
+Desktop now retains the shared typography roles' letter spacing while applying the selected desktop font. Android error details use the shared body-small metrics with a monospace font instead of a 12 sp line height.
+
+The desktop song and playlist pickers use the shared alert-dialog wrapper, theme small shapes and spacing tokens. Song results use title-medium and body-medium text, thumbnail shapes and surface colors from the theme. Canceling a duplicate-song prompt returns to the search results, so its action says **Cancel** instead of **Skip**.
+
+The shared cast picker uses the density-aware basic dialog and Material dialog shape, container color and elevation. Its device content and size limits remain unchanged. The shared Android/iOS sleep timer uses spacing and typography tokens, scrollable content and a single checkbox target for the fade option. An active timer has separate **Close** and **Cancel timer** actions; closing leaves the timer running.
+
+The shared collection-cover dialog says **Choose image** for the native image picker and **Close** for dismissal. Save failures use the theme error color. The new action has its own base key with explicit untranslated entries; existing library actions keep their wording.
+
+This source pass leaves these findings for the owning lanes or a later focused change:
+
+- The desktop sleep timer in `desktopApp/.../ui/components/Player.kt` duplicates the shared timer layout and uses separate wording keys. Consolidation needs the desktop timer state and callbacks wired into the shared component.
+- Shared media cards, mini-players and badges still use custom corner radii and font sizes. Some follow player styles or compact artwork geometry; compare those variants before replacing their values.
+- Settings, account/token login, lyrics, seek sliders, artwork overflow buttons and menu implementations were excluded from this pass. The connected-device content still has a custom grouped-row shape and dropdown.
+- The unused `useDarkTheme` overload in `shared/.../ui/theme/Theme.kt` supplies default typography and shapes. Current app roots use the configured overload in `CommonTheme.kt`.
+
+Check the changed dialogs at large font and display scales, with long translations and RTL. Verify duplicate-song cancellation, active-timer dismissal, fade-option keyboard and screen-reader behavior, and the cast picker's width and scrolling. Source and build checks do not establish rendered conformance on Android, desktop or iOS.
+
 ## Motion and loading
 
-Player slider style previews show the playing state with wave motion unless system animations are disabled. The thickness dialog previews the selected style using its draft thickness, including Standard; Cancel discards the draft and Done saves it. Verify dragging from 2 to 10 dp, dismissing without saving, reopening after Done, and disabling system animations on Android, desktop and iOS.
+DEFAULT (Standard) must remain the stock Material 3 horizontal `Slider` in shared player controls and settings previews on Android, desktop and iOS. Do not replace or restyle its thumb or track or change its dimensions; only the player palette is passed through `colors`, and TV focus draws a ring around the whole slider. Custom thickness applies only to the other selectable styles.
+
+Player slider style previews show the playing state with wave motion unless system animations are disabled. The thickness dialog is disabled for Standard and previews the other styles using its draft thickness; Cancel discards the draft and Done saves it. Verify dragging from 2 to 10 dp, dismissing without saving, reopening after Done, and disabling system animations on Android, desktop and iOS.
 
 Screen transitions use `NavigationMotion` (`rememberNavigationMotion()`), which combines a scale and fade driven by the theme's Expressive motion scheme. Android desktop mode (an expanded window with a mouse or touchpad) instead uses fade-only transitions for forward navigation, back and predictive back to avoid scaling the whole page; destination content remains centered with a 1200 dp width cap.
 

@@ -25,7 +25,9 @@ Android lint uses `androidApp/lint-baseline.xml`. Translation and resource check
 
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
-For artist release menus, manually check the latest release, album/single/EP cards and expanded Albums / Singles & EPs pages in list and grid layouts. The overflow button must open the same release menu as long-press or desktop right-click, without navigating to the release. Check the shared iOS latest-release menu even when no Play button is supplied.
+For artwork menus, manually check Home shelves (including Keep listening and New releases), expanded Home sections, artist album/single/EP cards, expanded release pages and Statistics on Android, desktop and iOS. Artwork cards have no overflow overlay. Touch long-press, desktop right-click, the Menu key or Shift+F10, and the More options accessibility action must open the same item menu without playing or navigating. Check keyboard access after moving focus between cards, including after dismissing another card’s menu. List rows and the artist latest-release row retain their overflow buttons; check the shared iOS latest-release menu even when no Play button is supplied.
+
+For settings in Android desktop mode and on tablets, check both sides of the 840 dp content-width breakpoint with playback active and dismissed. In the two-pane layout, scroll the left navigation list to Info/About and search results to their last row. Check the last control in a standard detail page and the equalizer. Repeat for Integrations. Both panes must keep their final item above the player bar and system navigation area. Check desktop settings at narrow and wide widths and shared mobile settings on an iPad.
 
 `.editorconfig` changes run Android and desktop ktlint checks. Flatpak manifest and Makefile changes run manifest parsing and packaging-target dry runs in repository checks.
 
@@ -38,11 +40,14 @@ Run the relevant tests when changing scripts, translations, hooks or packaging:
 ```bash
 python3 scripts/check_compose_resource_escapes.py
 python3 scripts/test_compose_resource_escapes.py
+python3 scripts/check_translation_mechanics.py
+python3 scripts/test_translation_mechanics.py
 python3 scripts/test_hooks.py
 python3 scripts/test_deps.py
 python3 scripts/test_build_ios.py
 python3 scripts/test_deps.py
 python3 scripts/test_build_appimage.py
+python3 scripts/test_distribution.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
 python3 .github/tests/test_desktop_launcher.py
 python3 .github/tests/test_release_workflows.py

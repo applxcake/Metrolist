@@ -27,10 +27,14 @@ class DeviceConnectControllerPlayerTest {
                     ready = true,
                     durationMs = 300_000,
                     positionMs = 1_000,
+                    speed = 1.25f,
+                    pitch = 0.8f,
                 )
             try {
                 player.setControllerPlayback(state)
                 delay(100)
+                assertEquals(1.25f, player.playbackSpeed.value)
+                assertEquals(0.8f, player.playbackPitch.value)
                 assertEquals(song, player.currentSong.value)
                 assertTrue(player.isPlaying.value)
                 assertTrue(player.wantsPlayback)
@@ -38,13 +42,15 @@ class DeviceConnectControllerPlayerTest {
                 assertEquals(0L, player.currentPlaybackInstanceId)
                 assertNull(player.currentPlaybackResource.value)
                 assertFalse(player.playbackReady)
-                player.setControllerPlayback(state.copy(ready = false, positionMs = 2_000))
+                player.setControllerPlayback(state.copy(ready = false, positionMs = 2_000, pitch = null))
                 delay(50)
                 assertEquals(2_000L, player.currentPlaybackPositionMs())
                 assertFalse(player.isPlaying.value)
                 assertTrue(player.wantsPlayback)
                 player.setControllerPlayback(null)
                 assertFalse(player.isPlaying.value)
+                assertEquals(1.25f, player.playbackSpeed.value)
+                assertEquals(0.8f, player.playbackPitch.value)
                 assertEquals(song, player.currentSong.value)
             } finally {
                 player.release()

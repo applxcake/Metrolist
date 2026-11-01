@@ -1220,8 +1220,6 @@
     <string name="restore">Pulihkan</string>
     <string name="restoring_backup">Memulihkan cadangan Anda…\nMetrolist akan memuat ulang sendirinya.</string>
     <string name="settings_layout_canvas">Kanvas</string>
-    <string name="spotify_import_imported_songs">Mengimpor %1$d lagu.</string>
-    <string name="spotify_imported_song">Mengimpor %1$d lagu.</string>
     <string name="spotify_import_error_sign_in_failed">Gagal masuk ke Spotify.</string>
     <plurals name="spotify_import_skipped_playlists">
         <item quantity="other">Melewati %1$d playlist Spotify yang tidak memiliki lagu untuk diimpor.</item>

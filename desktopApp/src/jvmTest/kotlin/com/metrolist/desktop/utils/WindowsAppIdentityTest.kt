@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.utils
 
+import dev.nucleusframework.core.runtime.NucleusApp
 import java.io.File
 import java.nio.file.Files
 import kotlin.io.path.writeBytes
@@ -15,6 +16,13 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class WindowsAppIdentityTest {
+    @Test
+    fun mediaBackendLoadsTheSameIdentityAsProcessAndRegistryRegistration() {
+        // Exercise Nucleus's real resource loader, including Gradle's packaged resource configuration.
+        assertEquals("Metrolist.Desktop", NucleusApp.aumid)
+        assertEquals(NucleusApp.aumid, WindowsAppIdentity.appId)
+    }
+
     @Test
     fun uriHandlerQuotesPackagedLauncherAndForwardsOneUrlArgument() {
         val directory = Files.createTempDirectory("Metrolist żółć ")

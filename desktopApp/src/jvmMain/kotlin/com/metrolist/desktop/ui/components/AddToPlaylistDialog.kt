@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -63,9 +61,11 @@ import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.sign_in_to_add_playlists
 import com.metrolist.shared.model.sortedForPlaylistPicker
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
@@ -120,7 +120,7 @@ fun AddToPlaylistDialog() {
         title = { Text(stringResource(Res.string.add_to_playlist)) },
         text = {
             Column {
-                PlaylistPickerOrderControls(Modifier.padding(bottom = 8.dp))
+                PlaylistPickerOrderControls(Modifier.padding(bottom = MdSpacing.xs))
                 if (addInProgress && PlayerState.playlistAddTotal > 0) {
                     Text(stringResource(Res.string.playlist_add_progress, PlayerState.playlistAddCompleted, PlayerState.playlistAddTotal))
                 }
@@ -141,9 +141,9 @@ fun AddToPlaylistDialog() {
                 when {
                     !AuthState.isSignedIn && !PlayerState.isUserPlaylistsLoading && PlayerState.userPlaylists.isEmpty() -> {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = MdSpacing.sm),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
                         ) {
                             Icon(
                                 MetrolistIcons.Outlined.AccountCircle,
@@ -178,10 +178,10 @@ fun AddToPlaylistDialog() {
                     }
 
                     else -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xs)) {
                             DragScrollableColumn(
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(MdSpacing.xxs),
                             ) {
                                 items(sortedPlaylists, key = { it.id }) { playlist ->
                                     val normalizedId = playlist.id.removePrefix("VL")
@@ -203,7 +203,7 @@ fun AddToPlaylistDialog() {
                                             }
                                         },
                                         enabled = !containsSong && !addInProgress,
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = MaterialTheme.shapes.small,
                                         color =
                                             if (containsSong) {
                                                 MaterialTheme.colorScheme.secondaryContainer

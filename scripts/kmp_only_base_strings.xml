@@ -64,7 +64,7 @@
     <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
     <string name="download_filter_in_playlist">In playlist</string>
     <string name="download_filter_not_in_playlist">Not in playlist</string>
-    <string name="download_filter_unavailable">Could not load the complete playlist. Connect to the internet and retry before filtering downloads.</string>
+    <string name="download_filter_unavailable">Could not load the complete playlist. Showing all downloads. Retry to apply the playlist filter.</string>
     <string name="remove_all_downloads">Remove all downloads</string>
     <string name="scrobble_create_account">Create account</string>
     <string name="statistics_share">Share listening statistics</string>
@@ -92,4 +92,22 @@
     <string name="statistics_calendar_year">Calendar year</string>
     <string name="statistics_calendar_hint">Select any day in the week, month or year.</string>
     <string name="statistics_date_range">%1$s – %2$s</string>
+    <string name="choose_cover_image">Choose image</string>
+    <string name="tempo_pitch_decrease">Decrease %1$s</string>
+    <string name="tempo_pitch_increase">Increase %1$s</string>
+    <string name="tempo_pitch_input_range">Enter a number from %1$s to %2$s.</string>
+    <string name="settings_more_options">More settings</string>
+    <string name="settings_navigation_gestures">Navigation and gestures</string>
+    <string name="settings_navigation_gestures_description">Start page, navigation tabs and swipe actions</string>
+    <string name="settings_appearance_advanced">Advanced appearance</string>
+    <string name="settings_appearance_advanced_description">Display scaling and window behavior</string>
+    <string name="settings_queue_description">Queue restoration, shuffle and automatic downloads</string>
+    <string name="settings_playback_advanced">Advanced playback</string>
+    <string name="settings_playback_advanced_description">Pitch, seeking and audio processing</string>
+    <string name="settings_home_library">Home and library</string>
+    <string name="settings_home_library_description">Home sections and automatic playlist shortcuts</string>
+    <string name="settings_content_advanced">Advanced content</string>
+    <string name="settings_content_advanced_description">Artist details and artwork sources</string>
+    <string name="settings_lyrics_advanced">Advanced lyrics</string>
+    <string name="settings_lyrics_advanced_description">Timing, line spacing and singer alignment</string>
 </resources>

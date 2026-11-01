@@ -84,7 +84,7 @@ class LyricsPersistenceTest {
                 database.close()
                 database = getDesktopDatabaseBuilder(path.toFile()).build()
                 repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
-                assertEquals(translated, repository.enrichLyricsEntries("song", original))
+                assertEquals(translated, repository.enrichLyricsEntries("song", original, allowRemoteTranslation = false))
                 assertEquals(2, requests)
 
                 val changed = listOf(original.single().copy(backgroundText = "Good night"))
@@ -607,7 +607,7 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun firstFetchAndRefetchPersistWordsOverEarlierLinesAndPreserveOffset() =
+    fun firstFetchAndRefetchPersistProviderOrderOverTimingAndPreserveOffset() =
         runBlocking {
             val path = Files.createTempFile("metrolist-lyrics-word-priority", ".db")
             Files.deleteIfExists(path)
@@ -637,14 +637,14 @@ class LyricsPersistenceTest {
                 val providers = listOf(LyricsProvider.LRCLIB, LyricsProvider.LYRICSPLUS)
                 for (refresh in listOf(false, true)) {
                     val result = repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers, skipCache = refresh)
-                    assertEquals(word, result?.lyrics)
-                    assertEquals("LYRICSPLUS", result?.provider)
-                    assertEquals(word, database.dao().cachedLyrics("video")?.lyrics)
+                    assertEquals(line, result?.lyrics)
+                    assertEquals("LRCLIB", result?.provider)
+                    assertEquals(line, database.dao().cachedLyrics("video")?.lyrics)
                     assertEquals(425, repository.getLyricsOffset("video"))
                 }
-                assertEquals(providers + providers, calls)
-                assertEquals(word, repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers)?.lyrics)
-                assertEquals(providers + providers + LyricsProvider.LRCLIB, calls)
+                assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.LRCLIB), calls)
+                assertEquals(line, repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers)?.lyrics)
+                assertEquals(listOf(LyricsProvider.LRCLIB, LyricsProvider.LRCLIB), calls)
                 val videoProviders = listOf(LyricsProvider.LRCLIB)
                 val videoResult =
                     repository.getLyrics(
@@ -655,8 +655,8 @@ class LyricsPersistenceTest {
                         preferredProviders = videoProviders,
                         isVideoContext = true,
                     )
-                assertEquals("SIMPMUSIC", videoResult?.provider)
-                assertEquals(word, database.dao().cachedLyrics("native-video")?.lyrics)
+                assertEquals("LRCLIB", videoResult?.provider)
+                assertEquals(line, database.dao().cachedLyrics("native-video")?.lyrics)
             } finally {
                 client.close()
                 database.close()
@@ -726,7 +726,7 @@ class LyricsPersistenceTest {
                 for (writeDuringFetch in listOf(false, true)) {
                     for (manual in listOf(false, true)) {
                         val id = "video-$writeDuringFetch-$manual"
-                        val cached = LyricsEntity(id, line, "LrcLib", isUserSelected = manual)
+                        val cached = LyricsEntity(id, word, "LrcLib", isUserSelected = manual)
                         var lyprioCompleted = false
                         if (!writeDuringFetch) database.dao().saveLyrics(cached)
                         database.dao().setLyricsOffset(id, 425)
@@ -745,12 +745,12 @@ class LyricsPersistenceTest {
                                         LyricsProvider.LYPRIO -> {
                                             delay(4_000.milliseconds)
                                             lyprioCompleted = true
-                                            LyricsWithProvider(word, "Lyprio")
+                                            LyricsWithProvider(line, "Lyprio")
                                         }
 
                                         LyricsProvider.LRCLIB -> {
                                             if (writeDuringFetch) database.dao().saveLyrics(cached)
-                                            LyricsWithProvider(line, "LrcLib")
+                                            LyricsWithProvider(word, "LrcLib")
                                         }
 
                                         else -> {
@@ -767,8 +767,8 @@ class LyricsPersistenceTest {
                                 null,
                                 preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.LRCLIB),
                             )
-                        assertEquals(if (manual) line else word, result?.lyrics)
-                        assertEquals(if (manual) line else word, database.dao().cachedLyrics(id)?.lyrics)
+                        assertEquals(if (manual) word else line, result?.lyrics)
+                        assertEquals(if (manual) word else line, database.dao().cachedLyrics(id)?.lyrics)
                         assertEquals(manual, result?.isUserSelected)
                         assertEquals(writeDuringFetch || !manual, lyprioCompleted)
                         assertEquals(425, repository.getLyricsOffset(id))
@@ -782,7 +782,7 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun automaticCacheSurvivesOfflineLookupAndReorderedWordTiesAreRechecked() =
+    fun automaticCacheSurvivesOfflineLookupAndReorderingReplacesRicherLyrics() =
         runBlocking {
             val path = Files.createTempFile("lyrics-cached-quality", ".db")
             Files.deleteIfExists(path)
@@ -816,18 +816,18 @@ class LyricsPersistenceTest {
                             videoId: String?,
                             provider: LyricsProvider,
                             isVideoContext: Boolean,
-                        ) = LyricsWithProvider(words, "Lyprio")
+                        ) = LyricsWithProvider(line, "BetterLyrics")
                     }
                 val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
                 assertEquals(
-                    "Lyprio",
+                    "BetterLyrics",
                     repository
                         .getLyrics(
                             "reordered",
                             "Song",
                             "Artist",
                             null,
-                            preferredProviders = listOf(LyricsProvider.LYPRIO, LyricsProvider.LRCLIB),
+                            preferredProviders = listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB),
                         )?.provider,
                 )
             } finally {

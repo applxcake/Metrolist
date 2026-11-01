@@ -165,6 +165,7 @@ fun HistoryContent(
     var showSelectionMenu by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(currentTimeMillis()) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
+    val showFullScreenState = entries.isEmpty() && query.isEmpty()
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -229,7 +230,7 @@ fun HistoryContent(
                 )
             }
         }
-        if (error != null && entries.isNotEmpty()) {
+        if (error != null && !showFullScreenState) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                 TextButton(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
@@ -237,7 +238,7 @@ fun HistoryContent(
         }
         val historyBodyContent = @Composable {
             when {
-                error != null && entries.isEmpty() -> {
+                error != null && showFullScreenState -> {
                     Column(
                         Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -248,13 +249,13 @@ fun HistoryContent(
                     }
                 }
 
-                isLoading && entries.isEmpty() -> {
+                isLoading && showFullScreenState -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ContainedLoadingIndicator()
                     }
                 }
 
-                entries.isEmpty() -> {
+                showFullScreenState -> {
                     EmptyHistory(if (canRefresh) onRefresh else null)
                 }
 
@@ -300,7 +301,11 @@ fun HistoryContent(
                                     onSortDirectionChange = onSortDirectionChange,
                                     onSortChange = onSortChange,
                                 )
-                                if (displayedEntries.isEmpty()) {
+                                if (isLoading && entries.isEmpty()) {
+                                    Box(Modifier.fillMaxWidth().padding(MdSpacing.sm), contentAlignment = Alignment.Center) {
+                                        ContainedLoadingIndicator()
+                                    }
+                                } else if (displayedEntries.isEmpty() && error == null) {
                                     Text(
                                         stringResource(Res.string.history_no_search_results),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

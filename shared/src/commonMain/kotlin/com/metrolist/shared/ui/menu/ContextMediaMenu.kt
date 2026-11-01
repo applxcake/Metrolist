@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -74,7 +75,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -91,10 +94,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
+import org.jetbrains.compose.resources.stringResource
 
 @Stable
 class CursorContextMenuState {
@@ -155,7 +161,8 @@ fun Modifier.cursorContextMenu(
     state: CursorContextMenuState,
     openOnSecondaryClick: Boolean = true,
 ): Modifier =
-    onPreviewKeyEvent { event ->
+    // Let focused cards select their menu item before the container handles the key.
+    onKeyEvent { event ->
         val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
         if (event.type == KeyEventType.KeyDown && opensMenu) {
             state.openAnchored()
@@ -165,6 +172,29 @@ fun Modifier.cursorContextMenu(
         }
     }.contextMenuAnchor(state)
         .onSecondaryClick(if (openOnSecondaryClick) state::open else null)
+
+@Composable
+fun Modifier.artworkMenuActions(onShowMenu: (() -> Unit)?): Modifier {
+    if (onShowMenu == null) return this
+    val label = stringResource(Res.string.more_options)
+    return onPreviewKeyEvent { event ->
+        val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
+        if (event.type == KeyEventType.KeyDown && opensMenu) {
+            onShowMenu()
+            true
+        } else {
+            false
+        }
+    }.semantics {
+        customActions =
+            listOf(
+                CustomAccessibilityAction(label) {
+                    onShowMenu()
+                    true
+                },
+            )
+    }.onSecondaryClick(onShowMenu)
+}
 
 fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
     if (onClick == null) {

@@ -611,6 +611,7 @@
     <plurals name="song_count">
         <item quantity="one">%1$d canção</item>
         <item quantity="other">%1$d canções</item>
+        <item quantity="many">%1$d canções</item>
     </plurals>
     <string name="animated_cover_resolution_desc">Os clipes com uma única resolução usam a resolução original.</string>
     <string name="apple_music_artist_images_title">Imagens de artistas do Apple Music</string>

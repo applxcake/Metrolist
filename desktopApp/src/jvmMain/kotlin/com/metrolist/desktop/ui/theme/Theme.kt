@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.utils.DesktopFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
@@ -65,14 +64,14 @@ fun AppTypography(): Typography {
         headlineMedium = sharedTypography.headlineMedium.copy(fontFamily = family),
         headlineSmall = sharedTypography.headlineSmall.copy(fontFamily = family),
         titleLarge = sharedTypography.titleLarge.copy(fontFamily = family),
-        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family, letterSpacing = 0.sp),
-        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family, letterSpacing = 0.sp),
+        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family),
+        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family),
+        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family),
+        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family),
+        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family),
+        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family),
+        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family),
+        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family),
     )
 }
 

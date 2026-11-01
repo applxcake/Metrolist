@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
-import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
@@ -43,6 +42,7 @@ import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.menu.MediaDownloadState
+import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
@@ -51,10 +51,10 @@ import com.metrolist.shared.ui.menu.playlistMediaMenuModel
 import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 import com.metrolist.shared.ui.menu.rememberSpeedDialToggle
 import com.metrolist.shared.ui.menu.songMediaMenuModel
+import com.metrolist.shared.ui.menu.withMediaMenuSongs
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.ShareUrls
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -222,6 +222,16 @@ internal fun MobileItemMenu(
                     }
                 }
             }
+            val playbackActions =
+                MediaMenuPlaybackActions(
+                    item,
+                    playbackController,
+                    withSongs = { action ->
+                        onDismiss()
+                        scope.launch { withMediaMenuSongs(::resolveSongs, action = action) }
+                    },
+                    resetArtistShuffle = true,
+                )
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -258,34 +268,10 @@ internal fun MobileItemMenu(
                             isPinned = pin.isPinned,
                             downloadState = playlistDownloadState,
                             onDownload = downloadPlaylistAction,
-                            onPlay = {
-                                onDismiss()
-                                scope.launch { playbackController.playMobileMenuCollection(item, ::resolveSongs) }
-                            },
-                            onShuffle = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) {
-                                        val shuffled = songs.shuffled()
-                                        playbackController.play(shuffled.first(), shuffled)
-                                    }
-                                }
-                            },
-                            onPlayNext = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                }
-                            },
-                            onAddToQueue = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                }
-                            },
+                            onPlay = playbackActions::play,
+                            onShuffle = playbackActions::shuffle,
+                            onPlayNext = playbackActions::playNext,
+                            onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
                             onShare = {
                                 onDismiss()
@@ -311,6 +297,16 @@ internal fun MobileItemMenu(
                     if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
                 }
             }
+            val playbackActions =
+                MediaMenuPlaybackActions(
+                    item,
+                    playbackController,
+                    withSongs = { action ->
+                        onDismiss()
+                        scope.launch { withMediaMenuSongs(::resolveSongs, action = action) }
+                    },
+                    resetArtistShuffle = true,
+                )
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -332,34 +328,10 @@ internal fun MobileItemMenu(
                             downloadState =
                                 if (albumIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
                             onDownload = downloadAlbumAction,
-                            onPlay = {
-                                onDismiss()
-                                scope.launch { playbackController.playMobileMenuCollection(item, ::resolveSongs) }
-                            },
-                            onShuffle = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) {
-                                        val shuffled = songs.shuffled()
-                                        playbackController.play(shuffled.first(), shuffled)
-                                    }
-                                }
-                            },
-                            onPlayNext = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                }
-                            },
-                            onAddToQueue = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { resolveSongs() }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                }
-                            },
+                            onPlay = playbackActions::play,
+                            onShuffle = playbackActions::shuffle,
+                            onPlayNext = playbackActions::playNext,
+                            onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
                             onShare = {
                                 onDismiss()
@@ -377,6 +349,16 @@ internal fun MobileItemMenu(
 
         is ArtistItem -> {
             val pin = rememberSpeedDialToggle(item, database)
+            val playbackActions =
+                MediaMenuPlaybackActions(
+                    item,
+                    playbackController,
+                    withSongs = { action ->
+                        onDismiss()
+                        scope.launch { withMediaMenuSongs({ loadMediaItemSongs(item) }, action = action) }
+                    },
+                    resetArtistShuffle = true,
+                )
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -395,34 +377,10 @@ internal fun MobileItemMenu(
                             artist = item,
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
-                            onPlay = {
-                                onDismiss()
-                                scope.launch { playbackController.playMobileMenuCollection(item, { loadMediaItemSongs(item) }) }
-                            },
-                            onShuffle = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) {
-                                        val shuffled = songs.shuffled()
-                                        playbackController.play(shuffled.first(), shuffled, songsOnly = true)
-                                    }
-                                }
-                            },
-                            onPlayNext = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                }
-                            },
-                            onAddToQueue = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                }
-                            },
+                            onPlay = playbackActions::play,
+                            onShuffle = playbackActions::shuffle,
+                            onPlayNext = playbackActions::playNext,
+                            onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
                             onShare = {
                                 onDismiss()
@@ -436,6 +394,16 @@ internal fun MobileItemMenu(
 
         is PodcastItem -> {
             val pin = rememberSpeedDialToggle(item, database)
+            val playbackActions =
+                MediaMenuPlaybackActions(
+                    item,
+                    playbackController,
+                    withSongs = { action ->
+                        onDismiss()
+                        scope.launch { withMediaMenuSongs({ loadMediaItemSongs(item) }, action = action) }
+                    },
+                    resetArtistShuffle = true,
+                )
             val sheetState = rememberBottomSheetState(SheetValue.Hidden)
             ModalBottomSheet(
                 sheetState = sheetState,
@@ -454,39 +422,10 @@ internal fun MobileItemMenu(
                             podcast = item,
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
-                            onPlay = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) {
-                                        playbackController.play(songs.first(), songs)
-                                    }
-                                }
-                            },
-                            onShuffle = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) {
-                                        val shuffled = songs.shuffled()
-                                        playbackController.play(shuffled.first(), shuffled)
-                                    }
-                                }
-                            },
-                            onPlayNext = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.playNext(songs)
-                                }
-                            },
-                            onAddToQueue = {
-                                onDismiss()
-                                scope.launch {
-                                    val songs = runCatching { loadMediaItemSongs(item) }.getOrDefault(emptyList())
-                                    if (songs.isNotEmpty()) playbackController.addToQueue(songs)
-                                }
-                            },
+                            onPlay = playbackActions::play,
+                            onShuffle = playbackActions::shuffle,
+                            onPlayNext = playbackActions::playNext,
+                            onAddToQueue = playbackActions::addToQueue,
                             onTogglePin = pin.toggle,
                             onShare = {
                                 onDismiss()
@@ -517,22 +456,4 @@ internal fun MobileItemMenu(
             )
         }
     }
-}
-
-internal suspend fun PlaybackController.playMobileMenuCollection(
-    item: YTItem,
-    resolveSongs: suspend () -> List<SongItem>,
-) {
-    val songs =
-        try {
-            resolveSongs()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            return
-        }
-    val first = songs.firstOrNull() ?: return
-    val songsOnly = item is ArtistItem
-    if (songsOnly && state.value.isShuffled) toggleShuffle()
-    play(first, songs, songsOnly = songsOnly)
 }

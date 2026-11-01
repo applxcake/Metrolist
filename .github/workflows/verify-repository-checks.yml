@@ -5,6 +5,11 @@ on:
     branches: [ main ]
     paths:
       - 'flatpak/**'
+      - 'packaging/**'
+      - 'flake.nix'
+      - 'scripts/generate_distribution.py'
+      - 'scripts/propose_distribution.py'
+      - 'scripts/test_distribution.py'
       - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
@@ -14,6 +19,9 @@ on:
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/check_translation_mechanics.py'
+      - 'scripts/test_translation_mechanics.py'
+      - 'shared/src/commonMain/composeResources/values*/strings.xml'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/ios_version.sh'
@@ -30,6 +38,11 @@ on:
     branches: [ main ]
     paths:
       - 'flatpak/**'
+      - 'packaging/**'
+      - 'flake.nix'
+      - 'scripts/generate_distribution.py'
+      - 'scripts/propose_distribution.py'
+      - 'scripts/test_distribution.py'
       - 'Makefile'
       - '.githooks/**'
       - '.github/workflows/**'
@@ -39,6 +52,9 @@ on:
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
       - 'scripts/test_compose_resource_escapes.py'
+      - 'scripts/check_translation_mechanics.py'
+      - 'scripts/test_translation_mechanics.py'
+      - 'shared/src/commonMain/composeResources/values*/strings.xml'
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/ios_version.sh'
@@ -72,12 +88,15 @@ jobs:
           bash -n scripts/build_ios.sh
           python3 scripts/check_compose_resource_escapes.py
           python3 scripts/test_compose_resource_escapes.py
+          python3 scripts/check_translation_mechanics.py
+          python3 scripts/test_translation_mechanics.py
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
           python3 scripts/test_import_official_translations.py
           python3 scripts/test_metromem.py
           python3 .github/tests/test_repository_checks.py
           python3 scripts/test_build_appimage.py
+          python3 scripts/test_distribution.py
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
           python3 .github/tests/test_desktop_launcher.py
           python3 .github/tests/test_release_workflows.py

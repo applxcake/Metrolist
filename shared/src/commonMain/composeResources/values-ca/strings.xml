@@ -144,9 +144,6 @@
     <string name="up_next">Pròxim</string>
     <string name="queue_loading">Carregant la cua…</string>
     <string name="calculating">Calculant…</string>
-    <plurals name="queue_track_count_duration">
-        <item quantity="other">%1$d pistes · %2$s</item>
-    </plurals>
     <string name="suggested_tracks">Suggerits</string>
     <string name="playback_notification_channel_name">Reproducció</string>
     <string name="settings">Paràmetres</string>
@@ -973,86 +970,107 @@
     <plurals name="added_songs_to_playlist">
         <item quantity="one">Afegit %1$d cançó a %2$s</item>
         <item quantity="other">Afegit %1$d cançons a %2$s</item>
+        <item quantity="many">Afegit %1$d cançons a %2$s</item>
     </plurals>
     <plurals name="history_days_ago">
         <item quantity="one">Fa %1$d dia</item>
         <item quantity="other">Fa %1$d dies</item>
+        <item quantity="many">Fa %1$d dies</item>
     </plurals>
     <plurals name="history_delete_items_title">
         <item quantity="one">Suprimeix %1$d element d\u0027historial?</item>
         <item quantity="other">Suprimeix %1$d elements d\u0027historial?</item>
+        <item quantity="many">Suprimeix %1$d elements d\u0027historial?</item>
     </plurals>
     <plurals name="history_hours_ago">
         <item quantity="one">Fa %1$d h</item>
         <item quantity="other">Fa %1$d hores</item>
+        <item quantity="many">Fa %1$d hores</item>
     </plurals>
     <plurals name="history_minutes_ago">
         <item quantity="one">Fa %1$d min</item>
         <item quantity="other">Fa %1$d minuts</item>
+        <item quantity="many">Fa %1$d minuts</item>
     </plurals>
     <plurals name="hours">
         <item quantity="one">%1$d hora</item>
         <item quantity="other">%1$d hores</item>
+        <item quantity="many">%1$d hores</item>
     </plurals>
     <plurals name="listening_times">
         <item quantity="one">%1$s vegada</item>
         <item quantity="other">%1$s vegades</item>
+        <item quantity="many">%1$s vegades</item>
     </plurals>
     <plurals name="listen_together_add_tracks_to_queue">
         <item quantity="one">Afegir %1$d pista a la cua de la sala o substituir la cua actual.</item>
         <item quantity="other">Afegir %1$d pistes a la cua de la sala o substituir la cua actual.</item>
+        <item quantity="many">Afegir %1$d pistes a la cua de la sala o substituir la cua actual.</item>
     </plurals>
     <plurals name="listen_together_suggest_tracks_to_host">
         <item quantity="one">Suggeix %1$d pista a l\u0027amfitrió. Només l\u0027amfitrió pot substituir la cua de la sala.</item>
         <item quantity="other">Suggeix %1$d pistes a l\u0027amfitrió. Només l\u0027amfitrió pot substituir la cua de la sala.</item>
+        <item quantity="many">Suggeix %1$d pistes a l\u0027amfitrió. Només l\u0027amfitrió pot substituir la cua de la sala.</item>
     </plurals>
     <plurals name="minutes">
         <item quantity="one">%1$d minut</item>
         <item quantity="other">%1$d minuts</item>
+        <item quantity="many">%1$d minuts</item>
     </plurals>
     <plurals name="minutes_short">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
+        <item quantity="many">%1$d min</item>
     </plurals>
     <plurals name="n_track">
         <item quantity="one">%1$d pista</item>
         <item quantity="other">%1$d pistes</item>
+        <item quantity="many">%1$d pistes</item>
     </plurals>
     <plurals name="queued_downloads">
         <item quantity="one">En cua %1$d descàrrega</item>
         <item quantity="other">En cua %1$d descàrregues</item>
+        <item quantity="many">En cua %1$d descàrregues</item>
     </plurals>
     <plurals name="queued_songs">
         <item quantity="one">En cua %1$d/%2$d cançó</item>
         <item quantity="other">En cua %1$d/%2$d cançons</item>
+        <item quantity="many">En cua %1$d/%2$d cançons</item>
     </plurals>
     <plurals name="removed_downloads">
         <item quantity="one">Eliminada %1$d descàrrega</item>
         <item quantity="other">Eliminades %1$d descàrregues</item>
+        <item quantity="many">Eliminades %1$d descàrregues</item>
     </plurals>
     <plurals name="removed_from_queue">
         <item quantity="one">Eliminada %1$d cançó de la cua</item>
         <item quantity="other">Eliminades %1$d cançons de la cua</item>
+        <item quantity="many">Eliminades %1$d cançons de la cua</item>
     </plurals>
     <plurals name="removed_songs_from_playlist">
         <item quantity="one">Eliminada %1$d cançó de la llista</item>
         <item quantity="other">Eliminades %1$d cançons de la llista</item>
+        <item quantity="many">Eliminades %1$d cançons de la llista</item>
     </plurals>
     <plurals name="seconds_short">
         <item quantity="one">%1$d s</item>
         <item quantity="other">%1$d s</item>
+        <item quantity="many">%1$d s</item>
     </plurals>
     <plurals name="song_count">
         <item quantity="one">%1$d cançó</item>
         <item quantity="other">%1$d cançons</item>
+        <item quantity="many">%1$d cançons</item>
     </plurals>
     <plurals name="statistics_tracks">
         <item quantity="one">%1$d pista</item>
         <item quantity="other">%1$d pistes</item>
+        <item quantity="many">%1$d pistes</item>
     </plurals>
     <plurals name="stored_remove_selected_title">
         <item quantity="one">Elimina %1$d cançó d\u0027aquest dispositiu?</item>
         <item quantity="other">Elimina %1$d cançons d\u0027aquest dispositiu?</item>
+        <item quantity="many">Elimina %1$d cançons d\u0027aquest dispositiu?</item>
     </plurals>
     <string name="fonts">Fonts</string>
     <string name="liked">M’ha agradat</string>
@@ -1065,6 +1083,7 @@
     <plurals name="n_time">
         <item quantity="one">%1$d vegada</item>
         <item quantity="other">%1$d vegades</item>
+        <item quantity="many">%1$d vegades</item>
     </plurals>
     <string name="seek_duration">Durada de cerca</string>
     <string name="seek_duration_description">Segons per saltar amb les fletxes</string>
@@ -1109,6 +1128,7 @@
     <plurals name="seconds">
         <item quantity="one">%1$d segon</item>
         <item quantity="other">%1$d segons</item>
+        <item quantity="many">%1$d segons</item>
     </plurals>
     <string name="beta_tag">[BETA]</string>
     <string name="crossfade">Fon creuat</string>
@@ -1187,6 +1207,7 @@
     <plurals name="listen_together_blocked_users_count">
         <item quantity="one">%1$d usuari bloquejat</item>
         <item quantity="other">%1$d usuaris bloquejats</item>
+        <item quantity="many">%1$d usuaris bloquejats</item>
     </plurals>
     <string name="listen_together_no_blocked_users">Cap usuari bloquejat</string>
     <string name="unblock">Desbloquejar</string>
@@ -1304,14 +1325,13 @@
     <plurals name="spotify_import_skipped_playlists">
         <item quantity="one">S\u0027ha ignorat %1$d llista de reproducció de Spotify que no tenia cap cançó importable.</item>
         <item quantity="other">S\u0027han ignorat %1$d llistes de reproducció de Spotify que no tenien cap cançó importable.</item>
+        <item quantity="many">S\u0027han ignorat %1$d llistes de reproducció de Spotify que no tenien cap cançó importable.</item>
     </plurals>
     <string name="spotify_import_imported_all">S\u0027han importat %1$d llistes de reproducció de Spotify amb %2$d cançons.</string>
     <string name="spotify_import_imported_partial">S\u0027han importat %1$d de %2$d llistes de reproducció amb %3$d cançons. %4$d han fallat.</string>
     <string name="spotify_import_imported_none">No s\u0027ha pogut importar cap de les llistes de reproducció de Spotify seleccionades.</string>
     <string name="spotify_import_canceled">S\u0027ha cancel·lat la importació de Spotify després de %1$d de %2$d llistes de reproducció.</string>
     <string name="spotify_import_all_already_in_destination">Totes les cançons coincidents ja eren a la llista de destinació.</string>
-    <string name="spotify_import_imported_songs">S\u0027han importat %1$d cançons.</string>
-    <string name="spotify_imported_song">S\u0027han importat %1$d cançó.</string>
     <string name="spotify_import_alert_title">Importació de Spotify</string>
     <string name="settings_localization">Localització</string>
     <string name="settings_content_language">Idioma del contingut predeterminat</string>
@@ -1449,6 +1469,7 @@
     <plurals name="remove_songs_from_device_confirm">
         <item quantity="one">Suprimir %1$d cançó d\u0027aquest dispositiu?</item>
         <item quantity="other">Suprimir %1$d cançons d\u0027aquest dispositiu?</item>
+        <item quantity="many">Suprimir %1$d cançons d\u0027aquest dispositiu?</item>
     </plurals>
     <string name="check_for_updates">Comprovant actualitzacions…</string>
     <string name="check_for_updates_desc">Comprova automàticament noves versions de l\u0027aplicació</string>
@@ -1582,6 +1603,7 @@
     <plurals name="n_song">
         <item quantity="one">%1$d cançó</item>
         <item quantity="other">%1$d cançons</item>
+        <item quantity="many">%1$d cançons</item>
     </plurals>
     <string name="app_data">Dades de l’aplicació</string>
     <string name="backup_picker_title">Restaura la còpia de seguretat de MetroList</string>
@@ -1913,6 +1935,7 @@
     <plurals name="downloads_failed_banner">
         <item quantity="one">La descàrrega de %1$d ha fallat</item>
         <item quantity="other">Les descàrregues de %1$d han fallat</item>
+        <item quantity="many">Les descàrregues de %1$d han fallat</item>
     </plurals>
     <string name="settings_history_playlists">Llistes de l\u0027historial d\u0027escolta</string>
     <string name="settings_history_playlists_desc">Crea llistes de reproducció setmanals i mensuals a partir del teu historial d\u0027escolta. S\u0027actualitzen automàticament i apareixen a la teva biblioteca.</string>
@@ -1921,6 +1944,7 @@
     <plurals name="equalizer_profile_count">
         <item quantity="one">%1$d perfil</item>
         <item quantity="other">%1$d perfils</item>
+        <item quantity="many">%1$d perfils</item>
     </plurals>
     <string name="eq_disabled">Deshabilitat</string>
     <string name="no_profiles">Sense perfils d\u0027equalitzador</string>
@@ -2010,9 +2034,6 @@
     <string name="delete_upload_question">Vols suprimir aquesta pujada de YouTube Music?</string>
     <string name="like_all">Agrada tot</string>
     <string name="dislike_all">Desagrada a tot</string>
-    <plurals name="download_queue_pending">
-        <item quantity="other">%1$d cançons a la cua de descàrrega</item>
-    </plurals>
     <string name="download_paused">En pausa</string>
     <string name="downloads_empty">Cap descàrrega en curs</string>
     <string name="downloads_empty_hint">Les cançons que guardes per escoltar sense connexió apareixeran aquí mentre es descarreguen.</string>
@@ -2077,12 +2098,10 @@
     <string name="pause_music_when_media_is_muted">Pausa quan els mitjans estan silenciats</string>
     <string name="pause_music_when_media_is_muted_desc">Pausa la reproducció quan el volum de mitjans del dispositiu està silenciat i reprèn quan es restaura</string>
     <string name="no_episode_description">No hi ha descripció disponible per a aquest episodi.</string>
-    <plurals name="episode_duration_hours">
-        <item quantity="other">%1$d hores</item>
-    </plurals>
     <plurals name="episode_duration_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
+        <item quantity="many">%1$d min</item>
     </plurals>
     <string name="database_newer_version">La teva biblioteca va ser creada per una versió més nova de Metrolist (base de dades %1$d; aquesta aplicació admet %2$d). Instal·la l\u0027aplicació més nova per obrir-la. La teva biblioteca no ha estat modificada.</string>
     <string name="device_connect_pair_hint">Per emparellar un dispositiu nou, obre Integracions a Configuració.</string>

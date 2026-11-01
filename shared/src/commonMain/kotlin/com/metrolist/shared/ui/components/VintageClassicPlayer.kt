@@ -94,6 +94,7 @@ fun VintageClassicControls(
     onButtonColor: Color,
     modifier: Modifier = Modifier,
     showLoadingIndicator: Boolean = true,
+    buttonSize: Dp = 72.dp,
 ) {
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) 24.dp else 36.dp,
@@ -148,7 +149,7 @@ fun VintageClassicControls(
             contentAlignment = Alignment.Center,
             modifier =
                 Modifier
-                    .size(72.dp)
+                    .size(buttonSize)
                     .clip(RoundedCornerShape(playPauseRoundness))
                     .background(buttonColor)
                     .semantics { contentDescription = playPauseDescription }
@@ -328,6 +329,7 @@ fun VintageClassicBottomBar(
     contentColor: Color,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 30.dp,
+    verticalPadding: Dp = 12.dp,
 ) {
     val textStyle = MaterialTheme.typography.labelLarge
     val textMeasurer = rememberTextMeasurer()
@@ -373,7 +375,7 @@ fun VintageClassicBottomBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spec.outerPadding, vertical = 12.dp),
+                    .padding(horizontal = spec.outerPadding, vertical = verticalPadding),
         ) {
             VintageBottomBarItem(
                 icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,

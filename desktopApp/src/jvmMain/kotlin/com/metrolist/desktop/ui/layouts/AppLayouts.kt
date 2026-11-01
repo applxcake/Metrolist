@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,6 +187,7 @@ private fun DesktopNavigationScaffold(
     layoutState: LayoutState,
     adaptiveLayout: AdaptiveLayout,
     colorScheme: ColorScheme,
+    onLibraryReselect: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (isNavigationRail: Boolean) -> Unit,
 ) {
@@ -227,9 +230,12 @@ private fun DesktopNavigationScaffold(
         selectedKey = selectedNavId,
         onSelect = { id ->
             val destination = screenForNavigationId(id) ?: return@AdaptiveNavigationScaffold
+            val reselectLibrary =
+                destination == Screen.Library && DesktopNavigation.navigator.state.topLevelRoute == Screen.Library
             selectedNavId = id
             searchText = ""
             DesktopNavigation.navigate(destination)
+            if (reselectLibrary) onLibraryReselect()
         },
         modifier = modifier.fillMaxSize(),
         navigationSuiteColors =
@@ -378,6 +384,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
     val colorScheme = MaterialTheme.colorScheme
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val navigator = LocalNavigator.current
+    val libraryGridState = rememberLazyGridState()
     val route = navigator.state.currentRoute
     val routeNavigationId = route.navigationId
     val currentNavIndex = currentSelectedNavIndex(visibleItems, routeNavigationId ?: selectedNavId)
@@ -438,6 +445,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
             layoutState = layoutState,
             adaptiveLayout = adaptiveLayout,
             colorScheme = colorScheme,
+            onLibraryReselect = { libraryGridState.requestScrollToItem(0) },
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) { _ ->
             Column(Modifier.fillMaxSize()) {
@@ -445,6 +453,7 @@ private fun WindowScope.AdaptiveDesktopLayout(
                     layoutState = layoutState,
                     colorScheme = colorScheme,
                     route = route,
+                    libraryGridState = libraryGridState,
                 )
 
                 AddToPlaylistDialog()
@@ -495,6 +504,7 @@ private fun ColumnScope.MainLayoutContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
     route: Screen,
+    libraryGridState: LazyGridState,
 ) {
     BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxSize()) {
         val availableSupportingWidth = (maxWidth - LayoutConstants.MinimumPrimaryPaneWidth).coerceAtLeast(0.dp)
@@ -542,6 +552,7 @@ private fun ColumnScope.MainLayoutContent(
                     route = route,
                     layoutState = layoutState,
                     colorScheme = colorScheme,
+                    libraryGridState = libraryGridState,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
 
@@ -654,6 +665,7 @@ private fun StandardContentSurface(
     route: Screen,
     layoutState: LayoutState,
     colorScheme: ColorScheme,
+    libraryGridState: LazyGridState,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -668,6 +680,7 @@ private fun StandardContentSurface(
                 route = route,
                 onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
+                libraryGridState = libraryGridState,
                 modifier = Modifier.fillMaxSize(),
             )
             // Material 3: detail pages carry their own back action; top-level destinations do not.

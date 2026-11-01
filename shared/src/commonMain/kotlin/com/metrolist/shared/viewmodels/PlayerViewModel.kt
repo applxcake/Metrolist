@@ -1329,7 +1329,9 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = false,
         preferVideoProviders: Boolean = false,
     ) {
-        val requestKey = "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation"
+        val requestKey =
+            "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation\u0000" +
+                "${Settings.shared.lyricsProviderOrder}\u0000${Settings.shared.lyricsEnabledProviders}"
         if (!skipCache && lyricsRequestKey == requestKey) return
         lyricsRequestKey = requestKey
         val requestId = ++lyricsRequestId
@@ -1343,7 +1345,7 @@ class PlayerViewModel(
                 previousFetchJob?.join()
                 previousRetimeJob?.join()
                 if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+                _uiState.value = _uiState.value.copy(isLyricsLoading = _uiState.value.lyrics.isEmpty())
                 var loaded = false
                 try {
                     val currentSong = _uiState.value.currentSong
@@ -1352,7 +1354,11 @@ class PlayerViewModel(
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
                     val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
 
+                    var publishedResult: LyricsWithProvider? = null
+                    var publishedDocument: MlxDocument? = null
+
                     suspend fun publishLyrics(result: LyricsWithProvider?): MlxDocument? {
+                        if (result != null && result == publishedResult) return publishedDocument
                         if (!isCurrentLyricsRequest(songId, requestId)) return null
                         val rawLyrics = result?.lyrics
                         val lyricsDoc =
@@ -1360,25 +1366,48 @@ class PlayerViewModel(
                                 rawLyrics?.let(LyricsUtils::parseMlxDocument)
                             }
                         val parsedLyrics = lyricsDoc?.lines.orEmpty()
-                        if (!isCurrentLyricsRequest(songId, requestId)) return null
+                        var published = false
 
-                        retimeLyricsJob?.cancel()
-                        val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyrics = parsedLyrics,
-                                lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
-                                lyricsSongwriters = mlxSongwriters,
-                                rawLyrics = rawLyrics,
-                                rawLyricsProvider = result?.provider,
-                                lyricsUserSelected = result?.isUserSelected == true,
-                                lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
-                                lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
-                                isLyricsLoading = false,
-                                manualAiTranslationEnabled = forceAiTranslation,
-                                mvLyricsRetimed = false,
+                        fun publishEntries(entries: List<LyricsEntry>) {
+                            if (!isCurrentLyricsRequest(songId, requestId)) return
+                            if (published) {
+                                // Video retiming owns the displayed timeline once it has published.
+                                if (!_uiState.value.mvLyricsRetimed) _uiState.value = _uiState.value.copy(lyrics = entries)
+                                return
+                            }
+                            published = true
+                            publishedResult = result
+                            publishedDocument = lyricsDoc
+                            retimeLyricsJob?.cancel()
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    lyrics = entries,
+                                    lyricsAgents = lyricsDoc?.agents ?: emptyMap(),
+                                    lyricsSongwriters = lyricsDoc?.song?.songwriters.orEmpty(),
+                                    rawLyrics = rawLyrics,
+                                    rawLyricsProvider = result?.provider,
+                                    lyricsUserSelected = result?.isUserSelected == true,
+                                    lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
+                                    lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
+                                    isLyricsLoading = false,
+                                    manualAiTranslationEnabled = forceAiTranslation,
+                                    mvLyricsRetimed = false,
+                                )
+                            loaded = entries.isNotEmpty()
+                        }
+                        val enriched =
+                            enrichLyrics(
+                                songId,
+                                parsedLyrics,
+                                requestId,
+                                forceAiTranslation,
+                                allowRemoteTranslation = false,
+                                onDictionaryPreparation = {
+                                    // Keep existing enrichment and timing until the replacement is ready.
+                                    if (!published && _uiState.value.lyrics.isEmpty()) publishEntries(parsedLyrics)
+                                },
                             )
-                        loaded = parsedLyrics.isNotEmpty()
+                        publishEntries(enriched)
                         return lyricsDoc
                     }
                     val onLyricsAvailable: suspend (LyricsWithProvider) -> Unit = { candidate ->
@@ -1403,16 +1432,18 @@ class PlayerViewModel(
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                     if (mlxSongwriters.isEmpty()) {
-                        val ytWriters = lyricsRepository.getSongwriters(songId)
-                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        launch {
+                            val ytWriters = lyricsRepository.getSongwriters(songId)
+                            if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                                _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                            }
                         }
                     }
                     if (parsedLyrics.isEmpty()) return@launch
 
                     val enrichedLyrics = enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                    if (enrichedLyrics != parsedLyrics) {
+                    if (enrichedLyrics != parsedLyrics && !_uiState.value.mvLyricsRetimed) {
                         _uiState.value =
                             _uiState.value.copy(
                                 lyrics = enrichedLyrics,
@@ -1732,9 +1763,11 @@ class PlayerViewModel(
                         mvLyricsRetimed = false,
                     )
                 if (mlxSongwriters.isEmpty()) {
-                    val ytWriters = lyricsRepository.getSongwriters(songId)
-                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    launch {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
                     }
                 }
                 val enriched = enrichLyrics(songId, parsed, requestId)
@@ -1751,9 +1784,18 @@ class PlayerViewModel(
         entries: List<LyricsEntry>,
         requestId: Long,
         forceAiTranslation: Boolean = false,
+        allowRemoteTranslation: Boolean = true,
+        onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         var failed = false
-        val enriched = lyricsRepository.enrichLyricsEntries(songId, entries, forceAiTranslation) { failed = true }
+        val enriched =
+            lyricsRepository.enrichLyricsEntries(
+                songId,
+                entries,
+                forceAiTranslation,
+                allowRemoteTranslation,
+                onDictionaryPreparation,
+            ) { failed = true }
         if (isCurrentLyricsRequest(songId, requestId)) {
             _uiState.value = _uiState.value.copy(lyricsTranslationFailed = failed)
         }
@@ -1846,9 +1888,11 @@ class PlayerViewModel(
                         mvLyricsRetimed = false,
                     )
                 if (mlxSongwriters.isEmpty()) {
-                    val ytWriters = lyricsRepository.getSongwriters(songId)
-                    if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                    launch {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
                     }
                 }
                 val enriched = enrichLyrics(songId, parsed, requestId)

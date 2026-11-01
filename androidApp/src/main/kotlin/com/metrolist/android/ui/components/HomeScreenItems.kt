@@ -27,8 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,7 +59,6 @@ import com.metrolist.shared.generated.resources.browse
 import com.metrolist.shared.generated.resources.episode
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.filter_downloaded
-import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.saved_to_library
@@ -91,6 +88,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.isAutoPlaylistIcon
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -292,6 +290,7 @@ fun YtGridItem(
     isPlaying: Boolean = false,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val onMenuClick = (item as? SongItem)?.let { song -> onShowMenu?.let { show -> { show(song) } } } ?: onLongClick
     // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
     val inset = gridCellInset()
     val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
@@ -308,9 +307,10 @@ fun YtGridItem(
             modifier
                 .clip(gridCellShape())
                 .focusedItemBorder(gridCellShape())
+                .artworkMenuActions(onMenuClick)
                 .then(
-                    if (onClick != null || onLongClick != null) {
-                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick)
+                    if (onClick != null || onMenuClick != null) {
+                        Modifier.combinedClickable(onClick = onClick ?: {}, onLongClick = onLongClick ?: onMenuClick)
                     } else {
                         Modifier
                     },
@@ -368,26 +368,6 @@ fun YtGridItem(
                         visible = !isCurrent,
                         onClick = onAlbumPlay,
                     )
-                }
-
-                // Three-dot menu button overlay for SongItems
-                if (item is SongItem && onShowMenu != null) {
-                    IconButton(
-                        onClick = { onShowMenu(item) },
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(4.dp)
-                                .size(28.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.MoreVert,
-                            contentDescription = stringResource(Res.string.more_options),
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                 }
             }
             if (item is EpisodeItem) {

@@ -16,14 +16,14 @@
       <li>Browse and search your YouTube Music library</li>
       <li>Create and edit playlists</li>
       <li>Listen in the background or offline</li>
-      <li>MPRIS controls, system tray integration and Wayland support</li>
+      <li>MPRIS controls, system tray integration and desktop integration</li>
     </ul>
   </description>
 
   <launchable type="desktop-id">com.metrolist.desktop.desktop</launchable>
 
   <url type="homepage">https://github.com/MetrolistGroup/Metrolist-KMP</url>
-  <url type="bugtracker">https://github.com/MetrolistGroup/Metrolist-KMP/issues</url>
+  <url type="bugtracker">https://github.com/MetrolistGroup/metrolist-kmp-issues/issues</url>
 
   <developer id="com.metrolist">
     <name>MetrolistGroup</name>

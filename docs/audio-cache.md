@@ -38,6 +38,8 @@ Desktop SABR cache waits observe playback completion, resource/preload ownership
 
 Desktop direct HTTP failures enter recovery once through the prepare/decoder error path, preserving status and play/pause intent. The range-stream expiry callback must not start duplicate recovery. Report only exhausted retries to Sentry; intermediate failures remain local.
 
+Android treats Media3's confirmed stuck-at-end exception as EOF for the active playback instance, using the existing completion and queue-advance path. Other stuck-player exceptions enter bounded renderer recovery, including when wrapped in a playback timeout. Recovery preserves the current resource and play/pause intent. Other unexpected runtime exceptions remain terminal. Verify recovery and queue advancement on a device when playback exceeds its declared duration without ending.
+
 Network interface changes leave cached, downloaded and device-file audio playing on desktop. Remote audio still enters network-change recovery. Android retries on network changes only when a remote source has already failed and playback is still requested. A failed read of a downloaded or cached YouTube track uses remote stream resolution during recovery without deleting the saved file. Device-local songs retain local recovery.
 
 Desktop cached and downloaded YouTube songs use the shared history reporter to fetch fresh tracking data when playback starts. Eligibility uses current and saved song metadata so storage collection rows retain content-type exclusions; local files, uploads, podcasts and resources without matching song metadata do not enable this fallback. History privacy settings and the optional offline report queue still apply.
@@ -96,6 +98,8 @@ SABR uses a separate download because its seekable spool is not a complete reusa
 
 YouTube's fragmented m4a files can declare the full duration in an otherwise empty `moov`. AVFoundation adds fragment durations again, causing double-length playback and trailing silence. iOS zeroes `mvhd`, `tkhd` and `mdhd` durations after transfer and when opening older stored files. Leave files whose `moov` describes samples unchanged.
 
+iOS preserves catalog duration when saving audio and restores it when opening cached or downloaded files, including when the queued song has no duration. The player prefers that metadata over AVPlayer's file timeline. Without metadata, it rounds the displayed duration up to whole seconds, matching the queue. Native completion still determines the end of ordinary playback.
+
 For direct streams that AVPlayer reads without a local file, iOS finishes at the song's metadata duration only when AVPlayer reports a native duration at least 1.5 times longer. It still uses the native end notification for streams with a normal timeline.
 
 ## Verification
@@ -108,4 +112,4 @@ The storage summary reports total app usage without a combined disk capacity, be
 
 Android and desktop downloaded-song collections offer a library playlist selector with **In playlist** and **Not in playlist** modes. Filtering precedes search and sorting; selection, playback and selected-download removal use the visible results. Choose **All** in the playlist selector to clear the filter.
 
-Local playlist membership updates from the database. Remote membership is fetched through every page without content filtering or offline fallback when selected or refreshed. A response without a playlist header is unavailable, even when HTTP succeeds; it must not be treated as an empty playlist. Until loading succeeds, no downloads are classified or offered as matching results. Use Refresh after editing a remote playlist on another device, or Retry after a loading failure. Filtering never deletes downloads automatically.
+Local playlist membership updates from the database. Remote membership is fetched through every page without content filtering or offline fallback when selected or refreshed. A response without a playlist header is unavailable, even when HTTP succeeds; it must not be treated as an empty playlist. The picker excludes browse feeds such as New Episodes and Episodes for Later, podcast shows and library browse pages because they do not expose complete playlist membership. Until loading succeeds, all downloads remain visible and neither membership mode is marked as applied. A failed first page or continuation shows an error and leaves the filter unapplied. Use Refresh after editing a remote playlist on another device, or Retry after a loading failure. Filtering never deletes downloads automatically.

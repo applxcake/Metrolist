@@ -18,6 +18,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -185,6 +186,7 @@ internal fun SettingsSearchResults(
     onResultSelected: (SettingsPageId, String?) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val results = rememberSettingsSearchResults(registry, query)
     if (results.isEmpty()) {
@@ -208,6 +210,7 @@ internal fun SettingsSearchResults(
         DragScrollableColumn(
             state = listState,
             modifier = modifier.fillMaxSize().desktopArrowScroll(listState),
+            contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(results, key = { _, result -> "${result.page.id}:${result.item?.id}" }) { index, result ->

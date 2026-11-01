@@ -40,6 +40,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.scroll_carousel
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.utils.isDesktop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -52,11 +53,11 @@ fun CarouselControls(
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val canScroll = state.canScrollBackward || state.canScrollForward
+    val showControls = isDesktop && (state.canScrollBackward || state.canScrollForward)
     Column {
         Box {
-            Box(Modifier.padding(horizontal = if (canScroll) 48.dp else 0.dp)) { content() }
-            if (canScroll) {
+            Box(Modifier.padding(horizontal = if (showControls) 48.dp else 0.dp)) { content() }
+            if (showControls) {
                 Row(
                     Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -78,7 +79,7 @@ fun CarouselControls(
                 }
             }
         }
-        if (canScroll) {
+        if (showControls) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 val density = LocalDensity.current
                 val metrics = scrollbarMetrics(state, with(density) { maxWidth.toPx() }, with(density) { 32.dp.toPx() })

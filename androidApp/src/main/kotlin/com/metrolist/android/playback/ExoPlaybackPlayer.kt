@@ -23,6 +23,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.StuckPlayerException
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -499,13 +500,7 @@ class ExoPlaybackPlayer(
                     exo.currentPosition.coerceAtLeast(0L),
                     exo.bufferedPosition.coerceAtLeast(0L),
                 )
-                if (state == Player.STATE_ENDED && eofInstance == currentInstance && lastEofInstance != currentInstance) {
-                    val completedInstance = currentInstance
-                    lastEofInstance = completedInstance
-                    startPreloadedNextAtEof?.invoke(completedInstance)
-                    playbackReporter.onPlaybackEnded(completedInstance, exo.currentPosition.coerceAtLeast(0L))
-                    onEOFPlaybackInstanceState.tryEmit(completedInstance)
-                }
+                if (state == Player.STATE_ENDED) completePlaybackAtEof()
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -560,6 +555,10 @@ class ExoPlaybackPlayer(
                 val isUncommittedQueueReplacement =
                     speculativeQueueReplacementPreparation && currentResource == null && currentInstance == 0L
                 if (!shouldReportActivePlaybackError(isUncommittedQueueReplacement)) return
+                if (shouldCompleteStuckPlayback(error, currentInstance, eofInstance)) {
+                    completePlaybackAtEof()
+                    return
+                }
                 playbackReporter.onPlaybackInterrupted(currentInstance, exo.currentPosition.coerceAtLeast(0L))
                 reportPlaybackFailure(error)
             }
@@ -660,6 +659,7 @@ class ExoPlaybackPlayer(
         _duration.value = playback.durationMs
         _bufferedPosition.value = playback.positionMs
         setPlaybackSpeed(playback.speed)
+        playback.pitch?.let(::setPlaybackPitch)
         _wantsPlayback.value = playback.playing
         _isPlaying.value = playback.playing && playback.ready
         _playbackState.value = if (playback.ready) Player.STATE_READY else Player.STATE_BUFFERING
@@ -995,8 +995,8 @@ class ExoPlaybackPlayer(
         }
     }
 
-    override fun toggleShuffle(): Boolean {
-        queue.toggleShuffle()
+    override fun toggleShuffle(preserveHistory: Boolean): Boolean {
+        queue.toggleShuffle(preserveHistory)
         cancelNextIfQueueTargetChanged()
         return queue.isShuffled
     }
@@ -2392,6 +2392,16 @@ class ExoPlaybackPlayer(
         activeVideoSource = null
     }
 
+    private fun completePlaybackAtEof() {
+        if (controllerClock != null) return
+        if (eofInstance != currentInstance || lastEofInstance == currentInstance) return
+        val completedInstance = currentInstance
+        lastEofInstance = completedInstance
+        startPreloadedNextAtEof?.invoke(completedInstance)
+        playbackReporter.onPlaybackEnded(completedInstance, exo.currentPosition.coerceAtLeast(0L))
+        onEOFPlaybackInstanceState.tryEmit(completedInstance)
+    }
+
     private fun reportPlaybackFailure(error: Throwable) {
         if (offloadRequested() && (error as? PlaybackException)?.errorCode in
             setOf(
@@ -3087,9 +3097,24 @@ internal inline fun advanceWithPreloadedNext(
     if (!ready || !consume()) advance()
 }
 
+private fun Throwable.stuckPlayerCause(): StuckPlayerException? =
+    generateSequence(this) { it.cause?.takeUnless { cause -> cause === it } }
+        .filterIsInstance<StuckPlayerException>()
+        .firstOrNull()
+
+internal fun shouldCompleteStuckPlayback(
+    error: Throwable,
+    playbackInstanceId: Long,
+    eofInstanceId: Long,
+): Boolean =
+    playbackInstanceId > 0L && playbackInstanceId == eofInstanceId &&
+        error.stuckPlayerCause()?.stuckType == StuckPlayerException.STUCK_PLAYING_NOT_ENDING
+
 internal fun Throwable.media3PlaybackFailureCategory(): PlaybackFailureCategory =
     findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
         ?: findMedia3HttpStatusCode()?.let(PlaybackFailureClassifier::fromHttpStatus)
+        // Media3 wraps stuck playback in ERROR_CODE_TIMEOUT, outside its source-error range.
+        ?: stuckPlayerCause()?.let { PlaybackFailureCategory.RENDERER }
         ?: when ((this as? PlaybackException)?.errorCode) {
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FAILED,

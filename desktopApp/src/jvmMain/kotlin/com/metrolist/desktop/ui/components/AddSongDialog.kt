@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -52,15 +49,17 @@ import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.duplicate_song
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_songs
-import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -84,9 +83,9 @@ fun AddSongDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.add_a_song)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.sm)) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedTextField(
@@ -143,7 +142,7 @@ fun AddSongDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(MdSpacing.md),
                         contentAlignment = Alignment.Center,
                     ) {
                         ContainedLoadingIndicator()
@@ -151,7 +150,7 @@ fun AddSongDialog(
                 } else if (results.isNotEmpty()) {
                     DragScrollableColumn(
                         modifier = Modifier.heightIn(max = 400.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(MdSpacing.xxs),
                     ) {
                         itemsIndexed(results, key = { index, song -> "add_${song.id}_$index" }) { _, song ->
                             AddSongResultRow(
@@ -196,7 +195,7 @@ fun AddSongDialog(
             },
             dismissButton = {
                 TextButton(onClick = { duplicateSong = null }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.skip))
+                    Text(stringResource(Res.string.cancel))
                 }
             },
         )
@@ -213,18 +212,15 @@ private fun AddSongResultRow(
         onClick = onClick,
         color =
             if (isDuplicate) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
+                MaterialTheme.colorScheme.surfaceContainer
             },
-        shape = RoundedCornerShape(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp),
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = MdSpacing.sm, vertical = MdSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AsyncImage(
@@ -232,22 +228,22 @@ private fun AddSongResultRow(
                 modifier =
                     Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                        .clip(ComponentShapes.SmallThumbnailShape),
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(MdSpacing.sm))
             Column(Modifier.weight(1f)) {
                 Text(
                     song.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 if (song.artists.isNotEmpty()) {
                     Text(
                         song.artists.joinToString(", ") { it.displayName },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

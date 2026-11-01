@@ -474,11 +474,11 @@
     <!-- Translators: Small header above the queue title at the top of the classic player. -->
     <string name="now_playing">Now playing</string>
     <!-- Translators: Option or section label for persistent queue in the settings. -->
-    <string name="persistent_queue">Persistent queue</string>
+    <string name="persistent_queue">Restore queue on startup</string>
     <!-- Translators: Supporting text beneath the persistent queue option in the settings. -->
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
     <!-- Translators: Option or section label for auto load more in the settings. -->
-    <string name="auto_load_more">Auto load more songs</string>
+    <string name="auto_load_more">Add similar songs automatically</string>
     <!-- Translators: Supporting text beneath the auto load more option in the settings. -->
     <string name="auto_load_more_desc">Automatically add similar songs to radio and mix queues when they near the end</string>
     <!-- Translators: Imperative action label for skip silence in the settings. -->
@@ -1145,9 +1145,9 @@
     <!-- Translators: Label for text position right in the lyrics. -->
     <string name="lyrics_text_position_right">Right</string>
     <!-- Translators: Label for respect agent positioning in the lyrics. -->
-    <string name="lyrics_respect_agent_positioning">Respect agent positioning</string>
+    <string name="lyrics_respect_agent_positioning">Align lyrics by singer</string>
     <!-- Translators: Supporting text beneath the respect agent positioning option in the lyrics. -->
-    <string name="lyrics_respect_agent_positioning_desc">Align lyrics based on the agent role (e.g. background vocals)</string>
+    <string name="lyrics_respect_agent_positioning_desc">Use singer roles to align lyric lines, including background vocals</string>
     <!-- Translators: Label for alignment in the lyrics. -->
     <string name="lyrics_alignment">Lyrics alignment</string>
     <!-- Translators: Label for behavior in the lyrics. -->
@@ -1159,7 +1159,7 @@
     <!-- Translators: Supporting text beneath the hide status bar fullscreen option in the lyrics. -->
     <string name="lyrics_hide_status_bar_fullscreen_desc">Hide media controls when lyrics are fullscreen</string>
     <!-- Translators: Imperative action label for change on tap in the lyrics. -->
-    <string name="lyrics_change_on_tap">Change lyrics on tap</string>
+    <string name="lyrics_change_on_tap">Tap lyrics to seek</string>
     <!-- Translators: Supporting text beneath the change on tap option in the lyrics. -->
     <string name="lyrics_change_on_tap_desc">When on, tapping a line seeks to the start of that line. When off, taps do nothing.</string>
     <!-- Translators: Label for auto scroll in the lyrics. -->
@@ -3485,9 +3485,7 @@
     <!-- Translators: Message explaining all already in destination in the Spotify playlist import. -->
     <string name="spotify_import_all_already_in_destination">All matched songs were already in the destination playlist.</string>
     <!-- Translators: Message explaining imported songs in the Spotify playlist import. %1$d is the song count. -->
-    <string name="spotify_import_imported_songs">Imported %1$d songs.</string>
     <!-- Translators: Message explaining imported song in the Spotify playlist import. %1$d is the song count. -->
-    <string name="spotify_imported_song">Imported %1$d song.</string>
     <!-- Translators: Heading for alert in the Spotify playlist import. -->
     <string name="spotify_import_alert_title">Spotify import</string>
     <!-- Translators: Supporting text beneath the client diagnostics option in the playback developer tools. -->
@@ -3495,7 +3493,7 @@
 
     <!-- Shared settings UI -->
     <!-- Translators: Option or section label for localization in the settings. -->
-    <string name="settings_localization">Localization</string>
+    <string name="settings_localization">Language and region</string>
     <!-- Translators: Option or section label for content language in the settings. -->
     <string name="settings_content_language">Default content language</string>
     <!-- Translators: Option or section label for content country in the settings. -->
@@ -5273,7 +5271,7 @@
     <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
     <string name="download_filter_in_playlist">In playlist</string>
     <string name="download_filter_not_in_playlist">Not in playlist</string>
-    <string name="download_filter_unavailable">Could not load the complete playlist. Connect to the internet and retry before filtering downloads.</string>
+    <string name="download_filter_unavailable">Could not load the complete playlist. Showing all downloads. Retry to apply the playlist filter.</string>
     <string name="statistics_share">Share listening statistics</string>
     <string name="statistics_save_image">Save statistics image</string>
     <string name="statistics_share_failed">Could not create or share the statistics image. Please try again.</string>
@@ -5298,4 +5296,22 @@
     <string name="statistics_calendar_year">Calendar year</string>
     <string name="statistics_calendar_hint">Select any day in the week, month or year.</string>
     <string name="statistics_date_range">%1$s – %2$s</string>
+    <string name="choose_cover_image">Choose image</string>
+    <string name="tempo_pitch_decrease">Decrease %1$s</string>
+    <string name="tempo_pitch_increase">Increase %1$s</string>
+    <string name="tempo_pitch_input_range">Enter a number from %1$s to %2$s.</string>
+    <string name="settings_more_options">More settings</string>
+    <string name="settings_navigation_gestures">Navigation and gestures</string>
+    <string name="settings_navigation_gestures_description">Start page, navigation tabs and swipe actions</string>
+    <string name="settings_appearance_advanced">Advanced appearance</string>
+    <string name="settings_appearance_advanced_description">Display scaling and window behavior</string>
+    <string name="settings_queue_description">Queue restoration, shuffle and automatic downloads</string>
+    <string name="settings_playback_advanced">Advanced playback</string>
+    <string name="settings_playback_advanced_description">Pitch, seeking and audio processing</string>
+    <string name="settings_home_library">Home and library</string>
+    <string name="settings_home_library_description">Home sections and automatic playlist shortcuts</string>
+    <string name="settings_content_advanced">Advanced content</string>
+    <string name="settings_content_advanced_description">Artist details and artwork sources</string>
+    <string name="settings_lyrics_advanced">Advanced lyrics</string>
+    <string name="settings_lyrics_advanced_description">Timing, line spacing and singer alignment</string>
 </resources>

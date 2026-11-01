@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -354,7 +356,11 @@ private fun WindowScope.AppContent(
                     .fillMaxSize()
                     .focusRequester(rootFocusRequester)
                     .onFocusChanged { isRootFocused = it.isFocused }
-                    .focusable(),
+                    .focusable()
+                    // Only background hits reach this sibling; controls and overlays retain their focus.
+                    .pointerInput(rootFocusRequester) {
+                        detectTapGestures { rootFocusRequester.requestFocus() }
+                    },
             )
             DesktopPageBoundTokenHost(GlobalContext.get().get<DesktopPageBoundTokenRuntime>())
             if (UiState.showIntegrationsSettings) {

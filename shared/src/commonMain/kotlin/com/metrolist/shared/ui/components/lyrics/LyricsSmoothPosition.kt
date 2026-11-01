@@ -237,7 +237,7 @@ internal fun advanceSmoothPlaybackPosition(
     playbackSpeed: Float,
     maxPosition: Long,
 ): Double =
-    (position + elapsedMillis.coerceIn(0L, 500L) * playbackSpeed.coerceAtLeast(0.02f))
+    (position + elapsedMillis.coerceAtLeast(0L) * playbackSpeed.coerceAtLeast(0.02f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
 
 internal fun correctSmoothEstimate(
@@ -271,5 +271,5 @@ internal fun isPlaybackPositionDiscontinuity(
 ): Boolean {
     val expectedDeltaMs = elapsedSincePreviousSampleMs.coerceAtLeast(0L).toDouble() * playbackSpeed.coerceAtLeast(0.1f)
     val observedDeltaMs = (samplePositionMs - previousPositionMs).toDouble()
-    return abs(observedDeltaMs - expectedDeltaMs) > 300.0
+    return samplePositionMs < previousPositionMs || abs(observedDeltaMs - expectedDeltaMs) > 300.0
 }

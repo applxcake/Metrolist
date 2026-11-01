@@ -25,6 +25,8 @@ Required configuration: `OPENROUTER_API_KEY`, `PIXELDRAIN_API_KEY`, `DISCORD_TES
 - The workflow includes the unsigned iOS `Metrolist.ipa` alongside the Android and desktop packages, and collects assets and `SHA256SUMS` in a draft release, then publishes it. Re-running against a published release never changes it. That run succeeds only if every expected asset is already present.
 - The workflow finalizes Sentry releases and deletes intermediate artifacts only after publication succeeds. Failed publication retains artifacts for "Re-run failed jobs", subject to their retention period.
 
+After publication, the workflow downloads the published assets and generates checksummed WinGet, Homebrew, Nix and offline Flatpak recipes, plus AUR handoff metadata. It retains them as the `distribution-recipes` artifact. Optional draft PRs require a destination repository variable and `PACKAGING_PR_TOKEN`; see [distribution configuration](distribution.md#optional-external-proposals).
+
 ## Release notes and store metadata
 
 - [`changelog.md`](changelog.md) holds the hand-written notes for stable releases.

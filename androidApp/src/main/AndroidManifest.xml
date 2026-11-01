@@ -43,6 +43,7 @@
         tools:ignore="RequestInstallPackagesPolicy" />
 
     <queries>
+        <provider android:authorities="androidx.car.app.connection" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>

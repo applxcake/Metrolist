@@ -1312,8 +1312,6 @@
     <string name="spotify_import_imported_none">Seçilen Spotify listelerinin hiçbiri içe aktarılamadı.</string>
     <string name="spotify_import_canceled">Spotify içe aktarma %2$d listenin %1$d tanesinden sonra iptal edildi.</string>
     <string name="spotify_import_all_already_in_destination">Eşleşen tüm şarkılar hedef çalma listesinde zaten mevcuttu.</string>
-    <string name="spotify_import_imported_songs">%1$d şarkı içe aktarıldı.</string>
-    <string name="spotify_imported_song">%1$d şarkı içe aktarıldı.</string>
     <string name="spotify_import_alert_title">Spotify içe aktarma</string>
     <string name="settings_localization">Yerelleştirme</string>
     <string name="settings_content_language">Varsayılan içerik dili</string>

@@ -55,8 +55,8 @@ fun ActiveLyricsLine(
     val showLyricsOnPlayer = Settings.shared.showLyricsOnPlayer || PlayerState.isSubtitleActive
     val lyricsDrawerOpen = UiState.showLyricsDrawer
     val currentTrack = PlayerState.currentTrack
-    LaunchedEffect(showLyricsOnPlayer, currentTrack?.id) {
-        if (showLyricsOnPlayer && currentTrack != null && LyricsState.currentLyricsSongId != currentTrack.id) {
+    LaunchedEffect(showLyricsOnPlayer, currentTrack?.id, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
+        if (showLyricsOnPlayer && currentTrack != null) {
             LyricsState.fetchLyrics(currentTrack)
         }
     }

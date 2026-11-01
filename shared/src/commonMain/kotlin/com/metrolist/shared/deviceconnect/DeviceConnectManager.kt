@@ -77,6 +77,7 @@ class DeviceConnectManager
         private val advertisedPlaybackVersion: Int = DEVICE_CONNECT_PLAYBACK_VERSION,
         private val supportsCodePairing: Boolean = true,
         private val supportsPlaybackClock: Boolean = true,
+        private val supportsPlaybackPitch: Boolean = true,
         private val requestedServerPort: Int = 0,
         private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
         private val pairingTimeSource: TimeSource = TimeSource.Monotonic,
@@ -2169,7 +2170,11 @@ class DeviceConnectManager
                     playbackVersion = payload.playbackVersion
                     if (supportsPlayback()) {
                         playbackPeers.add(device.id)
-                        remote.onPeerConnected(device.id, supportsPlaybackClock && payload.supportsPlaybackClock)
+                        remote.onPeerConnected(
+                            device.id,
+                            supportsPlaybackClock = supportsPlaybackClock && payload.supportsPlaybackClock,
+                            supportsPlaybackPitch = supportsPlaybackPitch && payload.supportsPlaybackPitch,
+                        )
                     } else if (connections.values.none { it.device.id == device.id && it.supportsPlayback() }) {
                         playbackPeers.remove(device.id)
                         remote.onPeerDisconnected(device.id, intentional = true)
@@ -2256,7 +2261,11 @@ class DeviceConnectManager
                 val info = localInfo ?: return
                 sendPostAuthEncrypted(
                     DcMessageTypes.DEVICE_INFO,
-                    info.copy(playbackVersion = advertisedPlaybackVersion, supportsPlaybackClock = supportsPlaybackClock),
+                    info.copy(
+                        playbackVersion = advertisedPlaybackVersion,
+                        supportsPlaybackClock = supportsPlaybackClock,
+                        supportsPlaybackPitch = supportsPlaybackPitch,
+                    ),
                 )
             }
 

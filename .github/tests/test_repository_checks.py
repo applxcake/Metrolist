@@ -23,6 +23,8 @@ class RepositoryChecksTest(unittest.TestCase):
         workflow = WORKFLOW.read_text()
         commands = set(re.findall(r'^          python3 (\S+)\s*$', workflow, re.MULTILINE))
         self.assertIn('scripts/test_import_official_translations.py', commands)
+        self.assertIn('scripts/check_translation_mechanics.py', commands)
+        self.assertIn('scripts/test_translation_mechanics.py', commands)
         self.assertIn('scripts/test_build_ios.py', commands)
         self.assertIn('scripts/test_metromem.py', commands)
         self.assertIn('.github/tests/test_repository_checks.py', commands)
@@ -30,9 +32,18 @@ class RepositoryChecksTest(unittest.TestCase):
             'scripts/ios_version.sh',
             'scripts/build_ios.sh',
             'scripts/build_appimage.sh',
+            'scripts/generate_distribution.py',
+            'scripts/propose_distribution.py',
+            'packaging/winget/MetrolistGroup.Metrolist.yaml.in',
+            'packaging/homebrew/metrolist.rb.in',
+            'packaging/nix/package.nix',
+            'packaging/flatpak/com.metrolist.desktop.json.in',
+            'flake.nix',
             'scripts/import_official_translations.py',
             'scripts/kmp_only_base_strings.xml',
             'scripts/kmp_translations.json',
+            'shared/src/commonMain/composeResources/values/strings.xml',
+            'shared/src/commonMain/composeResources/values-b+hi+Latn/strings.xml',
             'scripts/metromem',
             'desktopApp/packaging-launchers.gradle.kts',
             '.github/actions/upload-desktop-sentry/verify_metadata.py',

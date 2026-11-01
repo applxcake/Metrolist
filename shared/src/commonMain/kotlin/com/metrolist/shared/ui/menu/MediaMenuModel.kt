@@ -27,7 +27,6 @@ import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
-import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.edit
@@ -47,7 +46,6 @@ import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.play_next_desc
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.remove_all_downloads
-import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
@@ -58,17 +56,13 @@ import com.metrolist.shared.generated.resources.save_podcast
 import com.metrolist.shared.generated.resources.select_songs
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.start_radio
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribers
-import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.unpin_from_speed_dial
 import com.metrolist.shared.generated.resources.unsubscribe
-import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_artist
-import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
@@ -203,20 +197,11 @@ fun songMediaMenuModel(
     val unlikeLabel = stringResource(Res.string.unlike)
     val likeLabel = stringResource(Res.string.action_like)
     val playLabel = stringResource(Res.string.play)
-    val startRadioLabel = stringResource(Res.string.start_radio)
-    val addToPlaylistLabel = stringResource(Res.string.add_to_playlist)
-    val shareLabel = stringResource(Res.string.share)
-    val suggestToHostLabel = stringResource(Res.string.suggest_to_host)
     val moveUpLabel = stringResource(Res.string.move_up)
     val moveDownLabel = stringResource(Res.string.move_down)
     val removeFromPlaylistLabel = stringResource(Res.string.remove_from_playlist)
-    val removeDislikeLabel = stringResource(Res.string.remove_dislike)
-    val dislikeSongLabel = stringResource(Res.string.dislike_song)
-    val blockArtistLabel = stringResource(Res.string.block_artist)
     val editLabel = stringResource(Res.string.edit)
     val editDesc = stringResource(Res.string.edit_song_description)
-    val viewAlbumLabel = stringResource(Res.string.view_album)
-    val viewPodcastLabel = stringResource(Res.string.view_podcast)
     val artistAction = artistNavigationMenuAction(song.artists, onGoToArtist, onDismiss)
 
     val headerActions =
@@ -242,40 +227,21 @@ fun songMediaMenuModel(
 
     val primaryActions =
         leadingPrimaryActions +
-            listOfNotNull(
-                onStartRadio?.takeUnless { isGuest }?.let {
-                    action(MetrolistIcons.Outlined.Sensors, startRadioLabel, onDismiss, it)
-                },
-                onAddToPlaylist?.let {
-                    PlayerMenuAction(
-                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                        addToPlaylistLabel,
-                        onClick = it,
-                    )
-                },
-                onShare?.let {
-                    action(
-                        icon = MetrolistIcons.Outlined.Share,
-                        title = shareLabel,
-                        onDismiss = onDismiss,
-                        onClick = it,
-                        onLongClick = onAltShare,
-                    )
-                },
-            ) +
-            trailingPrimaryActions
+            songPrimaryActions(
+                onDismiss = onDismiss,
+                isGuest = isGuest,
+                onStartRadio = onStartRadio,
+                onAddToPlaylist = onAddToPlaylist,
+                onShare = onShare,
+                onAltShare = onAltShare,
+            ) + trailingPrimaryActions
 
     val actionGroups =
         listOf(
             if (isGuest) {
                 listOfNotNull(
                     onSuggestToHost?.let {
-                        action(
-                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            suggestToHostLabel,
-                            onDismiss,
-                            it,
-                        )
+                        suggestToHostMenuAction(onDismiss, it)
                     },
                 )
             } else {
@@ -300,22 +266,8 @@ fun songMediaMenuModel(
             listOfNotNull(
                 pinAction(isPinned, onDismiss, onTogglePin),
                 hideAction(onDismiss, onHideFromLibrary),
-                onDislike?.let {
-                    action(
-                        if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                        if (isDisliked) removeDislikeLabel else dislikeSongLabel,
-                        onDismiss,
-                        it,
-                    )
-                },
-                onBlockArtist?.let {
-                    action(
-                        MetrolistIcons.Outlined.Block,
-                        blockArtistLabel,
-                        onDismiss,
-                        it,
-                    )
-                },
+                dislikeMenuAction(isDisliked, onDismiss, onDislike),
+                blockArtistMenuAction(onDismiss, onBlockArtist),
                 downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
                 onEdit?.let {
                     PlayerMenuAction(
@@ -328,16 +280,7 @@ fun songMediaMenuModel(
             ),
             buildList {
                 artistAction?.let(::add)
-                onGoToAlbum?.let {
-                    add(
-                        action(
-                            MetrolistIcons.Outlined.Album,
-                            if (song.podcastId != null) viewPodcastLabel else viewAlbumLabel,
-                            onDismiss,
-                            it,
-                        ),
-                    )
-                }
+                albumNavigationMenuAction(onDismiss, onGoToAlbum, isPodcast = song.podcastId != null)?.let(::add)
             },
             additionalActions,
         )

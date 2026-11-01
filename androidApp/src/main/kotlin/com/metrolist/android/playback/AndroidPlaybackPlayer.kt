@@ -170,7 +170,7 @@ interface AndroidPlaybackPlayer {
         resumePlayback: Boolean = true,
     )
 
-    fun toggleShuffle(): Boolean
+    fun toggleShuffle(preserveHistory: Boolean = true): Boolean
 
     fun restoreShuffleMode(enabled: Boolean)
 

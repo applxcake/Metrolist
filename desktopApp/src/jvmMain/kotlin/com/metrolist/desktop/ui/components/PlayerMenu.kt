@@ -65,18 +65,12 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_romanization_below_lyrics
-import com.metrolist.shared.generated.resources.add_to_playlist
-import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.ai_translation
-import com.metrolist.shared.generated.resources.allow_song_to_be_liked_again
 import com.metrolist.shared.generated.resources.automatic_mode
-import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_lyrics
 import com.metrolist.shared.generated.resources.copy
 import com.metrolist.shared.generated.resources.details
-import com.metrolist.shared.generated.resources.dislike_song
-import com.metrolist.shared.generated.resources.dislike_this_song_on_youtube_music
 import com.metrolist.shared.generated.resources.display_gaps_between_sections
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_lyrics
@@ -95,14 +89,12 @@ import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.refetch
-import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.romanize_track
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.select_to_cancel
-import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.show_interval_indicator
 import com.metrolist.shared.generated.resources.show_lyrics
 import com.metrolist.shared.generated.resources.show_queue
@@ -113,9 +105,7 @@ import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.generated.resources.stop_music_after_set_time
 import com.metrolist.shared.generated.resources.stopping_after_current_song
-import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.tempo_and_pitch
-import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.settings.Settings
@@ -127,8 +117,15 @@ import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
 import com.metrolist.shared.ui.menu.MediaContextMenu
+import com.metrolist.shared.ui.menu.albumNavigationMenuAction
 import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
+import com.metrolist.shared.ui.menu.blockArtistMenuAction
+import com.metrolist.shared.ui.menu.dislikeMenuAction
+import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.songPrimaryActions
+import com.metrolist.shared.ui.menu.suggestToHostMenuAction
+import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
@@ -675,77 +672,48 @@ fun PlayerMenuPanel(
         thumbnail = PlayerState.currentArtworkUrl,
         isExplicit = currentTrack?.isExplicit == true,
         primaryActions =
-            listOfNotNull(
-                currentTrack?.let {
-                    PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
-                        onShowAddToPlaylistDialog()
-                        onDismiss()
-                    }
-                },
-                currentTrack?.let { track ->
-                    PlayerMenuAction(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) {
-                        val isShift = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
-                        val url = ShareUrls.song(track.id, useMetrolistDomain = isShift)
-                        AppState.shareLink(url, track.title)
-                        onDismiss()
-                    }
-                },
+            songPrimaryActions(
+                onDismiss = onDismiss,
+                onAddToPlaylist =
+                    currentTrack?.let {
+                        {
+                            onShowAddToPlaylistDialog()
+                            onDismiss()
+                        }
+                    },
+                onShare =
+                    currentTrack?.let { track ->
+                        {
+                            val isShift = (EventQueue.getCurrentEvent() as? InputEvent)?.isShiftDown == true
+                            val url = ShareUrls.song(track.id, useMetrolistDomain = isShift)
+                            AppState.shareLink(url, track.title)
+                        }
+                    },
             ),
         actionGroups =
             listOf(
-                buildList {
-                    artistAction?.let(::add)
-                    val album = currentTrack?.album
-                    album?.id?.let { albumId ->
-                        add(
-                            PlayerMenuAction(MetrolistIcons.Outlined.Album, stringResource(Res.string.view_album), album.name) {
-                                PlaylistAlbumState.fetchAlbumData(albumId)
-                                onDismiss()
-                            },
-                        )
-                    }
-                },
                 listOfNotNull(
-                    currentTrack?.let { track ->
-                        val isDisliked = PlayerState.isDisliked(track.id)
-                        PlayerMenuAction(
-                            if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                            if (isDisliked) {
-                                stringResource(Res.string.remove_dislike)
-                            } else {
-                                stringResource(Res.string.dislike_song)
-                            },
-                            if (isDisliked) {
-                                stringResource(Res.string.allow_song_to_be_liked_again)
-                            } else {
-                                stringResource(Res.string.dislike_this_song_on_youtube_music)
-                            },
-                        ) {
-                            PlayerState.toggleDislike(track)
-                            onDismiss()
-                        }
-                    },
+                    artistAction,
+                    albumNavigationMenuAction(
+                        onDismiss,
+                        currentTrack?.album?.id?.let { albumId -> { PlaylistAlbumState.fetchAlbumData(albumId) } },
+                        currentTrack?.album?.name,
+                    ),
+                ),
+                listOfNotNull(
+                    dislikeMenuAction(
+                        currentTrack?.let { PlayerState.isDisliked(it.id) } == true,
+                        onDismiss,
+                        currentTrack?.let { track -> { PlayerState.toggleDislike(track) } },
+                        showDescription = true,
+                    ),
                     currentTrack?.artists?.firstOrNull { it.id != null }?.let { artist ->
-                        PlayerMenuAction(MetrolistIcons.Outlined.Block, stringResource(Res.string.block_artist), artist.displayName) {
-                            PlayerState.blockArtist(artist)
-                            onDismiss()
-                        }
+                        blockArtistMenuAction(onDismiss, { PlayerState.blockArtist(artist) }, artist.displayName)
                     },
                 ),
                 listOfNotNull(
-                    PlayerMenuAction(
-                        MetrolistIcons.Outlined.BarChart,
-                        stringResource(Res.string.equalizer),
-                        stringResource(Res.string.adjust_audio_equalizer),
-                    ) {
-                        showEqualizer = true
-                    },
-                    PlayerMenuAction(
-                        MetrolistIcons.Outlined.Tune,
-                        stringResource(if (varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch),
-                    ) {
-                        showTempoPitch = true
-                    },
+                    equalizerMenuAction(onOpen = { showEqualizer = true }),
+                    tempoPitchMenuAction(varispeed) { showTempoPitch = true },
                     onShowDetailsDialog?.let { action ->
                         PlayerMenuAction(
                             MetrolistIcons.Outlined.Info,
@@ -789,13 +757,7 @@ fun PlayerMenuPanel(
                 ),
                 listOfNotNull(
                     currentTrack?.takeIf { isListenTogetherGuest }?.let { track ->
-                        PlayerMenuAction(
-                            MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                            stringResource(Res.string.suggest_to_host),
-                        ) {
-                            ListenTogetherState.suggestTrack(track)
-                            onDismiss()
-                        }
+                        suggestToHostMenuAction(onDismiss) { ListenTogetherState.suggestTrack(track) }
                     },
                 ),
                 listOfNotNull(

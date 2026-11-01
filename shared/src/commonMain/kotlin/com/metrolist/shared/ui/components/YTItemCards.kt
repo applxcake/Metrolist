@@ -109,6 +109,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -407,6 +408,7 @@ fun YTGridItem(
     enabled: Boolean = true,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
             fontSize = if (largeText) 12.sp else 10.sp,
@@ -429,17 +431,18 @@ fun YTGridItem(
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(gridCellShape())
+                .artworkMenuActions(onMenuClick)
                 .combinedClickable(
-                    enabled = enabled,
+                    // Keep the menu reachable when playback is unavailable.
+                    enabled = enabled || onMenuClick != null,
                     onClick = {
-                        if (onClick != null) {
+                        if (enabled && onClick != null) {
                             CollectionPreviews.record(item)
                             onClick()
                         }
                     },
-                    onLongClick = onLongClick,
-                ).onSecondaryClick(onLongClick ?: onShowMenu?.let { show -> { show(item) } })
-                .padding(inset)
+                    onLongClick = onLongClick ?: onMenuClick,
+                ).padding(inset)
                 .padding(contentPadding),
     ) {
         // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
@@ -513,20 +516,6 @@ fun YTGridItem(
                         visible = !isCurrent,
                         onClick = onAlbumPlay,
                     )
-                }
-                if (onShowMenu != null) {
-                    IconButton(
-                        onClick = { onShowMenu(item) },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.MoreVert,
-                            contentDescription = stringResource(Res.string.more_options),
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                 }
             }
             if (item is EpisodeItem) {

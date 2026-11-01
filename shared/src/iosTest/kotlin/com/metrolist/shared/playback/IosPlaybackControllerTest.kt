@@ -899,7 +899,8 @@ class IosPlaybackControllerTest {
                 player.setQueue(listOf(song), startPlaying = false)
                 player.play(song, url)
                 val instanceId = assertNotNull(player.playbackInstance.value).first
-                player.updatePlaybackDuration(183_000L)
+                player.updatePlaybackDuration(182_400L)
+                assertEquals(183_000L, player.duration.value)
                 assertEquals(0L, player.bufferedPosition.value, "Duration alone must not claim loaded audio")
                 val updated = assertNotNull(player.playbackInstance.value)
                 assertEquals(instanceId, updated.first)

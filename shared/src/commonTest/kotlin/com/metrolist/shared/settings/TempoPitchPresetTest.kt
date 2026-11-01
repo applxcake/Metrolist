@@ -1,6 +1,9 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.PlaybackPitchKey
 import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
+import com.metrolist.shared.utils.playbackPitchToSemitones
+import com.metrolist.shared.utils.semitonesToPlaybackPitch
 import com.russhwolf.settings.MapSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,6 +11,25 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TempoPitchPresetTest {
+    @Test
+    fun fractionalPitchPreservesExistingStorageAndSurvivesRestartAndBackup() {
+        val backing = MapSettings(PlaybackPitchKey to 2f)
+        val settings = Settings(backing)
+        assertEquals(12f, playbackPitchToSemitones(settings.playbackPitch))
+        val pitch = semitonesToPlaybackPitch(-1.25f)
+        settings.playbackPitch = pitch
+        settings.saveTempoPitchPreset("Fractional", 1f, pitch)
+        val restarted = Settings(backing)
+        assertEquals(pitch, restarted.playbackPitch)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(restarted.exportBackupSettings())
+        assertEquals(pitch, restored.playbackPitch)
+        restored.tempoPitchPresets.single().apply(true, false, {}, { applied ->
+            assertEquals(-1.25f, playbackPitchToSemitones(applied), 0.00001f)
+        })
+        assertEquals(pitch, restored.tempoPitchPresets.single().pitch)
+    }
+
     @Test
     fun presetsSurviveRestartAndBackupAndDeleteIndividually() {
         val backing = MapSettings()

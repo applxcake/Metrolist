@@ -55,4 +55,10 @@ A preview deployment on another domain does not configure `metrolist.cc`. Verify
 
 Run `./gradlew :shared:desktopTest` for generated JVM classes and codec tests. `PortableMessageCodecTest` is in `commonTest`. After protocol or synchronization changes, test guest failures, empty queues, reconnects, seeks and mixed server capabilities on devices. Do not infer native link or playback behavior from backend tests alone.
 
+`ListenTogetherServerIntegrationTest` runs two shared managers against a real local metroserver process. Build metroserver in its separate checkout with `go build -o /tmp/metroserver-test ./cmd/metroserver`, then set `METROLIST_TEST_METROSERVER_BINARY=/tmp/metroserver-test` when running `:shared:desktopTest --tests '*ListenTogetherServerIntegrationTest'`. The suite skips when that variable is unset and fails when the supplied executable cannot run.
+
+Each test uses a temporary database and an available port. Fake playback avoids YouTube and audio hardware; real WebSocket capability negotiation and protobuf messages go through the server. The tests cover creation, pending joins and approval, play/pause, paused and playing seeks, track and queue changes, suggestion approval, leaving, guest and host reconnection after TCP loss, and the Retry action after reconnect attempts run out. They assert the manager flows collected by the desktop control screen, including participant connection status, authentication, role and pending actions. The tests do not change production settings or connect to public rooms.
+
+Manually verify the desktop screen layout and button interaction, audible synchronization with two players, prolonged network outages, and recovery on the deployed server. The local tests do not exercise the desktop audio adapter, real track resolution, TLS, or mixed server versions.
+
 Custom server URLs can contain credentials. Store both the selected URL and the custom-server list through secure settings. Diagnostic reports redact WebSocket URL credentials, query strings and fragments before local sharing or upload.

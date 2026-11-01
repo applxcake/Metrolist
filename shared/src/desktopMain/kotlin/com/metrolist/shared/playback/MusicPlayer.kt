@@ -799,6 +799,7 @@ class MusicPlayer(
             _duration.value = playback.durationMs
             _bufferedPosition.value = playback.positionMs
             _playbackSpeed.value = playback.speed
+            playback.pitch?.let { _playbackPitch.value = it }
             _isPlaying.value = playback.playing && playback.ready
         }
     }

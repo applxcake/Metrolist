@@ -189,6 +189,7 @@
     <plurals name="song_count">
         <item quantity="one">שיר %1$d</item>
         <item quantity="other">%1$d שירים</item>
+        <item quantity="two">%1$d שירים</item>
     </plurals>
     <string name="enable_animated_covers_desc">הצגת עטיפות מונפשות מ-Spotify ומ-Apple Music כשהן זמינות. צורך יותר שטח אחסון ונתונים סלולריים.</string>
     <string name="animated_cover_resolution">איכות כריכה מונפשת</string>

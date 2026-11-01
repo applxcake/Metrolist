@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.components.lyrics.words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -17,16 +18,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -34,7 +34,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
@@ -116,8 +115,51 @@ private class ExpressiveHyphenGroups(
     val groupEndMs: LongArray,
 )
 
+// Fixed tones keep their lightness in light and dark themes, so they stay readable on either text side of the artwork scrim.
+// The whole line uses one tone and varies only alpha, so wipes and line changes never shift hue.
 @Composable
 internal fun ExpressiveWordAnimation(
+    mainText: String,
+    words: List<WordTimestamp>,
+    isActiveLine: Boolean,
+    positionProvider: () -> Long,
+    adjustedEndTimeMs: Long?,
+    lyricStyle: TextStyle,
+    lineColor: () -> Color,
+    expressiveAccent: Color,
+    focusedAlpha: () -> Float,
+    alignment: TextAlign,
+    textMeasurer: TextMeasurer,
+    isPlaying: Boolean = true,
+    romanizedWords: List<WordTimestamp>? = null,
+    romanizedText: String? = null,
+    showSyllableRomanization: Boolean = false,
+    prewarmMasks: Boolean = isActiveLine,
+) {
+    val tone = MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
+    val toneLineColor: () -> Color = remember(tone, lineColor) { { tone.copy(alpha = lineColor().alpha) } }
+    ExpressiveWordAnimationContent(
+        mainText = mainText,
+        words = words,
+        isActiveLine = isActiveLine,
+        positionProvider = positionProvider,
+        adjustedEndTimeMs = adjustedEndTimeMs,
+        lyricStyle = lyricStyle,
+        lineColor = toneLineColor,
+        expressiveAccent = tone,
+        focusedAlpha = focusedAlpha,
+        alignment = alignment,
+        textMeasurer = textMeasurer,
+        isPlaying = isPlaying,
+        romanizedWords = romanizedWords,
+        romanizedText = romanizedText,
+        showSyllableRomanization = showSyllableRomanization,
+        prewarmMasks = prewarmMasks,
+    )
+}
+
+@Composable
+private fun ExpressiveWordAnimationContent(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
@@ -160,7 +202,6 @@ internal fun ExpressiveWordAnimation(
     val latestPosition by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle, density) { with(density) { lyricStyle.fontSize.toPx() } }
-    val maxGlowRadiusPx = remember(density) { with(density) { 12.dp.toPx() } }
     val gradientWidth = fontSizePx * 0.4f
     val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
@@ -242,22 +283,6 @@ internal fun ExpressiveWordAnimation(
         remember(effectiveWords) {
             LongArray(effectiveWords.size) { (effectiveWords[it].endTime * 1000).toLong() }
         }
-    val effWordBaseImpact =
-        remember(effectiveWords) {
-            FloatArray(effectiveWords.size) { idx ->
-                val w = effectiveWords[idx]
-                val sMs = w.startTime * 1000
-                val eMs = w.endTime * 1000
-                val dur = (eMs - sMs).toFloat()
-                val wordLenText = w.text.length.coerceAtLeast(1)
-                val impactRatio = dur / wordLenText
-                (
-                    ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                        ((dur - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
-                ).coerceIn(0f, 1f)
-            }
-        }
-
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
@@ -523,8 +548,6 @@ internal fun ExpressiveWordAnimation(
         val unlitColorCache = remember { ColorAlphaCache() }
         val pastBrushCache = remember { SolidColorCache() }
         val unlitBrushCache = remember { SolidColorCache() }
-        val baseColorCache = remember { ColorAlphaCache() }
-        val glowColorCache = remember { ColorAlphaCache() }
 
         Canvas(
             modifier =
@@ -551,7 +574,6 @@ internal fun ExpressiveWordAnimation(
 
             val padOffset = Offset(extraPaddingPx, extraPaddingPx)
             val unfocusedAlphaVal = focusedAlpha()
-            val effFocusedAlpha = if (isActiveLine) unfocusedAlphaVal else 1f
             val litColor = litColorCache.get(expressiveAccent, 1f)
             val unlitColor = unlitColorCache.get(expressiveAccent, unfocusedAlphaVal)
             val pastBrush = pastBrushCache.get(litColor)
@@ -698,7 +720,7 @@ internal fun ExpressiveWordAnimation(
                 lineTotalPushes[lineIdx] += clusterStatics.width[i] * (scaleX - 1f)
             }
 
-            // Main drawing loop: each grapheme cluster is drawn with legacy wobble, crescendo, wave, glow, and wipe.
+            // Main drawing loop: each grapheme cluster is drawn with wobble, crescendo, wave and highlight.
             for (i in 0 until clusterCount) {
                 if (!clusterStatics.visible[i]) continue
                 val lineIdx = clusterStatics.lineIdx[i]
@@ -720,7 +742,6 @@ internal fun ExpressiveWordAnimation(
                 val charLp = clusterCharLp[i]
                 val charScaleX = clusterScaleX[i]
                 val charScaleY = clusterScaleY[i]
-                val shouldGlow = wordIdx != -1 && !isWordSung && sungFactor > 0.001f
 
                 var waveOffset = 0f
                 if (wordIdx != -1 && hyphenGroups.hasGroup[wordIdx] && !isWordSung && sungFactor > 0f) {
@@ -751,59 +772,18 @@ internal fun ExpressiveWordAnimation(
                         )
                     }
                 }) {
-                    if (shouldGlow) {
-                        val fadeFactor =
-                            (sungFactor * 5f).coerceIn(0f, 1f) * ((1f - sungFactor) * 8f).coerceIn(0f, 1f)
-                        val impactFactor = effWordBaseImpact[wordIdx] * fadeFactor
-                        if (impactFactor > 0.01f) {
-                            val glowAlpha = (0.35f * impactFactor).coerceIn(0f, 0.4f)
-                            val baseGlowRadius = maxGlowRadiusPx * impactFactor
-                            val glowColor = glowColorCache.get(expressiveAccent, glowAlpha)
-                            drawText(
-                                letterLayouts[i],
-                                color = glowColor,
-                                shadow = Shadow(glowColor, Offset.Zero, baseGlowRadius),
-                            )
+                    // Each glyph crossfades within one tone, so highlighting never shows a gradient edge, glow or hue shift.
+                    val glyphBrush =
+                        when {
+                            wordIdx == -1 || charLp <= 0f -> unlitBrush
+                            isWordSung || charLp >= 1f -> pastBrush
+                            else -> SolidColor(lerp(unlitColor, litColor, charLp))
                         }
-                    }
-
-                    val baseAlpha =
-                        if (isWordSung || charLp >= 1f) {
-                            1f
-                        } else {
-                            effFocusedAlpha + (1f - effFocusedAlpha) * sungFactor
-                        }
-
-                    if (!isWordSung && charLp > 0f && charLp < 1f && cWidth > 0.5f) {
-                        val fXL = cWidth * charLp
-                        val eW = (cWidth * 0.45f).coerceAtLeast(1f)
-                        val baseColor = baseColorCache.get(expressiveAccent, baseAlpha)
-                        val wipeBrush =
-                            Brush.linearGradient(
-                                0f to litColor,
-                                1f to baseColor,
-                                start = Offset(fXL - eW, 0f),
-                                end = Offset(maxOf(fXL - eW + 0.5f, fXL), 0f),
-                            )
-                        drawText(
-                            textLayoutResult = letterLayouts[i],
-                            brush = wipeBrush,
-                            shadow = LyricsClearShadow,
-                        )
-                    } else {
-                        val targetAlpha = if (wordIdx == -1) effFocusedAlpha else baseAlpha
-                        val brush =
-                            when {
-                                targetAlpha >= 0.999f -> pastBrush
-                                targetAlpha == unfocusedAlphaVal -> unlitBrush
-                                else -> SolidColor(baseColorCache.get(expressiveAccent, targetAlpha))
-                            }
-                        drawText(
-                            textLayoutResult = letterLayouts[i],
-                            brush = brush,
-                            shadow = LyricsClearShadow,
-                        )
-                    }
+                    drawText(
+                        textLayoutResult = letterLayouts[i],
+                        brush = glyphBrush,
+                        shadow = LyricsClearShadow,
+                    )
                 }
 
                 lineCurrentPushes[lineIdx] += cWidth * (charScaleX - 1f)

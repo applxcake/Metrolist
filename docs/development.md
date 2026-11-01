@@ -80,11 +80,21 @@ The shared Now Playing artist field opens the existing artist picker when multip
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
 
+The shared account popup opens Switch Channel from the profile picture. The account chip contains the logout button and retains its confirmation dialog. A smaller token-login row connects directly below the chip. Android, desktop and iOS share the grouped token form, including token visibility, privacy warnings and validation. Check avatar keyboard and screen-reader actions, logout cancel/confirm, and token editing at narrow widths and large text sizes.
+
 Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
 
-The shared artist screen provides previous/next buttons and a draggable horizontal scrollbar for overflowing song and artwork carousels. The controls follow the layout direction and scroll boundaries; Shift+wheel and direct dragging remain available. Verify mouse dragging, scrollbar seeking, page snapping and RTL on Android desktop and desktop builds.
+History keeps its search field visible while a query is active on Android, desktop and iOS, including when no songs match or a search is loading or fails. An empty search result uses the no-results message; the no-playback-history state is reserved for an empty history without a query. Verify that an unmatched query can be edited and cleared without leaving History.
+
+The shared carousel controls show previous/next buttons and a draggable horizontal scrollbar only on desktop, when song or artwork carousels overflow. Android and iOS omit both controls and their reserved side padding. The controls follow the layout direction and scroll boundaries; Shift+wheel and direct dragging remain available. Verify mouse dragging, scrollbar seeking, page snapping and RTL on desktop, and touch paging without controls on Android and iOS.
+
+Android Auto lists **Shuffle** before the songs in playlists, albums, Liked songs and Downloads. Selecting it starts the collection at a random song with shuffle enabled and every other occurrence upcoming. Turning shuffle off keeps the current song and restores collection order for the upcoming songs. The action occupies the first browse row; song IDs retain their collection positions. Verify selection and pagination on an Android Auto head unit or Desktop Head Unit.
 
 Android Auto exposes **Add to queue** on songs in Home, History, Library and playlists when the host supports browse actions. It appends the selected song through the existing queue handler, preserves active playback, filters unavailable offline content and respects Listen Together guest playback locks. Verify the button and queue behavior on an Android Auto head unit or Desktop Head Unit.
+
+The shared phone landscape player keeps playback and bottom actions outside the scrolling metadata area. Classic and Vintage use compact 48 dp playback buttons in short windows, matching the other player styles. Rotation resets layout-dependent visibility offsets, and cancelled sheet drags return to the current anchor dimensions. Verify every player style in portrait, landscape and back, including rotation during a drag, large fonts, lyrics, an open queue and both Android navigation modes.
+
+Android Auto playlist song selections use the same persistent-shuffle policy as phone playback. With **Persistent shuffle** enabled, selecting a song in a new queue keeps active shuffle and starts that selected occurrence. Verify this on an Android Auto head unit or Desktop Head Unit with the setting enabled and disabled.
 
 The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
@@ -108,7 +118,7 @@ Player-driven keyboard suppression in Android search uses actual expansion; tran
 
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
-Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available.
+Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. On desktop, shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available on all platforms.
 
 Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
 
@@ -118,13 +128,25 @@ The shared mobile player shows only the song/video toggle spinner during a visib
 
 The song Save action in search's top result opens the existing playlist picker on Android, desktop and iOS. The three-dot action opens the song menu. Verify both actions in compact and wide layouts.
 
+In the stacked search Top results card, the artist row uses the same 8 dp row padding, 56 dp thumbnail and 16 dp text gap as the related songs. The artist keeps its configured artwork shape on Android, desktop and iOS.
+
 The shared Library screen offers a Tracks category for saved local and synced library songs. It excludes podcast episodes and collection shortcuts, remembers its selection and sorting, and uses the existing song playback and menu actions. The unfiltered library continues to show collections; library search can also return matching songs.
+
+Library manual reorder buttons use horizontal arrows in grid view, mirrored for right-to-left layouts, and vertical arrows in list view.
 
 Desktop artist subscription changes update the label immediately and roll back on failure. Artist browse requests that overlap a subscription change cannot replace that state; refreshes started after the change completes can reconcile it with the server.
 
 In shared playlist reorder mode, dragging the handle moves a song without a long press, while holding the song row starts a drag. Tapping the handle opens movement commands, also available on TV. Verify these gestures on an editable playlist and Liked Songs, including dragging across several positions and checking the saved order after reopening.
 
 Keep playlist scrolling enabled throughout a reorder gesture: the reorder handler consumes movement. On desktop, disabling scrolling when a drag starts removes the mouse-scroll pointer node and cancels the child drag before it can move a song. Verify both the wide two-panel and narrow single-column layouts, including a short playlist that does not scroll, dragging in both directions, and wheel scrolling between drags.
+
+## Settings structure
+
+Android, desktop and iOS use the shared settings registry. Appearance keeps theme and grid controls near the top, with player styling, navigation and gestures on subpages. Advanced appearance contains display scaling and desktop window behavior. Desktop uses the shared Player style page, including its desktop-only artwork cropping and control placement options.
+
+Playback keeps audio quality, normalization, speed and transitions on the main page. Queue options have their own page; Advanced playback contains pitch, progressive seeking and audio processing controls. The equalizer is also available from settings home. Content keeps language and filters on the main page, moves section visibility and automatic playlist shortcuts into Home and library, and puts artist details and artwork sources in Advanced content. Lyrics keeps behavior, translation shortcuts and text size near the top, with timing and detailed layout controls under Advanced lyrics.
+
+The organization step moves existing registrations, including their callbacks and prerequisites, into registered subpages. Search indexes those pages and opens the matching control directly. Preference keys and values are unchanged. Verify navigation and Back, search for a moved control, disabled prerequisites, large text and window resizing on each platform.
 
 ## Make and check a change
 
@@ -182,9 +204,11 @@ Gateway handshakes time out after 15 seconds, cancel the pending socket and retr
 
 Automatic lyrics translation detects main and background vocals independently when background vocals are present. Only vocals needing translation are sent to the translator, and each result appears beneath its vocal in the shared lyrics view. The translation cache includes both vocal sources and distinguishes forced requests from automatic decisions. Keyless and DeepL providers retain their existing translation behavior; unchanged results are hidden.
 
-Automatic lyrics loading on Android, iOS and desktop displays usable provider results as they arrive, then replaces them only when the existing timing-quality and provider-priority ranking improves. The final result is cached; translation, romanization and video retiming follow the completed search. Changing tracks or selecting lyrics manually cancels automatic updates.
+Lyrics loading on Android, iOS and desktop uses the first usable source in the configured provider order, even when a later source has richer timing. Cached automatic results remain available offline but cannot outrank an earlier provider. Changing the source order reloads visible lyrics for the current song. Each candidate includes cached translations and dictionary-free local romanization before display. When enrichment needs Japanese dictionary preparation and no lyrics are displayed, plain lyrics are published first so downloading or initializing the dictionary cannot hide them. Existing lyrics, including their translations and video timing, stay visible while a replacement prepares its dictionary. Enrichment then replaces only the displayed entries, preserving source timestamps and the current request's metadata; cancelled requests cannot publish late results, and late enrichment of the same candidate cannot overwrite its video timeline or provider. The final result is cached; missing remote translations and video retiming follow the completed search. Songwriter lookups run independently and cannot delay enrichment. Changing tracks or selecting lyrics manually cancels automatic updates.
 
 Lyrics settings include a persistent global offset, added to each song or video’s saved adjustment on every playback surface. Positive values advance lyrics and negative values delay them. Highlighting, scrolling, captions and lyric-tap seeking use the combined offset; the player’s offset editor still changes only the current song or video. Resetting either offset leaves the other intact.
+
+Lyrics activation and completion follow source timestamps on Android and desktop; scroll animation lead does not advance vocal boundaries. Lyprio JSON line timing without an end uses the next line start, or the song duration for the final line when available. Legacy LRC offsets shift source timestamps with the same sign as Lyprio's converter, independently of saved song/global playback adjustments. Enhanced LRC uses the next line for a missing final-word end and preserves explicit word ends. Position interpolation uses elapsed monotonic time, including delayed ticks, and resets immediately on backward seeks. Neither platform adds a fixed output-latency offset: Android reads Media3's playback position and desktop reads played audio frames. Verify perceived sync on speakers and Bluetooth, at changed speeds and after seek, pause and resume.
 
 The Add to playlist pickers on Android, iOS and desktop share a saved sort preference independent of library sorting. They offer name, date added, last updated and song count in either direction, and reapply the selected order after database or remote refreshes. Playlists with unavailable date or count metadata sort last in either direction.
 
@@ -200,7 +224,7 @@ Statistics retains its rolling presets and also supports inclusive custom dates 
 
 Statistics can export a PNG preview with the selected period, listening totals, and the top three tracks, albums and artists from local history. Desktop saves the image through the file chooser; Android and iOS open the system share sheet. Export is unavailable while statistics are loading, after a load failure, or for an empty period. The preview keeps the snapshot selected when it was opened.
 
-Automatic lyrics searches let fallback providers start after Lyprio's three-second grace period, but keep its pending result eligible until its existing 50-second timeout. Selection still ranks word timing above line timing above plain text, with provider order breaking ties. The final selection is cached only after the pending search completes; this also applies to refetches. Automatic cached lyrics remain candidates while providers can improve their timing or win an equal-quality tie; saved manual selections and local edits remain protected. Offline lookups retain usable cached lyrics. Live-video request order does not change selection priority. Native videos use the same automatic selector, and video-specific sources used during retiming compete by quality and configured order without replacing a better source with lower-quality captions.
+Lyrics searches retain Lyprio's three-second fallback grace period and existing 50-second timeout, but its pending result wins over lower-priority fallbacks regardless of timing quality. Other providers retain their existing per-provider timeout. The final selection is cached only after the pending search completes; this also applies to refetches. Saved per-song selections and local edits remain protected. Live-video request order does not change selection priority. Native videos use the same selector, and video-specific sources used during retiming also respect configured provider priority.
 
 Lyrics editors on Android, desktop and iOS include generated translations alongside the original lyrics. Text MLX uses `[translatedLyrics]`; JSON MLX uses each line's `translatedText`. Editing preserves source timing and metadata, and embedded translations take precedence over subsequent AI enrichment. Unsaved generated translations remain in the separate translation cache.
 

@@ -57,8 +57,8 @@
     <string name="completed_downloads">पूरे किए गए डाउनलोड</string>
     <string name="download_completion_summary">%1$d डाउनलोड हो गये और %2$d नहीं हो पाए</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">%1$d में से %2$d गाना डाउनलोड हो गया,%3$d नहीं हो पाया।</item>
-        <item quantity="other">%1$d में से %2$d गाने डाउनलोड हो गये,%3$d नहीं हो पाए।</item>
+        <item quantity="one">%2$d में से %1$d गाना डाउनलोड हो गया,%3$d नहीं हो पाया।</item>
+        <item quantity="other">%2$d में से %1$d गाने डाउनलोड हो गये,%3$d नहीं हो पाए।</item>
     </plurals>
     <string name="download_pause_all">सारे रोकें</string>
     <string name="download_resume_all">सारे फिर से शुरू करें</string>

@@ -65,13 +65,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
-import com.metrolist.shared.generated.resources.add_to_playlist
-import com.metrolist.shared.generated.resources.adjust_audio_equalizer
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.blocked_artists_count
 import com.metrolist.shared.generated.resources.could_not_queue_download
-import com.metrolist.shared.generated.resources.dislike_song
 import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.download_not_found
 import com.metrolist.shared.generated.resources.equalizer
@@ -84,21 +80,16 @@ import com.metrolist.shared.generated.resources.music_video_resolution_desc
 import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.queued_song
-import com.metrolist.shared.generated.resources.remove_dislike
 import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.removed_dislike
 import com.metrolist.shared.generated.resources.removed_download
-import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.song_details
-import com.metrolist.shared.generated.resources.start_radio
-import com.metrolist.shared.generated.resources.suggest_to_host
 import com.metrolist.shared.generated.resources.suggested_to_host
 import com.metrolist.shared.generated.resources.system_equalizer
 import com.metrolist.shared.generated.resources.system_equalizer_unavailable
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unknown_artist
-import com.metrolist.shared.generated.resources.view_album
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.previewAspectRatio
@@ -114,8 +105,15 @@ import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
+import com.metrolist.shared.ui.menu.albumNavigationMenuAction
 import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
+import com.metrolist.shared.ui.menu.blockArtistMenuAction
+import com.metrolist.shared.ui.menu.dislikeMenuAction
+import com.metrolist.shared.ui.menu.equalizerMenuAction
+import com.metrolist.shared.ui.menu.songPrimaryActions
+import com.metrolist.shared.ui.menu.suggestToHostMenuAction
+import com.metrolist.shared.ui.menu.tempoPitchMenuAction
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -320,43 +318,18 @@ fun PlayerMenu(
                 item {
                     PlayerMenuPrimaryActions(
                         actions =
-                            listOfNotNull(
-                                currentSong
-                                    ?.takeUnless {
-                                        isGuest
-                                    }?.let { song ->
-                                        PlayerMenuAction(
-                                            MetrolistIcons.Outlined.Sensors,
-                                            stringResource(
-                                                Res.string.start_radio,
-                                            ),
-                                            onClick = {
-                                                playerViewModel.startRadio(song.toSongItem())
-                                                onDismiss()
-                                            },
-                                        )
-                                    },
-                                PlayerMenuAction(
-                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
-                                    stringResource(Res.string.add_to_playlist),
-                                ) {
+                            songPrimaryActions(
+                                onDismiss = onDismiss,
+                                isGuest = isGuest,
+                                onStartRadio = currentSong?.let { song -> { playerViewModel.startRadio(song.toSongItem()) } },
+                                onAddToPlaylist = {
                                     currentSong?.toSongItem()?.let { song ->
                                         addToPlaylist(listOf(song))
                                         onDismiss()
                                     }
                                 },
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Share,
-                                    title = stringResource(Res.string.share),
-                                    onLongClick = {
-                                        playerViewModel.copySongLink(true)
-                                        onDismiss()
-                                    },
-                                    onClick = {
-                                        playerViewModel.shareSong()
-                                        onDismiss()
-                                    },
-                                ),
+                                onShare = playerViewModel::shareSong,
+                                onAltShare = { playerViewModel.copySongLink(true) },
                             ),
                     )
                 }
@@ -366,20 +339,10 @@ fun PlayerMenu(
                         PlayerMenuActionGroup(
                             actions =
                                 listOf(
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
-                                        title = stringResource(Res.string.suggest_to_host),
-                                        onClick = {
-                                            currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    suggestedToHostText,
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            onDismiss()
-                                        },
-                                    ),
+                                    suggestToHostMenuAction(onDismiss) {
+                                        currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
+                                        Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
+                                    },
                                 ),
                         )
                     }
@@ -391,19 +354,11 @@ fun PlayerMenu(
                         actions =
                             buildList {
                                 artistAction?.let(::add)
-                                currentSong?.albumId?.let { albumId ->
-                                    add(
-                                        PlayerMenuAction(
-                                            icon = MetrolistIcons.Outlined.Album,
-                                            title = stringResource(Res.string.view_album),
-                                            description = currentSong.album?.takeIf { it.isNotBlank() },
-                                            onClick = {
-                                                onNavigateToAlbum(albumId)
-                                                onDismiss()
-                                            },
-                                        ),
-                                    )
-                                }
+                                albumNavigationMenuAction(
+                                    onDismiss,
+                                    currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                                    currentSong?.album?.takeIf { it.isNotBlank() },
+                                )?.let(::add)
                                 add(
                                     PlayerMenuAction(
                                         icon = MetrolistIcons.Outlined.Info,
@@ -495,41 +450,30 @@ fun PlayerMenu(
                                         },
                                     ),
                                 )
-                                add(
-                                    PlayerMenuAction(
-                                        icon = if (isDisliked) MetrolistIcons.Filled.ThumbDown else MetrolistIcons.Outlined.ThumbDown,
-                                        title = stringResource(if (isDisliked) Res.string.remove_dislike else Res.string.dislike_song),
-                                        onClick = {
-                                            playerViewModel.toggleDislikeCurrentSong()
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    if (isDisliked) removedDislikeText else dislikedText,
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            onDismiss()
-                                        },
-                                    ),
-                                )
-                                if (firstArtistId != null) {
-                                    add(
-                                        PlayerMenuAction(
-                                            icon = MetrolistIcons.Outlined.Block,
-                                            title = stringResource(Res.string.block_artist),
-                                            description = artistName,
-                                            onClick = {
+                                dislikeMenuAction(
+                                    isDisliked,
+                                    onDismiss,
+                                    onDislike = {
+                                        playerViewModel.toggleDislikeCurrentSong()
+                                        Toast
+                                            .makeText(
+                                                context,
+                                                if (isDisliked) removedDislikeText else dislikedText,
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                    },
+                                )?.let(::add)
+                                blockArtistMenuAction(
+                                    onDismiss,
+                                    onBlockArtist =
+                                        firstArtistId?.let {
+                                            {
                                                 playerViewModel.blockCurrentArtist()
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        blockedArtistText,
-                                                        Toast.LENGTH_SHORT,
-                                                    ).show()
-                                                onDismiss()
-                                            },
-                                        ),
-                                    )
-                                }
+                                                Toast.makeText(context, blockedArtistText, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                    description = artistName,
+                                )?.let(::add)
                             },
                     )
                 }
@@ -554,12 +498,7 @@ fun PlayerMenu(
                     PlayerMenuActionGroup(
                         actions =
                             listOfNotNull(
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.BarChart,
-                                    title = stringResource(Res.string.equalizer),
-                                    description = stringResource(Res.string.adjust_audio_equalizer),
-                                    onClick = { showEqualizer = true },
-                                ),
+                                equalizerMenuAction(onOpen = { showEqualizer = true }),
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Equalizer,
                                     title = stringResource(Res.string.system_equalizer),
@@ -572,14 +511,7 @@ fun PlayerMenu(
                                         }
                                     },
                                 ),
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Tune,
-                                    title =
-                                        stringResource(
-                                            if (Settings.shared.varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch,
-                                        ),
-                                    onClick = { showPlaybackSpeed = true },
-                                ),
+                                tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
                             ),
                     )
                 }

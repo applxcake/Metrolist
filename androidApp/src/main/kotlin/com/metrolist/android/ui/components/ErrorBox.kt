@@ -19,11 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
 import com.metrolist.shared.generated.resources.error_occurred
+import com.metrolist.shared.ui.theme.MdSpacing
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -36,14 +35,14 @@ fun ErrorBox(error: String) {
     Column {
         Text(stringResource(Res.string.error_occurred))
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(MdSpacing.xs))
 
         SelectionContainer(
             Modifier
                 .background(
                     MaterialTheme.colorScheme.surfaceContainer,
                     MaterialTheme.shapes.extraSmall,
-                ).padding(16.dp)
+                ).padding(MdSpacing.sm)
                 .horizontalScroll(rememberScrollState())
                 .clickable(
                     onClick = {
@@ -55,10 +54,9 @@ fun ErrorBox(error: String) {
             Text(
                 text = error,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(end = 48.dp),
+                modifier = Modifier.padding(end = MdSpacing.xl),
             )
         }
     }

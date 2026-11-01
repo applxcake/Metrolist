@@ -57,6 +57,7 @@ class AndroidDeviceConnectPlaybackTest {
                 val currentSong = MutableStateFlow<SongItem?>(null)
                 val resource = MutableStateFlow<PlaybackResource?>(null)
                 val wantsPlayback = MutableStateFlow(false)
+                var appliedPitch: Float? = null
                 var preparations = 0
                 var saves = 0
                 val player =
@@ -95,6 +96,11 @@ class AndroidDeviceConnectPlaybackTest {
                             }
 
                             "cancelNext", "setPlaybackSpeed", "pause" -> {
+                                Unit
+                            }
+
+                            "setPlaybackPitch" -> {
+                                appliedPitch = args!![0] as Float
                                 Unit
                             }
 
@@ -147,11 +153,12 @@ class AndroidDeviceConnectPlaybackTest {
                         onDiscordUpdate = {},
                     )
                 val desiredQueue = MusicQueue().apply { setQueue(listOf(song)) }.snapshot()
-                val snapshot = DcPlaybackSnapshot("session", 1, 1, 1, DcLocalPlaybackState(queue = desiredQueue))
+                val snapshot = DcPlaybackSnapshot("session", 1, 1, 1, DcLocalPlaybackState(queue = desiredQueue, pitch = 0.75f))
                 var current = true
                 val applying = launch { playback.port.apply(snapshot, 0) { current } }
                 runCurrent()
                 assertTrue(requested.isCompleted)
+                assertEquals(0.75f, appliedPitch)
                 assertEquals(desiredQueue, queueState.value)
                 assertFalse(playback.syncTargetLoaded)
                 if (release) playback.release() else current = false

@@ -9,9 +9,12 @@ import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.sun.jna.platform.win32.Crypt32Util
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.AccessDeniedException
 import java.nio.file.AtomicMoveNotSupportedException
@@ -22,11 +25,11 @@ import java.nio.file.attribute.PosixFilePermission
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
-import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -125,7 +128,7 @@ internal actual fun defaultKmpSettings(): KmpSettings {
             }
         }
 
-    if (!secretStore.recoveryPending) {
+    if (!secretStore.recoveryPending && canReplaceSettingsFile(settingsFile) && canReplaceSettingsFile(secretsFile)) {
         migratePublicSecrets(publicProperties, secretStore, settingsFile)
         migrateLegacyPreferences(publicProperties, secretStore, settingsFile)
     }
@@ -738,6 +741,7 @@ internal class LinuxSecretServiceStore(
         synchronized(ioLock) {
             if (!isPending && !needsSync) return true
             try {
+                check(canReplaceSettingsFile(legacyFile)) { "Cannot replace an unpreserved corrupt credentials file" }
                 val tool =
                     secretToolPath ?: findSecretTool() ?: run {
                         System.err.println(
@@ -903,12 +907,15 @@ internal class MacOsKeychainSecretStore(
             if (bytes.startsWith(MAC_ENCRYPTED_FILE_MAGIC)) {
                 try {
                     decrypt(bytes).inputStream().use { properties.load(it) }
-                } catch (error: AEADBadTagException) {
+                } catch (error: Exception) {
                     preserveUnreadableSecrets(file, error, "macOS")
+                    properties.clear()
                 }
             } else {
-                bytes.inputStream().use { properties.load(it) }
-                shouldMigrate = true
+                readProperties(file)?.let {
+                    properties.putAll(it)
+                    shouldMigrate = true
+                }
             }
         }
 
@@ -1114,15 +1121,8 @@ private fun preserveUnreadableSecrets(
     error: Exception,
     platform: String,
 ) {
-    val backup = Files.createTempFile(file.toPath().toAbsolutePath().parent, "${file.name}.", ".bak")
-    try {
-        Files.move(file.toPath(), backup, StandardCopyOption.REPLACE_EXISTING)
-        restrictToOwner(backup.toFile(), false)
-    } catch (backupError: Exception) {
-        backupError.addSuppressed(error)
-        throw backupError
-    }
-    System.err.println("Preserved unreadable $platform secrets at $backup: ${error.javaClass.simpleName}")
+    preserveCorruptSettingsFile(file, error)
+    settingsRecoveryWarning("Starting with empty $platform credentials after an unreadable file.")
 }
 
 private fun encryptWindowsSecrets(input: ByteArray): ByteArray =
@@ -1248,14 +1248,66 @@ private fun Properties.asMutableStringMap(): MutableMap<String, String> =
         override fun containsKey(key: String): Boolean = this@asMutableStringMap.containsKey(key)
     }
 
-private fun loadProperties(file: File): Properties =
-    Properties().apply {
-        if (file.exists() && file.length() > 0L) {
-            file.inputStream().use { load(it) }
-        }
-    }
+private val unpreservedSettingsFiles = ConcurrentHashMap.newKeySet<Path>()
 
-internal fun loadPublicProperties(file: File): Properties = loadProperties(pendingFile(file).takeIf(File::exists) ?: file)
+private fun settingsPath(file: File): Path = file.toPath().toAbsolutePath().normalize()
+
+private fun canReplaceSettingsFile(file: File): Boolean =
+    settingsPath(file) !in unpreservedSettingsFiles && settingsPath(pendingFile(file)) !in unpreservedSettingsFiles
+
+private fun settingsRecoveryWarning(message: String) {
+    // Settings load before AppLogger; the diagnostic event log is independent of settings initialization.
+    PlaybackEventLog.warn(PlaybackEventKind.RECOVERY, message)
+    System.err.println(message)
+}
+
+private fun preserveCorruptSettingsFile(
+    file: File,
+    error: Exception,
+) {
+    try {
+        val backup = Files.createTempFile(settingsPath(file).parent, "${file.name}.corrupt-${System.currentTimeMillis()}-", ".bak")
+        restrictToOwner(backup.toFile(), false)
+        // Copy first: a failed backup must leave the original available for manual recovery.
+        file.inputStream().use { input ->
+            backup.toFile().outputStream().use { output ->
+                input.copyTo(output)
+                output.fd.sync()
+            }
+        }
+        Files.delete(file.toPath())
+        unpreservedSettingsFiles.remove(settingsPath(file))
+        settingsRecoveryWarning("Preserved unreadable ${file.name} as ${backup.fileName} (${error.javaClass.simpleName}).")
+    } catch (backupError: Exception) {
+        unpreservedSettingsFiles.add(settingsPath(file))
+        settingsRecoveryWarning(
+            "Could not preserve unreadable ${file.name} (${backupError.javaClass.simpleName}); keeping the original and blocking replacement.",
+        )
+    }
+}
+
+private fun readProperties(file: File): Properties? {
+    if (!file.exists()) return null
+    return try {
+        Properties().apply { file.inputStream().use { load(it) } }
+    } catch (error: IllegalArgumentException) {
+        preserveCorruptSettingsFile(file, error)
+        null
+    } catch (error: IOException) {
+        unpreservedSettingsFiles.add(settingsPath(file))
+        settingsRecoveryWarning("Cannot read ${file.name} (${error.javaClass.simpleName}); keeping the original and blocking replacement.")
+        null
+    }
+}
+
+private fun loadProperties(file: File): Properties = readProperties(file) ?: Properties()
+
+internal fun loadPublicProperties(file: File): Properties {
+    val pending = readProperties(pendingFile(file))
+    // Inspect both files so a valid pending snapshot cannot overwrite an unpreserved corrupt main file.
+    val main = readProperties(file)
+    return pending ?: main ?: Properties()
+}
 
 private fun pendingFile(file: File): File = File(file.parentFile, ".${file.name}.pending")
 
@@ -1267,37 +1319,44 @@ private fun ensureFileExists(file: File) {
     restrictToOwner(file, false)
 }
 
-private fun atomicStore(
+internal fun atomicStore(
     file: File,
     properties: Properties,
     comment: String,
     deferAccessDenied: Boolean = false,
+    replace: (Path, Path) -> Unit = ::moveReplacing,
 ) {
     val bytes =
         ByteArrayOutputStream().use { output ->
             properties.store(output, comment)
             output.toByteArray()
         }
-    atomicWrite(file, bytes, deferAccessDenied)
+    atomicWrite(file, bytes, deferAccessDenied, replace)
 }
 
 private fun atomicWrite(
     file: File,
     bytes: ByteArray,
     deferAccessDenied: Boolean = false,
+    replace: (Path, Path) -> Unit = ::moveReplacing,
 ) {
+    check(canReplaceSettingsFile(file)) { "Cannot replace an unpreserved corrupt settings file" }
     file.parentFile?.mkdirs()
     val temp = Files.createTempFile(file.parentFile.toPath(), ".${file.name}.", ".tmp")
     try {
         restrictToOwner(temp.toFile(), false)
         // Bound native write buffers instead of allocating one as large as the settings payload.
-        temp.toFile().outputStream().use { bytes.inputStream().copyTo(it) }
+        temp.toFile().outputStream().use { output ->
+            bytes.inputStream().copyTo(output)
+            // A rename alone can publish cached, incomplete contents after a power loss.
+            output.fd.sync()
+        }
         // Stage a complete public snapshot so a denied replacement can be recovered on the next launch.
         val staged = if (deferAccessDenied) pendingFile(file).toPath() else file.toPath()
-        moveReplacing(temp, staged)
+        replace(temp, staged)
         if (deferAccessDenied) {
             try {
-                moveReplacing(staged, file.toPath())
+                replace(staged, file.toPath())
             } catch (e: AccessDeniedException) {
                 System.err.println("Metrolist desktop settings replacement deferred: ${e.message}")
             }

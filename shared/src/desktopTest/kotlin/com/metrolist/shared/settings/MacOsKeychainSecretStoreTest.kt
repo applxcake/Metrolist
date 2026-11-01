@@ -17,6 +17,29 @@ import kotlin.test.assertTrue
 
 class MacOsKeychainSecretStoreTest {
     @Test
+    fun malformedPlaintextCredentialsArePreservedBeforeMigration() {
+        val directory = createTempDirectory("metrolist-macos-corrupt").toFile()
+        try {
+            val file =
+                File(directory, "secrets.properties").apply {
+                    writeText("innerTubeCookie=partial-secret\nvisitorData=\\u12")
+                }
+            val original = file.readBytes()
+            val keychain = TestKeychain()
+            val store = MacOsKeychainSecretStore(file, keychain::run)
+            assertTrue(store.keys().isEmpty())
+            val backup = directory.listFiles()!!.single { it.name.startsWith("secrets.properties.corrupt-") }
+            assertContentEquals(original, backup.readBytes())
+            store.put("innerTubeCookie", "new-session")
+            store.flush()
+            assertEquals("new-session", MacOsKeychainSecretStore(file, keychain::run).get("innerTubeCookie"))
+            assertContentEquals(original, backup.readBytes())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun resetKeychainPreservesUnreadableCredentialsAndAllowsStartupAndNewLogin() {
         val directory = createTempDirectory("metrolist-macos-secrets").toFile()
         try {

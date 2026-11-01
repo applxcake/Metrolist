@@ -556,6 +556,12 @@ class AutomotivePlaybackRequestGate internal constructor(
     private var pendingApplication: PendingApplication? = null
 
     @Synchronized
+    internal fun cancelPendingRequests() {
+        generation++
+        pendingApplication = null
+    }
+
+    @Synchronized
     internal fun start(isGuestPlaybackLocked: Boolean): Long {
         val requestGeneration = ++generation
         pendingApplication = null

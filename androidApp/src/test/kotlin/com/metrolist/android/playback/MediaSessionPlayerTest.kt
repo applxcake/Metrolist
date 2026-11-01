@@ -457,6 +457,40 @@ class MediaSessionPlayerTest {
     }
 
     @Test
+    fun `media session routes tempo and pitch to device connect`() {
+        val backend = RecordingPlaybackPlayer(listOf(song("track")))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val commands = mutableListOf<DcPlaybackCommand>()
+        var locked = false
+        try {
+            val adapter =
+                MediaSessionPlayer(
+                    backend.player,
+                    MutableStateFlow(Player.REPEAT_MODE_OFF),
+                    isPlaybackLockedProvider = { locked },
+                    isPlaybackLockedFlow = MutableStateFlow(false),
+                    scope = scope,
+                    deviceConnectInterceptor = { command, _ ->
+                        commands += command
+                        true
+                    },
+                )
+            adapter.playbackParameters = PlaybackParameters(1.25f, 0.75f)
+            assertEquals(
+                listOf(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = 1.25f), DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = 0.75f)),
+                commands,
+            )
+            assertEquals(PlaybackParameters.DEFAULT, adapter.playbackParameters)
+            locked = true
+            adapter.playbackParameters = PlaybackParameters(1f, 0.8f)
+            assertEquals(PlaybackParameters(1f, 0.8f), adapter.playbackParameters)
+            assertEquals(2, commands.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `media session keeps tempo and pitch independent`() {
         val backend = RecordingPlaybackPlayer(listOf(song("track")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())

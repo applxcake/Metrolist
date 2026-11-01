@@ -54,6 +54,11 @@ internal object MlxJsonParser {
                         endMs = it.endMs,
                     )
                 }
+            val lineStarts =
+                source.lines
+                    .mapNotNull { it.startMs }
+                    .distinct()
+                    .sorted()
             MlxDocument(
                 meta =
                     MlxMeta(
@@ -112,7 +117,11 @@ internal object MlxJsonParser {
                                 },
                             words = words,
                             agent = line.agent,
-                            endTime = line.endMs,
+                            endTime =
+                                line.endMs ?: words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: line.startMs?.let { start ->
+                                    lineStarts.getOrNull(lineStarts.binarySearch(start) + 1)
+                                        ?: source.song.durationMs?.takeIf { it > start }
+                                },
                             isBackground = line.background,
                             translatedText = line.translatedText,
                             romanizedText = line.romanizedText,

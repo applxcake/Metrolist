@@ -150,14 +150,12 @@
         <item quantity="other">%1$d canciones · %2$s</item>
     </plurals>
     <string name="suggested_tracks">Sugeridos</string>
-    <string name="playback_notification_channel_name">Playback</string>
     <string name="settings">Configuración</string>
     <string name="theme_mode">Tema</string>
     <string name="pure_black">Negro puro</string>
     <string name="lyrics_provided_by">Letra extraída de %1$s</string>
     <string name="lyrics_written_by">Autor: %1$s</string>
     <string name="lyrics_auto_scroll_btn">Desplazamiento automático</string>
-    <string name="squiggly">Squiggly</string>
     <string name="action_logout">Cerrar sesión</string>
     <string name="action_login">Iniciar sesión</string>
     <string name="action_not_now">En otro momento</string>
@@ -1346,8 +1344,6 @@
     <string name="spotify_import_imported_none">No se pudo importar ninguna de las listas de reproducción de Spotify seleccionadas.</string>
     <string name="spotify_import_canceled">Importación de Spotify cancelada después de %1$d de %2$d listas de reproducción.</string>
     <string name="spotify_import_all_already_in_destination">Todas las canciones coincidentes ya estaban en la lista de reproducción de destino.</string>
-    <string name="spotify_import_imported_songs">Se importaron %1$d canciones.</string>
-    <string name="spotify_imported_song">Se importó %1$d canción.</string>
     <string name="spotify_import_alert_title">Importación de Spotify</string>
     <string name="settings_localization">Localización</string>
     <string name="settings_content_language">Idioma de contenido predeterminado</string>

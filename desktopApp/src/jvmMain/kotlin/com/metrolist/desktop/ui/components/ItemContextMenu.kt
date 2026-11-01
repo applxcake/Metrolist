@@ -174,6 +174,7 @@ import com.metrolist.shared.ui.menu.ExpressiveMenuActionGroup
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuModel
+import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -318,20 +319,21 @@ fun AlbumContextMenu(
     MediaContextMenu(expanded = expanded, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
         val isPinned = album.id in HomeState.uiState.speedDialPinnedIds
+        val playbackActions =
+            MediaMenuPlaybackActions(
+                album,
+                playback,
+                withSongs = { action -> withMediaSongs(album, songs, action) },
+            )
         albumMediaMenuModel(
             album = album,
             onDismiss = onDismiss,
             isPinned = isPinned,
-            onPlay = { withMediaSongs(album, songs) { loaded -> playback.play(loaded.first(), loaded) } },
-            onShuffle = {
-                withMediaSongs(album, songs) { loaded ->
-                    val shuffled = loaded.shuffled()
-                    playback.play(shuffled.first(), shuffled)
-                }
-            },
+            onPlay = playbackActions::play,
+            onShuffle = playbackActions::shuffle,
             onShare = { AppState.copyToClipboard(ShareUrls.playlist(album.playlistId ?: album.id, isShiftDown())) },
-            onPlayNext = { withMediaSongs(album, songs, playback::playNext) },
-            onAddToQueue = { withMediaSongs(album, songs, playback::addToQueue) },
+            onPlayNext = playbackActions::playNext,
+            onAddToQueue = playbackActions::addToQueue,
             onAddToPlaylist = { withMediaSongs(album, songs) { PlayerState.showAddToPlaylistSongs = it } },
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(album.id) else HomeState.pinSpeedDialItem(album)
@@ -360,22 +362,23 @@ fun ArtistContextMenu(
         val playback = LocalPlaybackController.current
         val isPinned = artist.id in HomeState.uiState.speedDialPinnedIds
         val isBlocked = BlockedContent.isArtistBlocked(artist.id)
+        val playbackActions =
+            MediaMenuPlaybackActions(
+                artist,
+                playback,
+                withSongs = { action -> withMediaSongs(artist, emptyList(), action) },
+            )
         artistMediaMenuModel(
             artist = artist,
             onDismiss = onDismiss,
             isPinned = isPinned,
             isBlocked = isBlocked,
             isSubscribed = isSubscribed,
-            onPlay = { withMediaSongs(artist, emptyList()) { loaded -> playback.play(loaded.first(), loaded, songsOnly = true) } },
-            onShuffle = {
-                withMediaSongs(artist, emptyList()) { loaded ->
-                    val shuffled = loaded.shuffled()
-                    playback.play(shuffled.first(), shuffled, songsOnly = true)
-                }
-            },
+            onPlay = playbackActions::play,
+            onShuffle = playbackActions::shuffle,
             onShare = { AppState.copyToClipboard(ShareUrls.artist(artist.id, isShiftDown())) },
-            onPlayNext = { withMediaSongs(artist, emptyList(), playback::playNext) },
-            onAddToQueue = { withMediaSongs(artist, emptyList(), playback::addToQueue) },
+            onPlayNext = playbackActions::playNext,
+            onAddToQueue = playbackActions::addToQueue,
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(artist.id) else HomeState.pinSpeedDialItem(artist)
             },
@@ -449,6 +452,12 @@ fun PlaylistContextMenu(
             }
         val downloadProgress =
             loadedSongs?.let { playlistDownloadProgress(it, LibraryState.downloadStates, LibraryState.downloadProgress) } ?: 0
+        val playbackActions =
+            MediaMenuPlaybackActions(
+                playlist,
+                playback,
+                withSongs = { action -> withMediaSongs(playlist, actionSongs, action) },
+            )
         playlistMediaMenuModel(
             playlist = playlist,
             onDismiss = onDismiss,
@@ -457,21 +466,16 @@ fun PlaylistContextMenu(
             showPinAction = !isAuto,
             downloadState = downloadState,
             downloadProgress = downloadProgress,
-            onPlay = { withMediaSongs(playlist, actionSongs) { loaded -> playback.play(loaded.first(), loaded) } },
-            onShuffle = {
-                withMediaSongs(playlist, actionSongs) { loaded ->
-                    val shuffled = loaded.shuffled()
-                    playback.play(shuffled.first(), shuffled)
-                }
-            },
+            onPlay = playbackActions::play,
+            onShuffle = playbackActions::shuffle,
             onShare =
                 if (isLocal) {
                     null
                 } else {
                     { AppState.copyToClipboard(ShareUrls.playlist(playlist.id.removePrefix("VL"), isShiftDown())) }
                 },
-            onPlayNext = { withMediaSongs(playlist, actionSongs, playback::playNext) },
-            onAddToQueue = { withMediaSongs(playlist, actionSongs, playback::addToQueue) },
+            onPlayNext = playbackActions::playNext,
+            onAddToQueue = playbackActions::addToQueue,
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(playlist.id) else HomeState.pinSpeedDialItem(playlist)
             },
@@ -590,21 +594,22 @@ fun PodcastContextMenu(
     MediaContextMenu(expanded = expanded, offset = offset, onDismiss = onDismiss) {
         val playback = LocalPlaybackController.current
         val isPinned = podcast.id in HomeState.uiState.speedDialPinnedIds
+        val playbackActions =
+            MediaMenuPlaybackActions(
+                podcast,
+                playback,
+                withSongs = { action -> withMediaSongs(podcast, songs, action) },
+            )
         podcastMediaMenuModel(
             podcast = podcast,
             onDismiss = onDismiss,
             isPinned = isPinned,
             isSaved = isSaved,
-            onPlay = { withMediaSongs(podcast, songs) { loaded -> playback.play(loaded.first(), loaded) } },
-            onShuffle = {
-                withMediaSongs(podcast, songs) { loaded ->
-                    val shuffled = loaded.shuffled()
-                    playback.play(shuffled.first(), shuffled)
-                }
-            },
+            onPlay = playbackActions::play,
+            onShuffle = playbackActions::shuffle,
             onShare = { AppState.copyToClipboard("https://music.youtube.com/browse/${podcast.id}") },
-            onPlayNext = { withMediaSongs(podcast, songs, playback::playNext) },
-            onAddToQueue = { withMediaSongs(podcast, songs, playback::addToQueue) },
+            onPlayNext = playbackActions::playNext,
+            onAddToQueue = playbackActions::addToQueue,
             onTogglePin = {
                 if (isPinned) HomeState.unpinSpeedDialItem(podcast.id) else HomeState.pinSpeedDialItem(podcast)
             },

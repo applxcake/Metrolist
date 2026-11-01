@@ -1,5 +1,7 @@
 # Contributing to Metrolist
 
+To install the app, use the [installation guides](install/README.md): [Android](install/android.md), [iOS](install/ios.md), [Windows](install/windows.md), [macOS](install/macos.md) and [Linux](install/linux.md).
+
 Start with [development.md](development.md) to build the app and find the code for your change. Then run the relevant [checks](checks.md). Read [strings.md](strings.md) when adding UI text or changing translations.
 
 Contributor rules are in [AGENTS.md](../AGENTS.md).
@@ -11,7 +13,9 @@ Read these when working on the corresponding feature. They are not prerequisites
 | Area | Reference |
 | --- | --- |
 | Desktop packaging, login, logs and runtime | [Desktop](desktop.md) |
+| Package-manager recipes and distribution automation | [Distribution](distribution.md) |
 | Artwork, animated covers and system colors | [Rendering](rendering.md) |
+| Media menus, action ownership and platform differences | [Media menus](media-menus.md) |
 | Material 3 Expressive UI review and manual checks | [Expressive review](material-expressive-review.md) |
 | YouTube integration, pagination and live tests | [InnerTube](innertube.md) |
 | Cache, downloads and storage safety | [Audio caching](audio-cache.md) |

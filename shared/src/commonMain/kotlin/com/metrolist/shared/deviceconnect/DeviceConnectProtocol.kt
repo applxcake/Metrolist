@@ -136,6 +136,7 @@ data class DeviceInfoPayload(
     val model: String,
     val playbackVersion: Int = 0,
     val supportsPlaybackClock: Boolean = false,
+    val supportsPlaybackPitch: Boolean = false,
     val deviceType: String = DeviceConnectDeviceType.UNKNOWN.wireName,
 )
 

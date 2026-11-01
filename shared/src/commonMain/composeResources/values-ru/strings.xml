@@ -1383,8 +1383,6 @@
     <string name="spotify_import_imported_none">Не удалось импортировать ни один из выбранных Spotify плейлистов.</string>
     <string name="spotify_import_canceled">Импорт Spotify отменен после %1$d из %2$d плейлистов.</string>
     <string name="spotify_import_all_already_in_destination">Все сопоставленные песни уже были в назначенном плейлисте.</string>
-    <string name="spotify_import_imported_songs">Импортировано %1$d песен.</string>
-    <string name="spotify_imported_song">Импортировано %1$d песен.</string>
     <string name="spotify_import_alert_title">Импорт Spotify</string>
     <string name="settings_localization">Локализация</string>
     <string name="settings_content_language">Язык контента по умолчанию</string>

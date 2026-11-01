@@ -78,6 +78,7 @@ Use [development.md](docs/development.md) for setup and the code map. Before bui
 
 ## Implementation rules
 
+- DEFAULT (Standard) player seek bars must use the stock Material 3 `Slider`; never replace or restyle its thumb or track or change its dimensions. Passing the player palette through `colors` is the only allowed customization.
 - Read the connected code and its callers first. Reuse existing components and patterns. Fix shared causes in shared code.
 - Match existing style and use imports instead of inline fully qualified class names. Comment only non-obvious reasons.
 - Do not add placeholder values, hardcoded fallback strings or workaround hacks. Resolve configuration from settings or resources and preserve validation and error handling.
@@ -98,6 +99,7 @@ Use [development.md](docs/development.md) for setup and the code map. Before bui
 
 - Update backend tests to cover the new behavior. Do not add or maintain coded UI tests or trivial tests.
 - Build affected code and run relevant [checks](docs/checks.md) before review. Fix failures you introduce; report unrelated blockers without expanding scope.
+- After pushing, check the PR's CI jobs. A failing job is a real result: fix it, or report the job, failing step and log excerpt. Do not describe a failing or unfinished job as passing, absent or irrelevant, even when the failure comes from the base branch.
 - Format changed Kotlin with `ktlint --format`. Documentation-only edits need link checks and `git diff --check`, not an app rebuild.
 - Live YouTube tests are opt-in and never run in CI. Ask for device or emulator testing when backend checks are insufficient.
 - Review the final diff for unrelated changes, debug code and secrets. Report actual changes, commands, results and unverified behavior. Never invent verification.

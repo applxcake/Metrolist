@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcastBrowseId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -10,6 +11,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+internal fun PlaylistEntity.supportsDownloadPlaylistFilter(): Boolean {
+    if (isLocal || browseId == null) return true
+    val id = browseId.removePrefix("VL")
+    // Browse feeds do not expose complete playlist membership.
+    return !id.equals("RDPN", true) && !id.equals("SE", true) && !id.startsWith("FE") && !id.isPodcastBrowseId()
+}
 
 data class DownloadPlaylistFilterState(
     val playlist: PlaylistEntity? = null,
@@ -21,8 +29,8 @@ data class DownloadPlaylistFilterState(
 
     fun apply(songs: List<SongItem>): List<SongItem> {
         if (playlist == null) return songs
-        // Unknown membership must never classify downloads as absent.
-        val ids = songIds ?: return emptyList()
+        // Leave the filter unapplied until complete membership is available.
+        val ids = songIds ?: return songs
         return songs.filter { (it.id in ids) != exclude }
     }
 }

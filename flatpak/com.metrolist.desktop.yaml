@@ -12,12 +12,12 @@ build-options:
 
 finish-args:
   - --share=network
-  - --socket=wayland
+  - --share=ipc
   - --socket=x11
   - --socket=pulseaudio
-  - --talk-name=org.freedesktop.DBus
+  - --device=dri
   - --talk-name=org.freedesktop.secrets
-  - --own-name=org.mpris.MediaPlayer2.*
+  - --own-name=org.mpris.MediaPlayer2.metrolist
   - --filesystem=xdg-download:rw
   - --filesystem=xdg-music:rw
 

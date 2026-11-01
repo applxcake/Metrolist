@@ -24,7 +24,7 @@ class SettingsOrderingTest {
 
         val prioritized = groups.prioritized(SettingsPageId.LYRICS)
         assertEquals(
-            listOf("behavior", "display", "accessibility", "lyricsAdvanced", "alignment"),
+            listOf("behavior", "lyricsAdvanced", "display", "accessibility", "alignment"),
             prioritized.map { it.id },
         )
         assertEquals(

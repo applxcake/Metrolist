@@ -328,6 +328,20 @@ class PlaybackControllerTest {
     }
 
     @Test
+    fun localDurationKeepsCatalogSecondsAndRoundsUpOnlyWithoutMetadata() {
+        assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds = 198L, nativeDurationMs = 197_400L))
+        assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds = 198L, nativeDurationMs = 198_400L))
+        for (metadataSeconds in listOf(null, 0L, -1L)) {
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 197_400L))
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 197_999L))
+            assertEquals(198_000L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 198_000L))
+            assertEquals(0L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = 0L))
+            assertEquals(0L, preferredPlaybackDurationMs(metadataSeconds, nativeDurationMs = -1L))
+        }
+        assertEquals(Long.MAX_VALUE, preferredPlaybackDurationMs(null, Long.MAX_VALUE))
+    }
+
+    @Test
     fun localPlayHistoryHonorsThresholdAndPause() {
         assertFalse(isQualifiedLocalPlay(playTimeMs = 29_999L, thresholdSeconds = 30f, historyPaused = false))
         assertTrue(isQualifiedLocalPlay(playTimeMs = 30_000L, thresholdSeconds = 30f, historyPaused = false))

@@ -5,6 +5,7 @@ import com.metrolist.desktop.state.content.LibraryContentState
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.import_error_resolution_failed
+import com.metrolist.shared.generated.resources.playlist_import_success
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import java.util.Locale
 import java.util.logging.Logger
@@ -36,8 +38,6 @@ internal class DesktopPlaylistImportExecutor(
     private val importedNone: String,
     private val canceled: String,
     private val allAlreadyInDestination: String,
-    private val importedSongsFormat: String,
-    private val importedSongFormat: String,
 ) {
     fun importBatch(sourcePlaylists: List<SpotifyImportManager.LoadedPlaylist>) {
         onDismissRequest()
@@ -223,8 +223,9 @@ internal class DesktopPlaylistImportExecutor(
                     if (result.importedSongCount == 0) {
                         allAlreadyInDestination
                     } else {
-                        formatResource(
-                            if (result.importedSongCount == 1) importedSongFormat else importedSongsFormat,
+                        getPluralString(
+                            Res.plurals.playlist_import_success,
+                            result.importedSongCount,
                             result.importedSongCount,
                         )
                     },

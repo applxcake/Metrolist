@@ -27,6 +27,7 @@ internal fun validDcPlayback(state: DcLocalPlaybackState): Boolean {
 
 internal fun validDcPlaybackScalars(state: DcLocalPlaybackState): Boolean =
     state.positionMs >= 0 && state.durationMs >= 0 && state.speed.isFinite() && state.speed in 0.5f..2f &&
+        (state.pitch == null || (state.pitch.isFinite() && state.pitch in 0.5f..2f)) &&
         state.volume.isFinite() && state.volume in 0f..1f &&
         state.queue.currentIndex in -1..state.queue.displayedItems.lastIndex &&
         (!state.playing || state.queue.currentIndex >= 0)
@@ -107,6 +108,12 @@ internal fun reduceDcPlayback(
                 state.copy(speed = command.speed)
             }
 
+            DcPlaybackAction.PITCH -> {
+                val pitch = command.pitch ?: return null
+                if (!pitch.isFinite() || pitch !in 0.5f..2f) return null
+                state.copy(pitch = pitch)
+            }
+
             DcPlaybackAction.VOLUME -> {
                 val volume = command.volume ?: return null
                 if (!volume.isFinite() || volume !in 0f..1f) return null
@@ -149,7 +156,7 @@ internal fun reduceDcPlayback(
     }
     when (command.action) {
         DcPlaybackAction.PLAY, DcPlaybackAction.PAUSE, DcPlaybackAction.SEEK,
-        DcPlaybackAction.REPEAT, DcPlaybackAction.SPEED, DcPlaybackAction.VOLUME,
+        DcPlaybackAction.REPEAT, DcPlaybackAction.SPEED, DcPlaybackAction.PITCH, DcPlaybackAction.VOLUME,
         -> {
             return null
         }
@@ -185,7 +192,7 @@ internal fun reduceDcPlayback(
                 return null
             }
             queue.setQueue(command.songs, command.index)
-            if (command.enabled == true) queue.toggleShuffle()
+            if (command.enabled == true) queue.toggleShuffle(command.preserveHistory)
             select(queue.currentIndex.value, command.positionMs)
             next = next.copy(title = command.title, finite = command.finite)
         }

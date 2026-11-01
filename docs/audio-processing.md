@@ -26,6 +26,8 @@ Apple's current `AVPlayerItemSampleBufferOutput` API can provide decoded PCM for
 
 ## Verification
 
+iOS playback activates the audio session before resuming, but sets its category only when it differs from playback. This avoids requesting an audio-route reconfiguration on each resume. Verify repeated pause/resume on a device with streamed, downloaded and uploaded tracks, MetroEQ on and off, and speaker and headphone output. Also check resuming after an audio interruption.
+
 ```bash
 ./gradlew :shared:desktopTest --tests com.metrolist.shared.equalizer.EqualizerTest
 ./gradlew :shared:desktopTest --tests com.metrolist.shared.playback.ffmpeg.AudioRendererTest
@@ -37,5 +39,7 @@ Apple's current `AVPlayerItemSampleBufferOutput` API can provide decoded PCM for
 Builds and PCM tests do not verify perceived loudness or headphone behavior. Listen on real devices at low gain first, then check the upper range for clipping, distortion and device-specific limits.
 
 ## Tempo and pitch presets
+
+Android and desktop pitch sliders, including desktop Playback settings, use 0.05-semitone steps from -12 to +12 and display two decimal places with the system decimal separator. Playback speed also uses 0.05 steps and two decimal places. Tap either value in the player controls to enter an exact number using the system decimal separator. Speed accepts 0.5 to 2 and pitch accepts -12 to +12 semitones; invalid entries show the allowed range. Typed values retain their precision without snapping to slider steps. The minus and plus buttons adjust each value by 0.05 and stop at the limits. Pitch remains stored as a floating-point playback ratio, so existing preferences and presets need no migration.
 
 Android and desktop tempo/pitch controls can save named presets, apply both saved values with one tap, and delete presets after confirmation. Presets persist in `Settings.shared.tempoPitchPresets` and are included in settings backups. Applying a preset is disabled while playback speed is locked by Listen Together. Varispeed only allows presets whose speed and pitch values match; independent tempo/pitch presets remain available when varispeed is off.

@@ -1342,8 +1342,6 @@
     <string name="spotify_import_imported_none">Nu s-a putut importa niciunul dintre playlisturile Spotify selectate.</string>
     <string name="spotify_import_canceled">Importul Spotify a fost anulat după %1$d din %2$d (de) playlisturi.</string>
     <string name="spotify_import_all_already_in_destination">Toate melodiile potrivite au fost adăugate deja în playlistul-destinație.</string>
-    <string name="spotify_import_imported_songs">S-au importat %1$d (de) melodii.</string>
-    <string name="spotify_imported_song">S-a importat %1$d melodie.</string>
     <string name="spotify_import_alert_title">Import Spotify</string>
     <string name="settings_localization">Localizare</string>
     <string name="settings_content_language">Limba prestabilită a conținutului</string>

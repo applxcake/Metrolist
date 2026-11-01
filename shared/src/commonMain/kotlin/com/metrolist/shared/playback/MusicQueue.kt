@@ -336,15 +336,20 @@ class MusicQueue {
         publishSnapshot()
     }
 
-    fun toggleShuffle() {
+    fun toggleShuffle(preserveHistory: Boolean = true) {
         if (displayedEntries.isEmpty()) return
-        val prefix = displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
+        val prefix =
+            if (preserveHistory || isShuffled) {
+                displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
+            } else {
+                listOfNotNull(displayedEntries.getOrNull(_currentIndex.value))
+            }
         val retained = prefix.toSet()
         val upcoming = originalEntries.filterNot { it in retained }
         isShuffled = !isShuffled
         displayedEntries = prefix + if (isShuffled) upcoming.shuffled() else upcoming
         if (!isShuffled) originalEntries = displayedEntries
-        publishItems()
+        publishItems(prefix.lastIndex)
     }
 
     private fun publishItems(index: Int = _currentIndex.value) {

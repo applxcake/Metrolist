@@ -297,18 +297,25 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 .fillMaxSize()
                 .background(colorScheme.scrim.copy(alpha = 0.32f))
                 .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = stringResource(Res.string.close),
-                    onClick = dismiss,
-                ).semantics {
+                .semantics {
                     paneTitle = settingsTitle
                     isTraversalGroup = true
                 }.focusRequester(focusRequester)
                 .focusable(),
         contentAlignment = Alignment.Center,
     ) {
+        // Keep scrim activation outside the card's key-event path so typing Space cannot dismiss settings.
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = stringResource(Res.string.close),
+                        onClick = dismiss,
+                    ),
+        )
         val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by produceState(emptySet<String>()) {
             withContext(Dispatchers.IO) {

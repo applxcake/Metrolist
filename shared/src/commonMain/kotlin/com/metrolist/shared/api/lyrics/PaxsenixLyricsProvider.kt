@@ -612,17 +612,19 @@ internal fun enhancedLrcToMlx(
             .song(title = title, artist = artist)
             .agent("v1", AgentType.PERSON)
             .agent("v2", AgentType.PERSON)
+    val sourceOffsetMs = lrcOffsetMs(elrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     var hasLyrics = false
     var pendingLine: MatchResult? = null
     var pendingBackground: String? = null
 
-    fun appendPendingLine() {
+    fun appendPendingLine(nextStartMs: Long? = null) {
         val match = pendingLine ?: return
         val start = MlxParser.tsToMs(match.groupValues[1])
         val agent = match.groupValues[2].takeIf { it.isNotBlank() }
         val content = match.groupValues[3]
-        val mainWords = parsePaxsenixWords(content)
-        val bgWords = pendingBackground?.let(::parsePaxsenixWords)
+        val mainWords = parsePaxsenixWords(content, nextStartMs)
+        val bgWords = pendingBackground?.let { parsePaxsenixWords(it, nextStartMs) }
         val text = stripWordMarkers(content).trim()
         val end = listOfNotNull(mainWords.lastOrNull()?.endMs, bgWords?.lastOrNull()?.endMs).maxOrNull()
         if (mainWords.isNotEmpty() && end != null) {
@@ -642,7 +644,7 @@ internal fun enhancedLrcToMlx(
             pendingBackground = bgMatch.groupValues[1]
         } else {
             val match = paxsenixLineRegex.matchEntire(trimmed) ?: return@forEach
-            appendPendingLine()
+            appendPendingLine(MlxParser.tsToMs(match.groupValues[1]))
             pendingLine = match
         }
     }
@@ -651,7 +653,10 @@ internal fun enhancedLrcToMlx(
     return builder.build().takeIf { hasLyrics }
 }
 
-private fun parsePaxsenixWords(content: String): List<MlxWord> {
+private fun parsePaxsenixWords(
+    content: String,
+    nextStartMs: Long?,
+): List<MlxWord> {
     val timestampMatches = Regex("""<(\d{1,2}:\d{2}[.:]\d{2,3})>""").findAll(content).toList()
     if (timestampMatches.isNotEmpty()) {
         return timestampMatches.mapIndexedNotNull { index, match ->
@@ -667,7 +672,7 @@ private fun parsePaxsenixWords(content: String): List<MlxWord> {
                     .getOrNull(index + 1)
                     ?.groupValues
                     ?.get(1)
-                    ?.let { MlxParser.tsToMs(it) } ?: (start + 500L)
+                    ?.let { MlxParser.tsToMs(it) } ?: nextStartMs?.takeIf { it > start } ?: (start + 500L)
             MlxWord(text, start, end, hasSpace)
         }
     }

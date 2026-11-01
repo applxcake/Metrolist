@@ -124,7 +124,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 switch(
                     id = "skipSilenceInstant",
                     title = stringResource(Res.string.skip_silence_instant),
-                    description = stringResource(Res.string.skip_silence_instant_desc),
+                    description =
+                        if (settings.skipSilence) {
+                            stringResource(Res.string.skip_silence_instant_desc)
+                        } else {
+                            stringResource(Res.string.settings_requires_enabled, stringResource(Res.string.skip_silence))
+                        },
                     checked = settings.skipSilenceInstant,
                     enabled = settings.skipSilence,
                 ) {
@@ -212,12 +217,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                         id = "playbackPitch",
                         title = stringResource(Res.string.playback_pitch),
                         valueLabel = formatPlaybackPitch(playbackPitchSemitones),
-                        value = playbackPitchSemitones.toFloat(),
+                        value = playbackPitchSemitones,
                         range = -12f..12f,
-                        steps = 23,
-                        valueFormatter = { formatPlaybackPitch(it.roundToInt()) },
+                        steps = 479,
+                        valueFormatter = { formatPlaybackPitch(it) },
                     ) { value ->
-                        val semitones = value.roundToInt().coerceIn(-12, 12)
+                        val semitones = (value * 20).roundToInt() / 20f
                         settings.playbackPitch = semitonesToPlaybackPitch(semitones)
                         host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
                     }

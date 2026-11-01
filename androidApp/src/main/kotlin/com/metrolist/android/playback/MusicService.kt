@@ -251,6 +251,12 @@ class MusicService :
     private val automotiveRootBrowsableOnly = ConcurrentHashMap<MediaSession.ControllerInfo, Boolean>()
     private val automotivePlaybackRequestGate =
         AutomotivePlaybackRequestGate { songs, startIndex, queueTitle, shuffleModeEnabled, playlistPage, replacement ->
+            val shuffleEnabled =
+                newQueueShuffleEnabled(
+                    requestedShuffle = shuffleModeEnabled,
+                    currentShuffle = if (player.songQueue.value.isEmpty()) _shuffleModeEnabled.value else player.isShuffleEnabled,
+                    persistentShuffle = Settings.shared.persistentShuffleAcrossQueues,
+                )
             if (!AndroidDeviceConnect.intercept(
                     DcPlaybackCommand(
                         DcPlaybackAction.REPLACE_QUEUE,
@@ -258,13 +264,14 @@ class MusicService :
                         index = startIndex,
                         title = queueTitle,
                         finite = true,
-                        enabled = shuffleModeEnabled,
+                        enabled = shuffleEnabled,
+                        preserveHistory = shuffleModeEnabled != true,
                     ),
                 )
             ) {
                 queueCoordinator.replaceQueueSession(songs, startIndex, queueTitle, finite = true, playlistPage = playlistPage) {
                     replacement()
-                    if (shuffleModeEnabled == true) player.toggleShuffle()
+                    if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
                     _shuffleModeEnabled.value = player.isShuffleEnabled
                 }
             }
@@ -479,6 +486,7 @@ class MusicService :
             .restorePersistedAccounts()
 
         registerVolumeMuteObserver()
+        observeAndroidAutoConnection()
         setupMediaSession()
         observePlaybackEvents()
         observeCastState()
@@ -497,6 +505,24 @@ class MusicService :
 
         running.value = true
         Timber.tag(TAG).d("MusicService created backend=Media3")
+    }
+
+    private fun observeAndroidAutoConnection() {
+        serviceScope.launch {
+            val disconnectState = AndroidAutoDisconnectState()
+            androidAutoConnectionTypes(this@MusicService).collect { type ->
+                if (disconnectState.onConnectionTypeChanged(
+                        type,
+                        isRemotePlayback = castManager.state.value.isConnected || AndroidDeviceConnect.manager.remote.isFollowing,
+                    )
+                ) {
+                    automotivePlaybackRequestGate.cancelPendingRequests()
+                    pauseOnMute.cancelResume()
+                    // Pause even after focus loss so its delayed recovery cannot restart on the phone speaker.
+                    player.pause()
+                }
+            }
+        }
     }
 
     private fun registerVolumeMuteObserver() {
@@ -2683,9 +2709,9 @@ class MusicService :
                     requestGeneration = requestGeneration,
                     mediaItems = songs.map(automotiveLibrary::playableItem),
                     startIndex = playable?.startIndex ?: startIndex,
-                    startPositionMs = startPositionMs,
+                    startPositionMs = if (songQueue?.shuffle == true) C.TIME_UNSET else startPositionMs,
                     queueTitle = pinnedQueue?.title,
-                    shuffleModeEnabled = pinnedQueue?.shuffle,
+                    shuffleModeEnabled = pinnedQueue?.shuffle ?: songQueue?.shuffle?.takeIf { it },
                     playlistPage = pinnedQueue?.playlistPage ?: songQueue?.playlistPage,
                     canApply = playable != null && !AndroidListenTogetherManager.isGuestPlaybackLocked,
                 )

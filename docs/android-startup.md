@@ -30,6 +30,8 @@ Playback commands request one `BIND_AUTO_CREATE` connection and keep their order
 
 Android Auto library-root requests refresh the active account's liked songs after startup, independently of the phone UI. Browsing keeps using the cached snapshot while the refresh runs; offline or failed refreshes preserve it. The service notifies Liked Songs subscribers when the displayed songs change, including signed-out legacy Room likes.
 
+Android Auto projection disconnection pauses local playback even when the route change does not send `ACTION_AUDIO_BECOMING_NOISY`. The service observes the public CarConnection provider contract for its lifetime, queries off the main thread, and invalidates pending automotive playback requests on a confirmed projection-to-disconnected transition. Initial disconnected state and unavailable provider results do not pause playback. Cast and Device Connect remote playback are unaffected. Pausing also cancels delayed audio-focus recovery and mute-triggered resume. Every primary, secondary and replacement ExoPlayer retains noisy-audio handling through the common player factory.
+
 Startup shuffle uses the remembered shuffle preference even when Persistent queue is disabled or no queue can be restored. Remember shuffle and repeat controls restoring this mode; Persistent shuffle across queues controls carrying it into a newly selected queue. Saving an empty queue does not erase the remembered shuffle preference.
 
 Legacy browser `onConnectAsync` authorization must complete immediately. Those browsers block the main thread waiting for the result, so routing completion through main-thread startup jobs deadlocks. Modern connections keep their startup wait. Retain widget and notification broadcasts while waiting rather than dropping them.
@@ -55,6 +57,8 @@ Recognition widget status is observed in the application scope after database in
 ## Verification
 
 Run the [Android checks](checks.md#platform-checks). On a device, cover cold browse without service creation, rapid play/seek/pause, process-death resumption, Android Auto, widgets, pending backup restore and remote playback. Backend tests cannot verify Android's actual service and media-button lifecycle.
+
+For Android Auto, turn the car off during playback through AAWireless, wired USB and Bluetooth A2DP, including during crossfade, buffering and with the screen off. Confirm playback stays paused on the phone, the queue and position remain available, and reconnecting does not resume without a play request. Capture `AndroidAutoConnection` and player logs to establish whether the host reports projection disconnection and whether Android sends the noisy-audio broadcast. Also verify ordinary headphone disconnection, service recreation and remote playback while a car disconnects.
 
 For Cast discovery, leave the picker open, background the app, then return and dismiss it. Verify browsing and any legacy multicast lock stop in the background, the device list refreshes on return, and an already connected receiver keeps playing. Cover both legacy NSD and T extension 7 or newer devices.
 

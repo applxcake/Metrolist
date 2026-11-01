@@ -44,6 +44,8 @@ COMPATIBLE_CHANGED_RESOURCES = {
     "pause_listen_history": ("Pause listen history", "Pause listening history"),
     "action_backup": ("Backup", "Back up"),
     "backup_create_success": ("Backup created successfully", "Backup created"),
+    "persistent_queue": ("Persistent queue", "Restore queue on startup"),
+    "auto_load_more": ("Auto load more songs", "Add similar songs automatically"),
 }
 
 CROSS_PLATFORM_PERCENT_RESOURCES = {

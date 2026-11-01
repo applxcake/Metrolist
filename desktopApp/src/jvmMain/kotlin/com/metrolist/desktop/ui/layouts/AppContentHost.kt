@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -82,11 +82,11 @@ import kotlin.time.Duration.Companion.milliseconds
 fun AppContentHost(
     route: Screen,
     colorScheme: ColorScheme,
+    libraryGridState: LazyGridState,
     modifier: Modifier = Modifier,
     onSearchChange: (String) -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
-    val libraryGridState = rememberLazyGridState()
     ListenTogetherGlobalEvents(ListenTogetherState.listenTogetherManager) { AppState.snackbarHostState.showSnackbar(it) }
     val deviceConnectState by DesktopDeviceConnect.manager.state.collectAsState()
     DeviceConnectPairingHost(

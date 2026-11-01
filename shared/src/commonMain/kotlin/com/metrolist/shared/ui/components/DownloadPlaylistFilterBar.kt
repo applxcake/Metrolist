@@ -40,6 +40,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.viewmodels.DownloadPlaylistFilter
+import com.metrolist.shared.viewmodels.supportsDownloadPlaylistFilter
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +66,10 @@ fun DownloadPlaylistFilterBar(
     val state by filter.state.collectAsState()
     val playlists by remember(database) {
         database.dao().playlistsByNameAsc().map { rows ->
-            rows.map { it.playlist }.distinctBy { if (it.isLocal) it.id else it.browseId?.removePrefix("VL") ?: it.id }
+            rows
+                .map { it.playlist }
+                .filter { it.supportsDownloadPlaylistFilter() }
+                .distinctBy { if (it.isLocal) it.id else it.browseId?.removePrefix("VL") ?: it.id }
         }
     }.collectAsState(emptyList())
     var expanded by remember { mutableStateOf(false) }
@@ -100,12 +104,12 @@ fun DownloadPlaylistFilterBar(
             }
             if (state.playlist != null) {
                 FilterChip(
-                    selected = !state.exclude,
+                    selected = state.songIds != null && !state.exclude,
                     onClick = { filter.setExcluded(false) },
                     label = { Text(stringResource(Res.string.download_filter_in_playlist)) },
                 )
                 FilterChip(
-                    selected = state.exclude,
+                    selected = state.songIds != null && state.exclude,
                     onClick = { filter.setExcluded(true) },
                     label = { Text(stringResource(Res.string.download_filter_not_in_playlist)) },
                 )

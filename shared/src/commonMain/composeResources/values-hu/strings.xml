@@ -182,6 +182,7 @@
     <string name="subscribers">Feliratkozók</string>
     <plurals name="song_count">
         <item quantity="other">%1$d zeneszám</item>
+        <item quantity="one">%1$d zeneszám</item>
     </plurals>
     <string name="enable_animated_covers_desc">Animált borítók megjelenítése a Spotifyból és az Apple Musicból, ha elérhetők. Több tárhelyet és mobiladatot használ.</string>
     <string name="animated_cover_resolution">Animált borító minőség</string>

@@ -79,7 +79,8 @@ class LyricsRenderClockTest {
         val background = WordTimestamp("Echo", 1.0, 4.0, isBackground = true, isLineTimed = true)
         assertFalse(line.copy(words = listOf(background)).hasAnimatedWordTiming(true))
         assertFalse(line.copy(words = listOf(WordTimestamp("Empty interval", 1.0, 1.0))).hasAnimatedWordTiming(true))
-        assertTrue(line.copy(words = listOf(background.copy(isLineTimed = false))).hasAnimatedWordTiming(false))
+        assertFalse(line.copy(words = listOf(background.copy(isLineTimed = false))).hasAnimatedWordTiming(false))
+        assertTrue(line.copy(words = listOf(WordTimestamp("Line", 1.0, 4.0))).hasAnimatedWordTiming(false))
     }
 
     @Test

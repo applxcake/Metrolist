@@ -123,12 +123,17 @@ class AutoPlaylistPresentationTest {
                 prepareAutoPlaylistSongs(downloaded.copy(downloadFilter = filter.copy(exclude = true)), dispatcher),
             )
             assertTrue(prepareAutoPlaylistSongs(downloaded.copy(query = "Zulu"), dispatcher).isEmpty())
-            assertTrue(
-                prepareAutoPlaylistSongs(
-                    downloaded.copy(downloadFilter = filter.copy(songIds = null, exclude = true)),
-                    dispatcher,
-                ).isEmpty(),
-            )
+            for (failed in listOf(false, true)) {
+                for (exclude in listOf(false, true)) {
+                    assertEquals(
+                        listOf(songs[1], songs[2], songs[0]),
+                        prepareAutoPlaylistSongs(
+                            downloaded.copy(downloadFilter = filter.copy(songIds = null, exclude = exclude, failed = failed)),
+                            dispatcher,
+                        ),
+                    )
+                }
+            }
             assertEquals(listOf(songs[1], songs[2], songs[0]), prepareAutoPlaylistSongs(downloaded.copy(type = "cached"), dispatcher))
         }
 

@@ -685,6 +685,12 @@ class MediaSessionPlayer(
         PlaybackParameters(musicPlayer.playbackSpeed(), musicPlayer.playbackPitch.value)
 
     override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+        if (!isPlaybackLockedProvider() &&
+            interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.SPEED, speed = playbackParameters.speed))
+        ) {
+            interceptDeviceConnect(DcPlaybackCommand(DcPlaybackAction.PITCH, pitch = playbackParameters.pitch))
+            return
+        }
         musicPlayer.setTempoPitch(playbackParameters.speed, playbackParameters.pitch)
     }
 

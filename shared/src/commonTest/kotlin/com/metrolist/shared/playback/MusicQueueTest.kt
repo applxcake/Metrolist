@@ -106,6 +106,46 @@ class MusicQueueTest {
     }
 
     @Test
+    fun freshShuffleVisitsEveryOccurrenceAndRetainsCanonicalUpcomingOrder() {
+        val songs = List(50) { song("song-${it / 2}") }
+        for (startIndex in listOf(0, 40, songs.lastIndex)) {
+            for (disableShuffle in listOf(false, true)) {
+                val queue = MusicQueue().apply { setQueue(songs, startIndex) }
+                val originalEntries = queue.state.value.entries
+                val selected = originalEntries[startIndex]
+
+                queue.toggleShuffle(preserveHistory = false)
+
+                assertTrue(queue.isShuffled)
+                assertEquals(0, queue.currentIndex.value)
+                assertEquals(
+                    selected,
+                    queue.state.value.entries
+                        .first(),
+                )
+                assertEquals(songs, queue.snapshot().originalItems)
+                assertEquals(startIndex, queue.snapshot().originalIndices.first())
+                if (disableShuffle) {
+                    queue.toggleShuffle()
+                    assertFalse(queue.isShuffled)
+                    assertEquals(
+                        listOf(selected) + originalEntries.filterNot { it.key == selected.key },
+                        queue.state.value.entries,
+                    )
+                }
+
+                val visited = mutableListOf(selected.key)
+                while (queue.next() != null) {
+                    visited +=
+                        queue.state.value.entries[queue.currentIndex.value]
+                            .key
+                }
+                assertEquals(originalEntries.map { it.key }.sorted(), visited.sorted())
+            }
+        }
+    }
+
+    @Test
     fun bulkUndoMergesAlternatingOccurrencesInBothOrders() {
         val songs = List(20_000) { song("song-${it / 2}") }
         val queue = MusicQueue().apply { setQueue(songs, 10_000) }

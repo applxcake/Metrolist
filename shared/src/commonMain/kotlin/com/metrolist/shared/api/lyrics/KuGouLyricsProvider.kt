@@ -142,6 +142,8 @@ internal fun lrcToMlx(
     artist: String?,
 ): String? {
     val builder = MlxBuilder().meta("LRC").song(title = title, artist = artist)
+    val sourceOffsetMs = lrcOffsetMs(lrc)
+    if (sourceOffsetMs != 0L) builder.unsyncedLine("[offset:$sourceOffsetMs]")
     val timed = mutableListOf<Pair<Long, String>>()
     val plain = mutableListOf<String>()
     for (rawLine in lrc.lines()) {

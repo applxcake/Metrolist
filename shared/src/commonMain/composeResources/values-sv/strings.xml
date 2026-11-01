@@ -56,10 +56,6 @@
     <string name="downloads_finished">Nedladdningar slutförda</string>
     <string name="completed_downloads">Slutförda nedladdningar</string>
     <string name="download_completion_summary">%1$d hämtade, %2$d misslyckades</string>
-    <plurals name="download_notification_progress">
-        <item quantity="one">Hämtade %1$d av %2$d låtar, %3$d misslyckades</item>
-        <item quantity="other">Hämtade %1$d av %2$d låtar, %3$d misslyckades</item>
-    </plurals>
     <string name="download_pause_all">Pausa alla</string>
     <string name="download_resume_all">Återuppta alla</string>
     <string name="download_cancel_all">Avbryt allt</string>
@@ -1307,8 +1303,6 @@
     <string name="spotify_import_imported_none">Kunde inte importera någon av de valda Spotify-spellistorna.</string>
     <string name="spotify_import_canceled">Spotify-importering avbröts efter %1$d av %2$d spellistor.</string>
     <string name="spotify_import_all_already_in_destination">Alla matchade sånger var redan i destinationsspellistan.</string>
-    <string name="spotify_import_imported_songs">Importerade %1$d sånger.</string>
-    <string name="spotify_imported_song">Importerade %1$d sång.</string>
     <string name="spotify_import_alert_title">Spotifyimportering</string>
     <string name="settings_localization">Lokalisering</string>
     <string name="settings_content_language">Standardinnehållsspråk</string>

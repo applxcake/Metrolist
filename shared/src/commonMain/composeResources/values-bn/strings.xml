@@ -229,6 +229,7 @@
     <string name="subscribers">সাবস্ক্রাইবার</string>
     <plurals name="song_count">
         <item quantity="other">%1$dটি গান</item>
+        <item quantity="one">%1$dটি গান</item>
     </plurals>
     <string name="enable_animated_covers_desc">উপলভ্য থাকলে Spotify এবং Apple Music-এর অ্যানিমেটেড কভার দেখান। এতে বেশি স্টোরেজ ও মোবাইল ডেটা ব্যবহৃত হয়।</string>
     <string name="animated_cover_resolution">অ্যানিমেটেড কভার গুণমান</string>

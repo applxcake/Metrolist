@@ -1047,8 +1047,6 @@
     <string name="spotify_import_imported_partial">%1$d van de %2$d afspeellijsten met %3$d nummers geïmporteerd. %4$d mislukt.</string>
     <string name="spotify_import_imported_none">Kon geen van de geselecteerde Spotify afspeellijsten importeren.</string>
     <string name="spotify_import_canceled">Het importeren vanuit Spotify is geannuleerd na %1$d van de %2$d afspeellijsten.</string>
-    <string name="spotify_import_imported_songs">%1$d nummers geïmporteerd.</string>
-    <string name="spotify_imported_song">%1$d nummer geïmporteerd.</string>
     <string name="spotify_import_alert_title">Spotify importeren</string>
     <string name="settings_localization">Lokalisatie</string>
     <string name="settings_content_language">Standaard taal van de inhoud</string>

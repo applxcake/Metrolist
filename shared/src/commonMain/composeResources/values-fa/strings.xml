@@ -219,6 +219,7 @@
     <string name="subscribers">مشترکان</string>
     <plurals name="song_count">
         <item quantity="other">%1$d ترانه</item>
+        <item quantity="one">%1$d ترانه</item>
     </plurals>
     <string name="enable_animated_covers_desc">در صورت موجود بودن، جلدهای متحرک Spotify و Apple Music را نمایش دهید. فضای ذخیره‌سازی و داده تلفن همراه بیشتری مصرف می‌کند.</string>
     <string name="animated_cover_resolution">کیفیت جلد متحرک</string>

@@ -1341,8 +1341,6 @@
     <string name="spotify_import_imported_none">Yhtäkään valittua Spotify-soittolistaa ei onnistuttu tuomaan.</string>
     <string name="spotify_import_canceled">Spotify-tuonti peruttiin %1$d/%2$d soittolistan käsittelyn jälkeen.</string>
     <string name="spotify_import_all_already_in_destination">Kaikki tunnistetut kappaleet olivat jo kohdesoittolistassa.</string>
-    <string name="spotify_import_imported_songs">Tuotiin %1$d kappaletta.</string>
-    <string name="spotify_imported_song">Tuotiin %1$d kappale.</string>
     <string name="spotify_import_alert_title">Spotify-tuonti</string>
     <string name="settings_localization">Lokalisointi</string>
     <string name="settings_content_language">Sisällön oletuskieli</string>

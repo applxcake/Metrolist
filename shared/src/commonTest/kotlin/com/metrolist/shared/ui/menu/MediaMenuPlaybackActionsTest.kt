@@ -1,4 +1,4 @@
-package com.metrolist.shared.ui.mobile
+package com.metrolist.shared.ui.menu
 
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -16,7 +16,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class MobileMenuPlaybackTest {
+class MediaMenuPlaybackActionsTest {
     private val songs =
         listOf(
             SongItem("first", "First", null, emptyList(), null),
@@ -34,7 +34,7 @@ class MobileMenuPlaybackTest {
                 )
             for (item in collections) {
                 val controller = MenuPlaybackController()
-                controller.playMobileMenuCollection(item) { songs }
+                MediaMenuPlaybackActions(item, controller, { it(songs) }).play()
                 assertEquals(songs.first(), controller.playedSong)
                 assertEquals(songs, controller.queue)
                 assertFalse(controller.songsOnly)
@@ -46,7 +46,7 @@ class MobileMenuPlaybackTest {
         runTest {
             val controller = MenuPlaybackController()
             controller.state.value = PlaybackUiState(isShuffled = true)
-            controller.playMobileMenuCollection(ArtistItem("artist", "Artist", null)) { songs }
+            MediaMenuPlaybackActions(ArtistItem("artist", "Artist", null), controller, { it(songs) }, resetArtistShuffle = true).play()
             assertEquals(songs.first(), controller.playedSong)
             assertEquals(songs, controller.queue)
             assertTrue(controller.songsOnly)
@@ -58,13 +58,58 @@ class MobileMenuPlaybackTest {
         runTest {
             val controller = MenuPlaybackController()
             val item = PlaylistItem("playlist", "Playlist", null)
-            controller.playMobileMenuCollection(item) { emptyList() }
+            MediaMenuPlaybackActions(item, controller, { it(emptyList()) }).play()
             assertNull(controller.playedSong)
-            controller.playMobileMenuCollection(item) { error("Load failed") }
+            withMediaMenuSongs({ error("Load failed") }) { controller.play(it.first(), it) }
             assertNull(controller.playedSong)
             assertFailsWith<CancellationException> {
-                controller.playMobileMenuCollection(item) { throw CancellationException() }
+                withMediaMenuSongs({ throw CancellationException() }) { controller.play(it.first(), it) }
             }
+        }
+
+    @Test
+    fun desktopArtistPlayPreservesShuffleAndShuffleKeepsEveryOccurrence() {
+        val controller = MenuPlaybackController()
+        controller.state.value = PlaybackUiState(isShuffled = true)
+        val duplicates = songs + songs.first()
+        val actions = MediaMenuPlaybackActions(ArtistItem("artist", "Artist", null), controller, { it(duplicates) })
+        actions.play()
+        assertTrue(controller.state.value.isShuffled)
+        assertEquals(duplicates, controller.queue)
+        actions.shuffle()
+        assertEquals(duplicates.groupingBy { it.id }.eachCount(), controller.queue.groupingBy { it.id }.eachCount())
+        assertEquals(controller.queue.first(), controller.playedSong)
+        assertTrue(controller.songsOnly)
+    }
+
+    @Test
+    fun queueActionsPreserveOrderAndIgnoreEmptyCollections() {
+        val controller = MenuPlaybackController()
+        var resolved = songs + songs.first()
+        val actions = MediaMenuPlaybackActions(PlaylistItem("playlist", "Playlist", null), controller, { it(resolved) })
+        actions.playNext()
+        assertEquals(resolved, controller.nextSongs)
+        actions.addToQueue()
+        assertEquals(resolved, controller.addedSongs)
+        assertNull(controller.playedSong)
+        resolved = emptyList()
+        actions.playNext()
+        actions.addToQueue()
+        actions.shuffle()
+        assertEquals(songs + songs.first(), controller.nextSongs)
+        assertEquals(songs + songs.first(), controller.addedSongs)
+        assertNull(controller.playedSong)
+    }
+
+    @Test
+    fun playbackFailuresPropagateAfterSuccessfulLoading() =
+        runTest {
+            val failure = IllegalStateException("Playback failed")
+            val thrown =
+                assertFailsWith<IllegalStateException> {
+                    withMediaMenuSongs({ songs }) { throw failure }
+                }
+            assertEquals(failure, thrown)
         }
 }
 
@@ -73,6 +118,8 @@ private class MenuPlaybackController : PlaybackController {
     var playedSong: SongItem? = null
     var queue = emptyList<SongItem>()
     var songsOnly = false
+    var nextSongs = emptyList<SongItem>()
+    var addedSongs = emptyList<SongItem>()
 
     override fun play(
         song: SongItem,
@@ -100,7 +147,11 @@ private class MenuPlaybackController : PlaybackController {
 
     override fun startRadio(song: SongItem) = Unit
 
-    override fun playNext(songs: List<SongItem>) = Unit
+    override fun playNext(songs: List<SongItem>) {
+        nextSongs = songs
+    }
 
-    override fun addToQueue(songs: List<SongItem>) = Unit
+    override fun addToQueue(songs: List<SongItem>) {
+        addedSongs = songs
+    }
 }

@@ -312,6 +312,8 @@
     <plurals name="song_count">
         <item quantity="one">%1$d pesem</item>
         <item quantity="other">%1$d pesmi</item>
+        <item quantity="two">%1$d pesmi</item>
+        <item quantity="few">%1$d pesmi</item>
     </plurals>
     <string name="animated_cover_resolution_desc">Posnetki z enojno ločljivostjo uporabljajo prvotno ločljivost.</string>
     <string name="apple_music_artist_images_title">Slike izvajalcev Apple Music</string>

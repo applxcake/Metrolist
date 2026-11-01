@@ -223,23 +223,52 @@ open class DesktopLyricsState internal constructor(
                     isLyricsLoading = true
                     val publicationContext = currentCoroutineContext()
 
+                    var publishedResult: LyricsWithProvider? = null
+                    var publishedDocument: MlxDocument? = null
+
                     suspend fun publishLyrics(result: LyricsWithProvider?): MlxDocument? {
+                        if (result != null && result == publishedResult) return publishedDocument
                         if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return null
                         val document = withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseMlxDocument) }
                         val parsed =
                             document?.lines
                                 ?: withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseLyrics).orEmpty() }
-                        if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return null
-                        lyricsRetimingJob?.cancel()
-                        if (currentLyrics == null) currentLyricsOffsetMs = offsetMs
-                        currentLyrics = result?.lyrics
-                        currentLyricsAgents = document?.agents ?: emptyMap()
-                        val mlxSongwriters = document?.song?.songwriters.orEmpty()
-                        currentLyricsSongwriters = mlxSongwriters
-                        currentLyricsEntries = parsed
-                        currentLyricsProvider = result?.provider
-                        mvLyricsRetimed = false
-                        isLyricsLoading = false
+                        var published = false
+
+                        fun publishEntries(entries: List<LyricsEntry>) {
+                            if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return
+                            if (published) {
+                                // Video retiming owns the displayed timeline once it has published.
+                                if (!mvLyricsRetimed) currentLyricsEntries = entries
+                                return
+                            }
+                            published = true
+                            publishedResult = result
+                            publishedDocument = document
+                            lyricsRetimingJob?.cancel()
+                            if (currentLyrics == null) currentLyricsOffsetMs = offsetMs
+                            currentLyrics = result?.lyrics
+                            currentLyricsAgents = document?.agents ?: emptyMap()
+                            currentLyricsSongwriters = document?.song?.songwriters.orEmpty()
+                            currentLyricsEntries = entries
+                            currentLyricsProvider = result?.provider
+                            mvLyricsRetimed = false
+                            isLyricsLoading = false
+                        }
+                        val prepared =
+                            enrichLyrics(
+                                song.id,
+                                parsed,
+                                requestId,
+                                allowRemoteTranslation = false,
+                                onDictionaryPreparation = {
+                                    withContext(publicationContext) {
+                                        // Keep existing enrichment and timing until the replacement is ready.
+                                        if (!published && currentLyricsEntries.isEmpty()) publishEntries(parsed)
+                                    }
+                                },
+                            )
+                        publishEntries(prepared)
                         return document
                     }
                     val result =
@@ -270,20 +299,22 @@ open class DesktopLyricsState internal constructor(
                     }
 
                     val document = publishLyrics(result)
-                    val parsed = currentLyricsEntries
+                    val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(result.lyrics) }
                     val mlxSongwriters = document?.song?.songwriters.orEmpty()
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
 
                     if (mlxSongwriters.isEmpty()) {
-                        val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
-                        if (currentTrack()?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
-                            currentLyricsSongwriters = ytSongwriters
+                        launch {
+                            val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
+                            if (currentTrack()?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
+                                currentLyricsSongwriters = ytSongwriters
+                            }
                         }
                     }
 
                     val enriched = enrichLyrics(song.id, parsed, requestId)
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
-                    if (enriched != parsed) currentLyricsEntries = enriched
+                    if (enriched != parsed && !mvLyricsRetimed) currentLyricsEntries = enriched
                     Logger.i(
                         "LyricsRetimer",
                         "fetchLyrics loaded lyrics for songId=${song.id}: isVideoContext=$isVideoContext " +
@@ -438,9 +469,11 @@ open class DesktopLyricsState internal constructor(
                     mvLyricsRetimed = false
 
                     if (mlxSongwriters.isEmpty()) {
-                        val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
-                        if (currentTrack()?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
-                            currentLyricsSongwriters = ytSongwriters
+                        launch {
+                            val ytSongwriters = withContext(Dispatchers.IO) { lyricsRepository.getSongwriters(song.id) }
+                            if (currentTrack()?.id == song.id && requestId == lyricsRequestId && ytSongwriters.isNotEmpty()) {
+                                currentLyricsSongwriters = ytSongwriters
+                            }
                         }
                     }
                     val enriched = enrichLyrics(song.id, parsed, requestId)
@@ -514,11 +547,18 @@ open class DesktopLyricsState internal constructor(
         songId: String,
         entries: List<LyricsEntry>,
         requestId: Long,
+        allowRemoteTranslation: Boolean = true,
+        onDictionaryPreparation: suspend () -> Unit = {},
     ): List<LyricsEntry> {
         var failed = false
         val enriched =
             withContext(Dispatchers.IO) {
-                lyricsRepository.enrichLyricsEntries(songId, entries) { failed = true }
+                lyricsRepository.enrichLyricsEntries(
+                    songId,
+                    entries,
+                    allowRemoteTranslation = allowRemoteTranslation,
+                    onDictionaryPreparation = onDictionaryPreparation,
+                ) { failed = true }
             }
         withContext(Dispatchers.Main) {
             if (currentTrack()?.id == songId && requestId == lyricsRequestId) translationFailed = failed
