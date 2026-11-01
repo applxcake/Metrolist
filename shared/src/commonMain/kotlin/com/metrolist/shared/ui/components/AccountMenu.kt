@@ -611,22 +611,19 @@ private fun AccountMenuHero(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (isSignedIn) {
-                TextButton(
-                    onClick = onLogout,
-                    enabled = !isLoggingOut,
-                    modifier = Modifier.heightIn(min = 48.dp).then(focusModifier(CircleShape)),
-                    colors = ButtonDefaults.textButtonColors(contentColor = colorScheme.error),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Outlined.Logout,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(Res.string.action_logout))
-                }
+        }
+        if (isSignedIn) {
+            IconButton(
+                onClick = onLogout,
+                enabled = !isLoggingOut,
+                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = colorScheme.error),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    MetrolistIcons.AutoMirrored.Outlined.Logout,
+                    contentDescription = stringResource(Res.string.action_logout),
+                )
             }
         }
         if (onClose != null) {
