@@ -274,10 +274,10 @@
     <string name="discord_error_invalid_scope">Ungültiger Berechtigungsumfang. Bitte erneut anmelden.</string>
     <string name="discord_error_timeout">Autorisierung abgelaufen. Bitte erneut versuchen.</string>
     <string name="discord_error_missing_code">Autorisierungscode in Discord-Antwort fehlt.</string>
-    <string name="discord_button1_label">Schaltfläche 1 - Beschriftung</string>
-    <string name="discord_button1_url">Schaltfläche 1 - URL</string>
-    <string name="discord_button2_label">Schaltfläche 2 - Beschriftung</string>
-    <string name="discord_button2_url">Schaltfläche 2 - URL</string>
+    <string name="discord_button1_label">Schaltfläche 1 - Beschriftung</string>
+    <string name="discord_button1_url">Schaltfläche 1 - URL</string>
+    <string name="discord_button2_label">Schaltfläche 2 - Beschriftung</string>
+    <string name="discord_button2_url">Schaltfläche 2 - URL</string>
     <string name="discord_refresh_rpc">RPC aktualisieren</string>
     <string name="discord_refresh_rpc_description">Deinen aktuellen Status erneut an Discord senden</string>
     <string name="discord_refresh_success">Status aktualisiert</string>
@@ -1256,7 +1256,7 @@
     <string name="cd_playback_position">Wiedergabeposition</string>
     <string name="cd_account_menu">Account-Menü</string>
     <string name="playback_error">Wiedergabefehler</string>
-    <string name="spotify_login_title">Anmelden - Spotify</string>
+    <string name="spotify_login_title">Anmelden - Spotify</string>
     <string name="spotify_login_unavailable">Spotify-Anmeldung nicht verfügbar</string>
     <string name="spotify_webview_not_writable">Die Spotify-Anmeldung kann nicht gestartet werden, da das WebView-Profil nicht beschreibbar ist.</string>
     <string name="spotify_session_read_failed">Die Spotify-Sitzung konnte nicht gelesen werden.</string>
@@ -1497,7 +1497,7 @@
     <string name="shortcuts_volume">Lautstärke</string>
     <string name="shortcuts_music_video">Musikvideo</string>
     <string name="shortcuts_navigation_interface">Navigation &amp; Oberfläche</string>
-    <string name="shortcut_play_pause">Wiedergabe / Pause</string>
+    <string name="shortcut_play_pause">Wiedergabe / Pause</string>
     <string name="shortcut_seek_backward_forward">5s vor / zurück springen</string>
     <string name="shortcut_jump_percent" formatted="false">Zu 0\u0025 – 90\u0025 springen</string>
     <string name="shortcut_next_track">Nächster Song</string>
@@ -1506,7 +1506,7 @@
     <string name="shortcut_cycle_repeat">Wiederholmodus durchschalten</string>
     <string name="shortcut_volume_up_down">Lautstärke um 10\u0025 erhöhen/verringern</string>
     <string name="shortcut_volume_step">Lautstärke schrittweise erhöhen / verringern</string>
-    <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
+    <string name="shortcut_mute_unmute">Stummschalten / Stummschaltung aufheben</string>
     <string name="shortcut_toggle_video">Video-Modus / Ansicht umschalten</string>
     <string name="shortcut_toggle_fullscreen_video">Vollbildvideo umschalten</string>
     <string name="shortcut_toggle_captions">Untertitel umschalten</string>
@@ -1642,9 +1642,9 @@
     <string name="tray_show_miniplayer">Mini-Player anzeigen</string>
     <string name="tray_settings">Einstellungen</string>
     <string name="tray_quit_metrolist">Metrolist beenden</string>
-    <string name="sign_in_discord">Anmelden - Discord</string>
+    <string name="sign_in_discord">Anmelden - Discord</string>
     <string name="discord_sign_in_unavailable">Discord-Anmeldung nicht verfügbar</string>
-    <string name="sign_in_youtube_music">Anmelden - YouTube Music</string>
+    <string name="sign_in_youtube_music">Anmelden - YouTube Music</string>
     <string name="webview_cleanup_failed">Das WebView-Anmeldeprofil konnte nicht entfernt werden.</string>
     <string name="clearing_signin_session">Leeren der unvollständigen Anmeldesitzung…</string>
     <string name="signin_cleanup_failed">Bereinigung der Anmeldesitzung fehlgeschlagen.</string>
@@ -1763,7 +1763,7 @@
     <string name="import_error_invalid_youtube_url">Ungültige YouTube-Playlist-URL</string>
     <string name="import_error_no_tracks_recognized">Keine Songs konnten aus dem bereitgestellten Text oder Link erkannt werden</string>
     <string name="import_default_imported_playlist_title">Importierte Playlist</string>
-    <string name="import_source_text_file">Text / Datei</string>
+    <string name="import_source_text_file">Text / Datei</string>
     <string name="import_error_no_tracks_to_import">Keine Songs zum Importieren</string>
     <string name="import_error_no_library_matches">Es konnten keine Songs mit der Musikbibliothek abgeglichen werden</string>
     <string name="import_error_generic">Import fehlgeschlagen</string>
@@ -1787,7 +1787,7 @@
     <string name="video_stats_color_space">Farbraum</string>
     <string name="video_stats_stream_source">Stream-Quelle</string>
     <string name="video_stats_media_stream">Medienstream</string>
-    <string name="video_stats_position_vol">Position / Lautstärke</string>
+    <string name="video_stats_position_vol">Position / Lautstärke</string>
     <string name="video_stats_date">Datum</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Musikvideo</string>
