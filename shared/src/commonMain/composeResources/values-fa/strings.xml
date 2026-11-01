@@ -293,10 +293,10 @@
     <string name="discord_error_invalid_scope">خطای دسترسی. لطفاً مجدداً وارد حساب کاربری خود شوید.</string>
     <string name="discord_error_timeout">مهلت زمان اتصال به دیسکورد به پایان رسید. دوباره تلاش کنید.</string>
     <string name="discord_error_missing_code">کد مجوز مورد نیاز در پاسخ دریافتی از دیسکورد یافت نشد.</string>
-    <string name="discord_button1_label">دکمه 1 - واژه</string>
-    <string name="discord_button1_url">دکمه 1 - آدرس اینترنتی</string>
-    <string name="discord_button2_label">دکمه 2 - واژه</string>
-    <string name="discord_button2_url">دکمه 2 - آدرس اینترنتی</string>
+    <string name="discord_button1_label">دکمه 1 - واژه</string>
+    <string name="discord_button1_url">دکمه 1 - آدرس اینترنتی</string>
+    <string name="discord_button2_label">دکمه 2 - واژه</string>
+    <string name="discord_button2_url">دکمه 2 - آدرس اینترنتی</string>
     <string name="discord_refresh_rpc_description">ارسال مجدد وضعیت فعلی به دیسکورد</string>
     <string name="discord_refresh_success">حضور بروزرسانی شد</string>
     <string name="discord_refresh_rate_limited">لطفاً برای به‌روزرسانی بعدی لحظه‌ای صبر کنید</string>
