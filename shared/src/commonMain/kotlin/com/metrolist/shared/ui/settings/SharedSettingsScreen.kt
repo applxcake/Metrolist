@@ -61,8 +61,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -145,6 +147,9 @@ fun SharedSettingsScreen(
         rememberMetrolistSettingsRegistry(settingsHost, settingsRevision)
     }
 }
+
+/** Bottom space a custom page adds inside its own scroll so content can pass under the miniplayer. */
+val LocalSettingsPageBottomPadding = compositionLocalOf { 0.dp }
 
 @Composable
 internal fun SharedSettingsRegistryScreen(
@@ -527,9 +532,11 @@ private fun CompactSettingsDetail(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(top = padding.calculateTopPadding(), bottom = host.bottomContentPadding),
+                            .padding(top = padding.calculateTopPadding()),
                 ) {
-                    host.pageContent(page.id)
+                    CompositionLocalProvider(LocalSettingsPageBottomPadding provides host.bottomContentPadding) {
+                        host.pageContent(page.id)
+                    }
                 }
             } else {
                 SettingsPageList(
@@ -664,8 +671,10 @@ private fun SettingsDetailPane(
     onSettingValueChanged: () -> Unit,
 ) {
     if (page.custom) {
-        Box(Modifier.fillMaxSize().padding(bottom = host.bottomContentPadding)) {
-            host.pageContent(page.id)
+        Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalSettingsPageBottomPadding provides host.bottomContentPadding) {
+                host.pageContent(page.id)
+            }
         }
     } else {
         SettingsPageList(

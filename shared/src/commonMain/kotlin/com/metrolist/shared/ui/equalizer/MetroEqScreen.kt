@@ -76,7 +76,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.AutoEqCatalog
 import com.metrolist.shared.equalizer.AutoEqEntry
@@ -124,7 +126,6 @@ import com.metrolist.shared.generated.resources.metroeq_preset_v_shape
 import com.metrolist.shared.generated.resources.metroeq_preset_vocal
 import com.metrolist.shared.generated.resources.metroeq_presets
 import com.metrolist.shared.generated.resources.metroeq_profile_name
-import com.metrolist.shared.generated.resources.metroeq_profiles
 import com.metrolist.shared.generated.resources.metroeq_q_value
 import com.metrolist.shared.generated.resources.metroeq_save_as
 import com.metrolist.shared.generated.resources.metroeq_switch_profile_confirm
@@ -140,7 +141,10 @@ import com.metrolist.shared.generated.resources.wizard_no_models
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import kotlinx.coroutines.CancellationException
@@ -272,7 +276,11 @@ private fun ProfilesPage(
         )
     }
     Column(
-        Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(
+            top = 16.dp,
+            bottom =
+                16.dp + LocalSettingsPageBottomPadding.current,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -317,42 +325,33 @@ private fun ProfilesPage(
                 ) {
                     Box(Modifier.weight(1f)) {
                         var selectingProfile by remember { mutableStateOf(false) }
-                        FilledTonalButton(onClick = { selectingProfile = true }, modifier = Modifier.fillMaxWidth()) {
+                        var menuOffset by remember { mutableStateOf(IntOffset.Zero) }
+                        val options = EqualizerPreset.entries.map { it.profileId to presetName(it) } + profiles.map { it.id to it.name }
+                        FilledTonalButton(
+                            onClick = { selectingProfile = true },
+                            modifier = Modifier.fillMaxWidth().trackPressPosition { menuOffset = it.round() },
+                        ) {
                             Text(currentTitle ?: stringResource(Res.string.metroeq_presets), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        DropdownMenu(expanded = selectingProfile, onDismissRequest = { selectingProfile = false }) {
-                            Text(
-                                stringResource(Res.string.metroeq_presets),
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            EqualizerPreset.entries.forEach { choice ->
-                                val title = presetName(choice)
-                                DropdownMenuItem(
-                                    text = { Text(title) },
-                                    onClick = {
-                                        selectingProfile = false
-                                        changeProfile { EqualizerProfiles.activatePreset(choice, title) }
-                                    },
-                                )
-                            }
-                            if (profiles.isNotEmpty()) {
-                                Text(
-                                    stringResource(Res.string.metroeq_profiles),
-                                    modifier = Modifier.padding(16.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                profiles.forEach { profile ->
-                                    DropdownMenuItem(
-                                        text = { Text(profile.name) },
-                                        onClick = {
-                                            selectingProfile = false
-                                            changeProfile { EqualizerProfiles.setActive(profile.id) }
-                                        },
-                                    )
+                        ExpressiveSelectionMenu(
+                            expanded = selectingProfile,
+                            onDismissRequest = { selectingProfile = false },
+                            anchorOffset = menuOffset,
+                            options = options,
+                            // Only an untouched preset counts as selected; edited bands no longer match it.
+                            selectedOption = options.firstOrNull { it.first == preset?.profileId && !EqualizerProfiles.hasUnsavedChanges },
+                            optionLabel = { it.second },
+                            onOptionSelected = { (id, title) ->
+                                val choice = EqualizerPreset.entries.firstOrNull { it.profileId == id }
+                                changeProfile {
+                                    if (choice != null) {
+                                        EqualizerProfiles.activatePreset(choice, title)
+                                    } else {
+                                        EqualizerProfiles.setActive(id)
+                                    }
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
                     IconButton(
                         onClick = { changeProfile { EqualizerProfiles.createCustom(customProfileName) } },

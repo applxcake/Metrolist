@@ -78,6 +78,7 @@ import com.metrolist.shared.ui.settings.BackupRestoreStatus
 import com.metrolist.shared.ui.settings.IosNativeFiles
 import com.metrolist.shared.ui.settings.IosPlaylistImportSettings
 import com.metrolist.shared.ui.settings.IosStorageSettingsPage
+import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 import com.metrolist.shared.ui.settings.PlaylistImportFile
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
@@ -436,13 +437,25 @@ fun MetrolistIOSApp() {
                     iosSettingsPageContent = { page, onDownloads, onCache ->
                         when (page) {
                             SettingsPageId.STORAGE -> {
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(
+                                            rememberScrollState(),
+                                        ).padding(bottom = LocalSettingsPageBottomPadding.current),
+                                ) {
                                     IosStorageSettingsPage(downloadManager, onDownloads, onCache)
                                 }
                             }
 
                             SettingsPageId.BACKUP_RESTORE -> {
-                                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                Column(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(
+                                            rememberScrollState(),
+                                        ).padding(bottom = LocalSettingsPageBottomPadding.current),
+                                ) {
                                     if (showPlaylistImporter) {
                                         TextButton(onClick = { showPlaylistImporter = false }, shapes = ButtonDefaults.shapes()) {
                                             Text(stringResource(Res.string.back))

@@ -151,12 +151,12 @@ fun SettingsSubScreen(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(bottom = miniPlayerInset)
                         .then(
+                            // Scrollable content runs under the translucent miniplayer; the rest stops above it.
                             if (contentScrollable) {
-                                Modifier.verticalScroll(rememberScrollState())
+                                Modifier.verticalScroll(rememberScrollState()).padding(bottom = miniPlayerInset)
                             } else {
-                                Modifier
+                                Modifier.padding(bottom = miniPlayerInset)
                             },
                         ).focusGroup()
                         .padding(vertical = 16.dp),

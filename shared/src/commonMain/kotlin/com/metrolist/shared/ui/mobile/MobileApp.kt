@@ -222,6 +222,7 @@ import com.metrolist.shared.ui.screens.searchScreenText
 import com.metrolist.shared.ui.settings.DevtoolsEnabledSwitch
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.IosPlayerVisibilityEffect
+import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 import com.metrolist.shared.ui.settings.PlaybackEventLogSection
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
@@ -1330,7 +1331,12 @@ fun MobileApp(
                                             when (page) {
                                                 SettingsPageId.DEVTOOLS -> {
                                                     var devtoolsEnabled by remember { mutableStateOf(true) }
-                                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                                                    Column(
+                                                        Modifier
+                                                            .fillMaxSize()
+                                                            .verticalScroll(rememberScrollState())
+                                                            .padding(bottom = LocalSettingsPageBottomPadding.current),
+                                                    ) {
                                                         DevtoolsEnabledSwitch(
                                                             enabled = devtoolsEnabled,
                                                             onEnabledChange = {
