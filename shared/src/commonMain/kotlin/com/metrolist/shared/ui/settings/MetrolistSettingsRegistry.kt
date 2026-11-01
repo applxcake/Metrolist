@@ -216,7 +216,6 @@ fun rememberMetrolistSettingsRegistry(
         stringResource(Res.string.settings_playback),
         SettingsPageId.PLAYER,
         SettingsPageId.LYRICS,
-        *listOf(SettingsPageId.EQUALIZER).filter { it in host.availablePages }.toTypedArray(),
     )
     builder.rootGroup(
         stringResource(Res.string.settings_interface),
