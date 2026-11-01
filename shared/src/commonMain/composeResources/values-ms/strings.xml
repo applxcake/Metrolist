@@ -661,12 +661,12 @@
     <string name="clear_selection">Kosongkan pilihan</string>
     <string name="client">Pelanggan</string>
     <string name="collection_sort_newest">Terkini</string>
-    <string name="collection_sort_oldest">Paling tua</string>
+    <string name="collection_sort_oldest">Tertua</string>
     <string name="compact_rounded">Bulat padat</string>
     <string name="configured">Dikonfigurasikan</string>
     <string name="could_not_add_to_playlist">Tidak dapat menambah pada %1$s: %2$s</string>
     <string name="could_not_finish_adding_song">Tidak dapat menyelesaikan penambahan %1$s: %2$s</string>
-    <string name="could_not_finish_removing_songs">Tidak dapat menyelesaikan pengalihan keluar lagu: %1$s</string>
+    <string name="could_not_finish_removing_songs">Tidak dapat menyelesaikan penyingkiran lagu: %1$s</string>
     <string name="could_not_queue_download">Tidak dapat memasukkan muat turun ke dalam baris gilir</string>
     <string name="credits">Kredit</string>
     <string name="deepl_api_key">Kekunci API DeepL</string>
@@ -776,7 +776,7 @@
     <string name="login_failed_with_error">Log masuk gagal: %1$s</string>
     <string name="lyrics_romanization_as_main_description">Menunjukkan baris asal di bawah. Penonjolan peringkat perkataan kekal pada teks asal sahaja.</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line">Kesan aksara Sirilik bagi setiap baris</string>
-    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Berguna untuk lagu yang menggabungkan beberapa bahasa yang menggunakan aksara Cyril.</string>
+    <string name="lyrics_romanization_detect_cyrillic_per_line_description">Berguna untuk lagu yang mencampurkan beberapa bahasa Sirilik</string>
     <string name="lyrics_romanization_display">Paparan</string>
     <string name="lyrics_romanization_enable">Lirik dalam huruf Latin</string>
     <string name="manual">Manual</string>
@@ -815,7 +815,7 @@
     <string name="queue_source_added_manually">Ditambah secara manual</string>
     <string name="queue_source_added_to_mix">Ditambah ke dalam campuran</string>
     <string name="queue_source_started_from">Bermula dari %1$s</string>
-    <string name="recent_from_searches">Terkini daripada carian</string>
+    <string name="recent_from_searches">Daripada carian terkini</string>
     <string name="recent_searches">Carian terkini</string>
     <string name="recognition_failed">Pengecaman gagal</string>
     <string name="recognition_failed_with_code">Pengecaman gagal (%1$d)</string>
@@ -839,7 +839,7 @@
     <string name="remove_from_saved_episodes">Buang daripada episod yang disimpan</string>
     <string name="remove_from_speed_dial">Buang daripada Dail Pantas</string>
     <string name="remove_recent_search_description">Buang %1$s daripada carian terkini?</string>
-    <string name="remove_recent_search_item_description">Buang %1$s daripada carian terkini?</string>
+    <string name="remove_recent_search_item_description">Alih keluar %1$s daripada carian terkini?</string>
     <string name="remove_recent_search_question">Buang carian terkini?</string>
     <string name="remove_recent_search_action">Buang carian terkini</string>
     <string name="remove_recent_search_item_action">Alih keluar daripada carian terkini</string>
@@ -1043,4 +1043,20 @@
     <string name="ai_test_connection_failed">Sambungan gagal. Semak kelayakan dan model anda.</string>
     <string name="ai_test_missing_credentials">Tambah kelayakan sebelum ujian.</string>
     <string name="ai_test_detection_result">Pengesanan: memerlukan terjemahan = %1$s</string>
+    <string name="lyrics_translation_unavailable">Terjemahan lirik tidak tersedia</string>
+    <string name="collapsed">Runtuh</string>
+    <string name="export_as_format">Eksport sebagai “%1$s”</string>
+    <string name="exporting_collection">Mengeksport %1$s</string>
+    <string name="lyrics_romanization_languages_description">Baris yang hanya mengandungi aksara Cina (hanzi) memerlukan mod rumiisasi AI untuk mendapatkan pinyin yang tepat</string>
+    <string name="recognition_network_error">Tidak dapat menghubungi perkhidmatan pengecaman. Periksa sambungan internet anda dan cuba lagi.</string>
+    <string name="recognition_service_temporarily_unavailable">Perkhidmatan pengecaman muzik tidak tersedia buat sementara waktu</string>
+    <string name="skipped_duplicate">Pendua dilangkau</string>
+    <string name="slider">Peluncur</string>
+    <string name="small_album_art">Seni album kecil</string>
+    <string name="solid_black">Hitam pekat</string>
+    <string name="song_already_in_playlist">%1$s sudah ada dalam senarai main ini.</string>
+    <string name="song_already_in_named_playlist">%1$s sudah berada dalam %2$s.</string>
+    <string name="song_details">Butiran lagu</string>
+    <string name="music_video_not_found">Tiada video muzik tersedia untuk trek ini.</string>
+    <string name="music_video_unavailable">Video muzik tidak dapat dimainkan.</string>
 </resources>
