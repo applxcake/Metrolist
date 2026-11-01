@@ -25,7 +25,7 @@ class EqualizerTest {
     fun tearDown() = Settings.replaceSharedForTest(null)
 
     @Test
-    fun defaultFlatPresetStartsEnabledAndCanBeDisabledWithoutLosingSelection() {
+    fun defaultFlatPresetStartsDisabledAndCanBeEnabledWithoutLosingSelection() {
         Settings.shared.audioBoostDb = 4.5f
         EqualizerProfiles.ensureDefaultProfile()
 
@@ -33,16 +33,13 @@ class EqualizerTest {
         assertEquals(EqualizerPreset.FLAT.profileId, selected.id)
         assertTrue(selected.bands.all { it.gain == 0.0 })
         assertEquals(4.5, selected.outputGainDb)
-        assertTrue(EqualizerProfiles.isEnabled)
-
-        EqualizerProfiles.setEnabled(false)
-        EqualizerProfiles.ensureDefaultProfile()
-
         assertFalse(EqualizerProfiles.isEnabled)
-        assertEquals(selected, EqualizerProfiles.activeProfile)
         assertNull(EqualizerProfiles.configuration.profile)
 
         EqualizerProfiles.setEnabled(true)
+        EqualizerProfiles.ensureDefaultProfile()
+
+        assertTrue(EqualizerProfiles.isEnabled)
         assertEquals(selected, EqualizerProfiles.configuration.profile)
     }
 
@@ -282,6 +279,7 @@ class EqualizerTest {
     @Test
     fun existingPreampWithoutAProfileRemainsActiveUntilBypassed() {
         Settings.shared.audioBoostDb = 6f
+        EqualizerProfiles.setEnabled(true)
         assertEquals(6.0, EqualizerProfiles.configuration.preampDb)
         assertTrue(EqualizerProfiles.isEnabled)
 
@@ -372,6 +370,7 @@ class EqualizerTest {
         Settings.shared.equalizerProfilesJson = """[{"id":"old","name":"Old","bands":[]}]"""
         Settings.shared.equalizerActiveProfileId = "old"
         Settings.shared.audioBoostDb = 6f
+        EqualizerProfiles.setEnabled(true)
         assertEquals(6.0, EqualizerProfiles.configuration.preampDb)
         EqualizerProfiles.setActive("old")
         assertEquals(6.0, EqualizerProfiles.activeProfile?.outputGainDb)
