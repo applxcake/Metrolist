@@ -833,6 +833,18 @@ fun LyricsView(
 
                         if ((targetPositionChanged || targetChanged) && !isFirstPass && initiallyMeasured) {
                             scrollShifter.clearSuppression()
+                            scrollShifter.beginStaging()
+                            repeat(2) { withFrameNanos { } }
+                            while (
+                                scrollTargetState.value.playbackListIndex != target.playbackListIndex ||
+                                scrollTargetState.value.activeIndices != target.activeIndices
+                            ) {
+                                target = scrollTargetState.value
+                                targetIndex = target.playbackListIndex
+                                repeat(2) { withFrameNanos { } }
+                            }
+                            target = scrollTargetState.value
+                            targetIndex = target.playbackListIndex
                             lastSettledTarget = target
                             if (isManualScrolling.value || targetIndex < 0) {
                                 scrollShifter.cancelStaging()
