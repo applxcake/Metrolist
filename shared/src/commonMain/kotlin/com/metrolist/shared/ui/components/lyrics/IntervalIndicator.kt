@@ -27,9 +27,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
+import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 
 private val GapEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
@@ -61,36 +63,38 @@ internal fun IntervalIndicator(
     var open by remember { mutableStateOf(visible) }
 
     LaunchedEffect(visible, animateClose) {
-        if (visible) {
-            open = true
-            animScale.snapTo(1f)
-            delay(GAP_SHOW_DELAY_MS.milliseconds)
-            animAlpha.animateTo(1f, tween(GAP_FADE_MS, easing = GapEase))
-        } else if (animateClose && animAlpha.value > 0f) {
-            coroutineScope {
-                launch {
-                    delay(GAP_HIDE_FADE_DELAY_MS.milliseconds)
-                    animAlpha.animateTo(0f, tween(GAP_FADE_MS, easing = GapEase))
+        withContext(FixedMotionDurationScale) {
+            if (visible) {
+                open = true
+                animScale.snapTo(1f)
+                delay(GAP_SHOW_DELAY_MS.milliseconds)
+                animAlpha.animateTo(1f, tween(GAP_FADE_MS, easing = GapEase))
+            } else if (animateClose && animAlpha.value > 0f) {
+                coroutineScope {
+                    launch {
+                        delay(GAP_HIDE_FADE_DELAY_MS.milliseconds)
+                        animAlpha.animateTo(0f, tween(GAP_FADE_MS, easing = GapEase))
+                    }
+                    launch {
+                        animScale.snapTo(1f)
+                        animScale.animateTo(
+                            0f,
+                            keyframes {
+                                durationMillis = GAP_ENDED_MS
+                                1f at 0 using GapEase
+                                1.2f at (GAP_ENDED_MS * 35 / 100) using GapEase
+                                0f at GAP_ENDED_MS
+                            },
+                        )
+                    }
                 }
-                launch {
-                    animScale.snapTo(1f)
-                    animScale.animateTo(
-                        0f,
-                        keyframes {
-                            durationMillis = GAP_ENDED_MS
-                            1f at 0 using GapEase
-                            1.2f at (GAP_ENDED_MS * 35 / 100) using GapEase
-                            0f at GAP_ENDED_MS
-                        },
-                    )
-                }
+                delay((GAP_CLOSE_MS - GAP_ENDED_MS).milliseconds)
+                open = false
+            } else {
+                animAlpha.snapTo(0f)
+                animScale.snapTo(0f)
+                open = false
             }
-            delay((GAP_CLOSE_MS - GAP_ENDED_MS).milliseconds)
-            open = false
-        } else {
-            animAlpha.snapTo(0f)
-            animScale.snapTo(0f)
-            open = false
         }
     }
 

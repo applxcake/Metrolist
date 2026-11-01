@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -166,6 +168,7 @@ private fun LyricsBgReveal(
     visible: Boolean,
     bgBeforeMain: Boolean,
     alignment: TextAlign = TextAlign.Start,
+    onBgMeasured: (measuredH: Int, reportedH: Int) -> Unit = { _, _ -> },
     onLayoutShift: (Float) -> Unit = {},
     durationMs: () -> Long = { 400L },
     zeta: () -> Float = { SPRING_ZETA_DEFAULT },
@@ -209,8 +212,9 @@ private fun LyricsBgReveal(
         }
     }
     val currentVisible by rememberUpdatedState(visible)
-    val hidden by remember { derivedStateOf { !currentVisible && alpha.value <= 0f && progress.value <= 0f } }
-    if (hidden) return
+    val hidden by remember {
+        derivedStateOf { !currentVisible && alpha.value <= 0f && progress.value <= 0f }
+    }
     val pivotX =
         when (alignment) {
             TextAlign.Center, TextAlign.Justify -> 0.5f
@@ -224,12 +228,16 @@ private fun LyricsBgReveal(
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val reportedH = if (visible) placeable.height else 0
+                    onBgMeasured(placeable.height, reportedH)
                     if (lastLayoutH[0] >= 0 && lastLayoutH[0] != reportedH) {
                         onLayoutShift((reportedH - lastLayoutH[0]).toFloat())
                     }
                     lastLayoutH[0] = reportedH
+                    val placeY = if (bgBeforeMain) reportedH - placeable.height else 0
                     layout(placeable.width, reportedH) {
-                        placeable.place(0, 0)
+                        if (!hidden) {
+                            placeable.place(0, placeY)
+                        }
                     }
                 }.graphicsLayer {
                     this.alpha = alpha.value.coerceIn(0f, 1f)
@@ -578,7 +586,7 @@ private class ActiveLinePrep(
         ): ActiveLinePrep {
             val originalWords =
                 entry.words
-                    ?.filter { !it.isBackground && !it.isLineTimed }
+                    ?.filter { !it.isBackground && !it.isLineTimed && it.endTime > it.startTime }
                     ?.takeIf { it.isNotEmpty() }
             val origMainText =
                 originalWords?.joinToString("") { romanizedSyllableText(it) }?.trim()?.takeIf { it.isNotEmpty() }
@@ -949,6 +957,9 @@ internal fun InlineLyricsLine(
             else -> 0f
         }
 
+    val innerFlipEnabled = !isSelectionMode
+    val innerFlip = if (flipShifter != null) remember(flipShifter, flipIndex) { LyricsItemFlip() } else null
+
     Box(
         modifier =
             Modifier
@@ -991,6 +1002,12 @@ internal fun InlineLyricsLine(
                         scaleX = s
                         scaleY = s
                         transformOrigin = TransformOrigin(pivotX, 0.5f)
+                        translationY =
+                            if (innerFlipEnabled && flipShifter != null && innerFlip != null) {
+                                flipShifter.translationFor(innerFlip)
+                            } else {
+                                0f
+                            }
                     }.then(
                         if (hasMultipleSingers) {
                             Modifier.layout { measurable, constraints ->
@@ -1087,6 +1104,8 @@ internal fun InlineLyricsLine(
                     hasTimedRoman &&
                     Settings.shared.lyricsSyllableRomanizationEnabled
 
+            val showRomanBg = !romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()
+
             val mainContent: @Composable () -> Unit = {
                 if (isWordAnimEnabled && !mainWords.isNullOrEmpty()) {
                     WordLevelLyrics(
@@ -1129,11 +1148,14 @@ internal fun InlineLyricsLine(
             }
 
             val bgContent: @Composable () -> Unit = {
-                if (hasBg && bgText.isNotBlank()) {
+                if ((hasBg && bgText.isNotBlank()) || showRomanBg) {
                     LyricsBgReveal(
                         visible = isActive || isSelectionMode,
                         bgBeforeMain = bgBeforeMain,
                         alignment = visualAlignment,
+                        onBgMeasured = { measuredH, reportedH ->
+                            flipShifter?.updateBgHeight(flipIndex, measuredH, reportedH)
+                        },
                         onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
                         durationMs = { flipShifter?.scrollDurationMs ?: 400L },
                         zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
@@ -1143,35 +1165,71 @@ internal fun InlineLyricsLine(
                                 Modifier
                                     .padding(
                                         top = if (bgBeforeMain) 0.dp else bgMargin,
-                                        bottom = if (bgBeforeMain) (if (romanBgText.isNotBlank()) 4.dp else bgMargin) else 0.dp,
+                                        bottom = if (bgBeforeMain) bgMargin else 0.dp,
                                     ).graphicsLayer {
                                         alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
                                         clip = false
                                     },
                         ) {
-                            if (isWordAnimEnabled && !bgWords.isNullOrEmpty()) {
-                                WordLevelLyrics(
-                                    mainText = bgText,
-                                    words = bgWords,
-                                    isActiveLine = isActive,
-                                    positionProvider = currentPosition,
-                                    adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = bgDisplayStyle,
-                                    lineColor = textColorProvider,
-                                    expressiveAccent = textColor,
-                                    isBackground = true,
-                                    focusedAlpha = focusedAlphaProvider,
-                                    alignment = visualAlignment,
-                                    textMeasurer = textMeasurer,
-                                    isPlaying = isPlaying,
-                                    animationStyle = animStyle,
-                                )
-                            } else {
-                                Text(
-                                    text = bgText,
-                                    style = bgDisplayStyle.copy(color = textColor),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                            if (hasBg && bgText.isNotBlank()) {
+                                if (isWordAnimEnabled && !bgWords.isNullOrEmpty()) {
+                                    WordLevelLyrics(
+                                        mainText = bgText,
+                                        words = bgWords,
+                                        isActiveLine = isActive,
+                                        positionProvider = currentPosition,
+                                        adjustedEndTimeMs = adjustedEndTimeMs,
+                                        lyricStyle = bgDisplayStyle,
+                                        lineColor = textColorProvider,
+                                        expressiveAccent = textColor,
+                                        isBackground = true,
+                                        focusedAlpha = focusedAlphaProvider,
+                                        alignment = visualAlignment,
+                                        textMeasurer = textMeasurer,
+                                        isPlaying = isPlaying,
+                                        animationStyle = animStyle,
+                                    )
+                                } else {
+                                    Text(
+                                        text = bgText,
+                                        style = bgDisplayStyle.copy(color = textColor),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                            if (showRomanBg) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = if (hasBg && bgText.isNotBlank()) 4.dp else 0.dp),
+                                ) {
+                                    if (isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
+                                        WordLevelLyrics(
+                                            mainText = romanBgText,
+                                            words = romanBgWords,
+                                            isActiveLine = isActive,
+                                            positionProvider = currentPosition,
+                                            adjustedEndTimeMs = adjustedEndTimeMs,
+                                            lyricStyle = romanBgDisplayStyle,
+                                            lineColor = lineColorProvider,
+                                            expressiveAccent = textColor,
+                                            isBackground = true,
+                                            focusedAlpha = focusedAlphaProvider,
+                                            alignment = visualAlignment,
+                                            textMeasurer = textMeasurer,
+                                            animationStyle = animStyle,
+                                            isPlaying = isPlaying,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = romanBgText,
+                                            style = romanBgDisplayStyle,
+                                            color = lineColor,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
                             }
                             if (backgroundTranslated != null) {
                                 Text(
@@ -1266,60 +1324,14 @@ internal fun InlineLyricsLine(
                 }
             }
 
-            val romanBgContent: @Composable () -> Unit = {
-                if (!romanizeAsMainSetting && roman != null && romanBgText.isNotBlank()) {
-                    LyricsBgReveal(
-                        visible = isActive || isSelectionMode,
-                        bgBeforeMain = bgBeforeMain,
-                        alignment = visualAlignment,
-                        onLayoutShift = { flipShifter?.recordLayoutShift(flipIndex, it) },
-                        durationMs = { flipShifter?.scrollDurationMs ?: 400L },
-                        zeta = { flipShifter?.scrollZeta ?: SPRING_ZETA_DEFAULT },
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        top = 4.dp,
-                                        bottom = if (bgBeforeMain) bgMargin else 0.dp,
-                                    ).graphicsLayer {
-                                        alpha = (0.8f * lineLook.visibility).coerceAtLeast(0.65f)
-                                        clip = false
-                                    },
-                        ) {
-                            if (isWordAnimEnabled && !romanBgWords.isNullOrEmpty()) {
-                                WordLevelLyrics(
-                                    mainText = romanBgText,
-                                    words = romanBgWords,
-                                    isActiveLine = isActive,
-                                    positionProvider = currentPosition,
-                                    adjustedEndTimeMs = adjustedEndTimeMs,
-                                    lyricStyle = romanBgDisplayStyle,
-                                    lineColor = lineColorProvider,
-                                    expressiveAccent = textColor,
-                                    isBackground = true,
-                                    focusedAlpha = focusedAlphaProvider,
-                                    alignment = visualAlignment,
-                                    textMeasurer = textMeasurer,
-                                    animationStyle = animStyle,
-                                    isPlaying = isPlaying,
-                                )
-                            } else {
-                                Text(
-                                    text = romanBgText,
-                                    style = romanBgDisplayStyle,
-                                    color = lineColor,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
+            val mainFlipModifier =
+                if (flipShifter != null && innerFlip != null) {
+                    Modifier.onPlaced {
+                        flipShifter.onPlaced(innerFlip, flipIndex, it.positionInParent().y, innerFlipEnabled)
                     }
+                } else {
+                    Modifier
                 }
-            }
-
-            val innerFlipEnabled = !isSelectionMode
-            val mainFlipModifier = Modifier.lyricsInnerFlip(flipShifter, flipIndex, innerFlipEnabled)
             val mainTranslationContent: @Composable () -> Unit = {
                 if (translated != null) {
                     Text(
@@ -1337,7 +1349,6 @@ internal fun InlineLyricsLine(
 
             if (bgBeforeMain) {
                 bgContent()
-                romanBgContent()
                 Column(horizontalAlignment = hAlign, modifier = mainFlipModifier) {
                     mainContent()
                     romanMainContent()
@@ -1350,7 +1361,6 @@ internal fun InlineLyricsLine(
                     mainTranslationContent()
                 }
                 bgContent()
-                romanBgContent()
             }
         }
     }

@@ -143,13 +143,14 @@ internal fun buildLyricsTimelineItems(
                         rawEndMs
                     }
                 val hasBg =
-                    words?.any {
-                        it.isBackground &&
-                            it.text
-                                .replace("(", "")
-                                .replace(")", "")
-                                .isNotBlank()
-                    } == true ||
+                    !entry.backgroundText.isNullOrBlank() ||
+                        words?.any {
+                            it.isBackground &&
+                                it.text
+                                    .replace("(", "")
+                                    .replace(")", "")
+                                    .isNotBlank()
+                        } == true ||
                         romanWords?.any {
                             it.isBackground &&
                                 it.text
@@ -416,9 +417,14 @@ internal class LyricsSyncEngine(
                 val prevHasNoActiveMainWords = !prevItem.hasActiveMainVocals(currentTimeMs)
                 val prevHasBg = prevItem.hasBg
                 val lastHasBg = lastItem.hasBg
+                val isSeekPastPrevMain =
+                    isReset &&
+                        currentTimeMs >= lastItem.startTimeMs &&
+                        prevItem.startTimeMs < lastItem.startTimeMs &&
+                        prevHasNoActiveMainWords
 
                 rawActiveIndices.clear()
-                if (isConsecutive && (prevHasNoActiveMainWords || !prevHasBg || !lastHasBg)) {
+                if (isConsecutive && !isSeekPastPrevMain && (prevHasNoActiveMainWords || !prevHasBg || !lastHasBg)) {
                     rawActiveIndices.add(prevIdx)
                 }
                 rawActiveIndices.add(lastIdx)
@@ -523,7 +529,9 @@ internal class LyricsSyncEngine(
                 val maxRawIdx = rawActiveIndices[rawActiveIndices.size - 1]
                 for (i in currentActiveIndices.indices) {
                     val curIdx = currentActiveIndices[i]
-                    if (!rawActiveIndices.contains(curIdx) && maxRawIdx >= curIdx + 2) {
+                    if (!rawActiveIndices.contains(curIdx) &&
+                        (maxRawIdx >= curIdx + 2 || items[curIdx].hasBg || items[maxRawIdx].hasBg)
+                    ) {
                         isNonEmptySubsetOfCurrent = false
                         break
                     }
@@ -565,7 +573,9 @@ internal class LyricsSyncEngine(
             val sLast = if (prevActiveIndices.isNotEmpty()) prevActiveIndices[prevActiveIndices.size - 1] else -1
 
             primaryItemIndex =
-                if (hasIntersection && rLast > sLast && !isContiguous) {
+                if (isReset && currentTimeMs >= items[rLast].startTimeMs) {
+                    rLast
+                } else if (hasIntersection && rLast > sLast && !isContiguous) {
                     rLast
                 } else if (currentActiveIndices.size > 3) {
                     max(rFirst, rLast - 2)

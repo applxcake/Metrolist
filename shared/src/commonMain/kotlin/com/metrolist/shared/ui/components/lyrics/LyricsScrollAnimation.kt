@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,7 @@ internal const val LYRICS_FORCED_SCROLL_MS = 500
 internal const val LYRICS_FAR_JUMP_VIEWPORTS = 2f
 
 private const val MAX_STAGGER_STEPS = 12
-private const val SUPPRESS_TAIL_MS = 120L
+private const val SUPPRESS_TAIL_MS = 250L
 private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
@@ -133,6 +134,7 @@ internal class LyricsScrollStagger(
     private val linesBefore: IntArray,
     private val staggerAfterIndex: Int = referenceIndex,
     val zeta: Float = SPRING_ZETA_DEFAULT,
+    private val maxSteps: Int = MAX_STAGGER_STEPS,
 ) {
     fun steps(index: Int): Int {
         val last = linesBefore.size - 1
@@ -153,12 +155,14 @@ internal class LyricsScrollStagger(
                         linesBefore[(index + 1).coerceAtMost(last)]
                 }
             }
-        return steps.coerceIn(0, MAX_STAGGER_STEPS)
+        return steps.coerceIn(0, maxSteps)
     }
 }
 
 internal class LyricsItemFlip {
     var lastTop = Float.NaN
+    var lastIndex = 0
+    var stagedOffset by mutableFloatStateOf(0f)
     var seenShiftSeq = 0L
     var seenResetSeq = 0L
     private var layers by mutableStateOf<List<FlipLayer>>(emptyList())
@@ -174,12 +178,13 @@ internal class LyricsItemFlip {
 
     fun translation(): Float {
         val current = layers
-        var sum = 0f
+        var sum = stagedOffset
         for (i in current.indices) sum += current[i].translation()
         return sum
     }
 
     fun clearLayers() {
+        stagedOffset = 0f
         val current = layers
         if (current.isNotEmpty()) {
             layers = emptyList()
@@ -242,10 +247,18 @@ internal class LyricsScrollShifter {
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
     private var lastZeta = SPRING_ZETA_DEFAULT
     private var resetSeq by mutableLongStateOf(0L)
+    private val stagedFlips = LinkedHashSet<LyricsItemFlip>()
+    private val measuredBgHeights = HashMap<Int, Int>()
+    private val reportedBgHeights = HashMap<Int, Int>()
 
+    var isStaging: Boolean = false
+        private set
+
+    val hasStagedOffsets: Boolean get() = stagedFlips.isNotEmpty()
     val scrollDurationMs: Long get() = lastDurationMs
     val scrollZeta: Float get() = lastZeta
     val isSuppressed: Boolean get() = nowMs() < suppressedUntilMs
+    val isRunning: Boolean get() = stagger != null && nowMs() < txEndMs
 
     var reflowSignal by mutableLongStateOf(0L)
         private set
@@ -257,21 +270,98 @@ internal class LyricsScrollShifter {
 
     private fun nowMs(): Float = origin.elapsedNow().inWholeNanoseconds / 1_000_000f
 
+    fun updateBgHeight(
+        index: Int,
+        measuredHeight: Int,
+        reportedHeight: Int,
+    ) {
+        if (measuredHeight > 0) {
+            measuredBgHeights[index] = measuredHeight
+        }
+        reportedBgHeights[index] = reportedHeight
+    }
+
+    fun pendingBgDelta(
+        index: Int,
+        shouldBeVisible: Boolean,
+    ): Int {
+        val measured = measuredBgHeights[index] ?: return 0
+        val currentReported = reportedBgHeights[index] ?: if (shouldBeVisible) measured else 0
+        val targetReported = if (shouldBeVisible) measured else 0
+        return targetReported - currentReported
+    }
+
     fun translationFor(flip: LyricsItemFlip): Float {
         val currentReset = resetSeq
         if (flip.seenResetSeq != currentReset || nowMs() < suppressedUntilMs) {
             flip.seenResetSeq = currentReset
+            stagedFlips.remove(flip)
             flip.clearLayers()
             return 0f
         }
         return flip.translation()
     }
 
+    fun beginStaging() {
+        if (nowMs() < suppressedUntilMs) return
+        isStaging = true
+    }
+
+    private fun clearStaged() {
+        isStaging = false
+        if (stagedFlips.isNotEmpty()) {
+            for (flip in stagedFlips) {
+                flip.stagedOffset = 0f
+            }
+            stagedFlips.clear()
+        }
+    }
+
+    fun cancelStaging() {
+        commitStaged()
+    }
+
+    fun commitStaged() {
+        isStaging = false
+        if (stagedFlips.isEmpty()) return
+        val sc = scope
+        val now = nowMs()
+        if (sc == null || now < suppressedUntilMs) {
+            clearStaged()
+            return
+        }
+        val running = stagger?.takeIf { now < txEndMs }
+        val elapsedMs = if (running != null) (now - txStartMs).coerceAtLeast(0f) else 0f
+        val duration = running?.durationMs ?: lastDurationMs
+        val zeta = running?.zeta ?: lastZeta
+        val spring = lyPlusSpringFor(duration, zeta)
+        val toCommit = stagedFlips.toList()
+        stagedFlips.clear()
+        for (flip in toCommit) {
+            val offset = flip.stagedOffset
+            flip.stagedOffset = 0f
+            if (abs(offset) >= MIN_FLIP_DISTANCE_PX) {
+                val delayMs = if (running != null) running.steps(flip.lastIndex) * running.delayIncrementMs else 0f
+                flip.add(
+                    scope = sc,
+                    offset = offset,
+                    delayMs = delayMs,
+                    spring = spring,
+                    elapsedMs = elapsedMs,
+                )
+            }
+        }
+    }
+
     fun arm(stagger: LyricsScrollStagger) {
+        isStaging = false
         lastDurationMs = stagger.durationMs
         lastZeta = stagger.zeta
         val now = nowMs()
-        if (now < suppressedUntilMs) return
+        if (now < suppressedUntilMs) {
+            clearStaged()
+            return
+        }
         this.stagger = stagger
         txStartMs = now
         txEndMs = now + MAX_STAGGER_STEPS * stagger.delayIncrementMs + lyPlusSpringFor(stagger.durationMs, stagger.zeta).totalMs
@@ -309,7 +399,12 @@ internal class LyricsScrollShifter {
     ) {
         val wasUnplaced = flip.lastTop.isNaN()
         flip.lastTop = top
+        flip.lastIndex = index
         flip.seenResetSeq = resetSeq
+        if (flip.stagedOffset != 0f) {
+            flip.stagedOffset = 0f
+            stagedFlips.remove(flip)
+        }
         if (wasUnplaced || nowMs() < suppressedUntilMs) {
             flip.seenShiftSeq = shiftSeq
             return
@@ -320,6 +415,7 @@ internal class LyricsScrollShifter {
     }
 
     fun suppress(forMs: Long) {
+        clearStaged()
         val tail = if (forMs > 0L) SUPPRESS_TAIL_MS else 0L
         suppressedUntilMs = maxOf(suppressedUntilMs, nowMs() + forMs + tail)
         stagger = null
@@ -338,9 +434,11 @@ internal class LyricsScrollShifter {
     ) {
         val now = nowMs()
         flip.seenResetSeq = resetSeq
+        flip.seenShiftSeq = shiftSeq
+        flip.lastIndex = index
         if (!enabled || now < suppressedUntilMs) {
+            stagedFlips.remove(flip)
             flip.reset(top)
-            flip.seenShiftSeq = shiftSeq
             return
         }
         val last = flip.lastTop
@@ -348,11 +446,20 @@ internal class LyricsScrollShifter {
         val sc = scope ?: return
 
         if (last.isNaN()) {
-            flip.seenShiftSeq = shiftSeq
             return
         }
         val delta = last - top
-        if (abs(delta) < MIN_FLIP_DISTANCE_PX) return
+        if (isStaging) {
+            if (abs(delta) >= MIN_FLIP_DISTANCE_PX) {
+                flip.stagedOffset += delta
+                stagedFlips.add(flip)
+            }
+            return
+        }
+        val totalDelta = flip.stagedOffset + delta
+        flip.stagedOffset = 0f
+        stagedFlips.remove(flip)
+        if (abs(totalDelta) < MIN_FLIP_DISTANCE_PX) return
 
         val running = stagger?.takeIf { now < txEndMs }
         val delayMs = if (running != null) running.steps(index) * running.delayIncrementMs else 0f
@@ -361,7 +468,7 @@ internal class LyricsScrollShifter {
         val zeta = running?.zeta ?: lastZeta
         flip.add(
             scope = sc,
-            offset = delta,
+            offset = totalDelta,
             delayMs = delayMs,
             spring = lyPlusSpringFor(duration, zeta),
             elapsedMs = elapsedMs,

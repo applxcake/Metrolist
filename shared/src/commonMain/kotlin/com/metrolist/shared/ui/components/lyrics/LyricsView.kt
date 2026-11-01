@@ -172,6 +172,7 @@ private data class TargetScrollSnapshot(
 private data class ReflowSnapshot(
     val target: LyricsScrollTarget,
     val contentSize: Int,
+    val viewportHeight: Int,
     val reflowSignal: Long,
 )
 
@@ -487,7 +488,7 @@ fun LyricsView(
     }
 
     val scrollTargetState =
-        remember(syncSnapshotState, isLrcSynced, timelineItems, pendingSeekLineIndex, lyricsItemIndex) {
+        remember(syncSnapshotState, syncEngine, lyrics, isLrcSynced, isWordByWord, timelineItems, pendingSeekLineIndex, lyricsItemIndex) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val snap = syncSnapshotState.value
                 val pending = pendingSeekLineIndex
@@ -503,12 +504,20 @@ fun LyricsView(
                 } else if (pending != null) {
                     val pendingListIdx =
                         lyricsItemIndex.lineListIndices.getOrElse(pending) { snap.playbackListIndex }
+                    val pendingSnap =
+                        lyrics.getOrNull(pending)?.let {
+                            syncEngine.peekInitialTarget(
+                                currentTimeMs = it.time,
+                                shouldFollowPlayback = true,
+                                isWordByWord = isWordByWord,
+                            )
+                        }
                     LyricsScrollTarget(
                         playbackListIndex = pendingListIdx,
                         lastActiveGroupEndListIndex = pendingListIdx,
                         activeIndices = listOf(pending),
-                        scrollDurationMs = snap.scrollDurationMs,
-                        scrollGapT = snap.scrollGapT,
+                        scrollDurationMs = pendingSnap?.scrollDurationMs ?: snap.scrollDurationMs,
+                        scrollGapT = pendingSnap?.scrollGapT ?: snap.scrollGapT,
                         isSeek = true,
                     )
                 } else {
@@ -645,31 +654,48 @@ fun LyricsView(
                 var runStart = targetIndex
                 var runEnd = targetIndex
                 val activeLines = target.activeIndices
-                if (activeLines.size > 1) {
-                    val lineListIndices = lyricsItemIndex.lineListIndices
-                    val highlightSet = HashSet<Int>(activeLines.size * 2)
-                    for (i in activeLines.indices) {
-                        val li = lineListIndices.getOrElse(activeLines[i]) { -1 }
-                        if (li >= 0) highlightSet.add(li)
-                    }
-                    if (targetIndex in highlightSet) {
-                        while ((runStart - 1) in highlightSet) runStart--
-                        while ((runEnd + 1) in highlightSet) runEnd++
-                    }
+                val lineListIndices = lyricsItemIndex.lineListIndices
+                val highlightSet = HashSet<Int>(maxOf(4, activeLines.size * 2))
+                for (i in activeLines.indices) {
+                    val li = lineListIndices.getOrElse(activeLines[i]) { -1 }
+                    if (li >= 0) highlightSet.add(li)
+                }
+                if (activeLines.size > 1 && targetIndex in highlightSet) {
+                    while ((runStart - 1) in highlightSet) runStart--
+                    while ((runEnd + 1) in highlightSet) runEnd++
                 }
                 var runCount = 0
                 var top = Int.MAX_VALUE
                 var bottom = Int.MIN_VALUE
-                var targetItem: LazyListItemInfo? = null
-                var newestItem: LazyListItemInfo? = null
+                var targetEffTop = 0
+                var targetEffSize = 0
+                var hasTarget = false
+                var newestIndex = Int.MIN_VALUE
+                var newestEffTop = 0
+                var newestEffSize = 0
+                var cumulativeBgDelta = 0
                 for (i in items.indices) {
                     val item = items[i]
-                    if (item.index == targetIndex) targetItem = item
+                    val shouldExpandBg = isSelectionMode || item.index in highlightSet
+                    val bgDelta = scrollShifter.pendingBgDelta(item.index, shouldExpandBg)
+                    val effTop = item.offset + cumulativeBgDelta
+                    val effSize = (item.size + bgDelta).coerceAtLeast(0)
+                    cumulativeBgDelta += bgDelta
+
+                    if (item.index == targetIndex) {
+                        hasTarget = true
+                        targetEffTop = effTop
+                        targetEffSize = effSize
+                    }
                     if (item.index in runStart..runEnd) {
                         runCount++
-                        if (item.offset < top) top = item.offset
-                        if (item.offset + item.size > bottom) bottom = item.offset + item.size
-                        if (newestItem == null || item.index > newestItem.index) newestItem = item
+                        if (effTop < top) top = effTop
+                        if (effTop + effSize > bottom) bottom = effTop + effSize
+                        if (item.index > newestIndex) {
+                            newestIndex = item.index
+                            newestEffTop = effTop
+                            newestEffSize = effSize
+                        }
                     }
                 }
                 val runBottom = bottom - latestGapPx
@@ -678,26 +704,28 @@ fun LyricsView(
                 val center =
                     if (fits) {
                         (top + runBottom) / 2
+                    } else if (newestIndex != Int.MIN_VALUE) {
+                        newestEffTop + (newestEffSize - latestGapPx) / 2
+                    } else if (hasTarget) {
+                        targetEffTop + (targetEffSize - latestGapPx) / 2
                     } else {
-                        (newestItem ?: targetItem)?.let { it.offset + (it.size - latestGapPx) / 2 } ?: return null
+                        return null
                     }
                 return center - (lazyListState.layoutInfo.viewportStartOffset + latestKeepAliveZonePx + latestAnchorPx)
             }
 
             launch {
-                var lastReflowSignal = scrollShifter.reflowSignal
                 snapshotFlow {
                     if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@snapshotFlow null
                     val info = lazyListState.layoutInfo
                     ReflowSnapshot(
                         scrollTargetState.value,
                         info.visibleItemsInfo.sumOf { it.size },
+                        info.viewportSize.height,
                         scrollShifter.reflowSignal,
                     )
                 }.collectLatest { snap ->
                     if (snap == null) return@collectLatest
-                    val layoutDriven = snap.reflowSignal != lastReflowSignal
-                    lastReflowSignal = snap.reflowSignal
                     if (scrollInCode.value) snapshotFlow { scrollInCode.value }.first { !it }
                     val layoutInfo = lazyListState.layoutInfo
                     val viewportResizing =
@@ -710,6 +738,8 @@ fun LyricsView(
                     if (viewportResizing ||
                         targetIndex < 0 ||
                         targetIndex != lastTargetIndex ||
+                        target.activeIndices != lastSettledTarget?.activeIndices ||
+                        scrollShifter.isStaging ||
                         isDragged.value ||
                         isManualScrolling.value
                     ) {
@@ -720,7 +750,7 @@ fun LyricsView(
                     if (abs(offset) <= 0.5f) return@collectLatest
                     activeProgrammaticScrolls.intValue++
                     try {
-                        if (!layoutDriven && !scrollShifter.isSuppressed) {
+                        if (!scrollShifter.isRunning && !scrollShifter.isSuppressed) {
                             val scrollingDown = offset >= 0
                             val durationMs = target.scrollDurationMs
                             val zeta = resolveDynamicSpringZeta(target.scrollGapT)
@@ -737,6 +767,7 @@ fun LyricsView(
                             )
                         }
                         lazyListState.scrollBy(offset.toFloat())
+                        scrollShifter.commitStaged()
                     } finally {
                         activeProgrammaticScrolls.intValue = (activeProgrammaticScrolls.intValue - 1).coerceAtLeast(0)
                     }
@@ -763,83 +794,76 @@ fun LyricsView(
                 )
             }.collect { snapshot ->
                 if (isSelectionMode || snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
-                val target = snapshot.target
-                val targetIndex = target.playbackListIndex
+                var target = snapshot.target
+                var targetIndex = target.playbackListIndex
                 if (targetIndex < 0 || lyrics.isEmpty()) return@collect
                 val viewportChanged =
                     snapshot.viewportHeight != lastViewportH ||
                         snapshot.viewportWidth != lastViewportW ||
                         snapshot.anchorPx != lastAnchorPx ||
                         snapshot.keepAlivePx != lastKeepAlivePx
-                if (targetIndex == lastTargetIndex && !viewportChanged && !target.isSeek && !isFirstPass) return@collect
-                val targetChanged = target != lastSettledTarget
-                val resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged && !isFirstPass
-                if (resizeOnly) {
-                    // Suppress FLIP layers during parent resize so onPlaced does not spawn per-frame animations.
-                    scrollShifter.suppress(180L)
-                } else if (targetChanged) {
-                    lastSettledTarget = target
-                    if (!isFirstPass) {
-                        val isFarOrSeek =
-                            target.isSeek ||
-                                lastTargetIndex < 0 ||
-                                abs(targetIndex - lastTargetIndex) > 3
-                        if (isFarOrSeek) {
-                            scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
-                        } else {
-                            scrollShifter.clearSuppression()
-                            val durationMs = target.scrollDurationMs
-                            val zeta = resolveDynamicSpringZeta(target.scrollGapT)
-                            val previousIndex = if (lastTargetIndex >= 0) lastTargetIndex else targetIndex
-                            val scrollingDown = targetIndex >= previousIndex
-                            val staggerAfterIndex =
-                                maxOf(
-                                    previousIndex,
-                                    targetIndex,
-                                    target.lastActiveGroupEndListIndex,
-                                )
-                            scrollShifter.arm(
-                                LyricsScrollStagger(
-                                    scrollingDown = scrollingDown,
-                                    referenceIndex = previousIndex,
-                                    staggerAfterIndex = staggerAfterIndex,
-                                    durationMs = durationMs,
-                                    delayIncrementMs = calculateScrollDelayIncrement(durationMs),
-                                    linesBefore = latestLinesBefore,
-                                    zeta = zeta,
-                                ),
-                            )
+                val targetPositionChanged =
+                    targetIndex != lastTargetIndex ||
+                        target.activeIndices != lastSettledTarget?.activeIndices
+                if (!targetPositionChanged && !viewportChanged && !isFirstPass) {
+                    if (target.isSeek) {
+                        val residual = blockScrollOffset(lazyListState.layoutInfo.visibleItemsInfo, target, targetIndex)
+                        if (residual == null || abs(residual) <= 1) {
+                            lastSettledTarget = target
+                            return@collect
                         }
-                        withFrameNanos { }
-                        if (isManualScrolling.value) return@collect
+                    } else {
+                        return@collect
                     }
                 }
-                lastViewportH = lazyListState.layoutInfo.viewportSize.height
-                lastViewportW = lazyListState.layoutInfo.viewportSize.width
-                lastAnchorPx = latestAnchorPx
-                lastKeepAlivePx = latestKeepAliveZonePx
+                val targetChanged = target != lastSettledTarget
+                val resizeOnly = viewportChanged && !targetPositionChanged && !targetChanged && !isFirstPass
                 if (!scrollInCode.value) {
-                    var lockMs = 0L
                     try {
                         activeProgrammaticScrolls.intValue++
 
-                        var items = lazyListState.layoutInfo.visibleItemsInfo
-
-                        val wasUnmeasured = items.none { it.index == targetIndex }
-                        if (wasUnmeasured) {
-                            if (isFirstPass || items.isEmpty()) {
-                                scrollShifter.suppress(0L)
-                                lazyListState.scrollToItem(targetIndex, 0)
+                        val initialItems = lazyListState.layoutInfo.visibleItemsInfo
+                        val initiallyMeasured = initialItems.any { it.index == targetIndex }
+                        val preStagingOffsetPx =
+                            if (initiallyMeasured) {
+                                blockScrollOffset(initialItems, target, targetIndex)?.toFloat()
                             } else {
-                                scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
-                                withContext(FixedMotionDurationScale) {
-                                    lazyListState.animateScrollToItem(targetIndex, 0)
-                                }
+                                null
                             }
-                            items = lazyListState.layoutInfo.visibleItemsInfo
+
+                        if (resizeOnly) {
+                            // Suppress FLIP layers during parent resize so onPlaced does not spawn per-frame animations.
+                            scrollShifter.suppress(180L)
+                        } else if ((targetPositionChanged || targetChanged) && !isFirstPass && initiallyMeasured) {
+                            scrollShifter.clearSuppression()
+                            scrollShifter.beginStaging()
+                            repeat(2) { withFrameNanos { } }
+                            while (
+                                scrollTargetState.value.playbackListIndex != target.playbackListIndex ||
+                                scrollTargetState.value.activeIndices != target.activeIndices
+                            ) {
+                                target = scrollTargetState.value
+                                targetIndex = target.playbackListIndex
+                                repeat(2) { withFrameNanos { } }
+                            }
+                            target = scrollTargetState.value
+                            targetIndex = target.playbackListIndex
+                            lastSettledTarget = target
+                            if (isManualScrolling.value || targetIndex < 0) {
+                                scrollShifter.cancelStaging()
+                                return@collect
+                            }
+                        } else if (targetChanged) {
+                            lastSettledTarget = target
                         }
 
-                        val scrollOffset = blockScrollOffset(items, target, targetIndex)
+                        lastViewportH = lazyListState.layoutInfo.viewportSize.height
+                        lastViewportW = lazyListState.layoutInfo.viewportSize.width
+                        lastAnchorPx = latestAnchorPx
+                        lastKeepAlivePx = latestKeepAliveZonePx
+
+                        var items = lazyListState.layoutInfo.visibleItemsInfo
+                        val wasUnmeasured = items.none { it.index == targetIndex }
 
                         val positionMs = lyricsPositionState.value
                         val positionDelta = positionMs - lastPositionMs
@@ -850,72 +874,132 @@ fun LyricsView(
                         lastPositionMs = positionMs
                         lastMark = TimeSource.Monotonic.markNow()
 
-                        if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
-                            val offsetPx = scrollOffset.toFloat()
-                            when {
-                                isFirstPass || resizeOnly -> {
-                                    scrollShifter.suppress(if (resizeOnly) 180L else 0L)
-                                    lazyListState.scrollBy(offsetPx)
+                        if (wasUnmeasured) {
+                            scrollShifter.cancelStaging()
+                            scrollShifter.suppress(0L)
+                            lazyListState.scrollToItem(targetIndex, 0)
+                            repeat(2) { withFrameNanos { } }
+                            items = lazyListState.layoutInfo.visibleItemsInfo
+                            val centerOffset = blockScrollOffset(items, target, targetIndex) ?: 0
+                            if (isFirstPass || items.isEmpty() || resizeOnly) {
+                                if (abs(centerOffset) > 0) {
+                                    lazyListState.scrollBy(centerOffset.toFloat())
                                 }
-
-                                positionJumped ||
-                                    wasUnmeasured ||
-                                    lastTargetIndex < 0 ||
-                                    scrollShifter.isSuppressed ||
-                                    abs(targetIndex - lastTargetIndex) > 3 ||
-                                    abs(offsetPx) > latestViewportHeightPx * 0.85f -> {
-                                    scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
-                                    withContext(FixedMotionDurationScale) {
-                                        lazyListState.animateScrollBy(
-                                            offsetPx,
-                                            tween(LYRICS_FORCED_SCROLL_MS, easing = LyPlusScrollEasing),
-                                        )
-                                    }
-                                }
-
-                                else -> {
-                                    val durationMs = target.scrollDurationMs
-                                    val zeta = resolveDynamicSpringZeta(target.scrollGapT)
-                                    val previousIndex = if (lastTargetIndex >= 0) lastTargetIndex else targetIndex
-                                    val scrollingDown =
-                                        when {
-                                            targetIndex > previousIndex -> true
-                                            targetIndex < previousIndex -> false
-                                            else -> offsetPx >= 0f
-                                        }
-                                    val staggerAfterIndex =
-                                        maxOf(
-                                            previousIndex,
-                                            targetIndex,
-                                            target.lastActiveGroupEndListIndex,
-                                        )
-                                    val stagger =
-                                        LyricsScrollStagger(
-                                            scrollingDown = scrollingDown,
-                                            referenceIndex = previousIndex,
-                                            staggerAfterIndex = staggerAfterIndex,
-                                            durationMs = durationMs,
-                                            delayIncrementMs = calculateScrollDelayIncrement(durationMs),
-                                            linesBefore = latestLinesBefore,
-                                            zeta = zeta,
-                                        )
-                                    scrollShifter.arm(stagger)
-                                    val consumed = lazyListState.scrollBy(offsetPx)
-                                    if (abs(consumed) > 0.5f) lockMs = LYRICS_SCROLL_LOCK_MS
+                            } else if (isAutoScrollEnabled && !isDragged.value) {
+                                val leadPx =
+                                    (if (targetIndex >= snapshot.firstVisibleIndex) 1f else -1f) *
+                                        (latestViewportHeightPx * 0.35f)
+                                lazyListState.scrollBy(centerOffset.toFloat() - leadPx)
+                                scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
+                                withContext(FixedMotionDurationScale) {
+                                    lazyListState.animateScrollBy(
+                                        leadPx,
+                                        tween(LYRICS_FORCED_SCROLL_MS, easing = LyPlusScrollEasing),
+                                    )
                                 }
                             }
+                            items = lazyListState.layoutInfo.visibleItemsInfo
+                        } else {
+                            val scrollOffset = blockScrollOffset(items, target, targetIndex)
+                            if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null) {
+                                val offsetPx = scrollOffset.toFloat()
+                                when {
+                                    isFirstPass || resizeOnly -> {
+                                        scrollShifter.cancelStaging()
+                                        scrollShifter.suppress(if (resizeOnly) 180L else 0L)
+                                        if (abs(scrollOffset) > 1) {
+                                            lazyListState.scrollBy(offsetPx)
+                                        }
+                                    }
+
+                                    abs(scrollOffset) > 1 || scrollShifter.hasStagedOffsets -> {
+                                        scrollShifter.clearSuppression()
+                                        val durationMs = if (target.isSeek) 380L else target.scrollDurationMs
+                                        val zeta =
+                                            if (positionJumped || abs(offsetPx) > latestViewportHeightPx * 0.5f) {
+                                                SPRING_ZETA_TIGHT_GAP
+                                            } else {
+                                                resolveDynamicSpringZeta(target.scrollGapT)
+                                            }
+                                        val previousIndex =
+                                            if (lastTargetIndex >= 0 && items.any { it.index == lastTargetIndex }) {
+                                                lastTargetIndex
+                                            } else {
+                                                targetIndex
+                                            }
+                                        val scrollingDown =
+                                            when {
+                                                targetIndex > previousIndex -> true
+                                                targetIndex < previousIndex -> false
+                                                preStagingOffsetPx != null && abs(preStagingOffsetPx) > 1f -> preStagingOffsetPx >= 0f
+                                                else -> offsetPx >= 0f
+                                            }
+                                        val staggerReferenceIndex =
+                                            if (target.isSeek) {
+                                                targetIndex
+                                            } else if (scrollingDown) {
+                                                previousIndex
+                                            } else {
+                                                minOf(previousIndex, targetIndex)
+                                            }
+                                        val staggerAfterIndex =
+                                            if (target.isSeek) {
+                                                maxOf(targetIndex, target.lastActiveGroupEndListIndex)
+                                            } else {
+                                                maxOf(
+                                                    previousIndex,
+                                                    targetIndex,
+                                                    target.lastActiveGroupEndListIndex,
+                                                )
+                                            }
+                                        val stagger =
+                                            LyricsScrollStagger(
+                                                scrollingDown = scrollingDown,
+                                                referenceIndex = staggerReferenceIndex,
+                                                staggerAfterIndex = staggerAfterIndex,
+                                                durationMs = durationMs,
+                                                delayIncrementMs = calculateScrollDelayIncrement(durationMs),
+                                                linesBefore = latestLinesBefore,
+                                                zeta = zeta,
+                                                maxSteps = if (target.isSeek) 6 else 12,
+                                            )
+                                        scrollShifter.arm(stagger)
+                                        if (abs(scrollOffset) > 0) {
+                                            lazyListState.scrollBy(offsetPx)
+                                        }
+                                        scrollShifter.commitStaged()
+                                    }
+
+                                    else -> {
+                                        scrollShifter.cancelStaging()
+                                    }
+                                }
+                            } else {
+                                scrollShifter.cancelStaging()
+                            }
                         }
+
                         if (items.isNotEmpty() && lazyListState.layoutInfo.viewportSize.height > 0) {
+                            if (isFirstPass && items.any { it.index == targetIndex }) {
+                                repeat(2) { withFrameNanos { } }
+                                val postFirstPassItems = lazyListState.layoutInfo.visibleItemsInfo
+                                val postOffset = blockScrollOffset(postFirstPassItems, target, targetIndex)
+                                if (postOffset != null && abs(postOffset) > 1) {
+                                    scrollShifter.suppress(0L)
+                                    lazyListState.scrollBy(postOffset.toFloat())
+                                }
+                            }
                             isFirstPass = false
                             lastTargetIndex = targetIndex
                         }
                     } catch (e: CancellationException) {
+                        scrollShifter.cancelStaging()
                         throw e
                     } catch (_: Exception) {
+                        scrollShifter.cancelStaging()
                     } finally {
                         activeProgrammaticScrolls.intValue = (activeProgrammaticScrolls.intValue - 1).coerceAtLeast(0)
                     }
-                    if (lockMs > 0L) delay(lockMs.milliseconds)
                 }
             }
         }
@@ -956,7 +1040,7 @@ fun LyricsView(
                                 .fadingEdge(
                                     top = fadeTop,
                                     bottom = fadeBottom,
-                                    blendMode = if (isPlusLighter) BlendMode.Plus else BlendMode.SrcOver,
+                                    blendMode = if (isLiquidBackground) BlendMode.Plus else BlendMode.SrcOver,
                                 ),
                     ) {
                         if (!isLrcSynced) {
@@ -1141,7 +1225,8 @@ fun LyricsView(
                                                         !snap.isSeek &&
                                                             scrollTargetState.value.playbackListIndex == index + 1 &&
                                                             (
-                                                                lyricsPositionState.value + snap.scrollLookAheadMs -
+                                                                lyricsPositionState.value +
+                                                                    maxOf(snap.scrollLookAheadMs, SCROLL_LOOK_AHEAD_MAX_MS) -
                                                                     (listItem.gapEndMs + LYRICS_GAP_END_LEAD_MS)
                                                             ) in 0L..250L
                                                     }
