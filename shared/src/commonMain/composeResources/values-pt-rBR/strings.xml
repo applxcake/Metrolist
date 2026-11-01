@@ -1570,7 +1570,7 @@
     <string name="youtube_canvas_mode_full_video">Videoclipe completo</string>
     <string name="canvas_content_order">Ordem do conteúdo do Canvas</string>
     <string name="canvas_content_order_desc">Escolha qual fonte de arte animada é testada primeiro</string>
-    <string name="canvas_source_youtube_music_video">Vídeo musical do YouTube</string>
+    <string name="canvas_source_youtube_music_video">Videoclipe do YouTube</string>
     <string name="menu_seek_forward">Avançar</string>
     <string name="menu_seek_backward">Retroceder</string>
     <string name="menu_remove_download">Remover download</string>
@@ -1604,7 +1604,7 @@
     <string name="video_stats_stream_source">Fonte de stream</string>
     <string name="video_stats_color_space">Espaço de cor</string>
     <string name="video_stats_render_latency">Latência de renderização</string>
-    <string name="video_stats_av_sync">Sincronização A/V (Deriva)</string>
+    <string name="video_stats_av_sync">Sincronização A/V (Variação)</string>
     <string name="video_stats_dropped_frames">Quadros perdidos</string>
     <string name="video_stats_current_fps">FPS atual</string>
     <string name="video_stats_container_format">Formato do contêiner</string>
@@ -1616,7 +1616,7 @@
     <string name="seek_duration_description_skip_controls">Segundos para pular com os controles de pular</string>
     <string name="keep_screen_on">Manter a tela ligada</string>
     <string name="monthly_audience_short">ouvintes mensais</string>
-    <string name="tempo_and_pitch">Velocidade e tonalidade</string>
+    <string name="tempo_and_pitch">Ritmo e tom</string>
     <string name="playback_pitch">Tom (semitons)</string>
     <string name="widget_recognizer_name">Reconhecedor de música</string>
     <string name="widget_recognizer_description">Identifique músicas tocando ao seu redor diretamente da sua tela inicial</string>
@@ -1712,7 +1712,7 @@
     <string name="basic_settings">Configurações básicas</string>
     <string name="lastfm_scrobble_percentage">Porcentagem: %1$d%2$s</string>
     <string name="lastfm_login_session_invalid">Resposta de sessão inválida</string>
-    <string name="listenbrainz_description">Conectar o ListenBrainz e ajustar o comportamento de scrobble</string>
+    <string name="listenbrainz_description">Conecte o ListenBrainz e ajuste o comportamento do scrobble</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
     <string name="listenbrainz_not_connected">Não conectado</string>
     <string name="update_settings">Configurações de atualização</string>
@@ -1952,7 +1952,7 @@
     <string name="import_source_text_file">Texto / Arquivo</string>
     <string name="import_error_no_tracks_to_import">Nenhuma faixa para importar</string>
     <string name="import_error_no_library_matches">Não foi possível corresponder nenhuma faixa à biblioteca de música</string>
-    <string name="import_error_generic">Falha na importação</string>
+    <string name="import_error_generic">Importação falhou</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="video_viewer">Visualizador de vídeo</string>
     <string name="open_miniplayer">Abrir miniplayer</string>
@@ -2112,14 +2112,14 @@
     <string name="pause_music_when_media_is_muted_desc">Pause a reprodução quando o volume do dispositivo estiver mutado e continue quando for restaurado</string>
     <string name="no_episode_description">Não há nenhuma descrição disponível para esse episódio.</string>
     <plurals name="episode_duration_hours">
-        <item quantity="one">%1$d hr.</item>
-        <item quantity="many">%1$d hr.</item>
-        <item quantity="other">%1$d hr.</item>
+        <item quantity="one">%1$d hr</item>
+        <item quantity="many">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
     </plurals>
     <plurals name="episode_duration_minutes">
-        <item quantity="one">%1$d min.</item>
-        <item quantity="many">%1$d min.</item>
-        <item quantity="other">%1$d min.</item>
+        <item quantity="one">%1$d min</item>
+        <item quantity="many">%1$d min</item>
+        <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Sua biblioteca foi criada por uma versão nova do Metrolist (Base de dados %1$d; esse aplicativo suporta %2$d). Instale o novo aplicativo para o abrir. Sua biblioteca não foi mudada.</string>
     <string name="varispeed">Ativar o varispeed</string>

@@ -948,4 +948,22 @@
     <string name="crash_logs">Záznamy pádov</string>
     <string name="crash_restart">Reštartovať aplikáciu</string>
     <string name="database_downgrade">Prechod na staršiu verziu databázy nie je nikdy podporovaný, pretože by spôsobil stratu údajov. Znova nainštalujte novšiu verziu Metrolist.</string>
+    <plurals name="download_notification_progress">
+        <item quantity="one">Stiahnutá %1$d z %2$d skladby, %3$d zlyhalo</item>
+        <item quantity="few">Stiahnuté %1$d z %2$d skladieb, %3$d zlyhali</item>
+        <item quantity="many">Stiahnutých %1$d z %2$d skladieb, %3$d zlyhalo</item>
+        <item quantity="other">Stiahnutých %1$d z %2$d skladieb, %3$d zlyhalo</item>
+    </plurals>
+    <string name="recognition_tip_reduce_noise">Znížte hluk v pozadí</string>
+    <string name="recognition_tip_move_closer">Priblížte sa k hudbe</string>
+    <string name="recognition_no_match_message">Túto skladbu sa nám nepodarilo identifikovať.</string>
+    <string name="recognition_history_earlier">Skôr</string>
+    <string name="no_recognized_songs_hint">Skladby, ktoré rozpoznáte, sa zobrazia tu.</string>
+    <string name="recognition_listening_hint">Podržte telefón blízko hudby</string>
+    <string name="play_on_app">Hrať na Metroliste</string>
+    <string name="try_again">Skúste to znova</string>
+    <string name="playlist_order_original">Poradie playlistu</string>
+    <string name="lyrics_share_content_scale">Mierka obsahu: %1$d\u0025</string>
+    <string name="lyrics_share_text_size">Veľkosť textu: %1$d\u0025</string>
+    <string name="lyrics_share_selected_count">Vybrané %1$d / %2$d</string>
 </resources>

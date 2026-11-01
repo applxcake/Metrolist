@@ -1076,7 +1076,7 @@
     <string name="statistics">Statistiken</string>
     <string name="save_changes">Änderungen speichern</string>
     <string name="general">Allgemein</string>
-    <string name="persistent_shuffle_title">Persistenter Shuffle</string>
+    <string name="persistent_shuffle_title">Dauerhafter Shuffle</string>
     <string name="persistent_shuffle_desc">Shuffle beim Start neuer Songs oder Playlists aktiv lassen</string>
     <string name="remember_shuffle_and_repeat">Shuffle und Wiederholen merken</string>
     <string name="remember_shuffle_and_repeat_desc">Shuffle- und Wiederholmodus beim Neustart der App merken</string>
