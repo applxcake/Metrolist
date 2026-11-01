@@ -160,14 +160,13 @@ internal fun buildLyricsTimelineItems(
                         } == true
 
                 val mainWordsSource = words?.takeIf { it.isNotEmpty() } ?: romanWords.orEmpty()
-                val mainWordsCount = mainWordsSource.count { !it.isBackground }
-                val ranges = LongArray(mainWordsCount * 2)
+                val mainWordsFiltered =
+                    mainWordsSource.filter { !it.isBackground && !it.isLineTimed && it.endTime > it.startTime }
+                val ranges = LongArray(mainWordsFiltered.size * 2)
                 var wIdx = 0
-                for (w in mainWordsSource) {
-                    if (!w.isBackground) {
-                        ranges[wIdx++] = (w.startTime * 1000.0).roundToLong()
-                        ranges[wIdx++] = (w.endTime * 1000.0).roundToLong()
-                    }
+                for (w in mainWordsFiltered) {
+                    ranges[wIdx++] = (w.startTime * 1000.0).roundToLong()
+                    ranges[wIdx++] = (w.endTime * 1000.0).roundToLong()
                 }
 
                 out.add(
@@ -327,7 +326,7 @@ internal class LyricsSyncEngine(
         rawActiveIndices.clear()
         val itemsLen = items.size
         var scanStart = max(0, (if (searchIdx != -1) searchIdx else lastActiveItemIndex) - 2)
-        while (scanStart > 0 && items[scanStart - 1].endTimeMs > currentTimeMs) {
+        while (scanStart > 0 && items[scanStart - 1].endTimeMs > overlapTime) {
             scanStart--
         }
 
@@ -352,13 +351,7 @@ internal class LyricsSyncEngine(
                     !nextItem.isGap &&
                     !item.isGap &&
                     nextItem.startTimeMs < item.endTimeMs
-            val endCheckTime =
-                when {
-                    item.isGap -> predictiveTime
-                    overlapsNextLine -> overlapTime
-                    nextItem != null && !nextItem.isGap && predictiveTime >= nextItem.startTimeMs -> predictiveTime
-                    else -> currentTimeMs
-                }
+            val endCheckTime = if (overlapsNextLine) overlapTime else predictiveTime
             if (startCheckTime >= item.startTimeMs && endCheckTime < item.endTimeMs) {
                 rawActiveIndices.add(i)
                 if (item.endTimeMs > maxActiveEndMs) {
@@ -417,14 +410,9 @@ internal class LyricsSyncEngine(
                 val prevHasNoActiveMainWords = !prevItem.hasActiveMainVocals(currentTimeMs)
                 val prevHasBg = prevItem.hasBg
                 val lastHasBg = lastItem.hasBg
-                val isSeekPastPrevMain =
-                    isReset &&
-                        currentTimeMs >= lastItem.startTimeMs &&
-                        prevItem.startTimeMs < lastItem.startTimeMs &&
-                        prevHasNoActiveMainWords
 
                 rawActiveIndices.clear()
-                if (isConsecutive && !isSeekPastPrevMain && (prevHasNoActiveMainWords || !prevHasBg || !lastHasBg)) {
+                if (isConsecutive && (prevHasNoActiveMainWords || !prevHasBg || !lastHasBg)) {
                     rawActiveIndices.add(prevIdx)
                 }
                 rawActiveIndices.add(lastIdx)
@@ -441,15 +429,15 @@ internal class LyricsSyncEngine(
                     val nextAfterPrev = if (lastPrevIdx >= 0 && lastPrevIdx + 1 < itemsLen) items[lastPrevIdx + 1] else null
                     val hasNextLyricLine = nextAfterPrev != null
                     val exitedGapLine = lastPrevItem != null && lastPrevItem.isGap && predictiveTime >= lastPrevItem.endTimeMs
+                    val exitedLastLyricLine =
+                        lastPrevItem != null &&
+                            !hasNextLyricLine &&
+                            predictiveTime >= lastPrevItem.endTimeMs
                     var maxPrevEndMs = lastPrevItem?.endTimeMs ?: Long.MIN_VALUE
                     for (k in currentActiveIndices.indices) {
                         val l = items.getOrNull(currentActiveIndices[k])
                         if (l != null && l.endTimeMs > maxPrevEndMs) maxPrevEndMs = l.endTimeMs
                     }
-                    val exitedLastLyricLine =
-                        lastPrevItem != null &&
-                            !hasNextLyricLine &&
-                            (predictiveTime - maxPrevEndMs) >= LAST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
                     val inactiveAfter = (predictiveTime - maxPrevEndMs) >= POST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
 
                     if (!exitedGapLine && !exitedLastLyricLine && !inactiveAfter) {
@@ -477,38 +465,45 @@ internal class LyricsSyncEngine(
         if (rawActiveIndices.isNotEmpty()) {
             val lastActiveIdx = rawActiveIndices[rawActiveIndices.size - 1]
             val lastActiveItem = items[lastActiveIdx]
+            var rawEnd = lastActiveItem.endTimeMs
+            for (k in rawActiveIndices.indices) {
+                val endMs = items[rawActiveIndices[k]].endTimeMs
+                if (endMs > rawEnd) rawEnd = endMs
+            }
+            var nextRealLine: LyricsTimelineItem? = null
+            for (k in (lastActiveIdx + 1) until itemsLen) {
+                if (!items[k].isGap) {
+                    nextRealLine = items[k]
+                    break
+                }
+            }
+            val timeGap = if (nextRealLine != null) nextRealLine.startTimeMs - rawEnd else -1L
+            val gapRange = (SPRING_GAP_MAX_MS - SPRING_GAP_MIN_MS).toFloat()
+            scrollGapT =
+                if (nextRealLine != null) {
+                    ((timeGap - SPRING_GAP_MIN_MS).toFloat() / gapRange).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+
             if (isWordByWord && !lastActiveItem.isGap) {
                 val nextItem = if (lastActiveIdx + 1 < itemsLen) items[lastActiveIdx + 1] else null
-                var rawEnd = lastActiveItem.endTimeMs
-                for (k in rawActiveIndices.indices) {
-                    val endMs = items[rawActiveIndices[k]].endTimeMs
-                    if (endMs > rawEnd) rawEnd = endMs
-                }
-                val gap =
+                val leadGap =
                     if (nextItem != null && !nextItem.isGap) {
                         nextItem.startTimeMs - rawEnd
                     } else {
                         -1L
                     }
-                val clampedGap = gap.coerceIn(SCROLL_LEAD_GAP_MIN_MS, SCROLL_LEAD_GAP_MAX_MS)
+                val clampedGap = leadGap.coerceIn(SCROLL_LEAD_GAP_MIN_MS, SCROLL_LEAD_GAP_MAX_MS)
                 val t =
                     (clampedGap - SCROLL_LEAD_GAP_MIN_MS).toFloat() /
                         (SCROLL_LEAD_GAP_MAX_MS - SCROLL_LEAD_GAP_MIN_MS).toFloat()
                 val iRound = (SCROLL_LEAD_MIN_MS + t * (SCROLL_LEAD_MAX_MS - SCROLL_LEAD_MIN_MS)).roundToLong()
                 suggestedLineOffsetMs = -iRound
                 appleScrollDurationMs = iRound
-                val noLineFollows = nextItem == null || nextItem.isGap
-                val gapRange = (SPRING_GAP_MAX_MS - SPRING_GAP_MIN_MS).toFloat()
-                scrollGapT =
-                    if (noLineFollows) {
-                        1f
-                    } else {
-                        ((gap - SPRING_GAP_MIN_MS).toFloat() / gapRange).coerceIn(0f, 1f)
-                    }
             } else {
                 suggestedLineOffsetMs = DEFAULT_SUGGESTED_LINE_OFFSET_MS
                 appleScrollDurationMs = DEFAULT_APPLE_SCROLL_DURATION_MS
-                scrollGapT = null
             }
         }
 
@@ -529,9 +524,7 @@ internal class LyricsSyncEngine(
                 val maxRawIdx = rawActiveIndices[rawActiveIndices.size - 1]
                 for (i in currentActiveIndices.indices) {
                     val curIdx = currentActiveIndices[i]
-                    if (!rawActiveIndices.contains(curIdx) &&
-                        (maxRawIdx >= curIdx + 2 || items[curIdx].hasBg || items[maxRawIdx].hasBg)
-                    ) {
+                    if (!rawActiveIndices.contains(curIdx) && maxRawIdx >= curIdx + 2) {
                         isNonEmptySubsetOfCurrent = false
                         break
                     }
@@ -573,9 +566,7 @@ internal class LyricsSyncEngine(
             val sLast = if (prevActiveIndices.isNotEmpty()) prevActiveIndices[prevActiveIndices.size - 1] else -1
 
             primaryItemIndex =
-                if (isReset && currentTimeMs >= items[rLast].startTimeMs) {
-                    rLast
-                } else if (hasIntersection && rLast > sLast && !isContiguous) {
+                if (hasIntersection && rLast > sLast && !isContiguous) {
                     rLast
                 } else if (currentActiveIndices.size > 3) {
                     max(rFirst, rLast - 2)

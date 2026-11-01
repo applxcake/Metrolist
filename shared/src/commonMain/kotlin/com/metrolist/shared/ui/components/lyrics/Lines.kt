@@ -1002,12 +1002,6 @@ internal fun InlineLyricsLine(
                         scaleX = s
                         scaleY = s
                         transformOrigin = TransformOrigin(pivotX, 0.5f)
-                        translationY =
-                            if (innerFlipEnabled && flipShifter != null && innerFlip != null) {
-                                flipShifter.translationFor(innerFlip)
-                            } else {
-                                0f
-                            }
                     }.then(
                         if (hasMultipleSingers) {
                             Modifier.layout { measurable, constraints ->
@@ -1326,9 +1320,12 @@ internal fun InlineLyricsLine(
 
             val mainFlipModifier =
                 if (flipShifter != null && innerFlip != null) {
-                    Modifier.onPlaced {
-                        flipShifter.onPlaced(innerFlip, flipIndex, it.positionInParent().y, innerFlipEnabled)
-                    }
+                    Modifier
+                        .onPlaced {
+                            flipShifter.onPlaced(innerFlip, flipIndex, it.positionInParent().y, innerFlipEnabled)
+                        }.graphicsLayer {
+                            translationY = if (innerFlipEnabled) flipShifter.translationFor(innerFlip) else 0f
+                        }
                 } else {
                     Modifier
                 }

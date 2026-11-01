@@ -831,23 +831,8 @@ fun LyricsView(
                                 null
                             }
 
-                        if (resizeOnly) {
-                            // Suppress FLIP layers during parent resize so onPlaced does not spawn per-frame animations.
-                            scrollShifter.suppress(180L)
-                        } else if ((targetPositionChanged || targetChanged) && !isFirstPass && initiallyMeasured) {
+                        if ((targetPositionChanged || targetChanged) && !isFirstPass && initiallyMeasured) {
                             scrollShifter.clearSuppression()
-                            scrollShifter.beginStaging()
-                            repeat(2) { withFrameNanos { } }
-                            while (
-                                scrollTargetState.value.playbackListIndex != target.playbackListIndex ||
-                                scrollTargetState.value.activeIndices != target.activeIndices
-                            ) {
-                                target = scrollTargetState.value
-                                targetIndex = target.playbackListIndex
-                                repeat(2) { withFrameNanos { } }
-                            }
-                            target = scrollTargetState.value
-                            targetIndex = target.playbackListIndex
                             lastSettledTarget = target
                             if (isManualScrolling.value || targetIndex < 0) {
                                 scrollShifter.cancelStaging()
@@ -881,7 +866,7 @@ fun LyricsView(
                             repeat(2) { withFrameNanos { } }
                             items = lazyListState.layoutInfo.visibleItemsInfo
                             val centerOffset = blockScrollOffset(items, target, targetIndex) ?: 0
-                            if (isFirstPass || items.isEmpty() || resizeOnly) {
+                            if (isFirstPass || items.isEmpty()) {
                                 if (abs(centerOffset) > 0) {
                                     lazyListState.scrollBy(centerOffset.toFloat())
                                 }
@@ -904,12 +889,32 @@ fun LyricsView(
                             if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null) {
                                 val offsetPx = scrollOffset.toFloat()
                                 when {
-                                    isFirstPass || resizeOnly -> {
+                                    isFirstPass -> {
                                         scrollShifter.cancelStaging()
-                                        scrollShifter.suppress(if (resizeOnly) 180L else 0L)
+                                        scrollShifter.suppress(0L)
                                         if (abs(scrollOffset) > 1) {
                                             lazyListState.scrollBy(offsetPx)
                                         }
+                                    }
+
+                                    resizeOnly -> {
+                                        scrollShifter.clearSuppression()
+                                        val durationMs = target.scrollDurationMs
+                                        val stagger =
+                                            LyricsScrollStagger(
+                                                scrollingDown = offsetPx >= 0f,
+                                                referenceIndex = targetIndex,
+                                                staggerAfterIndex = maxOf(targetIndex, target.lastActiveGroupEndListIndex),
+                                                durationMs = durationMs,
+                                                delayIncrementMs = 0f,
+                                                linesBefore = latestLinesBefore,
+                                                zeta = SPRING_ZETA_DEFAULT,
+                                            )
+                                        scrollShifter.arm(stagger)
+                                        if (abs(scrollOffset) > 1) {
+                                            lazyListState.scrollBy(offsetPx)
+                                        }
+                                        scrollShifter.commitStaged()
                                     }
 
                                     abs(scrollOffset) > 1 || scrollShifter.hasStagedOffsets -> {
@@ -1177,17 +1182,18 @@ fun LyricsView(
                                             Modifier
                                                 .fillMaxWidth()
                                                 .onPlaced { coordinates ->
+                                                    val itemTop = coordinates.positionInParent().y - latestKeepAliveZonePx
                                                     if (!isSelectionMode && (isManualScrolling.value || !isAutoScrollEnabled)) {
                                                         scrollShifter.onPlacedWhileScrolling(
                                                             flip = flip,
                                                             index = index,
-                                                            top = coordinates.positionInParent().y,
+                                                            top = itemTop,
                                                         )
                                                     } else {
                                                         scrollShifter.onPlaced(
                                                             flip = flip,
                                                             index = index,
-                                                            top = coordinates.positionInParent().y,
+                                                            top = itemTop,
                                                             enabled = !isSelectionMode && isAutoScrollEnabled && !isManualScrolling.value,
                                                         )
                                                     }
