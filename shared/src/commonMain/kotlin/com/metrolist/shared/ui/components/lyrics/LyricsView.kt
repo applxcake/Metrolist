@@ -217,9 +217,10 @@ fun LyricsView(
     songId: Any? = null,
     isCasting: Boolean = false,
     isVisible: Boolean = true,
+    isLiquidBackground: Boolean = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID,
 ) {
     val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
-    val isLiquidBackground = Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID
+    val isPlusLighter = isLiquidBackground && Settings.shared.lyricsPlusLighter
     val selection = selectionState ?: remember(songId, lyrics) { LyricsSelectionState() }
     val selectedIndices = selection.selectedIndices
     val isSelectionMode = selection.isActive
@@ -955,7 +956,7 @@ fun LyricsView(
                                 .fadingEdge(
                                     top = fadeTop,
                                     bottom = fadeBottom,
-                                    blendMode = if (isLiquidBackground) BlendMode.Plus else BlendMode.SrcOver,
+                                    blendMode = if (isPlusLighter) BlendMode.Plus else BlendMode.SrcOver,
                                 ),
                     ) {
                         if (!isLrcSynced) {

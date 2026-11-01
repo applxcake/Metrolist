@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -153,6 +154,16 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 steps = 29,
                 valueFormatter = { it.roundToInt().toString() },
             ) { settings.subtitleTextSize = it.roundToInt().toFloat() }
+        }
+        if (settings.playerBackgroundStyle == PlayerBackgroundStyle.LIQUID) {
+            group("accessibility", stringResource(Res.string.lyrics_accessibility)) {
+                switch(
+                    id = "lyricsPlusLighter",
+                    title = stringResource(Res.string.lyrics_plus_lighter),
+                    description = stringResource(Res.string.lyrics_plus_lighter_desc),
+                    checked = settings.lyricsPlusLighter,
+                ) { settings.lyricsPlusLighter = it }
+            }
         }
         group("lyricsAdvanced", stringResource(Res.string.lyrics_settings_title)) {
             if (SettingsPageId.LYRICS_SOURCES in host.availablePages) {

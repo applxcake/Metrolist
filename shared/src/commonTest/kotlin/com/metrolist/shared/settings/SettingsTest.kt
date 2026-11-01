@@ -49,6 +49,18 @@ class SettingsTest {
     }
 
     @Test
+    fun lyricsPlusLighterDefaultsToTrueAndSurvivesRestartAndBackup() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(true, settings.lyricsPlusLighter)
+        settings.lyricsPlusLighter = false
+        assertEquals(false, Settings(backing).lyricsPlusLighter)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(false, restored.lyricsPlusLighter)
+    }
+
+    @Test
     fun playlistPickerSortingPersistsIndependentlyOfLibraryAndSurvivesBackup() {
         val backing = MapSettings()
         val settings = Settings(backing)

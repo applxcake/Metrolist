@@ -148,6 +148,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                             textColor = MaterialTheme.colorScheme.onSurface,
                             songId = LYRICS_PREVIEW_VIDEO_ID,
                             modifier = Modifier.fillMaxSize(),
+                            isLiquidBackground = false,
                         )
                     }
                 }

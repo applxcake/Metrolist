@@ -23,7 +23,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.LYRICS -> {
-                listOf("behavior", "display", "lyricsAdvanced", "alignment")
+                listOf("behavior", "display", "accessibility", "lyricsAdvanced", "alignment")
             }
 
             SettingsPageId.CONTENT -> {
@@ -148,6 +148,10 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
 
                 SettingsPageId.LYRICS to "display" -> {
                     listOf("lyricsTextSize", "lyricsAnimation", "lyricsLineSpacing", "subtitleTextSize")
+                }
+
+                SettingsPageId.LYRICS to "accessibility" -> {
+                    listOf("lyricsPlusLighter")
                 }
 
                 SettingsPageId.PRIVACY to "history" -> {

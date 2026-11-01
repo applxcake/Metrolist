@@ -1172,6 +1172,12 @@
     <string name="lyrics_show_on_player_desc">Show the active lyric line below the album art</string>
     <!-- Translators: Heading for general lyric-display options. -->
     <string name="lyrics_display">Display</string>
+    <!-- Translators: Heading for lyric accessibility options. -->
+    <string name="lyrics_accessibility">Accessibility</string>
+    <!-- Translators: Label for plus lighter blend mode toggle in lyrics settings. -->
+    <string name="lyrics_plus_lighter">Plus lighter</string>
+    <!-- Translators: Supporting text beneath the plus lighter option in lyrics settings. -->
+    <string name="lyrics_plus_lighter_desc">Brighten lyrics with plus-lighter blending on liquid backgrounds</string>
 
     <!-- Privacy Settings -->
     <!-- Translators: Heading for privacy settings in the Privacy settings. -->
