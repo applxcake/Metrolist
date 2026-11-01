@@ -526,7 +526,6 @@ private fun FocusModeMiniplayer(
 
                                 Surface(
                                     onClick = { PlayerState.togglePlay() },
-                                    enabled = !PlayerState.isPlaybackLoading,
                                     shape = CircleShape,
                                     color = Color.White.copy(alpha = 0.2f),
                                     modifier = Modifier.size(56.dp),

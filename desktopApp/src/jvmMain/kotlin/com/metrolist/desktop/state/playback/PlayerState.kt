@@ -444,7 +444,7 @@ object PlayerState {
             val generation = playbackTransitionGeneration
             job?.invokeOnCompletion {
                 scope.launch {
-                    if (field === job && isCurrentPlaybackTransition(generation)) isPlaybackLoading = false
+                    if (field === job && isCurrentPlaybackTransition(generation)) isPlaybackResolving = false
                 }
             }
         }
@@ -520,7 +520,7 @@ object PlayerState {
                             beginPlaybackTransition(allowAutomaticCache = false)
                             stopVideo()
                         }
-                        isPlaybackLoading = !playback.ready
+                        isPlaybackResolving = !playback.ready
                         if (controllerPlayback?.queue != playback.queue) {
                             queue.restore(playback.queue)
                             shuffleEnabled = playback.queue.isShuffled
@@ -538,7 +538,7 @@ object PlayerState {
                         }
                     }
                     if (playback == null && controllerPlayback != null) {
-                        isPlaybackLoading = false
+                        isPlaybackResolving = false
                         desiredPlayback.value = false
                     }
                     controllerPlayback = playback
@@ -633,7 +633,7 @@ object PlayerState {
         pendingResumePosition = resumePosition
         val generation = ++playbackTransitionGeneration
         radio.cancelPrefetch()
-        isPlaybackLoading = true
+        isPlaybackResolving = true
         restoringPersistedPlayback = false
         automaticCacheAllowedForCurrentTrack = allowAutomaticCache
         playbackTransitionJob?.cancel()
@@ -662,7 +662,7 @@ object PlayerState {
             withContext(Dispatchers.IO) { block() }
         } finally {
             scope.launch {
-                if (isCurrentPlaybackTransition(generation)) isPlaybackLoading = false
+                if (isCurrentPlaybackTransition(generation)) isPlaybackResolving = false
             }
         }
 
@@ -680,8 +680,9 @@ object PlayerState {
         private set
     var isPlaying by mutableStateOf(false)
         private set
-    var isPlaybackLoading by mutableStateOf(false)
-        private set
+    private var isPlaybackResolving by mutableStateOf(false)
+    private var isPlaybackStalled by mutableStateOf(false)
+    val isPlaybackLoading: Boolean get() = isPlaybackResolving || isPlaybackStalled
     var progress by mutableStateOf(0f)
         private set
     var bufferedProgress by mutableStateOf(0f)
@@ -1426,6 +1427,10 @@ object PlayerState {
             }
         }
 
+        scope.launch {
+            combine(player.isStalled, desiredPlayback) { stalled, wanted -> stalled && wanted }.collect { isPlaybackStalled = it }
+        }
+
         // Sync UI state with local or remote playback.
         scope.launch {
             var wasConnected = false
@@ -2110,7 +2115,7 @@ object PlayerState {
 
     internal val mediaControls =
         combine(
-            snapshotFlow { Triple(currentTrack != null, isPlaybackLoading, isListenTogetherGuest()) },
+            snapshotFlow { Triple(currentTrack != null, isPlaybackResolving, isListenTogetherGuest()) },
             queue.state,
             playbackPosition,
             snapshotFlow { repeatMode to Settings.shared.autoLoadMore },
@@ -3314,7 +3319,7 @@ object PlayerState {
         ++playbackTransitionGeneration
         playbackTransitionJob?.cancel()
         playbackTransitionJob = null
-        isPlaybackLoading = false
+        isPlaybackResolving = false
         cancelCrossfadeForManualAction()
         if (castManager.state.value.isConnected) scope.launch { castManager.stop() }
         flushPodcastProgress()

@@ -153,7 +153,7 @@ fun VintageClassicControls(
                     .clip(RoundedCornerShape(playPauseRoundness))
                     .background(buttonColor)
                     .semantics { contentDescription = playPauseDescription }
-                    .clickable(enabled = !isLoading, role = Role.Button, onClick = onTogglePlay),
+                    .clickable(role = Role.Button, onClick = onTogglePlay),
         ) {
             if (isLoading && showLoadingIndicator) {
                 val loadingText = stringResource(Res.string.loading)

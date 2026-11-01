@@ -369,7 +369,6 @@ fun MetrolistPlayPauseButton(
         shape = RoundedCornerShape(shapeRadius),
         color = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
         onClick = onClick,
-        enabled = !isLoading,
         interactionSource = interactionSource,
     ) {
         Row(
@@ -775,7 +774,6 @@ fun StandardBottomPlayer(
                             ) {
                                 IconButton(
                                     onClick = { PlayerState.togglePlay() },
-                                    enabled = !PlayerState.isPlaybackLoading,
                                     modifier = Modifier.fillMaxSize(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {

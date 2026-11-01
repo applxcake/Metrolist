@@ -181,7 +181,7 @@ fun VintagePlayerControls(
                     primaryButtonModifier
                         .size(playButtonSize)
                         .scale(scale.value),
-                enabled = enabled && !isLoading,
+                enabled = enabled,
                 interactionSource = interactionSource,
                 shapes = IconButtonDefaults.shapes(),
             ) {

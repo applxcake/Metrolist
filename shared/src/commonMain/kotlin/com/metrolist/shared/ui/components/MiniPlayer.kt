@@ -304,7 +304,7 @@ fun MiniPlayer(
                                     }
                                 }.clip(if (isVideoSong) RoundedCornerShape(6.dp) else CircleShape)
                                 .semantics { contentDescription = playbackAction }
-                                .clickable(enabled = playbackEnabled && !isLoading, role = Role.Button, onClick = onTogglePlay),
+                                .clickable(enabled = playbackEnabled, role = Role.Button, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.thumbnail,
@@ -443,7 +443,7 @@ fun MiniPlayer(
                     ) {
                         IconButton(
                             onClick = onTogglePlay,
-                            enabled = playbackEnabled && !isLoading,
+                            enabled = playbackEnabled,
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             if (isLoading && active) {

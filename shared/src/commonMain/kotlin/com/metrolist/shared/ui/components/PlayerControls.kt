@@ -218,7 +218,6 @@ fun PlayerPrimaryControls(
 
         FilledTonalButton(
             onClick = onTogglePlay,
-            enabled = !isLoading,
             shape = playShape,
             interactionSource = playPauseInteractionSource,
             colors =

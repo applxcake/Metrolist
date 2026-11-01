@@ -35,4 +35,6 @@ class PlaybackProgressWatchdog(
         reported = true
         return true
     }
+
+    fun stalledForMs(nowMs: Long): Long = if (expectingProgress && playbackInstanceId > 0L) nowMs - lastProgressAtMs else 0L
 }

@@ -415,7 +415,6 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.togglePlay() },
-                                enabled = !PlayerState.isPlaybackLoading,
                                 shape = RoundedCornerShape(18.dp),
                                 interactionSource = playPauseInteractionSource,
                                 colors =

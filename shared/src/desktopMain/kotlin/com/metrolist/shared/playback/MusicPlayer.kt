@@ -187,6 +187,8 @@ class MusicPlayer(
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+    private val _isStalled = MutableStateFlow(false)
+    val isStalled: StateFlow<Boolean> = _isStalled.asStateFlow()
 
     val wantsPlayback: Boolean
         get() = controllerClock?.playback?.playing ?: synchronized(playerLock) { audioPlayer.wantsPlayback }
@@ -295,6 +297,7 @@ class MusicPlayer(
                 var sampledSong: SongItem? = null
                 var sampledInstanceId = 0L
                 var bufferedPosition = 0L
+                var stalled = false
                 val (playing, position, duration) =
                     synchronized(playerLock) {
                         if (currentPlaybackInstanceId != expectedSampleInstanceId) {
@@ -361,6 +364,7 @@ class MusicPlayer(
                                 stalledPlayer = playbackPlayer
                                 stalledPlaybackInstanceId = currentPlaybackInstanceId
                             }
+                            stalled = progressWatchdog.stalledForMs(TimeUnit.NANOSECONDS.toMillis(System.nanoTime())) >= STALL_INDICATOR_MS
                             Triple(playing, position, duration)
                         }
                     } ?: continue
@@ -398,6 +402,7 @@ class MusicPlayer(
                 synchronized(playerLock) {
                     if (sampledInstanceId == currentPlaybackInstanceId && controllerClock == null) {
                         _isPlaying.value = playing
+                        _isStalled.value = stalled
                         _currentPosition.value = position
                         _bufferedPosition.value = boundedBufferedPosition(position, bufferedPosition, duration)
                         _duration.value = duration
@@ -1821,6 +1826,8 @@ class MusicPlayer(
     )
 
     companion object {
+        // A frozen position for this long counts as a stall in the UI, well before recovery kicks in.
+        private const val STALL_INDICATOR_MS = 1_000L
         private const val DEFAULT_HTTP_RANGE_CHUNK_BYTES = 1_048_576L
         private const val RELEASE_STATS_TIMEOUT_MS = 1_000L
         private const val RECOVERY_SEEK_TIMEOUT_MS = 15_000L

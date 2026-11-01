@@ -546,7 +546,10 @@ class PlayerConnection(
             service.isQueueLoading.collect { _isQueueLoading.value = it }
         }
         scope.launch {
-            service.isPlaybackLoading.collect { _isPlaybackLoading.value = it }
+            // Mid-stream rebuffering also counts, so a stalled stream shows loading instead of play.
+            combine(service.isPlaybackLoading, _playbackState, wantsPlaybackMutableState) { resolving, state, wantsPlayback ->
+                resolving || (wantsPlayback && state == PlaybackState.BUFFERING)
+            }.collect { _isPlaybackLoading.value = it }
         }
         scope.launch {
             service.queueTitle.collect { _queueTitle.value = it }

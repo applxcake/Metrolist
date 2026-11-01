@@ -1035,7 +1035,6 @@ private fun VintageMiniPlayerContent(
 
         IconButton(
             onClick = onTogglePlayPause,
-            enabled = !isPlaybackLoading,
             modifier = Modifier.testTag("mini_player_play").tvFocusHighlight(CircleShape, scale = 1f),
             shapes = IconButtonDefaults.shapes(),
         ) {
@@ -1161,7 +1160,7 @@ private fun PlayButtonWithProgress(
                     .testTag("mini_player_play")
                     .tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp)
                     .semantics { contentDescription = actionLabel }
-                    .clickable(enabled = !isLoading, role = Role.Button, onClick = onClick),
+                    .clickable(role = Role.Button, onClick = onClick),
         ) {
             if (showVideo) {
                 MusicVideoSurface(

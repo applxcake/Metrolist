@@ -205,6 +205,8 @@ internal class IosPlaybackController(
             )
         }.combine(player.playbackSpeed) { state, speed ->
             state.copy(playbackSpeed = speed)
+        }.combine(player.isWaitingToPlay) { state, waiting ->
+            state.copy(isLoading = waiting && state.isPlaying)
         }
     private val pendingPlayback = MutableStateFlow<PendingPlayback?>(null)
     private val activeSong: SongItem?
@@ -246,7 +248,7 @@ internal class IosPlaybackController(
                 durationMs = if (pending != null) (pending.song.duration?.times(1000L) ?: 0L) else base.durationMs,
                 queue = pending?.queue ?: base.queue,
                 currentQueueIndex = pending?.index ?: index,
-                isLoading = pending?.isLoading == true,
+                isLoading = pending?.isLoading == true || (pending == null && base.isLoading),
                 error = error,
             )
         }
