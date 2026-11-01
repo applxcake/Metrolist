@@ -149,7 +149,6 @@ import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.sample_rate
 import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.sleep_timer
-import com.metrolist.shared.generated.resources.sleep_timer_cancel
 import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
 import com.metrolist.shared.generated.resources.sleep_timer_minutes
 import com.metrolist.shared.generated.resources.start
@@ -603,7 +602,6 @@ fun StandardBottomPlayer(
             val isExpanded = width >= 960.dp && width < 1280.dp
             val isLargeOrExtraLarge = width >= 1280.dp
             val isWide = isExpanded || isLargeOrExtraLarge
-            val actionsInline = isLargeOrExtraLarge
 
             val controlsButtonHeight =
                 if (isCompact) {
@@ -613,71 +611,6 @@ fun StandardBottomPlayer(
                 } else {
                     52.dp
                 }
-
-            val actionsSection: @Composable (Modifier) -> Unit = { actionsModifier ->
-                PlayerConnectedButtonGroup(
-                    onQueueClick = UiState::togglePersistentPlayerDrawer,
-                    onLyricsClick = {
-                        LyricsState.toggleLyricsDrawer()
-                    },
-                    isLyricsActive = UiState.showLyricsDrawer,
-                    isQueueActive = UiState.showPersistentPlayerDrawer,
-                    modifier = actionsModifier,
-                    compact = true,
-                    volume = PlayerState.volume,
-                    onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                    onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
-                    showMiniplayer = PlayerState.showMiniplayer,
-                    onFullscreenClick = toggleWindowFullscreen,
-                    isFullscreen = PlayerState.isFullscreen,
-                    onShuffleClick =
-                        if (!isListenTogetherGuest) {
-                            { PlayerState.toggleShuffle() }
-                        } else {
-                            null
-                        },
-                    isShuffled = PlayerState.shuffleEnabled,
-                    onRepeatClick =
-                        if (!isListenTogetherGuest) {
-                            { PlayerState.cycleRepeatMode() }
-                        } else {
-                            null
-                        },
-                    repeatMode = PlayerState.repeatMode,
-                    onSleepTimerClick =
-                        if (!isListenTogetherGuest) {
-                            {
-                                if (PlayerState.sleepTimerEnabled) {
-                                    PlayerState.clearSleepTimer()
-                                } else {
-                                    showSleepDialog = true
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    isSleepTimerActive = PlayerState.sleepTimerEnabled,
-                    sleepTimerContentDescription =
-                        stringResource(if (PlayerState.sleepTimerEnabled) Res.string.sleep_timer_cancel else Res.string.sleep_timer),
-                    onVideoClick =
-                        if (shouldShowVideoButton()) {
-                            { PlayerState.requestVideoMode() }
-                        } else {
-                            null
-                        },
-                    isVideoActive = UiState.showVideoViewer,
-                    onCastClick =
-                        if (!isListenTogetherGuest) {
-                            { showCastDialog = true }
-                        } else {
-                            null
-                        },
-                    isCasting = castState.isConnected,
-                    onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
-                    isDeviceConnectActive =
-                        UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
-                )
-            }
 
             if (isCompact) {
                 // COMPACT MOBILE-LIKE LAYOUT: 2 columns
@@ -1193,28 +1126,85 @@ fun StandardBottomPlayer(
                         }
                     }
 
-                    // Equal side columns keep the transport centered independently of metadata width.
-                    val centerWidth = if (isMedium) 220.dp else 280.dp
+                    val songInfoWeight =
+                        when {
+                            isMedium || isExpanded -> 1.2f
+                            else -> 1f
+                        }
+                    val controlsWeight =
+                        when {
+                            isMedium -> 1.1f
+                            else -> 1f
+                        }
+                    val actionsWeight = if (isMedium) 1.8f else 1f
+
                     if (swapControls) {
-                        controlsSection(Modifier.weight(1f))
+                        controlsSection(Modifier.weight(controlsWeight))
                         Spacer(Modifier.width(sectionGap))
-                        songInfoSection(Modifier.width(centerWidth), true)
+                        songInfoSection(Modifier.weight(songInfoWeight), true)
+                        Spacer(Modifier.width(sectionGap))
                     } else {
-                        songInfoSection(Modifier.weight(1f), false)
+                        songInfoSection(Modifier.weight(songInfoWeight), false)
                         Spacer(Modifier.width(sectionGap))
-                        controlsSection(Modifier.width(centerWidth))
+                        controlsSection(Modifier.weight(controlsWeight))
+                        Spacer(Modifier.width(sectionGap))
                     }
-                    Spacer(Modifier.width(sectionGap))
-                    if (actionsInline) {
-                        actionsSection(Modifier.weight(1f))
-                    } else {
-                        Spacer(Modifier.weight(1f))
+
+                    // RIGHT: Actions (balanced weight to center controls)
+                    Row(
+                        modifier = Modifier.weight(actionsWeight).fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        PlayerConnectedButtonGroup(
+                            onQueueClick = UiState::togglePersistentPlayerDrawer,
+                            onLyricsClick = {
+                                LyricsState.toggleLyricsDrawer()
+                            },
+                            isLyricsActive = UiState.showLyricsDrawer,
+                            isQueueActive = UiState.showPersistentPlayerDrawer,
+                            modifier = Modifier.widthIn(max = 300.dp),
+                            compact = true,
+                            volume = PlayerState.volume,
+                            onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                            onMiniplayerClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
+                            showMiniplayer = PlayerState.showMiniplayer,
+                            onFullscreenClick = toggleWindowFullscreen,
+                            isFullscreen = PlayerState.isFullscreen,
+                            onShuffleClick =
+                                if (!isListenTogetherGuest) {
+                                    { PlayerState.toggleShuffle() }
+                                } else {
+                                    null
+                                },
+                            isShuffled = PlayerState.shuffleEnabled,
+                            onRepeatClick =
+                                if (!isListenTogetherGuest) {
+                                    { PlayerState.cycleRepeatMode() }
+                                } else {
+                                    null
+                                },
+                            repeatMode = PlayerState.repeatMode,
+                            onVideoClick =
+                                if (shouldShowVideoButton()) {
+                                    { PlayerState.requestVideoMode() }
+                                } else {
+                                    null
+                                },
+                            isVideoActive = UiState.showVideoViewer,
+                            onCastClick =
+                                if (!isListenTogetherGuest) {
+                                    { showCastDialog = true }
+                                } else {
+                                    null
+                                },
+                            isCasting = castState.isConnected,
+                            onDeviceConnectClick = UiState::toggleDeviceConnectPanel,
+                            isDeviceConnectActive =
+                                UiState.showDeviceConnectPanel || deviceConnectState.sessionId != null,
+                        )
                     }
                 }
-            }
-
-            if (!actionsInline) {
-                actionsSection(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
             }
         }
     }
