@@ -1266,7 +1266,7 @@
     <string name="discord_button_1">Przycisk 1</string>
     <string name="discord_button_2">Przycisk 2</string>
     <string name="discord_activity_type">Typ aktywności</string>
-    <string name="discord_activity_playing">Odtwarzanie</string>
+    <string name="discord_activity_playing">Granie</string>
     <string name="discord_activity_listening">Słuchanie</string>
     <string name="discord_activity_watching">Oglądanie</string>
     <string name="discord_activity_competing">Rywalizacja</string>
