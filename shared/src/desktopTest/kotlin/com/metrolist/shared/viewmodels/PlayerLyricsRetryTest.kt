@@ -351,7 +351,7 @@ class PlayerLyricsRetryTest {
                         translationLanguage = "fr",
                         translationMode = Settings.shared.lyricsAiTranslationMode,
                         translationSourceHash = "안녕".hashCode().toString(),
-                        translationConfigKey = repository.buildTranslationConfigKey(),
+                        translationConfigKey = repository.buildTranslationConfigKey() + "|passages-v1|false",
                         isUserSelected = true,
                     ),
                 )

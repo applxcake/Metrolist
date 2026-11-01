@@ -808,8 +808,8 @@ class LyricsRepository(
         val sourceWordsPerLine = nonEmpty.map { (_, entry) -> translationSourceWords(entry) } + backgroundSources.map { null }
         val sourceHash = translationLines.joinToString("\n").hashCode().toString()
         val skipLanguageDetection = forceAiTranslation || Settings.shared.lyricsAiActivationMode != "Automatic"
-        // Keep old main-only caches and automatic per-vocal decisions out of forced requests.
-        val configKey = buildTranslationConfigKey() + if (separateVocals) "|vocals-v1|$skipLanguageDetection" else ""
+        // Older automatic translations may have skipped mixed lines; forced requests also need a separate cache.
+        val configKey = buildTranslationConfigKey() + if (translationStyle != "Romanized") "|passages-v1|$skipLanguageDetection" else ""
 
         if (Settings.shared.lyricsAiTranslationEnabled && targetLanguage.isNotBlank()) {
             val activationMode = Settings.shared.lyricsAiActivationMode
@@ -823,6 +823,7 @@ class LyricsRepository(
                     translationLines,
                     sourceWordsPerLine,
                     allowNotNeeded = !forceAiTranslation,
+                    allowLegacyTranslation = !allowRemoteTranslation,
                 )
             val aiResult =
                 if (cachedTranslation != null) {
@@ -855,7 +856,6 @@ class LyricsRepository(
                                 sourceHash = sourceHash,
                                 configKey = configKey,
                                 skipLanguageDetection = skipLanguageDetection,
-                                separateVocals = separateVocals,
                                 onTranslationFailure = onTranslationFailure,
                             )
                         }
@@ -1032,18 +1032,29 @@ class LyricsRepository(
         sourceLines: List<String>,
         sourceWordsPerLine: List<List<String>?>,
         allowNotNeeded: Boolean,
+        allowLegacyTranslation: Boolean = false,
     ): CachedLyricsTranslation? {
         val entity = databaseDao?.lyrics(videoId)?.firstOrNull() ?: return null
-        return readCachedTranslation(
-            entity,
-            targetLanguage,
-            translationStyle,
-            sourceHash,
-            configKey,
-            sourceLines,
-            sourceWordsPerLine,
-            allowNotNeeded,
-        )
+        val configKeys =
+            if (allowLegacyTranslation && configKey.endsWith("|passages-v1|false")) {
+                // Keep saved translations available offline until the new detector can recheck skipped lines.
+                val previousKey = configKey.removeSuffix("|passages-v1|false")
+                listOf(configKey, previousKey, "$previousKey|vocals-v1|false")
+            } else {
+                listOf(configKey)
+            }
+        return configKeys.firstNotNullOfOrNull { key ->
+            readCachedTranslation(
+                entity,
+                targetLanguage,
+                translationStyle,
+                sourceHash,
+                key,
+                sourceLines,
+                sourceWordsPerLine,
+                allowNotNeeded = allowNotNeeded && key == configKey,
+            )
+        }
     }
 
     internal fun readCachedTranslation(
@@ -1081,18 +1092,18 @@ class LyricsRepository(
         sourceHash: String,
         configKey: String,
         skipLanguageDetection: Boolean,
-        separateVocals: Boolean,
         onTranslationFailure: suspend () -> Unit,
     ): LyricsAiResult? {
         val provider = Settings.shared.lyricsAiProvider
         val (apiKey, baseUrl) = Settings.shared.lyricsAiCredentials(provider)
+        val detectPerLine = translationStyle != "Romanized"
         val needed =
             when {
                 skipLanguageDetection -> {
                     sourceLines.map(String::isNotBlank)
                 }
 
-                separateVocals -> {
+                detectPerLine -> {
                     lyricsTranslationClient
                         .shouldTranslateLyricsLines(
                             lines = sourceLines,
@@ -1128,7 +1139,7 @@ class LyricsRepository(
                     sourceLines.map { shouldTranslate && it.isNotBlank() }
                 }
             }
-        val selected = if (separateVocals) sourceLines.indices.filter { needed[it] } else sourceLines.indices.toList()
+        val selected = if (detectPerLine) sourceLines.indices.filter { needed[it] } else sourceLines.indices.toList()
         if (needed.none { it }) {
             updateTranslationCache(videoId, LyricsAiResult(), targetLanguage, translationStyle, sourceHash, configKey, notNeeded = true)
             return null
@@ -1153,7 +1164,7 @@ class LyricsRepository(
                     onTranslationFailure()
                     return null
                 }
-        if (!separateVocals) {
+        if (!detectPerLine) {
             updateTranslationCache(videoId, aiResult, targetLanguage, translationStyle, sourceHash, configKey, notNeeded = false)
             return aiResult
         }
@@ -1330,8 +1341,8 @@ class LyricsRepository(
     }
 
     private companion object {
-        const val AI_TRANSLATION_CACHE_VERSION = "v4"
-        val LEGACY_AI_TRANSLATION_CACHE_VERSIONS = listOf("v2", "v3")
+        const val AI_TRANSLATION_CACHE_VERSION = "v5"
+        val LEGACY_AI_TRANSLATION_CACHE_VERSIONS = listOf("v2", "v3", "v4")
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
         const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L

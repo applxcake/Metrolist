@@ -57,9 +57,14 @@ class LyricsTranslationClientTest {
                     val flags =
                         input.map {
                             JsonPrimitive(
-                                it.jsonPrimitive.content
-                                    .removePrefix("Lyric ")
-                                    .toInt() % 2 == 0,
+                                if (it.jsonPrimitive.content
+                                        .removePrefix("Lyric ")
+                                        .toInt() % 2 == 0
+                                ) {
+                                    it.jsonPrimitive.content
+                                } else {
+                                    ""
+                                },
                             )
                         }
                     val payload = "{\"lines\":${JsonArray(flags)}}"
@@ -83,9 +88,72 @@ class LyricsTranslationClientTest {
         }
 
     @Test
+    fun mixedLinesUseForeignPassagesRegardlessOfTheirProportionOrScript() =
+        runBlocking {
+            val scenarios =
+                listOf(
+                    Triple("en", "English", listOf("I will remember this song forever 忘れない" to "忘れない", "I will remember" to "")),
+                    Triple("en", "English", listOf("(Warning? Don't worry) 溺れて" to "溺れて", "(Warning? Don't worry)" to "")),
+                    Triple("ja", "Japanese", listOf("この歌をいつまでも覚えている I remember" to "I remember", "この歌を覚えている" to "")),
+                    Triple(
+                        "fr",
+                        "French",
+                        listOf("Je garde cette chanson dans mon cœur I remember" to "I remember", "Je me souviens" to ""),
+                    ),
+                    Triple("ko", "Korean", listOf("이 노래를 언제까지나 기억할게 忘れない" to "忘れない", "이 노래를 기억할게" to "")),
+                )
+            for ((target, targetName, lyrics) in scenarios) {
+                HttpClient(
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val prompt =
+                            body
+                                .getValue("messages")
+                                .jsonArray
+                                .last()
+                                .jsonObject
+                                .getValue("content")
+                                .jsonPrimitive.content
+                        assertTrue(prompt.contains("inside a line otherwise written in $targetName"))
+                        assertTrue(prompt.contains("Do not use the majority or dominant language or a minimum percentage"))
+                        assertTrue(prompt.contains("languages sharing a script"))
+                        assertTrue(prompt.contains("A script used by $targetName is not by itself foreign"))
+                        val input =
+                            Json
+                                .parseToJsonElement(prompt.substringAfter("\n\n"))
+                                .jsonObject
+                                .getValue("lines")
+                                .jsonArray
+                        assertEquals(lyrics.map { it.first } + "123 🎵", input.map { it.jsonPrimitive.content })
+                        val payload = "{\"lines\":${JsonArray((lyrics.map { it.second } + "").map(::JsonPrimitive))}}"
+                        respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                    },
+                ).use { client ->
+                    val lines = lyrics.map { it.first } + listOf("", "123 🎵", lyrics.first().first)
+                    val result =
+                        LyricsTranslationClient(client)
+                            .shouldTranslateLyricsLines(
+                                lines = lines,
+                                provider = "OpenRouter",
+                                targetLanguage = target,
+                                apiKey = "test-key",
+                                baseUrl = "",
+                                model = "test-model",
+                            ).getOrThrow()
+                    assertEquals(listOf(true, false, false, false, true), result)
+                }
+            }
+        }
+
+    @Test
     fun perVocalDetectionRejectsMalformedResponses() =
         runBlocking {
-            for (payload in listOf("{}", "{\"lines\":[true]}", "{\"lines\":[true,\"false\"]}", "{\"lines\":[true,null]}")) {
+            for (payload in listOf(
+                "{}",
+                """{"lines":["Hello"]}""",
+                """{"lines":[true,false]}""",
+                """{"lines":["Hello",null]}""",
+            )) {
                 HttpClient(
                     MockEngine {
                         respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
@@ -416,11 +484,11 @@ class LyricsTranslationClientTest {
                 val batches = mutableListOf<String>()
                 val result =
                     detectLyrics(lines) { prompt ->
-                        assertTrue(prompt.contains("any lyric line"))
+                        assertTrue(prompt.contains("every lyric line"))
                         assertTrue(prompt.contains("majority or dominant"))
                         val batch = prompt.substringAfter("\n\n")
                         batches += batch
-                        """{"needs_translation":${foreign in batch}}"""
+                        """{"foreign_text":${JsonPrimitive(if (foreign in batch) foreign else "")}}"""
                     }
 
                 assertEquals(true, result.getOrThrow())
@@ -441,7 +509,7 @@ class LyricsTranslationClientTest {
             val result =
                 detectLyrics(lines) { prompt ->
                     batches += prompt.substringAfter("\n\n")
-                    """{"needs_translation":false}"""
+                    """{"foreign_text":""}"""
                 }
 
             assertEquals(false, result.getOrThrow())
@@ -457,7 +525,7 @@ class LyricsTranslationClientTest {
             val result =
                 detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
                     requests++
-                    """{"needs_translation":true}"""
+                    """{"foreign_text":"English line"}"""
                 }
 
             assertEquals(true, result.getOrThrow())
@@ -472,15 +540,11 @@ class LyricsTranslationClientTest {
                 val result =
                     detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
                         requests++
-                        if (requests == 1) """{"needs_translation":false}""" else response ?: error("Request failed")
+                        if (requests == 1) """{"foreign_text":""}""" else response ?: error("Request failed")
                     }
 
                 assertEquals(2, requests)
-                if (response == null || response == "not JSON") {
-                    assertTrue(result.isFailure)
-                } else {
-                    assertEquals(true, result.getOrThrow())
-                }
+                assertTrue(result.isFailure)
             }
         }
 
@@ -492,7 +556,7 @@ class LyricsTranslationClientTest {
                 detectLyrics(List(120) { "English line ${"a".repeat(100)}" }) {
                     requests++
                     if (requests == 2) throw CancellationException("cancel detection")
-                    """{"needs_translation":false}"""
+                    """{"foreign_text":""}"""
                 }
             }
             assertEquals(2, requests)
