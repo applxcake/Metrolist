@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -46,7 +48,7 @@ internal const val LYRICS_FORCED_SCROLL_MS = 500
 internal const val LYRICS_FAR_JUMP_VIEWPORTS = 2f
 
 private const val MAX_STAGGER_STEPS = 12
-private const val SUPPRESS_TAIL_MS = 250L
+private const val SUPPRESS_TAIL_MS = 120L
 private const val DEFAULT_FLIP_DURATION_MS = 400L
 private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
@@ -158,6 +160,7 @@ internal class LyricsScrollStagger(
 internal class LyricsItemFlip {
     var lastTop = Float.NaN
     var seenShiftSeq = 0L
+    var seenResetSeq = 0L
     private var layers by mutableStateOf<List<FlipLayer>>(emptyList())
 
     private class FlipLayer(
@@ -176,13 +179,17 @@ internal class LyricsItemFlip {
         return sum
     }
 
-    fun reset(top: Float) {
-        lastTop = top
+    fun clearLayers() {
         val current = layers
         if (current.isNotEmpty()) {
             layers = emptyList()
             for (i in current.indices) current[i].job?.cancel()
         }
+    }
+
+    fun reset(top: Float) {
+        lastTop = top
+        clearLayers()
     }
 
     fun add(
@@ -203,10 +210,12 @@ internal class LyricsItemFlip {
         layer.job =
             scope.launch {
                 try {
-                    layer.progress.animateTo(
-                        1f,
-                        tween(remaining.roundToInt().coerceAtLeast(1), wait.roundToInt(), easing),
-                    )
+                    withContext(FixedMotionDurationScale) {
+                        layer.progress.animateTo(
+                            1f,
+                            tween(remaining.roundToInt().coerceAtLeast(1), wait.roundToInt(), easing),
+                        )
+                    }
                 } finally {
                     layers = layers - layer
                 }
@@ -232,9 +241,11 @@ internal class LyricsScrollShifter {
     private var txEndMs = 0f
     private var lastDurationMs = DEFAULT_FLIP_DURATION_MS
     private var lastZeta = SPRING_ZETA_DEFAULT
+    private var resetSeq by mutableLongStateOf(0L)
 
     val scrollDurationMs: Long get() = lastDurationMs
     val scrollZeta: Float get() = lastZeta
+    val isSuppressed: Boolean get() = nowMs() < suppressedUntilMs
 
     var reflowSignal by mutableLongStateOf(0L)
         private set
@@ -246,7 +257,15 @@ internal class LyricsScrollShifter {
 
     private fun nowMs(): Float = origin.elapsedNow().inWholeNanoseconds / 1_000_000f
 
-    fun translationFor(flip: LyricsItemFlip): Float = flip.translation()
+    fun translationFor(flip: LyricsItemFlip): Float {
+        val currentReset = resetSeq
+        if (flip.seenResetSeq != currentReset || nowMs() < suppressedUntilMs) {
+            flip.seenResetSeq = currentReset
+            flip.clearLayers()
+            return 0f
+        }
+        return flip.translation()
+    }
 
     fun arm(stagger: LyricsScrollStagger) {
         lastDurationMs = stagger.durationMs
@@ -290,7 +309,8 @@ internal class LyricsScrollShifter {
     ) {
         val wasUnplaced = flip.lastTop.isNaN()
         flip.lastTop = top
-        if (wasUnplaced) {
+        flip.seenResetSeq = resetSeq
+        if (wasUnplaced || nowMs() < suppressedUntilMs) {
             flip.seenShiftSeq = shiftSeq
             return
         }
@@ -300,8 +320,14 @@ internal class LyricsScrollShifter {
     }
 
     fun suppress(forMs: Long) {
-        suppressedUntilMs = nowMs() + forMs + SUPPRESS_TAIL_MS
+        val tail = if (forMs > 0L) SUPPRESS_TAIL_MS else 0L
+        suppressedUntilMs = maxOf(suppressedUntilMs, nowMs() + forMs + tail)
         stagger = null
+        resetSeq++
+    }
+
+    fun clearSuppression() {
+        suppressedUntilMs = 0f
     }
 
     fun onPlaced(
@@ -311,6 +337,7 @@ internal class LyricsScrollShifter {
         enabled: Boolean,
     ) {
         val now = nowMs()
+        flip.seenResetSeq = resetSeq
         if (!enabled || now < suppressedUntilMs) {
             flip.reset(top)
             flip.seenShiftSeq = shiftSeq

@@ -9,7 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -23,7 +22,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import com.metrolist.shared.model.WordTimestamp
@@ -205,8 +203,6 @@ internal fun SimpleWordAnimation(
             reachedLineEnd = reachedLineEnd,
         )
 
-        LaunchedEffect(Unit) { animState.isFirstRun = false }
-
         val curGX by animState.globalX.asState()
         val litColorCache = remember { ColorAlphaCache() }
         val unlitColorCache = remember { ColorAlphaCache() }
@@ -296,11 +292,11 @@ internal fun SimpleWordAnimation(
         ) {
             val isFinishing = finishing()
             val showWipe = isActiveLine || isFinishing
-            val activeInfo = activeInfoState.value
-            val wipeSylIdx = if (isFinishing) lastSylIdx else activeInfo.index
-            val wipeLineIdx = if (isFinishing) lineCount - 1 else activeInfo.lineIdx
-            val isActiveSylLastOfLine = activeInfo.isLastOfLine
-            val activeSylProgress = activeSylProgressState.value
+            val activeInfo = if (showWipe) activeInfoState.value else null
+            val wipeSylIdx = if (isFinishing) lastSylIdx else (activeInfo?.index ?: -1)
+            val wipeLineIdx = if (isFinishing) lineCount - 1 else (activeInfo?.lineIdx ?: -1)
+            val isActiveSylLastOfLine = activeInfo?.isLastOfLine ?: false
+            val activeSylProgress = if (showWipe) activeSylProgressState.value else 0f
             val litColor = litColorCache.get(expressiveAccent, 1f)
             val unlitColor = unlitColorCache.get(expressiveAccent, focusedAlpha())
             val clearShadow = LyricsClearShadow

@@ -90,19 +90,24 @@ fun rememberSmoothLyricsPositionState(
 
     val visibility = LocalVisualWorkActive.current
     LaunchedEffect(positionFlow, enabled, isPlaying, isCasting, songId, frameInterval, boundedMaxPosition, visibility) {
-        if (!enabled) return@LaunchedEffect
+        smoothPosition.longValue = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+        if (!enabled) {
+            positionFlow.collect { sample ->
+                smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
+            }
+            return@LaunchedEffect
+        }
         visibility.collectLatest { shown ->
-            if (!shown) return@collectLatest
             val initialPosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
             smoothPosition.longValue = initialPosition
-            if (!isPlaying || isCasting) {
+            if (!shown || !isPlaying || isCasting) {
                 positionFlow.collect { sample ->
                     smoothPosition.longValue = sample.coerceIn(0L, boundedMaxPosition)
                 }
                 return@collectLatest
             }
 
-            var lastSamplePosition = positionFlow.value.coerceIn(0L, boundedMaxPosition)
+            var lastSamplePosition = initialPosition
             var lastSampleMark = TimeSource.Monotonic.markNow()
             var sampleUpdated = false
             var estimate = lastSamplePosition.toDouble()
@@ -130,24 +135,49 @@ fun rememberSmoothLyricsPositionState(
                         val elapsed = frameTime - lastFrameTime
                         lastFrameTime = frameTime
 
+                        val sampleAgeMs = lastSampleMark.elapsedNow().inWholeMilliseconds
+                        val sampleNow =
+                            advanceSmoothPlaybackPosition(
+                                lastSamplePosition.toDouble(),
+                                sampleAgeMs,
+                                currentPlaybackSpeed,
+                                boundedMaxPosition,
+                            )
+                        // Slow down slightly if the interpolated clock drifted ahead of the player sample
+                        // so smoothPosition never jumps backwards during normal forward playback.
+                        val speedScale =
+                            when {
+                                estimate - sampleNow > 80.0 -> 0.25f
+                                estimate - sampleNow > 25.0 -> 0.65f
+                                else -> 1.0f
+                            }
+
+                        val prevEstimate = estimate
                         estimate =
                             advanceSmoothPlaybackPosition(
                                 estimate,
                                 elapsed,
-                                currentPlaybackSpeed,
+                                currentPlaybackSpeed * speedScale,
                                 boundedMaxPosition,
                             )
 
                         if (sampleUpdated) {
                             sampleUpdated = false
-                            estimate =
+                            val corrected =
                                 correctSmoothEstimate(
                                     estimate,
                                     lastSamplePosition,
                                     boundedMaxPosition,
-                                    lastSampleMark.elapsedNow().inWholeMilliseconds,
+                                    sampleAgeMs,
                                     currentPlaybackSpeed,
                                 )
+                            // Keep position monotonic during normal playback unless a real discontinuity occurred.
+                            estimate =
+                                if (prevEstimate - corrected in 0.0..300.0) {
+                                    prevEstimate
+                                } else {
+                                    corrected
+                                }
                         }
 
                         smoothPosition.longValue = estimate.toLong()
@@ -172,6 +202,7 @@ fun rememberSmoothLyricsPositionState(
     enabled: Boolean = true,
 ): LongState {
     val positionFlow = remember(songId) { MutableStateFlow(currentPosition) }
+    positionFlow.value = currentPosition
     LaunchedEffect(currentPosition) {
         positionFlow.value = currentPosition
     }
@@ -206,7 +237,7 @@ internal fun advanceSmoothPlaybackPosition(
     playbackSpeed: Float,
     maxPosition: Long,
 ): Double =
-    (position + elapsedMillis.coerceIn(0L, 500L) * playbackSpeed.coerceAtLeast(0.1f))
+    (position + elapsedMillis.coerceIn(0L, 500L) * playbackSpeed.coerceAtLeast(0.02f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
 
 internal fun correctSmoothEstimate(
@@ -223,6 +254,8 @@ internal fun correctSmoothEstimate(
     val corrected =
         estimate +
             when {
+                absError > 300.0 -> error
+                error < 0.0 -> 0.0
                 absError > 150.0 -> error
                 absError > 30.0 -> error * 0.85
                 else -> error * 0.5

@@ -76,6 +76,13 @@ internal fun deadlineLyricsPositions(
         visibility.collectLatest { shown ->
             if (!shown) {
                 anchor.needsReseed = true
+                positionFlow.collect { rawSample ->
+                    val sample = rawSample.coerceAtLeast(0L)
+                    anchor.positionMs = sample
+                    anchor.mark = timeSource.markNow()
+                    published = LyricsDeadlinePosition(sample, published.seekGeneration)
+                    send(published)
+                }
                 return@collectLatest
             }
             var firstSample = true
@@ -83,7 +90,7 @@ internal fun deadlineLyricsPositions(
                 val sample = rawSample.coerceAtLeast(0L)
                 val mark = timeSource.markNow()
                 val isSeek =
-                    anchor.needsReseed || sample < anchor.positionMs ||
+                    anchor.needsReseed || sample < anchor.positionMs - 80L ||
                         isPlaybackPositionDiscontinuity(
                             anchor.positionMs,
                             sample,
@@ -95,19 +102,29 @@ internal fun deadlineLyricsPositions(
                 anchor.mark = mark
                 anchor.isPlaying = isPlaying
                 anchor.playbackSpeed = playbackSpeed
+                val effectiveSample =
+                    if (!isSeek && !firstSample && isPlaying && published.positionMs - sample in 1L..250L) {
+                        published.positionMs
+                    } else {
+                        sample
+                    }
                 val generation = published.seekGeneration + if (isSeek) 1 else 0
                 if (firstSample || isSeek || !isPlaying || isCasting ||
-                    nextLyricsDeadlineIndex(deadlines, sample + timingOffsetMs) !=
+                    nextLyricsDeadlineIndex(deadlines, effectiveSample + timingOffsetMs) !=
                     nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
                 ) {
-                    published = LyricsDeadlinePosition(sample, generation)
+                    published = LyricsDeadlinePosition(effectiveSample, generation)
                     send(published)
                 }
                 firstSample = false
                 if (!isPlaying || isCasting || !playbackSpeed.isFinite() || playbackSpeed <= 0f) return@sample
 
                 while (true) {
-                    val position = sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong()
+                    val position =
+                        maxOf(
+                            effectiveSample,
+                            sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong(),
+                        )
                     if (nextLyricsDeadlineIndex(deadlines, position + timingOffsetMs) !=
                         nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
                     ) {
@@ -140,6 +157,11 @@ internal fun rememberDeadlineLyricsPositionState(
     LaunchedEffect(positionFlow, deadlines, enabled, isPlaying, songId, timingOffsetMs, isCasting, playbackSpeed, visibility) {
         if (!enabled) {
             anchor.needsReseed = true
+            positionFlow.collect { rawSample ->
+                val sample = rawSample.coerceAtLeast(0L)
+                anchor.positionMs = sample
+                position.value = LyricsDeadlinePosition(sample, position.value.seekGeneration)
+            }
             return@LaunchedEffect
         }
         deadlineLyricsPositions(
@@ -186,6 +208,7 @@ fun rememberCaptionLyricsPositionState(
     val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val positionFlow =
         currentPositionFlow ?: remember(songId) { MutableStateFlow(currentPosition) }.also {
+            it.value = currentPosition
             LaunchedEffect(currentPosition) { it.value = currentPosition }
         }
     val clockEnabled = enabled && remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }

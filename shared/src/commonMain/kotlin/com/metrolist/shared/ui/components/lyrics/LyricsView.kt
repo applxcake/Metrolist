@@ -113,6 +113,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.expressiveEntrance
+import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -127,14 +128,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private const val LYRICS_ANCHOR_RATIO = 0.5f
-private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 64
-private const val LYRICS_REFLOW_SETTLE_MS = 80L
+private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 384
+private const val PENDING_SEEK_TIMEOUT_MS = 650L
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
@@ -170,7 +172,6 @@ private data class TargetScrollSnapshot(
 private data class ReflowSnapshot(
     val target: LyricsScrollTarget,
     val contentSize: Int,
-    val viewportHeight: Int,
     val reflowSignal: Long,
 )
 
@@ -179,11 +180,13 @@ internal suspend fun animateLyricsItemAppearance(
     manualScrolling: Flow<Boolean>,
 ) {
     manualScrolling.collectLatest { manual ->
-        if (manual) {
-            alpha.animateTo(1f, tween(250))
-        } else if (alpha.value < 1f) {
-            delay(100L.milliseconds)
-            alpha.animateTo(1f, tween(200))
+        withContext(FixedMotionDurationScale) {
+            if (manual) {
+                alpha.animateTo(1f, tween(250))
+            } else if (alpha.value < 1f) {
+                delay(100L.milliseconds)
+                alpha.animateTo(1f, tween(200))
+            }
         }
     }
 }
@@ -226,15 +229,23 @@ fun LyricsView(
     if (!isDesktop) NavigationBackHandler(enabled = isSelectionMode, onBack = selection::clear)
     val currentSongKey = songId?.toString()
     val isLrcSynced = remember(lyrics) { LyricsUtils.hasPlaybackTiming(lyrics) }
-    var isAutoScrollEnabled by rememberSaveable(currentSongKey) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
+    var isAutoScrollEnabled by remember(currentSongKey, lyrics) { mutableStateOf(Settings.shared.lyricsAutoScroll) }
     var pendingSeekLineIndex by remember(currentSongKey, lyrics) { mutableStateOf<Int?>(null) }
     var isFirstPass by remember(songId, lyrics, effectiveOffsetMs) { mutableStateOf(true) }
+    LaunchedEffect(isVisible) {
+        if (isVisible) {
+            isAutoScrollEnabled = Settings.shared.lyricsAutoScroll
+            pendingSeekLineIndex = null
+            isFirstPass = true
+        }
+    }
     val shouldFollowPlayback = isAutoScrollEnabled && isLrcSynced && !isSelectionMode
     val secondaryTextColor = remember(textColor) { textColor.copy(alpha = 0.7f) }
     val textMeasurer = rememberTextMeasurer(cacheSize = LYRICS_TEXT_MEASURER_CACHE_SIZE)
 
     val positionFlow =
         currentPositionFlow ?: remember(currentSongKey) { MutableStateFlow(currentPosition) }.also {
+            it.value = currentPosition
             LaunchedEffect(currentPosition) { it.value = currentPosition }
         }
 
@@ -352,6 +363,11 @@ fun LyricsView(
             }
         }
 
+    val stablePositionProvider: () -> Long =
+        remember(lyricsPositionState) {
+            { lyricsPositionState.value }
+        }
+
     val syncEngine =
         remember(timelineItems, lyricsItemIndex.firstLineListIndex, songId, effectiveOffsetMs) {
             LyricsSyncEngine(timelineItems, lyricsItemIndex.firstLineListIndex)
@@ -418,32 +434,41 @@ fun LyricsView(
             }
         }
     val syncSnapshot by syncSnapshotState
-    // A paused player can keep isSeek from an earlier seek, so only a newer snapshot acknowledges this one.
     val seekRequestSnapshot = remember(pendingSeekLineIndex) { Snapshot.withoutReadObservation { syncSnapshot } }
     LaunchedEffect(pendingSeekLineIndex, syncSnapshot) {
         val requestedLine = pendingSeekLineIndex ?: return@LaunchedEffect
         if (requestedLine in syncSnapshot.activeLineIndices || (syncSnapshot.isSeek && syncSnapshot != seekRequestSnapshot)) {
             pendingSeekLineIndex = null
             isFirstPass = false
-            isAutoScrollEnabled = Settings.shared.lyricsAutoScroll
         }
     }
-    val activeIndicesList = syncSnapshot.activeLineIndices
+    LaunchedEffect(pendingSeekLineIndex) {
+        if (pendingSeekLineIndex != null) {
+            delay(PENDING_SEEK_TIMEOUT_MS.milliseconds)
+            pendingSeekLineIndex = null
+        }
+    }
+    val activeIndicesList =
+        remember(syncSnapshot.activeLineIndices, pendingSeekLineIndex) {
+            val pending = pendingSeekLineIndex
+            if (pending != null) listOf(pending) else syncSnapshot.activeLineIndices
+        }
     val activeLineIndices = remember(activeIndicesList) { activeIndicesList.toSet() }
 
     var lastActiveLineIndex by remember(songId, lyrics, effectiveOffsetMs) {
-        val currentLyricsPos = Snapshot.withoutReadObservation { lyricsPositionState.value }
+        val currentLyricsPos =
+            Snapshot.withoutReadObservation {
+                lyricsPositionForOffset(positionFlow.value.coerceAtLeast(0L), effectiveOffsetMs)
+            }
         val initialIdx =
             if (!isLrcSynced || timelineItems.isEmpty()) {
                 0
             } else {
                 syncEngine
-                    .update(
+                    .peekInitialTarget(
                         currentTimeMs = currentLyricsPos,
                         shouldFollowPlayback = shouldFollowPlayback,
                         isWordByWord = isWordByWord,
-                        seekGeneration = if (isCasting) null else deadlinePosition?.value?.seekGeneration,
-                        forceScroll = true,
                     ).primaryLineIndex
             }
         mutableIntStateOf(initialIdx.coerceAtLeast(0))
@@ -455,15 +480,16 @@ fun LyricsView(
             calculateScrollDelayIncrement(scrollDurationMs)
         }
 
-    val predictiveLineIndex = syncSnapshot.primaryLineIndex
+    val predictiveLineIndex = pendingSeekLineIndex ?: syncSnapshot.primaryLineIndex
     LaunchedEffect(predictiveLineIndex) {
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
     }
 
     val scrollTargetState =
-        remember(syncSnapshotState, isLrcSynced, timelineItems) {
+        remember(syncSnapshotState, isLrcSynced, timelineItems, pendingSeekLineIndex, lyricsItemIndex) {
             derivedStateOf(structuralEqualityPolicy()) {
                 val snap = syncSnapshotState.value
+                val pending = pendingSeekLineIndex
                 if (!isLrcSynced || timelineItems.isEmpty()) {
                     LyricsScrollTarget(
                         playbackListIndex = -1,
@@ -472,6 +498,17 @@ fun LyricsView(
                         scrollDurationMs = SCROLL_LOOK_AHEAD_MIN_MS,
                         scrollGapT = null,
                         isSeek = false,
+                    )
+                } else if (pending != null) {
+                    val pendingListIdx =
+                        lyricsItemIndex.lineListIndices.getOrElse(pending) { snap.playbackListIndex }
+                    LyricsScrollTarget(
+                        playbackListIndex = pendingListIdx,
+                        lastActiveGroupEndListIndex = pendingListIdx,
+                        activeIndices = listOf(pending),
+                        scrollDurationMs = snap.scrollDurationMs,
+                        scrollGapT = snap.scrollGapT,
+                        isSeek = true,
                     )
                 } else {
                     LyricsScrollTarget(
@@ -487,18 +524,19 @@ fun LyricsView(
         }
 
     val initialPlaybackListIndex =
-        remember(songId, lyrics, effectiveOffsetMs, shouldFollowPlayback) {
-            val currentLyricsPos = Snapshot.withoutReadObservation { lyricsPositionState.value }
+        remember(songId, lyrics, effectiveOffsetMs) {
+            val currentLyricsPos =
+                Snapshot.withoutReadObservation {
+                    lyricsPositionForOffset(positionFlow.value.coerceAtLeast(0L), effectiveOffsetMs)
+                }
             if (!isLrcSynced || timelineItems.isEmpty()) {
                 0
             } else {
                 syncEngine
-                    .update(
+                    .peekInitialTarget(
                         currentTimeMs = currentLyricsPos,
-                        shouldFollowPlayback = shouldFollowPlayback,
+                        shouldFollowPlayback = true,
                         isWordByWord = isWordByWord,
-                        seekGeneration = if (isCasting) null else deadlinePosition?.value?.seekGeneration,
-                        forceScroll = true,
                     ).playbackListIndex
                     .coerceAtLeast(0)
             }
@@ -506,7 +544,8 @@ fun LyricsView(
     val lazyListState =
         key(currentSongKey, isLrcSynced) { rememberLazyListState(initialFirstVisibleItemIndex = initialPlaybackListIndex) }
 
-    val scrollInCode = remember(currentSongKey) { mutableStateOf(false) }
+    val activeProgrammaticScrolls = remember(currentSongKey) { mutableIntStateOf(0) }
+    val scrollInCode = remember(activeProgrammaticScrolls) { derivedStateOf { activeProgrammaticScrolls.intValue > 0 } }
     val isDragged = key(currentSongKey) { lazyListState.interactionSource.collectIsDraggedAsState() }
     val isManualScrolling =
         remember(lazyListState, scrollInCode, isDragged) {
@@ -516,11 +555,18 @@ fun LyricsView(
     val manualScrollConnection =
         remember(currentSongKey, lyrics, isSelectionMode) {
             object : NestedScrollConnection {
-                override fun onPreScroll(
+                override fun onPostScroll(
+                    consumed: Offset,
                     available: Offset,
                     source: NestedScrollSource,
                 ): Offset {
-                    if (source == NestedScrollSource.UserInput && !isSelectionMode) {
+                    if (source == NestedScrollSource.UserInput &&
+                        !isSelectionMode &&
+                        !isFirstPass &&
+                        !scrollInCode.value &&
+                        abs(consumed.y) > 0.5f &&
+                        (isDragged.value || isDesktop)
+                    ) {
                         pendingSeekLineIndex = null
                         isAutoScrollEnabled = false
                     }
@@ -578,7 +624,9 @@ fun LyricsView(
             effectiveOffsetMs,
             isAutoScrollEnabled,
             isSelectionMode,
+            isVisible,
         ) {
+            if (!isVisible) return@LaunchedEffect
             var lastTargetIndex = -1
             var lastSettledTarget: LyricsScrollTarget? = null
             var lastViewportH = -1
@@ -643,7 +691,6 @@ fun LyricsView(
                     ReflowSnapshot(
                         scrollTargetState.value,
                         info.visibleItemsInfo.sumOf { it.size },
-                        info.viewportSize.height,
                         scrollShifter.reflowSignal,
                     )
                 }.collectLatest { snap ->
@@ -651,17 +698,28 @@ fun LyricsView(
                     val layoutDriven = snap.reflowSignal != lastReflowSignal
                     lastReflowSignal = snap.reflowSignal
                     if (scrollInCode.value) snapshotFlow { scrollInCode.value }.first { !it }
+                    val layoutInfo = lazyListState.layoutInfo
+                    val viewportResizing =
+                        layoutInfo.viewportSize.height != lastViewportH ||
+                            layoutInfo.viewportSize.width != lastViewportW ||
+                            latestAnchorPx != lastAnchorPx ||
+                            latestKeepAliveZonePx != lastKeepAlivePx
                     val target = scrollTargetState.value
                     val targetIndex = target.playbackListIndex
-                    if (targetIndex < 0 || targetIndex != lastTargetIndex || isDragged.value || isManualScrolling.value) {
+                    if (viewportResizing ||
+                        targetIndex < 0 ||
+                        targetIndex != lastTargetIndex ||
+                        isDragged.value ||
+                        isManualScrolling.value
+                    ) {
                         return@collectLatest
                     }
-                    val items = lazyListState.layoutInfo.visibleItemsInfo
+                    val items = layoutInfo.visibleItemsInfo
                     val offset = blockScrollOffset(items, target, targetIndex) ?: return@collectLatest
                     if (abs(offset) <= 0.5f) return@collectLatest
-                    scrollInCode.value = true
+                    activeProgrammaticScrolls.intValue++
                     try {
-                        if (!layoutDriven) {
+                        if (!layoutDriven && !scrollShifter.isSuppressed) {
                             val scrollingDown = offset >= 0
                             val durationMs = target.scrollDurationMs
                             val zeta = resolveDynamicSpringZeta(target.scrollGapT)
@@ -679,7 +737,7 @@ fun LyricsView(
                         }
                         lazyListState.scrollBy(offset.toFloat())
                     } finally {
-                        scrollInCode.value = false
+                        activeProgrammaticScrolls.intValue = (activeProgrammaticScrolls.intValue - 1).coerceAtLeast(0)
                     }
                 }
             }
@@ -704,38 +762,31 @@ fun LyricsView(
                 )
             }.collect { snapshot ->
                 if (isSelectionMode || snapshot == null || !isAutoScrollEnabled || isManualScrolling.value) return@collect
-                var target = snapshot.target
-                var targetIndex = target.playbackListIndex
+                val target = snapshot.target
+                val targetIndex = target.playbackListIndex
                 if (targetIndex < 0 || lyrics.isEmpty()) return@collect
-                var viewportChanged =
+                val viewportChanged =
                     snapshot.viewportHeight != lastViewportH ||
                         snapshot.viewportWidth != lastViewportW ||
                         snapshot.anchorPx != lastAnchorPx ||
                         snapshot.keepAlivePx != lastKeepAlivePx
-                if (targetIndex == lastTargetIndex && !viewportChanged && !target.isSeek) return@collect
-                var targetChanged = target != lastSettledTarget
-                var resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged
+                if (targetIndex == lastTargetIndex && !viewportChanged && !target.isSeek && !isFirstPass) return@collect
+                val targetChanged = target != lastSettledTarget
+                val resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged && !isFirstPass
                 if (resizeOnly) {
-                    delay(LYRICS_REFLOW_SETTLE_MS)
-                    if (isSelectionMode || !isAutoScrollEnabled || isManualScrolling.value) return@collect
-                    target = scrollTargetState.value
-                    targetIndex = target.playbackListIndex
-                    val layoutInfo = lazyListState.layoutInfo
-                    viewportChanged =
-                        layoutInfo.viewportSize.height != lastViewportH ||
-                        layoutInfo.viewportSize.width != lastViewportW ||
-                        latestAnchorPx != lastAnchorPx ||
-                        latestKeepAliveZonePx != lastKeepAlivePx
-                    targetChanged = target != lastSettledTarget
-                    resizeOnly = viewportChanged && targetIndex == lastTargetIndex && !targetChanged
-                    if (targetIndex == lastTargetIndex && !viewportChanged) return@collect
-                }
-                if (targetChanged) {
+                    // Suppress FLIP layers during parent resize so onPlaced does not spawn per-frame animations.
+                    scrollShifter.suppress(180L)
+                } else if (targetChanged) {
                     lastSettledTarget = target
-                    if (!isFirstPass && !resizeOnly) {
-                        if (target.isSeek) {
+                    if (!isFirstPass) {
+                        val isFarOrSeek =
+                            target.isSeek ||
+                                lastTargetIndex < 0 ||
+                                abs(targetIndex - lastTargetIndex) > 3
+                        if (isFarOrSeek) {
                             scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
                         } else {
+                            scrollShifter.clearSuppression()
                             val durationMs = target.scrollDurationMs
                             val zeta = resolveDynamicSpringZeta(target.scrollGapT)
                             val previousIndex = if (lastTargetIndex >= 0) lastTargetIndex else targetIndex
@@ -758,9 +809,9 @@ fun LyricsView(
                                 ),
                             )
                         }
+                        withFrameNanos { }
+                        if (isManualScrolling.value) return@collect
                     }
-                    repeat(2) { withFrameNanos { } }
-                    if (isManualScrolling.value) return@collect
                 }
                 lastViewportH = lazyListState.layoutInfo.viewportSize.height
                 lastViewportW = lazyListState.layoutInfo.viewportSize.width
@@ -769,7 +820,7 @@ fun LyricsView(
                 if (!scrollInCode.value) {
                     var lockMs = 0L
                     try {
-                        scrollInCode.value = true
+                        activeProgrammaticScrolls.intValue++
 
                         var items = lazyListState.layoutInfo.visibleItemsInfo
 
@@ -780,7 +831,9 @@ fun LyricsView(
                                 lazyListState.scrollToItem(targetIndex, 0)
                             } else {
                                 scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
-                                lazyListState.animateScrollToItem(targetIndex, 0)
+                                withContext(FixedMotionDurationScale) {
+                                    lazyListState.animateScrollToItem(targetIndex, 0)
+                                }
                             }
                             items = lazyListState.layoutInfo.visibleItemsInfo
                         }
@@ -799,18 +852,24 @@ fun LyricsView(
                         if (isAutoScrollEnabled && !isDragged.value && scrollOffset != null && abs(scrollOffset) > 1) {
                             val offsetPx = scrollOffset.toFloat()
                             when {
-                                isFirstPass -> {
-                                    scrollShifter.suppress(0L)
+                                isFirstPass || resizeOnly -> {
+                                    scrollShifter.suppress(if (resizeOnly) 180L else 0L)
                                     lazyListState.scrollBy(offsetPx)
                                 }
 
-                                positionJumped || wasUnmeasured ||
-                                    abs(offsetPx) > latestViewportHeightPx * LYRICS_FAR_JUMP_VIEWPORTS -> {
+                                positionJumped ||
+                                    wasUnmeasured ||
+                                    lastTargetIndex < 0 ||
+                                    scrollShifter.isSuppressed ||
+                                    abs(targetIndex - lastTargetIndex) > 3 ||
+                                    abs(offsetPx) > latestViewportHeightPx * 0.85f -> {
                                     scrollShifter.suppress(LYRICS_FORCED_SCROLL_MS.toLong())
-                                    lazyListState.animateScrollBy(
-                                        offsetPx,
-                                        tween(LYRICS_FORCED_SCROLL_MS, easing = LyPlusScrollEasing),
-                                    )
+                                    withContext(FixedMotionDurationScale) {
+                                        lazyListState.animateScrollBy(
+                                            offsetPx,
+                                            tween(LYRICS_FORCED_SCROLL_MS, easing = LyPlusScrollEasing),
+                                        )
+                                    }
                                 }
 
                                 else -> {
@@ -829,36 +888,31 @@ fun LyricsView(
                                             targetIndex,
                                             target.lastActiveGroupEndListIndex,
                                         )
-                                    val delayIncrementMs =
-                                        if (resizeOnly) 0f else calculateScrollDelayIncrement(durationMs)
                                     val stagger =
                                         LyricsScrollStagger(
                                             scrollingDown = scrollingDown,
                                             referenceIndex = previousIndex,
                                             staggerAfterIndex = staggerAfterIndex,
                                             durationMs = durationMs,
-                                            delayIncrementMs = delayIncrementMs,
+                                            delayIncrementMs = calculateScrollDelayIncrement(durationMs),
                                             linesBefore = latestLinesBefore,
                                             zeta = zeta,
                                         )
                                     scrollShifter.arm(stagger)
-                                    val consumed =
-                                        if (resizeOnly) {
-                                            lazyListState.animateScrollBy(offsetPx, tween(160))
-                                        } else {
-                                            lazyListState.scrollBy(offsetPx)
-                                        }
+                                    val consumed = lazyListState.scrollBy(offsetPx)
                                     if (abs(consumed) > 0.5f) lockMs = LYRICS_SCROLL_LOCK_MS
                                 }
                             }
                         }
-                        isFirstPass = false
-                        lastTargetIndex = targetIndex
+                        if (items.isNotEmpty() && lazyListState.layoutInfo.viewportSize.height > 0) {
+                            isFirstPass = false
+                            lastTargetIndex = targetIndex
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
                     } finally {
-                        scrollInCode.value = false
+                        activeProgrammaticScrolls.intValue = (activeProgrammaticScrolls.intValue - 1).coerceAtLeast(0)
                     }
                     if (lockMs > 0L) delay(lockMs.milliseconds)
                 }
@@ -1183,10 +1237,9 @@ fun LyricsView(
                                                             if (isSelectionMode) {
                                                                 if (entry.text.isNotBlank()) onToggleSelection(idx)
                                                             } else if (Settings.shared.lyricsClickToSeek) {
-                                                                // Resume following only after playback acknowledges the seek.
+                                                                pendingSeekLineIndex = idx
                                                                 if (Settings.shared.lyricsAutoScroll) {
-                                                                    isAutoScrollEnabled = false
-                                                                    pendingSeekLineIndex = idx
+                                                                    isAutoScrollEnabled = true
                                                                 }
                                                                 onSeek(
                                                                     lyricsSeekPositionForOffset(
@@ -1210,9 +1263,7 @@ fun LyricsView(
                                                         signedDistance = signedDistance,
                                                         distance = lineDistance,
                                                         staggerDelayMs = staggerDelayMs,
-                                                        currentPosition = {
-                                                            if (isActive || signedDistance in -1..0) lyricsPositionState.value else 0L
-                                                        },
+                                                        currentPosition = stablePositionProvider,
                                                         adjustedEndTimeMs = adjustedEndTimeMs,
                                                         isAutoScrollEnabled = isAutoScrollEnabled,
                                                         isLrcSynced = true,

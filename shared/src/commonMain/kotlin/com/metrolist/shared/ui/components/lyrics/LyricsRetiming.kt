@@ -247,6 +247,18 @@ internal class LyricsSyncEngine(
 
     private var cachedSnapshot: LyricsSyncSnapshot? = null
 
+    fun peekInitialTarget(
+        currentTimeMs: Long,
+        shouldFollowPlayback: Boolean,
+        isWordByWord: Boolean,
+    ): LyricsSyncSnapshot =
+        LyricsSyncEngine(items, firstLineListIndex).update(
+            currentTimeMs = currentTimeMs,
+            shouldFollowPlayback = shouldFollowPlayback,
+            isWordByWord = isWordByWord,
+            forceScroll = true,
+        )
+
     fun update(
         currentTimeMs: Long,
         shouldFollowPlayback: Boolean,
@@ -413,33 +425,43 @@ internal class LyricsSyncEngine(
             }
         }
 
-        // 4. Post-line hold across short gaps (up to 1000ms after line end)
+        // 4. Post-line hold across short gaps (up to 1000ms after line end), including on initial load or seek
         if (rawActiveIndices.isEmpty()) {
             val firstLineStartTime = items[0].startTimeMs
-            if (predictiveTime >= firstLineStartTime && !isReset && currentActiveIndices.isNotEmpty()) {
-                val lastPrevIdx = currentActiveIndices[currentActiveIndices.size - 1]
-                val lastPrevItem = items.getOrNull(lastPrevIdx)
-                val nextAfterPrev = if (lastPrevIdx >= 0 && lastPrevIdx + 1 < itemsLen) items[lastPrevIdx + 1] else null
-                val hasNextLyricLine = nextAfterPrev != null
-                val exitedGapLine = lastPrevItem != null && lastPrevItem.isGap && predictiveTime >= lastPrevItem.endTimeMs
-                var maxPrevEndMs = lastPrevItem?.endTimeMs ?: Long.MIN_VALUE
-                for (k in currentActiveIndices.indices) {
-                    val l = items.getOrNull(currentActiveIndices[k])
-                    if (l != null && l.endTimeMs > maxPrevEndMs) maxPrevEndMs = l.endTimeMs
-                }
-                val exitedLastLyricLine =
-                    lastPrevItem != null &&
-                        !hasNextLyricLine &&
-                        (predictiveTime - maxPrevEndMs) >= LAST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
-                val inactiveAfter = (predictiveTime - maxPrevEndMs) >= POST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
-
-                if (!exitedGapLine && !exitedLastLyricLine && !inactiveAfter) {
+            if (predictiveTime >= firstLineStartTime) {
+                if (!isReset && currentActiveIndices.isNotEmpty()) {
+                    val lastPrevIdx = currentActiveIndices[currentActiveIndices.size - 1]
+                    val lastPrevItem = items.getOrNull(lastPrevIdx)
+                    val nextAfterPrev = if (lastPrevIdx >= 0 && lastPrevIdx + 1 < itemsLen) items[lastPrevIdx + 1] else null
+                    val hasNextLyricLine = nextAfterPrev != null
+                    val exitedGapLine = lastPrevItem != null && lastPrevItem.isGap && predictiveTime >= lastPrevItem.endTimeMs
+                    var maxPrevEndMs = lastPrevItem?.endTimeMs ?: Long.MIN_VALUE
                     for (k in currentActiveIndices.indices) {
-                        val idx = currentActiveIndices[k]
-                        val l = items.getOrNull(idx)
-                        if (l != null && !l.isGap) {
-                            rawActiveIndices.add(idx)
+                        val l = items.getOrNull(currentActiveIndices[k])
+                        if (l != null && l.endTimeMs > maxPrevEndMs) maxPrevEndMs = l.endTimeMs
+                    }
+                    val exitedLastLyricLine =
+                        lastPrevItem != null &&
+                            !hasNextLyricLine &&
+                            (predictiveTime - maxPrevEndMs) >= LAST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
+                    val inactiveAfter = (predictiveTime - maxPrevEndMs) >= POST_LINE_HOLD_MS + (-suggestedLineOffsetMs)
+
+                    if (!exitedGapLine && !exitedLastLyricLine && !inactiveAfter) {
+                        for (k in currentActiveIndices.indices) {
+                            val idx = currentActiveIndices[k]
+                            val l = items.getOrNull(idx)
+                            if (l != null && !l.isGap) {
+                                rawActiveIndices.add(idx)
+                            }
                         }
+                    }
+                } else if (searchIdx in 0 until itemsLen) {
+                    val candidate = items[searchIdx]
+                    val hasNextLyricLine = searchIdx + 1 < itemsLen
+                    val holdWindowMs =
+                        (if (hasNextLyricLine) POST_LINE_HOLD_MS else LAST_LINE_HOLD_MS) + (-suggestedLineOffsetMs)
+                    if (!candidate.isGap && (predictiveTime - candidate.endTimeMs) in 0L until holdWindowMs) {
+                        rawActiveIndices.add(searchIdx)
                     }
                 }
             }

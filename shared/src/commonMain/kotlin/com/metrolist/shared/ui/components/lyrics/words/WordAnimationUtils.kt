@@ -1732,6 +1732,7 @@ internal fun LaunchWiperAnimation(
     LaunchedEffect(isActiveLine, alignedSyllables, sylBounds, totalWidth, isPlaying, playbackSpeed) {
         if (!isActiveLine) return@LaunchedEffect
         var firstEmission = animState.isFirstRun
+        animState.isFirstRun = false
         val startMark = TimeSource.Monotonic.markNow()
         snapshotFlow {
             WiperAnimationSample(activeSylIdxState.value, currentPositionProvider(), startMark.elapsedNow().inWholeMilliseconds)
@@ -1811,21 +1812,26 @@ internal fun LaunchLineColorAnimations(
         if (animState.isFirstRun) {
             animState.colorState.snapTo(targetCS)
         } else {
-            animState.colorState.animateTo(
-                targetCS,
-                spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy),
-            )
+            withContext(FixedMotionDurationScale) {
+                animState.colorState.animateTo(
+                    targetCS,
+                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy),
+                )
+            }
         }
     }
 
     LaunchedEffect(targetSS) {
         if (animState.isFirstRun) {
             animState.simpleState.snapTo(targetSS)
+            animState.isFirstRun = false
         } else {
-            animState.simpleState.animateTo(
-                targetSS,
-                spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy),
-            )
+            withContext(FixedMotionDurationScale) {
+                animState.simpleState.animateTo(
+                    targetSS,
+                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy),
+                )
+            }
         }
     }
 }
