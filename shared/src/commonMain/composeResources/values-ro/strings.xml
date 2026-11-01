@@ -1297,7 +1297,7 @@
     <string name="cd_playback_position">Poziția redării</string>
     <string name="cd_account_menu">Meniu cont</string>
     <string name="playback_error">Eroare de redare</string>
-    <string name="spotify_login_title">Autentificare - Spotify</string>
+    <string name="spotify_login_title">Autentificare - Spotify</string>
     <string name="spotify_login_unavailable">Autentificarea la Spotify nu este disponibilă</string>
     <string name="spotify_webview_not_writable">Autentificarea la Spotify nu poate porni deoarece profilul WebView nu permite scrierea.</string>
     <string name="spotify_session_read_failed">Nu s-a putut citi sesiunea Spotify.</string>
@@ -1535,7 +1535,7 @@
     <string name="shortcuts_volume">Volum</string>
     <string name="shortcuts_music_video">Videoclip muzical</string>
     <string name="shortcuts_navigation_interface">Navigare și interfață</string>
-    <string name="shortcut_play_pause">Redare / Pauză</string>
+    <string name="shortcut_play_pause">Redare / Pauză</string>
     <string name="shortcut_seek_backward_forward">Derulează înapoi / înainte cu 5 s</string>
     <string name="shortcut_jump_percent" formatted="false">Sari la 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Piesa următoare</string>
@@ -1684,9 +1684,9 @@
     <string name="tray_show_miniplayer">Afișează miniplayerul</string>
     <string name="tray_settings">Setări</string>
     <string name="tray_quit_metrolist">Ieșire din Metrolist</string>
-    <string name="sign_in_discord">Conectare - Discord</string>
+    <string name="sign_in_discord">Conectare - Discord</string>
     <string name="discord_sign_in_unavailable">Conectarea prin Discord nu este disponibilă</string>
-    <string name="sign_in_youtube_music">Conectare - YouTube Music</string>
+    <string name="sign_in_youtube_music">Conectare - YouTube Music</string>
     <string name="webview_cleanup_failed">Profilul de autentificare WebView nu a putut fi eliminat.</string>
     <string name="clearing_signin_session">Se curăță sesiunea de conectare neterminată…</string>
     <string name="signin_cleanup_failed">Curățarea sesiunii de conectare a eșuat.</string>
@@ -1841,7 +1841,7 @@
     <string name="video_stats_color_space">Spațiu de culoare</string>
     <string name="video_stats_stream_source">Sursă stream</string>
     <string name="video_stats_media_stream">Stream media</string>
-    <string name="video_stats_position_vol">Poziție / volum</string>
+    <string name="video_stats_position_vol">Poziție / volum</string>
     <string name="video_stats_date">Dată</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Videoclip muzical</string>
