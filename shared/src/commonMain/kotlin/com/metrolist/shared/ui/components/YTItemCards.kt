@@ -527,6 +527,7 @@ fun YTGridItem(
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
                         .padding(4.dp),
+                    serverProgressPercent = item.playbackProgressPercent,
                 )
             }
         }
@@ -814,7 +815,7 @@ fun YTListItem(
                     }
                 }
             }
-            if (item is EpisodeItem) EpisodePlayedIndicator(item.id, item.duration)
+            if (item is EpisodeItem) EpisodePlayedIndicator(item.id, item.duration, serverProgressPercent = item.playbackProgressPercent)
         }
 
         if (trailingContent != null) {

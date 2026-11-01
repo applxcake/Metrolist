@@ -177,6 +177,8 @@ data class EpisodeItem(
     override val libraryUpdatedAt: Long? = null,
     val subtitle: String? = null,
     val durationText: String? = null,
+    /** Account-wide progress reported by YouTube Music, 0-100. */
+    val playbackProgressPercent: Int? = null,
 ) : YTItem()
 
 fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =

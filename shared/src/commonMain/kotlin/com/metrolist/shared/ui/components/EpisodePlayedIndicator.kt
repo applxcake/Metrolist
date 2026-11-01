@@ -21,24 +21,36 @@ import com.metrolist.shared.state.EpisodeListeningState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
+/** Listening progress from local playback and the account's YouTube Music state: null when unplayed, 1 when played. */
+@Composable
+fun episodeProgressFraction(
+    episodeId: String,
+    durationSeconds: Long? = null,
+    serverProgressPercent: Int? = null,
+): Float? {
+    val progress by EpisodeListeningState.progress.collectAsState()
+    val status = progress[episodeId]
+    if (status?.isComplete(durationSeconds) == true) return 1f
+    val serverFraction = serverProgressPercent?.takeIf { it > 0 }?.coerceAtMost(100)?.div(100f)
+    return listOfNotNull(status?.fraction(durationSeconds), serverFraction).maxOrNull()
+}
+
 @Composable
 fun EpisodePlayedIndicator(
     episodeId: String,
     durationSeconds: Long? = null,
     modifier: Modifier = Modifier,
+    serverProgressPercent: Int? = null,
 ) {
-    val progress by EpisodeListeningState.progress.collectAsState()
-    val status = progress[episodeId] ?: return
+    val fraction = episodeProgressFraction(episodeId, durationSeconds, serverProgressPercent) ?: return
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (status.isComplete(durationSeconds)) {
+        if (fraction >= 1f) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(MetrolistIcons.Filled.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(Res.string.episode_played), style = MaterialTheme.typography.labelSmall)
             }
         } else {
-            status.fraction(durationSeconds)?.let { fraction ->
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-            }
+            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
         }
     }
 }

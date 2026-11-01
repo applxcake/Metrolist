@@ -175,4 +175,28 @@ class NewPodcastEpisodeParserTest {
         assertEquals("4d ago", episode.publishDateText)
         assertEquals(4680L, episode.duration)
     }
+
+    @Test
+    fun parsesAccountPlaybackProgress() {
+        for ((progress, expected) in listOf(
+            """{"playbackProgressPercentage": 100, "durationText": {"runs": [{"text": "16 min"}]}}""" to 100,
+            """{"playbackProgressPercentage": 59, "durationText": {"runs": [{"text": "16 min"}]}}""" to 59,
+            """{"durationText": {"runs": [{"text": "16 min"}]}}""" to null,
+        )) {
+            val item =
+                Json
+                    .parseToJsonElement(
+                        """
+                        {"musicMultiRowListItemRenderer": {
+                          "onTap": {"watchEndpoint": {"videoId": "ep", "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                          "title": {"runs": [{"text": "Episode"}]},
+                          "playbackProgress": {"musicPlaybackProgressRenderer": $progress}
+                        }}
+                        """.trimIndent(),
+                    ).jsonObject
+            val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+            assertEquals(expected, episode.playbackProgressPercent)
+            assertEquals(960L, episode.duration)
+        }
+    }
 }

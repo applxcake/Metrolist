@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -103,6 +104,7 @@ import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.episodeProgressFraction
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -454,7 +456,22 @@ private fun EpisodeRow(
     var showMenu by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed, outer = uiEnhanced(16.dp, 20.dp), inner = 4.dp)
+    val progress = episodeProgressFraction(episode.id, episode.duration, episode.playbackProgressPercent)
+    // Played and in-progress episodes stand out from unplayed ones at a glance.
+    val (cornerScale, primaryTint) =
+        when {
+            progress == null -> 1f to 0f
+            progress >= 1f -> 2f to 0.24f
+            else -> 1.5f to 0.12f
+        }
+    val shape =
+        segmentedGroupShape(
+            isFirst,
+            isLast,
+            isPressed,
+            outer = uiEnhanced(16.dp, 20.dp) * cornerScale,
+            inner = 4.dp * cornerScale,
+        )
     Card(
         modifier =
             Modifier
@@ -462,7 +479,10 @@ private fun EpisodeRow(
                 .clip(shape)
                 .clickable(interactionSource = interactionSource, indication = LocalIndication.current, onClick = onClick)
                 .onSecondaryClick { showMenu = true },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = lerp(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.primary, primaryTint),
+            ),
         shape = shape,
     ) {
         Column(Modifier.padding(start = 12.dp, top = 8.dp, end = 4.dp, bottom = 8.dp)) {
@@ -532,7 +552,7 @@ private fun EpisodeRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                EpisodePlayedIndicator(episode.id, episode.duration)
+                EpisodePlayedIndicator(episode.id, episode.duration, serverProgressPercent = episode.playbackProgressPercent)
                 val stats = episodeStats(episode)
                 if (stats.isNotBlank()) {
                     Text(

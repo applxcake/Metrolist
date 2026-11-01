@@ -379,6 +379,7 @@ fun YtGridItem(
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f))
                         .padding(4.dp),
+                    serverProgressPercent = item.playbackProgressPercent,
                 )
             }
         }
