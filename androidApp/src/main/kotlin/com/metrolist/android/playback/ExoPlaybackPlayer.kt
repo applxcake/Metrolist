@@ -381,6 +381,7 @@ class ExoPlaybackPlayer(
     private var nextExpectedCurrentInstanceId = 0L
     private var nextExpectedCurrentVideoId: String? = null
     private var nextStarted = false
+    private var nextHeldAtStart = false
     private var nextFailed = false
     private var nextPlaybackReporter: YouTubePlaybackReporter? = null
     private var nextPlayerListener: Player.Listener? = null
@@ -428,6 +429,12 @@ class ExoPlaybackPlayer(
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     override val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
     override val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
+    override val nextPlaybackPositionMs: Long
+        get() = nextPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    override val nextPlaybackDurationMs: Long
+        get() = nextPlayer?.duration?.takeIf { it >= 0L } ?: 0L
+    override val isNextPlaybackRendering: Boolean
+        get() = nextPlayer?.isPlaying == true
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
     override val duration: StateFlow<Long> = _duration.asStateFlow()
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
@@ -455,7 +462,7 @@ class ExoPlaybackPlayer(
             ) {
                 if (controllerClock != null) return
                 scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
-                nextPlayer?.playWhenReady = playWhenReady && nextStarted
+                nextPlayer?.playWhenReady = playWhenReady && nextStarted && !nextHeldAtStart
                 _wantsPlayback.value = playWhenReady
             }
 
@@ -678,7 +685,7 @@ class ExoPlaybackPlayer(
         if (currentResource == null && retryPendingQueuePlayback()) return
         exo.play()
         exo.playerError?.let(::reportPlaybackFailure)
-        if (nextStarted) nextPlayer?.play()
+        if (nextStarted && !nextHeldAtStart) nextPlayer?.play()
     }
 
     override fun stop() {
@@ -1201,12 +1208,14 @@ class ExoPlaybackPlayer(
             ) {
                 return@withContext null
             }
-            cancelNextInternal()
+            cancelNextInternal(preserveTransitionGain = !nextStarted && transitionGain < 1f)
             val candidate =
                 createPlayer(
                     bufferForPlaybackMs = SWITCH_READY_BUFFER_MS.toInt(),
                     role = AndroidPlaybackPlayerRole.SECONDARY,
                 )
+            // Sharing the output session keeps Android audio effects consistent during overlap and promotion.
+            exo.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
             normalizationProcessors[candidate]?.resource = resource
             var candidateAudioSource: SeekableMediaSource? = null
             var candidateVideoSource: SeekableMediaSource? = null
@@ -1405,7 +1414,8 @@ class ExoPlaybackPlayer(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
         song: SongItem?,
-    ): Boolean = swapToPreloaded(token, resource, song)
+        transitionGain: Float,
+    ): Boolean = swapToPreloaded(token, resource, song, transitionGain)
 
     override fun cancelNext() {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -1480,6 +1490,15 @@ class ExoPlaybackPlayer(
                 ).build()
     }
 
+    override fun setCrossfadeVolumes(
+        outgoingLevel: Float,
+        incomingLevel: Float,
+    ) {
+        transitionGain = (outgoingLevel / 100f).coerceIn(0f, 1f)
+        nextTransitionGain = (incomingLevel / 100f).coerceIn(0f, 1f)
+        applyPlaybackGains()
+    }
+
     private fun applyPlaybackGains() {
         normalizationProcessors[exo]?.let {
             it.resource = currentResource
@@ -1527,6 +1546,21 @@ class ExoPlaybackPlayer(
         return true
     }
 
+    override fun holdNextPlaybackAtStart() {
+        val candidate = nextPlayer ?: return
+        if (!nextStarted) return
+        candidate.pause()
+        candidate.seekTo(0L)
+        nextHeldAtStart = true
+    }
+
+    override fun resumeNextPlayback() {
+        if (nextStarted) {
+            nextHeldAtStart = false
+            nextPlayer?.play()
+        }
+    }
+
     override fun isPreloadedPlaybackActive(token: AndroidPlaybackPlayer.PlaybackPreloadToken): Boolean {
         val candidate = nextPlayer ?: return false
         return token == nextToken &&
@@ -1568,7 +1602,7 @@ class ExoPlaybackPlayer(
         if (isPreloadedQueueTargetChanged(nextToken, queue.peekNext()?.id)) cancelNextInternal()
     }
 
-    private fun cancelNextInternal() {
+    private fun cancelNextInternal(preserveTransitionGain: Boolean = false) {
         nextGeneration++
         val candidate = nextPlayer
         val token = nextToken
@@ -1587,6 +1621,7 @@ class ExoPlaybackPlayer(
         nextExpectedCurrentInstanceId = 0L
         nextExpectedCurrentVideoId = null
         nextStarted = false
+        nextHeldAtStart = false
         nextFailed = false
         nextPlaybackReporter = null
         cancelSecondaryPlayback(
@@ -1603,7 +1638,7 @@ class ExoPlaybackPlayer(
             },
             releasePlayer = { candidate?.let(::releasePlayer) },
         )
-        transitionGain = 1f
+        if (!preserveTransitionGain) transitionGain = 1f
         nextTransitionGain = 0f
         applyPlaybackGains()
     }
@@ -1612,6 +1647,7 @@ class ExoPlaybackPlayer(
         token: AndroidPlaybackPlayer.PlaybackPreloadToken,
         resource: PlaybackResource,
         playbackSong: SongItem?,
+        initialTransitionGain: Float,
     ): Boolean {
         val candidate = nextPlayer ?: return false
         if (
@@ -1654,6 +1690,7 @@ class ExoPlaybackPlayer(
         nextExpectedCurrentInstanceId = 0L
         nextExpectedCurrentVideoId = null
         nextStarted = false
+        nextHeldAtStart = false
         nextFailed = false
         nextPlaybackReporter = null
         currentResource = resource
@@ -1668,7 +1705,7 @@ class ExoPlaybackPlayer(
         attachPlayerListeners(candidate)
         setVideoTrackEnabled(candidate, activeVideoSurface != null)
         applyVideoSurface(candidate, activeVideoSurface)
-        transitionGain = 1f
+        transitionGain = initialTransitionGain.coerceIn(0f, 1f)
         nextTransitionGain = 0f
         applyPlaybackGains()
         transferPlaybackAudioFocus(

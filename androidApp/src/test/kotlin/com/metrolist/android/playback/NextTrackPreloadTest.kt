@@ -213,6 +213,24 @@ class NextTrackPreloadTest {
     }
 
     @Test
+    fun promotedTrackCompletionAdvancesOnceAndNormalCompletionIsNotConsumedAfterFadeIn() {
+        val guard = CrossfadeCompletionGuard()
+        guard.arm(41L)
+        guard.arm(42L)
+        assertFalse(guard.consume(41L))
+        assertTrue(guard.consume(42L))
+        assertTrue(guard.takeConsumedCompletion())
+        guard.clear()
+        assertFalse(guard.takeConsumedCompletion())
+        assertFalse(guard.consume(42L))
+
+        guard.arm(43L)
+        assertFalse(guard.takeConsumedCompletion())
+        guard.clear()
+        assertFalse(guard.consume(43L))
+    }
+
+    @Test
     fun crossfadeStartsOnlyInsideTheConfiguredEndWindow() {
         fun crossfade(
             positionMs: Long,

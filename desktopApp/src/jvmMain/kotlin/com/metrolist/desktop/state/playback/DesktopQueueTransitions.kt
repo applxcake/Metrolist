@@ -3,7 +3,8 @@ package com.metrolist.desktop.state.playback
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
-import com.metrolist.shared.playback.playbackCrossfadeGains
+import com.metrolist.shared.playback.playbackFadeThroughGains
+import com.metrolist.shared.playback.shouldPromotePlaybackCrossfade
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
@@ -97,10 +98,15 @@ internal class DesktopQueueTransitions(
             preloadResource = null
             preloadJob = null
             player.setNextVolume(100f)
-            if (player.swapToNext(token, resource) {
-                    queue.getNext()
-                    player.setCurrentSong(song, resource)
-                }
+            if (
+                player.swapToNext(
+                    token,
+                    resource,
+                    beforeResume = {
+                        queue.getNext()
+                        player.setCurrentSong(song, resource)
+                    },
+                )
             ) {
                 targetKey = null
                 onSongChanged(song, resource)
@@ -170,7 +176,7 @@ internal class DesktopQueueTransitions(
         combine(player.currentPosition, player.duration, player.playbackSpeed, player.isPlaying) { position, duration, speed, playing ->
             playing && desktopRemainingOutputMs(position, duration, speed) <= fadeDurationMs
         }.first { it }
-        if (!allowed() || !hasCurrentTarget() || preloadToken != token || !player.startPreloadedNext(token)) {
+        if (!allowed() || !hasCurrentTarget() || preloadToken != token || !player.isPreloadedNextActive(token)) {
             player.setCrossfadeSampling(null)
             return
         }
@@ -180,19 +186,53 @@ internal class DesktopQueueTransitions(
         isCrossfading = true
         player.isCrossfading = true
         video.stopVideo()
-        val clock = DesktopCrossfadeClock(player.currentPosition.value, fadeDurationMs)
+        val startPosition = player.currentPosition.value
+        val clock = DesktopCrossfadeClock(startPosition, fadeDurationMs)
         var progress = 0f
+        var promoted = false
         while (progress < 1f) {
-            if (!allowed() || !hasCurrentTarget() || player.nextPlayerFailed) {
+            if (!allowed() || (!promoted && (!hasCurrentTarget() || !player.isPreloadedNextActive(token)))) {
                 abortCrossfade()
                 return
             }
             val sampledPosition = player.currentPosition.value
             val sampledPlaying = player.isPlaying.value
-            progress = clock.sample(sampledPosition, player.playbackSpeed.value, sampledPlaying, pendingEof)
-            val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
-            player.setTransitionVolume(outgoingGain * 100f)
-            player.setNextVolume(incomingGain * 100f)
+            progress = maxOf(progress, clock.sample(sampledPosition, player.playbackSpeed.value, sampledPlaying, pendingEof))
+            val (outgoingGain, incomingGain) = playbackFadeThroughGains(progress)
+            if (promoted) {
+                player.setTransitionVolume(incomingGain * 100f)
+            } else {
+                player.setTransitionVolume(outgoingGain * 100f)
+                player.setNextVolume(incomingGain * 100f)
+                if (shouldPromotePlaybackCrossfade(incomingGain)) {
+                    val incomingStartPosition = player.nextPlayerPosition
+                    promoted =
+                        player.swapToNext(
+                            token,
+                            resource,
+                            beforeResume = {
+                                queue.getNext()
+                                player.setCurrentSong(next, resource)
+                            },
+                            initialTransitionGain = incomingGain,
+                        )
+                    if (!promoted) {
+                        player.setTransitionVolume(100f)
+                        abortCrossfade()
+                        return
+                    }
+                    clock.rebase(incomingStartPosition)
+                    preloadToken = null
+                    preloadSong = null
+                    preloadResource = null
+                    targetKey = null
+                    onSongChanged(next, resource)
+                    originalSong = null
+                    originalResource = null
+                    originalInstanceId = 0L
+                    pendingEof = false
+                }
+            }
             if (progress < 1f) {
                 combine(
                     player.currentPosition,
@@ -200,25 +240,19 @@ internal class DesktopQueueTransitions(
                     player.playbackStateChanges,
                     pendingEofState,
                 ) { position, playing, _, eof ->
-                    position != sampledPosition || playing != sampledPlaying || eof || player.nextPlayerFailed
+                    position != sampledPosition || playing != sampledPlaying || eof || (!promoted && player.nextPlayerFailed)
                 }.first { it }
             }
         }
-        if (!hasCurrentTarget() || player.nextPlayerFailed ||
-            !player.swapToNext(token, resource) {
-                queue.getNext()
-                player.setCurrentSong(next, resource)
-            }
-        ) {
+        if (!promoted) {
             abortCrossfade()
             return
         }
-        preloadToken = null
-        preloadSong = null
-        preloadResource = null
-        targetKey = null
-        onSongChanged(next, resource)
+        player.setTransitionVolume(100f)
+        player.setNextVolume(0f)
+        player.setCrossfadeSampling(null)
         isCrossfading = false
+        player.isCrossfading = false
         originalSong = null
         originalResource = null
         originalInstanceId = 0L
@@ -261,6 +295,10 @@ internal class DesktopCrossfadeClock(
     private val durationMs: Long,
 ) {
     private var elapsedMs = 0.0
+
+    fun rebase(positionMs: Long) {
+        lastPositionMs = positionMs
+    }
 
     fun sample(
         positionMs: Long,
