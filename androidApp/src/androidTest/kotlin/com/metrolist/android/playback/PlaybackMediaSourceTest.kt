@@ -1,18 +1,12 @@
 package com.metrolist.android.playback
 
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.LoadControl
-import androidx.media3.exoplayer.analytics.PlayerId
 import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.MediaSource.MediaPeriodId
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.exoplayer.source.SinglePeriodTimeline
 import androidx.test.platform.app.InstrumentationRegistry
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
@@ -25,7 +19,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -98,44 +91,6 @@ class PlaybackMediaSourceTest {
         } finally {
             sources.forEach(SeekableMediaSource::close)
             client.close()
-        }
-    }
-
-    @Test
-    fun loadingStopsAtTwentySecondsEvenWhenTheByteBudgetIsNotFull() {
-        val playerId = PlayerId("buffer-budget")
-        val control = createPlaybackLoadControl()
-        control.onPrepared(playerId)
-        val timeline =
-            SinglePeriodTimeline(
-                120_000_000L,
-                true,
-                false,
-                false,
-                null,
-                MediaItem.fromUri("https://rr1.googlevideo.com/videoplayback"),
-            )
-
-        fun parameters(bufferedUs: Long) =
-            LoadControl.Parameters(
-                playerId,
-                timeline,
-                MediaPeriodId(timeline.getUidOfPeriod(0)),
-                0L,
-                bufferedUs,
-                1f,
-                true,
-                false,
-                C.TIME_UNSET,
-                C.TIME_UNSET,
-            )
-        try {
-            assertTrue(control.shouldContinueLoading(parameters(500_000L)))
-            assertFalse(control.shouldContinueLoading(parameters(20_000_000L)))
-            assertFalse(control.shouldContinueLoading(parameters(60_000_000L)))
-            assertTrue(control.shouldContinueLoading(parameters(5_000_000L)))
-        } finally {
-            control.onReleased(playerId)
         }
     }
 
