@@ -22,6 +22,23 @@ Last.fm API credentials are initialized by `App` before settings can open, indep
 
 The default-network monitor allows online requests when Android reports an internet-capable network that is not blocked. It does not require successful system validation probes, which can fail while YouTube remains reachable. Network loss, missing internet capability and blocked access still mark the app offline; individual requests handle unreachable services and captive portals.
 
+## Android Auto discovery
+
+For an app missing from the car launcher, first check the [Android Auto installation steps](install/android.md#android-auto). `App.setPlaybackServicesEnabled` disables `MusicService` and `DownloadService` until onboarding completes, then enables both. Open the phone app after installation or a force stop before testing discovery.
+
+Tester packaging uses the `release` build type and application ID `com.metrolist.music.kmp`. There are no product flavors or ABI splits. Debug and benchmark use `com.metrolist.music.debug` and `com.metrolist.music.benchmark` respectively. Inspect each variant's merged manifest under `androidApp/build/intermediates/merged_manifests/<variant>/process<Variant>Manifest/AndroidManifest.xml` after running its `:androidApp:process<Variant>Manifest` task.
+
+The application must retain `com.google.android.gms.car.application` pointing to `@xml/automotive_app_desc`, whose `automotiveApp` element contains `<uses name="media" />`. `MusicService` must be enabled and exported, with both `android.media.browse.MediaBrowserService` and `androidx.media3.session.MediaLibraryService` actions and no binding permission. Keep the foreground-service and media-playback permissions. For a shrunk release APK, inspect the packaged manifest and referenced XML with the SDK's `aapt2 dump xmltree` and `aapt2 dump resources`; source XML alone does not verify packaging.
+
+Check the installed release without changing component state:
+
+```bash
+adb shell cmd package query-services --brief -a android.media.browse.MediaBrowserService -p com.metrolist.music.kmp
+adb shell dumpsys package com.metrolist.music.kmp
+```
+
+Use `adb -s <serial>` when multiple devices are connected. The query should return `com.metrolist.android.playback.MusicService`. In the package dump, check the installed version, stopped state and enabled or disabled component overrides. A successful query verifies Android service discovery, but Android Auto can still filter a sideloaded app through its own settings. Confirm launcher visibility and library browsing on a connected head unit or Desktop Head Unit.
+
 ## Service binding
 
 Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.

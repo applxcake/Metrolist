@@ -14,6 +14,19 @@ The release app ID is `com.metrolist.music.kmp`. Debug builds use `com.metrolist
 4. Return to the APK and choose Install. After installation, turn that permission off if you no longer need it.
 5. Open Metrolist KMP, complete onboarding and check its version in settings. Play a song and confirm that audio continues when you lock the screen. If you use an account, check that sign-in completes inside Metrolist.
 
+## Android Auto
+
+Tester and release APKs are sideloaded. Android Auto has its own **Unknown sources** setting for media apps installed outside a trusted source. Allowing your browser to install APKs does not enable this setting.
+
+1. Open Metrolist KMP on the phone and finish onboarding. The app disables its playback services until onboarding is complete.
+2. Open Android Auto settings on the phone. Expand **Version** near the bottom, tap **Version and permission info** ten times and accept the developer-mode prompt.
+3. Open the overflow menu, choose **Developer settings** and enable **Unknown sources**.
+4. Reconnect Android Auto, then check **Customize launcher** and enable **Metrolist KMP** if it is listed but unchecked. Debug builds appear separately as **Metrolist KMP Debug**.
+
+Google documents this setting in [Test Android apps for cars](https://developer.android.com/training/cars/testing#unknown-sources). These steps apply to Android Auto projection from a phone; Android Automotive OS built into a car is a separate platform.
+
+If Metrolist remains absent, report the phone model, Android and Android Auto versions, Metrolist version, APK source, installation method and whether it appears in **Customize launcher** after these steps. If the icon appears but browsing stays blank or loading, report that separately with the app's logs. Developers can check [service discovery](../android-startup.md#android-auto-discovery) before investigating playback.
+
 ## Update
 
 Download the newer release APK from the same channel, verify it and open it over the existing installation. Android requires a compatible version code and the same signing identity. Keep a [backup](README.md#before-updating-or-uninstalling) before updating.
