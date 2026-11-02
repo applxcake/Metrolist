@@ -473,7 +473,7 @@ fun TokenLoginScreen(
                             bottomStart = if (showToken) 4.dp else 24.dp,
                             bottomEnd = if (showToken) 4.dp else 24.dp,
                         )
-                    Surface(shape = switchShape, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                    Surface(shape = switchShape, color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(
                             modifier =
                                 Modifier
@@ -501,7 +501,7 @@ fun TokenLoginScreen(
                         }
                     }
                     if (showToken) {
-                        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+                        Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TokenLoginTextField(
                                     value = tokenText,
