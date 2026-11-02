@@ -308,15 +308,25 @@ actual fun PlayerConnectedButtonGroup(
                                     enabled = action.enabled,
                                     shapes =
                                         when {
-                                            index == 0 && lastVisibleIndex == 0 ->
+                                            index == 0 && lastVisibleIndex == 0 -> {
                                                 ButtonGroupDefaults.connectedLeadingButtonShapes(
                                                     shape = CircleShape,
                                                     pressedShape = CircleShape,
                                                     checkedShape = CircleShape,
                                                 )
-                                            index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                            index == lastVisibleIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            }
+
+                                            index == 0 -> {
+                                                ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            }
+
+                                            index == lastVisibleIndex -> {
+                                                ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                            }
+
+                                            else -> {
+                                                ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            }
                                         }.withStaticCorners(),
                                     colors = FilledTonalToggleButtonDefaults.colors(),
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
