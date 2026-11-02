@@ -68,7 +68,7 @@
     <string name="remove_download">Rimuovi i download</string>
     <string name="add_to_playlist">Aggiungi a playlist</string>
     <string name="view_artist">Mostra artista</string>
-    <string name="view_song_info">Mostra i dettagli del brano</string>
+    <string name="view_song_info">Mostra dettagli brano</string>
     <string name="view_album">Mostra album</string>
     <string name="refetch">Aggiorna</string>
     <string name="share">Condividi</string>
@@ -78,7 +78,7 @@
     <string name="sort_by_create_date">Data di aggiunta</string>
     <string name="sort_by_name">Nome</string>
     <string name="sort_by_year">Anno</string>
-    <string name="media_id">Id media</string>
+    <string name="media_id">ID media</string>
     <string name="mime_type">Tipo MIME</string>
     <string name="codecs">Codec</string>
     <string name="bitrate">Bitrate</string>
@@ -155,7 +155,7 @@
     <string name="theme_mode">Modalità tema</string>
     <string name="pure_black">Nero assoluto</string>
     <string name="lyrics_provided_by">Testo fornito da %1$s</string>
-    <string name="lyrics_written_by">Scritto da: %1$s</string>
+    <string name="lyrics_written_by">Scritto da %1$s</string>
     <string name="lyrics_auto_scroll_btn">Scorrimento automatico</string>
     <string name="squiggly">Ondulato</string>
     <string name="action_logout">Esci</string>
@@ -168,9 +168,9 @@
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Bassa</string>
     <string name="queue">Coda</string>
-    <string name="persistent_queue">Coda persistente</string>
+    <string name="persistent_queue">Ripristina coda all\'avvio</string>
     <string name="persistent_queue_desc">Ripristina l\u0027ultima coda all\u0027apertura dell\u0027app</string>
-    <string name="auto_load_more">Carica automaticamente più brani</string>
+    <string name="auto_load_more">Carica brani simili in automatico</string>
     <string name="auto_load_more_desc">Aggiungi automaticamente brani simili quando le code di radio e mix stanno per terminare</string>
     <string name="skip_silence">Salta il silenzio</string>
     <string name="audio_normalization">Normalizzazione dell\u0027audio</string>
@@ -2344,4 +2344,6 @@
     <string name="crash_logs">Registri degli arresti anomali</string>
     <string name="crash_restart">Riavvia app</string>
     <string name="database_downgrade">Il passaggio a una versione precedente del database non è mai supportato perché causerebbe la perdita dei dati. Installa nuovamente la versione più recente di Metrolist.</string>
+    <string name="settings_reset_to_default">Reimposta a default</string>
+    <string name="remove_all_downloads">Rimuovi tutti i download</string>
 </resources>
