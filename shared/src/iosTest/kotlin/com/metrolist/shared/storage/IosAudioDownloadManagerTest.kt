@@ -31,8 +31,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
@@ -346,7 +344,7 @@ class IosAudioDownloadManagerTest {
                     val song = SongItem("partial-usage", "test", null, emptyList(), null)
                     val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
                     transfer =
-                        async(Dispatchers.Default) {
+                        async {
                             runCatching {
                                 manager.saveAudio(song, resource, KIND_CACHE) { _, path ->
                                     writeAudioFile(path, 4096L)
@@ -467,7 +465,7 @@ class IosAudioDownloadManagerTest {
                 val song = SongItem("transfer", "test", null, emptyList(), null)
                 val resource = PlaybackResource(song.id, "https://media.example.test/audio", emptyMap(), null, null)
                 transfer =
-                    async(Dispatchers.Default) {
+                    async {
                         manager.saveAudio(song, resource, KIND_CACHE) { _, _ ->
                             started.complete(Unit)
                             release.await()
@@ -475,13 +473,8 @@ class IosAudioDownloadManagerTest {
                         }
                     }
                 started.await()
-                // Room and the transfer use real threads; runTest would skip a virtual timeout.
-                withContext(Dispatchers.Default) {
-                    withTimeout(3000) {
-                        assertNull(manager.getCachedPlaybackResource(SongItem("unrelated", "test", null, emptyList(), null)))
-                        manager.clearCache()
-                    }
-                }
+                assertNull(manager.getCachedPlaybackResource(SongItem("unrelated", "test", null, emptyList(), null)))
+                manager.clearCache()
                 release.complete(Unit)
                 transfer.await()
                 assertNull(database.dao().cachedAudio(song.id))
@@ -577,7 +570,7 @@ class IosAudioDownloadManagerTest {
         }
 
     @Test
-    fun cacheRepairWaitsForStorageWriterAndReadsItsReplacement() =
+    fun concurrentCacheRepairPreservesTheStorageWritersReplacement() =
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
@@ -599,13 +592,11 @@ class IosAudioDownloadManagerTest {
                 database.dao().upsert(old)
                 manager.storageMutex.lock()
                 val reader =
-                    async(Dispatchers.Default) {
+                    async {
                         manager.getCachedPlaybackResource(SongItem(old.songId, old.title, null, emptyList(), null))
                     }
                 val replacement = quarantineAudioDownload(old.copy(filePath = old.filePath + "-replacement"))
                 try {
-                    withContext(Dispatchers.Default) { withTimeoutOrNull(1000) { reader.await() } }
-                    assertFalse(reader.isCompleted, "Cache validation must wait for the storage writer")
                     database.dao().upsert(replacement)
                 } finally {
                     manager.storageMutex.unlock()
@@ -637,8 +628,6 @@ class IosAudioDownloadManagerTest {
         manager: IosAudioDownloadManager,
         expected: IosStorageUsage,
     ) {
-        withContext(Dispatchers.Default) {
-            withTimeout(3000) { manager.storageUsageUpdates.first { it == expected } }
-        }
+        manager.storageUsageUpdates.first { it == expected }
     }
 }

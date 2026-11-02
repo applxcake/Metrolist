@@ -99,6 +99,8 @@ import kotlin.time.TestTimeSource
 import com.russhwolf.settings.Settings as KmpSettings
 
 class IosPlaybackControllerTest {
+    private val originalDecodeDispatcher = responseDecodeDispatcher
+
     @Test
     fun idleQueueInsertionsSelectTheFirstSongWithoutStartingPlayback() =
         runTest {
@@ -189,7 +191,7 @@ class IosPlaybackControllerTest {
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
-        responseDecodeDispatcher = Dispatchers.Default
+        responseDecodeDispatcher = originalDecodeDispatcher
         Settings.replaceSharedForTest(null)
     }
 

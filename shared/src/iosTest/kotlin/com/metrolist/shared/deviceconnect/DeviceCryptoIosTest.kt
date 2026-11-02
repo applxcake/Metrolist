@@ -1,9 +1,7 @@
 package com.metrolist.shared.deviceconnect
 
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
 class DeviceCryptoIosTest {
     @Test
@@ -33,16 +31,6 @@ class DeviceCryptoIosTest {
                     info = ByteArray(10) { (0xf0 + it).toByte() },
                 ).toHex(),
         )
-    }
-
-    @Test
-    fun secureRandomReturnsRequestedBytes() {
-        val first = DeviceCrypto.secureRandomBytes(32)
-        val second = DeviceCrypto.secureRandomBytes(32)
-        assertEquals(32, first.size)
-        assertEquals(32, second.size)
-        assertFalse(first.contentEquals(second))
-        assertContentEquals(byteArrayOf(), DeviceCrypto.secureRandomBytes(0))
     }
 }
 

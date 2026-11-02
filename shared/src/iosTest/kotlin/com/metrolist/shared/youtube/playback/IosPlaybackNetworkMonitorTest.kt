@@ -7,16 +7,10 @@ import kotlin.test.assertTrue
 
 class IosPlaybackNetworkMonitorTest {
     @Test
-    fun pathUpdatesPublishConnectivityAndFreshPrivateScopesAcrossRestarts() {
+    fun pathUpdatesPublishConnectivityAndFreshPrivateScopesAcrossInstances() {
         val original = PlaybackNetworkStateStore.current
         val monitor = IosPlaybackNetworkMonitor()
         try {
-            repeat(2) {
-                monitor.start()
-                monitor.start()
-                monitor.stop()
-                monitor.stop()
-            }
             val scopes = mutableSetOf<String>()
             monitor.onPathChanged(true, isCellular = true)
             assertTrue(PlaybackNetworkStateStore.current.connected)

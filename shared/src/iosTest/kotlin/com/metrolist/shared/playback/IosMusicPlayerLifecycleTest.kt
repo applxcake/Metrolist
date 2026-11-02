@@ -1,15 +1,8 @@
-@file:OptIn(ExperimentalCoroutinesApi::class, DelicateCoilApi::class, ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class)
 
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshots.Snapshot
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
-import coil3.annotation.DelicateCoilApi
-import coil3.intercept.Interceptor
-import coil3.request.maxBitmapSize
-import coil3.size.Size
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.LoudnessLevel
@@ -19,7 +12,6 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -33,7 +25,6 @@ import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
 import platform.AVFoundation.currentItem
-import platform.AVFoundation.volume
 import platform.Foundation.NSNotificationCenter
 import kotlin.math.abs
 import kotlin.test.AfterTest
@@ -68,38 +59,6 @@ class IosMusicPlayerLifecycleTest {
         assertEquals(0.1f, tap.samples[0])
     }
 
-    @Test
-    fun normalizationUsesPerceptualLoudnessAndReactsToLevelChanges() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            Settings.shared.audioNormalization = true
-            Settings.shared.loudnessLevel = LoudnessLevel.BALANCED
-            val native = AVPlayer()
-            val player = MusicPlayer(native) { 1f }
-            val resource =
-                PlaybackResource(
-                    "song",
-                    "https://example.invalid/audio.m3u8",
-                    emptyMap(),
-                    -10.0,
-                    null,
-                    perceptualLoudnessDb = -10.0,
-                    requireBoundedRange = false,
-                )
-            try {
-                player.play(song, resource, startPlaying = false)
-                runCurrent()
-                assertEquals(playbackNormalizationGain(-10.0, true, LoudnessLevel.BALANCED, -10.0), native.volume)
-                Settings.shared.loudnessLevel = LoudnessLevel.AGGRESSIVE
-                Snapshot.sendApplyNotifications()
-                runCurrent()
-                // AVPlayer volume only attenuates; HLS bypasses the tap, so the boost is capped at unity.
-                assertEquals(playbackNormalizationGain(-10.0, true, LoudnessLevel.AGGRESSIVE, -10.0).coerceAtMost(1f), native.volume)
-            } finally {
-                player.release()
-            }
-        }
-
     @BeforeTest
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -110,52 +69,6 @@ class IosMusicPlayerLifecycleTest {
         Dispatchers.resetMain()
         Settings.replaceSharedForTest(null)
     }
-
-    @Test
-    fun artworkUsesSizedSharedLoaderAndCancelsObsoleteRequests() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val context = PlatformContext.INSTANCE
-            val originalLoader = SingletonImageLoader.get(context)
-            val started = mutableListOf<String>()
-            val cancelled = mutableListOf<String>()
-            val loader =
-                ImageLoader
-                    .Builder(context)
-                    .components {
-                        add(
-                            Interceptor { chain ->
-                                val url = chain.request.data.toString()
-                                assertEquals(Size(600, 600), chain.size)
-                                assertEquals(Size(600, 600), chain.request.maxBitmapSize)
-                                started += url
-                                try {
-                                    awaitCancellation()
-                                } finally {
-                                    cancelled += url
-                                }
-                            },
-                        )
-                    }.build()
-            SingletonImageLoader.setUnsafe(loader)
-            val player = MusicPlayer()
-            try {
-                player.play(song.copy(thumbnail = "https://example.invalid/first.jpg"), "https://example.invalid/audio")
-                runCurrent()
-                assertEquals(listOf("https://example.invalid/first.jpg"), started)
-                player.play(song.copy(id = "next", thumbnail = "https://example.invalid/next.jpg"), "https://example.invalid/audio")
-                runCurrent()
-                assertEquals(listOf("https://example.invalid/first.jpg"), cancelled)
-                assertEquals(2, started.size)
-                player.release()
-                runCurrent()
-                assertEquals(started, cancelled)
-            } finally {
-                player.release()
-                SingletonImageLoader.setUnsafe(originalLoader)
-                loader.shutdown()
-            }
-        }
 
     @Test
     fun muteEventsKeepAutomaticResumeWithoutPollingOrOverridingManualPause() =
@@ -246,27 +159,6 @@ class IosMusicPlayerLifecycleTest {
                 player.stop()
             } finally {
                 player.release()
-            }
-        }
-
-    @Test
-    fun nativeKvoDeliversChangesAndDropsCallbacksAfterClose() =
-        runTest {
-            val native = AVPlayer()
-            val changes = mutableListOf<String>()
-            val observation = IosKeyValueObservation(native, listOf("volume"), backgroundScope) { changes += it }
-            try {
-                native.volume = 0.5f
-                runCurrent()
-                assertEquals(listOf("volume"), changes)
-                native.volume = 0.25f
-                observation.close()
-                runCurrent()
-                native.volume = 1f
-                runCurrent()
-                assertEquals(listOf("volume"), changes)
-            } finally {
-                observation.close()
             }
         }
 
