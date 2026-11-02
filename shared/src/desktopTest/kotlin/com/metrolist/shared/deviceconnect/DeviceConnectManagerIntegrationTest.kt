@@ -1734,8 +1734,9 @@ private suspend fun DeviceConnectManager.awaitConnectedAndPaired(peerId: String)
     }
 }
 
-private suspend fun DeviceConnectManager.awaitState(predicate: (DeviceConnectManager.State) -> Boolean): DeviceConnectManager.State =
-    withTimeout(TEST_TIMEOUT_MS.milliseconds) { state.first(predicate) }
+private suspend fun DeviceConnectManager.awaitState(
+    predicate: suspend (DeviceConnectManager.State) -> Boolean,
+): DeviceConnectManager.State = withTimeout(TEST_TIMEOUT_MS.milliseconds) { state.first(predicate) }
 
 private fun DeviceConnectManager.isConnectedTo(peerId: String): Boolean = state.value.isConnectedTo(peerId)
 
