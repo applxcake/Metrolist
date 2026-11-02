@@ -1117,7 +1117,7 @@ private fun ArtistSectionContent(
                 }
             }
         }
-    } else if (isVideo || items.isVideoShelf()) {
+    } else if (items.isVideoShelf(allowUntypedSongs = isVideo)) {
         VideoShelf(
             items = items,
             onItemClick = onItemClick,
@@ -1160,7 +1160,7 @@ private fun ArtistSectionContent(
                 )
             }
         }
-    } else if (items.all { it is SongItem }) {
+    } else if (!isVideo && items.all { it is SongItem }) {
         @Composable
         fun SongRows(songs: List<YTItem>) {
             LaunchedEffect(songs.map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(songs) }
@@ -1218,7 +1218,9 @@ private fun ArtistSectionContent(
         }
     } else {
         val imageSize =
-            if (isWide) {
+            if (isVideo) {
+                if (isSpacious) 320.dp else 280.dp
+            } else if (isWide) {
                 200.dp
             } else if (isMedium) {
                 150.dp
@@ -1243,6 +1245,7 @@ private fun ArtistSectionContent(
                         onLongClick = { onItemLongClick(item) },
                         onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                         imageSize = imageSize,
+                        artworkAspectRatio = if (isVideo) 16f / 9f else null,
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,

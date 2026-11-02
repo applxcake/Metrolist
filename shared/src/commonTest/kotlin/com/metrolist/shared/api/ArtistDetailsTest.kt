@@ -227,7 +227,8 @@ class ArtistDetailsTest {
                 sections = mapOf("Mixed" to listOf(audio, video)),
                 sectionBrowseIds = mapOf("Mixed" to ("VLOLmixed" to null)),
             )
-        assertEquals(emptySet(), page.videoSections)
+        assertEquals(setOf("Mixed"), page.videoSections)
+        assertFalse(page.sections.getValue("Mixed").isVideoShelf(allowUntypedSongs = "Mixed" in page.videoSections))
     }
 
     @Test

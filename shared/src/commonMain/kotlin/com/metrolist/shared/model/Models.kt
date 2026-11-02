@@ -281,16 +281,14 @@ data class ArtistPageResult(
     val librarySection: String?
         get() = sections.keys.firstOrNull { sectionBrowseIds[it]?.first?.startsWith("MPLA") == true }
 
+    // These section hints include untyped items; isVideoShelf checks for mixed content before using a video-only layout.
     val videoSections: Set<String>
         get() =
             sections
                 .filter { (title, items) ->
-                    title != librarySection && title != topTracksSection &&
-                        items.isVideoShelf(
-                            allowUntypedSongs =
-                                items.any { it is SongItem && it.isVideoSong } ||
-                                    sectionBrowseIds[title]?.first?.startsWith("VLOL") == true,
-                        )
+                    title != librarySection && title != topTracksSection && items.isNotEmpty() &&
+                        items.all { it is SongItem } &&
+                        (items.any { (it as SongItem).isVideoSong } || sectionBrowseIds[title]?.first?.startsWith("VLOL") == true)
                 }.keys
 
     // Video shelves can use the same playlist browse-ID prefix as the primary track shelf.
