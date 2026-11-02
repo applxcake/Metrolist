@@ -49,6 +49,7 @@ import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_co
 import com.metrolist.shared.generated.resources.android_auto_pinned_playlists_desc
 import com.metrolist.shared.generated.resources.android_auto_play_in_order
 import com.metrolist.shared.generated.resources.android_auto_playlists_load_failed
+import com.metrolist.shared.generated.resources.android_auto_quick_add_playlist
 import com.metrolist.shared.generated.resources.android_auto_title
 import com.metrolist.shared.generated.resources.android_auto_youtube_playlist
 import com.metrolist.shared.generated.resources.cached_playlist
@@ -57,6 +58,7 @@ import com.metrolist.shared.generated.resources.downloaded_songs
 import com.metrolist.shared.generated.resources.hidden_item_type_auto
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.my_top_100
+import com.metrolist.shared.generated.resources.none
 import com.metrolist.shared.generated.resources.podcasts
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.save
@@ -83,6 +85,8 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val database = koinInject<MusicDatabase>()
     val localPlaylists by database.dao().playlistsByNameAsc().collectAsState(initial = emptyList())
+    val editablePlaylists = localPlaylists.filter { it.playlist.isEditable }
+    val targetPlaylistId = Settings.shared.androidAutoTargetPlaylist
     val storedPinsJson = Settings.shared.androidAutoPinnedPlaylistsJson
     var pinnedPlaylists by remember(storedPinsJson) { mutableStateOf(Settings.shared.getAutomotivePinnedPlaylists()) }
     var youtubePlaylists by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
@@ -195,6 +199,15 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
         SettingsSubScreenGroup(
             items =
                 listOf(
+                    listChooserSettingsItem(
+                        title = stringResource(Res.string.android_auto_quick_add_playlist),
+                        options = listOf("") + editablePlaylists.map { it.id },
+                        selectedOption = targetPlaylistId.takeIf { id -> editablePlaylists.any { it.id == id } }.orEmpty(),
+                        optionToString = { id ->
+                            editablePlaylists.firstOrNull { it.id == id }?.title ?: stringResource(Res.string.none)
+                        },
+                        onOptionSelected = { Settings.shared.androidAutoTargetPlaylist = it },
+                    ),
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.android_auto_pinned_playlists),
                         description = pinnedDescription,

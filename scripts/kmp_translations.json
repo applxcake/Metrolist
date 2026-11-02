@@ -111,7 +111,9 @@
     "blocked_songs_ytm_note",
     "about_play_favorite_song",
     "sentry_reporting",
-    "sentry_reporting_desc"
+    "sentry_reporting_desc",
+    "android_auto_quick_add_playlist",
+    "android_auto_quick_add_playlist_not_set"
   ],
   "translations": {
     "values-ar": [
@@ -226,7 +228,9 @@
       null,
       null,
       "تقارير الأعطال والأداء",
-      "يرسل الأعطال والأخطاء وبيانات الأداء وتفاصيل التشغيل مثل معلومات المقطع إلى Sentry. تُزال بيانات الاعتماد."
+      "يرسل الأعطال والأخطاء وبيانات الأداء وتفاصيل التشغيل مثل معلومات المقطع إلى Sentry. تُزال بيانات الاعتماد.",
+      null,
+      null
     ],
     "values-be": [
       "Несінхранізаваны тэкст",
@@ -340,7 +344,9 @@
       null,
       null,
       "Справаздачы пра збоі і прадукцыйнасць",
-      "Адпраўляе ў Sentry збоі, памылкі, даныя пра прадукцыйнасць і звесткі пра прайграванне, напрыклад інфармацыю пра трэк. Уліковыя даныя выдаляюцца."
+      "Адпраўляе ў Sentry збоі, памылкі, даныя пра прадукцыйнасць і звесткі пра прайграванне, напрыклад інфармацыю пра трэк. Уліковыя даныя выдаляюцца.",
+      null,
+      null
     ],
     "values-bg": [
       "Несинхронизиран текст",
@@ -454,7 +460,9 @@
       null,
       null,
       "Отчети за сривове и производителност",
-      "Изпраща сривове, грешки, данни за производителността и подробности за възпроизвеждането, като информация за песента, към Sentry. Идентификационните данни се премахват."
+      "Изпраща сривове, грешки, данни за производителността и подробности за възпроизвеждането, като информация за песента, към Sentry. Идентификационните данни се премахват.",
+      null,
+      null
     ],
     "values-bn": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -568,7 +576,9 @@
       null,
       null,
       "ক্র্যাশ ও পারফরম্যান্স রিপোর্ট",
-      "ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।"
+      "ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।",
+      null,
+      null
     ],
     "values-bn-rIN": [
       "সময়চিহ্ন ছাড়া গানের কথা",
@@ -682,7 +692,9 @@
       null,
       null,
       "ক্র্যাশ ও পারফরম্যান্স রিপোর্ট",
-      "ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।"
+      "ক্র্যাশ, ত্রুটি, পারফরম্যান্স ডেটা এবং ট্র্যাকের তথ্যের মতো প্লেব্যাক বিবরণ Sentry-তে পাঠায়। ক্রেডেনশিয়াল সরিয়ে ফেলা হয়।",
+      null,
+      null
     ],
     "values-bs": [
       "Nesinhronizirani tekst",
@@ -796,7 +808,9 @@
       null,
       null,
       "Izvještaji o padovima i performansama",
-      "Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pjesmi, na Sentry. Pristupni podaci se uklanjaju."
+      "Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pjesmi, na Sentry. Pristupni podaci se uklanjaju.",
+      null,
+      null
     ],
     "values-ca": [
       "Lletres no sincronitzades",
@@ -910,7 +924,9 @@
       null,
       null,
       "Informes d’errors i rendiment",
-      "Envia a Sentry els errors, les fallades, les dades de rendiment i detalls de la reproducció com la informació de la pista. Les credencials s’eliminen."
+      "Envia a Sentry els errors, les fallades, les dades de rendiment i detalls de la reproducció com la informació de la pista. Les credencials s’eliminen.",
+      null,
+      null
     ],
     "values-da": [
       "Usynkroniserede sangtekster",
@@ -1024,7 +1040,9 @@
       null,
       null,
       "Nedbruds- og ydelsesrapporter",
-      "Sender nedbrud, fejl, ydelsesdata og afspilningsdetaljer som nummeroplysninger til Sentry. Loginoplysninger fjernes."
+      "Sender nedbrud, fejl, ydelsesdata og afspilningsdetaljer som nummeroplysninger til Sentry. Loginoplysninger fjernes.",
+      null,
+      null
     ],
     "values-cs": [
       "Nesynchronizovaný text",
@@ -1138,7 +1156,9 @@
       null,
       null,
       "Hlášení pádů a výkonu",
-      "Odesílá do Sentry pády, chyby, údaje o výkonu a podrobnosti o přehrávání, například informace o skladbě. Přihlašovací údaje se odstraňují."
+      "Odesílá do Sentry pády, chyby, údaje o výkonu a podrobnosti o přehrávání, například informace o skladbě. Přihlašovací údaje se odstraňují.",
+      null,
+      null
     ],
     "values-de": [
       "Nicht synchronisierter Liedtext",
@@ -1252,7 +1272,9 @@
       null,
       null,
       "Absturz- und Leistungsberichte",
-      "Sendet Abstürze, Fehler, Leistungsdaten und Wiedergabedetails wie Titelinformationen an Sentry. Zugangsdaten werden entfernt."
+      "Sendet Abstürze, Fehler, Leistungsdaten und Wiedergabedetails wie Titelinformationen an Sentry. Zugangsdaten werden entfernt.",
+      null,
+      null
     ],
     "values-el": [
       "Μη συγχρονισμένοι στίχοι",
@@ -1366,7 +1388,9 @@
       null,
       null,
       "Αναφορές σφαλμάτων και απόδοσης",
-      "Στέλνει στο Sentry σφάλματα, κολλήματα, δεδομένα απόδοσης και λεπτομέρειες αναπαραγωγής, όπως πληροφορίες κομματιού. Τα διαπιστευτήρια αφαιρούνται."
+      "Στέλνει στο Sentry σφάλματα, κολλήματα, δεδομένα απόδοσης και λεπτομέρειες αναπαραγωγής, όπως πληροφορίες κομματιού. Τα διαπιστευτήρια αφαιρούνται.",
+      null,
+      null
     ],
     "values-en": [
       "Unsynced lyrics",
@@ -1480,7 +1504,9 @@
       null,
       null,
       "Crash and performance reports",
-      "Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed."
+      "Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.",
+      null,
+      null
     ],
     "values-en-rCA": [
       "Unsynced lyrics",
@@ -1594,7 +1620,9 @@
       null,
       null,
       "Crash and performance reports",
-      "Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed."
+      "Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.",
+      null,
+      null
     ],
     "values-es": [
       "Letra sin sincronizar",
@@ -1708,7 +1736,9 @@
       null,
       null,
       "Informes de errores y rendimiento",
-      "Envía a Sentry fallos, errores, datos de rendimiento y detalles de reproducción, como la información de la pista. Las credenciales se eliminan."
+      "Envía a Sentry fallos, errores, datos de rendimiento y detalles de reproducción, como la información de la pista. Las credenciales se eliminan.",
+      null,
+      null
     ],
     "values-es-rUS": [
       "Letra sin sincronizar",
@@ -1822,7 +1852,9 @@
       null,
       null,
       "Informes de errores y rendimiento",
-      "Envía a Sentry fallos, errores, datos de rendimiento y detalles de reproducción, como la información de la pista. Las credenciales se eliminan."
+      "Envía a Sentry fallos, errores, datos de rendimiento y detalles de reproducción, como la información de la pista. Las credenciales se eliminan.",
+      null,
+      null
     ],
     "values-et": [
       "Sünkroonimata laulusõnad",
@@ -1936,7 +1968,9 @@
       null,
       null,
       "Krahhi- ja jõudlusaruanded",
-      "Saadab Sentryle krahhid, vead, jõudlusandmed ja esituse üksikasjad, näiteks loo teabe. Sisselogimisandmed eemaldatakse."
+      "Saadab Sentryle krahhid, vead, jõudlusandmed ja esituse üksikasjad, näiteks loo teabe. Sisselogimisandmed eemaldatakse.",
+      null,
+      null
     ],
     "values-fa": [
       "متن ترانه بدون همگام‌سازی",
@@ -2050,7 +2084,9 @@
       null,
       null,
       "گزارش‌های خرابی و عملکرد",
-      "خرابی‌ها، خطاها، داده‌های عملکرد و جزئیات پخش مانند اطلاعات آهنگ را به Sentry می‌فرستد. اطلاعات ورود حذف می‌شوند."
+      "خرابی‌ها، خطاها، داده‌های عملکرد و جزئیات پخش مانند اطلاعات آهنگ را به Sentry می‌فرستد. اطلاعات ورود حذف می‌شوند.",
+      null,
+      null
     ],
     "values-fi": [
       "Synkronoimattomat sanoitukset",
@@ -2164,7 +2200,9 @@
       null,
       null,
       "Kaatumis- ja suorituskykyraportit",
-      "Lähettää Sentryyn kaatumiset, virheet, suorituskykytiedot ja toiston tiedot, kuten kappaleen tiedot. Kirjautumistiedot poistetaan."
+      "Lähettää Sentryyn kaatumiset, virheet, suorituskykytiedot ja toiston tiedot, kuten kappaleen tiedot. Kirjautumistiedot poistetaan.",
+      null,
+      null
     ],
     "values-fil": [
       "Lirikong walang tiyempo",
@@ -2278,7 +2316,9 @@
       null,
       null,
       "Mga ulat ng crash at performance",
-      "Ipinapadala sa Sentry ang mga crash, error, data ng performance, at detalye ng playback gaya ng impormasyon ng track. Inaalis ang mga kredensyal."
+      "Ipinapadala sa Sentry ang mga crash, error, data ng performance, at detalye ng playback gaya ng impormasyon ng track. Inaalis ang mga kredensyal.",
+      null,
+      null
     ],
     "values-fr": [
       "Paroles non synchronisées",
@@ -2392,7 +2432,9 @@
       null,
       null,
       "Rapports de plantage et de performances",
-      "Envoie à Sentry les plantages, les erreurs, les données de performances et des détails de lecture comme les informations du titre. Les identifiants sont supprimés."
+      "Envoie à Sentry les plantages, les erreurs, les données de performances et des détails de lecture comme les informations du titre. Les identifiants sont supprimés.",
+      null,
+      null
     ],
     "values-hi": [
       "बिना समन्वय वाले बोल",
@@ -2506,7 +2548,9 @@
       null,
       null,
       "क्रैश और परफ़ॉर्मेंस रिपोर्ट",
-      "क्रैश, गड़बड़ियां, परफ़ॉर्मेंस डेटा और ट्रैक की जानकारी जैसी प्लेबैक जानकारी Sentry को भेजता है। क्रेडेंशियल हटा दिए जाते हैं।"
+      "क्रैश, गड़बड़ियां, परफ़ॉर्मेंस डेटा और ट्रैक की जानकारी जैसी प्लेबैक जानकारी Sentry को भेजता है। क्रेडेंशियल हटा दिए जाते हैं।",
+      null,
+      null
     ],
     "values-b+hi+Latn": [
       "Bina sync ke lyrics",
@@ -2620,7 +2664,9 @@
       null,
       null,
       "Crash aur performance reports",
-      "Crashes, errors, performance data aur playback details jaise track info Sentry ko bhejta hai. Credentials hata diye jaate hain."
+      "Crashes, errors, performance data aur playback details jaise track info Sentry ko bhejta hai. Credentials hata diye jaate hain.",
+      null,
+      null
     ],
     "values-hr": [
       "Nesinkronizirani stihovi",
@@ -2734,7 +2780,9 @@
       null,
       null,
       "Izvješća o rušenjima i performansama",
-      "Šalje rušenja, pogreške, podatke o performansama i pojedinosti reprodukcije, poput podataka o pjesmi, na Sentry. Vjerodajnice se uklanjaju."
+      "Šalje rušenja, pogreške, podatke o performansama i pojedinosti reprodukcije, poput podataka o pjesmi, na Sentry. Vjerodajnice se uklanjaju.",
+      null,
+      null
     ],
     "values-hu": [
       "Nem szinkronizált dalszöveg",
@@ -2848,7 +2896,9 @@
       null,
       null,
       "Összeomlási és teljesítményjelentések",
-      "Elküldi a Sentrynek az összeomlásokat, hibákat, teljesítményadatokat és a lejátszás részleteit, például a szám adatait. A hitelesítő adatok eltávolításra kerülnek."
+      "Elküldi a Sentrynek az összeomlásokat, hibákat, teljesítményadatokat és a lejátszás részleteit, például a szám adatait. A hitelesítő adatok eltávolításra kerülnek.",
+      null,
+      null
     ],
     "values-in": [
       "Lirik tanpa sinkronisasi",
@@ -2962,7 +3012,9 @@
       null,
       null,
       "Laporan error dan performa",
-      "Mengirim error, crash, data performa, dan detail pemutaran seperti info lagu ke Sentry. Kredensial dihapus."
+      "Mengirim error, crash, data performa, dan detail pemutaran seperti info lagu ke Sentry. Kredensial dihapus.",
+      null,
+      null
     ],
     "values-it": [
       "Testo non sincronizzato",
@@ -3076,7 +3128,9 @@
       null,
       null,
       "Report di arresti anomali e prestazioni",
-      "Invia a Sentry arresti anomali, errori, dati sulle prestazioni e dettagli di riproduzione come le informazioni sul brano. Le credenziali vengono rimosse."
+      "Invia a Sentry arresti anomali, errori, dati sulle prestazioni e dettagli di riproduzione come le informazioni sul brano. Le credenziali vengono rimosse.",
+      null,
+      null
     ],
     "values-iw": [
       "מילים לא מסונכרנות",
@@ -3190,7 +3244,9 @@
       null,
       null,
       "דוחות קריסה וביצועים",
-      "שולח ל-Sentry קריסות, שגיאות, נתוני ביצועים ופרטי השמעה כמו מידע על הטראק. פרטי ההתחברות מוסרים."
+      "שולח ל-Sentry קריסות, שגיאות, נתוני ביצועים ופרטי השמעה כמו מידע על הטראק. פרטי ההתחברות מוסרים.",
+      null,
+      null
     ],
     "values-ja": [
       "同期なしの歌詞",
@@ -3304,7 +3360,9 @@
       null,
       null,
       "クラッシュとパフォーマンスのレポート",
-      "クラッシュ、エラー、パフォーマンスデータ、曲情報などの再生の詳細を Sentry に送信します。認証情報は削除されます。"
+      "クラッシュ、エラー、パフォーマンスデータ、曲情報などの再生の詳細を Sentry に送信します。認証情報は削除されます。",
+      null,
+      null
     ],
     "values-ko": [
       "동기화되지 않은 가사",
@@ -3418,7 +3476,9 @@
       null,
       null,
       "비정상 종료 및 성능 보고서",
-      "비정상 종료, 오류, 성능 데이터와 트랙 정보 같은 재생 세부정보를 Sentry로 보냅니다. 인증 정보는 제거됩니다."
+      "비정상 종료, 오류, 성능 데이터와 트랙 정보 같은 재생 세부정보를 Sentry로 보냅니다. 인증 정보는 제거됩니다.",
+      null,
+      null
     ],
     "values-lt": [
       "Nesinchronizuoti dainų žodžiai",
@@ -3532,7 +3592,9 @@
       null,
       null,
       "Strigčių ir našumo ataskaitos",
-      "Siunčia į Sentry strigtis, klaidas, našumo duomenis ir atkūrimo informaciją, pvz., kūrinio duomenis. Prisijungimo duomenys pašalinami."
+      "Siunčia į Sentry strigtis, klaidas, našumo duomenis ir atkūrimo informaciją, pvz., kūrinio duomenis. Prisijungimo duomenys pašalinami.",
+      null,
+      null
     ],
     "values-lv": [
       "Nesinhronizēti dziesmu vārdi",
@@ -3646,7 +3708,9 @@
       null,
       null,
       "Avāriju un veiktspējas pārskati",
-      "Sūta uz Sentry avārijas, kļūdas, veiktspējas datus un atskaņošanas informāciju, piemēram, dziesmas datus. Pieteikšanās dati tiek noņemti."
+      "Sūta uz Sentry avārijas, kļūdas, veiktspējas datus un atskaņošanas informāciju, piemēram, dziesmas datus. Pieteikšanās dati tiek noņemti.",
+      null,
+      null
     ],
     "values-ml": [
       "സമന്വയിപ്പിക്കാത്ത വരികൾ",
@@ -3760,7 +3824,9 @@
       null,
       null,
       "ക്രാഷ്, പ്രകടന റിപ്പോർട്ടുകൾ",
-      "ക്രാഷുകൾ, പിശകുകൾ, പ്രകടന ഡാറ്റ, ട്രാക്ക് വിവരങ്ങൾ പോലുള്ള പ്ലേബാക്ക് വിശദാംശങ്ങൾ എന്നിവ Sentry-ലേക്ക് അയയ്ക്കുന്നു. ക്രെഡൻഷ്യലുകൾ നീക്കം ചെയ്യുന്നു."
+      "ക്രാഷുകൾ, പിശകുകൾ, പ്രകടന ഡാറ്റ, ട്രാക്ക് വിവരങ്ങൾ പോലുള്ള പ്ലേബാക്ക് വിശദാംശങ്ങൾ എന്നിവ Sentry-ലേക്ക് അയയ്ക്കുന്നു. ക്രെഡൻഷ്യലുകൾ നീക്കം ചെയ്യുന്നു.",
+      null,
+      null
     ],
     "values-ms": [
       "Lirik tidak disegerakkan",
@@ -3874,7 +3940,9 @@
       null,
       null,
       "Laporan ranap dan prestasi",
-      "Menghantar ranap, ralat, data prestasi dan butiran main balik seperti maklumat lagu kepada Sentry. Bukti kelayakan dibuang."
+      "Menghantar ranap, ralat, data prestasi dan butiran main balik seperti maklumat lagu kepada Sentry. Bukti kelayakan dibuang.",
+      null,
+      null
     ],
     "values-ne": [
       "असिङ्क्रोनाइज गरिएका लिरिक्स",
@@ -3988,7 +4056,9 @@
       null,
       null,
       "क्र्यास र कार्यसम्पादन रिपोर्टहरू",
-      "क्र्यास, त्रुटि, कार्यसम्पादन डेटा र ट्र्याक जानकारी जस्ता प्लेब्याक विवरणहरू Sentry मा पठाउँछ। प्रमाणपत्रहरू हटाइन्छन्।"
+      "क्र्यास, त्रुटि, कार्यसम्पादन डेटा र ट्र्याक जानकारी जस्ता प्लेब्याक विवरणहरू Sentry मा पठाउँछ। प्रमाणपत्रहरू हटाइन्छन्।",
+      null,
+      null
     ],
     "values-nb-rNO": [
       "Usynkronisert sangtekst",
@@ -4102,7 +4172,9 @@
       null,
       null,
       "Krasj- og ytelsesrapporter",
-      "Sender krasj, feil, ytelsesdata og avspillingsdetaljer som sporinformasjon til Sentry. Påloggingsinformasjon fjernes."
+      "Sender krasj, feil, ytelsesdata og avspillingsdetaljer som sporinformasjon til Sentry. Påloggingsinformasjon fjernes.",
+      null,
+      null
     ],
     "values-nl": [
       "Niet-gesynchroniseerde songtekst",
@@ -4216,7 +4288,9 @@
       null,
       null,
       "Crash- en prestatierapporten",
-      "Stuurt crashes, fouten, prestatiegegevens en afspeelgegevens zoals nummerinformatie naar Sentry. Inloggegevens worden verwijderd."
+      "Stuurt crashes, fouten, prestatiegegevens en afspeelgegevens zoals nummerinformatie naar Sentry. Inloggegevens worden verwijderd.",
+      null,
+      null
     ],
     "values-nn": [
       "Usynkronisert songtekst",
@@ -4330,7 +4404,9 @@
       null,
       null,
       "Krasj- og ytingsrapportar",
-      "Sender krasj, feil, ytingsdata og avspelingsdetaljar som sporinformasjon til Sentry. Innloggingsinformasjon blir fjerna."
+      "Sender krasj, feil, ytingsdata og avspelingsdetaljar som sporinformasjon til Sentry. Innloggingsinformasjon blir fjerna.",
+      null,
+      null
     ],
     "values-pa": [
       "ਸਮੇਂ ਨਾਲ ਨਾ ਮਿਲਾਏ ਗਏ ਬੋਲ",
@@ -4444,7 +4520,9 @@
       null,
       null,
       "ਕ੍ਰੈਸ਼ ਅਤੇ ਪ੍ਰਦਰਸ਼ਨ ਰਿਪੋਰਟਾਂ",
-      "ਕ੍ਰੈਸ਼, ਗਲਤੀਆਂ, ਪ੍ਰਦਰਸ਼ਨ ਡਾਟਾ ਅਤੇ ਟਰੈਕ ਜਾਣਕਾਰੀ ਵਰਗੇ ਪਲੇਬੈਕ ਵੇਰਵੇ Sentry ਨੂੰ ਭੇਜਦਾ ਹੈ। ਕ੍ਰੀਡੈਂਸ਼ੀਅਲ ਹਟਾ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ।"
+      "ਕ੍ਰੈਸ਼, ਗਲਤੀਆਂ, ਪ੍ਰਦਰਸ਼ਨ ਡਾਟਾ ਅਤੇ ਟਰੈਕ ਜਾਣਕਾਰੀ ਵਰਗੇ ਪਲੇਬੈਕ ਵੇਰਵੇ Sentry ਨੂੰ ਭੇਜਦਾ ਹੈ। ਕ੍ਰੀਡੈਂਸ਼ੀਅਲ ਹਟਾ ਦਿੱਤੇ ਜਾਂਦੇ ਹਨ।",
+      null,
+      null
     ],
     "values-pl": [
       "Niezsynchronizowany tekst",
@@ -4558,7 +4636,9 @@
       null,
       null,
       "Raporty awarii i wydajności",
-      "Wysyła do Sentry awarie, błędy, dane o wydajności i szczegóły odtwarzania, takie jak informacje o utworze. Dane logowania są usuwane."
+      "Wysyła do Sentry awarie, błędy, dane o wydajności i szczegóły odtwarzania, takie jak informacje o utworze. Dane logowania są usuwane.",
+      null,
+      null
     ],
     "values-pt": [
       "Letra não sincronizada",
@@ -4672,7 +4752,9 @@
       null,
       null,
       "Relatórios de falhas e desempenho",
-      "Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas."
+      "Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas.",
+      null,
+      null
     ],
     "values-pt-rBR": [
       "Letra não sincronizada",
@@ -4786,7 +4868,9 @@
       null,
       null,
       "Relatórios de falhas e desempenho",
-      "Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas."
+      "Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas.",
+      null,
+      null
     ],
     "values-ro": [
       "Versuri nesincronizate",
@@ -4900,7 +4984,9 @@
       null,
       null,
       "Rapoarte despre blocări și performanță",
-      "Trimite către Sentry blocări, erori, date despre performanță și detalii de redare, cum ar fi informațiile despre melodie. Datele de autentificare sunt eliminate."
+      "Trimite către Sentry blocări, erori, date despre performanță și detalii de redare, cum ar fi informațiile despre melodie. Datele de autentificare sunt eliminate.",
+      null,
+      null
     ],
     "values-ru": [
       "Несинхронизированный текст",
@@ -5014,7 +5100,9 @@
       null,
       null,
       "Отчёты о сбоях и производительности",
-      "Отправляет в Sentry сбои, ошибки, данные о производительности и сведения о воспроизведении, например информацию о треке. Учётные данные удаляются."
+      "Отправляет в Sentry сбои, ошибки, данные о производительности и сведения о воспроизведении, например информацию о треке. Учётные данные удаляются.",
+      null,
+      null
     ],
     "values-si": [
       "සමමුහුර්ත නොකළ ගී පද",
@@ -5128,7 +5216,9 @@
       null,
       null,
       "බිඳවැටීම් සහ කාර්ය සාධන වාර්තා",
-      "බිඳවැටීම්, දෝෂ, කාර්ය සාධන දත්ත සහ ගීත තොරතුරු වැනි වාදන විස්තර Sentry වෙත යවයි. අක්තපත්‍ර ඉවත් කෙරේ."
+      "බිඳවැටීම්, දෝෂ, කාර්ය සාධන දත්ත සහ ගීත තොරතුරු වැනි වාදන විස්තර Sentry වෙත යවයි. අක්තපත්‍ර ඉවත් කෙරේ.",
+      null,
+      null
     ],
     "values-sk": [
       "Nesynchronizovaný text",
@@ -5242,7 +5332,9 @@
       null,
       null,
       "Hlásenia o zlyhaniach a výkone",
-      "Odosiela do Sentry zlyhania, chyby, údaje o výkone a podrobnosti o prehrávaní, napríklad informácie o skladbe. Prihlasovacie údaje sa odstraňujú."
+      "Odosiela do Sentry zlyhania, chyby, údaje o výkone a podrobnosti o prehrávaní, napríklad informácie o skladbe. Prihlasovacie údaje sa odstraňujú.",
+      null,
+      null
     ],
     "values-sl": [
       "Nesinhronizirano besedilo",
@@ -5356,7 +5448,9 @@
       null,
       null,
       "Poročila o zrušitvah in delovanju",
-      "Pošilja zrušitve, napake, podatke o delovanju in podrobnosti predvajanja, kot so podatki o skladbi, v Sentry. Poverilnice so odstranjene."
+      "Pošilja zrušitve, napake, podatke o delovanju in podrobnosti predvajanja, kot so podatki o skladbi, v Sentry. Poverilnice so odstranjene.",
+      null,
+      null
     ],
     "values-sr": [
       "Несинхронизовани стихови",
@@ -5470,7 +5564,9 @@
       null,
       null,
       "Izveštaji o padovima i performansama",
-      "Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pesmi, na Sentry. Pristupni podaci se uklanjaju."
+      "Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pesmi, na Sentry. Pristupni podaci se uklanjaju.",
+      null,
+      null
     ],
     "values-sv": [
       "Osynkroniserad låttext",
@@ -5584,7 +5680,9 @@
       null,
       null,
       "Krasch- och prestandarapporter",
-      "Skickar krascher, fel, prestandadata och uppspelningsdetaljer som spårinformation till Sentry. Inloggningsuppgifter tas bort."
+      "Skickar krascher, fel, prestandadata och uppspelningsdetaljer som spårinformation till Sentry. Inloggningsuppgifter tas bort.",
+      null,
+      null
     ],
     "values-ta": [
       "ஒத்திசைக்கப்படாத பாடல்வரிகள்",
@@ -5698,7 +5796,9 @@
       null,
       null,
       "செயலிழப்பு மற்றும் செயல்திறன் அறிக்கைகள்",
-      "செயலிழப்புகள், பிழைகள், செயல்திறன் தரவு மற்றும் பாடல் தகவல் போன்ற இயக்க விவரங்களை Sentry-க்கு அனுப்புகிறது. நற்சான்றுகள் அகற்றப்படும்."
+      "செயலிழப்புகள், பிழைகள், செயல்திறன் தரவு மற்றும் பாடல் தகவல் போன்ற இயக்க விவரங்களை Sentry-க்கு அனுப்புகிறது. நற்சான்றுகள் அகற்றப்படும்.",
+      null,
+      null
     ],
     "values-te": [
       "సమకాలీకరించని పాట సాహిత్యం",
@@ -5812,7 +5912,9 @@
       null,
       null,
       "క్రాష్ మరియు పనితీరు నివేదికలు",
-      "క్రాష్‌లు, లోపాలు, పనితీరు డేటా మరియు ట్రాక్ సమాచారం వంటి ప్లేబ్యాక్ వివరాలను Sentryకి పంపుతుంది. ఆధారాలు తీసివేయబడతాయి."
+      "క్రాష్‌లు, లోపాలు, పనితీరు డేటా మరియు ట్రాక్ సమాచారం వంటి ప్లేబ్యాక్ వివరాలను Sentryకి పంపుతుంది. ఆధారాలు తీసివేయబడతాయి.",
+      null,
+      null
     ],
     "values-th": [
       "เนื้อเพลงไม่มีการจับเวลา",
@@ -5926,7 +6028,9 @@
       null,
       null,
       "รายงานข้อขัดข้องและประสิทธิภาพ",
-      "ส่งข้อขัดข้อง ข้อผิดพลาด ข้อมูลประสิทธิภาพ และรายละเอียดการเล่น เช่น ข้อมูลเพลง ไปยัง Sentry โดยนำข้อมูลเข้าสู่ระบบออก"
+      "ส่งข้อขัดข้อง ข้อผิดพลาด ข้อมูลประสิทธิภาพ และรายละเอียดการเล่น เช่น ข้อมูลเพลง ไปยัง Sentry โดยนำข้อมูลเข้าสู่ระบบออก",
+      null,
+      null
     ],
     "values-tr": [
       "Eşzamanlanmamış şarkı sözleri",
@@ -6040,7 +6144,9 @@
       null,
       null,
       "Çökme ve performans raporları",
-      "Çökmeleri, hataları, performans verilerini ve parça bilgisi gibi oynatma ayrıntılarını Sentry’ye gönderir. Kimlik bilgileri kaldırılır."
+      "Çökmeleri, hataları, performans verilerini ve parça bilgisi gibi oynatma ayrıntılarını Sentry’ye gönderir. Kimlik bilgileri kaldırılır.",
+      null,
+      null
     ],
     "values-uk": [
       "Несинхронізований текст",
@@ -6154,7 +6260,9 @@
       null,
       null,
       "Звіти про збої та продуктивність",
-      "Надсилає до Sentry збої, помилки, дані про продуктивність і відомості про відтворення, як-от інформацію про трек. Облікові дані видаляються."
+      "Надсилає до Sentry збої, помилки, дані про продуктивність і відомості про відтворення, як-от інформацію про трек. Облікові дані видаляються.",
+      null,
+      null
     ],
     "values-ur": [
       "غیر ہم وقت گانے کے بول",
@@ -6268,7 +6376,9 @@
       null,
       null,
       "کریش اور کارکردگی کی رپورٹس",
-      "کریشز، خرابیاں، کارکردگی کا ڈیٹا اور ٹریک کی معلومات جیسی پلے بیک تفصیلات Sentry کو بھیجتا ہے۔ اسناد ہٹا دی جاتی ہیں۔"
+      "کریشز، خرابیاں، کارکردگی کا ڈیٹا اور ٹریک کی معلومات جیسی پلے بیک تفصیلات Sentry کو بھیجتا ہے۔ اسناد ہٹا دی جاتی ہیں۔",
+      null,
+      null
     ],
     "values-vi": [
       "Lời bài hát chưa đồng bộ",
@@ -6382,7 +6492,9 @@
       null,
       null,
       "Báo cáo sự cố và hiệu suất",
-      "Gửi sự cố, lỗi, dữ liệu hiệu suất và chi tiết phát như thông tin bài hát tới Sentry. Thông tin đăng nhập sẽ bị xoá."
+      "Gửi sự cố, lỗi, dữ liệu hiệu suất và chi tiết phát như thông tin bài hát tới Sentry. Thông tin đăng nhập sẽ bị xoá.",
+      null,
+      null
     ],
     "values-zh-rCN": [
       "未同步歌词",
@@ -6496,7 +6608,9 @@
       null,
       null,
       "崩溃和性能报告",
-      "将崩溃、错误、性能数据以及曲目信息等播放详情发送到 Sentry。凭据会被移除。"
+      "将崩溃、错误、性能数据以及曲目信息等播放详情发送到 Sentry。凭据会被移除。",
+      null,
+      null
     ],
     "values-zh-rTW": [
       "未同步歌詞",
@@ -6610,7 +6724,9 @@
       null,
       null,
       "當機與效能報告",
-      "將當機、錯誤、效能資料與曲目資訊等播放詳細資料傳送至 Sentry。憑證會被移除。"
+      "將當機、錯誤、效能資料與曲目資訊等播放詳細資料傳送至 Sentry。憑證會被移除。",
+      null,
+      null
     ]
   }
 }

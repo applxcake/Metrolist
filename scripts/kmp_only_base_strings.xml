@@ -122,4 +122,6 @@
     <string name="sentry_reporting">Crash and performance reports</string>
     <!-- Translators: Supporting text beneath the crash and performance reports switch in the Privacy settings. -->
     <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
+    <string name="android_auto_quick_add_playlist">Quick-add playlist</string>
+    <string name="android_auto_quick_add_playlist_not_set">Choose a quick-add playlist in Android Auto settings.</string>
 </resources>

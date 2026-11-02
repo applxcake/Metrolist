@@ -808,6 +808,7 @@ class MusicService :
                         createShuffleButton(),
                         createRepeatButton(),
                         createRadioButton(startRadioLabel),
+                        createAddToPlaylistButton(),
                     ),
                 )
             }
@@ -1684,6 +1685,14 @@ class MusicService :
             .build()
     }
 
+    private fun createAddToPlaylistButton(): CommandButton =
+        CommandButton
+            .Builder(CommandButton.ICON_PLAYLIST_ADD)
+            .setDisplayName(getString(R.string.add_to_playlist))
+            .setSessionCommand(MediaSessionConstants.CommandAddToTargetPlaylist)
+            .setEnabled(player.currentSong.value != null)
+            .build()
+
     private fun createRadioButton(label: String): CommandButton =
         CommandButton
             .Builder(CommandButton.ICON_RADIO)
@@ -2340,6 +2349,7 @@ class MusicService :
                     .add(MediaSessionConstants.CommandToggleShuffle)
                     .add(MediaSessionConstants.CommandToggleStartRadio)
                     .add(MediaSessionConstants.CommandAddToQueue)
+                    .add(MediaSessionConstants.CommandAddToTargetPlaylist)
                     .build()
             MediaArtworkProvider.allowedPackages += controller.packageName
             return MediaSession.ConnectionResult.accept(
@@ -2406,6 +2416,23 @@ class MusicService :
             args: Bundle,
         ): ListenableFuture<SessionResult> {
             when (customCommand.customAction) {
+                MediaSessionConstants.ACTION_ADD_TO_TARGET_PLAYLIST -> {
+                    val song = player.currentSong.value
+                    val playlistId = Settings.shared.androidAutoTargetPlaylist
+                    return serviceScope.future {
+                        val result =
+                            addAutomotiveSongToPlaylist(
+                                this@MusicService,
+                                database,
+                                GlobalYouTubeRepository.instance,
+                                playlistId,
+                                song,
+                            )
+                        result.sessionError?.let { Toast.makeText(this@MusicService, it.message, Toast.LENGTH_SHORT).show() }
+                        result
+                    }
+                }
+
                 MediaSessionConstants.ACTION_ADD_TO_QUEUE -> {
                     return serviceScope.future {
                         addAutomotiveSongToQueue(

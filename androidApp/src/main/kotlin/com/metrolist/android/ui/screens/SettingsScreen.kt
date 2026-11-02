@@ -55,7 +55,6 @@ import com.metrolist.android.utils.AppIcon
 import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.android.utils.SentryManager
-import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.generated.resources.Res
@@ -134,7 +133,6 @@ fun SettingsScreen(
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val appUpdateState by AppUpdateManager.state.collectAsState()
-    val hasAndroidAuto = remember(context) { context.isAndroidAutomotive() }
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
@@ -333,7 +331,7 @@ fun SettingsScreen(
             add(SettingsPageId.ABOUT)
             add(SettingsPageId.SUPPORTED_LINKS)
             if (SharedPreferences.shared.devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
-            if (hasAndroidAuto) add(SettingsPageId.ANDROID_AUTO)
+            add(SettingsPageId.ANDROID_AUTO)
         }
 
     fun openSupportedLinks() {
