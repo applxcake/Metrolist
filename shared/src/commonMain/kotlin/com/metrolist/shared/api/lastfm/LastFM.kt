@@ -17,7 +17,6 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
-import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
@@ -152,7 +151,6 @@ fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/
 
 object LastFM {
     private const val MAX_SCRAPED_HTML_BYTES = 2 * 1_024 * 1_024
-    private const val MIN_SHARED_TITLES = 2
     private const val MAX_SCRAPED_MATCHES = 100
     private const val TAG = "LastFM"
     private var apiKey: String = ""
@@ -534,69 +532,6 @@ object LastFM {
 
     fun artistPageUrl(artist: String): String = "https://www.last.fm/music/${artist.trim().encodeURLParameter(spaceToPlus = true)}"
 
-    internal fun extractCatalogTitles(
-        html: String,
-        artist: String,
-    ): List<String> =
-        Regex("""href="/music/([^"/]+)/([^"/?#]+)(?:/([^"/?#]+))?"""")
-            .findAll(html)
-            .mapNotNull { match ->
-                val (linkArtist, first, second) = match.destructured
-                when {
-                    normalizeCatalogTitle(linkArtist.decodeURLQueryComponent(plusIsSpace = true)) != normalizeCatalogTitle(artist) -> null
-                    first == "_" && second.isNotEmpty() -> second
-                    second.isEmpty() && !first.startsWith("+") && first != "_" -> first
-                    else -> null
-                }
-            }.map { it.decodeURLQueryComponent(plusIsSpace = true) }
-            .distinct()
-            .take(MAX_SCRAPED_MATCHES)
-            .toList()
-
-    /**
-     * Normalizes a release title for cross-service comparison: drops bracketed qualifiers such as
-     * "(feat. X)" or "[Remastered]", trailing " - Live" style suffixes, case, and punctuation.
-     */
-    internal fun normalizeCatalogTitle(title: String): String =
-        title
-            .lowercase()
-            .replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
-            .replace(Regex("""\s+-\s+.*$"""), "")
-            .filter(Char::isLetterOrDigit)
-
-    /**
-     * Last.fm keys artists by name only, so same-name artists share one profile. A profile is accepted
-     * only when its charts share titles with the YouTube Music catalog: two shared titles, or one when
-     * either side lists a single title.
-     */
-    fun catalogsMatch(
-        youTubeTitles: Collection<String>,
-        lastFmTitles: Collection<String>,
-    ): Boolean {
-        val youTube = youTubeTitles.mapTo(mutableSetOf(), ::normalizeCatalogTitle).apply { remove("") }
-        val lastFm = lastFmTitles.mapTo(mutableSetOf(), ::normalizeCatalogTitle).apply { remove("") }
-        val required = minOf(MIN_SHARED_TITLES, youTube.size, lastFm.size)
-        return required > 0 && youTube.count { it in lastFm } >= required
-    }
-
-    data class MatchedArtist(
-        val info: JsonObject?,
-        val page: ScrapedArtistPage?,
-    )
-
-    /** Loads the Last.fm profile for [artist], or null when it does not belong to the YouTube Music artist. */
-    suspend fun getMatchedArtist(
-        httpClient: HttpClient,
-        artist: String,
-        youTubeTitles: Collection<String>,
-        language: String = contentLanguage(),
-    ): MatchedArtist? {
-        val info = getArtistInfo(httpClient, artist, language)
-        val page = scrapeArtistPage(httpClient, artist, language)
-        val lastFmTitles = page.topTitles
-        return MatchedArtist(info, page).takeIf { catalogsMatch(youTubeTitles, lastFmTitles) }
-    }
-
     suspend fun getArtistPhotos(
         httpClient: HttpClient,
         artist: String,
@@ -656,7 +591,6 @@ object LastFM {
         val listeners: String? = null,
         val scrobbles: String? = null,
         val avatarUrl: String? = null,
-        val topTitles: List<String> = emptyList(),
         val language: String? = null,
     )
 
@@ -781,7 +715,6 @@ object LastFM {
                 listeners = listeners,
                 scrobbles = scrobbles,
                 avatarUrl = avatar,
-                topTitles = extractCatalogTitles(html, artist),
             )
         } catch (e: CancellationException) {
             throw e

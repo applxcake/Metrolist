@@ -48,8 +48,8 @@ class AboutArtistViewModel(
         }
     }
 
-    /** Refreshes the cached artist when [catalogTitles] from the YouTube Music artist page are known. */
-    fun load(catalogTitles: List<String>) {
+    /** Loads the cached biography and photos when the About page opens. */
+    fun load() {
         val language = cache.currentLanguage()
         if (loadJob?.isActive == true && loadLanguage == language) return
         loadJob?.cancel()
@@ -59,7 +59,7 @@ class AboutArtistViewModel(
             scope.launch {
                 Logger.d(TAG, "load start artistId=$artistId cached=${_uiState.value.lastFmData != null}")
                 try {
-                    cache.refresh(artistId, artistName, catalogTitles, client)
+                    cache.refresh(artistId, artistName, client)
                     _uiState.update { it.copy(lastFmData = cache.get(artistId) ?: LastFmArtistData(), isLoading = false, hasError = false) }
                 } catch (e: CancellationException) {
                     throw e

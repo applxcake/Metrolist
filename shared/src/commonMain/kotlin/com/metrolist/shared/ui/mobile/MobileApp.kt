@@ -1573,7 +1573,7 @@ fun MobileApp(
 
                             is MobileRoute.Artist -> {
                                 MobileArtistScreen(
-                                    onAbout = { artist, titles -> open(MobileRoute.AboutArtist(artist, titles)) },
+                                    onAbout = { artist -> open(MobileRoute.AboutArtist(artist)) },
                                     artistId = route.id,
                                     fallbackTitle = route.name,
                                     playbackController = playbackController,

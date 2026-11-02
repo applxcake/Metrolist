@@ -10,7 +10,6 @@ import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.AboutArtistContent
-import com.metrolist.shared.viewmodels.artistCatalogTitles
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -37,7 +36,7 @@ fun AboutArtistScreen(
     val uiState by aboutViewModel.shared.uiState.collectAsState()
     LaunchedEffect(info, artistUiState.errorMessage, Settings.shared.lastResolvedContentLanguage) {
         if (info != null || artistUiState.errorMessage != null) {
-            aboutViewModel.shared.load(artistCatalogTitles(artistUiState.sections))
+            aboutViewModel.shared.load()
         }
     }
     AboutArtistContent(

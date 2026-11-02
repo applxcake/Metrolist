@@ -12,7 +12,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AboutArtistContent
 import com.metrolist.shared.viewmodels.AboutArtistViewModel
-import com.metrolist.shared.viewmodels.artistCatalogTitles
 
 @Composable
 fun AboutArtistScreenHost(
@@ -24,7 +23,7 @@ fun AboutArtistScreenHost(
     val viewModel = remember(artistId, artistName) { AboutArtistViewModel(artistId, artistName, scope) }
     val uiState by viewModel.uiState.collectAsState()
     LaunchedEffect(viewModel, ArtistState.isArtistLoading, Settings.shared.lastResolvedContentLanguage) {
-        if (!ArtistState.isArtistLoading) viewModel.load(artistCatalogTitles(ArtistState.artistData))
+        if (!ArtistState.isArtistLoading) viewModel.load()
     }
     AboutArtistContent(
         artistName = artistName,

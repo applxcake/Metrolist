@@ -31,7 +31,7 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, { now }, { language }),
                     )
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
                 assertNull(
                     viewModel.uiState.value.lastFmData
@@ -40,7 +40,7 @@ class AboutArtistViewModelTest {
                 assertFalse(viewModel.uiState.value.isLoading)
                 online = true
                 now += 24 * 60 * 60 * 1_000L
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
                 assertEquals(
                     "Biography",
@@ -48,7 +48,7 @@ class AboutArtistViewModelTest {
                         ?.summary,
                 )
                 language = "de"
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 assertNull(
                     viewModel.uiState.value.lastFmData
                         ?.summary,
@@ -89,13 +89,13 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, contentLanguage = { language }),
                     )
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
                 assertEquals(1, requests)
                 language = "de"
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
                 assertEquals(1, cancellations)
                 assertEquals(2, requests)
@@ -122,7 +122,7 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, contentLanguage = { "en" }),
                     )
-                viewModel.load(listOf("Song"))
+                viewModel.load()
                 runCurrent()
                 assertFalse(viewModel.uiState.value.isLoading)
                 assertEquals(
