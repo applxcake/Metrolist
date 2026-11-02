@@ -16,7 +16,7 @@ class LyricsTranslationTimeoutTest {
         runTest {
             HttpClient(
                 MockEngine { request ->
-                    val timeout = assertNotNull(request.getCapability(HttpTimeoutCapability))
+                    val timeout = assertNotNull(request.getCapabilityOrNull(HttpTimeoutCapability))
                     assertEquals(120_000L, timeout.requestTimeoutMillis)
                     assertEquals(120_000L, timeout.socketTimeoutMillis)
                     respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""")
