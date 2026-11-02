@@ -4,7 +4,7 @@ import com.metrolist.shared.api.ScrobbleApiException
 import com.metrolist.shared.api.ScrobbleFailureDisposition
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.api.scrobbleStatusDisposition
-import com.metrolist.shared.network.bodyAsTextLimited
+import com.metrolist.shared.network.readTextLimited
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.md5Hex
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -13,6 +13,7 @@ import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
@@ -668,11 +669,11 @@ object LastFM {
     ): LastFmPhotoDetails? {
         if (!Regex("""https://www\.last\.fm/music/[^/?#]+/\+images/[0-9a-f]{32}""").matches(pageUrl)) return null
         return try {
-            val response = httpClient.get(pageUrl)
+            val response = httpClient.prepareGet(pageUrl).readTextLimited(MAX_SCRAPED_HTML_BYTES)
             if (response.status.value == 429 || response.status.value == 503) {
                 throw LastFmPhotoBackoff(parseRetryAfter(response.headers[HttpHeaders.RetryAfter]) ?: 60_000)
             }
-            val fetched = response.bodyAsTextLimited(MAX_SCRAPED_HTML_BYTES).orEmpty()
+            val fetched = response.body.orEmpty()
             if (response.status.value !in 200..299 && !isClientChallenge(fetched)) return null
             val html = if (isClientChallenge(fetched)) renderPage?.invoke(pageUrl).orEmpty() else fetched
             val details = parsePhotoDetails(html) ?: return null
@@ -710,9 +711,10 @@ object LastFM {
         url: String,
     ): String? =
         httpClient
-            .get(url) {
+            .prepareGet(url) {
                 headers.append("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/115.0")
-            }.bodyAsTextLimited(MAX_SCRAPED_HTML_BYTES)
+            }.readTextLimited(MAX_SCRAPED_HTML_BYTES)
+            .body
 
     internal fun extractGalleryPhotos(html: String): List<String> {
         val photoUrls = mutableListOf<String>()
