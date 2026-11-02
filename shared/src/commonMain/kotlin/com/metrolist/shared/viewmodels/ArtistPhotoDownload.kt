@@ -3,6 +3,7 @@ package com.metrolist.shared.viewmodels
 import com.metrolist.shared.network.bodyAsBytesLimited
 import com.metrolist.shared.state.GlobalInnerTube
 import io.ktor.client.request.prepareGet
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 
@@ -33,10 +34,13 @@ suspend fun downloadArtistPhoto(
 internal fun artistPhotoBaseName(
     artistName: String,
     url: String,
-): String = "${artistName.replace(Regex("""[\\/:*?"<>|]"""), "_")} ${url.substringAfterLast('/').substringBefore('.')}"
+): String =
+    "$artistName ${Url(url).encodedPath.substringAfterLast('/').substringBefore('.')}"
+        .replace(Regex("""[\\/:*?"<>|\x00-\x1f\x7f]"""), "_")
 
 internal fun artistPhotoExtension(mimeType: String): String =
     mimeType
         .substringAfter('/')
         .substringBefore('+')
         .let { if (it == "jpeg") "jpg" else it }
+        .also { require(it.matches(Regex("[a-zA-Z0-9][a-zA-Z0-9.-]*"))) { "Invalid photo extension" } }
