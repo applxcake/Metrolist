@@ -45,6 +45,7 @@ import com.metrolist.shared.generated.resources.song_title
 import com.metrolist.shared.playlistimport.CsvColumnMapping
 import com.metrolist.shared.playlistimport.CsvPlaylist
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,7 +69,7 @@ fun CsvColumnMappingDialog(
             ) {
                 Text(stringResource(Res.string.preview), style = MaterialTheme.typography.labelLarge)
                 Column(
-                    modifier = Modifier.horizontalScroll(previewScroll),
+                    modifier = Modifier.carouselScroll(previewScroll).horizontalScroll(previewScroll),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,10 +150,11 @@ private fun CsvColumnSelector(
     hasHeader: Boolean,
     onSelected: (Int) -> Unit,
 ) {
+    val scrollState = rememberScrollState()
     Column {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            modifier = Modifier.carouselScroll(scrollState).horizontalScroll(scrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (index in -1 until csv.columnCount) {

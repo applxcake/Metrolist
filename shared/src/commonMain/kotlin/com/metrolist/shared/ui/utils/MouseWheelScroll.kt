@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.utils.isDesktop
 
 data class MouseScrollFactors(
     val horizontal: Float,
@@ -60,7 +59,7 @@ internal fun Modifier.mouseWheelScroll(
                 val event = awaitPointerEvent(if (horizontal) PointerEventPass.Initial else PointerEventPass.Main)
                 if (event.type != PointerEventType.Scroll || event.changes.any { it.isConsumed }) continue
                 val delta = event.changes.fold(Offset.Zero) { sum, change -> sum + change.scrollDelta }
-                val amount = mouseWheelDelta(delta, horizontal, event.keyboardModifiers.isShiftPressed || isDesktop, rtl, factors)
+                val amount = mouseWheelDelta(delta, horizontal, event.keyboardModifiers.isShiftPressed, rtl, factors)
                 if (amount != 0f && onScroll(amount) != 0f) event.changes.forEach { it.consume() }
             }
         }

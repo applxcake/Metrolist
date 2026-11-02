@@ -90,7 +90,7 @@ Android Home's top app bar includes a listening-history shortcut to the existing
 
 History keeps its search field visible while a query is active on Android, desktop and iOS, including when no songs match or a search is loading or fails. An empty search result uses the no-results message; the no-playback-history state is reserved for an empty history without a query. Verify that an unmatched query can be edited and cleared without leaving History.
 
-Song and artwork carousels omit previous/next buttons, horizontal scrollbars and their reserved space on every platform. Desktop rows support vertical mouse wheel, Shift+wheel, horizontal touchpad scrolling, mouse dragging and keyboard navigation. Vertical wheel input follows layout direction and passes to the page at row boundaries. Verify those inputs, page snapping and RTL on desktop, and touch paging on Android and iOS. Vertical page scrollbars remain available.
+Song and artwork carousels omit previous/next buttons, horizontal scrollbars and their reserved space on every platform. Desktop rows support Shift+wheel, horizontal touchpad scrolling, mouse dragging and keyboard navigation. Unmodified vertical wheel and touchpad input scrolls the page. See [desktop scrolling verification](desktop.md#horizontal-scrolling) for platform checks; also verify touch paging on Android and iOS. Vertical page scrollbars remain available.
 
 Android Auto lists **Shuffle** before the songs in playlists, albums, Liked songs and Downloads. Selecting it starts the collection at a random song with shuffle enabled and every other occurrence upcoming. Turning shuffle off keeps the current song and restores collection order for the upcoming songs. The action occupies the first browse row; song IDs retain their collection positions. Verify selection and pagination on an Android Auto head unit or Desktop Head Unit.
 
@@ -130,7 +130,7 @@ Player-driven keyboard suppression in Android search uses actual expansion; tran
 
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
-Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Additional pages, including continuation loading and retry, remain reachable through scrolling. Desktop supports mouse wheel, Shift+wheel, touchpad and drag navigation; mobile uses touch paging.
+Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Additional pages, including continuation loading and retry, remain reachable through scrolling. Desktop supports Shift+wheel, horizontal touchpad and drag navigation; mobile uses touch paging.
 
 The shared artist header keeps Subscribe at the start and a connected Play all, Shuffle and Radio group at the end of one row. Play all and Radio use icons with localized accessibility descriptions; Shuffle keeps its text only when the measured controls fit. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
 

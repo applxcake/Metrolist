@@ -39,6 +39,7 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.viewmodels.DownloadPlaylistFilter
 import com.metrolist.shared.viewmodels.supportsDownloadPlaylistFilter
 import kotlinx.coroutines.flow.map
@@ -73,10 +74,11 @@ fun DownloadPlaylistFilterBar(
         }
     }.collectAsState(emptyList())
     var expanded by remember { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
 
     Column(modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().carouselScroll(scrollState).horizontalScroll(scrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -91,6 +91,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -267,8 +268,9 @@ fun LyricsShareDialog(
                         }
                         item {
                             Text(stringResource(Res.string.player_background_style))
+                            val scrollState = rememberScrollState()
                             Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                Modifier.fillMaxWidth().carouselScroll(scrollState).horizontalScroll(scrollState),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 LyricsImageBackground.entries.forEach { background ->
@@ -403,7 +405,8 @@ private fun LyricsColorSwatches(
     onSelect: (Color) -> Unit,
 ) {
     Text(label, style = MaterialTheme.typography.titleSmall)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+    val scrollState = rememberScrollState()
+    Row(Modifier.fillMaxWidth().carouselScroll(scrollState).horizontalScroll(scrollState)) {
         colors.forEach { color ->
             val description = stringResource(Res.string.lyrics_share_color, label, color.toArgb().toUInt().toString(16))
             Box(

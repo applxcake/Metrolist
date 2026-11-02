@@ -42,6 +42,22 @@ Changing the default clears the saved library filter so the selected category op
 
 Desktop playlist and album song rows link artist names to their artist pages. The mini-player links artists in both layouts and the album in its standard layout, bringing the main window forward to show the destination. Links use only the label text as their click target; metadata without a destination ID remains plain text. Mobile playlist and album rows retain their existing playback interaction.
 
+## Horizontal scrolling
+
+Horizontal rows use the shared `carouselScroll` modifier. It reads horizontal scroll deltas before the row's native scroll handler, so consumed input cannot scroll twice. Shift+wheel also scrolls the row. Unmodified vertical wheel and two-finger vertical input remain available to the containing page, including when the pointer is over a carousel. Mouse dragging and keyboard navigation remain available.
+
+Compose 1.13.0-beta01 converts AWT Shift-wheel events into `scrollDelta.x`. Temurin 25 delivers macOS horizontal scrolling and Windows `WM_MOUSEHWHEEL` this way. On X11, including Wayland sessions running the app through XWayland, Temurin instead exposes X11 wheel buttons 6/7 as AWT mouse buttons 4/5. The desktop event queue uses shared `desktopScrollEvent` to replace each press with one Shift-wheel event and discard the matching release/click. This happens before Compose can interpret the input as a click or dismiss a popup. Existing wheel events and mouse navigation buttons pass through unchanged. No native Wayland button mapping is assumed.
+
+The upstream [CMP-2528](https://youtrack.jetbrains.com/issue/CMP-2528) remains open. Its GitHub predecessor documents the missing Linux wheel delivery; the [1.13.0-beta01 release notes](https://github.com/JetBrains/compose-multiplatform/releases/tag/v1.13.0-beta01) do not list a fix. The mapping above follows the shipped Compose source and Temurin 25's `XWindow`, `CPlatformResponder` and Windows `AwtComponent` implementations. Recheck the adapter when changing the desktop runtime.
+
+Verify on Linux X11, Linux Wayland/XWayland, Windows and macOS with the packaged runtime:
+
+1. Open an artist with enough Top tracks and Albums to overflow. Hover both the artwork and text, swipe horizontally in both directions without holding Shift, and reach the first and last items. Repeat on Home shelves, Speed Dial, album versions, recent searches and Statistics.
+2. Swipe vertically over the middle of each row and at both ends. The page must scroll vertically without moving the row. Repeat with an ordinary mouse wheel. Hold Shift while wheeling to scroll the row instead, and check that each tick moves only once.
+3. Check fractional slow swipes, quick swipes, direction changes and the system's natural-scroll setting. Repeat with RTL and display scaling. X11 button input has discrete ticks; the adapter cannot recover precision that AWT never delivered.
+4. Open horizontally overflowing filter chips, the CSV import column picker, lyrics-share options and a Listen Together participant row. Check both axes, including in dialogs. A horizontal swipe must not click a card, dismiss a dialog or navigate Back/Forward. Test actual mouse Back/Forward buttons separately.
+5. Check mouse dragging, keyboard navigation and touch paging on Android/iOS. Backend tests cover AWT event translation and shared delta routing; physical trackpad behavior still requires these manual checks.
+
 ## Linux audio setup
 
 Desktop playback decodes audio with bundled FFmpeg libraries and sends it through Java Sound, which uses ALSA on Linux. Metrolist prefers ALSA's default output when available. To route that output through PipeWire or PulseAudio, the system needs the corresponding ALSA plugin and default-output configuration; bundled FFmpeg libraries do not provide that system integration.

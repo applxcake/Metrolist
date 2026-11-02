@@ -17,7 +17,7 @@ class MouseWheelScrollTest {
     }
 
     @Test
-    fun mobileCarouselUsesNativeHorizontalOrShiftWheelAndLeavesVerticalPageScrollingAlone() {
+    fun carouselUsesNativeHorizontalOrShiftWheelAndLeavesVerticalPageScrollingAlone() {
         val factors = MouseScrollFactors(horizontal = 48f, vertical = 64f)
         assertEquals(0f, mouseWheelDelta(Offset(0f, 2f), true, false, false, factors))
         assertEquals(96f, mouseWheelDelta(Offset(0f, 2f), true, true, false, factors))
@@ -27,17 +27,17 @@ class MouseWheelScrollTest {
     }
 
     @Test
-    fun desktopCarouselMapsVerticalWheelAndPreservesHorizontalTrackpadAndRtl() {
+    fun desktopCarouselLeavesVerticalWheelForPageAndPreservesHorizontalTrackpadAndRtl() {
         val factors = desktopMouseScrollFactors(Density(1.25f))
 
         fun delta(
             offset: Offset,
             rtl: Boolean = false,
-        ) = mouseWheelDelta(offset, horizontal = true, verticalToHorizontal = true, rtl = rtl, factors = factors)
+        ) = mouseWheelDelta(offset, horizontal = true, verticalToHorizontal = false, rtl = rtl, factors = factors)
 
-        assertEquals(120f, delta(Offset(0f, 2f)))
-        assertEquals(-120f, delta(Offset(0f, -2f)))
-        assertEquals(-120f, delta(Offset(0f, 2f), rtl = true))
+        assertEquals(0f, delta(Offset(0f, 2f)))
+        assertEquals(0f, delta(Offset(0f, -2f)))
+        assertEquals(-0f, delta(Offset(0f, 2f), rtl = true))
         assertEquals(30f, delta(Offset(0.5f, 2f)))
         assertEquals(-30f, delta(Offset(0.5f, 2f), rtl = true))
         assertEquals(0f, delta(Offset.Zero))

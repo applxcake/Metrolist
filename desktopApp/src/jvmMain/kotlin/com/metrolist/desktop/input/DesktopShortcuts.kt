@@ -19,6 +19,7 @@ import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.utils.desktopScrollEvent
 import com.metrolist.shared.utils.OsUtil
 import java.awt.AWTEvent
 import java.awt.Component
@@ -104,6 +105,13 @@ private fun installGlobalShortcutDispatcher(
     val mouseEventQueue =
         object : EventQueue() {
             override fun dispatchEvent(event: AWTEvent) {
+                if (event is MouseEvent) {
+                    val scrollEvent = desktopScrollEvent(event, toolkit.javaClass.name) ?: return
+                    if (scrollEvent !== event) {
+                        super.dispatchEvent(scrollEvent)
+                        return
+                    }
+                }
                 // Compose processes even consumed AWT mouse events. Replace Back before
                 // component delivery so an outside press cannot also dismiss a popup.
                 if (event is MouseEvent &&

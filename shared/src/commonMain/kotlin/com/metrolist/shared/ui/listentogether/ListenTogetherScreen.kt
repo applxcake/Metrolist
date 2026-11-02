@@ -246,6 +246,7 @@ import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import org.jetbrains.compose.resources.pluralStringResource
@@ -1809,6 +1810,7 @@ private fun ConnectedUsersCard(
     onKick: (String) -> Unit,
     onBlock: (UserInfo) -> Unit,
 ) {
+    val scrollState = rememberScrollState()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -1817,7 +1819,8 @@ private fun ConnectedUsersCard(
         Row(
             modifier =
                 Modifier
-                    .horizontalScroll(rememberScrollState())
+                    .carouselScroll(scrollState)
+                    .horizontalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
