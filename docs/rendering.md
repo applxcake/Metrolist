@@ -4,6 +4,8 @@ Use this page when changing artwork, animated covers or system themes. Shared co
 
 ## Static artwork and backgrounds
 
+The shared player's lyrics preview over fullscreen artwork or Canvas uses the player's secondary container palette and the theme's large rounded shape. Active text uses the matching on-container color; inactive lines and upcoming words retain reduced opacity. Check light and dark palettes, word-synced lyrics and line transitions on Android and iOS.
+
 Library list/grid toggles replace the layout at its final cell size and dispose the previous layout animations. The shared grid retains its scroll state and stable item keys; sorting within a view still animates item placement. On Android and desktop, rapidly alternate both views with built-in collections, playlists, albums and artists visible, including while sorting or scrolling. Check that artwork never expands to row width, tiles do not overlap, and item menus and manual ordering still work.
 
 Android and iOS share `ArtworkSizingInterceptor`. It chooses source-image resolution from the requested display size so a small thumbnail does not limit fullscreen artwork. Both use Coil's `Scale.FILL` for cropped images. Keep library artwork and container corner radii consistent through `ThumbnailCornerRadius`.

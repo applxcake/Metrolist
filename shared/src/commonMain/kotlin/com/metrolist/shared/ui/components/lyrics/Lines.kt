@@ -274,6 +274,7 @@ fun ActiveLyricsLineContent(
     maxLines: Int = Int.MAX_VALUE,
     fillWidth: Boolean = true,
     singleLine: Boolean = false,
+    useFixedTone: Boolean = true,
 ) {
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
@@ -409,6 +410,7 @@ fun ActiveLyricsLineContent(
                 textMeasurer = textMeasurer,
                 isPlaying = isPlaying,
                 animationStyle = animationStyle,
+                useFixedTone = useFixedTone,
                 romanizedWords = secondaryWords,
                 romanizedText = secondaryText,
                 showSyllableRomanization = showSyllableRomanization,
@@ -506,6 +508,7 @@ fun ActiveLyricsLineContent(
                         textMeasurer = textMeasurer,
                         isPlaying = isPlaying,
                         animationStyle = animationStyle,
+                        useFixedTone = useFixedTone,
                         showSyllableRomanization = false,
                     )
                 } else if (remember(displayedSecondary) { isJoiningScript(displayedSecondary) }) {

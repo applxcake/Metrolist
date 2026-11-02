@@ -135,8 +135,14 @@ internal fun ExpressiveWordAnimation(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
+    useFixedTone: Boolean = true,
 ) {
-    val tone = MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
+    val tone =
+        if (useFixedTone) {
+            MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
+        } else {
+            expressiveAccent
+        }
     val toneLineColor: () -> Color = remember(tone, lineColor) { { tone.copy(alpha = lineColor().alpha) } }
     ExpressiveWordAnimationContent(
         mainText = mainText,

@@ -1841,7 +1841,8 @@ internal fun ActiveLyricsLine(
                             positionProvider = { lyricsPositionState.value },
                             lineEndTimeMs = displayedLineEndTime,
                             isPlaying = isPlaying,
-                            textColor = textColor,
+                            textColor = if (hasBackground) MaterialTheme.colorScheme.onSecondaryContainer else textColor,
+                            useFixedTone = !hasBackground,
                             lyricStyle = style,
                             textMeasurer = rememberTextMeasurer(),
                             maxLines = 2,
@@ -1853,8 +1854,8 @@ internal fun ActiveLyricsLine(
 
             if (hasBackground) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.30f),
-                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 ) {
                     Box(
