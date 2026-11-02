@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
@@ -70,7 +71,14 @@ class LastFmArtistCache internal constructor(
         val fallbackPhotos = listOfNotNull(LastFM.parseArtistImage(matched.info), matched.page?.avatarUrl)
         val audience = LastFM.parseArtistAudience(matched.info, matched.page)
 
-        fun toPhotos(urls: List<String>) = urls.map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
+        fun toPhotos(vararg sources: List<String>) =
+            sources
+                .asSequence()
+                .flatten()
+                .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
+                .distinct()
+                .map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
+                .toList()
         val metadata =
             LastFmArtistData(
                 photos =
@@ -78,7 +86,7 @@ class LastFmArtistCache internal constructor(
                         ?.data
                         ?.photos
                         .orEmpty()
-                        .ifEmpty { toPhotos(mergeLastFmArtistPhotos(fallbackPhotos)) },
+                        .ifEmpty { toPhotos(fallbackPhotos) },
                 tags = audience.genres,
                 summary = LastFM.parseArtistBio(matched.info, matched.page, language),
             )
@@ -86,7 +94,7 @@ class LastFmArtistCache internal constructor(
         val gallery = LastFM.getArtistPhotos(client, artistName, renderPage)
         // An empty gallery may only mean Last.fm challenged the request, so it keeps the photos and retries next visit.
         if (gallery.isNotEmpty()) {
-            store(artistId, metadata.copy(photos = toPhotos(mergeLastFmArtistPhotos(gallery, fallbackPhotos))), now(), language)
+            store(artistId, metadata.copy(photos = toPhotos(gallery, fallbackPhotos)), now(), language)
         }
     }
 

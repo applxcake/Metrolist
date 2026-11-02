@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -394,42 +395,26 @@ fun AboutArtistContent(
                         }
 
                         fun LazyListScope.details() {
-                            val subscribers = info?.subscribers
-                            val hasListeners = !listenerCount.isNullOrBlank()
-                            val hasSubscribers = !subscribers.isNullOrBlank()
-                            if (hasListeners || hasSubscribers) {
+                            val stats =
+                                listOf(
+                                    Res.string.artist_monthly_audience to listenerCount,
+                                    Res.string.subscribers to info?.subscribers,
+                                ).filter { !it.second.isNullOrBlank() }
+                            if (stats.isNotEmpty()) {
                                 item(key = "stats") {
                                     Row(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(top = 24.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp),
                                         horizontalArrangement = Arrangement.spacedBy(32.dp),
                                     ) {
-                                        if (hasListeners) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                        stats.forEach { (label, count) ->
+                                            Column(Modifier.weight(1f)) {
                                                 Text(
-                                                    text = listenerCount.orEmpty(),
+                                                    count.orEmpty(),
                                                     style = MaterialTheme.typography.headlineMedium,
                                                     fontWeight = FontWeight.Bold,
                                                 )
                                                 Text(
-                                                    text = stringResource(Res.string.artist_monthly_audience),
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                        if (hasSubscribers) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = subscribers.orEmpty(),
-                                                    style = MaterialTheme.typography.headlineMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                                Text(
-                                                    text = stringResource(Res.string.subscribers),
+                                                    stringResource(label),
                                                     style = MaterialTheme.typography.bodyLarge,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 )
@@ -441,19 +426,7 @@ fun AboutArtistContent(
 
                             if (!description.isNullOrBlank()) {
                                 item(key = "description") {
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(top = 24.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.about),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Spacer(Modifier.height(12.dp))
+                                    ArtistDetailSection(stringResource(Res.string.about)) {
                                         ExpandableText(
                                             text = description,
                                             collapsedMaxLines = 6,
@@ -466,19 +439,7 @@ fun AboutArtistContent(
 
                             if (tags.isNotEmpty()) {
                                 item(key = "tags") {
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(top = 24.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.genres),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Spacer(Modifier.height(12.dp))
+                                    ArtistDetailSection(stringResource(Res.string.genres)) {
                                         LazyRow(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
@@ -503,19 +464,7 @@ fun AboutArtistContent(
                             val viewCount = info?.viewCount
                             if (!viewCount.isNullOrBlank()) {
                                 item(key = "views") {
-                                    Column(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
-                                                .padding(top = 24.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(Res.string.total_views),
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Spacer(Modifier.height(12.dp))
+                                    ArtistDetailSection(stringResource(Res.string.total_views)) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -648,5 +597,17 @@ private fun LastfmHintCard(
                 Text(stringResource(Res.string.lastfm_link_text))
             }
         }
+    }
+}
+
+@Composable
+private fun ArtistDetailSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        content()
     }
 }
