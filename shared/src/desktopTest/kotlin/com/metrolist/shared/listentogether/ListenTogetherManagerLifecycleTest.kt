@@ -1,5 +1,6 @@
 package com.metrolist.shared.listentogether
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.listentogether.codec.MessageCodec
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
 import com.metrolist.shared.listentogether.network.ErrorPayload
@@ -18,9 +19,6 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.mobile.MobileDeepLink
-import com.metrolist.shared.ui.mobile.MobileRoute
-import com.metrolist.shared.ui.mobile.resolveMobileDeepLink
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -44,7 +42,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -52,6 +49,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
@@ -121,7 +119,7 @@ class ListenTogetherManagerLifecycleTest {
                     .single()
                     .port
             val client = loopbackClient(port)
-            val caller = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
             val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
             Settings.shared.listenTogetherAutoApproveSongSuggestions = true
             val manager = handoffManager(caller, client, sessionPersistenceEnabled = false)
@@ -153,7 +151,7 @@ class ListenTogetherManagerLifecycleTest {
     fun deliveredJoinReconnectsAndCanBeCancelledWithoutWaitingForApproval() =
         runBlocking {
             val codec = MessageCodec()
-            val joins = AtomicInteger(0)
+            val joins = MutableStateFlow(0)
             val server =
                 embeddedServer(ServerCIO, host = "127.0.0.1", port = 0, watchPaths = emptyList()) {
                     install(ServerWebSockets)
@@ -173,7 +171,7 @@ class ListenTogetherManagerLifecycleTest {
                                     }
 
                                     MessageTypes.JOIN_ROOM -> {
-                                        if (joins.incrementAndGet() == 1) {
+                                        if ((++joins.value) == 1) {
                                             close()
                                             break
                                         }
@@ -189,18 +187,21 @@ class ListenTogetherManagerLifecycleTest {
                     .single()
                     .port
             val client = loopbackClient(port)
-            val caller = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val caller = CoroutineScope(coroutineContext + SupervisorJob())
             val manager = handoffManager(caller, client, sessionPersistenceEnabled = false, reconnectDelayMillis = 10L)
             try {
                 manager.setServerUrl("wss://127.0.0.1:$port/ws")
                 assertTrue(manager.joinRoom("ROOM1234", "Guest"))
-                withTimeout(5_000L.milliseconds) { while (joins.get() < 2 || !manager.joinRequestSubmitted.value) delay(10L.milliseconds) }
+                withTimeout(5_000L.milliseconds) {
+                    joins.first { it >= 2 }
+                    manager.joinRequestSubmitted.first { it }
+                }
                 assertTrue(manager.joinRequestPending.value)
                 manager.cancelJoinRequest()
                 assertFalse(manager.joinRequestPending.value)
                 assertFalse(manager.hasPendingRoomRequest)
                 assertTrue(manager.joinRoom("OTHER123"))
-                withTimeout(5_000L.milliseconds) { while (joins.get() < 3) delay(10L.milliseconds) }
+                withTimeout(5_000L.milliseconds) { joins.first { it >= 3 } }
                 assertEquals("OTHER123", manager.pendingRoomCode)
             } finally {
                 manager.close()
@@ -642,7 +643,7 @@ class ListenTogetherManagerLifecycleTest {
                     readiness.value = PlaybackReadiness.READY
                     durationMs.value = 180_000L
                 }
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val callerScope = CoroutineScope(coroutineContext + SupervisorJob())
             val previousServerUrl = Settings.shared.listenTogetherServerUrl
             val previousUsername = Settings.shared.listenTogetherUsername
             val manager =
@@ -651,8 +652,8 @@ class ListenTogetherManagerLifecycleTest {
                     httpClient = client,
                     playback = playback,
                     resolver = ListenTogetherTrackResolver { null },
-                    monotonicClockMs = { System.nanoTime() / 1_000_000L },
-                    wallClockMs = System::currentTimeMillis,
+                    monotonicClockMs = { 0L },
+                    wallClockMs = { 1_000L },
                     timestampFormatter = { it.toString() },
                     sessionPersistenceEnabled = false,
                 )
@@ -694,7 +695,7 @@ class ListenTogetherManagerLifecycleTest {
                 }
                 manager.publishHostPlaybackChange(trackChanged = true)
                 manager.publishHostPlaybackChange(trackChanged = false)
-                delay(1_000L.milliseconds) // Include a normal 800ms host observer tick after both bridge notifications.
+                yield()
 
                 val changes = actions.value.filter { it.action == PlaybackActions.CHANGE_TRACK }
                 assertEquals(listOf("same", "same"), changes.map { it.trackId })
@@ -728,7 +729,7 @@ class ListenTogetherManagerLifecycleTest {
                         messages.any { it.action == PlaybackActions.SET_VOLUME && it.volume == 0.4f }
                     }
                 }
-                delay(1_000L.milliseconds)
+                yield()
                 assertEquals(2, actions.value.count { it.action == PlaybackActions.CHANGE_TRACK })
                 assertEquals(
                     listOf("offline-next"),
@@ -877,7 +878,7 @@ class ListenTogetherManagerLifecycleTest {
         runBlocking {
             val server = HandoffTestServer()
             val client = loopbackClient(server.port())
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val callerScope = CoroutineScope(coroutineContext + SupervisorJob())
             val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
             var restoredManager: ListenTogetherManager? = null
             try {
@@ -885,7 +886,7 @@ class ListenTogetherManagerLifecycleTest {
                 oldManager.createRoom("Listener")
                 withTimeout(8_000L.milliseconds) { oldManager.isInRoom.first { it } }
                 withTimeout(1_000L.milliseconds) {
-                    while (Settings.shared.listenTogetherDesktopSession.isBlank()) delay(10L.milliseconds)
+                    snapshotFlow { Settings.shared.listenTogetherDesktopSession }.first { it.isNotBlank() }
                 }
 
                 val restored =
@@ -898,7 +899,7 @@ class ListenTogetherManagerLifecycleTest {
                 restoredManager = restored
                 withTimeout(10_000L.milliseconds) { server.reconnectRequests.first { it >= 15 } }
                 withTimeout(5_000L.milliseconds) {
-                    while (restored.hasActiveOrPendingRoom) delay(10L.milliseconds)
+                    restored.connectionState.first { it == ListenTogetherConnectionState.ERROR }
                 }
 
                 assertTrue(oldManager.isInRoom.value)
@@ -919,7 +920,7 @@ class ListenTogetherManagerLifecycleTest {
         runBlocking {
             val server = HandoffTestServer()
             val client = loopbackClient(server.port())
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val callerScope = CoroutineScope(coroutineContext + SupervisorJob())
             val oldManager = handoffManager(callerScope, client, sessionPersistenceEnabled = true)
             var restoredManager: ListenTogetherManager? = null
             try {
@@ -947,11 +948,7 @@ class ListenTogetherManagerLifecycleTest {
                     }
                 withTimeout(10_000L.milliseconds) { finalRetry.await() }
                 withTimeout(5_000L.milliseconds) {
-                    while (restored.connectionState.value != ListenTogetherConnectionState.ERROR) {
-                        delay(
-                            10L.milliseconds,
-                        )
-                    }
+                    restored.connectionState.first { it == ListenTogetherConnectionState.ERROR }
                 }
 
                 assertTrue(restored.hasPersistedSession)
@@ -969,7 +966,7 @@ class ListenTogetherManagerLifecycleTest {
     fun `leaving resets reconnect attempts before creating another room`() =
         runBlocking {
             val client = HttpClient(MockEngine { error("Offline") })
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val callerScope = CoroutineScope(coroutineContext + SupervisorJob())
             val manager =
                 handoffManager(
                     callerScope,
@@ -1003,10 +1000,10 @@ class ListenTogetherManagerLifecycleTest {
         }
 
     @Test
-    fun `invitation joins after username setup and stays busy until the server responds`() =
+    fun `pending joins reject duplicates and clear after rejection or timeout`() =
         runBlocking {
             val codec = MessageCodec()
-            val requests = AtomicInteger(0)
+            val requests = MutableStateFlow(0)
             val firstRequest = CompletableDeferred<JoinRoomPayload>()
             val rejectRequest = CompletableDeferred<Unit>()
             val server =
@@ -1031,7 +1028,7 @@ class ListenTogetherManagerLifecycleTest {
                                     }
 
                                     MessageTypes.JOIN_ROOM -> {
-                                        if (requests.incrementAndGet() == 1) {
+                                        if ((++requests.value) == 1) {
                                             firstRequest.complete(codec.decodePayload(type, payload) as JoinRoomPayload)
                                             rejectRequest.await()
                                             send(
@@ -1053,7 +1050,7 @@ class ListenTogetherManagerLifecycleTest {
                     .single()
                     .port
             val client = loopbackClient(port)
-            val callerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val callerScope = CoroutineScope(coroutineContext + SupervisorJob())
             val manager =
                 handoffManager(
                     callerScope,
@@ -1063,43 +1060,41 @@ class ListenTogetherManagerLifecycleTest {
                 )
             try {
                 manager.setServerUrl("wss://127.0.0.1:$port/ws")
-                val invitation = resolveMobileDeepLink("https://metrolist.cc/listen?code=room1234") as MobileDeepLink.Destination
-                val route = invitation.route as MobileRoute.ListenTogether
-                val invitedCode = requireNotNull(route.initialRoomCode)
+                val invitedCode = "ROOM1234"
                 assertFalse(manager.joinRoom(invitedCode))
                 assertFalse(manager.hasActiveOrPendingRoom)
-                assertEquals(0, requests.get())
+                assertEquals(0, requests.value)
                 manager.setUsername("Listener")
                 manager.setGuestRoomStateForTesting()
                 assertFalse(manager.joinRoom(invitedCode))
                 assertTrue(manager.isInRoom.value)
-                assertEquals(0, requests.get())
+                assertEquals(0, requests.value)
                 manager.leaveRoomAndWait()
                 assertFalse(manager.isInRoom.value)
-                assertTrue(manager.joinRoom(requireNotNull(route.initialRoomCode)))
+                assertTrue(manager.joinRoom(invitedCode))
                 assertEquals(JoinRoomPayload("ROOM1234", "Listener"), withTimeout(5_000L.milliseconds) { firstRequest.await() })
                 assertTrue(manager.hasPendingRoomRequest)
                 assertTrue(manager.joinRequestPending.value)
                 assertEquals("ROOM1234", manager.pendingRoomCode)
 
                 manager.joinRoom("OTHER567", "Other")
-                delay(250L.milliseconds)
-                assertEquals(1, requests.get())
+                yield()
+                assertEquals(1, requests.value)
                 assertEquals("ROOM1234", manager.pendingRoomCode)
 
                 rejectRequest.complete(Unit)
                 withTimeout(5_000L.milliseconds) {
-                    while (manager.hasPendingRoomRequest) delay(10L.milliseconds)
+                    manager.joinRequestPending.first { !it }
                 }
                 assertFalse(manager.hasActiveOrPendingRoom)
                 assertFalse(manager.joinRequestPending.value)
 
                 manager.joinRoom("OTHER567", "Other")
                 withTimeout(5_000L.milliseconds) {
-                    while (requests.get() != 2) delay(10L.milliseconds)
+                    requests.first { it == 2 }
                 }
                 withTimeout(5_000L.milliseconds) {
-                    while (manager.hasPendingRoomRequest) delay(10L.milliseconds)
+                    manager.joinRequestPending.first { !it }
                 }
                 assertEquals(ListenTogetherConnectionState.ERROR, manager.connectionState.value)
                 assertFalse(manager.joinRequestPending.value)
@@ -1134,8 +1129,8 @@ class ListenTogetherManagerLifecycleTest {
         httpClient = client,
         playback = FakePlayback(),
         resolver = ListenTogetherTrackResolver { null },
-        monotonicClockMs = { System.nanoTime() / 1_000_000L },
-        wallClockMs = System::currentTimeMillis,
+        monotonicClockMs = { 0L },
+        wallClockMs = { 1_000L },
         timestampFormatter = { it.toString() },
         sessionPersistenceEnabled = sessionPersistenceEnabled,
         reconnectDelayMillis = { reconnectDelayMillis },

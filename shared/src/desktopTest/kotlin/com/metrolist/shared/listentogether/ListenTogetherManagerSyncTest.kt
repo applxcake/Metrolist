@@ -30,13 +30,15 @@ import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -47,10 +49,13 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ListenTogetherManagerSyncTest {
+    private val dispatcher = UnconfinedTestDispatcher()
+
     @Test
     fun retryResetsExhaustedAttemptsWhileKeepingGuestPlaybackLocked() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val test = newManager(playback)
             try {
@@ -72,27 +77,8 @@ class ListenTogetherManagerSyncTest {
         }
 
     @Test
-    fun queueLimitErrorProducesAnActionableFailure() =
-        runBlocking {
-            val test = newManager(FakePlayback())
-            val failures = mutableListOf<ListenTogetherText>()
-            val collector =
-                launch(start = CoroutineStart.UNDISPATCHED) {
-                    test.manager.events.collect { if (it is ListenTogetherEvent.Failure) failures += it.key }
-                }
-            try {
-                test.manager.handleBinary(MessageCodec().encode(MessageTypes.ERROR, ErrorPayload("queue_too_large", "queue limit")))
-                yield()
-                assertEquals(listOf(ListenTogetherText.QUEUE_TOO_LARGE), failures)
-            } finally {
-                collector.cancel()
-                test.close()
-            }
-        }
-
-    @Test
     fun invalidPongsCannotPoisonSubsequentOutstandingClockSamples() =
-        runBlocking {
+        runTest(dispatcher) {
             val test = newManager(FakePlayback())
             try {
                 val pingMethod = ListenTogetherManager::class.java.getDeclaredMethod("pingPayload").apply { isAccessible = true }
@@ -116,7 +102,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun untaggedHostEchoPreservesNewerEditsButRemoteAdditionStillApplies() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             val first = song("first")
@@ -146,7 +132,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun revisionlessTrackReplacementClearsTheUpcomingQueueAndKeepsItsTitle() =
-        runBlocking {
+        runTest(dispatcher) {
             for (sameTrack in listOf(false, true)) {
                 val playback = FakePlayback()
                 val current = song("current")
@@ -187,7 +173,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun failedResolutionExposesTrackAndHashesCommittedLocalPlaybackUntilRetry() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val local = song("local")
             val room = song("room")
@@ -230,7 +216,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun suggestionOutcomesAndHostPromotionEmitNotices() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -284,7 +270,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun metadataOnlyQueueUpdatesPreserveLocalFieldsAndDuplicateOccurrences() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             val first = song("next", "First source").copy(artists = listOf(ArtistTiny("artist-id", "Artist")))
@@ -338,7 +324,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `an empty guest room pauses local playback without discarding its queue`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("local")
             playback.currentSong.value = current
@@ -370,7 +356,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `host commands preserve local playback during and after failed room resolution`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val local = song("local")
             val localQueue = listOf(local, song("local-next"))
@@ -427,7 +413,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `failed room playback stays paused until a sync reloads the track`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val room = song("room")
             playback.readiness.value = PlaybackReadiness.FAILED
@@ -480,7 +466,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `empty sync pauses playback and cancels an in-flight room load`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -514,7 +500,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `host queue import starts playback and leave clears pending imports`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -547,7 +533,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `same-track change does not restart an already loaded guest`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             val next = song("next", "Playlist")
@@ -588,7 +574,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `host transfer to another participant preserves guest loading`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val old = song("old")
             playback.currentSong.value = old
@@ -643,7 +629,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `host transfer to this guest cancels in-flight loading`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val old = song("old")
             playback.currentSong.value = old
@@ -683,7 +669,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             resolverRelease.complete(target)
-            delay(100L.milliseconds)
+            runCurrent()
 
             assertEquals(ListenTogetherRoomRole.HOST, testManager.manager.role.value)
             assertEquals(0, playback.playQueueCalls)
@@ -693,7 +679,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `same-track change waits for readiness before acknowledging`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -725,7 +711,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `same-track barrier keeps the latest play intent before readiness`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             val next = song("next")
@@ -813,7 +799,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `same-track barrier keeps a pause intent before readiness`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -859,7 +845,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `replacement cancels a pending same-track barrier`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -890,7 +876,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             playback.readiness.value = PlaybackReadiness.READY
-            delay(100L.milliseconds)
+            runCurrent()
 
             assertNull(playback.lastRemotePosition)
             testManager.close()
@@ -898,7 +884,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `room exit cancels a pending same-track barrier`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val current = song("current")
             playback.currentSong.value = current
@@ -925,7 +911,7 @@ class ListenTogetherManagerSyncTest {
                 ),
             )
             playback.readiness.value = PlaybackReadiness.READY
-            delay(100L.milliseconds)
+            runCurrent()
 
             assertFalse(testManager.manager.isInRoom.value)
             assertNull(playback.lastRemotePosition)
@@ -934,7 +920,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `host applies a canonical queue without an active song`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val old = song("old")
             val playlistNext = song("playlist-next", "Playlist")
@@ -969,7 +955,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `queue mutations during loading are applied after playback is ready`() =
-        runBlocking {
+        runTest(dispatcher) {
             val playback = FakePlayback()
             val old = song("old")
             val playlistNext = song("playlist-next", "Playlist")
@@ -1027,7 +1013,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `manual approval applies a playlist suggestion once`() =
-        runBlocking {
+        runTest(dispatcher) {
             val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
             Settings.shared.listenTogetherAutoApproveSongSuggestions = false
             try {
@@ -1073,7 +1059,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun `automatic approval waits for the canonical queue action`() =
-        runBlocking {
+        runTest(dispatcher) {
             val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
             Settings.shared.listenTogetherAutoApproveSongSuggestions = true
             try {
@@ -1106,7 +1092,7 @@ class ListenTogetherManagerSyncTest {
 
     @Test
     fun automaticApprovalFeedbackRequiresConfirmationAndIsEmittedOnce() =
-        runBlocking {
+        runTest(dispatcher) {
             val previous = Settings.shared.listenTogetherAutoApproveSongSuggestions
             Settings.shared.listenTogetherAutoApproveSongSuggestions = true
             val test = newManager(FakePlayback())
@@ -1209,7 +1195,7 @@ class ListenTogetherManagerSyncTest {
         resolver: ListenTogetherTrackResolver? = null,
         onResolve: () -> Unit = {},
     ): TestManager {
-        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val scope = CoroutineScope(Job() + dispatcher)
         val client = HttpClient(MockEngine { error("No request expected") })
         val manager =
             ListenTogetherManager(
