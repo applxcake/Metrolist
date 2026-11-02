@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state
 
 import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.utils.SystemLocale
 import com.metrolist.shared.utils.getSystemLanguage
 import java.util.Locale
 import kotlin.test.Test
@@ -39,6 +40,7 @@ class DesktopLocaleManagerTest {
     @Test
     fun applyingAppLanguageDoesNotReplaceSystemLocaleUsedForContent() {
         val previousDefault = Locale.getDefault()
+        val previousSystemLocale = SystemLocale.current
         val systemLocale = DesktopLocaleManager.systemLocale
         val appLanguage =
             DesktopLocaleManager
@@ -54,6 +56,7 @@ class DesktopLocaleManagerTest {
             assertEquals(systemLocale.language, getSystemLanguage())
         } finally {
             Locale.setDefault(previousDefault)
+            SystemLocale.current = previousSystemLocale
         }
     }
 }

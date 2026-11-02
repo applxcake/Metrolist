@@ -3,8 +3,8 @@ package com.metrolist.desktop.utils
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,6 +18,7 @@ class DesktopSingleInstanceTest {
         val payloads = (1..20).map { "https://music.youtube.com/watch?v=$it&payload=" + "x".repeat(100_000) }
         val received = ConcurrentLinkedQueue<String?>()
         val delivered = CountDownLatch(payloads.size)
+        val senders = Executors.newFixedThreadPool(4)
         try {
             assertTrue(
                 owner.acquire {
@@ -27,12 +28,13 @@ class DesktopSingleInstanceTest {
             )
             payloads
                 .map { payload ->
-                    thread { assertFalse(SingleInstanceLock(directory, "test").acquire(payload) {}) }
-                }.forEach { it.join() }
+                    senders.submit { assertFalse(SingleInstanceLock(directory, "test").acquire(payload) {}) }
+                }.forEach { it.get(10, TimeUnit.SECONDS) }
             assertTrue(delivered.await(10, TimeUnit.SECONDS))
             assertEquals(payloads.toSet(), received.toSet())
             assertEquals(payloads.size, received.size)
         } finally {
+            senders.shutdownNow()
             owner.release()
             directory.toFile().deleteRecursively()
         }

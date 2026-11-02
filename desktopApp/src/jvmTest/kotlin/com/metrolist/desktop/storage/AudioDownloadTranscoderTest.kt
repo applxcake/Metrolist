@@ -44,23 +44,9 @@ class AudioDownloadTranscoderTest {
                     genre = "Electronic",
                 )
 
-            try {
-                runBlocking { AudioDownloadTranscoder.transcodeToM4a(source, destination, song) }
-            } catch (_: UnsatisfiedLinkError) {
-                return
-            } catch (_: NoClassDefFoundError) {
-                return
-            }
-
+            runBlocking { AudioDownloadTranscoder.transcodeToM4a(source, destination, song) }
             assertTrue(destination.length() > 1024)
-            val grabber =
-                try {
-                    FFmpegFrameGrabber(destination)
-                } catch (_: UnsatisfiedLinkError) {
-                    return
-                } catch (_: NoClassDefFoundError) {
-                    return
-                }
+            val grabber = FFmpegFrameGrabber(destination)
             try {
                 grabber.start()
                 assertEquals("aac", grabber.audioCodecName)

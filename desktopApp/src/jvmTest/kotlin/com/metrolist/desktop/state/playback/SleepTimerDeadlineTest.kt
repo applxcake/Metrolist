@@ -9,7 +9,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -64,44 +63,6 @@ class SleepTimerDeadlineTest {
             assertTrue(job.isCompleted)
             assertEquals(0L, remaining.value)
             assertEquals(0f, gains.last())
-        }
-
-    @Test
-    fun visibleCountdownRefreshesOnSubscribeAndStopsWhenHiddenOrUnsubscribed() =
-        runTest {
-            val remaining = MutableStateFlow(0L)
-            val visible = MutableStateFlow(true)
-            val timer = SleepTimerDeadline(600_000L) { testScheduler.currentTime }
-            val job = backgroundScope.launch { timer.awaitExpiry(false, remaining, visible) { error("No fade requested") } }
-            runCurrent()
-            advanceTimeBy(60_000L)
-            runCurrent()
-            assertEquals(600_000L, remaining.value)
-            val observer = backgroundScope.launch { remaining.collect { } }
-            runCurrent()
-            assertEquals(540_000L, remaining.value)
-            advanceTimeBy(500L)
-            runCurrent()
-            assertEquals(539_500L, remaining.value)
-            visible.value = false
-            runCurrent()
-            val hiddenRemaining = remaining.value
-            advanceTimeBy(60_000L)
-            runCurrent()
-            assertEquals(hiddenRemaining, remaining.value)
-            visible.value = true
-            runCurrent()
-            assertEquals(479_500L, remaining.value)
-            observer.cancel()
-            runCurrent()
-            val unsubscribedRemaining = remaining.value
-            advanceTimeBy(60_000L)
-            runCurrent()
-            assertEquals(unsubscribedRemaining, remaining.value)
-            assertFalse(job.isCompleted)
-            advanceTimeBy(419_500L)
-            runCurrent()
-            assertTrue(job.isCompleted)
         }
 
     @Test

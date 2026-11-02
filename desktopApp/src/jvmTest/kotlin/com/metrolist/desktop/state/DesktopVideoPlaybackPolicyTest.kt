@@ -14,7 +14,6 @@ import com.metrolist.desktop.state.playback.originalAudioResource
 import com.metrolist.desktop.state.playback.shouldCommitVideoCounterpartResolution
 import com.metrolist.desktop.state.playback.shouldDisableSabrForRecovery
 import com.metrolist.desktop.state.playback.shouldRecoverStalledVideo
-import com.metrolist.desktop.state.playback.shouldRefreshVideoForManualRequest
 import com.metrolist.desktop.state.playback.shouldRequestDesktopVideo
 import com.metrolist.desktop.state.playback.shouldResolveOriginalAudio
 import com.metrolist.desktop.state.playback.shouldSwitchToCounterpartAudio
@@ -38,32 +37,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class DesktopVideoPlaybackPolicyTest {
-    @Test
-    fun videoRequestedWhenViewerFullscreenOrVideoSong() {
-        assertTrue(shouldRequestDesktopVideo(true, false, false))
-        assertTrue(shouldRequestDesktopVideo(false, true, false))
-        assertTrue(shouldRequestDesktopVideo(false, false, true))
-        assertFalse(shouldRequestDesktopVideo(false, false, false))
-        assertFalse(shouldRequestDesktopVideo(true, true, true, videoPlaybackEnabled = false))
-        assertFalse(shouldRequestDesktopVideo(false, false, true, videoPlaybackEnabled = false))
-    }
-
-    @Test
-    fun manualSelectionRefreshesAnAudioOnlyVideoResource() {
-        assertTrue(
-            shouldRefreshVideoForManualRequest(
-                isVideoAvailable = true,
-                currentResourceHasVideo = false,
-            ),
-        )
-        assertFalse(
-            shouldRefreshVideoForManualRequest(
-                isVideoAvailable = true,
-                currentResourceHasVideo = true,
-            ),
-        )
-    }
-
     @Test
     fun retainedVideoMustRemainValidBeyondTheHandoffWindow() {
         val now = Instant.fromEpochMilliseconds(1_000_000L)

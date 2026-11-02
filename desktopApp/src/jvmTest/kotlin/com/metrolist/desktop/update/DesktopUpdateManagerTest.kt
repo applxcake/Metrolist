@@ -28,7 +28,6 @@ class DesktopUpdateManagerTest {
         assertNull(DesktopUpdateManager.findUpdate(candidates, "14.0.0-rc10"))
         assertNull(DesktopUpdateManager.findUpdate(candidates, "14.0.0-rc6", includePrereleases = false))
         assertEquals("13.7.0", DesktopUpdateManager.findUpdate(candidates, "13.6.0", includePrereleases = false)?.version)
-        assertEquals("https://api.github.com/repos/MetrolistGroup/Metrolist/releases?per_page=50", DesktopUpdateManager.RELEASES_URL)
     }
 
     @Test

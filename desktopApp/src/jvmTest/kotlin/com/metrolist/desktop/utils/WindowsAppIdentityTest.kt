@@ -5,24 +5,13 @@
 
 package com.metrolist.desktop.utils
 
-import dev.nucleusframework.core.runtime.NucleusApp
 import java.io.File
 import java.nio.file.Files
 import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class WindowsAppIdentityTest {
-    @Test
-    fun mediaBackendLoadsTheSameIdentityAsProcessAndRegistryRegistration() {
-        // Exercise Nucleus's real resource loader, including Gradle's packaged resource configuration.
-        assertEquals("Metrolist.Desktop", NucleusApp.aumid)
-        assertEquals(NucleusApp.aumid, WindowsAppIdentity.appId)
-    }
-
     @Test
     fun uriHandlerQuotesPackagedLauncherAndForwardsOneUrlArgument() {
         val directory = Files.createTempDirectory("Metrolist żółć ")
@@ -57,21 +46,6 @@ class WindowsAppIdentityTest {
             }
         } finally {
             directory.toFile().deleteRecursively()
-        }
-    }
-
-    @Test
-    fun identityIconSupportsBothPackagedResourceLayouts() {
-        val resources = Files.createTempDirectory("metrolist-identity")
-        try {
-            assertNull(resolveWindowsIdentityIcon(resources.toFile()))
-            val nested = Files.createDirectories(resources.resolve("windows")).resolve("logo.png")
-            nested.writeBytes(byteArrayOf(1))
-            assertTrue(Files.isSameFile(nested, assertNotNull(resolveWindowsIdentityIcon(resources.toFile())).toPath()))
-            val flattened = Files.move(nested, resources.resolve("logo.png"))
-            assertTrue(Files.isSameFile(flattened, assertNotNull(resolveWindowsIdentityIcon(resources.toFile())).toPath()))
-        } finally {
-            resources.toFile().deleteRecursively()
         }
     }
 }

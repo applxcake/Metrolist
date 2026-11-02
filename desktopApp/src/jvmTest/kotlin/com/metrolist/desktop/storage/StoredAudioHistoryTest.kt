@@ -38,6 +38,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StoredAudioHistoryTest {
+    private val originalNetworkState = PlaybackNetworkStateStore.current
     private val song = SongItem("dQw4w9WgXcQ", "Song", null, emptyList(), null)
 
     @BeforeTest
@@ -50,7 +51,7 @@ class StoredAudioHistoryTest {
 
     @AfterTest
     fun restoreSettings() {
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(""))
+        PlaybackNetworkStateStore.publish(originalNetworkState)
         Settings.replaceSharedForTest(null)
     }
 

@@ -8,7 +8,7 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.PropertiesSettings
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -50,11 +50,11 @@ class PlaybackCachePromotionTest {
                 val resource =
                     PlaybackResource(id, "http://127.0.0.1:${server.address.port}/media", emptyMap(), null, null, mimeType = "audio/mp4")
                 SongCacheManager.cacheSong(SongItem(id, "Track", null, listOf(ArtistTiny(null, "Artist")), null), resource)
-                withTimeout(5000) { while (!SongCacheManager.isSongCached(id)) delay(10) }
+                withTimeout(5000) { SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == id } } }
                 val file = File(checkNotNull(SongCacheManager.getCachedFilePath(id)))
                 assertContentEquals(bytes, file.readBytes())
                 SongCacheManager.cacheSong(SongItem(secondId, "Track", null, emptyList(), null), resource.copy(videoId = secondId))
-                withTimeout(5000) { while (!SongCacheManager.isSongCached(secondId)) delay(10) }
+                withTimeout(5000) { SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == secondId } } }
                 assertTrue(SongCacheManager.isSongCached(id))
                 assertTrue(
                     runCatching {
@@ -83,7 +83,7 @@ class PlaybackCachePromotionTest {
         }
 
     @Test
-    fun deferredSourceDoesNotHoldTheCacheDownloadMutex() =
+    fun deferredSourceDoesNotHoldTheCacheDownloadMutex(): Unit =
         runBlocking {
             Settings.replaceSharedForTest(Settings(PropertiesSettings(Properties())))
             val previousLimit = SongCacheManager.getMaxCacheSizeMB()
@@ -110,10 +110,10 @@ class PlaybackCachePromotionTest {
                 }
                 withTimeout(5000) { waiting.await() }
                 SongCacheManager.cacheSong(song.copy(id = other), resource.copy(videoId = other))
-                withTimeout(5000) { while (!SongCacheManager.isSongCached(other)) delay(10) }
+                withTimeout(5000) { SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == other } } }
                 assertFalse(SongCacheManager.isSongCached(id))
                 ready.complete(Unit)
-                withTimeout(5000) { while (!SongCacheManager.isSongCached(id)) delay(10) }
+                withTimeout(5000) { SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == id } } }
             } finally {
                 SongCacheManager.removeSongFromCache(id)
                 SongCacheManager.removeSongFromCache(other)
@@ -147,7 +147,7 @@ class PlaybackCachePromotionTest {
                 capture.record(0, bytes, bytes.size.toLong())
                 SongCacheManager.cacheSong(SongItem(id, "Track", null, listOf(ArtistTiny("artist", "Artist")), null), resource)
                 withTimeout(5000) {
-                    while (!SongCacheManager.isSongCached(id)) delay(10)
+                    SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == id } }
                 }
                 assertFalse(SongCacheManager.copyCachedAudio(resource.copy(itag = 141), destination))
                 assertTrue(SongCacheManager.copyCachedAudio(resource, destination))

@@ -12,12 +12,10 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import java.util.Properties
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -40,7 +38,7 @@ class DesktopCastPlaybackTest {
 
     @Test
     fun uncastableNextTrackDisconnectsAndReturnsTheQueueDecisionForLocalPlayback() =
-        runBlocking {
+        runTest {
             withPlayback { playback, manager, state, current, next ->
                 val decision = playback.advance(current, RepeatMode.OFF) { error("Queue already has a next track") }
                 assertEquals(PlaybackQueueDecision(PlaybackQueueAction.PLAY_NEXT, next), decision)
@@ -53,7 +51,7 @@ class DesktopCastPlaybackTest {
 
     @Test
     fun supersededCastDoesNotDisconnectOrAdvanceAfterResolutionFails() =
-        runBlocking {
+        runTest {
             withPlayback(supersedeDuringFetch = true) { playback, manager, _, current, _ ->
                 assertNull(playback.advance(current, RepeatMode.OFF) {})
                 assertTrue(manager.state.value.isConnected)
@@ -62,11 +60,11 @@ class DesktopCastPlaybackTest {
             }
         }
 
-    private suspend fun withPlayback(
+    private suspend fun TestScope.withPlayback(
         supersedeDuringFetch: Boolean = false,
         block: suspend (DesktopCastPlayback, JvmCastManager, MutableStateFlow<CastState>, SongItem, SongItem) -> Unit,
     ) {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scope = backgroundScope
         val manager = JvmCastManager(scope, { error("No discovery") }, { emptyList() }, "test", Settings(PropertiesSettings(Properties())))
 
         @Suppress("UNCHECKED_CAST")

@@ -17,7 +17,7 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.PropertiesSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -59,6 +59,7 @@ class DesktopCrossfadeProgressTest {
             val started = CompletableDeferred<Unit>()
             val cancelled = CompletableDeferred<Unit>()
             val fetched = CopyOnWriteArrayList<String>()
+            val completedFetches = Channel<Unit>(Channel.UNLIMITED)
             var allowed = true
             val transitions =
                 DesktopQueueTransitions(
@@ -76,6 +77,7 @@ class DesktopCrossfadeProgressTest {
                                 cancelled.complete(Unit)
                             }
                         }
+                        completedFetches.send(Unit)
                         null
                     },
                     onSongChanged = { _, _ -> },
@@ -89,7 +91,7 @@ class DesktopCrossfadeProgressTest {
                 transitions.queueChanged()
                 withTimeout(5_000L) { cancelled.await() }
                 transitions.nearEnd(inserted, gapless = true)
-                withTimeout(5_000L) { while (fetched.size < 2) delay(1) }
+                withTimeout(5_000L) { completedFetches.receive() }
                 assertEquals(listOf("in", "inserted"), fetched)
                 allowed = false
                 transitions.queueChanged()
@@ -142,6 +144,7 @@ class DesktopCrossfadeProgressTest {
                     fetchSource = { _, _ -> null },
                 )
             var fetches = 0
+            val completedFetches = Channel<Unit>(Channel.UNLIMITED)
             val transitions =
                 DesktopQueueTransitions(
                     this,
@@ -150,6 +153,7 @@ class DesktopCrossfadeProgressTest {
                     video,
                     fetch = {
                         fetches++
+                        completedFetches.send(Unit)
                         null
                     },
                     onSongChanged = { _, _ -> },
@@ -157,15 +161,16 @@ class DesktopCrossfadeProgressTest {
                 )
             try {
                 transitions.nearEnd(incoming, gapless = false)
-                withTimeout(5_000) { while (fetches < 1) delay(1) }
+                withTimeout(5_000) { completedFetches.receive() }
                 repeat(100) { transitions.nearEnd(incoming, gapless = false) }
                 assertEquals(1, fetches)
                 queue.setQueue(listOf(outgoing, incoming), 0)
                 transitions.nearEnd(incoming, gapless = false)
-                withTimeout(5_000) { while (fetches < 2) delay(1) }
+                withTimeout(5_000) { completedFetches.receive() }
                 assertEquals(2, fetches)
             } finally {
                 transitions.cancel()
+                video.close()
                 player.release()
             }
         }

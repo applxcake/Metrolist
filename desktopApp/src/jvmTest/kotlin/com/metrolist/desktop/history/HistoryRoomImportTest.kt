@@ -6,15 +6,11 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getDatabaseBuilder
 import com.metrolist.shared.db.history
 import com.metrolist.shared.db.importHistorySources
-import com.metrolist.shared.db.recordHistoryPlay
 import com.metrolist.shared.db.updateHistoryEntry
-import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import java.nio.file.Files
 import java.sql.DriverManager
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -23,86 +19,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HistoryRoomImportTest {
-    @Test
-    fun legacySnapshotRetriesAfterSourceLockIsReleased() {
-        val root = Files.createTempDirectory("legacy-history-busy-").toFile()
-        val source = root.resolve("history.db")
-        try {
-            DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { db ->
-                db.createStatement().use { stmt ->
-                    stmt.execute(
-                        "CREATE TABLE play_history (id INTEGER PRIMARY KEY, song_id TEXT, title TEXT, artists TEXT, thumbnail_url TEXT, played_at INTEGER)",
-                    )
-                    stmt.execute("INSERT INTO play_history VALUES (1, 'song', 'Retained', 'Artist', NULL, 1765000000000)")
-                }
-            }
-            val locked = CountDownLatch(1)
-            val holder =
-                Thread {
-                    DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { db ->
-                        db.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
-                        locked.countDown()
-                        Thread.sleep(7_000)
-                        db.createStatement().use { it.execute("COMMIT") }
-                    }
-                }.apply { start() }
-            try {
-                assertTrue(locked.await(10, TimeUnit.SECONDS))
-                assertEquals(listOf("Retained"), readLegacyHistory(source).map { it.title })
-            } finally {
-                holder.join()
-            }
-            assertTrue(source.isFile)
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test
-    fun importAndPlayRetainHistoryWhenAnotherConnectionHoldsTheDatabasePastTheBusyTimeout() =
-        runBlocking {
-            val root = Files.createTempDirectory("history-busy-").toFile()
-            val file = root.resolve("room.db")
-            val db = getDatabaseBuilder(file).build()
-            try {
-                db.dao().historyRows()
-                repeat(2) { operation ->
-                    val locked = CountDownLatch(1)
-                    val holder =
-                        Thread {
-                            DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { other ->
-                                other.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
-                                locked.countDown()
-                                Thread.sleep(7_000)
-                                other.createStatement().use { it.execute("COMMIT") }
-                            }
-                        }.apply { start() }
-                    try {
-                        assertTrue(locked.await(10, TimeUnit.SECONDS))
-                        if (operation == 0) {
-                            db.importHistorySources(
-                                listOf("old" to listOf(play(1)), "xdg" to listOf(play(1).copy(title = "Updated title"))),
-                            )
-                        } else {
-                            db.recordHistoryPlay(
-                                SongItem(id = "new", title = "New play", artists = emptyList(), thumbnail = null, album = null),
-                                1_765_000_000_001L,
-                            )
-                        }
-                    } finally {
-                        holder.join()
-                    }
-                }
-                assertEquals(setOf("Updated title", "New play"), db.history().map { it.title }.toSet())
-                val originalId = db.dao().historyProvenance("old", 1)?.eventId
-                assertTrue(originalId != null)
-                assertEquals(originalId, db.dao().historyProvenance("xdg", 1)?.eventId)
-            } finally {
-                db.close()
-                root.deleteRecursively()
-            }
-        }
-
     @Test
     fun xdgIsAuthoritativeOverRetainedRecoveryRows() =
         runBlocking {

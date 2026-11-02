@@ -7,12 +7,14 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
+import java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -52,7 +54,7 @@ class DownloadStreamingTest {
                     PlaybackResource(oldId, "$url/old", emptyMap(), null, null, mimeType = "audio/mp4"),
                 )
                 withTimeout(10_000) {
-                    while (!SongCacheManager.isSongCached(oldId)) delay(10)
+                    SongCacheManager.cachedSongs.first { songs -> songs.any { it.songId == oldId } }
                 }
                 val index = SongCacheManager.cacheDir.resolve("cache_index_v1.json")
                 val savedIndex = index.readText()
@@ -109,18 +111,21 @@ class DownloadStreamingTest {
                 it.responseBody.write(block)
                 it.responseBody.flush()
                 firstBytesSent.countDown()
-                finishBody.await(10, TimeUnit.SECONDS)
+                finishBody.await()
                 it.responseBody.write(block)
             }
         }
+        directory.mkdirs()
+        val watcher = directory.toPath().fileSystem.newWatchService()
+        directory.toPath().register(watcher, ENTRY_CREATE, ENTRY_MODIFY)
         server.start()
         val job = async(Dispatchers.IO) { download("http://127.0.0.1:${server.address.port}/media", name) }
         try {
             assertTrue(firstBytesSent.await(5, TimeUnit.SECONDS))
-            withTimeout(3_000.milliseconds) {
-                while (directory.listFiles().orEmpty().none { it.name.startsWith(name) && it.length() > 0 }) {
-                    delay(10.milliseconds)
-                }
+            while (directory.listFiles().orEmpty().none { it.name.startsWith(name) && it.length() > 0 }) {
+                val event = checkNotNull(watcher.poll(10, TimeUnit.SECONDS)) { "Download did not write its partial file" }
+                event.pollEvents()
+                check(event.reset())
             }
             finishBody.countDown()
             val result = assertNotNull(withTimeout(5_000.milliseconds) { job.await() })
@@ -130,6 +135,7 @@ class DownloadStreamingTest {
             finishBody.countDown()
             job.cancelAndJoin()
             server.stop(0)
+            watcher.close()
             directory
                 .listFiles()
                 .orEmpty()
