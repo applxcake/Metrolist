@@ -1129,9 +1129,7 @@
     <string name="skip_silence_desc">Pomija wykrytą ciszę w utworach</string>
     <string name="token_login_title">Zaawansowane opcje logowania</string>
     <string name="token_login_show_token">Pokaż token</string>
-    <string name="token_login_hide_token">Ukryj token</string>
     <string name="token_login_sensitive_warning_title">Poufne dane</string>
-    <string name="token_login_sensitive_warning">Ten token może przyznać dostęp do Twojego konta YouTube. Zachowaj go w tajemnicy.\nUwaga: zrzuty ekranu są blokowane, gdy token jest widoczny.</string>
     <string name="token_adv_login_description">Używaj tego tylko wtedy, gdy standardowe logowanie do YouTube nie działa. Wklej kompletny token InnerTube, aby zalogować się lub zastąpić token zapisany na tym urządzeniu.</string>
     <string name="token_login_token_label">Token logowania</string>
     <string name="token_login_token_placeholder">Wklej tutaj swój token w całości…</string>

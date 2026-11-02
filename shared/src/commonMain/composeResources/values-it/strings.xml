@@ -1003,7 +1003,6 @@
     <string name="stop_downloading">Ferma il download</string>
     <string name="update_downloading_manager">Scaricando il gestore degli aggiornamenti</string>
     <string name="listen_together_blocked_users">Utenti bloccati</string>
-    <string name="token_login_sensitive_warning">Questo token permette di accedere al tuo account YouTube. Non condividerlo. Gli screenshot sono bloccati quando il token è visibile.</string>
     <string name="discord_account_section">Account</string>
     <string name="account_retry_cleanup">Riprova pulizia</string>
     <string name="create_backup_desc">Esporta tutte le impostazioni, account, credenziali e dati della libreria</string>
@@ -1178,7 +1177,6 @@
     <string name="skip_silence_desc">Salta i silenzi dei brani</string>
     <string name="token_login_title">Accesso avanzato</string>
     <string name="token_login_show_token">Mostra token</string>
-    <string name="token_login_hide_token">Nascondi token</string>
     <string name="token_login_sensitive_warning_title">Dati sensibili</string>
     <string name="token_adv_login_description">Usa questa opzione se il login non funziona. Incolla il token InnerTube per accedere o sostituire il token salvato su questo dispositivo.</string>
     <string name="token_login_token_label">Token di login</string>

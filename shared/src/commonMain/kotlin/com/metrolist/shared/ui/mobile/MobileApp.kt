@@ -126,7 +126,6 @@ import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.liked_songs
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.loading
-import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
@@ -138,25 +137,12 @@ import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queued_downloads
 import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_diagnostic_logging_description
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.sign_in
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.generated.resources.subscribed_to_artist
-import com.metrolist.shared.generated.resources.token_adv_login_description
-import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
-import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
-import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
-import com.metrolist.shared.generated.resources.token_login_hide_token
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning_generic
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
-import com.metrolist.shared.generated.resources.token_login_show_token
-import com.metrolist.shared.generated.resources.token_login_title
-import com.metrolist.shared.generated.resources.token_login_token_label
-import com.metrolist.shared.generated.resources.token_login_token_placeholder
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.listentogether.ListenTogetherManager
@@ -184,7 +170,6 @@ import com.metrolist.shared.state.toggleArtistSubscription
 import com.metrolist.shared.storage.isAvailableCachedAudio
 import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
-import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AccountPopupDialog
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
@@ -1476,7 +1461,6 @@ fun MobileApp(
 
                             MobileRoute.TokenLogin -> {
                                 TokenLoginScreen(
-                                    text = mobileTokenLoginText(),
                                     onNavigateBack = {
                                         back()
                                         homeViewModel.refresh {}
@@ -1885,23 +1869,3 @@ fun MobileApp(
         }
     }
 }
-
-@Composable
-private fun mobileTokenLoginText(): TokenLoginText =
-    TokenLoginText(
-        title = stringResource(Res.string.token_login_title),
-        back = stringResource(Res.string.back),
-        parsedCookieMissingAuthError = stringResource(Res.string.token_login_error_parsed_missing_auth),
-        emptyCookieError = stringResource(Res.string.token_login_error_empty_cookie),
-        missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
-        loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
-        sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
-        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning_generic),
-        description = stringResource(Res.string.token_adv_login_description),
-        showToken = stringResource(Res.string.token_login_show_token),
-        hideToken = stringResource(Res.string.token_login_hide_token),
-        tokenLabel = stringResource(Res.string.token_login_token_label),
-        tokenPlaceholder = stringResource(Res.string.token_login_token_placeholder),
-        signIn = stringResource(Res.string.sign_in),
-        saveChanges = stringResource(Res.string.save_changes),
-    )

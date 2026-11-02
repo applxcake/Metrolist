@@ -235,7 +235,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.account_sign_in
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
 import com.metrolist.shared.generated.resources.added_songs_to_playlist
@@ -253,7 +252,6 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_mes
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
-import com.metrolist.shared.generated.resources.login_failed_with_error
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.menu_stop
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab
@@ -261,19 +259,7 @@ import com.metrolist.shared.generated.resources.mysterious_fourth_tab_descriptio
 import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
-import com.metrolist.shared.generated.resources.save_changes
 import com.metrolist.shared.generated.resources.search
-import com.metrolist.shared.generated.resources.token_adv_login_description
-import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
-import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
-import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
-import com.metrolist.shared.generated.resources.token_login_hide_token
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning
-import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
-import com.metrolist.shared.generated.resources.token_login_show_token
-import com.metrolist.shared.generated.resources.token_login_title
-import com.metrolist.shared.generated.resources.token_login_token_label
-import com.metrolist.shared.generated.resources.token_login_token_placeholder
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_available_message
@@ -300,7 +286,6 @@ import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
-import com.metrolist.shared.ui.TokenLoginText
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
@@ -2272,24 +2257,6 @@ fun getEntryProvider(
         entry<Screen.TokenLogin>(metadata = navTabMetadata) {
             val miniPlayerInset = LocalMiniPlayerBottomInset.current
             TokenLoginScreen(
-                text =
-                    TokenLoginText(
-                        title = stringResource(Res.string.token_login_title),
-                        back = stringResource(Res.string.back),
-                        parsedCookieMissingAuthError = stringResource(Res.string.token_login_error_parsed_missing_auth),
-                        emptyCookieError = stringResource(Res.string.token_login_error_empty_cookie),
-                        missingAuthCookieError = stringResource(Res.string.token_login_error_missing_auth_cookie),
-                        loginFailed = stringResource(Res.string.login_failed_with_error, stringResource(Res.string.error)),
-                        sensitiveWarningTitle = stringResource(Res.string.token_login_sensitive_warning_title),
-                        sensitiveWarning = stringResource(Res.string.token_login_sensitive_warning),
-                        description = stringResource(Res.string.token_adv_login_description),
-                        showToken = stringResource(Res.string.token_login_show_token),
-                        hideToken = stringResource(Res.string.token_login_hide_token),
-                        tokenLabel = stringResource(Res.string.token_login_token_label),
-                        tokenPlaceholder = stringResource(Res.string.token_login_token_placeholder),
-                        signIn = stringResource(Res.string.account_sign_in),
-                        saveChanges = stringResource(Res.string.save_changes),
-                    ),
                 onNavigateBack = { navigator.goBack() },
                 bottomContentPadding = miniPlayerInset,
             )

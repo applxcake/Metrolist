@@ -1094,9 +1094,7 @@
     <string name="skip_silence_desc">Derulează rapid prin părțile fără sunet ale melodiilor</string>
     <string name="token_login_title">Autentificare avansată</string>
     <string name="token_login_show_token">Afișează tokenul</string>
-    <string name="token_login_hide_token">Ascunde tokenul</string>
     <string name="token_login_sensitive_warning_title">Date sensibile</string>
-    <string name="token_login_sensitive_warning">Acest token poate oferi acces la contul tău YouTube. Păstrează-l privat. Capturile de ecran sunt blocate cât timp tokenul este vizibil.</string>
     <string name="token_adv_login_description">Folosește această opțiune doar dacă autentificarea standard YouTube nu funcționează. Lipește un token InnerTube complet pentru a te autentifica sau pentru a înlocui tokenul salvat pe acest dispozitiv.</string>
     <string name="token_login_token_label">Token de autentificare</string>
     <string name="token_login_token_placeholder">Lipește tokenul complet aici…</string>

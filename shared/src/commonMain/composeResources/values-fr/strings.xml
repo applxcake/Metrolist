@@ -825,7 +825,6 @@
     <string name="token_login_title">Connexion avancée</string>
     <string name="token_adv_login_description">Utilisez cette méthode uniquement si la connexion standard à YouTube ne fonctionne pas. Collez un jeton InnerTube complet pour vous connecter ou remplacez le jeton sauvegardé sur cet appareil.</string>
     <string name="token_login_sensitive_warning_title">Données sensibles</string>
-    <string name="token_login_sensitive_warning">Ce jeton donne accès à votre compte YouTube. Ne le partagez pas. Les captures d\u0027écran sont bloquées tant que le jeton est visible.</string>
     <string name="account_sign_in">Se connecter</string>
     <string name="menu_sign_in">Connexion…</string>
     <string name="token_login_token_label">Jeton de connexion</string>
@@ -1441,7 +1440,6 @@
     <string name="device_connect_sync_too_large">La file d\u0027attente est trop longue pour être synchronisée.</string>
     <string name="device_connect_sync_stale_queue">La file d\u0027attente a changé. Réessayez.</string>
     <string name="token_login_show_token">Afficher le jeton</string>
-    <string name="token_login_hide_token">Masquer le jeton</string>
     <string name="token_login_token_placeholder">Collez votre jeton complet ici…</string>
     <string name="token_login_error_empty_cookie">Le champ ne peut être vide</string>
     <string name="onboarding_privacy_policy">Lire notre politique de confidentialité</string>

@@ -865,9 +865,7 @@
     <string name="prevent_duplicate_tracks_in_queue">Cegah lagu duplikat dalam antrean</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Ketika menambahkan lagu ke antrean, hapus lagu tersebut dari posisi sebelumnya jika sudah ada</string>
     <string name="token_login_show_token">Tampilkan token</string>
-    <string name="token_login_hide_token">Sembunyikan token</string>
     <string name="token_login_sensitive_warning_title">Data sensitif</string>
-    <string name="token_login_sensitive_warning">Token ini dapat mengakses akun YouTube anda. Jaga kerahasiaannya. Screenshots diblokir ketika token sedang ditampilkan.</string>
     <string name="token_login_error_empty_cookie">Cookie tidak boleh kosong</string>
     <string name="save_changes">Simpan perubahan</string>
     <string name="widget_music_player">Pemutar musik</string>

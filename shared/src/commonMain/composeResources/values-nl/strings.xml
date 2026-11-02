@@ -818,9 +818,7 @@
     <string name="skip_silence_desc">Door de stille stukken van nummers spoelen</string>
     <string name="token_login_title">Geavanceerde aanmelding</string>
     <string name="token_login_show_token">Laat token zien</string>
-    <string name="token_login_hide_token">Token verbergen</string>
     <string name="token_login_sensitive_warning_title">Gevoelige data</string>
-    <string name="token_login_sensitive_warning">Met dit token kun je toegang krijgen tot je YouTube account. Houd het privé. Screenshots worden geblokkeerd als het token zichtbaar is.</string>
     <string name="token_adv_login_description">Gebruik dit alleen als het standaard inloggen via YouTube niet werkt. Plak een volledig InnerTube token om in te loggen of om het token te vervangen dat op dit apparaat is opgeslagen.</string>
     <string name="token_login_token_label">Aanmeld token</string>
     <string name="token_login_token_placeholder">Plak je volledige token hier…</string>

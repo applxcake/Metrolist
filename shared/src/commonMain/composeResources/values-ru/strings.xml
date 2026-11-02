@@ -1128,9 +1128,7 @@
     <string name="skip_silence_desc">Перемотка сквозь тихие части песен</string>
     <string name="token_login_title">Расширенный вход</string>
     <string name="token_login_show_token">Показать токен</string>
-    <string name="token_login_hide_token">Спрятать токен</string>
     <string name="token_login_sensitive_warning_title">Конфиденциальные данные</string>
-    <string name="token_login_sensitive_warning">Данный токен может дать доступ к вашему аккаунту YouTube. Держите его в секрете. Скриншоты заблокированы, пока токен виден.</string>
     <string name="token_adv_login_description">Используйте это только если стандартная авторизация YouTube не работает. Вставьте полный токен InnerTube чтобы войти, или же замените токен, сохраненный на вашем устройстве.</string>
     <string name="token_login_token_label">Токен входа</string>
     <string name="token_login_token_placeholder">Вставьте ваш полный токен здесь…</string>

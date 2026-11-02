@@ -9,6 +9,30 @@ import kotlin.test.assertTrue
 
 class TokenLoginParsingTest {
     @Test
+    fun emptyStructuredFieldsDoNotConsumeFollowingMarkers() {
+        val parsed =
+            parseToken(
+                """
+                ***INNERTUBE COOKIE*** =
+                ***VISITOR DATA*** =
+                ***DATASYNC ID*** =
+                ***AUTH USER*** =0
+                ***ACCOUNT NAME*** =
+                ***ACCOUNT EMAIL*** =
+                ***ACCOUNT CHANNEL HANDLE*** =
+                """.trimIndent(),
+            )
+
+        assertEquals("", parsed.cookie)
+        assertEquals("", parsed.visitorData)
+        assertEquals("", parsed.dataSyncId)
+        assertEquals("0", parsed.authUser)
+        assertEquals("", parsed.accountName)
+        assertEquals("", parsed.accountEmail)
+        assertEquals("", parsed.accountChannelHandle)
+    }
+
+    @Test
     fun normalizesPersonalAndChannelDataSyncIdentities() {
         assertEquals("account-id", sanitizeDataSyncId("||account-id"))
         assertEquals("channel-id", sanitizeDataSyncId("channel-id||account-id"))

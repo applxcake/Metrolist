@@ -1091,9 +1091,7 @@
     <string name="skip_silence_desc">Avanza rápido por los silencios en las canciones</string>
     <string name="token_login_title">Inicio de sesión avanzado</string>
     <string name="token_login_show_token">Mostrar token</string>
-    <string name="token_login_hide_token">Ocultar token</string>
     <string name="token_login_sensitive_warning_title">Datos confidenciales</string>
-    <string name="token_login_sensitive_warning">Este token puede otorgar acceso a tu cuenta de YouTube. Mantenlo en privado. Las capturas de pantalla están bloqueadas mientras el token esté visible.</string>
     <string name="token_adv_login_description">Usa esto solo si el inicio de sesión estándar de YouTube no funciona. Pega un token completo de InnerTube para iniciar sesión o reemplazar el token guardado en este dispositivo.</string>
     <string name="token_login_token_label">Token de inicio de sesión</string>
     <string name="token_login_token_placeholder">Pega tu token completo aquí…</string>

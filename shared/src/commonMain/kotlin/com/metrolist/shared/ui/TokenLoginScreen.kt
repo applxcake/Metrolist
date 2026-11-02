@@ -2,68 +2,112 @@
 
 package com.metrolist.shared.ui
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextObfuscationMode
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.autofill.ContentType
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.error
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.innertubex.models.AccountInfo
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.account
+import com.metrolist.shared.generated.resources.account_sign_in
+import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.dismiss
+import com.metrolist.shared.generated.resources.save_changes
+import com.metrolist.shared.generated.resources.token_adv_login_description
+import com.metrolist.shared.generated.resources.token_login_account_hint
+import com.metrolist.shared.generated.resources.token_login_auth_user
+import com.metrolist.shared.generated.resources.token_login_auth_user_error
+import com.metrolist.shared.generated.resources.token_login_clipboard_error
+import com.metrolist.shared.generated.resources.token_login_copy
+import com.metrolist.shared.generated.resources.token_login_datasync_id
+import com.metrolist.shared.generated.resources.token_login_error_empty_cookie
+import com.metrolist.shared.generated.resources.token_login_error_missing_auth_cookie
+import com.metrolist.shared.generated.resources.token_login_error_parsed_missing_auth
+import com.metrolist.shared.generated.resources.token_login_imported
+import com.metrolist.shared.generated.resources.token_login_paste
+import com.metrolist.shared.generated.resources.token_login_save_failed
+import com.metrolist.shared.generated.resources.token_login_saved
+import com.metrolist.shared.generated.resources.token_login_saving
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_generic
+import com.metrolist.shared.generated.resources.token_login_sensitive_warning_title
+import com.metrolist.shared.generated.resources.token_login_show_token
+import com.metrolist.shared.generated.resources.token_login_title
+import com.metrolist.shared.generated.resources.token_login_token_label
+import com.metrolist.shared.generated.resources.token_login_token_placeholder
+import com.metrolist.shared.generated.resources.token_login_visitor_data
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.utils.segmentedGroupShape
+import com.metrolist.shared.ui.tv.RequestTvFocus
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CancellationException
@@ -73,17 +117,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.time.Duration.Companion.milliseconds
+import org.jetbrains.compose.resources.stringResource
 
 val COOKIE_REGEX =
-    Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*INNERTUBE COOKIE\*\*\*[ \t]*=?[ \t]*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 val VISITOR_DATA_REGEX =
-    Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*VISITOR DATA\*\*\*[ \t]*=?[ \t]*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 val DATASYNC_ID_REGEX =
-    Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*DATASYNC ID\*\*\*[ \t]*=?[ \t]*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 val AUTH_USER_REGEX =
     Regex(
         """(?:\*\*\*AUTH USER\*\*\*|x-goog-authuser|X-Goog-AuthUser|SESSION_INDEX)["']?\s*[:=]?\s*["']?([0-9]+)""",
@@ -118,24 +161,6 @@ data class TokenLoginCredentials(
     val dataSyncId: String,
     val authUser: String,
     val accountInfo: AccountInfo,
-)
-
-data class TokenLoginText(
-    val title: String,
-    val back: String,
-    val parsedCookieMissingAuthError: String,
-    val emptyCookieError: String,
-    val missingAuthCookieError: String,
-    val loginFailed: String,
-    val sensitiveWarningTitle: String,
-    val sensitiveWarning: String,
-    val description: String,
-    val showToken: String,
-    val hideToken: String,
-    val tokenLabel: String,
-    val tokenPlaceholder: String,
-    val signIn: String,
-    val saveChanges: String,
 )
 
 fun sanitizeCookie(cookie: String): String = normalizeCookieInput(cookie).removeSuffix(";").trim()
@@ -243,7 +268,7 @@ fun sanitizeAuthUser(authUser: String): String = authUser.filter { it.isDigit() 
 fun hasAuthCookie(cookie: String): Boolean = hasSupportedYouTubeAuthCookie(cookie)
 
 private fun tokenFieldRegex(name: String) =
-    Regex("""\*\*\*$name\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*$name\*\*\*[ \t]*=?[ \t]*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 
 private fun Regex.tokenField(token: String): String? = find(token)?.groupValues?.get(1)?.trim()
 
@@ -360,363 +385,406 @@ fun buildTokenText(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenLoginScreen(
-    text: TokenLoginText,
     onNavigateBack: () -> Unit,
     bottomContentPadding: Dp = 0.dp,
+    onCredentialsSaved: (TokenLoginCredentials) -> Unit = { SongLikeState.refreshLikesFromRemoteAsync() },
 ) {
     val authManager = remember { AuthManager() }
-    val coroutineScope = rememberCoroutineScope()
-
-    var rawToken by remember {
-        mutableStateOf(
-            buildTokenText(
-                authManager.innerTubeCookie,
-                authManager.visitorData,
-                authManager.dataSyncId,
-                authManager.authUser,
-                authManager.accountName,
-                authManager.accountEmail,
-                authManager.accountChannelHandle,
-            ),
-        )
-    }
-    var tokenEdited by remember { mutableStateOf(false) }
-    var showToken by remember { mutableStateOf(false) }
-    var hasSavedToken by remember { mutableStateOf(authManager.innerTubeCookie.isNotBlank()) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(authManager.tokenLoginCredentials()) }
+    var draft by remember { mutableStateOf(saved) }
+    var cookieEdited by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
-    val primaryAction = if (hasSavedToken) text.saveChanges else text.signIn
-
-    if (showToken) {
-        BlockScreenshots()
+    var result by remember { mutableStateOf<String?>(null) }
+    var resultIsError by remember { mutableStateOf(false) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var showToken by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val focusManager = LocalFocusManager.current
+    val showTokenFocus = remember { FocusRequester() }
+    val invalidImport = stringResource(Res.string.token_login_error_parsed_missing_auth)
+    val clipboardError = stringResource(Res.string.token_login_clipboard_error)
+    val copied = stringResource(Res.string.copied)
+    val imported = stringResource(Res.string.token_login_imported)
+    val savedMessage = stringResource(Res.string.token_login_saved)
+    val failedMessage = stringResource(Res.string.token_login_save_failed)
+    val cookieError =
+        when {
+            !cookieEdited && draft.cookie.isBlank() -> null
+            sanitizeCookie(draft.cookie).isBlank() -> stringResource(Res.string.token_login_error_empty_cookie)
+            !hasAuthCookie(sanitizeCookie(draft.cookie)) -> stringResource(Res.string.token_login_error_missing_auth_cookie)
+            else -> null
+        }
+    val authUserError = if (draft.hasValidAuthUser()) null else stringResource(Res.string.token_login_auth_user_error)
+    val credentials = draft.resolveAgainst(saved)
+    val canSave = draft != saved && draft.isValid() && credentials != saved && !isSaving
+    val edit: (TokenLoginCredentials) -> Unit = {
+        draft = it
+        result = null
+        importError = null
     }
 
     LaunchedEffect(Unit) {
-        val savedCookie = authManager.innerTubeCookie
-        var savedVisitorData = authManager.visitorData
-        val savedDataSyncId = authManager.dataSyncId
-        val savedAuthUser = authManager.authUser
-
-        if (savedVisitorData.isBlank()) {
+        if (saved.visitorData.isBlank()) {
+            val initial = saved
             try {
-                val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
-                if (!freshVisitorData.isNullOrBlank()) {
-                    savedVisitorData = freshVisitorData
+                val visitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
+                if (!visitorData.isNullOrBlank() && draft == initial && saved == initial && !isSaving) {
+                    saved = initial.copy(visitorData = visitorData)
+                    draft = saved
                 }
-            } catch (error: CancellationException) {
-                throw error
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
+                // An unavailable visitor ID must not prevent manual token entry.
             }
         }
-
-        if (tokenEdited) return@LaunchedEffect
-        hasSavedToken = savedCookie.isNotBlank()
-        rawToken =
-            buildTokenText(
-                savedCookie,
-                savedVisitorData,
-                savedDataSyncId,
-                savedAuthUser,
-                accountName = authManager.accountName,
-                accountEmail = authManager.accountEmail,
-                accountChannelHandle = authManager.accountChannelHandle,
-            )
-        showToken = false
     }
 
-    Box {
-        Scaffold(
-            modifier = if (isSaving) Modifier.clearAndSetSemantics { } else Modifier,
-            topBar = {
-                TopAppBar(
-                    title = { Text(text.title) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = text.back,
-                            )
-                        }
-                    },
-                )
-            },
-        ) { paddingValues ->
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .widthIn(max = 680.dp)
-                            .fillMaxWidth()
-                            .verticalScrollWithDrag(rememberScrollState())
-                            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp + bottomContentPadding),
-                ) {
-                    TokenLoginBody(
-                        text = text,
-                        rawToken = rawToken,
-                        onRawTokenChange = { newValue ->
-                            tokenEdited = true
-                            rawToken = newValue
-                            errorMessage = null
-                            val parsedCookie = parseToken(newValue).cookie
+    BlockScreenshots()
+    RequestTvFocus(showTokenFocus)
 
-                            if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
-                                errorMessage = text.parsedCookieMissingAuthError
+    Scaffold(
+        modifier = Modifier.imePadding(),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(Res.string.token_login_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack, enabled = !isSaving, shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (showToken) {
+                Surface {
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+                        Column(
+                            Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp + bottomContentPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            result?.let {
+                                Text(
+                                    it,
+                                    color = if (resultIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                )
                             }
-                        },
-                        showToken = showToken,
-                        onShowTokenChange = { showToken = it },
-                        errorMessage = errorMessage,
-                        primaryAction = primaryAction,
-                        isSaving = isSaving,
-                        onSave = {
-                            val parsedToken = parseToken(rawToken)
-                            val normalizedCookie = sanitizeCookie(parsedToken.cookie)
-                            if (normalizedCookie.isBlank()) {
-                                errorMessage = text.emptyCookieError
-                                return@TokenLoginBody
-                            }
-
-                            if (!hasAuthCookie(normalizedCookie)) {
-                                errorMessage = text.missingAuthCookieError
-                                return@TokenLoginBody
-                            }
-
-                            isSaving = true
-                            coroutineScope.launch {
-                                try {
-                                    val credentials =
-                                        parsedToken.resolveCredentials(
-                                            existingCookie = authManager.innerTubeCookie,
-                                            existingVisitorData = authManager.visitorData,
-                                            existingDataSyncId = authManager.dataSyncId,
-                                            existingAuthUser = authManager.authUser,
-                                            existingAccountInfo =
-                                                AccountInfo(
-                                                    authManager.accountName,
-                                                    authManager.accountEmail,
-                                                    authManager.accountChannelHandle,
-                                                    authManager.accountThumbnail,
-                                                ),
-                                        )
-                                    val validated =
-                                        withTimeoutOrNull(10_000L.milliseconds) {
-                                            authManager.validateAndSaveCredentials(
-                                                cookie = credentials.cookie,
-                                                visitorData = credentials.visitorData,
-                                                dataSyncId = credentials.dataSyncId,
-                                                authUser = credentials.authUser,
-                                            )
-                                        } == true
-                                    if (!validated) {
-                                        errorMessage = text.loginFailed
-                                        return@launch
+                            Button(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    isSaving = true
+                                    result = null
+                                    scope.launch {
+                                        try {
+                                            val validated =
+                                                withTimeoutOrNull(10_000L) {
+                                                    authManager.validateAndSaveCredentials(
+                                                        cookie = credentials.cookie,
+                                                        visitorData = credentials.visitorData,
+                                                        dataSyncId = credentials.dataSyncId,
+                                                        authUser = credentials.authUser,
+                                                    )
+                                                } == true
+                                            if (validated) {
+                                                saved = authManager.tokenLoginCredentials()
+                                                draft = saved
+                                                onCredentialsSaved(saved)
+                                            }
+                                            resultIsError = !validated
+                                            result = if (validated) savedMessage else failedMessage
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            resultIsError = true
+                                            result = failedMessage
+                                        } finally {
+                                            isSaving = false
+                                        }
                                     }
-                                    SongLikeState.refreshLikesFromRemoteAsync()
-                                    isSaving = false
-                                    onNavigateBack()
-                                } catch (error: CancellationException) {
-                                    throw error
-                                } catch (_: Exception) {
-                                    errorMessage = text.loginFailed
-                                } finally {
-                                    isSaving = false
-                                }
+                                },
+                                enabled = canSave,
+                                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp).tvFocusHighlight(),
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
+                                if (isSaving) LoadingIndicator(Modifier.size(24.dp))
+                                Text(
+                                    stringResource(
+                                        when {
+                                            isSaving -> Res.string.token_login_saving
+                                            saved.cookie.isBlank() -> Res.string.account_sign_in
+                                            else -> Res.string.save_changes
+                                        },
+                                    ),
+                                )
                             }
-                        },
-                    )
+                        }
+                    }
                 }
             }
-        }
-        if (isSaving) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 600.dp)
+                    .fillMaxWidth()
+                    .verticalScrollWithDrag(rememberScrollState())
+                    .padding(16.dp)
+                    .padding(bottom = if (showToken) 0.dp else bottomContentPadding),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                LoadingScreen(label = primaryAction)
+                if (!Settings.shared.tokenLoginWarningDismissed) {
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Icon(MetrolistIcons.Outlined.Warning, null)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        stringResource(Res.string.token_login_sensitive_warning_title),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        stringResource(Res.string.token_login_sensitive_warning_generic),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    Settings.shared.tokenLoginWarningDismissed = true
+                                    showTokenFocus.requestFocus()
+                                },
+                                modifier = Modifier.align(Alignment.End).tvFocusHighlight(),
+                                shape = RoundedCornerShape(50),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error,
+                                        contentColor = MaterialTheme.colorScheme.onError,
+                                    ),
+                            ) { Text(stringResource(Res.string.dismiss)) }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(MetrolistIcons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(Res.string.token_adv_login_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .focusRequester(showTokenFocus)
+                                .tvFocusHighlight(shape = RoundedCornerShape(28.dp))
+                                .toggleable(
+                                    value = showToken,
+                                    role = Role.Switch,
+                                    onValueChange = {
+                                        focusManager.clearFocus()
+                                        showToken = it
+                                        showTokenFocus.requestFocus()
+                                    },
+                                ).padding(horizontal = 24.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Text(stringResource(Res.string.token_login_show_token), modifier = Modifier.weight(1f))
+                        ExpressiveSwitch(checked = showToken, onCheckedChange = null)
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showToken,
+                    enter = expandVertically() + fadeIn(),
+                    exit = ExitTransition.None,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    try {
+                                        result = null
+                                        val importedDraft = draft.importToken(clipboard.getText()?.text.orEmpty())
+                                        if (importedDraft == null) {
+                                            importError = invalidImport
+                                        } else {
+                                            edit(importedDraft)
+                                            cookieEdited = true
+                                            resultIsError = false
+                                            result = imported
+                                        }
+                                    } catch (_: Exception) {
+                                        importError = clipboardError
+                                    }
+                                },
+                                enabled = !isSaving,
+                                modifier = Modifier.tvFocusHighlight(),
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.token_login_paste)) }
+                            FilledTonalButton(
+                                onClick = {
+                                    try {
+                                        clipboard.setText(AnnotatedString(credentials.toTokenText()))
+                                        resultIsError = false
+                                        result = copied
+                                    } catch (_: Exception) {
+                                        resultIsError = true
+                                        result = clipboardError
+                                    }
+                                },
+                                enabled = draft.isValid() && !isSaving,
+                                modifier = Modifier.tvFocusHighlight(),
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.token_login_copy)) }
+                        }
+                        importError?.let {
+                            Text(
+                                it,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
+                        TokenLoginField(
+                            value = draft.cookie,
+                            onValueChange = {
+                                cookieEdited = true
+                                edit(draft.copy(cookie = it))
+                            },
+                            label = stringResource(Res.string.token_login_token_label),
+                            error = cookieError,
+                            hint = stringResource(Res.string.token_login_token_placeholder),
+                            enabled = !isSaving,
+                            multiline = true,
+                        )
+                        TokenLoginField(
+                            value = draft.visitorData,
+                            onValueChange = { edit(draft.copy(visitorData = it)) },
+                            label = stringResource(Res.string.token_login_visitor_data),
+                            enabled = !isSaving,
+                        )
+                        TokenLoginField(
+                            value = draft.dataSyncId,
+                            onValueChange = { edit(draft.copy(dataSyncId = it)) },
+                            label = stringResource(Res.string.token_login_datasync_id),
+                            enabled = !isSaving,
+                        )
+                        TokenLoginField(
+                            value = draft.authUser,
+                            onValueChange = { edit(draft.copy(authUser = it)) },
+                            label = stringResource(Res.string.token_login_auth_user),
+                            error = authUserError,
+                            enabled = !isSaving,
+                            keyboardType = KeyboardType.Number,
+                        )
+                        val account = credentials.accountInfo
+                        if (account.name.isNotBlank() || !account.email.isNullOrBlank() || !account.channelHandle.isNullOrBlank()) {
+                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(stringResource(Res.string.account), style = MaterialTheme.typography.titleSmall)
+                                    if (account.name.isNotBlank()) Text(account.name)
+                                    account.email?.takeIf(String::isNotBlank)?.let { Text(it) }
+                                    account.channelHandle?.takeIf(String::isNotBlank)?.let { Text(it) }
+                                    Text(
+                                        stringResource(Res.string.token_login_account_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-fun TokenLoginBody(
-    text: TokenLoginText,
-    modifier: Modifier = Modifier,
-    rawToken: String,
-    onRawTokenChange: (String) -> Unit,
-    showToken: Boolean,
-    onShowTokenChange: (Boolean) -> Unit,
-    errorMessage: String?,
-    primaryAction: String,
-    isSaving: Boolean = false,
-    onSave: () -> Unit,
+private fun TokenLoginField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    error: String? = null,
+    hint: String? = null,
+    multiline: Boolean = false,
+    keyboardType: KeyboardType = KeyboardType.Password,
 ) {
-    val textFieldState = rememberTextFieldState(initialText = rawToken)
-    val latestValue by rememberUpdatedState(rawToken)
-    val latestOnValueChange by rememberUpdatedState(onRawTokenChange)
-    LaunchedEffect(rawToken) {
-        if (textFieldState.text.toString() != rawToken) {
-            textFieldState.setTextAndPlaceCursorAtEnd(rawToken)
-        }
-    }
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }.collect { text ->
-            if (text != latestValue) latestOnValueChange(text)
-        }
-    }
+    val isTv = LocalIsTv.current
+    var fieldFocused by remember { mutableStateOf(false) }
+    var keyboardRequested by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        enabled = enabled,
+        isError = error != null,
+        supportingText = (error ?: hint)?.let { message -> { Text(message) } },
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType = keyboardType,
+                autoCorrectEnabled = false,
+                showKeyboardOnFocus = !isTv || keyboardRequested,
+            ),
+        minLines = if (multiline) 3 else 1,
+        maxLines = if (multiline) 5 else 1,
+        singleLine = !multiline,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        shape = MaterialTheme.shapes.medium,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .tvFocusHighlight()
+                .onFocusChanged {
+                    fieldFocused = it.isFocused
+                    if (!it.hasFocus) keyboardRequested = false
+                }.onPreviewKeyEvent { event ->
+                    if (!isTv || !fieldFocused) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionCenter, Key.Enter -> {
+                            if (event.type == KeyEventType.KeyUp) {
+                                keyboardRequested = true
+                                keyboard?.show()
+                            }
+                            true
+                        }
 
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = text.description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                        Key.DirectionUp -> {
+                            event.type == KeyEventType.KeyDown && focus.moveFocus(FocusDirection.Up)
+                        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = segmentedGroupShape(isFirst = true, isLast = false, pressed = false),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = MetrolistIcons.Outlined.Security,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                            )
+                        Key.DirectionDown -> {
+                            event.type == KeyEventType.KeyDown && focus.moveFocus(FocusDirection.Down)
+                        }
+
+                        else -> {
+                            false
                         }
                     }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = text.sensitiveWarningTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = text.sensitiveWarning,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = segmentedGroupShape(isFirst = false, isLast = true, pressed = false),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    if (showToken) {
-                        OutlinedTextField(
-                            state = textFieldState,
-                            label = { Text(text.tokenLabel) },
-                            placeholder = { Text(text.tokenPlaceholder) },
-                            trailingIcon = {
-                                IconButton(onClick = { onShowTokenChange(!showToken) }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(
-                                        imageVector =
-                                            if (showToken) {
-                                                MetrolistIcons.Filled.VisibilityOff
-                                            } else {
-                                                MetrolistIcons.Filled.Visibility
-                                            },
-                                        contentDescription = if (showToken) text.hideToken else text.showToken,
-                                    )
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            isError = errorMessage != null,
-                            supportingText =
-                                errorMessage?.let { message ->
-                                    { Text(message) }
-                                },
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize()
-                                    .semantics {
-                                        contentType = ContentType.Password
-                                        errorMessage?.let { error(it) }
-                                    },
-                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6, maxHeightInLines = 10),
-                            shape = RoundedCornerShape(16.dp),
-                        )
-                    } else {
-                        OutlinedSecureTextField(
-                            state = textFieldState,
-                            label = { Text(text.tokenLabel) },
-                            placeholder = { Text(text.tokenPlaceholder) },
-                            trailingIcon = {
-                                IconButton(onClick = { onShowTokenChange(!showToken) }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(
-                                        imageVector =
-                                            if (showToken) {
-                                                MetrolistIcons.Filled.VisibilityOff
-                                            } else {
-                                                MetrolistIcons.Filled.Visibility
-                                            },
-                                        contentDescription = if (showToken) text.hideToken else text.showToken,
-                                    )
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            isError = errorMessage != null,
-                            supportingText =
-                                errorMessage?.let { message ->
-                                    { Text(message) }
-                                },
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .animateContentSize()
-                                    .semantics {
-                                        contentType = ContentType.Password
-                                        errorMessage?.let { error(it) }
-                                    },
-                            textObfuscationMode = TextObfuscationMode.Hidden,
-                            shape = RoundedCornerShape(16.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        Button(
-            onClick = onSave,
-            enabled = !isSaving,
-            modifier =
-                Modifier
-                    .align(Alignment.End)
-                    .heightIn(min = 48.dp),
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            Text(primaryAction)
-        }
-    }
+                },
+    )
 }
+
+private fun AuthManager.tokenLoginCredentials() =
+    TokenLoginCredentials(
+        cookie = innerTubeCookie,
+        visitorData = visitorData,
+        dataSyncId = dataSyncId,
+        authUser = authUser,
+        accountInfo = AccountInfo(accountName, accountEmail, accountChannelHandle, accountThumbnail),
+    )

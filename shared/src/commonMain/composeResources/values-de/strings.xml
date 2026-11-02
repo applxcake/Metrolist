@@ -1055,9 +1055,7 @@
     <string name="skip_silence_desc">Schnellvorlauf durch stille Abschnitte von Songs</string>
     <string name="token_login_title">Erweiterter Login</string>
     <string name="token_login_show_token">Token einblenden</string>
-    <string name="token_login_hide_token">Token ausblenden</string>
     <string name="token_login_sensitive_warning_title">Sensible Daten</string>
-    <string name="token_login_sensitive_warning">Dieser Token kann Zugriff auf dein YouTube-Konto gewähren. Bewahre ihn sicher auf. Screenshots sind blockiert, solange der Token sichtbar ist.</string>
     <string name="token_adv_login_description">Verwende dies nur, wenn die standardmäßige YouTube-Anmeldung nicht funktioniert. Füge einen vollständigen InnerTube-Token ein, um dich anzumelden, oder ersetze den auf diesem Gerät gespeicherten Token.</string>
     <string name="token_login_token_label">Anmelde-Token</string>
     <string name="token_login_token_placeholder">Füge deinen vollständigen Token hier ein…</string>

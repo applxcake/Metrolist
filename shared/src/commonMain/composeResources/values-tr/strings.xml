@@ -1062,9 +1062,7 @@
     <string name="skip_silence_desc">Şarkıların sessiz kısımlarını hızlı sar</string>
     <string name="token_login_title">Gelişmiş oturum açma</string>
     <string name="token_login_show_token">Belirteci göster</string>
-    <string name="token_login_hide_token">Belirteci gizle</string>
     <string name="token_login_sensitive_warning_title">Hassas veriler</string>
-    <string name="token_login_sensitive_warning">Bu belirteç YouTube hesabınıza erişim sağlayabilir. Gizli tutun. Belirteç görünür durumdayken ekran görüntüsü alınması engellenir.</string>
     <string name="token_adv_login_description">Bunu yalnızca standart YouTube girişi çalışmıyorsa kullanın. Oturum açmak veya bu cihaza kaydedilen belirteci değiştirmek için tam bir InnerTube belirteci yapıştırın.</string>
     <string name="token_login_token_label">Giriş belirteci</string>
     <string name="token_login_token_placeholder">Tam belirtecinizi buraya yapıştırın…</string>

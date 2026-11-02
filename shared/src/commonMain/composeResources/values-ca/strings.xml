@@ -1080,9 +1080,7 @@
     <string name="skip_silence_desc">Avança ràpidament per les parts silencioses de les cançons</string>
     <string name="token_login_title">Inici de sessió avançat</string>
     <string name="token_login_show_token">Mostra el token</string>
-    <string name="token_login_hide_token">Amaga el token</string>
     <string name="token_login_sensitive_warning_title">Dades sensibles</string>
-    <string name="token_login_sensitive_warning">Aquest token pot concedir accés al teu compte de YouTube. Mantingues-lo privat. Les captures de pantalla estan bloquejades mentre el token és visible.</string>
     <string name="token_adv_login_description">Utilitza això només si l\u0027inici de sessió estàndard de YouTube no funciona. Enganxa un token complet d\u0027InnerTube per iniciar sessió o substitueix el token guardat en aquest dispositiu.</string>
     <string name="token_login_token_label">token d\u0027inici de sessió</string>
     <string name="token_login_token_placeholder">Enganxa el teu token complet aquí…</string>

@@ -14,7 +14,7 @@ Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hind
 
 Onboarding notification copy describes playback and downloads. The Android and desktop Playback step describes the TV and speaker playback switch. Global search's empty-state copy names YouTube Music; it is separate from library search. Search section headings use plural category labels, including the localized episode filter label; individual episode labels remain singular.
 
-The token privacy warning promises screenshot blocking only on Android. Desktop and iOS use the generic warning to keep the token private, since they cannot prevent ordinary screenshots.
+The dismissible token warning states that the token contains sensitive data and must not be shared. Android still blocks screenshots for the entire token screen; desktop and iOS cannot prevent ordinary screenshots.
 
 Shared chip shelves use `chip_content_description` to identify each label as a chip to screen readers, alongside selection and click semantics.
 

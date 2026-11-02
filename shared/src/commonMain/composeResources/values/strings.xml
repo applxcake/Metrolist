@@ -2814,29 +2814,25 @@
     <string name="skip_silence_instant_desc">After 2 seconds of silence, jump forward up to 15 seconds. May skip quiet audio.</string>
 
     <!-- Translators: Heading for token login in the advanced YouTube sign-in. -->
-    <string name="token_login_title">Advanced sign-in</string>
+    <string name="token_login_title">Login token</string>
     <!-- Translators: Imperative action label for show token in the advanced YouTube sign-in. -->
     <string name="token_login_show_token">Show token</string>
-    <!-- Translators: Imperative action label for hide token in the advanced YouTube sign-in. -->
-    <string name="token_login_hide_token">Hide token</string>
     <!-- Translators: Heading for sensitive warning in the advanced YouTube sign-in. -->
-    <string name="token_login_sensitive_warning_title">Sensitive data</string>
-    <!-- Translators: Android warning in advanced YouTube sign-in, where screenshots are blocked. -->
-    <string name="token_login_sensitive_warning">This token can grant access to your YouTube account. Keep it private. Screenshots are blocked while the token is visible.</string>
-    <!-- Translators: Desktop and iOS warning; these platforms cannot prevent ordinary screenshots. -->
-    <string name="token_login_sensitive_warning_generic">This token can grant access to your YouTube account. Keep it private.</string>
+    <string name="token_login_sensitive_warning_title">This token contains sensitive data.</string>
+    <!-- Translators: Warning beneath the sensitive-data message in advanced YouTube sign-in. -->
+    <string name="token_login_sensitive_warning_generic">DO NOT share the token.</string>
     <!-- Translators: Supporting text beneath the token adv login option in the sign-in flow and app-wide dialogs. -->
-    <string name="token_adv_login_description">Use this only if standard YouTube sign-in does not work. Paste a complete InnerTube token to sign in or replace the token saved on this device.</string>
+    <string name="token_adv_login_description">An advanced alternative to web sign-in that speeds up logging in on multiple devices. Paste a token or enter its fields; invalid formats are rejected.</string>
     <!-- Translators: Field or option label for token in the advanced YouTube sign-in. -->
-    <string name="token_login_token_label">Sign-in token</string>
+    <string name="token_login_token_label">Cookie</string>
     <!-- Translators: Input hint for token in the advanced YouTube sign-in. -->
-    <string name="token_login_token_placeholder">Paste your complete token here…</string>
+    <string name="token_login_token_placeholder">Cookie header or browser cookie export</string>
     <!-- Translators: Error message about parsed missing auth in the advanced YouTube sign-in. -->
-    <string name="token_login_error_parsed_missing_auth">Parsed cookie is missing SAPISID/APISID. Check your token.</string>
+    <string name="token_login_error_parsed_missing_auth">No valid token found on the clipboard. Copy the complete token or cookie and try again.</string>
     <!-- Translators: Error message about empty cookie in the advanced YouTube sign-in. -->
     <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
     <!-- Translators: Error message about missing auth cookie in the advanced YouTube sign-in. -->
-    <string name="token_login_error_missing_auth_cookie">Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie.</string>
+    <string name="token_login_error_missing_auth_cookie">Include a nonempty SAPISID, __Secure-1PAPISID or __Secure-3PAPISID cookie.</string>
     <!-- Translators: Heading for picker in the account menu. -->
     <string name="account_picker_title">Choose a YouTube channel</string>
     <!-- Translators: Supporting label for picker subtitle in the account menu. -->
@@ -5301,4 +5297,16 @@
     <string name="artist_lastfm_biography">Last.fm biography</string>
     <string name="artist_lastfm_read_more">Read more on Last.fm</string>
     <string name="artist_similar_artists">Similar artists on Last.fm</string>
+    <string name="token_login_visitor_data">Visitor data (optional)</string>
+    <string name="token_login_datasync_id">DataSync ID (optional)</string>
+    <string name="token_login_auth_user">Account index</string>
+    <string name="token_login_auth_user_error">Use digits only. Leave blank for the default account.</string>
+    <string name="token_login_paste">Paste token</string>
+    <string name="token_login_copy">Copy token</string>
+    <string name="token_login_clipboard_error">Could not access the clipboard. Try again.</string>
+    <string name="token_login_imported">Token imported.</string>
+    <string name="token_login_saving">Verifying token…</string>
+    <string name="token_login_saved">Token verified and saved.</string>
+    <string name="token_login_save_failed">Could not verify and save the token. Check your connection and token, then try again.</string>
+    <string name="token_login_account_hint">Account details are verified when you save.</string>
 </resources>

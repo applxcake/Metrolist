@@ -1051,9 +1051,7 @@
     <string name="skip_silence_desc">Nopeuta kappaleen äänettömät osat</string>
     <string name="token_login_title">Edistynyt kirjautuminen</string>
     <string name="token_login_show_token">Näytä tokeni</string>
-    <string name="token_login_hide_token">Piilota tokeni</string>
     <string name="token_login_sensitive_warning_title">Sisältää arkaluonteisia tietoja</string>
-    <string name="token_login_sensitive_warning">Tällä tokenilla voi saada pääsyn Youtube-tilillesi. Pidä se turvassa. Kuvakaappaukset estetään, kun tokeni on näkyvillä.</string>
     <string name="token_adv_login_description">Käytä tätä vain, jos normaali kirjautuminen ei toimi. Kopioi kokonainen Innertube-tokeni kirjautuaksesi sisään tai korvataksesi nykyisen tokenisi tällä laitteella.</string>
     <string name="token_login_token_label">Kirjautumistokeni</string>
     <string name="token_login_token_placeholder">Kopioi tokenisi tähän…</string>

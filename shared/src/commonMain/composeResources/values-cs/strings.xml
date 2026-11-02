@@ -1124,9 +1124,7 @@
     <string name="skip_silence_desc">Rychle přeskočit tiché části skladeb</string>
     <string name="token_login_title">Pokročilé přihlášení</string>
     <string name="token_login_show_token">Zobrazit token</string>
-    <string name="token_login_hide_token">Skrýt token</string>
     <string name="token_login_sensitive_warning_title">Citlivá data</string>
-    <string name="token_login_sensitive_warning">Tento token může poskytnout přístup k tvému celému YouTube účtu. Udržuj ho v soukromí. Snímky obrazovky jsou zablokovány během zobrazení tokenu.</string>
     <string name="token_adv_login_description">Používej tohle pouze pokud standardní přihlášení přes YouTube nefunguje. Vložte celý InnerTube token pro přihlášení nebo nahraď token který je uložený na tomto zařízení.</string>
     <string name="token_login_token_label">Přihlašovací token</string>
     <string name="token_login_token_placeholder">Vlož zde tvůj celý token…</string>
