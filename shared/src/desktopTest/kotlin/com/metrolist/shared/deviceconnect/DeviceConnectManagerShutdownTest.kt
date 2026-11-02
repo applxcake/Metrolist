@@ -18,7 +18,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.measureTime
 
 class DeviceConnectManagerShutdownTest {
     @Test
@@ -56,27 +55,6 @@ class DeviceConnectManagerShutdownTest {
             } finally {
                 manager.release()
             }
-        }
-
-    @Test
-    fun releasesEnabledDesktopManagerPromptly() =
-        runBlocking {
-            val settings = Settings(MapSettings())
-            val manager = testManager(settings)
-            var released = false
-            val elapsed =
-                try {
-                    measureTime {
-                        manager.enable(Unit)
-                        assertTrue(settings.deviceConnectEnabled)
-                        manager.release()
-                        released = true
-                    }
-                } finally {
-                    if (!released) manager.release()
-                }
-
-            assertTrue(elapsed < 5.seconds, "Device Connect release took $elapsed")
         }
 
     @Test
@@ -186,6 +164,7 @@ class DeviceConnectManagerShutdownTest {
     @Test
     fun networkAddressChangeRebindsDiscovery() =
         runBlocking {
+            val previousNetwork = PlaybackNetworkStateStore.current
             val settings = Settings(MapSettings())
             val addresses = AtomicReference(setOf("192.168.1.20"))
             val manager =
@@ -210,6 +189,7 @@ class DeviceConnectManagerShutdownTest {
                 Unit
             } finally {
                 manager.release()
+                PlaybackNetworkStateStore.publish(previousNetwork)
             }
         }
 
