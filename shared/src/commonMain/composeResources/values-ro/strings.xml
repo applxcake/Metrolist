@@ -499,13 +499,11 @@
     <string name="backup_sensitive_title">Backup sensibil</string>
     <string name="backup_sensitive_message">Backupul conține cheile tale API, datele de autentificare ale contului, cookie-uri de autentificare, tokenuri de sesiune și alte informații sensibile. Oricine deține acest fișier îți poate accesa conturile. Păstrează-l în siguranță și nu-l partaja niciodată.</string>
     <string name="restore_in_progress">Se restaurează backupul tău…\nMetrolist va fi repornit automat.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Atinge pentru a te deconecta</string>
     <string name="scrobble_enable">Activează scrobblingul</string>
     <string name="scrobble_now_playing">Actualizări pentru Se redă acum</string>
     <string name="scrobble_connecting">Se conectează…</string>
     <string name="scrobble_connection_failed">Conectare eșuată</string>
-    <string name="scrobble_sensitivity">Sensibilitate</string>
     <string name="scrobble_delay">Întârziere scrobble</string>
     <string name="scrobble_delay_description">Procent din lungimea melodiei de așteptat înainte de a da scrobble</string>
     <string name="scrobble_min_duration_description">Durata minimă a piesei în secunde pentru scrobble</string>
@@ -627,7 +625,6 @@
     <string name="device_connect_enable">Activează</string>
     <string name="copy_logs">Copiază jurnalele</string>
     <string name="device_connect_name_label">Nume dispozitiv</string>
-    <string name="device_connect_name_placeholder">Dispozitivul meu</string>
     <string name="device_connect_name_hint">Cum apare acest dispozitiv pentru ceilalți din rețeaua ta</string>
     <string name="device_connect_no_devices">Niciun dispozitiv găsit în rețea încă.</string>
     <string name="device_connect_rescan">Rescanează</string>
@@ -704,7 +701,6 @@
     <string name="delete_playlist_question">Ștergi playlistul?</string>
     <string name="delete_selected_count">Șterge (%1$d)</string>
     <string name="deselect_all">Deselectează tot</string>
-    <string name="device_connect_devices">Dispozitive</string>
     <string name="device_connect_discovered">Descoperite</string>
     <string name="device_has_no_microphone">Acest dispozitiv nu are un microfon.</string>
     <string name="discord_unknown_album">Album necunoscut</string>
@@ -1612,17 +1608,12 @@
     <string name="remove_server">Elimină serverul</string>
     <string name="discord_disconnected">Deconectat</string>
     <string name="discord_logged_in">Autentificat</string>
-    <string name="discord_account_section">Cont</string>
-    <string name="basic_settings">Setări de bază</string>
     <string name="lastfm_logged_in_as">Autentificat ca %1$s</string>
-    <string name="lastfm_not_logged_in">Nu ești autentificat</string>
     <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Numele de utilizator sau parola nu sunt valide. Verifică datele de autentificare Last.fm.</string>
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
-    <string name="lastfm_account_section">Cont</string>
     <string name="listenbrainz_description">Conectează ListenBrainz și ajustează comportamentul scrobbling-ului</string>
     <string name="listenbrainz_connected_as">Conectat ca %1$s</string>
-    <string name="listenbrainz_not_connected">Neconectat</string>
     <string name="updates">Actualizări</string>
     <string name="update_settings">Setări pentru actualizări</string>
     <string name="update_downloading_manager">Se descarcă managerul de actualizări</string>
@@ -1884,7 +1875,6 @@
     <string name="device_connect_pair_same_account_message">%1$s folosește același cont. Aprobi acest dispozitiv?</string>
     <string name="device_connect_pair_code_message">Confirmă că acest cod coincide cu cel de pe %1$s, apoi aprobă asocierea pe ambele dispozitive.</string>
     <string name="device_connect_forget">Uită</string>
-    <string name="device_connect_forget_title">Uiți de %1$s?</string>
     <string name="device_connect_sync_stale_queue">Coada s-a modificat. Încearcă din nou.</string>
     <string name="animated_cover_resolution_desc">Clipurile cu o singură rezoluție folosesc rezoluția originală</string>
     <string name="youtube_canvas_quality">Calitatea canvasului YouTube</string>
@@ -2160,7 +2150,6 @@
     <string name="amazon_music_marketplace">Alege piața Amazon Music</string>
     <string name="import_cancelled_partial">Import anulat. Destinație: %2$s. Melodii salvate: cel puțin %1$d. Pentru a continua, importă din nou și alege această destinație.</string>
     <string name="recognition_history_save_failed">Această melodie nu a putut fi salvată în istoricul de recunoaștere.</string>
-    <string name="device_connect_edit_name">Editează numele dispozitivului</string>
     <string name="device_connect_server_failed">Conectarea dispozitivelor nu a putut porni. Verifică rețeaua și reîncearcă.</string>
     <string name="device_connect_discovery_failed">Căutarea dispozitivelor a eșuat. Verifică accesul la rețeaua locală și caută din nou.</string>
     <string name="home_offline_empty">Ești offline și nu există conținut salvat pentru Acasă. Conectează-te la internet și reîmprospătează pentru a încărca recomandări.</string>

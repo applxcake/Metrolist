@@ -425,7 +425,6 @@
     <string name="amazon_music_marketplace">Izberite svojo regionalno trgovino Amazon Music</string>
     <string name="import_cancelled_partial">Uvoz je preklican. Cilj: %2$s. Shranjene skladbe: vsaj %1$d. Za nadaljevanje znova uvozite in izberite ta cilj.</string>
     <string name="recognition_history_save_failed">Te skladbe ni bilo mogoče shraniti v zgodovino prepoznavanja.</string>
-    <string name="device_connect_edit_name">Uredi ime naprave</string>
     <string name="device_connect_server_failed">Povezovanja naprav ni bilo mogoče zagnati. Preverite omrežje in poskusite znova.</string>
     <string name="device_connect_discovery_failed">Odkrivanje naprav ni uspelo. Preverite dostop do lokalnega omrežja in znova poiščite naprave.</string>
     <string name="home_offline_empty">Ste brez povezave in vsebina domače strani ni shranjena. Povežite se z internetom in osvežite stran, da naložite priporočila.</string>

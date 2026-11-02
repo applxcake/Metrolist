@@ -487,7 +487,6 @@
     <string name="delete_playlist_question">Verwijder afspeellijst?</string>
     <string name="delete_selected_count">Verwijder (%1$d)</string>
     <string name="deselect_all">Deselecteer alles</string>
-    <string name="device_connect_devices">Apparaten</string>
     <string name="device_connect_discovered">Gevonden</string>
     <string name="device_has_no_microphone">Dit apparaat heeft geen microfoon.</string>
     <string name="discord_unknown_album">Onbekend album</string>
@@ -1181,7 +1180,6 @@
     <string name="amazon_music_marketplace">Kies je Amazon Music-regio</string>
     <string name="import_cancelled_partial">Import geannuleerd. Bestemming: %2$s. Opgeslagen nummers: minstens %1$d. Importeer opnieuw en kies deze bestemming om door te gaan.</string>
     <string name="recognition_history_save_failed">Dit nummer kon niet worden opgeslagen in de herkenningsgeschiedenis.</string>
-    <string name="device_connect_edit_name">Apparaatnaam bewerken</string>
     <string name="device_connect_server_failed">Apparaatverbinding kon niet worden gestart. Controleer je netwerk en probeer het opnieuw.</string>
     <string name="device_connect_discovery_failed">Het zoeken naar apparaten is mislukt. Controleer de toegang tot het lokale netwerk en scan opnieuw.</string>
     <string name="home_offline_empty">Je bent offline en er is geen inhoud voor Thuis opgeslagen. Maak verbinding met internet en vernieuw om aanbevelingen te laden.</string>

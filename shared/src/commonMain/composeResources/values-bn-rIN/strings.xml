@@ -271,7 +271,6 @@
     <string name="amazon_music_marketplace">আপনার Amazon Music মার্কেটপ্লেস বেছে নিন</string>
     <string name="import_cancelled_partial">আমদানি বাতিল হয়েছে। গন্তব্য: %2$s। সংরক্ষিত গান: অন্তত %1$d। চালিয়ে যেতে আবার আমদানি করে এই গন্তব্য বেছে নিন।</string>
     <string name="recognition_history_save_failed">এই গানটি শনাক্তকরণের ইতিহাসে সংরক্ষণ করা যায়নি।</string>
-    <string name="device_connect_edit_name">ডিভাইসের নাম সম্পাদনা করুন</string>
     <string name="device_connect_server_failed">ডিভাইস কানেক্ট চালু করা যায়নি। নেটওয়ার্ক পরীক্ষা করে আবার চেষ্টা করুন।</string>
     <string name="device_connect_discovery_failed">ডিভাইস খোঁজা ব্যর্থ হয়েছে। স্থানীয় নেটওয়ার্কের প্রবেশাধিকার পরীক্ষা করে আবার খুঁজুন।</string>
     <string name="home_offline_empty">আপনি অফলাইনে আছেন এবং হোমের কোনো বিষয়বস্তু সংরক্ষিত নেই। সুপারিশ পেতে ইন্টারনেটে সংযোগ করে রিফ্রেশ করুন।</string>

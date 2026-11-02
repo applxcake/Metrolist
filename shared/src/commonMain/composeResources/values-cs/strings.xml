@@ -512,13 +512,11 @@
     <string name="backup_sensitive_title">Citlivá záloha</string>
     <string name="backup_sensitive_message">Zálohy obsahují tvoje API klíče, přihlašovací údaje, ověřovací cookies, relační tokeny a další citlivé informace. Kdokoliv s tímto souborem bude mít přístup k tvým účtům. Ulož ho bezpečně a nikdy ho nesdílej.</string>
     <string name="restore_in_progress">Obnovování tvé zálohy...\nMetrolist se automaticky restartuje.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Klepni pro odpojení</string>
     <string name="scrobble_enable">Povolit scrobbling</string>
     <string name="scrobble_now_playing">Aktualizace Právě Přehrávané</string>
     <string name="scrobble_connecting">Připojování…</string>
     <string name="scrobble_connection_failed">Připojení se nepodařilo</string>
-    <string name="scrobble_sensitivity">Citlivost</string>
     <string name="scrobble_delay">Zpoždění scrobbleru</string>
     <string name="scrobble_delay_description">Procento z délky skladby, které je třeba vyčkat před scrobblingem</string>
     <string name="scrobble_min_duration_description">Minimální délka skladby v sekundách pro scrobbling</string>
@@ -639,7 +637,6 @@
     <string name="device_connect_enable">Povolit</string>
     <string name="copy_logs">Zkopírovat záznamy</string>
     <string name="device_connect_name_label">Název zařízení</string>
-    <string name="device_connect_name_placeholder">Moje zařízení</string>
     <string name="device_connect_name_hint">Jak se toto zařízení zobrazuje ostatním v tvé síti</string>
     <string name="device_connect_no_devices">Žádné zařízení zatím nebyla nalezena na síti.</string>
     <string name="device_connect_rescan">Znovu prohledat</string>
@@ -715,7 +712,6 @@
     <string name="delete_playlist_question">Smazat playlist?</string>
     <string name="delete_selected_count">Smazat (%1$d)</string>
     <string name="deselect_all">Zrušit výběr</string>
-    <string name="device_connect_devices">Zařízení</string>
     <string name="device_connect_discovered">Objeveno</string>
     <string name="device_has_no_microphone">Toto zařízení nemá mikrofon.</string>
     <string name="discord_unknown_album">Neznámé album</string>
@@ -1664,7 +1660,6 @@
     <string name="device_connect_device_type_unknown">Neznámé zařízení</string>
     <string name="device_connect_device_type_and_model">%1$s · %2$s</string>
     <string name="settings_disable_wayland_fix">Vypnout Wayland opravu měřítka (Wayland scale fix)</string>
-    <string name="device_connect_forget_title">Zapomenout %1$s?</string>
     <string name="device_connect_pair_code_message">Ověřte, zda se tento kód shoduje na zařízení %1$s, potom potvrďte na obou zařízeních.</string>
     <string name="device_connect_pair_code_accessibility">Párovací kód: %1$s</string>
     <string name="device_connect_available">Dostupný</string>
@@ -1840,9 +1835,7 @@
     <string name="device_connect_unshareable_queue">Tato fronta obsahuje lokální soubory a nelze ji sdílet.</string>
     <string name="import_amazon_selected_count">%1$d vybráno</string>
     <string name="select_download_directory">Vybrat adresář pro stahování</string>
-    <string name="lastfm_account_section">Účet</string>
     <string name="listenbrainz_connected_as">Připojeno jako %1$s</string>
-    <string name="listenbrainz_not_connected">Nepřipojeno</string>
     <string name="updates">Aktualizace</string>
     <string name="update_settings">Nastavení aktualizací</string>
     <string name="update_failed">Aktualizace selhala</string>
@@ -1857,10 +1850,7 @@
     <string name="shortcut_developer_log">Prohlížeč vývojářských záznamu</string>
     <string name="restore_replaces_data">Tohle vám nahradí vaše stávající nastavení, údaje, účty a data v knihovně. Metrolist se restartuje automaticky.</string>
     <string name="discord_logged_in">Jste přihlášeni</string>
-    <string name="discord_account_section">Účet</string>
-    <string name="basic_settings">Základní nastavení</string>
     <string name="lastfm_logged_in_as">Přihlášen jako %1$s</string>
-    <string name="lastfm_not_logged_in">Nejste přihlášeni</string>
     <string name="lastfm_scrobble_percentage">Procento: %1$d%2$s</string>
     <string name="update_downloading_manager">Stahování správce aktualizací</string>
     <string name="cached_songs_title">Skladby v mezipaměti</string>
@@ -2190,7 +2180,6 @@
     <string name="amazon_music_marketplace">Vyberte svůj region obchodu Amazon Music</string>
     <string name="import_cancelled_partial">Import byl zrušen. Cíl: %2$s. Uložené skladby: alespoň %1$d. Pro pokračování spusťte import znovu a vyberte tento cíl.</string>
     <string name="recognition_history_save_failed">Tuto skladbu se nepodařilo uložit do historie rozpoznávání.</string>
-    <string name="device_connect_edit_name">Upravit název zařízení</string>
     <string name="device_connect_server_failed">Připojení zařízení se nepodařilo spustit. Zkontrolujte síť a zkuste to znovu.</string>
     <string name="device_connect_discovery_failed">Vyhledávání zařízení selhalo. Zkontrolujte přístup k místní síti a spusťte vyhledávání znovu.</string>
     <string name="home_offline_empty">Jste offline a obsah domovské stránky není uložen. Připojte se k internetu a obnovte stránku pro načtení doporučení.</string>

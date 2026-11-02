@@ -461,13 +461,11 @@
     <string name="backup_sensitive_title">Sensitive na backup</string>
     <string name="backup_sensitive_message">Ang backup ay naglalaman ng iyong API keys, account credentials, authentication cookies, session tokens, at iba pang sensitibong impormasyon. Maaaring ma-access ng sinumang may file na ito ang iyong mga account. Itago ito nang ligtas at huwag na huwag itong ibahagi.</string>
     <string name="restore_in_progress">Nire-restore ang iyong backup…\nAwtomatikong magre-restart ang Metrolist.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">I-tap para idiskonekta</string>
     <string name="scrobble_enable">I-enable ang scrobbling</string>
     <string name="scrobble_now_playing">Update sa kasalukuyang pinapatugtog</string>
     <string name="scrobble_connecting">Kumokonekta…</string>
     <string name="scrobble_connection_failed">Hindi makakonekta</string>
-    <string name="scrobble_sensitivity">Sensitibidad</string>
     <string name="scrobble_delay">Delay ng scrobble</string>
     <string name="scrobble_delay_description">Porsyento ng haba ng kanta bago mag-scrobble</string>
     <string name="scrobble_min_duration_description">Pinakamababang haba ng track sa segundo para mag-scrobble</string>
@@ -584,7 +582,6 @@
     <string name="device_connect_enable">Paganahin</string>
     <string name="copy_logs">Kopyahin ang logs</string>
     <string name="device_connect_name_label">Pangalan ng device</string>
-    <string name="device_connect_name_placeholder">Aking device</string>
     <string name="device_connect_name_hint">Paano nakikita ng iba ang device na ito sa iyong network</string>
     <string name="device_connect_no_devices">Wala pang natagpuang device sa network.</string>
     <string name="device_connect_rescan">Rescan</string>
@@ -655,7 +652,6 @@
     <string name="delete_playlist_question">Burahin ang playlist?</string>
     <string name="delete_selected_count">Burahin (%1$d)</string>
     <string name="deselect_all">Alisin sa pagkakapili lahat</string>
-    <string name="device_connect_devices">Mga kagamitan</string>
     <string name="device_connect_discovered">Natuklasan</string>
     <string name="device_has_no_microphone">Walang mikropono ang device na ito.</string>
     <string name="discord_unknown_album">Hindi kilalang album</string>
@@ -1031,7 +1027,6 @@
     <string name="device_connect_pair_code_accessibility">Code sa pagpapares: %1$s</string>
     <string name="device_connect_waiting_peer">Naghihintay sa kabilang device…</string>
     <string name="device_connect_forget">Kalimutan</string>
-    <string name="device_connect_forget_title">Kalimutan ang %1$s?</string>
     <string name="device_connect_forget_message">Kailangang i-pair ulit ang device na ito bago ito muling makakonekta.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_desktop">Desktop</string>
@@ -1567,17 +1562,12 @@
     <string name="remove_server">Tanggalin ang server</string>
     <string name="discord_disconnected">Nadiskonekta</string>
     <string name="discord_logged_in">Naka-log in</string>
-    <string name="discord_account_section">Account</string>
-    <string name="basic_settings">Pangunahing setting</string>
     <string name="lastfm_logged_in_as">Naka-log in bilang %1$s</string>
-    <string name="lastfm_not_logged_in">Hindi naka-log in</string>
     <string name="lastfm_scrobble_percentage">Porsyento: %1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Mali ang username o password. Pakisuri ang iyong Last.fm credentials.</string>
     <string name="lastfm_login_session_invalid">Hindi valid ang tugon ng session</string>
-    <string name="lastfm_account_section">Account</string>
     <string name="listenbrainz_description">Ikonekta ang ListenBrainz at ayusin ang mga setting ng scrobble.</string>
     <string name="listenbrainz_connected_as">Nakakonekta bilang %1$s</string>
-    <string name="listenbrainz_not_connected">Hindi konektado</string>
     <string name="updates">Mga update</string>
     <string name="update_settings">Mga setting ng update</string>
     <string name="update_downloading_manager">Nagda-download ng update manager</string>
@@ -1871,7 +1861,6 @@
     <string name="amazon_music_marketplace">Piliin ang rehiyon ng tindahan mo sa Amazon Music</string>
     <string name="import_cancelled_partial">Kinansela ang pag-import. Patutunguhan: %2$s. Mga na-save na kanta: hindi bababa sa %1$d. Para magpatuloy, mag-import muli at piliin ang patutunguhang ito.</string>
     <string name="recognition_history_save_failed">Hindi ma-save ang kantang ito sa kasaysayan ng pagkilala ng kanta.</string>
-    <string name="device_connect_edit_name">I-edit ang pangalan ng device</string>
     <string name="device_connect_server_failed">Hindi masimulan ang pagkonekta ng mga device. Suriin ang network mo at subukan muli.</string>
     <string name="device_connect_discovery_failed">Hindi mahanap ang mga device. Suriin ang access sa lokal na network at mag-scan muli.</string>
     <string name="home_offline_empty">Offline ka at walang naka-save na nilalaman para sa Home. Kumonekta sa internet at i-refresh para ma-load ang mga rekomendasyon.</string>

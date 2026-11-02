@@ -144,7 +144,6 @@
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
     <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>
-    <string name="device_connect_edit_name">Edit device name</string>
     <string name="device_connect_server_failed">Device Connect could not start. Check your network and try again.</string>
     <string name="device_connect_discovery_failed">Device discovery failed. Check local-network access and rescan.</string>
     <string name="home_offline_empty">You are offline and no Home content is saved. Connect to the internet and refresh to load recommendations.</string>

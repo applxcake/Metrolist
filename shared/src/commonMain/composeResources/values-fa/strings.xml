@@ -409,7 +409,6 @@
     <string name="amazon_music_marketplace">بازار Amazon Music خود را انتخاب کنید</string>
     <string name="import_cancelled_partial">درون‌ریزی لغو شد. مقصد: %2$s. آهنگ‌های ذخیره‌شده: دست‌کم %1$d. برای ادامه، دوباره درون‌ریزی کنید و همین مقصد را انتخاب کنید.</string>
     <string name="recognition_history_save_failed">این آهنگ در سابقهٔ شناسایی ذخیره نشد.</string>
-    <string name="device_connect_edit_name">ویرایش نام دستگاه</string>
     <string name="device_connect_server_failed">اتصال دستگاه‌ها راه‌اندازی نشد. شبکهٔ خود را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="device_connect_discovery_failed">جستجوی دستگاه‌ها ناموفق بود. دسترسی به شبکهٔ محلی را بررسی کنید و دوباره جستجو کنید.</string>
     <string name="home_offline_empty">آفلاین هستید و محتوایی برای صفحهٔ اصلی ذخیره نشده است. به اینترنت وصل شوید و برای بارگیری پیشنهادها صفحه را تازه کنید.</string>

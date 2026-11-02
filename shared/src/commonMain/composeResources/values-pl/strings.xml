@@ -512,13 +512,11 @@
     <string name="backup_sensitive_title">Wrażliwa kopia zapasowa</string>
     <string name="backup_sensitive_message">Kopie zapasowe zawierają Twoje klucze API, dane logowania do kont, pliki cookie uwierzytelniania, tokeny sesji i inne poufne informacje. Każdy, kto posiada ten plik, będzie mógł uzyskać dostęp do Twoich kont. Przechowuj go w bezpiecznym miejscu i nigdy go nie udostępniaj.</string>
     <string name="restore_in_progress">Przywracanie kopii zapasowej…\nMetrolist uruchomi się ponownie automatycznie.</string>
-    <string name="scrobble_section">Scrobblowanie</string>
     <string name="scrobble_tap_to_disconnect">Stuknij, aby rozłączyć</string>
     <string name="scrobble_enable">Włącz scrobblowanie</string>
     <string name="scrobble_now_playing">Aktualizacje statusu Teraz odtwarzane</string>
     <string name="scrobble_connecting">Łączenie…</string>
     <string name="scrobble_connection_failed">Błąd połączenia</string>
-    <string name="scrobble_sensitivity">Czułość</string>
     <string name="scrobble_delay">Opóźnienie scrobblowania</string>
     <string name="scrobble_delay_description">Procent długości utworu, po którym nastąpi scrobblowanie</string>
     <string name="scrobble_min_duration_description">Minimalna długość utworu w sekundach wymagana do scrobblowania</string>
@@ -640,7 +638,6 @@
     <string name="device_connect_enable">Włącz</string>
     <string name="copy_logs">Skopiuj dziennik zdarzeń</string>
     <string name="device_connect_name_label">Nazwa urządzenia</string>
-    <string name="device_connect_name_placeholder">Moje urządzenie</string>
     <string name="device_connect_name_hint">Nazwa, pod jaką to urządzenie jest widoczne w sieci dla innych</string>
     <string name="device_connect_no_devices">Nie znaleziono jeszcze żadnych urządzeń w sieci.</string>
     <string name="device_connect_rescan">Skanuj ponownie</string>
@@ -717,7 +714,6 @@
     <string name="delete_playlist_question">Usunąć playlistę?</string>
     <string name="delete_selected_count">Usuń %1$d</string>
     <string name="deselect_all">Odznacz wszystko</string>
-    <string name="device_connect_devices">Urządzenia</string>
     <string name="device_connect_discovered">Wykryte</string>
     <string name="device_has_no_microphone">To urządzenie nie posiada mikrofonu.</string>
     <string name="discord_unknown_album">Nieznany album</string>
@@ -1654,16 +1650,11 @@
     <string name="remove_server">Usuń serwer</string>
     <string name="discord_disconnected">Rozłączono</string>
     <string name="discord_logged_in">Zalogowano</string>
-    <string name="discord_account_section">Konto</string>
-    <string name="basic_settings">Ustawienia podstawowe</string>
     <string name="lastfm_logged_in_as">Zalogowano jako %1$s</string>
-    <string name="lastfm_not_logged_in">Nie zalogowano</string>
     <string name="lastfm_invalid_credentials">Nieprawidłowa nazwa użytkownika lub hasło. Sprawdź swoje dane logowania Last.fm.</string>
     <string name="lastfm_login_session_invalid">Nieprawidłowa odpowiedź sesji</string>
-    <string name="lastfm_account_section">Konto</string>
     <string name="listenbrainz_description">Połącz z ListenBrainz i dostosuj ustawienia scrobblowania</string>
     <string name="listenbrainz_connected_as">Połączono jako %1$s</string>
-    <string name="listenbrainz_not_connected">Nie połączono</string>
     <string name="updates">Aktualizacje</string>
     <string name="update_settings">Ustawienia aktualizacji</string>
     <string name="update_downloading_manager">Pobieranie menedżera aktualizacji</string>
@@ -1899,7 +1890,6 @@
     <string name="device_connect_pair_code_accessibility">Kod parowania: %1$s</string>
     <string name="device_connect_waiting_peer">Oczekiwanie na drugie urządzenie…</string>
     <string name="device_connect_forget">Zapomnij</string>
-    <string name="device_connect_forget_title">Zapomnij o urządzeniu %1$s?</string>
     <string name="device_connect_forget_message">To urządzenie musi zostać ponownie sparowane przed ponownym nawiązaniem połączenia.</string>
     <string name="device_connect_device_type_android_phone">Telefon z Androidem</string>
     <string name="device_connect_device_type_desktop">Komputer</string>
@@ -2192,7 +2182,6 @@
     <string name="amazon_music_marketplace">Wybierz region Amazon Music</string>
     <string name="import_cancelled_partial">Import anulowany. Miejsce docelowe: %2$s. Zapisano co najmniej %1$d utworów. Aby kontynuować, ponów import i wybierz to samo miejsce docelowe.</string>
     <string name="recognition_history_save_failed">Nie udało się zapisać tego utworu w historii rozpoznawania.</string>
-    <string name="device_connect_edit_name">Edytuj nazwę urządzenia</string>
     <string name="device_connect_server_failed">Nie udało się uruchomić Device Connect. Sprawdź sieć i spróbuj ponownie.</string>
     <string name="device_connect_discovery_failed">Nie udało się wykryć urządzeń. Sprawdź dostęp do sieci lokalnej i wyszukaj ponownie.</string>
     <string name="home_offline_empty">Jesteś offline i nie ma zapisanej zawartości strony głównej. Połącz się z internetem i odśwież, aby wczytać rekomendacje.</string>

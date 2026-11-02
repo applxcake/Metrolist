@@ -495,13 +495,11 @@
     <string name="backup_sensitive_title">Backup con dati sensibili</string>
     <string name="backup_sensitive_message">I backup contengono le tue chiavi API, credenziali dell\u0027account, cookie di autenticazione, token di sessione e altre informazioni sensibili. Chiunque entri in possesso di questo file potrà accedere ai tuoi account. Conservalo in un luogo sicuro e non condividerlo con nessuno.</string>
     <string name="restore_in_progress">Ripristinando il tuo backup...\nMetrolist si riavvierà automaticamente.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Tocca per disconnettere</string>
     <string name="scrobble_enable">Abilita lo scrobbling</string>
     <string name="scrobble_now_playing">Aggiornamenti in riproduzione</string>
     <string name="scrobble_connecting">Connessione…</string>
     <string name="scrobble_connection_failed">Connessione non riuscita</string>
-    <string name="scrobble_sensitivity">Sensibilità</string>
     <string name="scrobble_delay">Ritardo dello scrobbling</string>
     <string name="scrobble_delay_description">Lunghezza del brano riprodotta prima dello scrobbling</string>
     <string name="scrobble_min_duration_description">Durata minima della traccia in secondi per attivare lo scrobbling</string>
@@ -621,7 +619,6 @@
     <string name="device_connect_enable">Attiva</string>
     <string name="copy_logs">Copia log</string>
     <string name="device_connect_name_label">Nome dispositivo</string>
-    <string name="device_connect_name_placeholder">Il mio dispositivo</string>
     <string name="device_connect_name_hint">Come questo dispositivo appare agli altri nella rete</string>
     <string name="device_connect_no_devices">Nessun dispositivo ancora trovato nella rete.</string>
     <string name="device_connect_rescan">Cerca di nuovo</string>
@@ -695,7 +692,6 @@
     <string name="delete_playlist_question">Eliminare la playlist?</string>
     <string name="delete_selected_count">Elimina (%1$d)</string>
     <string name="deselect_all">Deseleziona tutto</string>
-    <string name="device_connect_devices">Dispositivi</string>
     <string name="device_connect_discovered">Scoperti</string>
     <string name="device_has_no_microphone">Questo dispositivo non dispone di un microfono.</string>
     <string name="discord_unknown_album">Album sconosciuto</string>
@@ -779,7 +775,6 @@
     <string name="device_connect_pair_code_message">Conferma che il codice coincida su %1$s, quindi approva su entrambi i dispositivi.</string>
     <string name="device_connect_waiting_peer">In attesa dell\u0027altro dispositivo…</string>
     <string name="device_connect_forget">Dimentica</string>
-    <string name="device_connect_forget_title">Dimenticare %1$s?</string>
     <string name="device_connect_forget_message">Questo dispositivo dev\u0027essere associato di nuovo prima di riconnettersi.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_desktop">Computer</string>
@@ -1003,14 +998,12 @@
     <string name="stop_downloading">Ferma il download</string>
     <string name="update_downloading_manager">Scaricando il gestore degli aggiornamenti</string>
     <string name="listen_together_blocked_users">Utenti bloccati</string>
-    <string name="discord_account_section">Account</string>
     <string name="account_retry_cleanup">Riprova pulizia</string>
     <string name="create_backup_desc">Esporta tutte le impostazioni, account, credenziali e dati della libreria</string>
     <string name="downloading_count">Download in corso (%1$d)</string>
     <string name="account_downloading_update">Scaricando v%1$s</string>
     <string name="account_update_available">v%1$s disponibile</string>
     <string name="cd_account_menu">Menù account</string>
-    <string name="lastfm_account_section">Account</string>
     <string name="spotify_import_selected_count">%1$d selezionati</string>
     <string name="create_backup_countdown">Crea backup (%1$d)</string>
     <string name="skipped_duplicate">Salta duplicati</string>
@@ -1655,15 +1648,12 @@
     <string name="remove_server">Rimuovi server</string>
     <string name="discord_disconnected">Disconnesso</string>
     <string name="discord_logged_in">Accesso effettuato</string>
-    <string name="basic_settings">Impostazioni di base</string>
     <string name="lastfm_logged_in_as">Accesso effettuato come %1$s</string>
-    <string name="lastfm_not_logged_in">Accesso non effettuato</string>
     <string name="lastfm_scrobble_percentage">Percentuale: %1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Username o password errata. Controlla le tue credenziali Last.fm.</string>
     <string name="lastfm_login_session_invalid">Risposta della sessione non valida</string>
     <string name="listenbrainz_description">Connettiti a ListenBrainz e imposta le opzioni di scrobbling</string>
     <string name="listenbrainz_connected_as">Connesso come %1$s</string>
-    <string name="listenbrainz_not_connected">Non connesso</string>
     <string name="updates">Aggiornamenti</string>
     <string name="update_settings">Impostazioni aggiornamenti</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
@@ -2236,7 +2226,6 @@
     <string name="amazon_music_marketplace">Scegli il tuo mercato Amazon Music</string>
     <string name="import_cancelled_partial">Importazione annullata. Destinazione: %2$s. Brani salvati: almeno %1$d. Per continuare, importa di nuovo e scegli questa destinazione.</string>
     <string name="recognition_history_save_failed">Impossibile salvare questo brano nella cronologia dei brani riconosciuti.</string>
-    <string name="device_connect_edit_name">Modifica nome del dispositivo</string>
     <string name="device_connect_server_failed">Impossibile avviare Device Connect. Controlla la rete e riprova.</string>
     <string name="device_connect_discovery_failed">Ricerca dei dispositivi non riuscita. Controlla l'accesso alla rete locale e ripeti la ricerca.</string>
     <string name="home_offline_empty">Sei offline e non ci sono contenuti salvati per la Home. Connettiti a Internet e aggiorna per caricare i consigli.</string>

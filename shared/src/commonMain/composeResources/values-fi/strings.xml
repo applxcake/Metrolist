@@ -486,13 +486,11 @@
     <string name="backup_sensitive_title">Arkaluonteinen varmuuskopio</string>
     <string name="backup_sensitive_message">Varmuuskopiot sisältävät API-avaimesi, kirjautumistietosi, todennusevästeet, istunnon tunnisteet ja muita arkaluonteisia tietoja. Kuka tahansa tämän tiedoston saanut voi käyttää tilejäsi. Säilytä se turvallisesti äläkä koskaan jaa sitä.</string>
     <string name="restore_in_progress">Tuodaan varmuuskopiota...\nMetrolist käynnistyy automaattisesti uudelleen.</string>
-    <string name="scrobble_section">Scrobblaaminen</string>
     <string name="scrobble_tap_to_disconnect">Klikkaa katkaistaksesi yhteyden</string>
     <string name="scrobble_enable">Ota scrobblaaminen käyttöön</string>
     <string name="scrobble_now_playing">Nyt kuunnellaan -päivitykset</string>
     <string name="scrobble_connecting">Yhdistetään…</string>
     <string name="scrobble_connection_failed">Yhdistäminen epäonnistui</string>
-    <string name="scrobble_sensitivity">Herkkyys</string>
     <string name="scrobble_delay">Scrobblaamisen viive</string>
     <string name="scrobble_delay_description">Prosenttiosuus kappaleesta, jonka jälkeen se scrobblataan</string>
     <string name="scrobble_min_duration_description">Scrobblattavan kappaleen minimikesto sekuntteina</string>
@@ -612,7 +610,6 @@
     <string name="device_connect_enable">Ota käyttöön</string>
     <string name="copy_logs">Kopioi lokit</string>
     <string name="device_connect_name_label">Laitteen nimi</string>
-    <string name="device_connect_name_placeholder">Minun laitteeni</string>
     <string name="device_connect_name_hint">Näin tämä laite näkyy muille tässä verkossa oleville</string>
     <string name="device_connect_no_devices">Tästä verkosta ei vielä löytynyt muita laitteita.</string>
     <string name="device_connect_rescan">Etsi uudestaan</string>
@@ -688,7 +685,6 @@
     <string name="delete_playlist_question">Haluatko poistaa soittolistan?</string>
     <string name="delete_selected_count">Poista (%1$d)</string>
     <string name="deselect_all">Poista valinta kaikista</string>
-    <string name="device_connect_devices">Laitteet</string>
     <string name="device_connect_discovered">Löydetty</string>
     <string name="device_has_no_microphone">Tässä laitteessa ei ole mikrofonia.</string>
     <string name="discord_unknown_album">Tuntematon albumi</string>
@@ -1301,7 +1297,6 @@
     <string name="device_connect_pair_code_accessibility">Liittämiskoodi: %1$s</string>
     <string name="device_connect_waiting_peer">Odotetaan toista laitetta…</string>
     <string name="device_connect_forget">Unohda</string>
-    <string name="device_connect_forget_title">Unohda %1$s?</string>
     <string name="device_connect_forget_message">Tämä laite täytyy liittää uudestaan, ennen kuin voit yhdistää siihen.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Android-puhelin</string>
@@ -1623,17 +1618,12 @@
     <string name="remove_server">Poista palvelin</string>
     <string name="discord_disconnected">Yhteys katkaistu</string>
     <string name="discord_logged_in">Kirjauduttu sisään</string>
-    <string name="discord_account_section">Tili</string>
-    <string name="basic_settings">Yleiset asetukset</string>
     <string name="lastfm_logged_in_as">Kirjauduttu sisään profiiliin %1$s</string>
-    <string name="lastfm_not_logged_in">Ei kirjauduttu</string>
     <string name="lastfm_scrobble_percentage">Määrä: %1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Virheellinen käyttäjänimi tai salasana. Tarkista Last.fm-tunnuksesi.</string>
     <string name="lastfm_login_session_invalid">Virheellinen vastaus istuntoon</string>
-    <string name="lastfm_account_section">Tili</string>
     <string name="listenbrainz_description">Yhdistä ListenBrainz ja säädä scrobblaamisen asetuksia.</string>
     <string name="listenbrainz_connected_as">Yhdistetty profiililla %1$s</string>
-    <string name="listenbrainz_not_connected">Ei yhdistetty</string>
     <string name="updates">Päivitykset</string>
     <string name="update_settings">Päivitysasetukset</string>
     <string name="update_downloading_manager">Ladataan päivittäjää</string>
@@ -2080,7 +2070,6 @@
     <string name="amazon_music_marketplace">Valitse Amazon Music -markkina-alueesi</string>
     <string name="import_cancelled_partial">Tuonti peruttu. Kohde: %2$s. Tallennettuja kappaleita: vähintään %1$d. Jatka tuomalla uudelleen ja valitsemalla tämä kohde.</string>
     <string name="recognition_history_save_failed">Tätä kappaletta ei voitu tallentaa tunnistushistoriaan.</string>
-    <string name="device_connect_edit_name">Muokkaa laitteen nimeä</string>
     <string name="device_connect_server_failed">Laiteyhteyksiä ei voitu käynnistää. Tarkista verkko ja yritä uudelleen.</string>
     <string name="device_connect_discovery_failed">Laitteiden haku epäonnistui. Tarkista lähiverkon käyttöoikeus ja hae uudelleen.</string>
     <string name="home_offline_empty">Olet offline-tilassa, eikä kotisivun sisältöä ole tallennettu. Yhdistä internetiin ja lataa suositukset päivittämällä sivu.</string>

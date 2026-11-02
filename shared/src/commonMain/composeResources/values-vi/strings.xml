@@ -306,7 +306,6 @@
     <string name="amazon_music_marketplace">Chọn thị trường Amazon Music của bạn</string>
     <string name="import_cancelled_partial">Đã hủy nhập. Đích đến: %2$s. Số bài hát đã lưu: ít nhất %1$d. Để tiếp tục, hãy nhập lại và chọn đích đến này.</string>
     <string name="recognition_history_save_failed">Không thể lưu bài hát này vào lịch sử nhận diện.</string>
-    <string name="device_connect_edit_name">Chỉnh sửa tên thiết bị</string>
     <string name="device_connect_server_failed">Không thể khởi động tính năng Kết nối thiết bị. Hãy kiểm tra mạng rồi thử lại.</string>
     <string name="device_connect_discovery_failed">Không thể tìm thiết bị. Hãy kiểm tra quyền truy cập mạng cục bộ rồi quét lại.</string>
     <string name="home_offline_empty">Bạn đang ngoại tuyến và chưa có nội dung Trang chủ được lưu. Hãy kết nối internet rồi làm mới để tải các đề xuất.</string>

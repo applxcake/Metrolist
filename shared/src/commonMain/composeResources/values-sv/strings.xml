@@ -482,13 +482,11 @@
     <string name="backup_sensitive_title">Känslig säkerhetskopia</string>
     <string name="backup_sensitive_message">Säkerhetskopior innehåller dina API-nycklar, kontouppgifter, autentiseringscookies, sessionstoken och annan känslig information. Den som kommer över denna fil kommer att kunna få åtkomst till dina konton. Förvara den säkert och DELA DEN ALDRIG MED NÅGON.</string>
     <string name="restore_in_progress">Återställer din säkerhetskopia…\nMetrolist startar om automatiskt.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Tryck för att koppla från</string>
     <string name="scrobble_enable">Aktivera scrobbling</string>
     <string name="scrobble_now_playing">Spelar nu uppdateringar</string>
     <string name="scrobble_connecting">Ansluter…</string>
     <string name="scrobble_connection_failed">Anslutningen misslyckades</string>
-    <string name="scrobble_sensitivity">Känslighet</string>
     <string name="scrobble_delay">Scrobble-fördröjning</string>
     <string name="scrobble_delay_description">Andel av låtens längd att vänta innan scrobbling</string>
     <string name="scrobble_min_duration_description">Minsta låtlängd i sekunder för scrobbling</string>
@@ -610,7 +608,6 @@
     <string name="device_connect_enable">Aktivera</string>
     <string name="copy_logs">Kopiera loggar</string>
     <string name="device_connect_name_label">Enhetsnamn</string>
-    <string name="device_connect_name_placeholder">Min enhet</string>
     <string name="device_connect_name_hint">Hur den här enheten visas för andra i ditt nätverk</string>
     <string name="device_connect_no_devices">Inga enheter har hittats på nätverket än.</string>
     <string name="device_connect_rescan">Skanna om</string>
@@ -687,7 +684,6 @@
     <string name="delete_playlist_question">Ta bort spellista?</string>
     <string name="delete_selected_count">Ta bort (%1$d)</string>
     <string name="deselect_all">Avmarkera alla</string>
-    <string name="device_connect_devices">Enheter</string>
     <string name="device_connect_discovered">Upptäckta</string>
     <string name="device_has_no_microphone">Denna enhet har ingen mikrofon.</string>
     <string name="discord_unknown_album">Okänt album</string>
@@ -1536,7 +1532,6 @@
     <string name="amazon_music_marketplace">Välj din Amazon Music-marknad</string>
     <string name="import_cancelled_partial">Importen avbröts. Mål: %2$s. Sparade låtar: minst %1$d. Importera igen och välj samma mål för att fortsätta.</string>
     <string name="recognition_history_save_failed">Det gick inte att spara låten i igenkänningshistoriken.</string>
-    <string name="device_connect_edit_name">Ändra enhetsnamn</string>
     <string name="device_connect_server_failed">Enhetsanslutning kunde inte startas. Kontrollera nätverket och försök igen.</string>
     <string name="device_connect_discovery_failed">Det gick inte att hitta enheter. Kontrollera åtkomsten till det lokala nätverket och sök igen.</string>
     <string name="home_offline_empty">Du är offline och inget innehåll för Hem har sparats. Anslut till internet och uppdatera för att läsa in rekommendationer.</string>

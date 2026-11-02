@@ -499,13 +499,11 @@
     <string name="backup_sensitive_title">Copia de seguridad confidencial</string>
     <string name="backup_sensitive_message">Las copias de seguridad contienen tus claves API, credenciales de cuentas, cookies de autenticación, tokens de sesión y otra información confidencial. Cualquiera que tenga este archivo PODRÁ acceder a tus cuentas. Guárdalo de forma segura y NUNCA LO COMPARTAS.</string>
     <string name="restore_in_progress">Restaurando tu copia de seguridad..\nMetrolist se reiniciará automáticamente.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Toca para desconectar</string>
     <string name="scrobble_enable">Permitir scrobbling</string>
     <string name="scrobble_now_playing">Actualizaciones de reproducción actual</string>
     <string name="scrobble_connecting">Conectando…</string>
     <string name="scrobble_connection_failed">Conexión fallida</string>
-    <string name="scrobble_sensitivity">Sensibilidad</string>
     <string name="scrobble_delay">Retraso de scrobbling</string>
     <string name="scrobble_delay_description">Porcentaje de la duración de la canción a esperar antes de hacer scrobble</string>
     <string name="scrobble_min_duration_description">Duración mínima en segundos de la canción para registrarla</string>
@@ -627,7 +625,6 @@
     <string name="device_connect_enable">Activar</string>
     <string name="copy_logs">Copiar registros</string>
     <string name="device_connect_name_label">Nombre del dispositivo</string>
-    <string name="device_connect_name_placeholder">Mi dispositivo</string>
     <string name="device_connect_name_hint">Cómo aparece este dispositivo ante otras personas en su red</string>
     <string name="device_connect_no_devices">Aún no se han encontrado dispositivos en la red.</string>
     <string name="device_connect_rescan">Reescanear</string>
@@ -704,7 +701,6 @@
     <string name="delete_playlist_question">¿Eliminar lista de reproducción?</string>
     <string name="delete_selected_count">Eliminar (%1$d)</string>
     <string name="deselect_all">Deseleccionar todo</string>
-    <string name="device_connect_devices">Dispositivos</string>
     <string name="device_connect_discovered">Descubierto</string>
     <string name="device_has_no_microphone">Este dispositivo no tiene micrófono.</string>
     <string name="discord_unknown_album">Álbum desconocido</string>
@@ -1613,16 +1609,11 @@
     <string name="remove_server">Eliminar servidor</string>
     <string name="discord_disconnected">Desconectado</string>
     <string name="discord_logged_in">Iniciado sesión</string>
-    <string name="discord_account_section">Cuenta</string>
-    <string name="basic_settings">Configuración básica</string>
     <string name="lastfm_logged_in_as">Sesión iniciada como %1$s</string>
-    <string name="lastfm_not_logged_in">No has iniciado sesión</string>
     <string name="lastfm_invalid_credentials">Nombre de usuario o contraseña no válidos. Comprueba tus credenciales de Last.fm.</string>
     <string name="lastfm_login_session_invalid">Respuesta de sesión inválida</string>
-    <string name="lastfm_account_section">Cuenta</string>
     <string name="listenbrainz_description">Conecta ListenBrainz y ajusta el comportamiento de scrobbling.</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
-    <string name="listenbrainz_not_connected">No conectado</string>
     <string name="updates">Actualizaciones</string>
     <string name="update_settings">Actualizar configuración</string>
     <string name="update_downloading_manager">Descargando el gestor de actualizaciones</string>
@@ -1846,7 +1837,6 @@
     <string name="device_connect_pair_code_accessibility">Código de emparejamiento: %1$s</string>
     <string name="device_connect_waiting_peer">Esperando al otro dispositivo…</string>
     <string name="device_connect_forget">Olvidar</string>
-    <string name="device_connect_forget_title">¿Olvidar %1$s?</string>
     <string name="device_connect_forget_message">Este dispositivo debe volver a emparejarse antes de que pueda volver a conectarse.</string>
     <string name="device_connect_offline">Sin conexión</string>
     <string name="device_connect_device_type_android_phone">Teléfono Android</string>
@@ -2147,7 +2137,6 @@
     <string name="amazon_music_marketplace">Elige tu mercado de Amazon Music</string>
     <string name="import_cancelled_partial">Importación cancelada. Destino: %2$s. Canciones guardadas: al menos %1$d. Para continuar, importa de nuevo y elige este destino.</string>
     <string name="recognition_history_save_failed">No se pudo guardar esta canción en el historial de reconocimiento.</string>
-    <string name="device_connect_edit_name">Editar nombre del dispositivo</string>
     <string name="device_connect_server_failed">No se pudo iniciar Dispositivo conectado. Comprueba tu red y vuelve a intentarlo.</string>
     <string name="device_connect_discovery_failed">No se pudieron detectar dispositivos. Comprueba el acceso a la red local y vuelve a buscar.</string>
     <string name="home_offline_empty">No tienes conexión y no hay contenido de Inicio guardado. Conéctate a internet y actualiza para cargar recomendaciones.</string>

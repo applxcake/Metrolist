@@ -484,13 +484,11 @@
     <string name="backup_sensitive_title">Samwedansheel backup</string>
     <string name="backup_sensitive_message">Backup me aapke API chabhiya, authentication cookies, session tokens, aur anya samwedansheel jaankariya hai. File jiske pas hogi wo aapke account tak pohonch sakte hain. Ise SURAKSHIT ROOP se rakhe aur kabhi SAJHA NA KARE.</string>
     <string name="restore_in_progress">Backup vapas liya jaa raha hai…\nMetrolist apne aap fir se shuru hoga.</string>
-    <string name="scrobble_section">Sunne ka record kiya jaa raha hai</string>
     <string name="scrobble_tap_to_disconnect">Jod hatane ke liye dabaye</string>
     <string name="scrobble_enable">Sunne ka record shuru kare</string>
     <string name="scrobble_now_playing">Ab badlaw chalaye jaa rahe</string>
     <string name="scrobble_connecting">Joda jaa raha hai…</string>
     <string name="scrobble_connection_failed">Jud nahi payi</string>
-    <string name="scrobble_sensitivity">Samwedansheelta</string>
     <string name="scrobble_delay">Sunne ke record me deri</string>
     <string name="scrobble_delay_description">Gaane ki lambai ki pratishat record karne se pehle</string>
     <string name="scrobble_min_duration_description">Gaane ki kam se kam lambai seconds me record karne se pehle</string>
@@ -610,7 +608,6 @@
     <string name="device_connect_enable">Chalu kare</string>
     <string name="copy_logs">Hisaab copy kare</string>
     <string name="device_connect_name_label">Device ka naam</string>
-    <string name="device_connect_name_placeholder">Meri Device</string>
     <string name="device_connect_name_hint">Aapke network par ye device dusro ko kesi dikhegi</string>
     <string name="device_connect_no_devices">Network par abtak koi device nahi mili.</string>
     <string name="device_connect_rescan">Fir se scan kare</string>
@@ -750,7 +747,6 @@
     <string name="amazon_music_marketplace">Apna Amazon Music bazaar chunein</string>
     <string name="import_cancelled_partial">Import radd ho gaya. Manzil: %2$s. Save kiye gaye gaane: kam se kam %1$d. Jaari rakhne ke liye phir import karein aur yahi manzil chunein.</string>
     <string name="recognition_history_save_failed">Yeh gaana pehchaan ke itihaas mein save nahi ho saka.</string>
-    <string name="device_connect_edit_name">Device ka naam badlein</string>
     <string name="device_connect_server_failed">Device jodne ki suvidha shuru nahi ho saki. Apna network jaanchein aur dobara koshish karein.</string>
     <string name="device_connect_discovery_failed">Device nahi khoj sake. Local network ki access jaanchein aur phir khojein.</string>
     <string name="home_offline_empty">Aap offline hain aur Mukhya panne ke liye kuch save nahi hai. Sujhaav load karne ke liye internet se judein aur refresh karein.</string>

@@ -303,7 +303,6 @@
     <string name="amazon_music_marketplace">Velg ditt Amazon Music-marked</string>
     <string name="import_cancelled_partial">Import avbrutt. Mål: %2$s. Lagrede sanger: minst %1$d. Importer på nytt og velg dette målet for å fortsette.</string>
     <string name="recognition_history_save_failed">Denne sangen kunne ikke lagres i gjenkjenningshistorikken.</string>
-    <string name="device_connect_edit_name">Endre enhetsnavn</string>
     <string name="device_connect_server_failed">Kunne ikke starte enhetstilkoblingen. Kontroller nettverket og prøv igjen.</string>
     <string name="device_connect_discovery_failed">Enhetssøket mislyktes. Kontroller tilgangen til lokalnettverket og søk på nytt.</string>
     <string name="home_offline_empty">Du er frakoblet, og det er ikke lagret noe innhold for Hjem. Koble til internett og oppdater for å laste inn anbefalinger.</string>

@@ -135,7 +135,6 @@
     <string name="amazon_music_marketplace">اپنا Amazon Music مارکیٹ پلیس منتخب کریں</string>
     <string name="import_cancelled_partial">درآمد منسوخ ہو گئی۔ منزل: %2$s۔ محفوظ کردہ گانے: کم از کم %1$d۔ جاری رکھنے کے لیے دوبارہ درآمد کریں اور یہی منزل منتخب کریں۔</string>
     <string name="recognition_history_save_failed">یہ گانا شناخت کی سرگزشت میں محفوظ نہیں ہو سکا۔</string>
-    <string name="device_connect_edit_name">آلے کا نام تبدیل کریں</string>
     <string name="device_connect_server_failed">ڈیوائس کنیکٹ شروع نہیں ہو سکا۔ اپنا نیٹ ورک جانچیں اور دوبارہ کوشش کریں۔</string>
     <string name="device_connect_discovery_failed">آلات تلاش نہیں کیے جا سکے۔ مقامی نیٹ ورک تک رسائی جانچیں اور دوبارہ تلاش کریں۔</string>
     <string name="home_offline_empty">آپ آف لائن ہیں اور ہوم کا کوئی مواد محفوظ نہیں ہے۔ تجاویز لوڈ کرنے کے لیے انٹرنیٹ سے جڑیں اور تازہ کریں۔</string>

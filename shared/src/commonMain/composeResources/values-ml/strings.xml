@@ -301,7 +301,6 @@
     <string name="amazon_music_marketplace">നിങ്ങളുടെ Amazon Music വിപണി തിരഞ്ഞെടുക്കുക</string>
     <string name="import_cancelled_partial">ഇറക്കുമതി റദ്ദാക്കി. ലക്ഷ്യസ്ഥാനം: %2$s. സൂക്ഷിച്ച പാട്ടുകൾ: കുറഞ്ഞത് %1$d. തുടരാൻ വീണ്ടും ഇറക്കുമതി ചെയ്ത് ഇതേ ലക്ഷ്യസ്ഥാനം തിരഞ്ഞെടുക്കുക.</string>
     <string name="recognition_history_save_failed">ഈ പാട്ട് തിരിച്ചറിഞ്ഞ പാട്ടുകളുടെ ചരിത്രത്തിൽ സൂക്ഷിക്കാനായില്ല.</string>
-    <string name="device_connect_edit_name">ഉപകരണത്തിന്റെ പേര് മാറ്റുക</string>
     <string name="device_connect_server_failed">ഉപകരണ ബന്ധം ആരംഭിക്കാനായില്ല. നെറ്റ്‌വർക്ക് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="device_connect_discovery_failed">ഉപകരണങ്ങൾ കണ്ടെത്താനായില്ല. പ്രാദേശിക നെറ്റ്‌വർക്കിലേക്കുള്ള പ്രവേശനാനുമതി പരിശോധിച്ച് വീണ്ടും തിരയുക.</string>
     <string name="home_offline_empty">നിങ്ങൾ ഓഫ്‌ലൈനിലാണ്, ഹോം ഉള്ളടക്കം സൂക്ഷിച്ചിട്ടില്ല. ശുപാർശകൾ ലോഡ് ചെയ്യാൻ ഇന്റർനെറ്റിൽ കണക്റ്റ് ചെയ്ത് പുതുക്കുക.</string>

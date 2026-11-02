@@ -445,7 +445,6 @@
     <string name="amazon_music_marketplace">Vali oma turupiirkond teenuses Amazon Music</string>
     <string name="import_cancelled_partial">Importimine tühistati. Sihtkoht: %2$s. Salvestatud lugusid: vähemalt %1$d. Jätkamiseks impordi uuesti ja vali sama sihtkoht.</string>
     <string name="recognition_history_save_failed">Seda lugu ei õnnestunud tuvastusajalukku salvestada.</string>
-    <string name="device_connect_edit_name">Muuda seadme nime</string>
     <string name="device_connect_server_failed">Seadmete ühendamist ei õnnestunud käivitada. Kontrolli võrku ja proovi uuesti.</string>
     <string name="device_connect_discovery_failed">Seadmete otsimine ebaõnnestus. Kontrolli kohaliku võrgu juurdepääsu ja otsi uuesti.</string>
     <string name="home_offline_empty">Oled võrguühenduseta ja avalehe sisu pole salvestatud. Soovituste laadimiseks loo internetiühendus ja värskenda.</string>

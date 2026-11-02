@@ -76,7 +76,7 @@ class DiscordGatewayLifecycleTest {
         }
 
     @Test
-    fun disabledStartupDoesNotInitializeUntilSettingsOpenOrIntegrationIsEnabled() =
+    fun disabledIntegrationDoesNotInitializeEvenWhenSettingsAreOpen() =
         runTest {
             val settings = Settings(MapSettings()).apply { enableDiscordIntegration = false }
             val previousVisibility = discordSettingsVisible
@@ -90,14 +90,19 @@ class DiscordGatewayLifecycleTest {
                 discordSettingsVisible = true
                 Snapshot.sendApplyNotifications()
                 runCurrent()
-                assertEquals(1, initializations)
+                assertEquals(0, initializations)
                 discordSettingsVisible = false
                 Snapshot.sendApplyNotifications()
                 runCurrent()
                 settings.enableDiscordIntegration = true
                 Snapshot.sendApplyNotifications()
                 runCurrent()
-                assertEquals(2, initializations)
+                assertEquals(1, initializations)
+                settings.enableDiscordIntegration = false
+                discordSettingsVisible = true
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                assertEquals(1, initializations)
             } finally {
                 observer.cancelAndJoin()
                 discordSettingsVisible = previousVisibility

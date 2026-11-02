@@ -306,7 +306,6 @@
     <string name="amazon_music_marketplace">Amazon Music のマーケットプレイスを選択</string>
     <string name="import_cancelled_partial">インポートをキャンセルしました。保存先: %2$s。保存済み: 少なくとも %1$d 曲。続行するには、再度インポートしてこの保存先を選択してください。</string>
     <string name="recognition_history_save_failed">この曲を認識履歴に保存できませんでした。</string>
-    <string name="device_connect_edit_name">デバイス名を編集</string>
     <string name="device_connect_server_failed">デバイス接続機能を開始できませんでした。ネットワークを確認してから再試行してください。</string>
     <string name="device_connect_discovery_failed">デバイスの検出に失敗しました。ローカルネットワークへのアクセス権を確認し、再検索してください。</string>
     <string name="home_offline_empty">オフラインで、ホームのコンテンツが保存されていません。おすすめを読み込むには、インターネットに接続して更新してください。</string>

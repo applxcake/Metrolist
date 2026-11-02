@@ -533,7 +533,6 @@
     <string name="amazon_music_marketplace">మీ Amazon Music మార్కెట్‌ను ఎంచుకోండి</string>
     <string name="import_cancelled_partial">దిగుమతి రద్దయింది. గమ్యం: %2$s. సేవ్ చేసిన పాటలు: కనీసం %1$d. కొనసాగడానికి మళ్లీ దిగుమతి చేసి ఇదే గమ్యాన్ని ఎంచుకోండి.</string>
     <string name="recognition_history_save_failed">ఈ పాటను గుర్తింపు చరిత్రలో సేవ్ చేయలేకపోయాము.</string>
-    <string name="device_connect_edit_name">పరికరం పేరును మార్చండి</string>
     <string name="device_connect_server_failed">పరికరాల అనుసంధానాన్ని ప్రారంభించలేకపోయాము. మీ నెట్‌వర్క్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="device_connect_discovery_failed">పరికరాల శోధన విఫలమైంది. స్థానిక నెట్‌వర్క్ అనుమతులను తనిఖీ చేసి మళ్లీ వెతకండి.</string>
     <string name="home_offline_empty">మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. ఇల్లు పేజీ కోసం కంటెంట్ ఏదీ సేవ్ చేయబడలేదు. సిఫార్సులను లోడ్ చేయడానికి ఇంటర్నెట్‌కు కనెక్ట్ అయి రిఫ్రెష్ చేయండి.</string>

@@ -490,13 +490,11 @@
     <string name="backup_sensitive_title">Hassas yedekleme</string>
     <string name="backup_sensitive_message">Yedekler; API anahtarlarınızı, hesap kimlik bilgilerinizi, kimlik doğrulama çerezlerinizi, oturum belirteçlerinizi ve diğer hassas bilgileri içerir. Bu dosyaya sahip olan herkes hesaplarınıza erişebilir. Dosyayı güvenli bir yerde saklayın ve ASLA PAYLAŞMAYIN.</string>
     <string name="restore_in_progress">Yedeğiniz geri yükleniyor…\nMetrolist otomatik olarak yeniden başlatılacak.</string>
-    <string name="scrobble_section">Scrobble</string>
     <string name="scrobble_tap_to_disconnect">Bağlantıyı kesmek için dokunun</string>
     <string name="scrobble_enable">Scrobble’ı etkinleştir</string>
     <string name="scrobble_now_playing">Şu an çalınan güncellemeleri</string>
     <string name="scrobble_connecting">Bağlanıyor…</string>
     <string name="scrobble_connection_failed">Bağlantı başarısız</string>
-    <string name="scrobble_sensitivity">Hassasiyet</string>
     <string name="scrobble_delay">Scrobble gecikmesi</string>
     <string name="scrobble_delay_description">Scrobble yapılmadan önce beklenecek şarkı uzunluğu yüzdesi</string>
     <string name="scrobble_min_duration_description">Scrobble yapılacak saniye cinsinden minimum şarkı uzunluğu</string>
@@ -618,7 +616,6 @@
     <string name="device_connect_enable">Etkinleştir</string>
     <string name="copy_logs">Günlükleri kopyala</string>
     <string name="device_connect_name_label">Cihaz adı</string>
-    <string name="device_connect_name_placeholder">Cihazım</string>
     <string name="device_connect_name_hint">Bu cihazın ağınızdaki diğer cihazlara nasıl görüneceği</string>
     <string name="device_connect_no_devices">Ağda henüz cihaz bulunamadı.</string>
     <string name="device_connect_rescan">Yeniden tara</string>
@@ -695,7 +692,6 @@
     <string name="delete_playlist_question">Çalma listesi silinsin mi?</string>
     <string name="delete_selected_count">Sil (%1$d)</string>
     <string name="deselect_all">Tüm seçimleri kaldır</string>
-    <string name="device_connect_devices">Cihazlar</string>
     <string name="device_connect_discovered">Bulundu</string>
     <string name="device_has_no_microphone">Bu cihazda mikrofon bulunmuyor.</string>
     <string name="discord_unknown_album">Bilinmeyen albüm</string>
@@ -1580,17 +1576,12 @@
     <string name="remove_server">Sunucuyu kaldır</string>
     <string name="discord_disconnected">Bağlantı kesildi</string>
     <string name="discord_logged_in">Giriş yapıldı</string>
-    <string name="discord_account_section">Hesap</string>
-    <string name="basic_settings">Temel ayarlar</string>
     <string name="lastfm_logged_in_as">%1$s olarak giriş yapıldı</string>
-    <string name="lastfm_not_logged_in">Giriş yapılmadı</string>
     <string name="lastfm_scrobble_percentage">Yüzde: %2$s%1$d</string>
     <string name="lastfm_invalid_credentials">Geçersiz kullanıcı adı veya şifre. Lütfen Last.fm bilgilerinizi kontrol edin.</string>
     <string name="lastfm_login_session_invalid">Geçersiz oturum yanıtı</string>
-    <string name="lastfm_account_section">Hesap</string>
     <string name="listenbrainz_description">ListenBrainz’i bağlayın ve scrobble davranışını özelleştirin.</string>
     <string name="listenbrainz_connected_as">%1$s olarak bağlandı</string>
-    <string name="listenbrainz_not_connected">Bağlı değil</string>
     <string name="updates">Güncellemeler</string>
     <string name="update_settings">Güncelleme ayarları</string>
     <string name="update_downloading_manager">Güncelleme yöneticisi indiriliyor</string>
@@ -1918,7 +1909,6 @@
     <string name="amazon_music_marketplace">Amazon Music mağaza bölgenizi seçin</string>
     <string name="import_cancelled_partial">İçe aktarma iptal edildi. Hedef: %2$s. Kaydedilen parça sayısı: en az %1$d. Devam etmek için tekrar içe aktarın ve bu hedefi seçin.</string>
     <string name="recognition_history_save_failed">Bu şarkı tanıma geçmişine kaydedilemedi.</string>
-    <string name="device_connect_edit_name">Cihaz adını düzenle</string>
     <string name="device_connect_server_failed">Cihaz bağlantısı başlatılamadı. Ağınızı kontrol edip yeniden deneyin.</string>
     <string name="device_connect_discovery_failed">Cihaz keşfi başarısız oldu. Yerel ağ erişimini kontrol edip yeniden tarayın.</string>
     <string name="home_offline_empty">Çevrimdışısınız ve kayıtlı Ana sayfa içeriği yok. Önerileri yüklemek için internete bağlanıp yenileyin.</string>

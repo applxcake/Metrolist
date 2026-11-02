@@ -140,7 +140,6 @@
     <string name="amazon_music_marketplace">Vælg dit Amazon Music-marked</string>
     <string name="import_cancelled_partial">Import annulleret. Destination: %2$s. Gemte numre: mindst %1$d. Importér igen, og vælg denne destination for at fortsætte.</string>
     <string name="recognition_history_save_failed">Denne sang kunne ikke gemmes i genkendelseshistorikken.</string>
-    <string name="device_connect_edit_name">Rediger enhedsnavn</string>
     <string name="device_connect_server_failed">Enhedsforbindelsen kunne ikke startes. Kontrollér dit netværk, og prøv igen.</string>
     <string name="device_connect_discovery_failed">Enhedssøgningen mislykkedes. Kontrollér adgangen til det lokale netværk, og søg igen.</string>
     <string name="home_offline_empty">Du er offline, og der er ikke gemt indhold til Hjem. Opret forbindelse til internettet, og opdatér for at indlæse anbefalinger.</string>

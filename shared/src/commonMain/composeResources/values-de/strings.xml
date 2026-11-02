@@ -486,13 +486,11 @@
     <string name="backup_sensitive_title">Sensibles Backup</string>
     <string name="backup_sensitive_message">Backups enthalten API-Schlüssel, Anmeldedaten, Authentifizierungs-Cookies, Sitzungs-Tokens und andere sensible Informationen. Jeder mit Zugriff auf diese Datei KANN auf deine Konten zugreifen. Bewahre sie sicher auf und TEILE SIE NIEMALS.</string>
     <string name="restore_in_progress">Backup wird wiederhergestellt…\nMetrolist startet automatisch neu.</string>
-    <string name="scrobble_section">Scrobbeln</string>
     <string name="scrobble_tap_to_disconnect">Tippen zum Trennen</string>
     <string name="scrobble_enable">Scrobbeln aktivieren</string>
     <string name="scrobble_now_playing">\"Aktuelle Wiedergabe\"-Updates</string>
     <string name="scrobble_connecting">Verbindung wird hergestellt…</string>
     <string name="scrobble_connection_failed">Verbindung fehlgeschlagen</string>
-    <string name="scrobble_sensitivity">Empfindlichkeit</string>
     <string name="scrobble_delay">Scrobble-Verzögerung</string>
     <string name="scrobble_delay_description">Prozentualer Anteil der Songlänge vor dem Scrobbeln</string>
     <string name="scrobble_min_duration_description">Mindestlänge des Songs in Sekunden zum Scrobbeln</string>
@@ -614,7 +612,6 @@
     <string name="device_connect_enable">Aktivieren</string>
     <string name="copy_logs">Protokolle kopieren</string>
     <string name="device_connect_name_label">Gerätename</string>
-    <string name="device_connect_name_placeholder">Mein Gerät</string>
     <string name="device_connect_name_hint">Wie dieses Gerät anderen im Netzwerk angezeigt wird</string>
     <string name="device_connect_no_devices">Es wurden noch keine Geräte im Netzwerk gefunden.</string>
     <string name="device_connect_rescan">Erneut scannen</string>
@@ -691,7 +688,6 @@
     <string name="delete_playlist_question">Playlist löschen?</string>
     <string name="delete_selected_count">Löschen (%1$d)</string>
     <string name="deselect_all">Alles abwählen</string>
-    <string name="device_connect_devices">Geräte</string>
     <string name="device_connect_discovered">Entdeckt</string>
     <string name="device_has_no_microphone">Dieses Gerät stellt kein Mikrofon bereit.</string>
     <string name="discord_unknown_album">Unbekanntes Album</string>
@@ -1571,16 +1567,11 @@
     <string name="remove_server">Server entfernen</string>
     <string name="discord_disconnected">Verbindung getrennt</string>
     <string name="discord_logged_in">Angemeldet</string>
-    <string name="discord_account_section">Konto</string>
-    <string name="basic_settings">Grundlegende Einstellungen</string>
     <string name="lastfm_logged_in_as">Angemeldet als %1$s</string>
-    <string name="lastfm_not_logged_in">Nicht angemeldet</string>
     <string name="lastfm_invalid_credentials">Ungültiger Benutzername oder Passwort. Bitte überprüfe deine Last.fm-Anmeldedaten.</string>
     <string name="lastfm_login_session_invalid">Ungültige Sitzungsantwort</string>
-    <string name="lastfm_account_section">Account</string>
     <string name="listenbrainz_description">ListenBrainz verbinden und Scrobble-Verhalten anpassen</string>
     <string name="listenbrainz_connected_as">Verbunden als %1$s</string>
-    <string name="listenbrainz_not_connected">Nicht verbunden</string>
     <string name="updates">Updates</string>
     <string name="update_settings">Update-Einstellungen</string>
     <string name="update_downloading_manager">Update-Manager wird heruntergeladen</string>
@@ -1797,7 +1788,6 @@
     <string name="import_error_file_read_failed">Die Playlist-Datei konnte nicht gelesen werden. Wähle sie erneut aus und erlaube den Dateizugriff.</string>
     <string name="downloading_percent">Herunterladen… %1$d%2$s</string>
     <string name="lastfm_scrobble_percentage">Prozent: %1$d%2$s</string>
-    <string name="device_connect_forget_title">%1$s vergessen?</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
     <string name="device_connect_pair_same_account_message">%1$s nutzt denselben Account. Dieses Gerät zulassen?</string>
     <string name="device_connect_pair_code_accessibility">Kopplungscode: %1$s</string>
@@ -2098,7 +2088,6 @@
     <string name="amazon_music_marketplace">Wähle deinen Amazon Music-Marktplatz</string>
     <string name="import_cancelled_partial">Import abgebrochen. Ziel: %2$s. Gespeicherte Titel: mindestens %1$d. Importiere erneut und wähle dieses Ziel, um fortzufahren.</string>
     <string name="recognition_history_save_failed">Dieser Song konnte nicht im Erkennungsverlauf gespeichert werden.</string>
-    <string name="device_connect_edit_name">Gerätenamen bearbeiten</string>
     <string name="device_connect_server_failed">Geräteverbindung konnte nicht gestartet werden. Prüfe dein Netzwerk und versuche es erneut.</string>
     <string name="device_connect_discovery_failed">Gerätesuche fehlgeschlagen. Prüfe den Zugriff auf das lokale Netzwerk und suche erneut.</string>
     <string name="home_offline_empty">Du bist offline und es sind keine Inhalte für die Startseite gespeichert. Stelle eine Internetverbindung her und aktualisiere die Seite, um Empfehlungen zu laden.</string>

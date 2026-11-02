@@ -483,13 +483,11 @@
     <string name="backup_sensitive_title">संवेदनशील बैकअप</string>
     <string name="backup_sensitive_message">बैकअप में आपके API keys, अकाउंट क्रेडेंशियल, ऑथेंटिकेशन कुकीज़, सेशन टोकन और अन्य संवेदनशील जानकारी होती है। इस फ़ाइल के पास वाला कोई भी व्यक्ति आपके अकाउंट्स तक पहुँच सकता है। इसे सुरक्षित रूप से रखें और कभी साझा न करें।</string>
     <string name="restore_in_progress">आपका बैकअप पुनर्स्थापित किया जा रहा है…\nMetrolist स्वतः रीस्टार्ट हो जाएगा।</string>
-    <string name="scrobble_section">स्क्रॉब्लिंग</string>
     <string name="scrobble_tap_to_disconnect">डिसकनेक्ट करने के लिए टैप करें</string>
     <string name="scrobble_enable">स्क्रॉबलिंग सक्षम करें</string>
     <string name="scrobble_now_playing">अभी चल रहा है अपडेट</string>
     <string name="scrobble_connecting">कनेक्ट हो रहा है…</string>
     <string name="scrobble_connection_failed">जुड़ नहीं सका</string>
-    <string name="scrobble_sensitivity">संवेदनशीलता</string>
     <string name="scrobble_delay">स्क्रॉब्लिंग विलंब</string>
     <string name="scrobble_delay_description">स्कॉबलिंग से पहले गाने की लंबाई के कितने प्रतिशत का इंतजार करें</string>
     <string name="scrobble_min_duration_description">स्क्रॉबल करने के लिए सेकंड में न्यूनतम ट्रैक लंबाई</string>
@@ -610,7 +608,6 @@
     <string name="device_connect_enable">सक्रिय करें</string>
     <string name="copy_logs">लॉग्स कॉपी करें</string>
     <string name="device_connect_name_label">उपकरण का नाम</string>
-    <string name="device_connect_name_placeholder">मेरा उपकरण</string>
     <string name="device_connect_name_hint">आपके नेटवर्क पर अन्य उपयोगकर्ताओं के लिए यह डिवाइस कैसे दिखेगा</string>
     <string name="device_connect_no_devices">अभी तक नेटवर्क पर कोई उपकरण नहीं मिला है।</string>
     <string name="device_connect_rescan">फिर से स्कैन करें</string>
@@ -686,7 +683,6 @@
     <string name="delete_playlist_question">प्लेलिस्ट हटाएं?</string>
     <string name="delete_selected_count">हटाएं (%1$d)</string>
     <string name="deselect_all">सभी चुनां हटाएं</string>
-    <string name="device_connect_devices">डिवाइस</string>
     <string name="device_connect_discovered">खोजा गया</string>
     <string name="device_has_no_microphone">इस डिवाइस में माइक्रोफ़ोन उपलब्ध नहीं है।</string>
     <string name="discord_unknown_album">अज्ञात एल्बम</string>
@@ -842,8 +838,6 @@
     <string name="listen_together_how_it_works_body">Listen Together से आप दोस्तों के साथ तालमेल में संगीत सुन सकते हैं। होस्ट प्लेबैक नियंत्रित करता है और मेहमान अपने आप साथ सुनते हैं।</string>
     <string name="listen_together_how_it_works_bullets">• होस्ट बनने के लिए रूम बनाएँ\n• अपना रूम कोड दोस्तों के साथ साझा करें\n• मेहमान रूम कोड का उपयोग करके जुड़ सकते हैं\n• केवल होस्ट ही प्लेबैक कंट्रोल कर सकता है</string>
     <string name="discord_disconnected">विच्छेदित</string>
-    <string name="discord_account_section">अकाउंट</string>
-    <string name="lastfm_account_section">अकाउंट</string>
     <string name="listenbrainz_description">ListenBrainz से कनेक्ट करें और scrobble व्यवहार को समायोजित करें</string>
     <string name="updates">अपडेट्स</string>
     <string name="radio">रेडियो</string>
@@ -1003,7 +997,6 @@
     <string name="amazon_music_marketplace">अपना Amazon Music मार्केटप्लेस चुनें</string>
     <string name="import_cancelled_partial">आयात रद्द हो गया। गंतव्य: %2$s। सहेजे गए गाने: कम से कम %1$d। जारी रखने के लिए फिर से आयात करें और यही गंतव्य चुनें।</string>
     <string name="recognition_history_save_failed">यह गाना पहचान इतिहास में सहेजा नहीं जा सका।</string>
-    <string name="device_connect_edit_name">डिवाइस का नाम बदलें</string>
     <string name="device_connect_server_failed">डिवाइस कनेक्ट शुरू नहीं हो सका। अपना नेटवर्क जाँचें और दोबारा कोशिश करें।</string>
     <string name="device_connect_discovery_failed">डिवाइस नहीं खोजे जा सके। लोकल नेटवर्क की अनुमति जाँचें और फिर से स्कैन करें।</string>
     <string name="home_offline_empty">आप ऑफ़लाइन हैं और मुख्य पृष्ठ की कोई सामग्री सहेजी नहीं गई है। सुझाव लोड करने के लिए इंटरनेट से जुड़ें और रीफ़्रेश करें।</string>
@@ -1200,7 +1193,6 @@
     <string name="device_connect_pair_code_accessibility">जोड़ने का कोड: %1$s</string>
     <string name="device_connect_waiting_peer">दूसरे डिवाइस का इंतज़ार है…</string>
     <string name="device_connect_forget">भूलें</string>
-    <string name="device_connect_forget_title">भूलें %1$s?</string>
     <string name="device_connect_forget_message">यह डिवाइस फिर से कनेक्ट होने से पहले दोबारा पेयर करना होगा।</string>
     <string name="device_connect_offline">ऑफ़लाइन</string>
     <string name="device_connect_device_type_android_phone">Android फ़ोन</string>

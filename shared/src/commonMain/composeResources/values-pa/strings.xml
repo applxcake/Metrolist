@@ -279,7 +279,6 @@
     <string name="amazon_music_marketplace">ਆਪਣਾ Amazon Music ਮਾਰਕੀਟਪਲੇਸ ਚੁਣੋ</string>
     <string name="import_cancelled_partial">ਇੰਪੋਰਟ ਰੱਦ ਹੋ ਗਿਆ। ਮੰਜ਼ਿਲ: %2$s। ਸੰਭਾਲੇ ਗੀਤ: ਘੱਟੋ-ਘੱਟ %1$d। ਜਾਰੀ ਰੱਖਣ ਲਈ ਦੁਬਾਰਾ ਇੰਪੋਰਟ ਕਰੋ ਅਤੇ ਇਹੀ ਮੰਜ਼ਿਲ ਚੁਣੋ।</string>
     <string name="recognition_history_save_failed">ਇਹ ਗੀਤ ਪਛਾਣ ਦੇ ਅਤੀਤ ਵਿੱਚ ਸੰਭਾਲਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ।</string>
-    <string name="device_connect_edit_name">ਡਿਵਾਈਸ ਦਾ ਨਾਮ ਬਦਲੋ</string>
     <string name="device_connect_server_failed">ਡਿਵਾਈਸ ਕਨੈਕਟ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਆਪਣਾ ਨੈੱਟਵਰਕ ਜਾਂਚੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
     <string name="device_connect_discovery_failed">ਡਿਵਾਈਸ ਲੱਭੇ ਨਹੀਂ ਜਾ ਸਕੇ। ਲੋਕਲ ਨੈੱਟਵਰਕ ਦੀ ਪਹੁੰਚ ਜਾਂਚੋ ਅਤੇ ਮੁੜ ਸਕੈਨ ਕਰੋ।</string>
     <string name="home_offline_empty">ਤੁਸੀਂ ਆਫ਼ਲਾਈਨ ਹੋ ਅਤੇ ਘਰ ਪੰਨੇ ਦੀ ਕੋਈ ਸਮੱਗਰੀ ਸੰਭਾਲੀ ਨਹੀਂ ਗਈ। ਸਿਫ਼ਾਰਸ਼ਾਂ ਲੋਡ ਕਰਨ ਲਈ ਇੰਟਰਨੈੱਟ ਨਾਲ ਜੁੜੋ ਅਤੇ ਤਾਜ਼ਾ ਕਰੋ।</string>

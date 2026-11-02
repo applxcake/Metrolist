@@ -327,7 +327,6 @@
     <string name="amazon_music_marketplace">Виберіть свій регіон Amazon Music</string>
     <string name="import_cancelled_partial">Імпорт скасовано. Місце призначення: %2$s. Збережено треків: щонайменше %1$d. Щоб продовжити, повторіть імпорт і виберіть це місце призначення.</string>
     <string name="recognition_history_save_failed">Не вдалося зберегти цей трек в історії розпізнавання.</string>
-    <string name="device_connect_edit_name">Редагувати назву пристрою</string>
     <string name="device_connect_server_failed">Не вдалося запустити підключення пристроїв. Перевірте мережу й повторіть спробу.</string>
     <string name="device_connect_discovery_failed">Не вдалося виявити пристрої. Перевірте доступ до локальної мережі й повторіть пошук.</string>
     <string name="home_offline_empty">Ви не в мережі, а вміст головної сторінки не збережено. Підключіться до інтернету й оновіть сторінку, щоб завантажити рекомендації.</string>

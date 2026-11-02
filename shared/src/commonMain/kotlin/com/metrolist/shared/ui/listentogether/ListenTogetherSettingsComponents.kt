@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,14 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
-import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -168,23 +164,6 @@ private fun SettingsSubScreenItemRow(
             MaterialTheme.colorScheme.surfaceContainer
         },
     )
-    val actionModifier =
-        if (item.checked == null) {
-            Modifier.clickable(
-                interactionSource = interactionSource,
-                enabled = item.onClick != null,
-                onClick = { item.onClick?.invoke() },
-            )
-        } else {
-            Modifier.toggleable(
-                value = item.checked,
-                enabled = item.onClick != null,
-                role = Role.Switch,
-                interactionSource = interactionSource,
-                indication = null,
-                onValueChange = { item.onClick?.invoke() },
-            )
-        }
 
     Row(
         modifier =
@@ -193,8 +172,11 @@ private fun SettingsSubScreenItemRow(
                 .padding(horizontal = horizontalPadding)
                 .clip(shape)
                 .background(backgroundColor)
-                .then(actionModifier)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .clickable(
+                    interactionSource = interactionSource,
+                    enabled = item.onClick != null,
+                    onClick = { item.onClick?.invoke() },
+                ).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item.leadingContent?.let {
@@ -226,27 +208,5 @@ internal data class SettingsSubScreenItem(
     val description: String? = null,
     val leadingContent: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
-    val checked: Boolean? = null,
     val onClick: (() -> Unit)? = null,
 )
-
-@Composable
-internal fun SwitchSettingsItem(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-): SettingsSubScreenItem =
-    SettingsSubScreenItem(
-        title = title,
-        description = description,
-        trailingContent = {
-            ExpressiveSwitch(
-                checked = checked,
-                onCheckedChange = null,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        },
-        checked = checked,
-        onClick = { onCheckedChange(!checked) },
-    )

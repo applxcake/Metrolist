@@ -579,7 +579,6 @@
     <string name="amazon_music_marketplace">选择您的 Amazon Music 市场区域</string>
     <string name="import_cancelled_partial">导入已取消。目标位置：%2$s。已保存歌曲：至少 %1$d 首。要继续，请重新导入并选择此目标位置。</string>
     <string name="recognition_history_save_failed">无法将此歌曲保存到识别历史记录。</string>
-    <string name="device_connect_edit_name">编辑设备名称</string>
     <string name="device_connect_server_failed">无法启动设备连接。请检查网络后重试。</string>
     <string name="device_connect_discovery_failed">设备发现失败。请检查本地网络访问权限并重新扫描。</string>
     <string name="home_offline_empty">您处于离线状态，且没有已保存的首页内容。请连接互联网并刷新以加载推荐内容。</string>

@@ -492,13 +492,11 @@
     <string name="backup_sensitive_title">Còpia de seguretat sensible</string>
     <string name="backup_sensitive_message">Les còpies de seguretat contenen les teves claus API, credencials de compte, cookies d’autenticació, tokens de sessió i altra informació sensible. Qualsevol qui tingui aquest fitxer PODRÀ accedir als teus comptes. Emmagatzema-ho de manera segura i MAI HO COMPARTISQUIS.</string>
     <string name="restore_in_progress">S\u0027està restaurant la còpia de seguretat…\nMetrolist es reiniciarà automàticament.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Toqueu per desconnectar</string>
     <string name="scrobble_enable">Habilita el scrobbling</string>
     <string name="scrobble_now_playing">Actualitzacions de reproducció actual</string>
     <string name="scrobble_connecting">Connectant…</string>
     <string name="scrobble_connection_failed">Connexió fallida</string>
-    <string name="scrobble_sensitivity">Sensibilitat</string>
     <string name="scrobble_delay">Retard de scrobble</string>
     <string name="scrobble_delay_description">Percentatge de la durada de la cançó a esperar abans de scrobble</string>
     <string name="scrobble_min_duration_description">Longitud mínima de la pista en segons per scrobble</string>
@@ -618,7 +616,6 @@
     <string name="device_connect_enable">Activa</string>
     <string name="copy_logs">Copia els registres</string>
     <string name="device_connect_name_label">Nom de dispositiu</string>
-    <string name="device_connect_name_placeholder">El meu dispositiu</string>
     <string name="device_connect_name_hint">Com apareix aquest dispositiu als altres a la teva xarxa</string>
     <string name="device_connect_no_devices">Encara no s\u0027han trobat dispositius a la xarxa.</string>
     <string name="device_connect_rescan">Escanear de nou</string>
@@ -694,7 +691,6 @@
     <string name="delete_playlist_question">Eliminar llista de reproducció</string>
     <string name="delete_selected_count">Eliminar (%1$d)</string>
     <string name="deselect_all">Deselecciona tot</string>
-    <string name="device_connect_devices">Dispositius</string>
     <string name="device_connect_discovered">Descobert</string>
     <string name="device_has_no_microphone">Aquest dispositiu no proporciona un micròfon.</string>
     <string name="discord_unknown_album">Àlbum desconegut</string>
@@ -1600,16 +1596,11 @@
     <string name="remove_server">Elimina el servidor</string>
     <string name="discord_disconnected">Desconnectat</string>
     <string name="discord_logged_in">S\u0027ha iniciat la sessió</string>
-    <string name="discord_account_section">Compte</string>
-    <string name="basic_settings">Configuració bàsica</string>
     <string name="lastfm_logged_in_as">Connectat com a %1$s</string>
-    <string name="lastfm_not_logged_in">No s\u0027ha iniciat la sessió</string>
     <string name="lastfm_invalid_credentials">Nom d\u0027usuari o contrasenya incorrectes. Verifica les teves credencials de Last.fm.</string>
     <string name="lastfm_login_session_invalid">Resposta de sessió invàlida</string>
-    <string name="lastfm_account_section">Compte</string>
     <string name="listenbrainz_description">Connecta ListenBrainz i ajusta el comportament de scrobble.</string>
     <string name="listenbrainz_connected_as">Connectat com a %1$s</string>
-    <string name="listenbrainz_not_connected">No connectat</string>
     <string name="updates">Actualitzacions</string>
     <string name="update_settings">Actualitzar configuració</string>
     <string name="update_downloading_manager">S\u0027està baixant el gestor d\u0027actualitzacions</string>
@@ -1842,7 +1833,6 @@
     <string name="device_connect_pair_code_accessibility">Codi d\u0027aparellament: %1$s</string>
     <string name="device_connect_waiting_peer">Esperant l\u0027altre dispositiu…</string>
     <string name="device_connect_forget">Oblida</string>
-    <string name="device_connect_forget_title">Oblida %1$s?</string>
     <string name="device_connect_forget_message">Aquest dispositiu s\u0027ha de tornar a aparellar abans que pugui tornar a connectar.</string>
     <string name="device_connect_offline">Sense connexió</string>
     <string name="device_connect_device_type_android_phone">telèfon Android</string>
@@ -2126,7 +2116,6 @@
     <string name="amazon_music_marketplace">Tria el teu mercat d'Amazon Music</string>
     <string name="import_cancelled_partial">Importació cancel·lada. Destinació: %2$s. Cançons desades: com a mínim %1$d. Per continuar, torna a importar i tria aquesta destinació.</string>
     <string name="recognition_history_save_failed">No s'ha pogut desar aquesta cançó a l'històric de reconeixement.</string>
-    <string name="device_connect_edit_name">Edita el nom del dispositiu</string>
     <string name="device_connect_server_failed">No s'ha pogut iniciar la connexió de dispositiu. Comprova la xarxa i torna-ho a intentar.</string>
     <string name="device_connect_discovery_failed">Ha fallat la detecció de dispositius. Comprova l'accés a la xarxa local i torna a cercar.</string>
     <string name="home_offline_empty">No tens connexió i no hi ha contingut d'Inici desat. Connecta't a Internet i actualitza per carregar recomanacions.</string>

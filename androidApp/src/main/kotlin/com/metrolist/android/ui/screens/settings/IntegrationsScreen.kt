@@ -17,16 +17,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.ui.screens.DeviceConnectSheet
+import com.metrolist.android.ui.screens.rememberDeviceConnectSettingsHost
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
-import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -49,7 +47,6 @@ fun IntegrationsScreen(
     val playbackSpeed by playerConnection?.playbackSpeedFlow?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     val discordLoginInProgress = DiscordLoginFlow.isActive
-    var showDeviceConnect by remember { mutableStateOf(initialPage == SettingsPageId.DEVICE_CONNECT) }
 
     LaunchedEffect(discordLoginInProgress) {
         if (discordLoginInProgress) {
@@ -59,12 +56,6 @@ fun IntegrationsScreen(
                 DiscordRpcManager.setError("discord_error_timeout")
             }
         }
-    }
-
-    if (showDeviceConnect) {
-        NavigationBackHandler(onBack = { showDeviceConnect = false })
-        DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
-        return
     }
 
     SharedIntegrationsScreen(
@@ -96,7 +87,7 @@ fun IntegrationsScreen(
                             DiscordRpcManager.setError("discord_error_no_browser")
                         }
                 },
-                onOpenDeviceConnect = { showDeviceConnect = true },
+                deviceConnect = rememberDeviceConnectSettingsHost(),
                 onOpenListenTogether = onNavigateToListenTogether,
                 onOpenUrl = { url -> runCatching { context.openDiscordUrl(url) } },
                 onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },

@@ -523,12 +523,10 @@
     <string name="backup_sensitive_title">Données sensibles</string>
     <string name="backup_sensitive_message">Cette sauvegarde contient vos clés API, vos identifiants de connexion, vos cookies d\u0027authentification, vos jetons de session et d\u0027autres informations sensibles. Toute personne qui possède ce fichier peut accéder à vos comptes. Conservez-le en lieu sûr et ne le partagez jamais.</string>
     <string name="restore_in_progress">Restauration de votre sauvegarde…\nMetrolist va redémarrer automatiquement.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Appuyez pour vous déconnecter</string>
     <string name="scrobble_enable">Scrobbling</string>
     <string name="scrobble_connecting">Connexion en cours…</string>
     <string name="scrobble_connection_failed">Échec de la connexion</string>
-    <string name="scrobble_sensitivity">Sensibilité</string>
     <string name="scrobble_delay">Délai du scrobble</string>
     <string name="scrobble_delay_description">Taux de lecture du titre à atteindre pour scrobbler</string>
     <string name="scrobble_min_duration_description">Durée minimale de lecture en seconde avant de scrobbler</string>
@@ -644,7 +642,6 @@
     <string name="device_connect_signed_out_pairing">Déconnecté·e : vérifiez que le code d\u0027appairage correspond sur chacun des appareils avant d\u0027approuver.</string>
     <string name="copy_logs">Copier les journaux</string>
     <string name="device_connect_name_label">Nom de l\u0027appareil</string>
-    <string name="device_connect_name_placeholder">Cet appareil</string>
     <string name="device_connect_name_hint">Sous quel nom apparaît cet appareil sur votre réseau</string>
     <string name="device_connect_no_devices">Aucun appareil détecté sur ce réseau pour l\u0027instant.</string>
     <string name="device_connect_rescan">Rechercher</string>
@@ -661,7 +658,6 @@
     <string name="device_connect_pair_code_accessibility">Code d\u0027appairage : %1$s</string>
     <string name="device_connect_waiting_peer">En attente de l\u0027autre appareil…</string>
     <string name="device_connect_forget">Oublier</string>
-    <string name="device_connect_forget_title">Oublier %1$s?</string>
     <string name="device_connect_forget_message">Cet appareil devra être appairé de nouveau avant de pouvoir se reconnecter.</string>
     <string name="device_connect_offline">Hors ligne</string>
     <string name="device_connect_device_type_android_phone">Appareil Android</string>
@@ -943,15 +939,12 @@
     <string name="detail_remove_token">Retirer le jeton</string>
     <string name="detail_video_id">Identifiant de la vidéo</string>
     <string name="views">Nombre de vues</string>
-    <string name="lastfm_not_logged_in">Non connecté</string>
-    <string name="listenbrainz_not_connected">Non connecté</string>
     <plurals name="remove_songs_from_device_confirm">
         <item quantity="one">Supprimer %1$d titre de cet appareil?</item>
         <item quantity="many">Supprimer %1$d titres de cet appareil?</item>
         <item quantity="other">Supprimer %1$d titres de cet appareil?</item>
     </plurals>
     <string name="device_connect_this_device_label">Cet appareil</string>
-    <string name="device_connect_devices">Appareils</string>
     <string name="statistics_activity">Activité</string>
     <string name="statistics_detailed">Détails</string>
     <string name="statistics_duration_hours_minutes">%1$d h %2$d min</string>
@@ -1382,7 +1375,6 @@
     <string name="connect">Se connecter</string>
     <string name="disconnect_cast">Déconnecter</string>
     <string name="password">Mot de passe</string>
-    <string name="basic_settings">Paramètres de base</string>
     <string name="discord_advanced_mode">Paramètres avancés</string>
     <string name="discord_activity_type">Type d\u0027activité</string>
     <string name="discord_button_1">Bouton 1</string>
@@ -1391,7 +1383,6 @@
     <string name="discord_logout">Se déconnecter</string>
     <string name="discord_disconnected">Déconnecté</string>
     <string name="discord_logged_in">Connecté</string>
-    <string name="discord_account_section">Compte</string>
     <string name="sign_in_discord">Connexion - Discord</string>
     <string name="discord_sign_in_unavailable">Connexion à Discord indisponible</string>
     <string name="display_density">Mise à l\u0027échelle</string>
@@ -1778,7 +1769,6 @@
     <string name="lastfm_logged_in_as">Connecté en tant que %1$s</string>
     <string name="lastfm_scrobble_percentage">%1$d%2$s</string>
     <string name="lastfm_invalid_credentials">Nom d\u0027utilisateur ou mot de passe invalide. Veuillez vérifier vos identifiants Last.fm.</string>
-    <string name="lastfm_account_section">Compte</string>
     <plurals name="download_queue_pending">
         <item quantity="one">%1$d titre en cours de téléchargement</item>
         <item quantity="many">%1$d titres en cours de téléchargement</item>
@@ -2091,7 +2081,6 @@
     <string name="amazon_music_marketplace">Choisissez votre région Amazon Music</string>
     <string name="import_cancelled_partial">Importation annulée. Destination : %2$s. Titres enregistrés : au moins %1$d. Pour continuer, relancez l'importation et choisissez cette destination.</string>
     <string name="recognition_history_save_failed">Impossible d'enregistrer ce titre dans l'historique des titres identifiés.</string>
-    <string name="device_connect_edit_name">Modifier le nom de l'appareil</string>
     <string name="device_connect_server_failed">Impossible de démarrer la connexion entre appareils. Vérifiez votre réseau et réessayez.</string>
     <string name="device_connect_discovery_failed">La recherche d'appareils a échoué. Vérifiez l'accès au réseau local et relancez la recherche.</string>
     <string name="home_offline_empty">Vous êtes hors ligne et aucun contenu de l'accueil n'est enregistré. Connectez-vous à Internet et actualisez pour charger les recommandations.</string>

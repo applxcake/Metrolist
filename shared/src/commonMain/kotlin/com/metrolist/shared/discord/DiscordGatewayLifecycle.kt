@@ -11,9 +11,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.transformLatest
 
-/** Account settings also need initialization so a disabled integration can log in. */
 suspend fun observeDiscordInitialization(initialize: () -> Unit) {
-    snapshotFlow { Settings.shared.enableDiscordIntegration || discordSettingsVisible }
+    snapshotFlow { Settings.shared.enableDiscordIntegration }
         .collect { needed -> if (needed) initialize() }
 }
 

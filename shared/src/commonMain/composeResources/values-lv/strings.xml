@@ -136,7 +136,6 @@
     <string name="amazon_music_marketplace">Izvēlieties savu Amazon Music tirgu</string>
     <string name="import_cancelled_partial">Importēšana atcelta. Galamērķis: %2$s. Saglabāto dziesmu skaits: vismaz %1$d. Lai turpinātu, importējiet vēlreiz un izvēlieties šo galamērķi.</string>
     <string name="recognition_history_save_failed">Neizdevās saglabāt šo dziesmu atpazīšanas vēsturē.</string>
-    <string name="device_connect_edit_name">Rediģēt ierīces nosaukumu</string>
     <string name="device_connect_server_failed">Neizdevās sākt ierīču savienošanu. Pārbaudiet tīklu un mēģiniet vēlreiz.</string>
     <string name="device_connect_discovery_failed">Neizdevās atrast ierīces. Pārbaudiet piekļuvi lokālajam tīklam un meklējiet vēlreiz.</string>
     <string name="home_offline_empty">Esat bezsaistē, un sākumlapas saturs nav saglabāts. Izveidojiet savienojumu ar internetu un atsvaidziniet, lai ielādētu ieteikumus.</string>

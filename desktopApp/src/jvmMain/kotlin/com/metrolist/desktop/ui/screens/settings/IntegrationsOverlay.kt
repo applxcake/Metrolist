@@ -41,7 +41,6 @@ import com.metrolist.shared.ui.settings.SharedIntegrationsScreen
 @Composable
 fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var discordSession by remember { mutableStateOf<DiscordAuthSession?>(null) }
-    var showDeviceConnect by remember { mutableStateOf(false) }
     val playbackSpeed by PlayerState.player.playbackSpeed.collectAsState()
     val playbackDuration by PlayerState.playbackDuration.collectAsState()
 
@@ -61,41 +60,35 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
-            if (showDeviceConnect) {
-                DeviceConnectSettingsScreen(
-                    onNavigateBack = { showDeviceConnect = false },
-                )
-            } else {
-                SharedIntegrationsScreen(
-                    host =
-                        SharedIntegrationsHost(
-                            platform = SettingsPlatform.DESKTOP,
-                            onClose = { UiState.showIntegrationsSettings = false },
-                            playbackPosition = PlayerState.playbackPosition,
-                            currentPositionMs = PlayerState::currentMediaPositionMs,
-                            playback =
-                                PlayerState.currentTrack?.let { song ->
-                                    IntegrationPlaybackState(
-                                        song = song,
-                                        artworkUrl = PlayerState.currentArtworkUrl,
-                                        artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
-                                        durationMs = playbackDuration,
-                                        isPlaying = PlayerState.isPlaying,
-                                        playbackSpeed = playbackSpeed,
-                                    )
-                                },
-                            onStartDiscordLogin = { discordSession = it },
-                            onDiscordSettingsChanged = {
-                                DiscordRpcState.discordRpcEnabled = Settings.shared.enableDiscordIntegration
-                                DiscordRpcState.updateDiscordRpc()
+            SharedIntegrationsScreen(
+                host =
+                    SharedIntegrationsHost(
+                        platform = SettingsPlatform.DESKTOP,
+                        onClose = { UiState.showIntegrationsSettings = false },
+                        playbackPosition = PlayerState.playbackPosition,
+                        currentPositionMs = PlayerState::currentMediaPositionMs,
+                        playback =
+                            PlayerState.currentTrack?.let { song ->
+                                IntegrationPlaybackState(
+                                    song = song,
+                                    artworkUrl = PlayerState.currentArtworkUrl,
+                                    artistArtworkUrl = song.artists.firstOrNull()?.thumbnail,
+                                    durationMs = playbackDuration,
+                                    isPlaying = PlayerState.isPlaying,
+                                    playbackSpeed = playbackSpeed,
+                                )
                             },
-                            onOpenDeviceConnect = { showDeviceConnect = true },
-                            listenTogetherManager = ListenTogetherState.listenTogetherManager,
-                            onOpenUrl = { openDiscordUrl(it, null) },
-                            onCopyText = { _, text -> AppState.copyToClipboard(text) },
-                        ),
-                )
-            }
+                        onStartDiscordLogin = { discordSession = it },
+                        onDiscordSettingsChanged = {
+                            DiscordRpcState.discordRpcEnabled = Settings.shared.enableDiscordIntegration
+                            DiscordRpcState.updateDiscordRpc()
+                        },
+                        deviceConnect = rememberDeviceConnectSettingsHost(),
+                        listenTogetherManager = ListenTogetherState.listenTogetherManager,
+                        onOpenUrl = { openDiscordUrl(it, null) },
+                        onCopyText = { _, text -> AppState.copyToClipboard(text) },
+                    ),
+            )
         }
     }
 

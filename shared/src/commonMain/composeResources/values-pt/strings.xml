@@ -469,12 +469,10 @@
     <string name="backup_sensitive_title">Cópia de segurança de dados sensíveis</string>
     <string name="backup_sensitive_message">As cópias de segurança contêm as suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão e outras informações sensíveis. Qualquer pessoa que tenha este ficheiro PODERÁ aceder às suas contas. Guarde-o num local seguro e NUNCA O PARTILHE.</string>
     <string name="restore_in_progress">A restaurar a sua cópia de segurança…\nO Metrolist será reiniciado automaticamente.</string>
-    <string name="scrobble_section">Scrobbling (registo de reproduções)</string>
     <string name="scrobble_tap_to_disconnect">Toque para desligar</string>
     <string name="scrobble_enable">Ativar scrobbling</string>
     <string name="scrobble_connecting">A estabelecer ligação…</string>
     <string name="scrobble_connection_failed">Falha ao estabelecer ligação</string>
-    <string name="scrobble_sensitivity">Sensibilidade</string>
     <string name="scrobble_delay">Atraso do scrobble</string>
     <string name="scrobble_max_delay">Atraso máximo</string>
     <string name="lastfm_connect_account">Associar uma conta do Last.fm</string>
@@ -560,7 +558,6 @@
     <string name="device_connect_enable">Ativar</string>
     <string name="copy_logs">Copiar registos</string>
     <string name="device_connect_name_label">Nome do dispositivo</string>
-    <string name="device_connect_name_placeholder">Meu dispositivo</string>
     <string name="device_connect_name_hint">Como este dispositivo aparece para outros na sua rede</string>
     <string name="device_connect_no_devices">Nenhum dispositivo encontrado na rede ainda.</string>
     <string name="artist">Artista</string>
@@ -733,7 +730,6 @@
     <string name="amazon_music_marketplace">Escolhe o teu mercado do Amazon Music</string>
     <string name="import_cancelled_partial">Importação cancelada. Destino: %2$s. Músicas guardadas: pelo menos %1$d. Para continuar, importa novamente e escolhe este destino.</string>
     <string name="recognition_history_save_failed">Não foi possível guardar esta música no histórico de reconhecimento.</string>
-    <string name="device_connect_edit_name">Editar nome do dispositivo</string>
     <string name="device_connect_server_failed">Não foi possível iniciar a ligação a dispositivos. Verifica a tua rede e tenta novamente.</string>
     <string name="device_connect_discovery_failed">A deteção de dispositivos falhou. Verifica o acesso à rede local e procura novamente.</string>
     <string name="home_offline_empty">Estás sem ligação e não há conteúdo do Início guardado. Liga-te à Internet e atualiza para carregar recomendações.</string>

@@ -313,7 +313,6 @@
     <string name="amazon_music_marketplace">Válaszd ki az Amazon Music-piacteredet</string>
     <string name="import_cancelled_partial">Az importálás megszakítva. Cél: %2$s. Mentett dalok: legalább %1$d. A folytatáshoz importálj újra, és válaszd ezt a célt.</string>
     <string name="recognition_history_save_failed">Nem sikerült menteni ezt a dalt a felismerési előzményekbe.</string>
-    <string name="device_connect_edit_name">Eszköznév szerkesztése</string>
     <string name="device_connect_server_failed">Az eszközkapcsolat nem indítható el. Ellenőrizd a hálózatot, majd próbáld újra.</string>
     <string name="device_connect_discovery_failed">Az eszközkeresés sikertelen. Ellenőrizd a helyi hálózati hozzáférést, majd keress újra.</string>
     <string name="home_offline_empty">Nincs internetkapcsolat, és nincs mentett kezdőlapi tartalom. Csatlakozz az internethez, majd frissíts az ajánlások betöltéséhez.</string>

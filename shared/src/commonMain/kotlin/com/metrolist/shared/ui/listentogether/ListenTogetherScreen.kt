@@ -122,9 +122,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.account
 import com.metrolist.shared.generated.resources.add
+import com.metrolist.shared.generated.resources.advanced
 import com.metrolist.shared.generated.resources.approve
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.block
@@ -132,7 +132,6 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.copy_logs
 import com.metrolist.shared.generated.resources.edit
-import com.metrolist.shared.generated.resources.general
 import com.metrolist.shared.generated.resources.invalid_room_code
 import com.metrolist.shared.generated.resources.join_room
 import com.metrolist.shared.generated.resources.kick_user
@@ -195,6 +194,7 @@ import com.metrolist.shared.generated.resources.listen_together_room
 import com.metrolist.shared.generated.resources.listen_together_room_code
 import com.metrolist.shared.generated.resources.listen_together_room_created
 import com.metrolist.shared.generated.resources.listen_together_server
+import com.metrolist.shared.generated.resources.listen_together_server_label
 import com.metrolist.shared.generated.resources.listen_together_server_url
 import com.metrolist.shared.generated.resources.listen_together_servers
 import com.metrolist.shared.generated.resources.listen_together_settings_description
@@ -246,7 +246,12 @@ import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.settings.SettingsMainSwitch
+import com.metrolist.shared.ui.settings.SettingsChoice
+import com.metrolist.shared.ui.settings.SettingsPageId
+import com.metrolist.shared.ui.settings.SettingsPageScreen
+import com.metrolist.shared.ui.settings.SettingsTone
+import com.metrolist.shared.ui.settings.SettingsUiRegistryBuilder
+import com.metrolist.shared.ui.settings.integrationStatus
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -454,109 +459,119 @@ fun ListenTogetherSettingsScreen(
     val autoApproveJoinRequests by manager.autoApproveJoinRequests.collectAsState()
     val autoApproveSongSuggestions by manager.autoApproveSongSuggestions.collectAsState()
     val syncHostVolume by manager.syncHostVolume.collectAsState()
-    var showUsernameDialog by remember { mutableStateOf(false) }
-
-    SettingsSubScreen(
+    var showHelp by remember { mutableStateOf(false) }
+    val enabled = Settings.shared.listenTogetherEnabled
+    val settingsEnabled = enabled && username.isNotBlank()
+    val builder = SettingsUiRegistryBuilder()
+    builder.page(
+        id = SettingsPageId.LISTEN_TOGETHER,
         title = stringResource(Res.string.listen_together),
-        onNavigateBack = onNavigateBack,
-        bottomInset = bottomInset,
+        subtitle = integrationStatus(enabled, username, requiresAccount = true),
+        icon = MetrolistIcons.Outlined.Headphones,
+        tone = SettingsTone.BLUE,
     ) {
-        SettingsMainSwitch(
-            title = stringResource(Res.string.listen_together),
-            checked = Settings.shared.listenTogetherEnabled,
-            onCheckedChange = manager::setEnabled,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        if (Settings.shared.listenTogetherEnabled) {
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.account),
-                items =
-                    listOf(
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.username),
-                            description = username.ifBlank { stringResource(Res.string.not_set) },
-                            onClick = { showUsernameDialog = true },
-                        ),
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.listen_together_blocked_users),
-                            description =
-                                blockedUsers.size.takeIf { it > 0 }?.let {
-                                    pluralStringResource(Res.plurals.listen_together_blocked_users_count, it, it)
-                                },
-                            onClick = onNavigateToBlockedUsers,
-                        ),
-                    ),
+        group("listenTogetherMaster", "") {
+            mainSwitch(
+                id = "listenTogetherEnabled",
+                title = stringResource(Res.string.listen_together),
+                checked = enabled,
+                description = stringResource(Res.string.listen_together_description),
+                onCheckedChange = manager::setEnabled,
             )
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.general),
-                items =
-                    listOf(
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.listen_together_server),
-                            description =
-                                servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} -\u00a0${it.location}" } ?: serverUrl,
-                            onClick = onNavigateToServer,
-                        ),
-                        SwitchSettingsItem(
-                            title = stringResource(Res.string.listen_together_auto_approval_joins),
-                            description = stringResource(Res.string.listen_together_auto_approval_joins_desc),
-                            checked = autoApproveJoinRequests,
-                            onCheckedChange = manager::setAutoApproveJoinRequests,
-                        ),
-                        SwitchSettingsItem(
-                            title = stringResource(Res.string.listen_together_auto_approval_suggestions),
-                            description = stringResource(Res.string.listen_together_auto_approval_suggestions_desc),
-                            checked = autoApproveSongSuggestions,
-                            onCheckedChange = manager::setAutoApproveSongSuggestions,
-                        ),
-                        SwitchSettingsItem(
-                            title = stringResource(Res.string.listen_together_sync_volume),
-                            description = stringResource(Res.string.listen_together_sync_volume_desc),
-                            checked = syncHostVolume,
-                            onCheckedChange = manager::setSyncHostVolume,
-                        ),
-                    ),
+        }
+        group("listenTogetherAccount", stringResource(Res.string.account), enabled = enabled) {
+            text(
+                id = "listenTogetherUsername",
+                title = stringResource(Res.string.username),
+                description = username.ifBlank { stringResource(Res.string.not_set) },
+                value = username,
+                onValueChange = manager::setUsername,
             )
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.listen_together_logs),
-                items =
-                    listOf(
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.server_logs),
-                            description = stringResource(Res.string.server_logs_desc),
-                            onClick = onNavigateToLogs,
-                        ),
-                    ),
+            choice(
+                id = "listenTogetherServer",
+                title = stringResource(Res.string.listen_together_server),
+                valueLabel = servers.firstOrNull { it.url == serverUrl }?.name ?: serverUrl,
+                choices =
+                    servers.map {
+                        SettingsChoice(
+                            it.url,
+                            stringResource(Res.string.listen_together_server_label, it.name, it.location),
+                        )
+                    },
+                selectedChoiceId = serverUrl,
+                onChoiceSelected = manager::setServerUrl,
             )
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.about),
-                items =
-                    listOf(
-                        SettingsSubScreenItem(
-                            title = stringResource(Res.string.listen_together_how_it_works),
-                            description =
-                                stringResource(Res.string.listen_together_how_it_works_body) +
-                                    "\n\n" +
-                                    stringResource(Res.string.listen_together_how_it_works_bullets),
-                        ),
-                    ),
+        }
+        group("listenTogetherSettings", stringResource(Res.string.settings), enabled = settingsEnabled) {
+            switch(
+                id = "listenTogetherAutoApproveJoins",
+                title = stringResource(Res.string.listen_together_auto_approval_joins),
+                description = stringResource(Res.string.listen_together_auto_approval_joins_desc),
+                checked = autoApproveJoinRequests,
+                onCheckedChange = manager::setAutoApproveJoinRequests,
+            )
+            switch(
+                id = "listenTogetherAutoApproveSuggestions",
+                title = stringResource(Res.string.listen_together_auto_approval_suggestions),
+                description = stringResource(Res.string.listen_together_auto_approval_suggestions_desc),
+                checked = autoApproveSongSuggestions,
+                onCheckedChange = manager::setAutoApproveSongSuggestions,
+            )
+            switch(
+                id = "listenTogetherSyncVolume",
+                title = stringResource(Res.string.listen_together_sync_volume),
+                description = stringResource(Res.string.listen_together_sync_volume_desc),
+                checked = syncHostVolume,
+                onCheckedChange = manager::setSyncHostVolume,
+            )
+            action(
+                id = "listenTogetherBlockedUsers",
+                title = stringResource(Res.string.listen_together_blocked_users),
+                description =
+                    blockedUsers.size.takeIf { it > 0 }?.let {
+                        pluralStringResource(Res.plurals.listen_together_blocked_users_count, it, it)
+                    },
+                onClick = onNavigateToBlockedUsers,
+            )
+            action(
+                id = "listenTogetherHelp",
+                title = stringResource(Res.string.listen_together_how_it_works),
+            ) { showHelp = true }
+        }
+        group("listenTogetherAdvanced", stringResource(Res.string.advanced), enabled = settingsEnabled) {
+            action(
+                id = "listenTogetherServerUrl",
+                title = stringResource(Res.string.listen_together_server_url),
+                description = serverUrl,
+                onClick = onNavigateToServer,
+            )
+            action(
+                id = "listenTogetherLogs",
+                title = stringResource(Res.string.server_logs),
+                description = stringResource(Res.string.server_logs_desc),
+                onClick = onNavigateToLogs,
             )
         }
     }
-
-    if (showUsernameDialog) {
-        ListenTogetherTextDialog(
-            title = stringResource(Res.string.username),
-            label = stringResource(Res.string.username),
-            value = username,
-            confirmText = stringResource(Res.string.ok),
-            onDismiss = { showUsernameDialog = false },
-            onConfirm = {
-                manager.setUsername(it)
-                showUsernameDialog = false
+    SettingsPageScreen(
+        page = builder.build().pages.single(),
+        onNavigateBack = onNavigateBack,
+        bottomContentPadding = bottomInset,
+    )
+    if (showHelp && settingsEnabled) {
+        AlertDialog(
+            onDismissRequest = { showHelp = false },
+            title = { Text(stringResource(Res.string.listen_together_how_it_works)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(Res.string.listen_together_how_it_works_body))
+                    Text(stringResource(Res.string.listen_together_how_it_works_bullets))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelp = false }, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(Res.string.ok))
+                }
             },
         )
     }

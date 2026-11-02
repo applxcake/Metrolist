@@ -301,7 +301,6 @@
     <string name="amazon_music_marketplace">உங்கள் Amazon Music சந்தைப் பகுதியைத் தேர்ந்தெடுக்கவும்</string>
     <string name="import_cancelled_partial">இறக்குமதி ரத்துசெய்யப்பட்டது. இலக்கு: %2$s. சேமிக்கப்பட்ட பாடல்கள்: குறைந்தது %1$d. தொடர, மீண்டும் இறக்குமதி செய்து இதே இலக்கைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="recognition_history_save_failed">இந்தப் பாடலை அடையாளம் கண்ட வரலாற்றில் சேமிக்க முடியவில்லை.</string>
-    <string name="device_connect_edit_name">சாதனப் பெயரைத் திருத்து</string>
     <string name="device_connect_server_failed">சாதன இணைப்பைத் தொடங்க முடியவில்லை. உங்கள் பிணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
     <string name="device_connect_discovery_failed">சாதனத் தேடல் தோல்வியடைந்தது. உள்ளூர் பிணைய அணுகலைச் சரிபார்த்து மீண்டும் தேடவும்.</string>
     <string name="home_offline_empty">நீங்கள் இணையத்தில் இல்லை; முகப்புப் பக்க உள்ளடக்கம் எதுவும் சேமிக்கப்படவில்லை. பரிந்துரைகளை ஏற்ற இணையத்தில் இணைந்து புதுப்பிக்கவும்.</string>

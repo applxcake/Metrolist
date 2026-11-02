@@ -310,7 +310,6 @@
     <string name="amazon_music_marketplace">Odaberite svoje tržište za Amazon Music</string>
     <string name="import_cancelled_partial">Uvoz je otkazan. Odredište: %2$s. Sačuvano pjesama: najmanje %1$d. Za nastavak ponovo pokrenite uvoz i odaberite ovo odredište.</string>
     <string name="recognition_history_save_failed">Nije moguće sačuvati ovu pjesmu u historiju prepoznavanja.</string>
-    <string name="device_connect_edit_name">Uredi naziv uređaja</string>
     <string name="device_connect_server_failed">Nije moguće pokrenuti povezivanje uređaja. Provjerite mrežu pa pokušajte ponovo.</string>
     <string name="device_connect_discovery_failed">Otkrivanje uređaja nije uspjelo. Provjerite pristup lokalnoj mreži i ponovo pretražite.</string>
     <string name="home_offline_empty">Niste povezani s internetom i nema sačuvanog sadržaja početne stranice. Povežite se i osvježite da učitate preporuke.</string>

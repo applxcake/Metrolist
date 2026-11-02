@@ -288,7 +288,6 @@
     <string name="amazon_music_marketplace">Выберыце рэгіянальны рынак Amazon Music</string>
     <string name="import_cancelled_partial">Імпарт скасаваны. Месца прызначэння: %2$s. Захавана трэкаў: не менш за %1$d. Каб працягнуць, пачніце імпарт зноў і выберыце гэтае месца прызначэння.</string>
     <string name="recognition_history_save_failed">Не ўдалося захаваць гэтую песню ў гісторыі распазнавання.</string>
-    <string name="device_connect_edit_name">Змяніць назву прылады</string>
     <string name="device_connect_server_failed">Не ўдалося запусціць падключэнне прылад. Праверце сетку і паўтарыце спробу.</string>
     <string name="device_connect_discovery_failed">Не ўдалося знайсці прылады. Праверце доступ да лакальнай сеткі і паўтарыце пошук.</string>
     <string name="home_offline_empty">Вы па-за сеткай, і змесціва галоўнай старонкі не захавана. Падключыцеся да інтэрнэту і абнавіце старонку, каб загрузіць рэкамендацыі.</string>

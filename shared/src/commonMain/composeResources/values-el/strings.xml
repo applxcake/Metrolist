@@ -309,7 +309,6 @@
     <string name="amazon_music_marketplace">Επιλέξτε την αγορά σας στο Amazon Music</string>
     <string name="import_cancelled_partial">Η εισαγωγή ακυρώθηκε. Προορισμός: %2$s. Αποθηκευμένα κομμάτια: τουλάχιστον %1$d. Για να συνεχίσετε, κάντε ξανά εισαγωγή και επιλέξτε αυτόν τον προορισμό.</string>
     <string name="recognition_history_save_failed">Δεν ήταν δυνατή η αποθήκευση αυτού του τραγουδιού στο ιστορικό αναγνώρισης.</string>
-    <string name="device_connect_edit_name">Επεξεργασία ονόματος συσκευής</string>
     <string name="device_connect_server_failed">Δεν ήταν δυνατή η εκκίνηση της σύνδεσης συσκευών. Ελέγξτε το δίκτυό σας και δοκιμάστε ξανά.</string>
     <string name="device_connect_discovery_failed">Η εύρεση συσκευών απέτυχε. Ελέγξτε την πρόσβαση στο τοπικό δίκτυο και επαναλάβετε τη σάρωση.</string>
     <string name="home_offline_empty">Είστε εκτός σύνδεσης και δεν υπάρχει αποθηκευμένο περιεχόμενο για την Αρχική. Συνδεθείτε στο διαδίκτυο και ανανεώστε για να φορτωθούν προτάσεις.</string>

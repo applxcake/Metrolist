@@ -304,7 +304,6 @@
     <string name="amazon_music_marketplace">Vel marknadsplassen din i Amazon Music</string>
     <string name="import_cancelled_partial">Importen er avbroten. Mål: %2$s. Lagra songar: minst %1$d. Importer på nytt og vel dette målet for å halde fram.</string>
     <string name="recognition_history_save_failed">Klarte ikkje å lagre denne songen i attkjenningshistorikken.</string>
-    <string name="device_connect_edit_name">Brigd einingsnamn</string>
     <string name="device_connect_server_failed">Klarte ikkje å starte einingstilkoplinga. Sjekk nettverket og prøv på nytt.</string>
     <string name="device_connect_discovery_failed">Søket etter einingar mislukkast. Sjekk tilgangen til lokalnettet og søk på nytt.</string>
     <string name="home_offline_empty">Du er fråkopla, og ikkje noko innhald frå Heim er lagra. Kople til internett og oppdater for å laste inn tilrådingar.</string>

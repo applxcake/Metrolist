@@ -320,7 +320,6 @@
     <string name="amazon_music_marketplace">בחר את השוק האזורי שלך ב-Amazon Music</string>
     <string name="import_cancelled_partial">הייבוא בוטל. יעד: %2$s. שירים שנשמרו: לפחות %1$d. כדי להמשיך, ייבא שוב ובחר ביעד הזה.</string>
     <string name="recognition_history_save_failed">לא ניתן לשמור את השיר הזה בהיסטוריית הזיהוי.</string>
-    <string name="device_connect_edit_name">עריכת שם המכשיר</string>
     <string name="device_connect_server_failed">לא ניתן להפעיל את חיבור המכשירים. בדוק את הרשת ונסה שוב.</string>
     <string name="device_connect_discovery_failed">גילוי המכשירים נכשל. בדוק את הגישה לרשת המקומית וסרוק שוב.</string>
     <string name="home_offline_empty">אין חיבור לאינטרנט ואין תוכן שמור לדף הבית. התחבר לאינטרנט ורענן כדי לטעון המלצות.</string>

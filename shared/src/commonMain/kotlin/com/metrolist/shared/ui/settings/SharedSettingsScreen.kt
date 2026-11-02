@@ -12,11 +12,16 @@
 package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,6 +102,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -340,7 +346,8 @@ internal fun SharedSettingsRegistryScreen(
                         CompactSettingsDetail(
                             page = page,
                             listState = pageListStates.getValue(page.id),
-                            host = host,
+                            bottomContentPadding = host.bottomContentPadding,
+                            pageContent = host.pageContent,
                             highlightedItemId = itemId,
                             onBack = ::closePage,
                             onNavigate = { openPage(it, parentPageId = page.id) },
@@ -487,10 +494,29 @@ private fun CompactSettingsHome(
 }
 
 @Composable
+internal fun SettingsPageScreen(
+    page: SettingsPageRegistration,
+    onNavigateBack: () -> Unit,
+    bottomContentPadding: Dp = 0.dp,
+) {
+    CompactSettingsDetail(
+        page = page,
+        listState = rememberLazyListState(),
+        bottomContentPadding = bottomContentPadding,
+        pageContent = {},
+        highlightedItemId = null,
+        onBack = onNavigateBack,
+        onNavigate = {},
+        onSettingValueChanged = {},
+    )
+}
+
+@Composable
 private fun CompactSettingsDetail(
     page: SettingsPageRegistration,
     listState: LazyListState,
-    host: SharedSettingsHost,
+    bottomContentPadding: Dp,
+    pageContent: @Composable (SettingsPageId) -> Unit,
     highlightedItemId: String?,
     onBack: () -> Unit,
     onNavigate: (SettingsPageId) -> Unit,
@@ -534,8 +560,8 @@ private fun CompactSettingsDetail(
                             .fillMaxSize()
                             .padding(top = padding.calculateTopPadding()),
                 ) {
-                    CompositionLocalProvider(LocalSettingsPageBottomPadding provides host.bottomContentPadding) {
-                        host.pageContent(page.id)
+                    CompositionLocalProvider(LocalSettingsPageBottomPadding provides bottomContentPadding) {
+                        pageContent(page.id)
                     }
                 }
             } else {
@@ -548,7 +574,7 @@ private fun CompactSettingsDetail(
                     contentPadding =
                         PaddingValues(
                             top = padding.calculateTopPadding() + 12.dp,
-                            bottom = 24.dp + host.bottomContentPadding,
+                            bottom = 24.dp + bottomContentPadding,
                         ),
                 )
             }
@@ -699,14 +725,28 @@ private fun SettingsPageList(
 ) {
     var dialogItem by remember { mutableStateOf<SettingsItemRegistration?>(null) }
     val groups = page.groups.filter { it.items.isNotEmpty() }
+    val mainSwitch =
+        groups
+            .firstOrNull()
+            ?.items
+            ?.singleOrNull()
+            ?.takeIf { it.control == SettingsControl.MAIN_SWITCH }
     val highlightedGroupIndex =
         groups.indexOfFirst { group -> group.items.any { it.id == highlightedItemId } }.let { index ->
-            if (index <
-                0
-            ) {
-                -1
-            } else {
-                groups.take(index).sumOf { it.items.size + 1 } + 1 + groups[index].items.indexOfFirst { it.id == highlightedItemId }
+            when {
+                index < 0 -> {
+                    -1
+                }
+
+                mainSwitch?.checked == false -> {
+                    0
+                }
+
+                else -> {
+                    groups.take(index).sumOf { it.items.size + 1 } + 1 +
+                        groups[index].items.indexOfFirst { it.id == highlightedItemId } +
+                        if (mainSwitch != null && index > 0) 1 else 0
+                }
             }
         }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
@@ -734,19 +774,25 @@ private fun SettingsPageList(
             ) {
                 groups.forEachIndexed { groupIndex, group ->
                     item("heading_${group.id}", contentType = "heading") {
-                        Box(
-                            Modifier.padding(
-                                top =
-                                    if (group.title.isBlank()) {
-                                        0.dp
-                                    } else if (groupIndex == 0) {
-                                        8.dp
-                                    } else {
-                                        24.dp
-                                    },
-                            ),
+                        AnimatedVisibility(
+                            visible = mainSwitch?.checked != false || groupIndex == 0,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
                         ) {
-                            SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                            Box(
+                                Modifier.padding(
+                                    top =
+                                        if (group.title.isBlank()) {
+                                            0.dp
+                                        } else if (groupIndex == 0) {
+                                            8.dp
+                                        } else {
+                                            24.dp
+                                        },
+                                ),
+                            ) {
+                                SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
+                            }
                         }
                     }
                     items(
@@ -755,49 +801,80 @@ private fun SettingsPageList(
                         contentType = { group.items[it].control },
                     ) { index ->
                         val item = group.items[index]
-                        Box(
-                            Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                        AnimatedVisibility(
+                            visible = mainSwitch?.checked != false || groupIndex == 0,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
                         ) {
-                            SettingsItemRow(
-                                item = if (group.enabled) item else item.copy(enabled = false),
-                                first = index == 0,
-                                last = index == group.items.lastIndex,
-                                highlighted = item.id == highlightedItemId,
-                                onSettingValueChanged = onSettingValueChanged,
-                                onClick = {
-                                    when (item.control) {
-                                        SettingsControl.SWITCH, SettingsControl.MAIN_SWITCH -> {
-                                            item.onCheckedChange?.invoke(item.checked != true)
-                                            onSettingValueChanged()
-                                        }
-
-                                        SettingsControl.SLIDER, SettingsControl.TEXT -> {
-                                            dialogItem = item
-                                        }
-
-                                        SettingsControl.CHOICE -> {
-                                        }
-
-                                        SettingsControl.NAVIGATION -> {
-                                            item.destination?.let(onNavigate)
-                                        }
-
-                                        SettingsControl.ACTION -> {
-                                            if (item.confirmationMessage == null) {
-                                                item.onClick?.invoke()
+                            Box(
+                                Modifier
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                            ) {
+                                SettingsItemRow(
+                                    item =
+                                        if (group.enabled &&
+                                            (mainSwitch?.checked != false || groupIndex == 0)
+                                        ) {
+                                            item
+                                        } else {
+                                            item.copy(enabled = false)
+                                        },
+                                    first = index == 0,
+                                    last = index == group.items.lastIndex,
+                                    highlighted = item.id == highlightedItemId,
+                                    onSettingValueChanged = onSettingValueChanged,
+                                    onClick = {
+                                        when (item.control) {
+                                            SettingsControl.SWITCH, SettingsControl.MAIN_SWITCH -> {
+                                                item.onCheckedChange?.invoke(item.checked != true)
                                                 onSettingValueChanged()
-                                            } else {
+                                            }
+
+                                            SettingsControl.SLIDER, SettingsControl.TEXT -> {
                                                 dialogItem = item
                                             }
-                                        }
 
-                                        SettingsControl.CUSTOM -> {
+                                            SettingsControl.CHOICE -> {
+                                            }
+
+                                            SettingsControl.NAVIGATION -> {
+                                                item.destination?.let(onNavigate)
+                                            }
+
+                                            SettingsControl.ACTION -> {
+                                                if (item.confirmationMessage == null) {
+                                                    item.onClick?.invoke()
+                                                    onSettingValueChanged()
+                                                } else {
+                                                    dialogItem = item
+                                                }
+                                            }
+
+                                            SettingsControl.CUSTOM -> {
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    if (groupIndex == 0 && mainSwitch != null) {
+                        item("integration_description") {
+                            AnimatedVisibility(
+                                visible = mainSwitch.checked == false,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                            ) {
+                                Text(
+                                    text = mainSwitch.description.orEmpty(),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -815,7 +892,16 @@ private fun SettingsPageList(
             }
         }
     }
-    dialogItem?.let { item ->
+    val activeDialogItem =
+        dialogItem?.let { dialog ->
+            groups
+                .firstOrNull { group -> group.enabled && group.items.any { it.id == dialog.id && it.enabled } }
+                ?.items
+                ?.firstOrNull { it.id == dialog.id }
+                ?.takeUnless { mainSwitch?.checked == false }
+        }
+    LaunchedEffect(activeDialogItem) { if (activeDialogItem == null) dialogItem = null }
+    activeDialogItem?.let { item ->
         when (item.control) {
             SettingsControl.SLIDER -> {
                 SettingsSliderDialog(

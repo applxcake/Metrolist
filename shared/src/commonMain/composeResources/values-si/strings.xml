@@ -136,7 +136,6 @@
     <string name="amazon_music_marketplace">ඔබගේ Amazon Music වෙළඳ කලාපය තෝරන්න</string>
     <string name="import_cancelled_partial">ආයාතය අවලංගු කරන ලදි. ගමනාන්තය: %2$s. සුරැකි සිංදු: අවම වශයෙන් %1$d කි. ඉදිරියට යාමට නැවත ආයාත කර මෙම ගමනාන්තය තෝරන්න.</string>
     <string name="recognition_history_save_failed">මෙම සිංදුව හඳුනාගැනීම් ඉතිහාසයට සුරැකිය නොහැකි විය.</string>
-    <string name="device_connect_edit_name">උපාංගයේ නම සංස්කරණය කරන්න</string>
     <string name="device_connect_server_failed">උපාංග සම්බන්ධ කිරීම ආරම්භ කළ නොහැකි විය. ඔබගේ ජාලය පරීක්ෂා කර නැවත උත්සාහ කරන්න.</string>
     <string name="device_connect_discovery_failed">උපාංග සොයාගැනීම අසාර්ථක විය. දේශීය ජාලයට ප්‍රවේශය පරීක්ෂා කර නැවත සොයන්න.</string>
     <string name="home_offline_empty">ඔබ නොබැඳිව සිටින අතර මුල් පිටුව සඳහා සුරැකි අන්තර්ගතයක් නැත. නිර්දේශ පූරණය කිරීමට අන්තර්ජාලයට සම්බන්ධ වී නැවුම් කරන්න.</string>

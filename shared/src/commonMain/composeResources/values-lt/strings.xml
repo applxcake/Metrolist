@@ -140,7 +140,6 @@
     <string name="amazon_music_marketplace">Pasirinkite savo „Amazon Music“ regioninę rinką</string>
     <string name="import_cancelled_partial">Importavimas atšauktas. Paskirties vieta: %2$s. Išsaugota kūrinių: bent %1$d. Norėdami tęsti, importuokite dar kartą ir pasirinkite šią paskirties vietą.</string>
     <string name="recognition_history_save_failed">Nepavyko išsaugoti šios dainos atpažinimo istorijoje.</string>
-    <string name="device_connect_edit_name">Keisti įrenginio pavadinimą</string>
     <string name="device_connect_server_failed">Nepavyko paleisti įrenginių sujungimo. Patikrinkite tinklą ir bandykite dar kartą.</string>
     <string name="device_connect_discovery_failed">Nepavyko aptikti įrenginių. Patikrinkite prieigą prie vietinio tinklo ir ieškokite iš naujo.</string>
     <string name="home_offline_empty">Esate neprisijungę, o pradžios puslapio turinys neišsaugotas. Prisijunkite prie interneto ir atnaujinkite, kad įkeltumėte rekomendacijas.</string>

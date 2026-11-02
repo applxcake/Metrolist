@@ -306,7 +306,6 @@
     <string name="amazon_music_marketplace">Amazon Music 지역 선택</string>
     <string name="import_cancelled_partial">가져오기가 취소되었습니다. 저장 위치: %2$s. 저장된 곡: 최소 %1$d곡. 계속하려면 다시 가져오기를 실행하고 이 저장 위치를 선택하세요.</string>
     <string name="recognition_history_save_failed">이 노래를 음악 인식 기록에 저장하지 못했습니다.</string>
-    <string name="device_connect_edit_name">기기 이름 편집</string>
     <string name="device_connect_server_failed">기기 연결 기능을 시작하지 못했습니다. 네트워크를 확인하고 다시 시도하세요.</string>
     <string name="device_connect_discovery_failed">기기 검색에 실패했습니다. 로컬 네트워크 접근 권한을 확인하고 다시 검색하세요.</string>
     <string name="home_offline_empty">오프라인 상태이며 저장된 홈 콘텐츠가 없습니다. 추천을 불러오려면 인터넷에 연결하고 새로고침하세요.</string>

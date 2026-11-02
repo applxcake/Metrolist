@@ -486,13 +486,11 @@
     <string name="backup_sensitive_title">संवेदनशील ब्याकअप</string>
     <string name="backup_sensitive_message">ब्याकअपमा तपाईंका API कुञ्जीहरू, खाता प्रमाणहरू, प्रमाणीकरण कुकीहरू, सेसन टोकनहरू र अन्य संवेदनशील जानकारीहरू समावेश हुन्छन्। यो फाइल भएको जोसुकैले पनि तपाईंका खाताहरूमा पहुँच गर्न सक्नेछ। यसलाई सुरक्षित रूपमा भण्डारण गर्नुहोस् र यसलाई कहिल्यै पनि शेयर नगर्नुहोस्।</string>
     <string name="restore_in_progress">तपाईंको ब्याकअप पुनर्स्थापन भइरहेको छ...\nमेट्रोलिस्ट स्वतः पुनः सुरु हुनेछ।</string>
-    <string name="scrobble_section">स्क्रब्लिङ</string>
     <string name="scrobble_tap_to_disconnect">विच्छेद गर्न थिच्नुहोस्</string>
     <string name="scrobble_enable">स्क्रोबलिङ सक्रिय गर्नुहोस्</string>
     <string name="scrobble_now_playing">हाल चलिरहेको अपडेटहरू</string>
     <string name="scrobble_connecting">जोडिँदै…</string>
     <string name="scrobble_connection_failed">जोड असफल भयो</string>
-    <string name="scrobble_sensitivity">संवेदशीलता</string>
     <string name="scrobble_delay">स्क्रोबल ढिलाई</string>
     <string name="scrobble_delay_description">स्क्रोबल गर्नु अघि प्रतीक्षामा रहने गानाको लम्बाइको प्रतिशत</string>
     <string name="scrobble_min_duration_description">स्करोब्ल गर्नको लागि सेकेन्डमा न्युनतम ट्र्याकको लम्बाइ</string>
@@ -612,7 +610,6 @@
     <string name="device_connect_enable">सक्रिय गर्नुहोस्</string>
     <string name="copy_logs">लगहरू कपी गर्नुहोस्</string>
     <string name="device_connect_name_label">उपकरणको नाम</string>
-    <string name="device_connect_name_placeholder">मेरो उपकरण</string>
     <string name="device_connect_name_hint">तपाईंको नेटवर्कमा अन्यहरूलाई यो उपकरण कसरी देखिन्छ</string>
     <string name="device_connect_no_devices">अहिले नेटवर्कमा कुनै उपकरणहरू फेला परेनन्।</string>
     <string name="device_connect_rescan">फेरि स्कैन गर्नुहोस्</string>
@@ -688,7 +685,6 @@
     <string name="delete_playlist_question">प्लेलिस्ट हटाउँनुहोस्?</string>
     <string name="delete_selected_count">हटाउँनुहोस् (%1$d)</string>
     <string name="deselect_all">सबै अचिन्हित गर्नुहोस्</string>
-    <string name="device_connect_devices">उपकरणहरू</string>
     <string name="device_connect_discovered">भेटिएका</string>
     <string name="device_has_no_microphone">यो उपकरणमा माइक्रोफोन छैन।</string>
     <string name="discord_unknown_album">अज्ञात एल्बम</string>
@@ -963,7 +959,6 @@
     <string name="device_connect_pair_code_accessibility">जडान कोड: %1$s</string>
     <string name="device_connect_waiting_peer">अर्को उपकरणको प्रतीक्षा गर्दै…</string>
     <string name="device_connect_forget">बिर्सनुहोस्</string>
-    <string name="device_connect_forget_title">बिर्सनुहोस् %1$s?</string>
     <string name="device_connect_forget_message">यो उपकरणलाई पुनः कनेक्ट गर्नु अघि फेरि जोड्नुपर्छ।</string>
     <string name="device_connect_offline">अफलाइन</string>
     <string name="device_connect_device_type_android_phone">Android फोन</string>
@@ -1037,7 +1032,6 @@
     <string name="amazon_music_marketplace">आफ्नो Amazon Music बजार रोज्नुहोस्</string>
     <string name="import_cancelled_partial">आयात रद्द भयो। गन्तव्य: %2$s। सुरक्षित गरिएका गीतहरू: कम्तीमा %1$d। जारी राख्न फेरि आयात गर्नुहोस् र यही गन्तव्य रोज्नुहोस्।</string>
     <string name="recognition_history_save_failed">यो गीत पहिचान इतिहासमा सुरक्षित गर्न सकिएन।</string>
-    <string name="device_connect_edit_name">उपकरणको नाम सम्पादन गर्नुहोस्</string>
     <string name="device_connect_server_failed">डिभाइस कनेक्ट सुरु गर्न सकिएन। आफ्नो नेटवर्क जाँचेर फेरि प्रयास गर्नुहोस्।</string>
     <string name="device_connect_discovery_failed">उपकरण खोज्न सकिएन। स्थानीय नेटवर्कको पहुँच जाँचेर फेरि स्क्यान गर्नुहोस्।</string>
     <string name="home_offline_empty">तपाईं अफलाइन हुनुहुन्छ र होमको कुनै सामग्री सुरक्षित छैन। सिफारिसहरू लोड गर्न इन्टरनेटमा जडान भएर रिफ्रेस गर्नुहोस्।</string>

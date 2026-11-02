@@ -360,7 +360,6 @@
     <string name="amazon_music_marketplace">আপনার Amazon Music-এর অঞ্চল বেছে নিন</string>
     <string name="import_cancelled_partial">ইম্পোর্ট বাতিল হয়েছে। গন্তব্য: %2$s। অন্তত %1$dটি গান সংরক্ষিত হয়েছে। চালিয়ে যেতে আবার ইম্পোর্ট করে এই গন্তব্য বেছে নিন।</string>
     <string name="recognition_history_save_failed">এই গানটি শনাক্ত করা গানের ইতিহাসে সংরক্ষণ করা যায়নি।</string>
-    <string name="device_connect_edit_name">ডিভাইসের নাম এডিট করুন</string>
     <string name="device_connect_server_failed">ডিভাইস সংযোগ চালু করা যায়নি। নেটওয়ার্ক পরীক্ষা করে আবার চেষ্টা করুন।</string>
     <string name="device_connect_discovery_failed">ডিভাইস খোঁজা ব্যর্থ হয়েছে। স্থানীয় নেটওয়ার্কের অনুমতি দেখে আবার খুঁজুন।</string>
     <string name="home_offline_empty">আপনি অফলাইনে আছেন এবং হোমের কোনো বিষয়বস্তু সংরক্ষিত নেই। সুপারিশ লোড করতে ইন্টারনেটে সংযোগ দিয়ে রিফ্রেশ করুন।</string>

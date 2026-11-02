@@ -362,7 +362,6 @@
     <string name="playlist_name">Názov playlistu</string>
     <string name="load_playlist">Načítať playlist</string>
     <string name="local_playlist">lokálny</string>
-    <string name="scrobble_section">Scrobblovanie</string>
     <string name="scrobble_enable">Povoliť skrobblovanie</string>
     <string name="scrobble_connecting">Pripájanie…</string>
     <string name="scrobble_connection_failed">Pripojenie zlyhalo</string>
@@ -388,7 +387,6 @@
     <string name="delete_failed">Vymazanie zlyhalo</string>
     <string name="delete_playlist">Vymazať playlist</string>
     <string name="delete_playlist_question">Vymazať playlist?</string>
-    <string name="device_connect_devices">Zariadenia</string>
     <string name="device_connect_discovered">Objavené</string>
     <string name="device_has_no_microphone">Toto zariadenie nemá mikrofón.</string>
     <string name="done">Hotovo</string>
@@ -490,7 +488,6 @@
     <string name="app_font_picker_desc">Vyberte súbor TTF alebo OTF. Aplikácia Metrolist ho skopíruje do svojho súkromného úložiska.</string>
     <string name="android_auto_pinned_playlist_mode">Prehrávanie playlistov</string>
     <string name="restore_in_progress">Obnovovanie zálohy…\nMetrolist sa automaticky reštartuje.</string>
-    <string name="scrobble_sensitivity">Citlivosť</string>
     <string name="privacy_blocklists">Blocklisty</string>
     <string name="appearance_show_home_tab">Zobraziť kartu Domov</string>
     <string name="appearance_show_uploaded_playlist">Zobraziť nahraný playlist</string>
@@ -667,7 +664,6 @@
     <string name="copy_logs">Kopírovať záznamy</string>
     <string name="device_connect_signed_out_pairing">Odhlásené: pred schválením porovnajte párovací kód na oboch zariadeniach.</string>
     <string name="device_connect_name_label">Názov zariadenia</string>
-    <string name="device_connect_name_placeholder">Moje zariadenie</string>
     <string name="device_connect_name_hint">Ako sa toto zariadenie zobrazuje ostatným vo vašej sieti</string>
     <string name="device_connect_no_devices">V sieti zatiaľ neboli nájdené žiadne zariadenia.</string>
     <string name="device_connect_rescan">Znovu naskenovať</string>
@@ -690,7 +686,6 @@
     <string name="hide_non_musical_videos_desc">Ponechajte si oficiálne hudobné videá, ale skryte ostatný videoobsah, ako sú vlogy a upútavky</string>
     <string name="updates_action">Aktualizovať</string>
     <string name="device_connect_forget">Zabudni</string>
-    <string name="device_connect_forget_title">Zabudnúť %1$s?</string>
     <string name="device_connect_forget_message">Toto zariadenie sa musí znova spárovať, skôr než sa bude môcť znova pripojiť.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Telefón s Androidom</string>
@@ -815,7 +810,6 @@
     <string name="amazon_music_marketplace">Vyberte svoj región Amazon Music</string>
     <string name="import_cancelled_partial">Import bol zrušený. Cieľ: %2$s. Uložených skladieb: aspoň %1$d. Ak chcete pokračovať, zopakujte import a vyberte tento cieľ.</string>
     <string name="recognition_history_save_failed">Túto skladbu sa nepodarilo uložiť do histórie rozpoznávania.</string>
-    <string name="device_connect_edit_name">Upraviť názov zariadenia</string>
     <string name="device_connect_server_failed">Pripojenie zariadenia sa nepodarilo spustiť. Skontrolujte sieť a skúste to znova.</string>
     <string name="device_connect_discovery_failed">Vyhľadávanie zariadení zlyhalo. Skontrolujte prístup k miestnej sieti a vyhľadajte ich znova.</string>
     <string name="home_offline_empty">Ste offline a nie je uložený žiadny obsah stránky Domov. Pripojte sa k internetu a obnovte stránku, aby sa načítali odporúčania.</string>

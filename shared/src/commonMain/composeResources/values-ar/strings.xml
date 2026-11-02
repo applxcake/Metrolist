@@ -423,7 +423,6 @@
     <string name="amazon_music_marketplace">اختر سوق Amazon Music الخاص بك</string>
     <string name="import_cancelled_partial">تم إلغاء الاستيراد. الوجهة: %2$s. المقاطع المحفوظة: %1$d على الأقل. للمتابعة، أعد الاستيراد واختر هذه الوجهة.</string>
     <string name="recognition_history_save_failed">تعذر حفظ هذه الأغنية في سجل التعرّف على الموسيقى.</string>
-    <string name="device_connect_edit_name">تعديل اسم الجهاز</string>
     <string name="device_connect_server_failed">تعذر بدء الاتصال بالأجهزة. تحقّق من شبكتك وحاول مجددًا.</string>
     <string name="device_connect_discovery_failed">فشل اكتشاف الأجهزة. تحقّق من إذن الوصول إلى الشبكة المحلية وأعد البحث.</string>
     <string name="home_offline_empty">أنت غير متصل ولا يوجد محتوى محفوظ للصفحة الرئيسية. اتصل بالإنترنت وحدّث الصفحة لتحميل التوصيات.</string>

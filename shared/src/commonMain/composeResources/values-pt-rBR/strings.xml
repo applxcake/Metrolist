@@ -499,13 +499,11 @@
     <string name="backup_sensitive_title">Backup sensível</string>
     <string name="backup_sensitive_message">Backups contém suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão, e outras informações sensíveis. Qualquer um com esse arquivo PODERÁ acessar suas contas. Guarde com segurança e NUNCA COMPARTILHE.</string>
     <string name="restore_in_progress">Restaurando seu backup...\nO Metrolist irá reiniciar automaticamente.</string>
-    <string name="scrobble_section">Scrobbling</string>
     <string name="scrobble_tap_to_disconnect">Toque para desconectar</string>
     <string name="scrobble_enable">Habilitar scrobbling</string>
     <string name="scrobble_now_playing">Atualizações do Now Playing</string>
     <string name="scrobble_connecting">Conectando…</string>
     <string name="scrobble_connection_failed">Falha na conexão</string>
-    <string name="scrobble_sensitivity">Sensibilidade</string>
     <string name="scrobble_delay">Atraso no Scrobble</string>
     <string name="scrobble_delay_description">Porcentagem da duração da música para esperar antes de scroblar</string>
     <string name="scrobble_min_duration_description">Duração mínima da música em segundos para scroblar</string>
@@ -625,7 +623,6 @@
     <string name="device_connect_enable">Ativar</string>
     <string name="copy_logs">Copiar registros</string>
     <string name="device_connect_name_label">Nome do dispositivo</string>
-    <string name="device_connect_name_placeholder">Meu dispositivo</string>
     <string name="device_connect_name_hint">Como este dispositivo aparece para outros na sua rede</string>
     <string name="device_connect_no_devices">Nenhum dispositivo encontrado na rede ainda.</string>
     <string name="device_connect_rescan">Re-escanear</string>
@@ -701,7 +698,6 @@
     <string name="delete_playlist_question">Excluir playlist?</string>
     <string name="delete_selected_count">Excluir (%1$d)</string>
     <string name="deselect_all">Desmarcar tudo</string>
-    <string name="device_connect_devices">Dispositivos</string>
     <string name="device_connect_discovered">Descoberto</string>
     <string name="device_has_no_microphone">Este dispositivo não possui um microfone.</string>
     <string name="discord_unknown_album">Álbum desconhecido</string>
@@ -1342,8 +1338,6 @@
     <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="discord_disconnected">Desconectado</string>
-    <string name="discord_account_section">Conta</string>
-    <string name="lastfm_account_section">Conta</string>
     <string name="updates">Atualizações</string>
     <string name="radio">Rádio</string>
     <string name="playlist_create_action">Criar</string>
@@ -1402,7 +1396,6 @@
     <string name="device_connect_waiting_approval">Aguardando aprovação…</string>
     <string name="device_connect_pair_title">Emparelhar com %1$s?</string>
     <string name="device_connect_pair_code_message">Confirme se esse código corresponde com %1$s, depois aprove em ambos os dispositivos.</string>
-    <string name="device_connect_forget_title">Esquecer %1$s?</string>
     <string name="device_connect_forget_message">Este dispositivo deve ser emparelhado novamente antes de poder se reconectar.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Celular Android</string>
@@ -1485,7 +1478,6 @@
     <string name="settings_artist_banner_source">Fonte do banner do artista</string>
     <string name="settings_artist_banner_source_description">Escolha a fonte que será usada para os banners do artista</string>
     <string name="lastfm_logged_in_as">Conectado como %1$s</string>
-    <string name="lastfm_not_logged_in">Não conectado</string>
     <string name="discord_logged_in">Conectado</string>
     <string name="settings_seconds_value">%1$d segundos</string>
     <string name="settings_playback_speed_locked_listen_together">A velocidade de reprodução fica fixa ao usar Ouvir em Conjunto</string>
@@ -1696,12 +1688,10 @@
     <string name="could_not_open_file_picker">Não foi possível abrir o selecionador de arquivos: %1$s</string>
     <string name="create_backup_countdown">Criando backup... (%1$d)</string>
     <string name="remove_server">Remover o servidor</string>
-    <string name="basic_settings">Configurações básicas</string>
     <string name="lastfm_scrobble_percentage">Porcentagem: %1$d%2$s</string>
     <string name="lastfm_login_session_invalid">Resposta de sessão inválida</string>
     <string name="listenbrainz_description">Conecte o ListenBrainz e ajuste o comportamento do scrobble</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
-    <string name="listenbrainz_not_connected">Não conectado</string>
     <string name="update_settings">Configurações de atualização</string>
     <string name="update_downloading_manager">Baixando o gerenciador de atualização</string>
     <string name="update_failed">A atualização falhou</string>
@@ -2142,7 +2132,6 @@
     <string name="amazon_music_marketplace">Escolha sua região no Amazon Music</string>
     <string name="import_cancelled_partial">Importação cancelada. Destino: %2$s. Músicas salvas: pelo menos %1$d. Para continuar, importe novamente e escolha este destino.</string>
     <string name="recognition_history_save_failed">Não foi possível salvar esta música no histórico de reconhecimento.</string>
-    <string name="device_connect_edit_name">Editar nome do dispositivo</string>
     <string name="device_connect_server_failed">Não foi possível iniciar a conexão com dispositivos. Verifique sua rede e tente novamente.</string>
     <string name="device_connect_discovery_failed">Falha na busca de dispositivos. Verifique o acesso à rede local e busque novamente.</string>
     <string name="home_offline_empty">Você está offline e não há conteúdo salvo da página inicial. Conecte-se à internet e atualize para carregar recomendações.</string>

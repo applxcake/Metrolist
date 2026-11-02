@@ -306,7 +306,6 @@
     <string name="amazon_music_marketplace">เลือกตลาดภูมิภาคของ Amazon Music</string>
     <string name="import_cancelled_partial">ยกเลิกการนำเข้าแล้ว ปลายทาง: %2$s บันทึกเพลงแล้วอย่างน้อย %1$d เพลง หากต้องการดำเนินการต่อ ให้นำเข้าอีกครั้งแล้วเลือกปลายทางนี้</string>
     <string name="recognition_history_save_failed">บันทึกเพลงนี้ลงในประวัติการจดจำเพลงไม่ได้</string>
-    <string name="device_connect_edit_name">แก้ไขชื่ออุปกรณ์</string>
     <string name="device_connect_server_failed">เริ่มการเชื่อมต่ออุปกรณ์ไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง</string>
     <string name="device_connect_discovery_failed">ค้นหาอุปกรณ์ไม่สำเร็จ ตรวจสอบสิทธิ์เข้าถึงเครือข่ายภายในแล้วค้นหาอีกครั้ง</string>
     <string name="home_offline_empty">คุณออฟไลน์อยู่และไม่มีเนื้อหาหน้าแรกที่บันทึกไว้ เชื่อมต่ออินเทอร์เน็ตแล้วรีเฟรชเพื่อโหลดรายการแนะนำ</string>

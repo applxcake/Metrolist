@@ -805,6 +805,14 @@
 
     <!-- Integrations Screen -->
     <!-- Translators: Option or section label for integrations in the integration settings and account menu. -->
+    <string name="advanced">Advanced</string>
+    <string name="integration_on">On</string>
+    <string name="integration_off">Off</string>
+    <string name="integration_on_account">On · %1$s</string>
+    <string name="integration_on_signed_out">On · Not logged in</string>
+    <string name="discord_integration_description">Show the music you play on your Discord profile</string>
+    <string name="device_connect_peer_details">%1$s\n%2$s</string>
+    <string name="listen_together_server_label">%1$s · %2$s</string>
     <string name="integrations">Integrations</string>
     <!-- Translators: Supporting text beneath the integration option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for Last.fm in the integration settings and onboarding. -->
@@ -1349,7 +1357,6 @@
     <!-- Translators: Progress or status message for in progress in the Backup & Restore. -->
     <string name="restore_in_progress">Restoring your backup…\nMetrolist will restart automatically.</string>
     <!-- Translators: Section heading for scrobbling account and behavior settings. -->
-    <string name="scrobble_section">Scrobbling</string>
     <!-- Translators: Option or section label for not connected; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for signed in as; retained for translation compatibility but not currently referenced by app code. %1$s is the account name. -->
     <!-- Translators: Option or section label for connected as; retained for translation compatibility but not currently referenced by app code. %1$s is the account name. -->
@@ -1366,7 +1373,6 @@
     <!-- Translators: Error message about connection in the scrobbling settings. -->
     <string name="scrobble_connection_failed">Connection failed</string>
     <!-- Translators: Option or section label for sensitivity in the scrobbling settings. -->
-    <string name="scrobble_sensitivity">Sensitivity</string>
     <!-- Translators: Option or section label for delay in the scrobbling settings. -->
     <string name="scrobble_delay">Scrobble delay</string>
     <!-- Translators: Supporting text beneath the delay option in the scrobbling settings. -->
@@ -1695,7 +1701,6 @@
     <!-- Translators: Field or option label for device connect name in the Device Connect. -->
     <string name="device_connect_name_label">Device name</string>
     <!-- Translators: Input hint for device connect name in the Device Connect. -->
-    <string name="device_connect_name_placeholder">My Device</string>
     <!-- Translators: Input hint for device connect name in the Device Connect. -->
     <string name="device_connect_name_hint">How this device appears to others on your network</string>
     <!-- Translators: Message explaining no devices in the Device Connect. -->
@@ -1725,7 +1730,6 @@
     <string name="device_connect_pair_code_accessibility">Pairing code: %1$s</string>
     <string name="device_connect_waiting_peer">Waiting for the other device…</string>
     <string name="device_connect_forget">Forget</string>
-    <string name="device_connect_forget_title">Forget %1$s?</string>
     <string name="device_connect_forget_message">This device must be paired again before it can reconnect.</string>
     <string name="device_connect_offline">Offline</string>
     <string name="device_connect_device_type_android_phone">Android phone</string>
@@ -2007,7 +2011,6 @@
     <!-- Translators: Label for deselect all in the listening history and Home and browse screens. -->
     <string name="deselect_all">Deselect all</string>
     <!-- Translators: Label for devices in the Device Connect. -->
-    <string name="device_connect_devices">Devices</string>
     <!-- Translators: Label for discovered in the Device Connect. -->
     <string name="device_connect_discovered">Discovered</string>
     <!-- Translators: Progress or status message for handshaking in the Device Connect. -->
@@ -4210,14 +4213,11 @@
     <!-- Translators: Label for available URL variables body in the Discord integration. -->
     <string name="discord_available_url_variables_body" translatable="false">{song.url}  •  {artist.url}  •  {album.url}</string>
     <!-- Translators: Label for account section in the Discord integration. -->
-    <string name="discord_account_section">Account</string>
     <!-- Translators: Option or section label for basic settings in the integration settings. -->
-    <string name="basic_settings">Basic settings</string>
     <!-- Translators: Supporting text beneath the Last.fm option; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for logged in as in the Last.fm settings. %1$s is the Last.fm username. -->
     <string name="lastfm_logged_in_as">Logged in as %1$s</string>
     <!-- Translators: Option or section label for not logged in in the Last.fm settings. -->
-    <string name="lastfm_not_logged_in">Not logged in</string>
     <!-- Translators: Option or section label for scrobble music; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Heading for scrobble sensitivity; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for scrobble percentage in the Last.fm settings. %1$d is the percentage; %2$s is the percent symbol. -->
@@ -4230,14 +4230,12 @@
     <!-- Translators: Error message about login; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for logging in; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Option or section label for account section in the Last.fm settings. -->
-    <string name="lastfm_account_section">Account</string>
     <!-- Translators: Option or section label for scrobbling section; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Supporting text beneath the ListenBrainz option in the ListenBrainz settings. -->
     <string name="listenbrainz_description">Connect ListenBrainz and adjust scrobble settings</string>
     <!-- Translators: Option or section label for connected as in the ListenBrainz settings. %1$s is the ListenBrainz username. -->
     <string name="listenbrainz_connected_as">Connected as %1$s</string>
     <!-- Translators: Option or section label for not connected in the ListenBrainz settings. -->
-    <string name="listenbrainz_not_connected">Not connected</string>
     <!-- Translators: Option or section label for updates in the settings. -->
     <string name="updates">Updates</string>
     <!-- Translators: Imperative action label for update settings in the app updates. -->
@@ -5132,7 +5130,6 @@
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>
     <string name="recognition_history_save_failed">This song could not be saved to recognition history.</string>
-    <string name="device_connect_edit_name">Edit device name</string>
     <string name="device_connect_server_failed">Device Connect could not start. Check your network and try again.</string>
     <string name="device_connect_discovery_failed">Device discovery failed. Check local-network access and rescan.</string>
     <string name="home_offline_empty">You are offline and no Home content is saved. Connect to the internet and refresh to load recommendations.</string>

@@ -334,11 +334,9 @@
     <string name="local_playlist">Lokalno</string>
     <string name="backup_restore_busy">Radi se…</string>
     <string name="backup_sensitive_title">Osetljiva rezervna kopija</string>
-    <string name="scrobble_section">Skroblovanje</string>
     <string name="scrobble_enable">Uključi skroblovanje</string>
     <string name="scrobble_connecting">Povezuje se…</string>
     <string name="scrobble_connection_failed">Povezivanje nije uspelo</string>
-    <string name="scrobble_sensitivity">Senzitivnost</string>
     <string name="scrobble_delay">Kašnjenje skroblovanja</string>
     <string name="scrobble_max_delay">Maksimalno kašnjenje</string>
     <string name="lastfm_connect_title">Poveži Last.fm</string>
@@ -391,7 +389,6 @@
     <string name="device_connect_enable">Omogući</string>
     <string name="copy_logs">Kopiraj zapise</string>
     <string name="device_connect_name_label">Ime uređaja</string>
-    <string name="device_connect_name_placeholder">Moj uređaj</string>
     <string name="device_connect_rescan">Skeniraj ponovo</string>
     <string name="device_connect_account_mismatch">Različit nalog</string>
     <string name="device_connect_grant_permission">Dodeli dozvolu</string>
@@ -434,7 +431,6 @@
     <string name="delete_playlist_question">Obriši plejlistu?</string>
     <string name="delete_selected_count">Obriši (%1$d)</string>
     <string name="deselect_all">Poništi odabir svega</string>
-    <string name="device_connect_devices">Uređaji</string>
     <string name="device_connect_discovered">Otkriveno</string>
     <string name="discord_unknown_album">Nepoznati album</string>
     <string name="disliked_song">Pesme označene sa \"ne sviđa mi se\"</string>
@@ -782,9 +778,6 @@
     <string name="detail_explicit">Eksplicitno</string>
     <string name="detail_title">Naslov</string>
     <string name="discord_disconnected">Nije povezano</string>
-    <string name="discord_account_section">Nalog</string>
-    <string name="lastfm_account_section">Nalog</string>
-    <string name="listenbrainz_not_connected">Nije povezano</string>
     <string name="updates">Ažuriranja</string>
     <string name="update_failed">Ažuriranje nije uspelo</string>
     <string name="update_available">Ažuriranje je dostupno</string>
@@ -961,7 +954,6 @@
     <string name="amazon_music_marketplace">Izaberite svoje tržište za Amazon Music</string>
     <string name="import_cancelled_partial">Uvoz je otkazan. Odredište: %2$s. Sačuvano pesama: najmanje %1$d. Za nastavak ponovo pokrenite uvoz i izaberite ovo odredište.</string>
     <string name="recognition_history_save_failed">Nije moguće sačuvati ovu pesmu u istoriju prepoznavanja.</string>
-    <string name="device_connect_edit_name">Uredi ime uređaja</string>
     <string name="device_connect_server_failed">Nije moguće pokrenuti Device Connect. Proverite mrežu pa pokušajte ponovo.</string>
     <string name="device_connect_discovery_failed">Otkrivanje uređaja nije uspelo. Proverite pristup lokalnoj mreži i ponovo pretražite.</string>
     <string name="home_offline_empty">Niste povezani s internetom i nema sačuvanog sadržaja početne stranice. Povežite se i osvežite da učitate preporuke.</string>

@@ -313,7 +313,6 @@
     <string name="amazon_music_marketplace">Изберете своя регион в Amazon Music</string>
     <string name="import_cancelled_partial">Внасянето е отменено. Местоназначение: %2$s. Запазени песни: поне %1$d. За да продължите, внесете отново и изберете това местоназначение.</string>
     <string name="recognition_history_save_failed">Тази песен не можа да бъде запазена в историята на разпознаванията.</string>
-    <string name="device_connect_edit_name">Редактиране на името на устройството</string>
     <string name="device_connect_server_failed">Свързването на устройства не можа да стартира. Проверете мрежата си и опитайте отново.</string>
     <string name="device_connect_discovery_failed">Откриването на устройства е неуспешно. Проверете достъпа до локалната мрежа и потърсете отново.</string>
     <string name="home_offline_empty">Нямате интернет връзка и няма запазено съдържание за началната страница. Свържете се с интернет и обновете, за да заредите препоръки.</string>

@@ -512,13 +512,11 @@
     <string name="backup_sensitive_title">Конфиденциальный бэкап</string>
     <string name="backup_sensitive_message">Бэкап содержит ваши ключи API, данные входа в аккаунты, файлы cookie авторизации, токены сессий и другую конфиденциальную информацию. Любой, у кого есть этот файл, получит доступ к вашим аккаунтам. Храните его в безопасном месте и никогда не делитесь им.</string>
     <string name="restore_in_progress">Восстановление вашего бэкапа…\nMetrolist перезапустится автоматически.</string>
-    <string name="scrobble_section">Скробблинг</string>
     <string name="scrobble_tap_to_disconnect">Нажмите, чтобы отключиться</string>
     <string name="scrobble_enable">Включить скробблинг</string>
     <string name="scrobble_now_playing">Обновления Сейчас Играет</string>
     <string name="scrobble_connecting">Подключение…</string>
     <string name="scrobble_connection_failed">Не удалось подключиться</string>
-    <string name="scrobble_sensitivity">Чувствительность</string>
     <string name="scrobble_delay">Задержка скробблинга</string>
     <string name="scrobble_delay_description">Процент длительности песни перед скробблингом</string>
     <string name="scrobble_min_duration_description">Минимальная длительность трека в секундах для скробблинга</string>
@@ -640,7 +638,6 @@
     <string name="device_connect_enable">Включить</string>
     <string name="copy_logs">Скопировать логи</string>
     <string name="device_connect_name_label">Имя устройства</string>
-    <string name="device_connect_name_placeholder">Мое устройство</string>
     <string name="device_connect_name_hint">Как это устройство отображается для других в вашей сети</string>
     <string name="device_connect_no_devices">В сети пока не найдено устройств.</string>
     <string name="device_connect_rescan">Сканировать повторно</string>
@@ -717,7 +714,6 @@
     <string name="delete_playlist_question">Удалить плейлист?</string>
     <string name="delete_selected_count">Удалить (%1$d)</string>
     <string name="deselect_all">Снять выделение со всех</string>
-    <string name="device_connect_devices">Устройства</string>
     <string name="device_connect_discovered">Найдено</string>
     <string name="device_has_no_microphone">Это устройство не имеет микрофона.</string>
     <string name="discord_unknown_album">Неизвестный альбом</string>
@@ -1653,16 +1649,11 @@
     <string name="remove_server">Удалить сервер</string>
     <string name="discord_disconnected">Отключено</string>
     <string name="discord_logged_in">Авторизован</string>
-    <string name="discord_account_section">Аккаунт</string>
-    <string name="basic_settings">Базовые настройки</string>
     <string name="lastfm_logged_in_as">Вошли как %1$s</string>
-    <string name="lastfm_not_logged_in">Не авторизованы</string>
     <string name="lastfm_invalid_credentials">Неверное имя пользователя или пароль. Проверьте ваши учётные данные Last.fm.</string>
     <string name="lastfm_login_session_invalid">Недействительный ответ сессии</string>
-    <string name="lastfm_account_section">Аккаунт</string>
     <string name="listenbrainz_description">Подключите ListenBrainz и настройте поведение скробблинга.</string>
     <string name="listenbrainz_connected_as">Подключено как %1$s</string>
-    <string name="listenbrainz_not_connected">Не подключен</string>
     <string name="updates">Обновления</string>
     <string name="update_settings">Настройки обновления</string>
     <string name="update_downloading_manager">Загрузка менеджера обновлений</string>
@@ -1894,7 +1885,6 @@
     <string name="device_connect_pair_code_message">Убедитесь что этот код совпадает на %1$s, затем одобрите на обоих устройствах.</string>
     <string name="device_connect_waiting_peer">Ожидание другого устройства…</string>
     <string name="device_connect_forget">Забыть</string>
-    <string name="device_connect_forget_title">Забыть %1$s?</string>
     <string name="device_connect_forget_message">Перед повторным подключением это устройство нужно будет снова сопрячь.</string>
     <string name="device_connect_device_type_desktop">Компьютер</string>
     <string name="device_connect_device_type_android_auto">Android Auto</string>
@@ -2018,7 +2008,6 @@
     <string name="amazon_music_marketplace">Выберите региональный рынок Amazon Music</string>
     <string name="import_cancelled_partial">Импорт отменён. Место назначения: %2$s. Сохранено треков: не менее %1$d. Чтобы продолжить, начните импорт заново и выберите это место назначения.</string>
     <string name="recognition_history_save_failed">Не удалось сохранить эту песню в истории распознавания.</string>
-    <string name="device_connect_edit_name">Изменить название устройства</string>
     <string name="device_connect_server_failed">Не удалось запустить подключение устройств. Проверьте сеть и повторите попытку.</string>
     <string name="device_connect_discovery_failed">Не удалось обнаружить устройства. Проверьте доступ к локальной сети и повторите поиск.</string>
     <string name="home_offline_empty">Вы не в сети, и содержимое главной страницы не сохранено. Подключитесь к интернету и обновите страницу, чтобы загрузить рекомендации.</string>
