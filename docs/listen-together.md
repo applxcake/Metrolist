@@ -35,7 +35,7 @@ Changing servers replaces an active or reconnecting connection immediately. It c
 
 On Android, reading guest-lock state must not construct the network manager. Room entry and recovery request playback binding on demand; see [Android startup](android-startup.md). Read the playback position when synchronizing instead of forwarding an idle UI position clock.
 
-The integration master switch defaults to on. Disabling it disconnects the transport, cancels pending room requests and retries, and clears the saved room session. Room creation, joining and session restoration remain blocked until the switch is enabled again. Enabling it does not rejoin the previous room.
+The integration master switch defaults to on. Disabling it disconnects the transport, cancels pending room requests and retries, and clears the saved room session. Room creation, joining and session restoration remain blocked until the switch is enabled again. Enabling it does not rejoin the previous room. While disabled, Listen Together is hidden from navigation, player and queue menus, and settings search on every platform. Invitation links and room shortcuts do not open it. Its entry in Integrations remains available to turn it back on.
 
 ## Invitation links
 

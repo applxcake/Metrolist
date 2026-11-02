@@ -277,6 +277,11 @@ fun ListenTogetherScreen(
     onDebugUpload: (() -> Unit)? = null,
     initialRoomCode: String? = null,
 ) {
+    if (!Settings.shared.listenTogetherEnabled) {
+        LaunchedEffect(Unit) { onNavigateBack?.invoke() }
+        return
+    }
+
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
         return
@@ -563,6 +568,11 @@ fun ListenTogetherServerScreen(
     onNavigateBack: () -> Unit,
     bottomInset: Dp = 0.dp,
 ) {
+    if (!Settings.shared.listenTogetherEnabled) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
+
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
         return
@@ -631,6 +641,11 @@ fun ListenTogetherBlockedUsersScreen(
     onNavigateBack: () -> Unit,
     bottomInset: Dp = 0.dp,
 ) {
+    if (!Settings.shared.listenTogetherEnabled) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
+
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
         return
@@ -700,6 +715,11 @@ fun ListenTogetherLogsScreen(
     onShareText: ((String) -> Unit)? = null,
     bottomInset: Dp = 0.dp,
 ) {
+    if (!Settings.shared.listenTogetherEnabled) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
+
     if (manager == null) {
         ListenTogetherUnavailable(onNavigateBack, bottomInset)
         return

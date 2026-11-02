@@ -37,6 +37,7 @@ import com.metrolist.shared.generated.resources.top_playlist_title
 import com.metrolist.shared.generated.resources.uploaded_playlist_name
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.NavigationId
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.navigation.Screen
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,7 +92,13 @@ object LayoutUtils {
 
     @Composable
     fun rememberVisibleNavItems(): State<List<NavItem>> =
-        remember { derivedStateOf { LibraryState.sidebarNavItems.filter(NavItem::visible) } }
+        remember {
+            derivedStateOf {
+                LibraryState.sidebarNavItems.filter {
+                    it.visible && (it.id != NavigationId.LISTEN_TOGETHER || Settings.shared.listenTogetherEnabled)
+                }
+            }
+        }
 
     @Composable
     fun rememberCurrentTitle(

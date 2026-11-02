@@ -478,20 +478,22 @@ fun PlayerMenu(
                     )
                 }
 
-                item {
-                    PlayerMenuActionGroup(
-                        actions =
-                            listOf(
-                                PlayerMenuAction(
-                                    icon = MetrolistIcons.Default.Groups,
-                                    title = stringResource(Res.string.listen_together),
-                                    onClick = {
-                                        onDismiss()
-                                        onNavigateToListenTogether()
-                                    },
+                if (Settings.shared.listenTogetherEnabled) {
+                    item {
+                        PlayerMenuActionGroup(
+                            actions =
+                                listOf(
+                                    PlayerMenuAction(
+                                        icon = MetrolistIcons.Default.Groups,
+                                        title = stringResource(Res.string.listen_together),
+                                        onClick = {
+                                            onDismiss()
+                                            onNavigateToListenTogether()
+                                        },
+                                    ),
                                 ),
-                            ),
-                    )
+                        )
+                    }
                 }
 
                 item {

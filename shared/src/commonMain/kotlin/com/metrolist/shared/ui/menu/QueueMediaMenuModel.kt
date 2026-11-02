@@ -14,6 +14,7 @@ import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,7 +70,7 @@ fun queueMediaMenuModel(
                 ) + queueActions(onDismiss, onPlayNext, onAddToQueue),
                 listOfNotNull(downloadAction(MediaDownloadState.NOT_DOWNLOADED, 0, false, onDismiss, onDownload)),
                 listOfNotNull(
-                    onNavigateToListenTogether?.let {
+                    onNavigateToListenTogether?.takeIf { Settings.shared.listenTogetherEnabled }?.let {
                         action(MetrolistIcons.Outlined.Group, stringResource(Res.string.listen_together), onDismiss, it)
                     },
                 ),

@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -548,11 +549,18 @@ fun SettingsMainSwitch(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val labelHeight =
+        with(density) {
+            MaterialTheme.typography.titleLarge.lineHeight
+                .toDp()
+        }
+    val height = if (density.fontScale > 1f) (labelHeight + 32.dp).coerceAtLeast(64.dp) else 64.dp
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
+                .height(height)
                 .clip(CircleShape)
                 .background(if (checked) colors.primaryContainer else colors.surfaceContainerHighest)
                 .border(if (focused) 3.dp else 0.dp, if (focused) colors.primary else Color.Transparent, CircleShape)

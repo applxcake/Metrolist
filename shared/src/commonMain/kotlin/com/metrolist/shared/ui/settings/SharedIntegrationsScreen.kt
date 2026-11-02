@@ -241,6 +241,8 @@ private fun buildIntegrationsRegistry(
     val builder = SettingsUiRegistryBuilder()
     val discordUsername = currentUser?.username?.ifBlank { null } ?: settings.discordUsername
     val discordLoggedIn = !accessToken.isNullOrBlank()
+    val discordSettingsEnabled = settings.enableDiscordIntegration && discordLoggedIn
+    val showAllDiscordSettings = settings.enableDiscordIntegration && !discordLoggedIn
     val lastFmAccount = ScrobbleSessions.current(ScrobbleProvider.LAST_FM)
     val listenBrainzAccount = ScrobbleSessions.current(ScrobbleProvider.LISTEN_BRAINZ)
     val discordStatus =
@@ -290,22 +292,15 @@ private fun buildIntegrationsRegistry(
                 title = stringResource(Res.string.discord_enable_rich_presence),
                 checked = settings.enableDiscordIntegration,
                 description = stringResource(Res.string.discord_presence_status_warning),
-                enabled = !host.discordLoginInProgress,
             ) {
-                if (it && !discordLoggedIn) {
-                    runCatching { DiscordRpcManager.auth.createSession() }
-                        .onSuccess(host.onStartDiscordLogin)
-                        .onFailure { DiscordRpcManager.setError("discord_error_no_browser") }
-                } else {
-                    settings.enableDiscordIntegration = it
-                    notifyDiscordChanged()
-                }
+                settings.enableDiscordIntegration = it
+                notifyDiscordChanged()
             }
         }
         group("discordAccount", stringResource(Res.string.discord_account_section), enabled = settings.enableDiscordIntegration) {
             if (discordError != null) {
                 custom("discordError", stringResource(Res.string.error_title)) {
-                    DiscordErrorPanel(discordError, host)
+                    DiscordErrorPanel(discordError, host, enabled = discordSettingsEnabled)
                 }
             }
             if (discordLoggedIn) {
@@ -340,7 +335,7 @@ private fun buildIntegrationsRegistry(
             "discordPresence",
             stringResource(Res.string.discord_rich_presence),
             description = stringResource(Res.string.discord_presence_status_warning),
-            enabled = settings.enableDiscordIntegration,
+            enabled = discordSettingsEnabled,
         ) {
             host.playback?.takeIf { settings.enableDiscordIntegration }?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
@@ -361,6 +356,7 @@ private fun buildIntegrationsRegistry(
                             ),
                         playback = previewPlayback,
                         onOpenUrl = host.onOpenUrl,
+                        enabled = discordSettingsEnabled,
                     )
                 }
             }
@@ -405,7 +401,7 @@ private fun buildIntegrationsRegistry(
                 )
             }
         }
-        group("discordAdvanced", stringResource(Res.string.basic_settings), enabled = settings.enableDiscordIntegration) {
+        group("discordAdvanced", stringResource(Res.string.basic_settings), enabled = discordSettingsEnabled) {
             switch(
                 id = "discordAdvancedMode",
                 title = stringResource(Res.string.discord_advanced_mode),
@@ -414,7 +410,7 @@ private fun buildIntegrationsRegistry(
                 settings.discordAdvancedMode = it
                 notifyDiscordChanged()
             }
-            if (settings.discordAdvancedMode) {
+            if (settings.discordAdvancedMode || showAllDiscordSettings) {
                 choice(
                     id = "discordActivityType",
                     title = stringResource(Res.string.discord_activity_type),
@@ -454,8 +450,8 @@ private fun buildIntegrationsRegistry(
                 }
             }
         }
-        if (settings.discordAdvancedMode) {
-            group("discordButton1", stringResource(Res.string.discord_button_1), enabled = settings.enableDiscordIntegration) {
+        if (settings.discordAdvancedMode || showAllDiscordSettings) {
+            group("discordButton1", stringResource(Res.string.discord_button_1), enabled = discordSettingsEnabled) {
                 switch(
                     id = "discordButton1Enabled",
                     title = stringResource(Res.string.discord_button_1),
@@ -464,7 +460,7 @@ private fun buildIntegrationsRegistry(
                     settings.discordButton1Enabled = it
                     notifyDiscordChanged()
                 }
-                if (settings.discordButton1Enabled) {
+                if (settings.discordButton1Enabled || showAllDiscordSettings) {
                     text("discordButton1Text", stringResource(Res.string.discord_button1_label), value = settings.discordButton1Text) {
                         settings.discordButton1Text = it
                         notifyDiscordChanged()
@@ -480,7 +476,7 @@ private fun buildIntegrationsRegistry(
                     }
                 }
             }
-            group("discordButton2", stringResource(Res.string.discord_button_2), enabled = settings.enableDiscordIntegration) {
+            group("discordButton2", stringResource(Res.string.discord_button_2), enabled = discordSettingsEnabled) {
                 switch(
                     id = "discordButton2Enabled",
                     title = stringResource(Res.string.discord_button_2),
@@ -489,7 +485,7 @@ private fun buildIntegrationsRegistry(
                     settings.discordButton2Enabled = it
                     notifyDiscordChanged()
                 }
-                if (settings.discordButton2Enabled) {
+                if (settings.discordButton2Enabled || showAllDiscordSettings) {
                     text("discordButton2Text", stringResource(Res.string.discord_button2_label), value = settings.discordButton2Text) {
                         settings.discordButton2Text = it
                         notifyDiscordChanged()
@@ -542,67 +538,70 @@ private fun buildIntegrationsRegistry(
                 ) { onDisconnectScrobble(ScrobbleProvider.LAST_FM) }
             }
         }
-        if (lastFmAccount != null) {
-            group(
-                "lastFmScrobbling",
-                stringResource(Res.string.scrobble_section),
-                description = stringResource(Res.string.lastfm_enable_description),
-                enabled = settings.lastFmEnabled,
-            ) {
-                switch(
-                    id = "lastFmNowPlaying",
-                    title = stringResource(Res.string.scrobble_now_playing),
-                    description = stringResource(Res.string.lastfm_now_playing_description),
-                    checked = settings.lastFmUseNowPlaying,
-                    enabled = settings.lastFmEnabled,
-                ) { settings.lastFmUseNowPlaying = it }
-            }
-            group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity), enabled = settings.lastFmEnabled) {
-                slider(
-                    id = "lastFmDelay",
-                    title = stringResource(Res.string.scrobble_delay),
-                    description = stringResource(Res.string.scrobble_delay_description),
-                    valueLabel =
-                        stringResource(
-                            Res.string.lastfm_scrobble_percentage,
-                            (settings.lastFmDelayPercent * 100).roundToInt(),
-                            stringResource(Res.string.percent_symbol),
-                        ),
-                    value = settings.lastFmDelayPercent,
-                    range = 0.1f..1f,
-                    steps = 89,
-                    enabled = settings.lastFmEnabled,
-                    valueFormatter = {
-                        stringResource(
-                            Res.string.lastfm_scrobble_percentage,
-                            (it * 100).roundToInt(),
-                            stringResource(Res.string.percent_symbol),
-                        )
-                    },
-                ) { settings.lastFmDelayPercent = it }
-                slider(
-                    id = "lastFmMinDuration",
-                    title = stringResource(Res.string.minimum_song_duration),
-                    description = stringResource(Res.string.scrobble_min_duration_description),
-                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
-                    value = settings.lastFmMinDuration.toFloat(),
-                    range = 10f..600f,
-                    steps = 589,
-                    enabled = settings.lastFmEnabled,
-                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
-                ) { settings.lastFmMinDuration = it.toInt() }
-                slider(
-                    id = "lastFmMaxDelay",
-                    title = stringResource(Res.string.scrobble_max_delay),
-                    description = stringResource(Res.string.scrobble_max_delay_description),
-                    valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMaxDelay, settings.lastFmMaxDelay),
-                    value = settings.lastFmMaxDelay.toFloat(),
-                    range = 30f..600f,
-                    steps = 569,
-                    enabled = settings.lastFmEnabled,
-                    valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
-                ) { settings.lastFmMaxDelay = it.toInt() }
-            }
+        group(
+            "lastFmScrobbling",
+            stringResource(Res.string.scrobble_section),
+            description = stringResource(Res.string.lastfm_enable_description),
+            enabled = settings.lastFmEnabled && lastFmAccount != null,
+        ) {
+            switch(
+                id = "lastFmNowPlaying",
+                title = stringResource(Res.string.scrobble_now_playing),
+                description = stringResource(Res.string.lastfm_now_playing_description),
+                checked = settings.lastFmUseNowPlaying,
+                enabled = settings.lastFmEnabled && lastFmAccount != null,
+            ) { settings.lastFmUseNowPlaying = it }
+        }
+        group(
+            "lastFmSensitivity",
+            stringResource(Res.string.scrobble_sensitivity),
+            enabled =
+                settings.lastFmEnabled && lastFmAccount != null,
+        ) {
+            slider(
+                id = "lastFmDelay",
+                title = stringResource(Res.string.scrobble_delay),
+                description = stringResource(Res.string.scrobble_delay_description),
+                valueLabel =
+                    stringResource(
+                        Res.string.lastfm_scrobble_percentage,
+                        (settings.lastFmDelayPercent * 100).roundToInt(),
+                        stringResource(Res.string.percent_symbol),
+                    ),
+                value = settings.lastFmDelayPercent,
+                range = 0.1f..1f,
+                steps = 89,
+                enabled = settings.lastFmEnabled && lastFmAccount != null,
+                valueFormatter = {
+                    stringResource(
+                        Res.string.lastfm_scrobble_percentage,
+                        (it * 100).roundToInt(),
+                        stringResource(Res.string.percent_symbol),
+                    )
+                },
+            ) { settings.lastFmDelayPercent = it }
+            slider(
+                id = "lastFmMinDuration",
+                title = stringResource(Res.string.minimum_song_duration),
+                description = stringResource(Res.string.scrobble_min_duration_description),
+                valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMinDuration, settings.lastFmMinDuration),
+                value = settings.lastFmMinDuration.toFloat(),
+                range = 10f..600f,
+                steps = 589,
+                enabled = settings.lastFmEnabled && lastFmAccount != null,
+                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+            ) { settings.lastFmMinDuration = it.toInt() }
+            slider(
+                id = "lastFmMaxDelay",
+                title = stringResource(Res.string.scrobble_max_delay),
+                description = stringResource(Res.string.scrobble_max_delay_description),
+                valueLabel = pluralStringResource(Res.plurals.seconds, settings.lastFmMaxDelay, settings.lastFmMaxDelay),
+                value = settings.lastFmMaxDelay.toFloat(),
+                range = 30f..600f,
+                steps = 569,
+                enabled = settings.lastFmEnabled && lastFmAccount != null,
+                valueFormatter = { pluralStringResource(Res.plurals.seconds, it.toInt(), it.toInt()) },
+            ) { settings.lastFmMaxDelay = it.toInt() }
         }
     }
 
@@ -640,21 +639,19 @@ private fun buildIntegrationsRegistry(
                 ) { onDisconnectScrobble(ScrobbleProvider.LISTEN_BRAINZ) }
             }
         }
-        if (listenBrainzAccount != null) {
-            group(
-                "listenBrainzScrobbling",
-                stringResource(Res.string.scrobble_section),
-                description = stringResource(Res.string.listenbrainz_enable_description),
-                enabled = settings.listenBrainzEnabled,
-            ) {
-                switch(
-                    id = "listenBrainzNowPlaying",
-                    title = stringResource(Res.string.scrobble_now_playing),
-                    description = stringResource(Res.string.listenbrainz_now_playing_description),
-                    checked = settings.listenBrainzUseNowPlaying,
-                    enabled = settings.listenBrainzEnabled,
-                ) { settings.listenBrainzUseNowPlaying = it }
-            }
+        group(
+            "listenBrainzScrobbling",
+            stringResource(Res.string.scrobble_section),
+            description = stringResource(Res.string.listenbrainz_enable_description),
+            enabled = settings.listenBrainzEnabled && listenBrainzAccount != null,
+        ) {
+            switch(
+                id = "listenBrainzNowPlaying",
+                title = stringResource(Res.string.scrobble_now_playing),
+                description = stringResource(Res.string.listenbrainz_now_playing_description),
+                checked = settings.listenBrainzUseNowPlaying,
+                enabled = settings.listenBrainzEnabled && listenBrainzAccount != null,
+            ) { settings.listenBrainzUseNowPlaying = it }
         }
     }
 
@@ -761,6 +758,7 @@ private fun Long?.orEmptyDuration(): Long = this ?: 0
 private fun DiscordErrorPanel(
     error: DiscordErrorInfo,
     host: SharedIntegrationsHost,
+    enabled: Boolean,
 ) {
     val message = discordErrorMessage(error.type)
     val errorTitle = stringResource(Res.string.error_title)
@@ -772,11 +770,11 @@ private fun DiscordErrorPanel(
             Icon(MetrolistIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
             Spacer(Modifier.width(12.dp))
             Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            IconButton(onClick = DiscordRpcManager::clearLastError, shapes = IconButtonDefaults.shapes()) {
+            IconButton(onClick = DiscordRpcManager::clearLastError, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.Close, stringResource(Res.string.dismiss))
             }
         }
-        TextButton(onClick = { host.onCopyText(errorTitle, message) }, shapes = ButtonDefaults.shapes()) {
+        TextButton(onClick = { host.onCopyText(errorTitle, message) }, enabled = enabled, shapes = ButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.ContentCopy, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.copy))
@@ -806,6 +804,7 @@ private fun DiscordPresencePreview(
     activity: DiscordActivity,
     playback: IntegrationPlaybackState,
     onOpenUrl: (String) -> Unit,
+    enabled: Boolean,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -863,7 +862,9 @@ private fun DiscordPresencePreview(
             ).filter { (label, url) -> label.isNotEmpty() && url.isNotEmpty() }
         val buttons = DiscordPresence.validatedButtons(configuredButtons)
         buttons.forEach { (label, url) ->
-            Button(onClick = { onOpenUrl(url) }, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) { Text(label) }
+            Button(onClick = {
+                onOpenUrl(url)
+            }, enabled = enabled, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) { Text(label) }
         }
         if (buttons != configuredButtons) {
             Text(stringResource(Res.string.discord_preview_buttons_adjusted), style = MaterialTheme.typography.bodySmall)

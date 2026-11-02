@@ -478,6 +478,7 @@ fun MobileApp(
     }
 
     fun open(route: MobileRoute) {
+        if (route is MobileRoute.ListenTogether && !Settings.shared.listenTogetherEnabled) return
         setPlayerVisible(false)
         cancelVideoLookup()
         if (routeStack.lastOrNull() != route) routeStack += route
@@ -770,12 +771,14 @@ fun MobileApp(
                                             )
                                         }
                                     }
-                                    IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(
-                                            MetrolistIcons.Outlined.Group,
-                                            contentDescription = stringResource(Res.string.listen_together),
-                                            modifier = Modifier.size(24.dp),
-                                        )
+                                    if (Settings.shared.listenTogetherEnabled) {
+                                        IconButton(onClick = { open(MobileRoute.ListenTogether()) }, shapes = IconButtonDefaults.shapes()) {
+                                            Icon(
+                                                MetrolistIcons.Outlined.Group,
+                                                contentDescription = stringResource(Res.string.listen_together),
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
                                     }
                                     Box {
                                         IconButton(onClick = { showAccountMenu = true }, shapes = IconButtonDefaults.shapes()) {

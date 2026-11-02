@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -22,6 +23,7 @@ import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherSuggestion
 import com.metrolist.shared.listentogether.listenTogetherApprovalNotifications
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +50,15 @@ internal class ListenTogetherNotifications(
         // Notifications may survive process death, but approval actions require the live room session.
         notifications.activeNotifications.filter { it.tag?.startsWith("metrolist-approval://") == true }.forEach {
             notifications.cancel(it.tag, it.id)
+        }
+        scope.launch {
+            snapshotFlow { Settings.shared.listenTogetherEnabled }.collect { enabled ->
+                if (!enabled) {
+                    notifications.cancel(AUTO_APPROVED_TAG, 0)
+                    notifications.cancel(SUMMARY_TAG, 0)
+                    posted.keys.forEach { notifications.cancel(it, 0) }
+                }
+            }
         }
         scope.launch {
             manager.events.collect { event ->
@@ -104,6 +115,7 @@ internal class ListenTogetherNotifications(
     }
 
     fun respond(intent: Intent) {
+        if (!Settings.shared.listenTogetherEnabled) return
         if (intent.action != ACTION_APPROVE && intent.action != ACTION_REJECT) return
         val request =
             listenTogetherApprovalNotifications(
@@ -125,6 +137,7 @@ internal class ListenTogetherNotifications(
     }
 
     private fun postAutoApproved(suggestion: ListenTogetherSuggestion) {
+        if (!Settings.shared.listenTogetherEnabled) return
         val text = listOf(suggestion.fromUsername, suggestion.trackInfo.title).joinToString("\n")
         val notification =
             NotificationCompat
@@ -154,6 +167,7 @@ internal class ListenTogetherNotifications(
         tag: String,
         request: ListenTogetherApprovalNotification,
     ): Boolean {
+        if (!Settings.shared.listenTogetherEnabled) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(application, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {

@@ -250,7 +250,7 @@ internal class MobilePlayerPlatform(
                                     onDismiss()
                                     onNavigateToListenTogether()
                                 },
-                            ),
+                            ).takeIf { Settings.shared.listenTogetherEnabled },
                         ),
                 ),
             )

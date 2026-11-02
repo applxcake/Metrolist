@@ -1046,6 +1046,12 @@ fun MetrolistApp(
                             return@LaunchedEffect
                         }
                         val destination = intent.toIncomingDestination()
+                        if (!Settings.shared.listenTogetherEnabled &&
+                            (destination is IncomingDestination.ListenTogether || destination == IncomingDestination.ListenTogetherRoom)
+                        ) {
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
                         if (destination != null && destination !is IncomingDestination.Search) {
                             pendingSearchQuery = null
                         }
@@ -1390,21 +1396,23 @@ fun MetrolistApp(
                                                                 )
                                                             }
                                                         }
-                                                        IconButton(
-                                                            onClick = { navigator.navigate(Screen.ListenTogether) },
-                                                            modifier =
-                                                                Modifier.tvFocusHighlight(
-                                                                    CircleShape,
-                                                                    scale = 1.08f,
-                                                                    bringIntoView = false,
-                                                                ),
-                                                            shapes = IconButtonDefaults.shapes(),
-                                                        ) {
-                                                            Icon(
-                                                                MetrolistIcons.Outlined.Group,
-                                                                contentDescription = stringResource(Res.string.listen_together),
-                                                                modifier = Modifier.size(24.dp),
-                                                            )
+                                                        if (Settings.shared.listenTogetherEnabled) {
+                                                            IconButton(
+                                                                onClick = { navigator.navigate(Screen.ListenTogether) },
+                                                                modifier =
+                                                                    Modifier.tvFocusHighlight(
+                                                                        CircleShape,
+                                                                        scale = 1.08f,
+                                                                        bringIntoView = false,
+                                                                    ),
+                                                                shapes = IconButtonDefaults.shapes(),
+                                                            ) {
+                                                                Icon(
+                                                                    MetrolistIcons.Outlined.Group,
+                                                                    contentDescription = stringResource(Res.string.listen_together),
+                                                                    modifier = Modifier.size(24.dp),
+                                                                )
+                                                            }
                                                         }
                                                         if (!hasDesktopCaption) appAccountButton(Modifier)
                                                     },

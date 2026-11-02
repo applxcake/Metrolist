@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -325,17 +326,22 @@ internal fun rememberSettingsSearchResults(
     query: String,
 ): List<SettingsSearchResult> {
     val normalized = query.trim().lowercase()
-    return remember(registry, normalized) { settingsSearchResults(registry, normalized) }
+    val listenTogetherEnabled = Settings.shared.listenTogetherEnabled
+    return remember(registry, normalized, listenTogetherEnabled) {
+        settingsSearchResults(registry, normalized, listenTogetherEnabled)
+    }
 }
 
 internal fun settingsSearchResults(
     registry: SettingsUiRegistry,
     normalized: String,
+    listenTogetherEnabled: Boolean,
 ): List<SettingsSearchResult> =
     if (normalized.isBlank()) {
         emptyList()
     } else {
         registry.pages
+            .filter { it.id != SettingsPageId.LISTEN_TOGETHER || listenTogetherEnabled }
             .flatMap { page ->
                 buildList {
                     val matchingTerm = page.searchTerms.firstOrNull { it.contains(normalized, ignoreCase = true) }
