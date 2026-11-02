@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -189,17 +186,7 @@ fun PlaylistContent(
     }
 
     val showPlayback = displayedSongs.isNotEmpty()
-    var floatingActionsHeight by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val floatingActionsPadding = if (showPlayback || onAddSong != null) floatingActionsHeight + 32.dp else 0.dp
-    val listPadding =
-        PaddingValues(
-            start = contentPadding.calculateStartPadding(layoutDirection),
-            top = contentPadding.calculateTopPadding(),
-            end = contentPadding.calculateEndPadding(layoutDirection),
-            bottom = contentPadding.calculateBottomPadding() + floatingActionsPadding,
-        )
 
     Box(modifier = modifier.fillMaxSize()) {
         CollectionHeaderNavigation(onBackClick, onMoreOptions) {
@@ -327,7 +314,6 @@ fun PlaylistContent(
                                                         listState,
                                                         enabled = reorderableState?.isAnyItemDragging != true,
                                                     ),
-                                            contentPadding = PaddingValues(bottom = floatingActionsPadding),
                                         ) {
                                             itemsIndexed(displayedSongs, key = {
                                                 index,
@@ -413,7 +399,7 @@ fun PlaylistContent(
                                         listState,
                                         enabled = reorderableState?.isAnyItemDragging != true,
                                     ),
-                            contentPadding = listPadding,
+                            contentPadding = contentPadding,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val headerPadding = CollectionHeaderHorizontalPadding
@@ -594,7 +580,7 @@ fun PlaylistContent(
                             end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
                             bottom =
                                 contentPadding.calculateBottomPadding() + 16.dp,
-                        ).onSizeChanged { floatingActionsHeight = with(density) { it.height.toDp() } },
+                        ),
             )
         }
         if (isLoading) {

@@ -2,6 +2,11 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyListState
@@ -12,6 +17,7 @@ import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,7 +35,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private const val FAB_SCALE = 0.7f
+private const val FAB_SCALE = 0.8f
 private val FabToggleDistance = 48.dp
 
 @Composable
@@ -66,9 +72,36 @@ fun MediaPlaybackButtons(
             }
         }
     }
+    // Slide away near the end of the list instead of reserving bottom padding for the FABs.
+    val nearEnd by remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            listState.canScrollBackward && (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+        }
+    }
+    AnimatedVisibility(
+        visible = !nearEnd,
+        modifier = modifier,
+        enter = slideInHorizontally { it * 2 } + fadeIn(),
+        exit = slideOutHorizontally { it * 2 } + fadeOut(),
+    ) {
+        MediaPlaybackFabs(expanded, onPlayAllClick, onShuffleClick, playLabel, shuffleLabel, showPlayback, onAddSong)
+    }
+}
+
+@Composable
+private fun MediaPlaybackFabs(
+    expanded: Boolean,
+    onPlayAllClick: () -> Unit,
+    onShuffleClick: () -> Unit,
+    playLabel: String,
+    shuffleLabel: String,
+    showPlayback: Boolean,
+    onAddSong: (() -> Unit)?,
+) {
     Column(
         modifier =
-            modifier.layout { measurable, constraints ->
+            Modifier.layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
                 val width = (placeable.width * FAB_SCALE).roundToInt()
                 val height = (placeable.height * FAB_SCALE).roundToInt()
