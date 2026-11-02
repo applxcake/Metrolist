@@ -125,10 +125,6 @@ When an Android track cannot start or exhausts recovery, skip to the next queue 
 
 Apply crossfade gain through each player's output volume, including before incoming playback starts. Applying it to decoded PCM before silence skipping and tempo processing miscounts rendered progress and leaves preloaded audio unfaded.
 
-## Subtitle retiming
-
-Music-video lyrics retiming loads caption tracks in batches of three while fetching the default transcript independently. Results retain manual-before-ASR order and the existing limits of eight caption tracks and 20,000 cues. Failed tracks do not discard successful tracks, and cancellation stops the whole request.
-
 ## Live tests
 
 Tests named `Live*` under `shared/src/desktopTest/kotlin/com/metrolist/shared/youtube/innertube/` contact YouTube. They are opt-in and never run in CI. Base64-encode the text exported by the app's token-login screen and supply it as `INNERTUBE_TOKEN_BASE64` through the environment or untracked `local.properties`. Use `-DinnerTubeSignedOut=true` for signed-out runs. Never commit credentials or unsanitized traces.

@@ -7,9 +7,6 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -48,70 +45,63 @@ class YouTubeSubtitleLyricsProvider(
      *
      * Used by the MV lyrics retimer to try all language tracks and pick the one matching the lyrics.
      */
-    suspend fun getAllTranscriptCueTracks(videoId: String): List<List<YouTubeTranscriptCue>> =
-        coroutineScope {
-            val tracks = mutableListOf<List<YouTubeTranscriptCue>>()
-            val transcript = async { runCatchingNonCancellation { youtubeLyricsApi.transcript(videoId) }.getOrNull() }
+    suspend fun getAllTranscriptCueTracks(videoId: String): List<List<YouTubeTranscriptCue>> {
+        val tracks = mutableListOf<List<YouTubeTranscriptCue>>()
 
-            val captionTracks =
-                runCatchingNonCancellation {
-                    val playerResponse = youtubeLyricsApi.player(videoId)
-                    playerResponse["captions"]
-                        ?.jsonObject
-                        ?.get("playerCaptionsTracklistRenderer")
-                        ?.jsonObject
-                        ?.get("captionTracks")
-                        ?.jsonArray
-                        .orEmpty()
-                }.getOrNull()
+        val captionTracks =
+            runCatchingNonCancellation {
+                val playerResponse = youtubeLyricsApi.player(videoId)
+                playerResponse["captions"]
+                    ?.jsonObject
+                    ?.get("playerCaptionsTracklistRenderer")
+                    ?.jsonObject
+                    ?.get("captionTracks")
+                    ?.jsonArray
                     .orEmpty()
+            }.getOrNull()
+                .orEmpty()
 
-            val sortedTracks =
-                captionTracks
-                    .take(MAX_ADVERTISED_TRACKS)
-                    .sortedBy { trackElement ->
-                        val trackObj = trackElement.jsonObject
-                        val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
-                        if (isAsr) 1 else 0
-                    }.take(MAX_CAPTION_TRACKS)
+        val sortedTracks =
+            captionTracks
+                .take(MAX_ADVERTISED_TRACKS)
+                .sortedBy { trackElement ->
+                    val trackObj = trackElement.jsonObject
+                    val kind = trackObj["kind"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val vssId = trackObj["vssId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val isAsr = kind.equals("asr", ignoreCase = true) || vssId.startsWith("a.", ignoreCase = true)
+                    if (isAsr) 1 else 0
+                }.take(MAX_CAPTION_TRACKS)
 
-            var totalCues = 0
-            for (batch in sortedTracks.chunked(CAPTION_CONCURRENCY)) {
-                if (totalCues >= MAX_TOTAL_CUES) break
-                val results =
-                    batch
-                        .map { trackElement ->
-                            async {
-                                val baseUrl = trackElement.jsonObject["baseUrl"]?.jsonPrimitive?.contentOrNull ?: return@async null
-                                runCatchingNonCancellation { parseCaptionTrackUrl(baseUrl) }.getOrNull()
-                            }
-                        }.awaitAll()
-                for (cues in results) {
-                    if (!cues.isNullOrEmpty()) {
-                        val remaining = MAX_TOTAL_CUES - totalCues
-                        if (remaining <= 0) break
-                        tracks.add(cues.take(remaining))
-                        totalCues += minOf(cues.size, remaining)
-                    }
-                }
+        var totalCues = 0
+        for (trackElement in sortedTracks) {
+            val trackObj = trackElement.jsonObject
+            val baseUrl = trackObj["baseUrl"]?.jsonPrimitive?.contentOrNull ?: continue
+            val cues = runCatchingNonCancellation { parseCaptionTrackUrl(baseUrl) }.getOrNull()
+            if (!cues.isNullOrEmpty()) {
+                val remaining = MAX_TOTAL_CUES - totalCues
+                if (remaining <= 0) break
+                tracks.add(cues.take(remaining))
+                totalCues += minOf(cues.size, remaining)
             }
-
-            val defaultCues = transcript.await()
-
-            if (!defaultCues.isNullOrEmpty() && totalCues < MAX_TOTAL_CUES) {
-                tracks.add(
-                    defaultCues
-                        .asSequence()
-                        .filter { it.text.length <= MAX_CUE_TEXT_LENGTH }
-                        .take(minOf(MAX_CUES_PER_TRACK, MAX_TOTAL_CUES - totalCues))
-                        .toList(),
-                )
-            }
-
-            tracks
         }
+
+        val defaultCues =
+            runCatchingNonCancellation {
+                youtubeLyricsApi.transcript(videoId)
+            }.getOrNull()
+
+        if (!defaultCues.isNullOrEmpty() && totalCues < MAX_TOTAL_CUES) {
+            tracks.add(
+                defaultCues
+                    .asSequence()
+                    .filter { it.text.length <= MAX_CUE_TEXT_LENGTH }
+                    .take(minOf(MAX_CUES_PER_TRACK, MAX_TOTAL_CUES - totalCues))
+                    .toList(),
+            )
+        }
+
+        return tracks
+    }
 
     private suspend fun parseCaptionTrackUrl(baseUrl: String): List<YouTubeTranscriptCue>? =
         runCatchingNonCancellation {
@@ -208,7 +198,6 @@ class YouTubeSubtitleLyricsProvider(
     private companion object {
         const val MAX_ADVERTISED_TRACKS = 64
         const val MAX_CAPTION_TRACKS = 8
-        const val CAPTION_CONCURRENCY = 3
         const val MAX_CUES_PER_TRACK = 5_000
         const val MAX_TOTAL_CUES = 20_000
         const val MAX_SEGMENTS_PER_CUE = 256
