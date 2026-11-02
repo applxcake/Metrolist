@@ -321,7 +321,7 @@ fun StoredPlaylistContent(
                     {
                         Column {
                             if (downloadFilter != null) {
-                                DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase, Modifier.padding(horizontal = 8.dp))
+                                DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase)
                             }
                             CollectionFilterBar(
                                 showSearch = false,
@@ -346,7 +346,6 @@ fun StoredPlaylistContent(
                                     )
                                 },
                                 onClear = { confirmClear = true },
-                                modifier = Modifier.padding(horizontal = 8.dp),
                             )
                         }
                     }
@@ -378,7 +377,6 @@ fun StoredPlaylistContent(
                                 reorderMode = it
                                 selection.exit()
                             },
-                            modifier = Modifier.padding(horizontal = 8.dp),
                         )
                     }
                 }

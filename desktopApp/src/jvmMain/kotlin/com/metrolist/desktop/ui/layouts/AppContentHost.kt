@@ -66,6 +66,7 @@ import com.metrolist.shared.generated.resources.listen_together_guest_choice_mes
 import com.metrolist.shared.generated.resources.listen_together_guest_choice_title
 import com.metrolist.shared.generated.resources.listen_together_guest_queue
 import com.metrolist.shared.generated.resources.listen_together_guest_solo
+import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.listentogether.ListenTogetherGlobalEvents
@@ -112,14 +113,18 @@ fun AppContentHost(
                     }
 
                     is Screen.Playlist -> {
-                        if (PlaylistAlbumState.selectedPlaylistId == destination.id) PlaylistScreen(colorScheme) else LoadingScreen()
+                        if (PlaylistAlbumState.selectedPlaylistId == destination.id) {
+                            PlaylistScreen(colorScheme)
+                        } else {
+                            CollectionHeaderNavigation({ navigator.goBack() }) { LoadingScreen() }
+                        }
                     }
 
                     is Screen.Album -> {
                         if (PlaylistAlbumState.selectedAlbumId == destination.id) {
                             AlbumScreen(destination.id, colorScheme)
                         } else {
-                            LoadingScreen()
+                            CollectionHeaderNavigation({ navigator.goBack() }) { LoadingScreen() }
                         }
                     }
 

@@ -48,6 +48,8 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
+import com.metrolist.shared.ui.components.CollectionHeaderNavigation
+import com.metrolist.shared.ui.components.CollectionHeaderNavigationWidth
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -173,18 +175,22 @@ fun AlbumContent(
                                 .fillMaxHeight()
                                 .widthIn(max = 1400.dp)
                                 .fillMaxWidth()
-                                .padding(horizontal = CollectionHeaderHorizontalPadding),
-                        horizontalArrangement = Arrangement.spacedBy(36.dp),
+                                .padding(end = CollectionHeaderHorizontalPadding),
+                        horizontalArrangement = Arrangement.Start,
                     ) {
                         // Left Panel: Header
                         Column(
-                            modifier = Modifier.width(360.dp).verticalScrollWithDrag(rememberScrollState()),
+                            modifier =
+                                Modifier
+                                    .width(384.dp)
+                                    .padding(horizontal = CollectionHeaderHorizontalPadding)
+                                    .verticalScrollWithDrag(rememberScrollState()),
                             horizontalAlignment = Alignment.Start,
                         ) {
                             if (onBackClick != null) {
                                 IconButton(
                                     onClick = onBackClick,
-                                    modifier = Modifier.padding(bottom = 16.dp),
+                                    modifier = Modifier.padding(start = 16.dp, bottom = 16.dp),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
@@ -344,6 +350,12 @@ fun AlbumContent(
                         contentPadding = contentPadding,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        val headerPadding = if (isMedium) 24.dp else CollectionHeaderHorizontalPadding
+                        val controlsModifier =
+                            Modifier.padding(
+                                start = headerPadding + if (onBackClick != null) CollectionHeaderNavigationWidth else 0.dp,
+                                end = headerPadding,
+                            )
                         val itemModifier =
                             Modifier
                                 .widthIn(max = 1400.dp)
@@ -356,19 +368,6 @@ fun AlbumContent(
                                         },
                                 )
 
-                        if (onBackClick != null) {
-                            item(key = "back_button") {
-                                Box(itemModifier.padding(16.dp), contentAlignment = Alignment.CenterStart) {
-                                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(
-                                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(Res.string.back),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
                         if (header != null) {
                             item(key = "custom_header") {
                                 Box(itemModifier) {
@@ -379,23 +378,25 @@ fun AlbumContent(
 
                         item(key = "header") {
                             Box(itemModifier) {
-                                AlbumHeader(
-                                    album = album,
-                                    songs = songs,
-                                    isWide = false,
-                                    onArtistClick = onArtistClick,
-                                    onPlayAll = { onPlayAll(displayedSongs) },
-                                    onShuffle = { onShuffle(displayedSongs) },
-                                    onMoreOptions = onMoreOptions,
-                                    onFavorite = onFavorite,
-                                    isFavorite = isFavorite,
-                                    playLabel = text.play,
-                                    shuffleLabel = text.shuffle,
-                                    description = description,
-                                    showMoreLabel = text.showMore,
-                                    showLessLabel = text.showLess,
-                                    isMedium = isMedium,
-                                )
+                                CollectionHeaderNavigation(onBackClick) {
+                                    AlbumHeader(
+                                        album = album,
+                                        songs = songs,
+                                        isWide = false,
+                                        onArtistClick = onArtistClick,
+                                        onPlayAll = { onPlayAll(displayedSongs) },
+                                        onShuffle = { onShuffle(displayedSongs) },
+                                        onMoreOptions = onMoreOptions,
+                                        onFavorite = onFavorite,
+                                        isFavorite = isFavorite,
+                                        playLabel = text.play,
+                                        shuffleLabel = text.shuffle,
+                                        description = description,
+                                        showMoreLabel = text.showMore,
+                                        showLessLabel = text.showLess,
+                                        isMedium = isMedium,
+                                    )
+                                }
                             }
                         }
 
@@ -407,7 +408,7 @@ fun AlbumContent(
                                         query = effectiveQuery,
                                         onQueryChange = updateQuery,
                                         onClose = toggleSearch,
-                                        modifier = Modifier.padding(horizontal = if (isMedium) 0.dp else 16.dp, vertical = 8.dp),
+                                        modifier = controlsModifier.padding(vertical = 8.dp),
                                     )
                                 }
                             }
@@ -425,7 +426,7 @@ fun AlbumContent(
                                         onSortChange = { sort = it },
                                         onSortDirectionChange = { sortDirection = it },
                                         onReorderModeChange = {},
-                                        modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                        modifier = controlsModifier.padding(vertical = 8.dp),
                                         onSearchToggle = if (searchAvailable) toggleSearch else null,
                                         isSearchOpen = isSearchOpen,
                                     )

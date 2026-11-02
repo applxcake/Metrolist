@@ -676,18 +676,17 @@ private fun StandardContentSurface(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val navigator = LocalNavigator.current
-            val collectionBackRow =
-                route != navigator.state.topLevelRoute &&
-                    (route is Screen.Playlist || route is Screen.Album || route is Screen.AutoPlaylist)
             AppContentHost(
                 route = route,
                 onSearchChange = layoutState.onSearchChange,
                 colorScheme = colorScheme,
                 libraryGridState = libraryGridState,
-                modifier = Modifier.fillMaxSize().padding(top = if (collectionBackRow) 64.dp else 0.dp),
+                modifier = Modifier.fillMaxSize(),
             )
             // Material 3: detail pages carry their own back action; top-level destinations do not.
-            if (route != navigator.state.topLevelRoute && route !is Screen.Podcast) {
+            if (route != navigator.state.topLevelRoute && route !is Screen.Podcast &&
+                route !is Screen.Playlist && route !is Screen.Album && route !is Screen.AutoPlaylist
+            ) {
                 IconButton(
                     onClick = { navigator.goBack() },
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),

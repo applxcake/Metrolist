@@ -749,7 +749,7 @@ fun PlaylistScreen(
                                     reorderMode = enabled
                                 }
                             },
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(vertical = 8.dp),
                             onSearchToggle =
                                 if (reorderMode) {
                                     null

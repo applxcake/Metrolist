@@ -91,6 +91,7 @@ import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
@@ -135,7 +136,8 @@ private fun LikedPlaylistScreen() {
     }
 
     if (SongLikeState.isRefreshing && songs.isEmpty()) {
-        LoadingScreen()
+        val loadingNavigator = LocalNavigator.current
+        CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
     } else {
         LocalPlaylistLayout(
             type = "liked",
@@ -280,7 +282,8 @@ private fun UploadedPlaylistScreen() {
 
     LaunchedEffect(Unit) { refresh() }
     if (isLoading) {
-        LoadingScreen()
+        val loadingNavigator = LocalNavigator.current
+        CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
         return
     }
 
@@ -377,6 +380,7 @@ private fun LocalPlaylistLayout(
             .cursorContextMenu(songMenu, openOnSecondaryClick = false),
     ) {
         StoredPlaylistContent(
+            onBackClick = { navigator.goBack() },
             trackContainer = { song, interactionInProgress, content ->
                 SongSwipeActions(song, enabled = !interactionInProgress, content = content)
             },

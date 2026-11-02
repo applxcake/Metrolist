@@ -916,7 +916,7 @@ internal fun MobileSongCollectionScreen(
                                         SavedPlaylistCollectionSorting(collectionSort, it),
                                     )
                                 },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(vertical = 8.dp),
                             )
                         }
                     } else if (isLikedCollection || localPlaylistId != null) {
@@ -942,7 +942,7 @@ internal fun MobileSongCollectionScreen(
                                 onReorderModeChange = {
                                     playlistReorderMode = it
                                 },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(vertical = 8.dp),
                             )
                         }
                     } else {

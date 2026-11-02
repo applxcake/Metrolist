@@ -350,21 +350,21 @@ private fun PlaylistHeaderCompact(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            MediaHeaderActions(
-                buttonHeight = 40.dp,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                isFavorite = isFavorite,
-                onFavorite = onFavorite,
-                onMoreOptions = onMoreOptions,
-                onEdit = onEdit,
-            )
         }
+
+        Spacer(Modifier.height(16.dp))
+
+        MediaHeaderActions(
+            buttonHeight = 40.dp,
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            playLabel = playLabel,
+            shuffleLabel = shuffleLabel,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
+            onMoreOptions = onMoreOptions,
+            onEdit = onEdit,
+        )
     }
 }
 

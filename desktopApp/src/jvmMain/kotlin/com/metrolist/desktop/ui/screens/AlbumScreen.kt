@@ -70,11 +70,13 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.state.AlbumLikeState
+import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
@@ -90,13 +92,17 @@ fun AlbumScreen(
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
 
     if (PlaylistAlbumState.albumLoadFailed && !PlaylistAlbumState.isAlbumLoading) {
-        RetryableError(stringResource(Res.string.error_occurred)) {
-            PlaylistAlbumState.fetchAlbumData(albumId, addToHistory = false)
+        val errorNavigator = LocalNavigator.current
+        CollectionHeaderNavigation({ errorNavigator.goBack() }) {
+            RetryableError(stringResource(Res.string.error_occurred)) {
+                PlaylistAlbumState.fetchAlbumData(albumId, addToHistory = false)
+            }
         }
         return
     }
     if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
-        LoadingScreen()
+        val loadingNavigator = LocalNavigator.current
+        CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
         return
     }
 
@@ -122,7 +128,9 @@ fun AlbumScreen(
                 openOnSecondaryClick = false,
             ).cursorContextMenu(albumMenu, openOnSecondaryClick = false),
     ) {
+        val navigator = LocalNavigator.current
         AlbumContent(
+            onBackClick = { navigator.goBack() },
             trackContainer = { song, content -> SongSwipeActions(song, content = content) },
             album = album,
             songs = displayedSongs,

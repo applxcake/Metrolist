@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,15 +31,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,21 +112,47 @@ fun MediaHeaderActions(
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                actions.forEach { action ->
-                    if (action.checked != null) {
-                        FilledTonalIconToggleButton(
-                            checked = action.checked,
-                            onCheckedChange = { action.onClick() },
-                            shapes = IconButtonDefaults.toggleableShapes(),
-                        ) {
-                            Icon(action.icon, action.label)
-                        }
-                    } else {
-                        FilledTonalIconButton(onClick = action.onClick, shapes = IconButtonDefaults.shapes()) {
-                            Icon(action.icon, action.label)
-                        }
-                    }
+            ButtonGroup(
+                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                expandedRatio = 1f,
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                actions.forEachIndexed { index, action ->
+                    customItem(
+                        buttonGroupContent = {
+                            val shapes =
+                                when {
+                                    actions.size == 1 -> ToggleButtonDefaults.shapesFor(buttonHeight)
+                                    index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    index == actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }.withStaticCorners()
+                            if (action.checked != null) {
+                                ToggleButton(
+                                    checked = action.checked,
+                                    onCheckedChange = { action.onClick() },
+                                    modifier = Modifier.height(buttonHeight).width(48.dp),
+                                    shapes = shapes,
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Icon(action.icon, action.label, Modifier.size(20.dp))
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = action.onClick,
+                                    modifier = Modifier.height(buttonHeight).width(48.dp),
+                                    shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                    contentPadding = PaddingValues(0.dp),
+                                ) {
+                                    Icon(action.icon, action.label, Modifier.size(20.dp))
+                                }
+                            }
+                        },
+                        menuContent = {
+                            DropdownMenuItem(text = { Text(action.label) }, onClick = action.onClick)
+                        },
+                    )
                 }
             }
             MediaPlaybackButtons(

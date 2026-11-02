@@ -157,7 +157,6 @@ import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
-import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
@@ -855,12 +854,11 @@ fun AutoPlaylistScreen(
                                         DownloadQueuePanel(
                                             manager = songDownloadManager,
                                             onSeeAll = onOpenDownloadQueue,
-                                            modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                            modifier = Modifier.padding(vertical = 8.dp),
                                         )
                                         DownloadPlaylistFilterBar(
                                             filter = downloadFilter,
                                             database = database,
-                                            modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding),
                                         )
                                     }
                                     CollectionFilterBar(
@@ -884,7 +882,7 @@ fun AutoPlaylistScreen(
                                                 SavedPlaylistCollectionSorting(collectionSort, it),
                                             )
                                         },
-                                        modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                        modifier = Modifier.padding(vertical = 8.dp),
                                         showSearch = false,
                                     )
                                 }
@@ -897,7 +895,7 @@ fun AutoPlaylistScreen(
                                     sortDirection = topDirection,
                                     onPeriodChange = { topPeriod = it },
                                     onSortDirectionChange = { topDirection = it },
-                                    modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                    modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             }
 
@@ -925,7 +923,7 @@ fun AutoPlaylistScreen(
                                     onReorderModeChange = {
                                         likedReorderMode = it
                                     },
-                                    modifier = Modifier.padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 8.dp),
+                                    modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             }
                         }

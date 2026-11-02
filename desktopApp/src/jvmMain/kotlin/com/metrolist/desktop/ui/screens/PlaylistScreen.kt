@@ -104,6 +104,7 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -133,7 +134,8 @@ import java.util.IdentityHashMap
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
     if (PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistData.isEmpty()) {
-        LoadingScreen()
+        val loadingNavigator = LocalNavigator.current
+        CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
         return
     }
 
@@ -356,6 +358,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 
     Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
         PlaylistContent(
+            onBackClick = { navigator.goBack() },
             trackContainer = { song, _, content ->
                 SongSwipeActions(song, enabled = !reorderMode && !selection.active, content = content)
             },

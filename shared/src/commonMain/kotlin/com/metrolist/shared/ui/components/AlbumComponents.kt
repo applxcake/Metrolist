@@ -34,7 +34,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -141,20 +140,29 @@ fun AlbumHeaderMedium(
     showLessLabel: String,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AsyncImage(
-            url = album.thumbnail ?: "",
-            modifier = Modifier.size(176.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-            contentScale = ContentScale.Crop,
-        )
-        AlbumInfoCard(
-            album = album,
-            songs = songs,
-            onArtistClick = onArtistClick,
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                url = album.thumbnail ?: "",
+                modifier = Modifier.size(176.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
+                contentScale = ContentScale.Crop,
+            )
+            AlbumInfoCard(
+                album = album,
+                songs = songs,
+                onArtistClick = onArtistClick,
+                description = description,
+                showMoreLabel = showMoreLabel,
+                showLessLabel = showLessLabel,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             onMoreOptions = onMoreOptions,
@@ -162,10 +170,6 @@ fun AlbumHeaderMedium(
             isFavorite = isFavorite,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
-            description = description,
-            showMoreLabel = showMoreLabel,
-            showLessLabel = showLessLabel,
-            modifier = Modifier.weight(1f),
             buttonHeight = 40.dp,
         )
     }
@@ -245,20 +249,20 @@ private fun AlbumHeaderCompact(
                     )
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            MediaHeaderActions(
-                buttonHeight = 40.dp,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onMoreOptions = onMoreOptions,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-            )
         }
+
+        Spacer(Modifier.height(16.dp))
+
+        MediaHeaderActions(
+            buttonHeight = 40.dp,
+            onPlayAll = onPlayAll,
+            onShuffle = onShuffle,
+            onMoreOptions = onMoreOptions,
+            onFavorite = onFavorite,
+            isFavorite = isFavorite,
+            playLabel = playLabel,
+            shuffleLabel = shuffleLabel,
+        )
     }
 }
 
@@ -298,7 +302,12 @@ private fun AlbumHeaderWide(
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
         )
         Spacer(Modifier.height(16.dp))
@@ -306,6 +315,12 @@ private fun AlbumHeaderWide(
             album = album,
             songs = songs,
             onArtistClick = onArtistClick,
+            description = description,
+            showMoreLabel = showMoreLabel,
+            showLessLabel = showLessLabel,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        MediaHeaderActions(
             onPlayAll = onPlayAll,
             onShuffle = onShuffle,
             onMoreOptions = onMoreOptions,
@@ -313,10 +328,7 @@ private fun AlbumHeaderWide(
             isFavorite = isFavorite,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
-            description = description,
-            showMoreLabel = showMoreLabel,
-            showLessLabel = showLessLabel,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }
@@ -326,18 +338,10 @@ private fun AlbumInfoCard(
     album: AlbumItem,
     songs: List<SongItem>,
     onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
     modifier: Modifier,
-    buttonHeight: Dp = 48.dp,
 ) {
     Surface(
         modifier = modifier,
@@ -389,18 +393,6 @@ private fun AlbumInfoCard(
                     )
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
-            MediaHeaderActions(
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onMoreOptions = onMoreOptions,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                buttonHeight = buttonHeight,
-            )
         }
     }
 }
