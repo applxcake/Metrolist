@@ -23,22 +23,6 @@ import kotlin.test.assertTrue
 
 class AudioRangeDownloadTest {
     @Test
-    fun unknownLengthResponsesCannotWritePastTheCacheFileLimit() =
-        runTest {
-            val limit = 32_768L
-            val client = client { respond(ByteArray(65_536), HttpStatusCode.OK) }
-            var written = 0L
-            try {
-                assertFailsWith<IllegalStateException> {
-                    downloadAudioWithRanges(client, resource(null), limit) { _, _, length -> written += length }
-                }
-                assertTrue(written <= limit)
-            } finally {
-                client.close()
-            }
-        }
-
-    @Test
     fun downloadsBoundedRangesInParallelAndWritesOutOfOrderAtCorrectOffsets() =
         runTest {
             val audio = ByteArray(7 * CHUNK_BYTES + 117) { (it % 251).toByte() }

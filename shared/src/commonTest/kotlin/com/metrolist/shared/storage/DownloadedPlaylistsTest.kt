@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,9 +19,16 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadedPlaylistsTest {
+    private lateinit var previousSettings: Settings
+
+    @BeforeTest
+    fun saveSettings() {
+        previousSettings = Settings.shared
+    }
+
     @AfterTest
     fun resetSettings() {
-        Settings.replaceSharedForTest(null)
+        Settings.replaceSharedForTest(previousSettings)
     }
 
     @Test
