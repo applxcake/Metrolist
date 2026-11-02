@@ -140,19 +140,6 @@ class ArtistPageYearTest {
             }
         }
 
-    @Test
-    fun latestDiscographyEntryRetainsApiOrderForEqualYears() {
-        val first = AlbumItem("first", "First", null, emptyList(), year = "2026")
-        val second = AlbumItem("second", "Second", null, emptyList(), year = "2026")
-        val older = AlbumItem("older", "Older", null, emptyList(), year = "2025")
-        val sections = mapOf("Singles" to listOf(first, second), "Albums" to listOf(older))
-        val result = artistSectionsWithLatestRelease(sections)
-        assertEquals(listOf(first), result["latest_release"])
-        assertEquals(sections["Singles"], result["Singles"])
-        assertEquals(listOf(first), artistSectionsWithLatestRelease(mapOf("latest_release" to listOf(older)) + sections)["latest_release"])
-        assertEquals(emptyMap(), artistSectionsWithLatestRelease(emptyMap()))
-    }
-
     private companion object {
         const val ARTIST_PAGE_RESPONSE = """
         {

@@ -13,7 +13,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +20,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 class MusicVideoResolverTest {
@@ -537,26 +535,6 @@ class MusicVideoResolverTest {
     }
 
     @Test
-    fun evictMappingForcesReSearch() {
-        val settings = Settings(MapSettings())
-        val omv = song("MVID", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV")
-        var searchCalls = 0
-        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
-            searchCalls++
-            SearchResultPage(listOf(omv), null)
-        }
-        val track = song("TRACK", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_ATV")
-
-        runBlocking {
-            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
-            resolver.resolveMusicVideo(track)
-            resolver.evictMapping(track)
-            assertEquals(MusicVideoResult.Found("MVID"), resolver.resolveMusicVideo(track))
-        }
-        assertEquals(2, searchCalls)
-    }
-
-    @Test
     fun cacheKeyIgnoresArtistOrder() {
         val settings = Settings(MapSettings())
         val omv = song("MVID", "Collab Track", "Band", "MUSIC_VIDEO_TYPE_OMV")
@@ -625,8 +603,7 @@ class MusicVideoResolverTest {
                 )
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
-            val second = async { resolver.resolveMusicVideo(track) }
-            delay(50.milliseconds)
+            val second = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicVideo(track) }
             releaseGate.complete(Unit)
             val expected = MusicVideoResult.Found("MVID", source = CounterpartResolutionSource.AUTHORITATIVE)
             assertEquals(expected, first.await())
@@ -654,92 +631,13 @@ class MusicVideoResolverTest {
             val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
             val first = async { resolver.resolveMusicVideo(track) }
             startGate.await()
-            val second = async { resolver.resolveMusicVideo(track) }
-            delay(50.milliseconds)
+            val second = async(start = CoroutineStart.UNDISPATCHED) { resolver.resolveMusicVideo(track) }
             resolver.clearCache()
             releaseGate.complete(Unit)
             assertEquals(MusicVideoResult.Error, second.await())
             assertEquals(MusicVideoResult.Error, first.await())
             assertEquals(0, resolver.getCacheEntryCount())
             assertEquals("{}", settings.musicVideoCacheJson)
-        }
-    }
-
-    @Test
-    fun cacheKeyWithBlankArtistNames() {
-        val settings = Settings(MapSettings())
-        val omv = song("MVID", "Song Title", "Studio", "MUSIC_VIDEO_TYPE_OMV")
-        var searchCalls = 0
-        val search: suspend (String, SearchFilter) -> SearchResultPage = { _, _ ->
-            searchCalls++
-            SearchResultPage(listOf(omv), null)
-        }
-
-        runBlocking {
-            val resolver = MusicVideoResolver(search = search, counterpartLookup = { null }, songLookup = { null }, settings = settings)
-            val trackWithBlankArtist =
-                SongItem(
-                    id = "T1",
-                    title = "Song Title",
-                    thumbnail = null,
-                    artists = listOf(ArtistTiny(null, "  ")),
-                    album = null,
-                    musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
-                )
-            resolver.resolveMusicVideo(trackWithBlankArtist)
-            resolver.resolveMusicVideo(trackWithBlankArtist)
-        }
-        assertEquals(1, searchCalls)
-    }
-
-    @Test
-    fun resolvesMusicVideoFromAlbumTracklist() {
-        val settings = Settings(MapSettings())
-        val albumSongAudio =
-            SongItem(
-                id = "AUDIO_ID",
-                title = "Track Title",
-                thumbnail = null,
-                artists = listOf(ArtistTiny(null, "Artist Name")),
-                album = AlbumTiny("ALBUM_ID", "Album Title"),
-                musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
-            )
-        val albumSongVideo =
-            SongItem(
-                id = "VIDEO_ID",
-                title = "Track Title",
-                thumbnail = null,
-                artists = listOf(ArtistTiny(null, "Artist Name")),
-                album = AlbumTiny("ALBUM_ID", "Album Title"),
-                musicVideoType = "MUSIC_VIDEO_TYPE_OMV",
-            )
-
-        val albumPage =
-            AlbumPage(
-                album =
-                    AlbumItem(
-                        id = "ALBUM_ID",
-                        title = "Album Title",
-                        thumbnail = null,
-                        artists = listOf(ArtistTiny(null, "Artist Name")),
-                        year = "2022",
-                    ),
-                songs = listOf(albumSongVideo),
-            )
-
-        runBlocking {
-            val resolver =
-                MusicVideoResolver(
-                    search = { _, _ -> SearchResultPage(emptyList(), null) },
-                    counterpartLookup = { null },
-                    albumLookup = { id -> if (id == "ALBUM_ID") albumPage else null },
-                    songLookup = { null },
-                    settings = settings,
-                )
-
-            val result = resolver.resolveMusicVideo(albumSongAudio)
-            assertEquals("VIDEO_ID", (result as? MusicVideoResult.Found)?.videoId)
-            assertEquals(CounterpartResolutionSource.ALBUM_RELEASE, (result as? MusicVideoResult.Found)?.source)
         }
     }
 

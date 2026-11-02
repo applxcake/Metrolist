@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 class SearchHistorySyncTest {
     @Test
     fun clearingHistoryCancelsWhenAccountChangesDuringFeedbackOrRead() =
-        runBlocking {
+        runTest {
             for (switchDuringRead in listOf(false, true)) {
                 lateinit var tube: InnerTube
                 val engine =
@@ -214,7 +214,7 @@ class SearchHistorySyncTest {
 
     @Test
     fun clearingRemoteHistoryContinuesPastTheVisiblePage() =
-        runBlocking {
+        runTest {
             var suggestionsRequest = 0
             val nextPage =
                 """

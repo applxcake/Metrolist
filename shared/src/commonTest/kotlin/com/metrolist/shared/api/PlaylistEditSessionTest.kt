@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -65,7 +66,7 @@ class PlaylistEditSessionTest {
 
     @Test
     fun queuedEditsRejectAnAccountSwitchBeforeSending() =
-        runBlocking {
+        runTest {
             val mutations: List<suspend (YouTubePlaylistEdits) -> Any> =
                 listOf(
                     { it.setPlaylistSaved("PL", true) },

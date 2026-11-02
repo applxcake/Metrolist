@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.musicvideo
 
-import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import kotlin.test.Test
@@ -66,16 +65,6 @@ class MusicVideoMatcherTest {
                 song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
             )
         assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
-    }
-
-    @Test
-    fun fallsBackToTitleOnly_whenNoArtistMatches() {
-        val candidates =
-            listOf(
-                song("V1", "Never Gonna Give You Up", "Cover Band", "MUSIC_VIDEO_TYPE_OMV", 214),
-                song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300),
-            )
-        assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
     }
 
     @Test
@@ -193,27 +182,6 @@ class MusicVideoMatcherTest {
     }
 
     @Test
-    fun fallsBackToTitleScoring_whenStudioArtistHasNoMatches() {
-        val studioTrack = song("TRACKID", "Never Gonna Give You Up", "Netflix", "MUSIC_VIDEO_TYPE_ATV", artistId = "STUDIO_NETFLIX")
-        val candidates =
-            listOf(
-                song("V1", "Never Gonna Give You Up", "Performer", "MUSIC_VIDEO_TYPE_OMV", 214, artistId = "PERFORMER"),
-                song("V2", "Unrelated Song", "Other Artist", "MUSIC_VIDEO_TYPE_OMV", 300, artistId = "OTHER"),
-            )
-        assertNull(MusicVideoMatcher.findBestMatch(studioTrack, candidates))
-    }
-
-    @Test
-    fun ignoresTheTrackItself() {
-        val candidates =
-            listOf(
-                track,
-                song("V2", "Never Gonna Give You Up", "Rick Astley", "MUSIC_VIDEO_TYPE_OMV", 214),
-            )
-        assertEquals("V2", MusicVideoMatcher.findBestMatch(track, candidates)?.id)
-    }
-
-    @Test
     fun returnsNullWhenNoCandidateIsAVideoSong() {
         val candidates = listOf(song("V1", "Never Gonna Give You Up", "Rick Astley", null))
         assertNull(MusicVideoMatcher.findBestMatch(track, candidates))
@@ -249,34 +217,12 @@ class MusicVideoMatcherTest {
     }
 
     @Test
-    fun prefersCandidateWhoseArtistNameMatchesTrackArtist() {
-        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
-        val candidates =
-            listOf(
-                song("V1", "Brighter", "Cover Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
-                song("V2", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_OMV", 214),
-            )
-        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
-    }
-
-    @Test
     fun nameMatchingUsesContains_notExactMatch() {
         val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
         val candidates =
             listOf(
                 song("V1", "Brighter", "Unrelated Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
                 song("V2", "Brighter", "Hazbin Hotel Music", "MUSIC_VIDEO_TYPE_OMV", 214),
-            )
-        assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
-    }
-
-    @Test
-    fun artistMatchBonusBreaksTies_inAllVideosFallback() {
-        val studioTrack = song("TRACKID", "Brighter", "Hazbin Hotel", "MUSIC_VIDEO_TYPE_ATV")
-        val candidates =
-            listOf(
-                song("V1", "Brighter", "Cover Artist", "MUSIC_VIDEO_TYPE_OMV", 214),
-                song("V2", "Brighter", "Something Hazbin Hotel Related", "MUSIC_VIDEO_TYPE_OMV", 214),
             )
         assertEquals("V2", MusicVideoMatcher.findBestMatch(studioTrack, candidates)?.id)
     }

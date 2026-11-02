@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -135,7 +135,7 @@ class IncrementalPlaylistTest {
 
     @Test
     fun failedContinuationCanRetryTheSameCursor() =
-        runBlocking {
+        runTest {
             var fail = true
             val client =
                 HttpClient(
@@ -178,14 +178,14 @@ class IncrementalPlaylistTest {
                     )
                 filter.setExcluded(true)
                 filter.select(PlaylistEntity(id = "remote", name = "Remote", browseId = "PLsource"))
-                val failed = withTimeout(5_000) { filter.state.first { !it.loading } }
+                val failed = filter.state.first { !it.loading }
                 assertTrue(failed.failed)
                 assertEquals(downloads, failed.apply(downloads))
                 filter.setExcluded(false)
                 assertEquals(downloads, filter.state.value.apply(downloads))
                 fail = false
                 filter.refresh()
-                val loaded = withTimeout(5_000) { filter.state.first { !it.loading } }
+                val loaded = filter.state.first { !it.loading }
                 assertFalse(loaded.failed)
                 assertEquals(listOf("song"), loaded.apply(downloads).map { it.id })
                 filter.setExcluded(true)

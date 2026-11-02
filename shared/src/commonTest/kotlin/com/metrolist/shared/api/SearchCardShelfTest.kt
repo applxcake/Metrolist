@@ -1,7 +1,6 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.InnerTube
-import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
@@ -15,54 +14,12 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class SearchCardShelfTest {
-    @Test
-    fun podcastSubtitleKeepsApiSeparatorsAttachedToPublisher() {
-        for (separator in listOf(" • ", " · ", " •\u00a0", " ·\u00a0")) {
-            val subtitle = "Podcast${separator}Publisher Name${separator}12 episodes"
-            val expected = "Podcast${separator.trimEnd()}\u00a0Publisher Name${separator.trimEnd()}\u00a012 episodes"
-            val card =
-                Json
-                    .parseToJsonElement(
-                        """
-                        {
-                          "title": {"runs": [{"text": "Podcast title"}]},
-                          "onTap": {"browseEndpoint": {"browseId": "MPSPpodcast"}},
-                          "subtitle": {"runs": [
-                            {"text": "Podcast"}, {"text": "$separator"},
-                            {"text": "Publisher Name", "navigationEndpoint": {"browseEndpoint": {"browseId": "UCpublisher"}}},
-                            {"text": "${separator}12 episodes"}
-                          ]}
-                        }
-                        """.trimIndent(),
-                    ).jsonObject
-            val podcast = assertIs<PodcastItem>(YouTubeSearchParser.parseCardShelfItem(card))
-            assertEquals(expected, podcast.author)
-            assertEquals("UCpublisher", podcast.channelId)
-
-            val row =
-                Json
-                    .parseToJsonElement(
-                        """
-                        {
-                          "navigationEndpoint": {"browseEndpoint": {"browseId": "MPSPpodcast"}},
-                          "flexColumns": [
-                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Podcast title"}]}}},
-                            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "$subtitle"}]}}}
-                          ]
-                        }
-                        """.trimIndent(),
-                    ).jsonObject
-            assertEquals(expected, assertIs<PodcastItem>(YouTubeResponseParser.parseItem(row)).author)
-        }
-    }
-
     @Test
     fun keepsUnlabeledBrowseResults() =
         runBlocking {

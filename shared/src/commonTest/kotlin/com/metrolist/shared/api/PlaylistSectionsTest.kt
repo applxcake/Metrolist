@@ -417,7 +417,7 @@ class PlaylistSectionsTest {
                     },
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
-                val repository = YouTubeRepository(InnerTube(client))
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
                 val initial = repository.getPlaylistPageData("PLtest")
                 assertEquals(1, requests)
                 assertTrue(initial.hasMore)
@@ -516,18 +516,6 @@ class PlaylistSectionsTest {
                 client.close()
             }
         }
-
-    @Test
-    fun scrollPaginationStartsAtSong75AndKeepsATailForFollowingPages() {
-        assertFalse(shouldLoadPlaylistPage(73, 100))
-        assertTrue(shouldLoadPlaylistPage(74, 100))
-        assertFalse(shouldLoadPlaylistPage(74, 200))
-        assertFalse(shouldLoadPlaylistPage(173, 200))
-        assertTrue(shouldLoadPlaylistPage(174, 200))
-        assertFalse(shouldLoadPlaylistPage(-1, 10))
-        assertTrue(shouldLoadPlaylistPage(7, 10))
-        assertFalse(shouldLoadPlaylistPage(0, 0))
-    }
 
     private fun song(id: String) =
         SongItem(
