@@ -9,6 +9,8 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
@@ -18,6 +20,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -49,7 +53,7 @@ class SearchViewModelTest {
             val fail = MutableStateFlow(true)
             val client =
                 HttpClient(
-                    MockEngine {
+                    mockEngine {
                         respond(
                             "{}",
                             if (fail.value) HttpStatusCode.TooManyRequests else HttpStatusCode.OK,
@@ -81,7 +85,10 @@ class SearchViewModelTest {
     @Test
     fun suggestionFailureKeepsIdleContentAvailable() =
         runTest {
-            val client = HttpClient(MockEngine { throw IllegalStateException("offline") })
+            val client =
+                HttpClient(
+                    mockEngine { throw IllegalStateException("offline") },
+                )
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}))
                 assertNull(repository.getSearchSuggestions("query"))
@@ -110,7 +117,7 @@ class SearchViewModelTest {
             val fail = MutableStateFlow(true)
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         val continuation = request.url.parameters["continuation"] == "cursor"
                         if (continuation && fail.value) {
                             respond("{}", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.ContentType, "application/json"))
@@ -165,7 +172,10 @@ class SearchViewModelTest {
     fun clearHistoryPreservesEntriesWhenRemoteReadFails() =
         runTest {
             Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("keep me"))
-            val client = HttpClient(MockEngine { throw IllegalStateException("offline") })
+            val client =
+                HttpClient(
+                    mockEngine { throw IllegalStateException("offline") },
+                )
             try {
                 val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" }
                 val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(innerTube))
@@ -182,7 +192,8 @@ class SearchViewModelTest {
     fun failedAccountClearPreservesHistoryAndReportsFailure() =
         runTest {
             Settings.shared.searchHistory = SearchHistoryCodec.encode(listOf("local"))
-            val engine = MockEngine { respond("unavailable", HttpStatusCode.ServiceUnavailable) }
+            val engine =
+                mockEngine { respond("unavailable", HttpStatusCode.ServiceUnavailable) }
             val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val tube = InnerTube(client, retryDelay = {})
@@ -201,7 +212,9 @@ class SearchViewModelTest {
     fun editingQueryClearsSuggestionsDuringDebounce() =
         runTest {
             val client =
-                HttpClient(MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                HttpClient(
+                    mockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) },
+                ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
             try {
@@ -226,7 +239,7 @@ class SearchViewModelTest {
             var fail = true
             val client =
                 HttpClient(
-                    MockEngine {
+                    mockEngine {
                         if (fail) error("Unavailable")
                         respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
                     },
@@ -264,7 +277,9 @@ class SearchViewModelTest {
                 }
             var response = """{"contents":[$remote]}"""
             val client =
-                HttpClient(MockEngine { respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json")) }) {
+                HttpClient(
+                    mockEngine { respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json")) },
+                ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
             try {
@@ -287,7 +302,8 @@ class SearchViewModelTest {
     @Test
     fun typingLoadsOnlySuggestionsAndSubmittingLoadsOneSummary() =
         runTest {
-            val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+            val engine =
+                mockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
             val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
@@ -317,7 +333,8 @@ class SearchViewModelTest {
     @Test
     fun explicitPreviewCancelsDebounceAndStillLoadsResults() =
         runTest {
-            val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+            val engine =
+                mockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
             val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client, retryDelay = {})))
@@ -338,7 +355,10 @@ class SearchViewModelTest {
     @Test
     fun recentSongsRespectBlocksBeforeAndAfterRestoringHistory() =
         runTest {
-            val client = HttpClient(MockEngine { error("Recent songs must not fetch the network") })
+            val client =
+                HttpClient(
+                    mockEngine { error("Recent songs must not fetch the network") },
+                )
             try {
                 val repository = YouTubeRepository(InnerTube(client))
                 val blocked = SongItem("blocked", "Blocked", null, emptyList(), null)
@@ -369,7 +389,10 @@ class SearchViewModelTest {
     @Test
     fun editingVisibleRecentSongsPreservesHiddenHistoryUntilExplicitlyCleared() =
         runTest {
-            val client = HttpClient(MockEngine { error("Recent songs must not fetch the network") })
+            val client =
+                HttpClient(
+                    mockEngine { error("Recent songs must not fetch the network") },
+                )
             try {
                 val viewModel = SearchViewModel(backgroundScope, YouTubeRepository(InnerTube(client)))
                 val blocked = SongItem("blocked", "Blocked", null, emptyList(), null)
@@ -403,4 +426,12 @@ class SearchViewModelTest {
                 client.close()
             }
         }
+
+    private fun TestScope.mockEngine(handler: MockRequestHandler) =
+        MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = StandardTestDispatcher(testScheduler)
+                addHandler(handler)
+            },
+        )
 }

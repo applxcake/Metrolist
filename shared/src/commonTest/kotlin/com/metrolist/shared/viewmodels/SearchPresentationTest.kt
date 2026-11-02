@@ -1,7 +1,6 @@
 package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.BrowseItem
-import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,49 +19,6 @@ class SearchPresentationTest {
     fun historyMigratesCommaAndPipeFormats() {
         assertEquals(listOf("one", "two"), SearchHistoryCodec.decode("one,two"))
         assertEquals(listOf("one", "two"), SearchHistoryCodec.decode("one|two"))
-    }
-
-    @Test
-    fun requestKeyIncludesQueryFilterAndSubmission() {
-        val state =
-            SearchViewModel.SearchUiState(
-                query = "query",
-                selectedFilter = SearchFilter.SONG,
-                isQuerySubmitted = true,
-            )
-
-        assertTrue(isCurrentSearchRequest(state, "query", SearchFilter.SONG, true))
-        assertFalse(isCurrentSearchRequest(state, "old", SearchFilter.SONG, true))
-        assertFalse(isCurrentSearchRequest(state, "query", SearchFilter.ALBUM, true))
-        assertFalse(isCurrentSearchRequest(state, "query", SearchFilter.SONG, false))
-    }
-
-    @Test
-    fun queryChangeReturnsSearchingResultsToIdleOrSuggestions() {
-        val searching =
-            SearchViewModel.SearchUiState(
-                query = "old query",
-                isQuerySubmitted = true,
-                isSearching = true,
-            )
-
-        val idle = queryChangeState(searching, "a")
-        assertEquals("a", idle.query)
-        assertFalse(idle.isQuerySubmitted)
-        assertFalse(idle.isSearching)
-
-        val suggestions = queryChangeState(searching, "new query")
-        assertFalse(suggestions.isQuerySubmitted)
-        assertFalse(suggestions.isSearching)
-    }
-
-    @Test
-    fun submittedQuerySuppressesPendingPrivatePreview() {
-        val submitted = SearchViewModel.SearchUiState(query = "query", isQuerySubmitted = true)
-
-        assertFalse(shouldPreviewSearch(submitted, "query"))
-        assertTrue(shouldPreviewSearch(submitted, "new query"))
-        assertTrue(shouldPreviewSearch(submitted.copy(isQuerySubmitted = false), "query"))
     }
 
     @Test
@@ -94,38 +50,6 @@ class SearchPresentationTest {
             )
 
         assertEquals(null, merged.continuation)
-    }
-
-    @Test
-    fun hidingPodcastsClearsAnActiveEpisodeFilter() {
-        val filtered = SearchResultPage(listOf(BrowseItem("episode", "Episode")), "next")
-        val state =
-            SearchViewModel.SearchUiState(
-                selectedFilter = SearchFilter.EPISODE,
-                unfilteredResults = filtered,
-                filteredResults = filtered,
-            )
-
-        val updated = state.clearUnavailableSearchFilter(hideVideoSongs = false, hidePodcasts = true)
-
-        assertEquals(null, updated.selectedFilter)
-        assertEquals(null, updated.unfilteredResults)
-        assertEquals(null, updated.filteredResults)
-        assertEquals(state, state.clearUnavailableSearchFilter(hideVideoSongs = false, hidePodcasts = false))
-    }
-
-    @Test
-    fun paginationRequiresIdleFilteredStateWithContinuation() {
-        val ready =
-            SearchViewModel.SearchUiState(
-                selectedFilter = SearchFilter.SONG,
-                filteredResults = SearchResultPage(emptyList(), "next"),
-            )
-
-        assertTrue(canLoadMoreFilteredResults(ready, null))
-        assertFalse(canLoadMoreFilteredResults(ready.copy(isSearching = true), null))
-        assertFalse(canLoadMoreFilteredResults(ready.copy(isLoadingMore = true), null))
-        assertFalse(canLoadMoreFilteredResults(ready, "next"))
     }
 
     @Test

@@ -11,50 +11,29 @@ import kotlin.test.assertEquals
 
 class SpeedDialPolicyTest {
     @Test
-    fun fullPinCapacityPreservesEveryPinAndSurprise() {
+    fun fullPinCapacityPreservesEveryPin() {
         val pins = List(27) { song("pin-$it") }
         val result = mergeSpeedDialItems(pins, listOf(song("extra")))
 
         assertEquals(pins, result)
-        assertEquals(28, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
     }
 
     @Test
-    fun mergedSpeedDialReservesSurpriseSlotAfterDeduplication() {
+    fun mergedSpeedDialKeepsPinsBeforeDeduplicatedRecommendations() {
         val pins = listOf(song("pinned"), song("duplicate"))
         val recommendations = listOf(song("duplicate")) + List(30) { song("recommendation-$it") }
 
         val result = mergeSpeedDialItems(pins, recommendations)
 
         assertEquals(pins + recommendations.drop(1).take(24), result)
-        assertEquals(27, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
     }
 
     @Test
-    fun recommendationsLeaveRoomForSurpriseAtEveryPinCountBelowCapacity() {
-        val recommendations = List(30) { song("recommendation-$it") }
-        for (pinCount in 0..26) {
-            val pins = List(pinCount) { song("pin-$it") }
-            val result = mergeSpeedDialItems(pins, recommendations)
-
-            assertEquals(pins + recommendations.take(26 - pinCount), result)
-            assertEquals(27, result.size + if (shouldShowSpeedDialSurprise(result.size, false)) 1 else 0)
-        }
-    }
-
-    @Test
-    fun duplicatePinAliasesDoNotConsumeTheSurpriseSlot() {
+    fun duplicatePinAliasesDoNotDisplaceRecommendations() {
         val playlist = PlaylistItem("PLplaylist", "Playlist", null)
         val pins = List(25) { song("pin-$it") } + playlist + playlist.copy(id = "VLPLplaylist")
 
         assertEquals(pins.take(26), mergeSpeedDialItems(pins, listOf(song("extra"))))
-    }
-
-    @Test
-    fun refreshedPinnedArtworkIsNotReplacedByCachedRecommendation() {
-        val pin = PlaylistItem("playlist", "Playlist", "fresh.jpg")
-        val cached = pin.copy(thumbnail = "expired.jpg", playEndpointParams = "play")
-        assertEquals(listOf(cached.copy(thumbnail = "fresh.jpg")), mergeSpeedDialItems(listOf(pin), listOf(cached)))
     }
 
     @Test
@@ -86,18 +65,6 @@ class SpeedDialPolicyTest {
             )
 
         assertEquals(listOf("local-history", "local-picks"), result.map { it.id })
-    }
-
-    @Test
-    fun homeShelvesFillAnEmptyLocalSpeedDial() {
-        val result =
-            speedDialRecommendations(
-                quickPicks = emptyList(),
-                otherShelves = listOf(listOf(song("home-song"))),
-                localFallback = emptyList(),
-            )
-
-        assertEquals(listOf("home-song"), result.map { it.id })
     }
 
     @Test

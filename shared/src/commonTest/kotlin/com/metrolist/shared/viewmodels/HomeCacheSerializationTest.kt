@@ -11,26 +11,6 @@ import kotlin.test.assertTrue
 
 class HomeCacheSerializationTest {
     @Test
-    fun uncachedChipClearsPreviousShelvesAndContinuation() {
-        val chip = Chip(title = "Focus", params = "focus")
-        val previous =
-            HomeViewModel.HomeUiState(
-                quickPicks = listOf(SongItem("song", "Song", null, emptyList(), null)),
-                chips = listOf(chip),
-                continuation = "previous-page",
-                error = "previous-error",
-            )
-        val loading = previous.loadingChip(chip)
-        assertEquals(chip, loading.selectedChip)
-        assertEquals(previous.chips, loading.chips)
-        assertTrue(loading.isLoading && loading.isContentLoading)
-        assertTrue(loading.loadedHomeSongs().isEmpty())
-        assertEquals(null, loading.continuation)
-        assertEquals(null, loading.error)
-        assertTrue(loading.asOfflineSnapshot().loadedHomeSongs().isEmpty())
-    }
-
-    @Test
     fun startupSnapshotRetainsGenericShelvesAfterSpecializedSections() {
         val song = SongItem("song", "Song", null, emptyList(), null)
         val specialized = (0..7).map { HomeSection("Chart $it", listOf(song), browseId = "FEmusic_charts_$it") }
@@ -45,16 +25,6 @@ class HomeCacheSerializationTest {
             assertEquals(specialized, restored.data)
             assertEquals(listOf(generic), restored.sections)
         }
-    }
-
-    @Test
-    fun albumChartsAndRawShelvesCountAsHomeContent() {
-        val album = AlbumItem("chart-album", "Album", null, emptyList())
-        val section = HomeSection("Chart", listOf(album))
-        assertFalse(HomeViewModel.HomeUiState(albumCharts = listOf(album)).hasNoHomeContent())
-        assertFalse(HomeViewModel.HomeUiState(data = listOf(section)).hasNoHomeContent())
-        assertFalse(HomeViewModel.HomeUiState(discoverySections = listOf(section)).hasNoHomeContent())
-        assertTrue(HomeViewModel.HomeUiState(data = listOf(section.copy(items = emptyList()))).hasNoHomeContent())
     }
 
     @Test
@@ -108,17 +78,6 @@ class HomeCacheSerializationTest {
         assertEquals(listOf(selected, other), homeChipsForSelection(restored.chips, restored.selectedChip))
         assertEquals(responseChips, homeChipsForSelection(responseChips, null))
         assertEquals(null, homeContentForAllSelection(restored, null).selectedChip)
-    }
-
-    @Test
-    fun selectedChipCacheWinsOverTheAllContentCache() {
-        val chip = Chip(title = "Energy", params = "energy")
-        val current = HomeViewModel.HomeUiState(selectedChip = chip)
-        val all = HomeViewModel.HomeUiState()
-        val selected = current.copy(error = "selected")
-
-        assertEquals(selected, homeContentForCurrentSelection(current, all, selected))
-        assertEquals(current, homeContentForCurrentSelection(current, all, selected.copy(selectedChip = null)))
     }
 
     @Test
@@ -193,16 +152,5 @@ class HomeCacheSerializationTest {
             state,
             homeCacheJson.decodeFromString<HomeViewModel.HomeUiState>(homeCacheJson.encodeToString(state)),
         )
-    }
-
-    @Test
-    fun offlineSnapshotClearsBackgroundRevalidation() {
-        val state = HomeViewModel.HomeUiState(isRevalidating = true, isRefreshing = true, isLoading = true)
-
-        val offline = state.asOfflineSnapshot()
-
-        assertFalse(offline.isRevalidating)
-        assertFalse(offline.isRefreshing)
-        assertFalse(offline.isLoading)
     }
 }

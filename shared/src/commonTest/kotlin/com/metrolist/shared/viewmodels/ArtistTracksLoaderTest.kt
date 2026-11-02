@@ -8,6 +8,7 @@ import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
@@ -17,9 +18,11 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -30,14 +33,16 @@ import kotlin.test.assertTrue
 
 class ArtistTracksLoaderTest {
     @BeforeTest
-    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
 
     @AfterTest
     fun tearDown() = Settings.replaceSharedForTest(null)
 
     @Test
     fun visibleMetadataIsRequestedOnceAndUpdatesEveryOccurrenceWithoutReplacingTitles() =
-        runBlocking {
+        runTest {
             var requests = 0
             val client =
                 client {
@@ -72,14 +77,14 @@ class ArtistTracksLoaderTest {
                         .last(),
                 )
             } finally {
-                scope.cancel()
+                job.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun resetDiscardsInFlightMetadataFromThePreviousPage() =
-        runBlocking {
+        runTest {
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             val client =
@@ -104,32 +109,37 @@ class ArtistTracksLoaderTest {
                 job.children.toList().forEach { it.join() }
                 assertEquals(initial, state.value)
             } finally {
-                scope.cancel()
+                job.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun failedCarouselCanRetryAndAppendsNewSongsOnlyOnce() =
-        runBlocking {
+        runTest {
             var requests = 0
             val client =
                 HttpClient(
-                    MockEngine {
-                        requests++
-                        if (requests == 1) {
-                            respond("{}", HttpStatusCode.Forbidden)
-                        } else {
-                            val rows =
-                                listOf("first", "second").joinToString { id ->
-                                    """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id","navigationEndpoint":{"watchEndpoint":{"videoId":"$id"}}}]}}}]}}"""
+                    MockEngine(
+                        MockEngineConfig().apply {
+                            dispatcher = StandardTestDispatcher(testScheduler)
+                            addHandler {
+                                requests++
+                                if (requests == 1) {
+                                    respond("{}", HttpStatusCode.Forbidden)
+                                } else {
+                                    val rows =
+                                        listOf("first", "second").joinToString { id ->
+                                            """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$id","navigationEndpoint":{"watchEndpoint":{"videoId":"$id"}}}]}}}]}}"""
+                                        }
+                                    respond(
+                                        """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Songs"}]},"contents":[$rows]}}]}}}""",
+                                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                    )
                                 }
-                            respond(
-                                """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Songs"}]},"contents":[$rows]}}]}}}""",
-                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                            )
-                        }
-                    },
+                            }
+                        },
+                    ),
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             val job = Job()
             val scope = CoroutineScope(coroutineContext + job)
@@ -165,15 +175,20 @@ class ArtistTracksLoaderTest {
                 loader.loadSection("Songs")
                 assertEquals(2, requests)
             } finally {
-                scope.cancel()
+                job.cancelAndJoin()
                 client.close()
             }
         }
 
-    private fun client(body: suspend () -> String) =
+    private fun TestScope.client(body: suspend () -> String) =
         HttpClient(
-            MockEngine {
-                respond(body(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
-            },
+            MockEngine(
+                MockEngineConfig().apply {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        respond(body(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                },
+            ),
         ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
 }

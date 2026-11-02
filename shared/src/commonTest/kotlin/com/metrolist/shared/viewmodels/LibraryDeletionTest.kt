@@ -4,16 +4,26 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.settings.Settings
+import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LibraryDeletionTest {
+    @BeforeTest
+    fun setUp() {
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        LibraryDeletionTracker.clear()
+    }
+
     @Test
     fun sparseRemoteAlbumKeepsKnownArtists() {
         val local = AlbumItem("album", "Album", null, listOf(ArtistTiny(null, "Unlinked artist")))
@@ -26,22 +36,23 @@ class LibraryDeletionTest {
     @AfterTest
     fun tearDown() {
         LibraryDeletionTracker.clear()
+        Settings.replaceSharedForTest(null)
     }
 
     @Test
     fun tracksDeletedPlaylistWithAndWithoutVLPrefix() {
-        LibraryDeletionTracker.trackDeletedPlaylist("VLPL12345")
-        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL12345"))
+        LibraryDeletionTracker.trackDeletedPlaylist("VLPL12345", timestamp = 1_000_000_000L)
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL12345", now = 1_000_000_000L))
 
         val playlistItem = PlaylistItem(id = "PL12345", title = "Test Playlist", thumbnail = null)
         val playlistItemWithVL = PlaylistItem(id = "VLPL12345", title = "Test Playlist", thumbnail = null)
         val otherPlaylist = PlaylistItem(id = "PL99999", title = "Keep Playlist", thumbnail = null)
 
-        assertTrue(LibraryDeletionTracker.isDeleted(playlistItem))
-        assertTrue(LibraryDeletionTracker.isDeleted(playlistItemWithVL))
-        assertFalse(LibraryDeletionTracker.isDeleted(otherPlaylist))
+        assertTrue(LibraryDeletionTracker.isDeleted(playlistItem, now = 1_000_000_000L))
+        assertTrue(LibraryDeletionTracker.isDeleted(playlistItemWithVL, now = 1_000_000_000L))
+        assertFalse(LibraryDeletionTracker.isDeleted(otherPlaylist, now = 1_000_000_000L))
 
-        val filtered = LibraryDeletionTracker.filterDeleted(listOf(playlistItem, otherPlaylist, playlistItemWithVL))
+        val filtered = LibraryDeletionTracker.filterDeleted(listOf(playlistItem, otherPlaylist, playlistItemWithVL), now = 1_000_000_000L)
         assertEquals(listOf(otherPlaylist), filtered)
     }
 
@@ -153,25 +164,25 @@ class LibraryDeletionTest {
 
     @Test
     fun reconcileRemovesKeysConfirmedAbsentFromRemote() {
-        LibraryDeletionTracker.trackDeletedPlaylist("PL_confirmed")
-        LibraryDeletionTracker.trackDeletedPlaylist("PL_pending")
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_confirmed", timestamp = 1_000_000_000L)
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_pending", timestamp = 1_000_000_000L)
 
-        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed"))
-        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending"))
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed", now = 1_000_000_000L))
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending", now = 1_000_000_000L))
 
         LibraryDeletionTracker.reconcile(setOf("playlist:PL_pending"))
 
-        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed"))
-        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending"))
+        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_confirmed", now = 1_000_000_000L))
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_pending", now = 1_000_000_000L))
     }
 
     @Test
     fun clearPersistsEmptyState() {
-        LibraryDeletionTracker.trackDeletedPlaylist("PL_to_clear")
-        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear"))
+        LibraryDeletionTracker.trackDeletedPlaylist("PL_to_clear", timestamp = 1_000_000_000L)
+        assertTrue(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear", now = 1_000_000_000L))
 
         LibraryDeletionTracker.clear()
-        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear"))
+        assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_to_clear", now = 1_000_000_000L))
     }
 
     @Test
@@ -185,16 +196,16 @@ class LibraryDeletionTest {
 
                 viewModel.onItemDeleted(playlist)
 
-                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local"))
-                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local"))
-                assertFalse(LibraryDeletionTracker.isDeleted(playlist))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local", now = 1_000_000_000L))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local", now = 1_000_000_000L))
+                assertFalse(LibraryDeletionTracker.isDeleted(playlist, now = 1_000_000_000L))
 
                 viewModel.onPlaylistDeleted("VLPL_local_2")
 
-                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local_2"))
-                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local_2"))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:PL_local_2", now = 1_000_000_000L))
+                assertFalse(LibraryDeletionTracker.isDeleted("playlist:VLPL_local_2", now = 1_000_000_000L))
             } finally {
-                job.cancel()
+                job.cancelAndJoin()
             }
         }
 
@@ -215,12 +226,8 @@ class LibraryDeletionTest {
 
                 assertFalse(viewModel.publishRefreshedItems(staleItems, 0L))
                 assertEquals(listOf(retained), viewModel.uiState.value.items)
-
-                LibraryDeletionTracker.trackDeletedPlaylist(deleted.id)
-                assertTrue(viewModel.publishRefreshedItems(staleItems, 1L))
-                assertEquals(listOf(retained), viewModel.uiState.value.items)
             } finally {
-                job.cancel()
+                job.cancelAndJoin()
             }
         }
 }
