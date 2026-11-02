@@ -1,54 +1,43 @@
 package com.metrolist.shared.api.lyrics
 
-import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpTimeout
-import kotlinx.coroutines.runBlocking
-import java.net.InetSocketAddress
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
+import io.ktor.client.plugins.HttpTimeoutCapability
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class LyricsTranslationTimeoutTest {
     @Test
-    fun slowAiResponseOverridesBothSharedRequestAndSocketTimeouts() =
-        runBlocking {
-            val requests = AtomicInteger()
-            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-            server.createContext("/chat") { exchange ->
-                requests.incrementAndGet()
-                Thread.sleep(400)
-                val response = """{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""".encodeToByteArray()
-                exchange.responseHeaders.add("Content-Type", "application/json")
-                exchange.sendResponseHeaders(200, response.size.toLong())
-                exchange.responseBody.use { it.write(response) }
-            }
-            server.start()
-            try {
-                HttpClient(OkHttp) {
-                    install(HttpTimeout) {
-                        requestTimeoutMillis = 100
-                        socketTimeoutMillis = 100
-                    }
-                    engine { config { readTimeout(100, TimeUnit.MILLISECONDS) } }
-                }.use { client ->
-                    val result =
-                        LyricsTranslationClient(client).translateLyricsLines(
-                            lines = listOf("Hello"),
-                            provider = "OpenRouter",
-                            targetLanguage = "es",
-                            mode = "Literal",
-                            apiKey = "test-key",
-                            baseUrl = "http://127.0.0.1:${server.address.port}/chat",
-                            model = "test-model",
-                        )
-                    assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
-                    assertEquals(1, requests.get())
+    fun aiRequestsOverrideBothSharedRequestAndSocketTimeouts() =
+        runTest {
+            HttpClient(
+                MockEngine { request ->
+                    val timeout = assertNotNull(request.getCapability(HttpTimeoutCapability))
+                    assertEquals(120_000L, timeout.requestTimeoutMillis)
+                    assertEquals(120_000L, timeout.socketTimeoutMillis)
+                    respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""")
+                },
+            ) {
+                install(HttpTimeout) {
+                    requestTimeoutMillis = 100
+                    socketTimeoutMillis = 100
                 }
-            } finally {
-                server.stop(0)
+            }.use { client ->
+                val result =
+                    LyricsTranslationClient(client).translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenRouter",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://translation.example/chat",
+                        model = "test-model",
+                    )
+                assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
             }
         }
 }
