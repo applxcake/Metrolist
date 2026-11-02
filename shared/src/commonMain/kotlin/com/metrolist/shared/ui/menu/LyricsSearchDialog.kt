@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.OutlinedTextField
@@ -18,7 +21,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onInterceptKeyBeforeSoftKeyboard
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
@@ -28,7 +45,9 @@ import com.metrolist.shared.generated.resources.search_lyrics
 import com.metrolist.shared.generated.resources.search_online
 import com.metrolist.shared.generated.resources.song_artists
 import com.metrolist.shared.generated.resources.song_title
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import io.ktor.http.URLBuilder
 import org.jetbrains.compose.resources.stringResource
@@ -40,8 +59,24 @@ fun LyricsSearchDialog(
     onDismiss: () -> Unit,
     onSearch: (title: String, artist: String?) -> Unit,
 ) {
-    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
-    var artist by remember(initialArtist) { mutableStateOf(initialArtist) }
+    val title = remember(initialTitle) { TextFieldState(initialTitle) }
+    val artist = remember(initialArtist) { TextFieldState(initialArtist) }
+    val isTv = LocalIsTv.current
+    val searchFocusRequester = remember { FocusRequester() }
+    val onlineFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val submitSearch = {
+        if (title.text.isNotBlank()) {
+            keyboardController?.hide()
+            onSearch(
+                title.text.toString().trim(),
+                artist.text
+                    .toString()
+                    .trim()
+                    .ifEmpty { null },
+            )
+        }
+    }
     val uriHandler = LocalUriHandler.current
     val lyricsLabel = stringResource(Res.string.lyrics)
     AlertDialog(
@@ -52,42 +87,101 @@ fun LyricsSearchDialog(
                 modifier = Modifier.heightIn(max = 360.dp).verticalScrollWithDrag(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    label = { Text(stringResource(Res.string.song_title)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                LyricsSearchTextField(
+                    state = title,
+                    label = stringResource(Res.string.song_title),
+                    onSearch = submitSearch,
                 )
-                OutlinedTextField(
-                    value = artist,
-                    onValueChange = { artist = it },
-                    label = { Text(stringResource(Res.string.song_artists)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                LyricsSearchTextField(
+                    state = artist,
+                    label = stringResource(Res.string.song_artists),
+                    onSearch = submitSearch,
                 )
                 TextButton(
                     onClick = {
                         val url =
                             URLBuilder("https://www.google.com/search")
                                 .apply {
-                                    parameters.append("q", "${artist.trim()} ${title.trim()} $lyricsLabel")
+                                    parameters.append("q", "${artist.text.trim()} ${title.text.trim()} $lyricsLabel")
                                 }.buildString()
                         uriHandler.openUri(url)
                     },
                     shapes = ButtonDefaults.shapes(),
+                    modifier =
+                        Modifier
+                            .focusRequester(onlineFocusRequester)
+                            .focusProperties { if (isTv && title.text.isNotBlank()) down = searchFocusRequester }
+                            .tvFocusHighlight(),
                 ) { Text(stringResource(Res.string.search_online)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onSearch(title.trim(), artist.trim().ifEmpty { null })
-            }, enabled = title.isNotBlank(), shapes = ButtonDefaults.shapes()) {
+            TextButton(
+                onClick = submitSearch,
+                enabled = title.text.isNotBlank(),
+                shapes = ButtonDefaults.shapes(),
+                modifier =
+                    Modifier
+                        .focusRequester(searchFocusRequester)
+                        .focusProperties { if (isTv) up = onlineFocusRequester }
+                        .tvFocusHighlight(),
+            ) {
                 Text(stringResource(Res.string.search))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
+    )
+}
+
+@Composable
+private fun LyricsSearchTextField(
+    state: TextFieldState,
+    label: String,
+    onSearch: () -> Unit,
+) {
+    val isTv = LocalIsTv.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var tvKeyboardRequested by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        state = state,
+        label = { Text(label) },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+        onKeyboardAction = { onSearch() },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .tvFocusHighlight()
+                .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
+                .onInterceptKeyBeforeSoftKeyboard { event ->
+                    if (isTv && tvKeyboardRequested && event.key == Key.Back) {
+                        if (event.type == KeyEventType.KeyUp) {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            tvKeyboardRequested = false
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }.onPreviewKeyEvent { event ->
+                    if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                        if (event.type == KeyEventType.KeyUp) {
+                            tvKeyboardRequested = true
+                            keyboardController?.show()
+                        }
+                        true
+                    } else if (isTv && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            focusManager.moveFocus(if (event.key == Key.DirectionUp) FocusDirection.Up else FocusDirection.Down)
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                },
     )
 }

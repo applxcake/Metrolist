@@ -82,6 +82,8 @@ Queue song rows on Android, desktop and iOS show the title, artist and duration 
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
 
+On Android TV, the lyrics **Sources** search dialog opens the keyboard only when a field is activated with OK. Up/Down moves through the title, artist, online search and Search controls. The keyboard's Search action submits the same validated query as the Search button. Check this flow with a TV remote, including dismissing the keyboard with Back and returning to each field.
+
 The shared account popup opens Switch Channel from the profile picture. The account chip contains the logout button and retains its confirmation dialog. A smaller token-login row connects directly below the chip. Android, desktop and iOS share the grouped token form, including token visibility, privacy warnings and validation. Check avatar keyboard and screen-reader actions, logout cancel/confirm, and token editing at narrow widths and large text sizes.
 
 Android Home's top app bar includes a listening-history shortcut to the existing History screen; History also remains available from the account menu.
