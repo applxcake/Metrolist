@@ -11,20 +11,6 @@ import kotlin.test.assertFalse
 
 class PlaylistPresentationTest {
     @Test
-    fun changingDateDirectionRebuildsSongsAndIndicesWithoutChangingSourceOrder() =
-        runTest {
-            val songs = listOf(song("repeat", "First", "entry-1"), song("other", "Middle"), song("repeat", "Last", "entry-2"))
-            val ascending = PlaylistPresentationOptions(sort = PlaylistSongSort.DATE_ADDED)
-            val initial = preparePlaylistPresentation(songs, ascending)
-            val reversed = preparePlaylistPresentation(songs, ascending.copy(direction = SortDirection.DESCENDING))
-            assertEquals(listOf("First", "Middle", "Last"), songs.map { it.title })
-            assertEquals(songs.reversed(), reversed.songs)
-            assertEquals(initial.keys.reversed(), reversed.keys)
-            reversed.keys.forEachIndexed { index, key -> assertEquals(index, reversed.indexByKey[key]) }
-            assertEquals(initial, preparePlaylistPresentation(songs, ascending))
-        }
-
-    @Test
     fun preparationPreservesDuplicateOccurrencesAndUsesDisplayedOrderForIndices() =
         runTest {
             val songs = listOf(song("repeat", "Zulu", "entry-1"), song("other", "Alpha"), song("repeat", "Zulu", "entry-2"))

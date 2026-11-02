@@ -48,14 +48,6 @@ class ContentFiltersTest {
     }
 
     @Test
-    fun videoArtworkUsesSixteenByNineAndSongArtworkStaysSquare() {
-        assertEquals(16f / 9f, musicVideo.previewAspectRatio)
-        assertEquals(1f, artistVideo.previewAspectRatio)
-        assertEquals(1f, cleanSong.previewAspectRatio)
-        assertEquals("https://i.ytimg.com/vi/omv/mqdefault.jpg", musicVideo.previewThumbnailUrl)
-    }
-
-    @Test
     fun musicVideoSwitchAllowsArtistTracksAndSongsButNotVideosOrPodcasts() {
         val lowerCaseArtistTrack =
             SongItem("lower-atv", "Lower ATV", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_atv")

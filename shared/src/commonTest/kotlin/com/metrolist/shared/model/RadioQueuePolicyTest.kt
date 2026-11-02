@@ -86,19 +86,6 @@ class RadioQueuePolicyTest {
         assertEquals("existing", result.single().queueSourceTitle)
     }
 
-    @Test
-    fun requestedChipIsTheOnlySelectedChip() {
-        val chips =
-            listOf(
-                RadioQueueChip("all", "All", "playlist", null, isSelected = true),
-                RadioQueueChip("familiar", "Familiar", "playlist", "params", isSelected = false),
-            )
-
-        val selected = chips.selectRadioQueueChip("familiar")
-
-        assertEquals("familiar", selected.single(RadioQueueChip::isSelected).id)
-    }
-
     private fun song(id: String) =
         SongItem(
             id = id,

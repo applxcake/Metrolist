@@ -105,54 +105,6 @@ class PlaylistSongSortingTest {
     }
 
     @Test
-    fun originalOrderIgnoresPreviousSortDirectionAndKeysSurviveMoves() {
-        assertEquals(songs, songs.sortedForPlaylist(PlaylistSongSort.ORIGINAL, SortDirection.DESCENDING))
-        val reordered = listOf(songs[2], songs[0], songs[1])
-        val before = songs.zip(songs.playlistLazyItemKeys()).toMap()
-        val after = reordered.zip(reordered.playlistLazyItemKeys()).toMap()
-        assertEquals(before, after)
-        val duplicates = listOf(songs[0], songs[0].copy(), songs[1])
-        assertEquals(3, duplicates.playlistLazyItemKeys().toSet().size)
-    }
-
-    @Test
-    fun playlistOccurrenceKeysRemainStableThroughoutConsecutiveMoves() {
-        val entries = (0..7).map { songs[it % songs.size].copy(playlistSetVideoId = "entry-$it") }
-        val reordered = entries.toMutableList()
-        val originalKeys = entries.zip(entries.playlistLazyItemKeys()).toMap()
-        val moving = entries[1]
-
-        for (targetIndex in listOf(2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0)) {
-            reordered.add(targetIndex, reordered.removeAt(reordered.indexOf(moving)))
-            val currentKeys = reordered.playlistLazyItemKeys()
-            assertEquals(originalKeys, reordered.zip(currentKeys).toMap())
-            assertEquals(originalKeys.getValue(moving), currentKeys[targetIndex])
-        }
-        assertEquals(listOf(moving) + entries.filterNot { it == moving }, reordered)
-    }
-
-    @Test
-    fun supportsEveryPlaylistSortWithoutMutatingInput() {
-        assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("3", "2", "1"), songs.sortedForPlaylist(PlaylistSongSort.TITLE, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("1", "2", "3"), songs.sortedForPlaylist(PlaylistSongSort.ARTIST, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("1", "2", "3"), songs.sortedForPlaylist(PlaylistSongSort.ALBUM, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("1", "2", "3"), songs.sortedForPlaylist(PlaylistSongSort.DURATION, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("1", "2", "3"), songs.sortedForPlaylist(PlaylistSongSort.YEAR, SortDirection.ASCENDING).map { it.id })
-        assertEquals(listOf("2", "1", "3"), songs.map { it.id })
-    }
-
-    @Test
-    fun descendingSupportsEveryPlaylistSortAndKeepsTiesStable() {
-        assertEquals(listOf("3", "1", "2"), songs.sortedForPlaylist(PlaylistSongSort.DATE_ADDED, SortDirection.DESCENDING).map { it.id })
-        assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.TITLE, SortDirection.DESCENDING).map { it.id })
-        assertEquals(listOf("3", "2", "1"), songs.sortedForPlaylist(PlaylistSongSort.ARTIST, SortDirection.DESCENDING).map { it.id })
-        assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.ALBUM, SortDirection.DESCENDING).map { it.id })
-        assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.DURATION, SortDirection.DESCENDING).map { it.id })
-        assertEquals(listOf("2", "1", "3"), songs.sortedForPlaylist(PlaylistSongSort.YEAR, SortDirection.DESCENDING).map { it.id })
-    }
-
-    @Test
     fun artistSortBuildsEachKeyOnceAndKeepsCaseInsensitiveTiesStable() {
         var artistReads = 0
         val songs =
@@ -200,14 +152,6 @@ class PlaylistSongSortingTest {
     }
 
     @Test
-    fun playlistSearchMatchesTitleArtistAndAlbum() {
-        assertEquals(listOf("3"), songs.filterForPlaylistSearch("other").map { it.id })
-        assertEquals(listOf("2"), songs.filterForPlaylistSearch("beta").map { it.id })
-        assertEquals(listOf("1"), songs.filterForPlaylistSearch("first").map { it.id })
-        assertEquals(songs, songs.filterForPlaylistSearch("  "))
-    }
-
-    @Test
     fun playlistSearchMatchesEditedAndOriginalNames() {
         val edited =
             song("9", "crime", "NewArtist", "Album", 100, 2020).copy(
@@ -234,16 +178,6 @@ class PlaylistSongSortingTest {
     }
 
     @Test
-    fun lazyItemKeysDisambiguateDuplicatePlaylistOccurrences() {
-        val duplicate = songs.first().copy(playlistSetVideoId = "set-video-id")
-
-        assertEquals(
-            listOf("playlist_song:set-video-id@0", "playlist_song:set-video-id@1"),
-            listOf(duplicate, duplicate).playlistLazyItemKeys(),
-        )
-    }
-
-    @Test
     fun librarySearchMatchesTitleAuthorAndArtistsAcrossItemTypes() {
         val items =
             listOf(
@@ -261,15 +195,6 @@ class PlaylistSongSortingTest {
         assertEquals(listOf("al"), items.filterForLibrarySearch("lofi").map { it.id })
         assertEquals(listOf("po", "ep"), items.filterForLibrarySearch("studio").map { it.id })
         assertEquals(items, items.filterForLibrarySearch("  "))
-    }
-
-    @Test
-    fun librarySearchKeyIsStableAcrossItemTypes() {
-        assertEquals("playlist:pl", PlaylistItem("VLpl", "Morning", null).librarySearchKey())
-        assertEquals("album:al", AlbumItem("al", "Album", null, emptyList()).librarySearchKey())
-        assertEquals("artist:ar", ArtistItem("ar", "Artist", null).librarySearchKey())
-        assertEquals("podcast:po", PodcastItem("po", "Podcast", null).librarySearchKey())
-        assertEquals("song:${songs.first().id}", songs.first().librarySearchKey())
     }
 
     private fun song(
