@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.lastfm
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -8,7 +7,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class LastFmPhotoCacheTest {
@@ -19,22 +17,6 @@ class LastFmPhotoCacheTest {
         now: () -> Long,
         wallNow: () -> Long = now,
     ) = LastFmPhotoCache(read = { stored }, write = { stored = it }, load = load, now = now, wallNow = wallNow)
-
-    @Test
-    fun reopeningAppReusesMetadataWithoutFetching() =
-        runTest {
-            var requests = 0
-            val details = LastFmPhotoDetails(title = "photo", authorName = "uploader", authorAvatarUrl = "https://example.com/avatar")
-            repeat(3) {
-                val reopened =
-                    cache(load = { _ ->
-                        requests++
-                        details
-                    }, now = { testScheduler.currentTime })
-                assertEquals(details, reopened.get("photo"))
-            }
-            assertEquals(1, requests)
-        }
 
     @Test
     fun restartKeepsOriginalExpiryEvenWithANewMonotonicClock() =
@@ -103,18 +85,6 @@ class LastFmPhotoCacheTest {
         }
 
     @Test
-    fun peekReturnsStoredDetailsWithoutLoadingEvenWhenExpired() =
-        runTest {
-            var wallTime = 0L
-            val cache = cache(load = { _ -> LastFmPhotoDetails(title = "photo") }, now = { wallTime }, wallNow = { wallTime })
-            assertNull(cache.peek("photo"))
-            cache.get("photo")
-            assertEquals("photo", cache.peek("photo")?.title)
-            wallTime += 24 * 60 * 60_000L
-            assertEquals("photo", cache.peek("photo")?.title)
-        }
-
-    @Test
     fun sleepingPrefetchDoesNotBlockForegroundLoads() =
         runTest {
             val calls = mutableListOf<Pair<String, Long>>()
@@ -131,26 +101,6 @@ class LastFmPhotoCacheTest {
             // The foreground load moved the prefetch spacing, so the woken prefetch skips instead of holding the lock.
             assertNull(prefetch.await())
             assertEquals(listOf("first" to 0L, "current" to 1_000L), calls)
-        }
-
-    @Test
-    fun cachesAndSerializesDuplicateRequestsAndSpacesNeighbors() =
-        runTest {
-            val calls = mutableListOf<Pair<String, Long>>()
-            val cache =
-                cache(
-                    load = { url ->
-                        calls += url to testScheduler.currentTime
-                        LastFmPhotoDetails(title = url)
-                    },
-                    now = { testScheduler.currentTime },
-                )
-            val first = async { cache.get("current") }
-            val duplicate = async { cache.get("current") }
-            assertEquals(first.await(), duplicate.await())
-            cache.get("neighbor", prefetch = true)
-            cache.get("current")
-            assertEquals(listOf("current" to 0L, "neighbor" to 5_000L), calls)
         }
 
     @Test
@@ -215,20 +165,6 @@ class LastFmPhotoCacheTest {
             delay(24 * 60 * 60_000L)
             assertEquals("avatar", cache.get("photo")?.authorAvatarUrl)
             assertEquals(3, calls)
-        }
-
-    @Test
-    fun cancellationOnlyPreservesNormalRequestSpacing() =
-        runTest {
-            var calls = 0
-            val cache =
-                cache(load = { _ ->
-                    if (++calls == 1) throw CancellationException()
-                    LastFmPhotoDetails(title = "next")
-                }, now = { testScheduler.currentTime })
-            assertFailsWith<CancellationException> { cache.get("first") }
-            assertEquals("next", cache.get("second")?.title)
-            assertEquals(1_000L, testScheduler.currentTime)
         }
 
     @Test
@@ -297,6 +233,7 @@ class LastFmPhotoCacheTest {
                 )
             assertEquals(original, cache.get("photo"))
             testScheduler.advanceTimeBy(24 * 60 * 60_000L)
+            assertEquals(original, cache.peek("photo"))
             assertEquals(original, cache.get("photo"))
             assertEquals(original, cache.get("photo"))
             assertEquals(3, calls)

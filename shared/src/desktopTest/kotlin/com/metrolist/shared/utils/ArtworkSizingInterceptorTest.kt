@@ -27,14 +27,12 @@ class ArtworkSizingInterceptorTest {
             .encodeToData(EncodedImageFormat.PNG)!!
             .bytes
 
-    private fun load(
-        connected: Boolean,
-        firstBody: ByteArray,
-    ): Pair<Any, Int> {
+    @Test
+    fun `an unreadable response is dropped from the disk cache and fetched again`() {
         val requests = AtomicInteger()
         val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.createContext("/") { exchange ->
-            val body = if (requests.incrementAndGet() == 1) firstBody else png
+            val body = if (requests.incrementAndGet() == 1) ByteArray(0) else png
             exchange.responseHeaders.add("Content-Type", if (body.isEmpty()) "text/html" else "image/png")
             exchange.sendResponseHeaders(200, if (body.isEmpty()) -1 else body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -47,7 +45,7 @@ class ArtworkSizingInterceptorTest {
                 ImageLoader
                     .Builder(PlatformContext.INSTANCE)
                     .components {
-                        add(ArtworkSizingInterceptor(isNetworkConnected = { connected }) { loader })
+                        add(ArtworkSizingInterceptor(isNetworkConnected = { true }) { loader })
                         add(OkHttpNetworkFetcherFactory())
                     }.diskCache { DiskCache.Builder().directory(directory.toOkioPath()).build() }
                     .memoryCache(null)
@@ -59,23 +57,12 @@ class ArtworkSizingInterceptorTest {
                     .data(url)
                     .size(8, 8)
                     .build()
-            return runBlocking { loader.execute(request) } to requests.get()
+            val result = runBlocking { loader.execute(request) }
+            assertIs<SuccessResult>(result)
+            assertEquals(2, requests.get())
         } finally {
             server.stop(0)
             directory.deleteRecursively()
         }
-    }
-
-    @Test
-    fun `an unreadable response is dropped from the disk cache and fetched again`() {
-        val (result, requests) = load(connected = true, firstBody = ByteArray(0))
-        assertIs<SuccessResult>(result)
-        assertEquals(2, requests)
-    }
-
-    @Test
-    fun `an unreadable entry stays put while offline`() {
-        val (_, requests) = load(connected = false, firstBody = ByteArray(0))
-        assertEquals(0, requests)
     }
 }

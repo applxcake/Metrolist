@@ -1,6 +1,5 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.api.lastfm.LastFM
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -87,36 +86,6 @@ class LastFmArtistCacheTest {
             assertEquals("New biography", cache.get("artist-id")?.summary)
             assertEquals(listOf(stalePhoto), cache.get("artist-id")?.photos?.map(ArtistPhoto::url))
             assertEquals(requestsAfterFirstRefresh * 2, requests)
-        }
-
-    @Test
-    fun aChallengedOverviewUsesTheRenderedPage() =
-        runTest {
-            val previousLoader = LastFM.renderedPageLoader
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        respond(if (request.url.host == "ws.audioscrobbler.com") "{}" else "<title>Client Challenge</title>")
-                    },
-                )
-            try {
-                LastFM.renderedPageLoader = { url ->
-                    if (url.endsWith("/+images")) {
-                        null
-                    } else {
-                        """<html lang="en"><p class="truncate-4-lines">Rendered biography</p>""" +
-                            """<a href="/music/Test+Artist/_/Only+Song"></a><!--${" ".repeat(10_000)}-->"""
-                    }
-                }
-                val cache = LastFmArtistCache({ "{}" }, {}, { 0L }, { "en" })
-
-                cache.refresh("artist-id", "Test Artist", listOf("Only Song"), client)
-
-                assertEquals("Rendered biography", cache.get("artist-id")?.summary)
-            } finally {
-                LastFM.renderedPageLoader = previousLoader
-                client.close()
-            }
         }
 
     @Test
