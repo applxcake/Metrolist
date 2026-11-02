@@ -425,12 +425,8 @@
     <string name="sentry_reporting_desc">Çökmeleri, hataları, performans verilerini ve parça bilgisi gibi oynatma ayrıntılarını Sentry’ye gönderir. Kimlik bilgileri kaldırılır.</string>
     <string name="history_duration_desc">Geçmişe kaydedilmeden önce gereken minimum çalma süresi</string>
     <string name="privacy_blocklists">Engelleme listeleri</string>
-    <string name="blocked_songs">Beğenilmeyen şarkılar</string>
-    <string name="blocked_songs_desc">Sıralardan, önerilerden ve istatistiklerden gizlenen ve atlanan şarkılar</string>
     <string name="blocked_artists">Engellenen sanatçılar</string>
     <string name="blocked_artists_desc">Sıralardan, önerilerden ve istatistiklerden engellenen sanatçılar</string>
-    <string name="blocked_songs_empty">Beğenilmeyen şarkı yok</string>
-    <string name="blocked_songs_empty_desc">Bir şarkıyı çalma ve önerilerden uzak tutmak için oynatıcı menüsünden beğenmeyin.</string>
     <string name="blocked_artists_empty">Engellenen sanatçı yok</string>
     <string name="blocked_artists_empty_desc">Bir sanatçıyı çalma ve önerilerden uzak tutmak için oynatıcı menüsünden engelleyin.</string>
     <plurals name="blocked_artists_count">

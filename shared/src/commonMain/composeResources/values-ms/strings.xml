@@ -406,12 +406,8 @@
     <string name="sentry_reporting_desc">Menghantar ranap, ralat, data prestasi dan butiran main balik seperti maklumat lagu kepada Sentry. Bukti kelayakan dibuang.</string>
     <string name="history_duration_desc">Tempoh main semula minimum sebelum disimpan ke dalam sejarah</string>
     <string name="privacy_blocklists">Senarai sekatan</string>
-    <string name="blocked_songs">Lagu yang tidak disukai</string>
-    <string name="blocked_songs_desc">Lagu dilangkau dan disembunyikan daripada barisan, cadangan dan statistik</string>
     <string name="blocked_artists">Artis yang disekat</string>
     <string name="blocked_artists_desc">Artis disekat daripada barisan, cadangan dan statistik</string>
-    <string name="blocked_songs_empty">Tiada lagu yang tidak disukai</string>
-    <string name="blocked_songs_empty_desc">Tidak menyukai lagu daripada menu pemain untuk mengelakkannya daripada dimainkan dan disyorkan.</string>
     <string name="blocked_artists_empty">Tiada artis yang disekat</string>
     <string name="blocked_artists_empty_desc">Sekat artis daripada menu pemain untuk mengelakkannya daripada main balik dan cadangan.</string>
     <string name="android_auto_pinned_playlists">Senarai main pemanduan yang disematkan</string>

@@ -421,12 +421,8 @@
     <string name="sentry_reporting_desc">Lähettää Sentryyn kaatumiset, virheet, suorituskykytiedot ja toiston tiedot, kuten kappaleen tiedot. Kirjautumistiedot poistetaan.</string>
     <string name="history_duration_desc">Kuunteluaika, jonka jälkeen kappale lisätään historiaan</string>
     <string name="privacy_blocklists">Estolistat</string>
-    <string name="blocked_songs">Ei-tykätyt kappaleet</string>
-    <string name="blocked_songs_desc">Nämä kappaleet ohitetaan ja piilotetaan jonoista, suosituksista ja tilastoista</string>
     <string name="blocked_artists">Estetyt artistit</string>
     <string name="blocked_artists_desc">Nämä artistit piilotetaan jonoista, suosituksista ja tilastoista</string>
-    <string name="blocked_songs_empty">Ei-tykättyjä kappaleita ei ole</string>
-    <string name="blocked_songs_empty_desc">Paina soittimessa \u0022En tykkää\u0022 piilottaaksesi sen toistosta ja suosituksista</string>
     <string name="blocked_artists_empty">Ei estettyjä artisteja</string>
     <string name="blocked_artists_empty_desc">Estä artisti soittimesta piilottaaksesi sen toistosta ja suosituksista</string>
     <plurals name="blocked_artists_count">

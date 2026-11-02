@@ -437,12 +437,8 @@
     <string name="sentry_reporting_desc">Wysyła do Sentry awarie, błędy, dane o wydajności i szczegóły odtwarzania, takie jak informacje o utworze. Dane logowania są usuwane.</string>
     <string name="history_duration_desc">Minimalny czas odtwarzania wymagany przed zapisaniem w historii</string>
     <string name="privacy_blocklists">Listy blokowania</string>
-    <string name="blocked_songs">Nielubiane utwory</string>
-    <string name="blocked_songs_desc">Utwory pomijane i ukrywane z kolejek, rekomendacji oraz statystyk</string>
     <string name="blocked_artists">Zablokowani wykonawcy</string>
     <string name="blocked_artists_desc">Wykonawcy zablokowani w kolejkach, rekomendacjach oraz statystykach</string>
-    <string name="blocked_songs_empty">Brak nielubianych utworów</string>
-    <string name="blocked_songs_empty_desc">Oznacz utwór jako nielubiany w menu odtwarzacza, aby wykluczyć go z odtwarzania i rekomendacji</string>
     <string name="blocked_artists_empty">Brak zablokowanych wykonawców</string>
     <string name="blocked_artists_empty_desc">Zablokuj wykonawcę w menu odtwarzacza, aby wykluczyć go z odtwarzania i rekomendacji</string>
     <plurals name="blocked_artists_count">

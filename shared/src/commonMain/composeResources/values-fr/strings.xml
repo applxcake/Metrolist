@@ -424,13 +424,11 @@
     <string name="lyrics_settings_title">Paroles</string>
     <string name="sources">Source</string>
     <string name="lyrics_change_on_tap_desc">Quand l\u0027option est activée, appuyer sur une ligne de paroles déplace la lecture à cet endroit. Quand désactivée, appuyer sur les paroles ne fait rien.</string>
-    <string name="blocked_songs_empty_desc">Appuyez sur \u0022Je n\u0027aime pas\u0022 pour empêcher un titre d\u0027être lu et d\u0027apparaître dans les recommandations</string>
     <string name="lyrics_source_preference">Gérer les sources de paroles</string>
     <string name="blocked_artists_empty_desc">Bloquez un·e artiste pour le·a masquer de la lecture et des recommandations</string>
     <string name="spotify_track_limit_warning">Les importations depuis Spotify sont limitées aux 5000 premiers titres de chaque playlist.</string>
     <string name="android_auto_pinned_playlists_desc">Sélectionnez jusqu\u0027à six playlists à afficher en premier sur l\u0027écran d\u0027accueil de votre voiture pour une lecture en un clic. L\u0027ordre de sélection est préservé.</string>
     <string name="lyrics_provider_better_lyrics_description">Paroles TTML synchronisées mot par mot avec les rôles des chanteurs, les voix de fond, et les transcriptions quand disponibles</string>
-    <string name="blocked_songs">Titres ignorés</string>
     <string name="lyrics_alignment">Alignement des paroles</string>
     <string name="lyrics_auto_scroll">Défilement automatique</string>
     <string name="lyrics_provider_kugou_description">Paroles LRC synchronisées ligne par ligne avec correspondance de durée, particulièrement utile pour la musique chinoise et plus généralement asiatique</string>
@@ -449,11 +447,9 @@
     <string name="lyrics_show_on_player_desc">Affiche les paroles dans le lecteur, une ligne à la fois, sous la pochette du titre lu</string>
     <string name="history_duration_desc">Durée de lecture minimale d\u0027un titre avant son ajout à l\u0027historique</string>
     <string name="privacy_blocklists">Liste noire</string>
-    <string name="blocked_songs_desc">Titres masqués des files d\u0027attente, des recommandations et des statistiques</string>
     <string name="blocked_artists">Artistes bloqué·e·s</string>
     <string name="android_auto_pinned_playlists">Playlists épinglées en conduite</string>
     <string name="blocked_artists_desc">Artistes masqué·e·s des files d\u0027attente, des recommandations et des statistiques</string>
-    <string name="blocked_songs_empty">Aucun titre ignoré</string>
     <string name="blocked_artists_empty">Aucun·e artiste bloqué·e</string>
     <string name="android_auto_pinned_playlist_mode">Lecture d\u0027une playlist</string>
     <string name="android_auto_play_in_order">Lire dans l\u0027ordre</string>

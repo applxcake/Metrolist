@@ -380,12 +380,8 @@
     <string name="sentry_reporting_desc">将崩溃、错误、性能数据以及曲目信息等播放详情发送到 Sentry。凭据会被移除。</string>
     <string name="history_duration_desc">保存到历史记录前的最短播放时间</string>
     <string name="privacy_blocklists">屏蔽列表</string>
-    <string name="blocked_songs">不喜欢的歌曲</string>
-    <string name="blocked_songs_desc">已从队列、推荐和统计中跳过并隐藏的歌曲</string>
     <string name="blocked_artists">已屏蔽艺人</string>
     <string name="blocked_artists_desc">从队列、推荐和统计中屏蔽的艺术家</string>
-    <string name="blocked_songs_empty">没有不喜欢的歌曲</string>
-    <string name="blocked_songs_empty_desc">从播放器菜单中选择不喜欢歌曲，使其不再出现在播放和推荐中。</string>
     <string name="blocked_artists_empty">没有屏蔽的艺术家</string>
     <string name="blocked_artists_empty_desc">从播放器菜单中屏蔽艺术家，避免他们出现在播放和推荐中。</string>
     <plurals name="blocked_artists_count">

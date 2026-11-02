@@ -135,7 +135,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             setOf(
                 SettingsPageId.FONTS,
                 SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                SettingsPageId.BLOCKED_SONGS,
                 SettingsPageId.BLOCKED_ARTISTS,
                 SettingsPageId.LYRICS_SOURCES,
                 SettingsPageId.LYRICS_AI_TRANSLATION,

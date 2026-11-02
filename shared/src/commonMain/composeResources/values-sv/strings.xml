@@ -417,12 +417,8 @@
     <string name="sentry_reporting_desc">Skickar krascher, fel, prestandadata och uppspelningsdetaljer som spårinformation till Sentry. Inloggningsuppgifter tas bort.</string>
     <string name="history_duration_desc">Minsta uppspelningstid innan det sparas i historiken</string>
     <string name="privacy_blocklists">Blockeringslistor</string>
-    <string name="blocked_songs">Ogillade låtar</string>
-    <string name="blocked_songs_desc">Låtar som hoppats över och dolts från köer, rekommendationer och statistik</string>
     <string name="blocked_artists">Blockerade artister</string>
     <string name="blocked_artists_desc">Artister blockerade från köer, rekommendationer och statistik</string>
-    <string name="blocked_songs_empty">Inga ogillade låtar</string>
-    <string name="blocked_songs_empty_desc">Markera en låt som ogillad i uppspelningsmenyn för att undvika att den spelas upp eller inkluderas i rekommendationer.</string>
     <string name="blocked_artists_empty">Inga blockerade artister</string>
     <string name="blocked_artists_empty_desc">Blockera en artist från spelarens meny för att undvika att hen spelas upp eller dyker upp i rekommendationer.</string>
     <plurals name="blocked_artists_count">

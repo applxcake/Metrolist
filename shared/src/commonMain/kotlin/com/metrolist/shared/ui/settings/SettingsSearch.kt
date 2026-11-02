@@ -349,7 +349,6 @@ internal fun settingsSearchResults(
                             group.items.forEach { item ->
                                 if (
                                     page.id == SettingsPageId.HIDDEN_LIBRARY_ITEMS ||
-                                    page.id == SettingsPageId.BLOCKED_SONGS ||
                                     page.id == SettingsPageId.BLOCKED_ARTISTS
                                 ) {
                                     return@forEach

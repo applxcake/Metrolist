@@ -426,12 +426,8 @@
     <string name="sentry_reporting_desc">Invia a Sentry arresti anomali, errori, dati sulle prestazioni e dettagli di riproduzione come le informazioni sul brano. Le credenziali vengono rimosse.</string>
     <string name="history_duration_desc">Tempo di riproduzione minimo prima di salvare nella cronologia</string>
     <string name="privacy_blocklists">Liste bloccati</string>
-    <string name="blocked_songs">Brani non piaciuti</string>
-    <string name="blocked_songs_desc">Brani saltati e nascosti dalle code di riproduzione, raccomandazioni e statistiche</string>
     <string name="blocked_artists">Artisti bloccati</string>
     <string name="blocked_artists_desc">Artisti bloccati dalle code di riproduzione, raccomandazioni e statistiche</string>
-    <string name="blocked_songs_empty">Nessun brano non piaciuto</string>
-    <string name="blocked_songs_empty_desc">Metti Non mi piace ad un brano dal menù del lettore per non riprodurlo o raccomandarlo</string>
     <string name="blocked_artists_empty">Nessun artista bloccato</string>
     <string name="blocked_artists_empty_desc">Blocca un artista dal menù di riproduzione, per impedire che venga riprodotto e consigliato</string>
     <plurals name="blocked_artists_count">

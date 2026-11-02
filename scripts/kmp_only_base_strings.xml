@@ -114,8 +114,6 @@
     <string name="lyrics_offset_later">%1$d ms later</string>
     <!-- Translators: Status under the lyrics offset value when no offset is applied. -->
     <string name="lyrics_offset_in_sync">In sync</string>
-    <!-- Translators: Note at the top of the Disliked songs settings page. -->
-    <string name="blocked_songs_ytm_note">YouTube Music still uses all your dislikes to tune recommendations, but it can’t list them, so some may be missing here.</string>
     <!-- Translators: Snackbar shown after long-pressing a contributor in the About screen. -->
     <string name="about_play_favorite_song">Do you want to play their favorite song?</string>
     <!-- Translators: Switch label for sending crash and performance reports to Sentry in the Privacy settings. -->

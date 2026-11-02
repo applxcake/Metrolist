@@ -338,9 +338,7 @@
     <string name="sentry_reporting">Hlásenia o zlyhaniach a výkone</string>
     <string name="sentry_reporting_desc">Odosiela do Sentry zlyhania, chyby, údaje o výkone a podrobnosti o prehrávaní, napríklad informácie o skladbe. Prihlasovacie údaje sa odstraňujú.</string>
     <string name="history_duration_desc">Minimálny čas prehrávania pred uložením do histórie</string>
-    <string name="blocked_songs">Nepáčiace sa skladby</string>
     <string name="blocked_artists">Blokovaný interpret</string>
-    <string name="blocked_songs_empty">Žiadne neobľúbené skladby</string>
     <string name="blocked_artists_empty">Žiadni zablokovaní interpreti</string>
     <string name="android_auto_pinned_playlists_count">Pripnuté: %1$d z %2$d</string>
     <string name="android_auto_play_in_order">Prehrať v poradí</string>
@@ -476,7 +474,6 @@
     <string name="appearance_navigation_tabs">Navigačné karty</string>
     <string name="appearance_enable_swipe_to_change_track">Potiahnutím po obrázku albumu zmeníte skladbu</string>
     <string name="lyrics_respect_agent_positioning_desc">Zoraďte texty podľa úlohy interpreta (napr. sprievodné vokály)</string>
-    <string name="blocked_songs_desc">Skladby preskočené a skryté z radov, odporúčaní a štatistík</string>
     <string name="blocked_artists_desc">Interpreti vylúčení z radov, odporúčaní a štatistík</string>
     <string name="android_auto_pinned_playlists">Pripnuté autové playlisty</string>
     <string name="android_auto_choose_pinned_playlists">Vyberte si autové playlisty</string>
@@ -535,7 +532,6 @@
     <string name="use_suggestion">Odporúčanie na použitie</string>
     <string name="lyrics_provider_zemer_description">Texty židovskej hudby priradené podľa presného ID videa</string>
     <string name="lyrics_hide_status_bar_fullscreen_desc">Skryť ovládanie prehrávania, keď je aktívny režim celej obrazovky pre texty piesní</string>
-    <string name="blocked_songs_empty_desc">Označte skladbu v ponuke prehrávača ako neobľúbenú, aby sa nevyskytovala v prehrávaní ani v odporúčaniach</string>
     <string name="android_auto_driving_playlists">Jazdný playlist</string>
     <string name="spotify_login_page_failed">Nepodarilo sa načítať prihlásenie do Spotify: %1$s</string>
     <string name="backup_restore_export_desc">Exportujte nastavenia, databázu knižnice, playlisty, obľúbené skladby a históriu do súboru zip</string>

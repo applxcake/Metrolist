@@ -403,11 +403,7 @@
     <string name="sentry_reporting_desc">Ipinapadala sa Sentry ang mga crash, error, data ng performance, at detalye ng playback gaya ng impormasyon ng track. Inaalis ang mga kredensyal.</string>
     <string name="history_duration_desc">Minimum na oras ng playback bago i-save sa history</string>
     <string name="privacy_blocklists">Blocklists</string>
-    <string name="blocked_songs">Kantang hindi gusto</string>
-    <string name="blocked_songs_desc">Mga kantang in-iskip at itinago sa mga queue, rekomendasyon, at stats</string>
     <string name="blocked_artists_desc">Iniiwasan ang artist sa pila, rekomendasyon, at stats</string>
-    <string name="blocked_songs_empty">Walang disliked na kanta</string>
-    <string name="blocked_songs_empty_desc">I-dislike ang kanta mula sa menu ng player upang hindi ito isama sa playback at mga rekomendasyon.</string>
     <string name="blocked_artists_empty">Walang naka-block na artist</string>
     <string name="blocked_artists_empty_desc">I-block ang isang artista mula sa menu ng player upang hindi sila isama sa playback at mga rekomendasyon.</string>
     <plurals name="blocked_artists_count">

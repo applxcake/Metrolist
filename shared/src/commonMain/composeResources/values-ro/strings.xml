@@ -429,12 +429,8 @@
     <string name="sentry_reporting_desc">Trimite către Sentry blocări, erori, date despre performanță și detalii de redare, cum ar fi informațiile despre melodie. Datele de autentificare sunt eliminate.</string>
     <string name="history_duration_desc">Timpul de redare minim înainte de salvarea în istoric</string>
     <string name="privacy_blocklists">Liste de blocare</string>
-    <string name="blocked_songs">Melodii neapreciate</string>
-    <string name="blocked_songs_desc">Melodii omise și ascunse din cozi, recomandări și statistici</string>
     <string name="blocked_artists">Artiști blocați</string>
     <string name="blocked_artists_desc">Artiști blocați din cozi, recomandări și statistici</string>
-    <string name="blocked_songs_empty">Nicio melodie neapreciată</string>
-    <string name="blocked_songs_empty_desc">Apreciază negativ o melodie din meniul playerului pentru a o elimina din redare și recomandări</string>
     <string name="blocked_artists_empty">Niciun artist blocat</string>
     <string name="blocked_artists_empty_desc">Blochează un artist din meniul playerului pentru a-l elimina din playlisturi și recomandări</string>
     <plurals name="blocked_artists_count">

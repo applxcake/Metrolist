@@ -317,7 +317,6 @@
     <string name="sentry_reporting">Izveštaji o padovima i performansama</string>
     <string name="sentry_reporting_desc">Šalje padove, greške, podatke o performansama i detalje reprodukcije, poput informacija o pesmi, na Sentry. Pristupni podaci se uklanjaju.</string>
     <string name="privacy_blocklists">Blok-liste</string>
-    <string name="blocked_songs">Pesme označene sa \"ne sviđa mi se\"</string>
     <string name="blocked_artists">Blokirani izvođači</string>
     <string name="android_auto_pinned_playlist_mode">Reprodukcija plejliste</string>
     <string name="android_auto_local_playlist">Sačuvane plejliste</string>

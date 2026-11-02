@@ -423,12 +423,8 @@
     <string name="sentry_reporting_desc">Envia a Sentry els errors, les fallades, les dades de rendiment i detalls de la reproducció com la informació de la pista. Les credencials s’eliminen.</string>
     <string name="history_duration_desc">Temps mínim de reproducció abans de guardar a l\u0027historial</string>
     <string name="privacy_blocklists">Llistes de bloqueig</string>
-    <string name="blocked_songs">Cançons no agradades</string>
-    <string name="blocked_songs_desc">Cançons saltades i ocultes de les cues, recomanacions i estadístiques</string>
     <string name="blocked_artists">Artistes bloquejats</string>
     <string name="blocked_artists_desc">Artistes bloquejats de cues, recomanacions i estadístiques</string>
-    <string name="blocked_songs_empty">No hi ha cançons no agradades</string>
-    <string name="blocked_songs_empty_desc">Marqueu una cançó com a no agradada des del menú del reproductor per mantenir-la fora de la reproducció i les recomanacions</string>
     <string name="blocked_artists_empty">No hi ha artistes bloquejats</string>
     <string name="blocked_artists_empty_desc">Bloquegeu un artista des del menú del reproductor per mantenir-lo fora de la reproducció i les recomanacions</string>
     <plurals name="blocked_artists_count">

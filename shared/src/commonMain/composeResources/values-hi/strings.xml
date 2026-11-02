@@ -419,12 +419,8 @@
     <string name="sentry_reporting_desc">क्रैश, गड़बड़ियां, परफ़ॉर्मेंस डेटा और ट्रैक की जानकारी जैसी प्लेबैक जानकारी Sentry को भेजता है। क्रेडेंशियल हटा दिए जाते हैं।</string>
     <string name="history_duration_desc">इतिहास में सेव करने से पहले न्यूनतम प्लेबैक समय</string>
     <string name="privacy_blocklists">ब्लॉकलिस्ट</string>
-    <string name="blocked_songs">पसंद नहीं केए गये गाने</string>
-    <string name="blocked_songs_desc">कतारों, सुझावों और आँकड़ों से छूटे और छिपाए गए गाने</string>
     <string name="blocked_artists">अवरुद्ध कलाकार</string>
     <string name="blocked_artists_desc">कतराों, सुझावों और आंकड़ों से ब्लॉक किए गए कलाकार</string>
-    <string name="blocked_songs_empty">कोई नापसंद किए गए गाने नहीं हैं</string>
-    <string name="blocked_songs_empty_desc">प्लेयर मेनू से गाने को ना पसंद करें ताकि इसे प्लेबैक और सुझावों से बाहर रखा जा सके</string>
     <string name="blocked_artists_empty">कोई अवरुद्ध कलाकार नहीं</string>
     <string name="blocked_artists_empty_desc">प्लेयर मेनू से किसी कलाकार को ब्लॉक करें ताकि वे प्लेबैक और सुझावों से बाहर रहें</string>
     <plurals name="blocked_artists_count">

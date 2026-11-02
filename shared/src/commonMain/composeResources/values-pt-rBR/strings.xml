@@ -429,12 +429,8 @@
     <string name="sentry_reporting_desc">Envia para o Sentry falhas, erros, dados de desempenho e detalhes de reprodução, como informações da faixa. As credenciais são removidas.</string>
     <string name="history_duration_desc">Tempo de reprodução mínimo antes de salvar para o histórico</string>
     <string name="privacy_blocklists">Listas de bloqueio</string>
-    <string name="blocked_songs">Músicas marcadas como Não gostei</string>
-    <string name="blocked_songs_desc">Músicas puladas e ocultadas das filas, recomendações e estatísticas</string>
     <string name="blocked_artists">Artistas bloqueados</string>
     <string name="blocked_artists_desc">Artistas bloqueados das filas, recomendações e estatísticas</string>
-    <string name="blocked_songs_empty">Nenhuma música marcada como Não Gostei</string>
-    <string name="blocked_songs_empty_desc">Marca uma música como \u0027Não Gostei\u0027 no menu do player para mantê-la fora da reprodução e recomendações</string>
     <string name="blocked_artists_empty">Não há artistas bloqueados</string>
     <string name="blocked_artists_empty_desc">Bloqueie um artista do menu do reprodutor para não os incluir na reprodução e recomendações</string>
     <plurals name="blocked_artists_count">

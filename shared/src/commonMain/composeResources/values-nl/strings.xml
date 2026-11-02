@@ -414,11 +414,8 @@
     <string name="sentry_reporting_desc">Stuurt crashes, fouten, prestatiegegevens en afspeelgegevens zoals nummerinformatie naar Sentry. Inloggegevens worden verwijderd.</string>
     <string name="history_duration_desc">Minimale afspeeltijd voor opslaan naar geschiedenis</string>
     <string name="privacy_blocklists">Blokkeer lijsten</string>
-    <string name="blocked_songs">Nummers die je niet leuk vindt</string>
-    <string name="blocked_songs_desc">Nummers overgeslagen en verborgen van wachtrijen, aanbevelingen en statistieken</string>
     <string name="blocked_artists">Geblokkeerde artiesten</string>
     <string name="blocked_artists_desc">Artiesten geblokkeerd in wachtrijen, aanbevelingen en statistieken</string>
-    <string name="blocked_songs_empty">Geen niet leuke nummers</string>
     <string name="backup_restore_title">Backup en herstel</string>
     <string name="spotify_track_limit_warning">Afspeellijsten geïmporteerd van uit spotify zijn gelimiteerd tot de eerste 5.000 nummers in de lijst.</string>
     <plurals name="spotify_playlist_track_count">

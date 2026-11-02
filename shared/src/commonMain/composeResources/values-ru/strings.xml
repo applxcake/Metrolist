@@ -437,12 +437,8 @@
     <string name="sentry_reporting_desc">Отправляет в Sentry сбои, ошибки, данные о производительности и сведения о воспроизведении, например информацию о треке. Учётные данные удаляются.</string>
     <string name="history_duration_desc">Минимальное время воспроизведения перед сохранением в историю</string>
     <string name="privacy_blocklists">Черный список</string>
-    <string name="blocked_songs">Не понравившиеся песни</string>
-    <string name="blocked_songs_desc">Песни, пропущенные и скрытые из очередей, рекомендаций и статистики</string>
     <string name="blocked_artists">Заблокированные исполнители</string>
     <string name="blocked_artists_desc">Исполнители заблокированные из очередей, рекомендаций и статистики</string>
-    <string name="blocked_songs_empty">Нет не понравившихся песен</string>
-    <string name="blocked_songs_empty_desc">Отметьте песню как не понравившуюся из меню плеера, чтобы исключить её из воспроизведения и рекомендаций.</string>
     <string name="blocked_artists_empty">Нет заблокированных исполнителей</string>
     <string name="blocked_artists_empty_desc">Заблокируйте исполнителя из меню плеера, чтобы исключить его из воспроизведения и рекомендаций.</string>
     <plurals name="blocked_artists_count">

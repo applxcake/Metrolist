@@ -34,7 +34,6 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -154,14 +153,6 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             }
         }
         group("blocklists", stringResource(Res.string.privacy_blocklists)) {
-            if (SettingsPageId.BLOCKED_SONGS in host.availablePages) {
-                navigation(
-                    id = "blockedSongs",
-                    title = stringResource(Res.string.blocked_songs),
-                    destination = SettingsPageId.BLOCKED_SONGS,
-                    description = stringResource(Res.string.blocked_songs_desc),
-                )
-            }
             if (SettingsPageId.BLOCKED_ARTISTS in host.availablePages) {
                 navigation(
                     id = "blockedArtists",
@@ -221,45 +212,6 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                                 ),
                         ) { HiddenLibraryItems.restore(item.key) }
                     }
-                }
-            }
-        }
-    }
-
-    if (SettingsPageId.BLOCKED_SONGS in host.availablePages) {
-        val blockedSongs = BlockedContent.songs()
-        page(
-            id = SettingsPageId.BLOCKED_SONGS,
-            title = stringResource(Res.string.blocked_songs),
-            subtitle = stringResource(Res.string.blocked_songs_desc),
-            icon = MetrolistIcons.Outlined.Block,
-            tone = SettingsTone.CYAN,
-        ) {
-            group("blockedSongs", stringResource(Res.string.blocked_songs), stringResource(Res.string.blocked_songs_ytm_note)) {
-                if (blockedSongs.isEmpty()) {
-                    action(
-                        id = "empty",
-                        title = stringResource(Res.string.blocked_songs_empty),
-                        description = stringResource(Res.string.blocked_songs_empty_desc),
-                        enabled = false,
-                        onClick = {},
-                    )
-                } else {
-                    items(
-                        remember(blockedSongs) {
-                            blockedSongs.map { song ->
-                                SettingsItemRegistration(
-                                    id = "blockedSong:${song.id}",
-                                    title = song.title,
-                                    description = song.artistNames.joinToString(", ").ifBlank { song.id },
-                                    control = SettingsControl.ACTION,
-                                    onClick = {
-                                        if (!SongLikeState.removeDislike(song.id)) BlockedContent.unblockSong(song.id)
-                                    },
-                                )
-                            }
-                        },
-                    )
                 }
             }
         }

@@ -437,12 +437,8 @@
     <string name="sentry_reporting_desc">Odesílá do Sentry pády, chyby, údaje o výkonu a podrobnosti o přehrávání, například informace o skladbě. Přihlašovací údaje se odstraňují.</string>
     <string name="history_duration_desc">Minimální doba přehrání před uložením do historie</string>
     <string name="privacy_blocklists">Zablokované seznamy</string>
-    <string name="blocked_songs">Skladby, které se mi nelíbí</string>
-    <string name="blocked_songs_desc">Skladby přeskočené a skryté z front, doporučení a statistik</string>
     <string name="blocked_artists">Zablokování umělci</string>
     <string name="blocked_artists_desc">Umělci blokování z front, doporučení a statistik</string>
-    <string name="blocked_songs_empty">Žádné skladby, které se ti nelíbí</string>
-    <string name="blocked_songs_empty_desc">Zablokovat skladbu z menu přehrávače, abys je vyloučil z přehrávání a doporučení</string>
     <string name="blocked_artists_empty">Žádní zablokovaní umělci</string>
     <string name="blocked_artists_empty_desc">Zablokovat umělce z menu přehrávače, abys je vyloučil z přehrávání a doporučení</string>
     <plurals name="blocked_artists_count">

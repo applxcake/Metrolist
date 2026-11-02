@@ -323,7 +323,6 @@ fun SettingsScreen(
             add(SettingsPageId.LYRICS_AI_TRANSLATION)
             add(SettingsPageId.LYRICS_ROMANIZATION)
             add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
-            add(SettingsPageId.BLOCKED_SONGS)
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
@@ -493,7 +492,6 @@ fun SettingsScreen(
                             SettingsPageId.LYRICS_AI_TRANSLATION,
                             SettingsPageId.LYRICS_ROMANIZATION,
                             SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                            SettingsPageId.BLOCKED_SONGS,
                             SettingsPageId.BLOCKED_ARTISTS,
                             SettingsPageId.EQUALIZER,
                             SettingsPageId.DISCORD,

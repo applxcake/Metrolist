@@ -1299,7 +1299,6 @@ fun MobileApp(
                                                         SettingsPageId.LYRICS_AI_TRANSLATION,
                                                         SettingsPageId.LYRICS_ROMANIZATION,
                                                         SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                                                        SettingsPageId.BLOCKED_SONGS,
                                                         SettingsPageId.BLOCKED_ARTISTS,
                                                         SettingsPageId.STORAGE,
                                                         SettingsPageId.BACKUP_RESTORE,

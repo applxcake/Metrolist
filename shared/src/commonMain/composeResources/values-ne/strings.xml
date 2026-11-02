@@ -421,12 +421,8 @@
     <string name="sentry_reporting_desc">क्र्यास, त्रुटि, कार्यसम्पादन डेटा र ट्र्याक जानकारी जस्ता प्लेब्याक विवरणहरू Sentry मा पठाउँछ। प्रमाणपत्रहरू हटाइन्छन्।</string>
     <string name="history_duration_desc">इतिहासमा सेभ गर्नु अघि न्यूनतम प्लेब्याक समय</string>
     <string name="privacy_blocklists">रोकिएका सूचीहरू</string>
-    <string name="blocked_songs">अप्रिय गीतहरू</string>
-    <string name="blocked_songs_desc">लाइनहरू, सिफारिसहरू, र तथ्याङ्कहरूबाट नदेखाउन लुकाइएका र छोडिएका गीतहरू</string>
     <string name="blocked_artists">अवरुद्ध कलाकारहरू</string>
     <string name="blocked_artists_desc">क्यु, सिफारिसहरू, र तथ्याङ्कबाट अवरुद्ध कलाकारहरू</string>
-    <string name="blocked_songs_empty">अप्रिय गीतहरू छैनन्</string>
-    <string name="blocked_songs_empty_desc">प्लेयर मेनुबाट गीतलाई अप्रिय बनाउनुहोस्, जसले यसलाई प्लेबक र सिफारिसबाट टाढा राख्छ।</string>
     <string name="blocked_artists_empty">अवरुद्ध कलाकारहरू छैनन्</string>
     <string name="blocked_artists_empty_desc">प्लेयर मेनुबाट कलाकारलाई अवरुद्ध गर्नुहोस् जसले प्लेब्याक र सिफारिसहरूबाट टाढा राख्छ।</string>
     <plurals name="blocked_artists_count">

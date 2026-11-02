@@ -373,11 +373,8 @@
     <string name="sentry_reporting_desc">Mengirim error, crash, data performa, dan detail pemutaran seperti info lagu ke Sentry. Kredensial dihapus.</string>
     <string name="history_duration_desc">Durasi pemutaran minimum sebelum disimpan ke riwayat</string>
     <string name="privacy_blocklists">Daftar blokir</string>
-    <string name="blocked_songs">Lagu tidak disukai</string>
-    <string name="blocked_songs_desc">Lagu dilewati dan disembunyikan dari antrean, rekomendasi, dan statistik</string>
     <string name="blocked_artists">Artis yang diblokir</string>
     <string name="blocked_artists_desc">Artis diblokir dari antrean, rekomendasi, dan statistik</string>
-    <string name="blocked_songs_empty">Tidak ada lagu tidak disukai</string>
     <string name="blocked_artists_empty">Tidak ada artis yang diblokir</string>
     <plurals name="blocked_artists_count">
         <item quantity="other">%1$d artis diblokir</item>
@@ -993,7 +990,6 @@
     <string name="song_cache_location_custom_desc">Folder kustom dipilih via Storage Access Framework</string>
     <string name="blocked_artists_empty_desc">Blokir artis dari menu pemutar agar mereka tidak muncul dalam pemutaran dan rekomendasi</string>
     <string name="mysterious_fourth_tab_description">Tab lainnya disembunyikan. Buka menu akun untuk membuka Pengaturan dan menampilkan tab tersebut.</string>
-    <string name="blocked_songs_empty_desc">Beri dislike pada lagu dari menu pemutar agar tidak muncul dalam pemutaran dan rekomendasi</string>
     <string name="block_screenshots">Blokir tangkapan layar</string>
     <string name="credits_lyrics_ui_services">UI dan layanan lirik</string>
     <string name="lyrics_change_on_tap_desc">Saat aktif, menekan baris akan melompat ke awal baris tersebut. Saat nonaktif, menekan baris tidak melakukan apa pun.</string>

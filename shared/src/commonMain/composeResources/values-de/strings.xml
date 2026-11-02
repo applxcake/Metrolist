@@ -421,12 +421,8 @@
     <string name="sentry_reporting_desc">Sendet Abstürze, Fehler, Leistungsdaten und Wiedergabedetails wie Titelinformationen an Sentry. Zugangsdaten werden entfernt.</string>
     <string name="history_duration_desc">Mindestwiedergabezeit vor dem Speichern im Verlauf</string>
     <string name="privacy_blocklists">Blockierlisten</string>
-    <string name="blocked_songs">Gedislikte Songs</string>
-    <string name="blocked_songs_desc">Songs, die übersprungen und von Warteschlangen, Empfehlungen sowie Statistiken ausgeblendet werden.</string>
     <string name="blocked_artists">Blockierte Künstler</string>
     <string name="blocked_artists_desc">Künstler in Warteschlangen, Empfehlungen und Statistiken blockiert</string>
-    <string name="blocked_songs_empty">Keine gedislikten Songs</string>
-    <string name="blocked_songs_empty_desc">Dislike einen Song im Player-Menü, um ihn von der Wiedergabe und den Empfehlungen auszuschließen</string>
     <string name="blocked_artists_empty">Keine blockierten Künstler</string>
     <string name="blocked_artists_empty_desc">Blockiere einen Künstler im Player-Menü, um ihn von der Wiedergabe und den Empfehlungen auszuschließen</string>
     <plurals name="blocked_artists_count">

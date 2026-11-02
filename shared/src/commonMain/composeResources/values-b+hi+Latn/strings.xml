@@ -420,12 +420,8 @@
     <string name="sentry_reporting_desc">Crashes, errors, performance data aur playback details jaise track info Sentry ko bhejta hai. Credentials hata diye jaate hain.</string>
     <string name="history_duration_desc">Itihas me darj karne se pehle ki kam se kam gaane chalane ki awdhi</string>
     <string name="privacy_blocklists">Rokne ki suchiya</string>
-    <string name="blocked_songs">Napasand kiye gaye gaane</string>
-    <string name="blocked_songs_desc">Kataar, sujhaw aur aakdo se chupaye aur chhode gaye gaane</string>
     <string name="blocked_artists">Roke gaye kalakar</string>
     <string name="blocked_artists_desc">Kataar, sujhaw aur aakdo se roke gaye kalakar</string>
-    <string name="blocked_songs_empty">Koi napasand gaane nahi</string>
-    <string name="blocked_songs_empty_desc">Geet ko geet niyantran ke menu se napasand kare taki we gaane chalne aur sujhaw me na aaye.</string>
     <string name="blocked_artists_empty">Koi roke gaye kalakar nahi</string>
     <string name="blocked_artists_empty_desc">Kalakar ko geet niyantran ke menu se roke taki we geet chalne aur sujhaw me na aaye.</string>
     <plurals name="blocked_artists_count">
