@@ -25,6 +25,11 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -37,6 +42,7 @@ internal class YouTubeBrowseOperations(
 ) {
     private companion object {
         const val TAG = "YouTubeRepository"
+        const val SHELF_CONCURRENCY = 3
     }
 
     suspend fun getHomePageData(
@@ -143,7 +149,6 @@ internal class YouTubeBrowseOperations(
                 check(httpResponse.status.isSuccess()) { "Browse failed with HTTP ${httpResponse.status.value}" }
                 val response = httpResponse.browseResponseWithVotes(innerTube, session, revision, setLogin || session.useLoginForBrowse)
 
-                val sections = mutableListOf<HomeSection>()
                 val contents = response.contents
                 val primarySectionList =
                     contents
@@ -172,19 +177,16 @@ internal class YouTubeBrowseOperations(
                         ?.jsonObject
                         ?.get("sectionListRenderer")
                         ?.jsonObject
-                listOfNotNull(primarySectionList, secondarySectionList)
-                    .distinct()
-                    .forEach { sectionList ->
-                        sectionList["contents"]?.jsonArray?.forEach {
-                            processBrowseSection(
-                                it.jsonObject,
-                                sections,
-                                isPersonal = true,
-                                setLogin = setLogin,
-                                loadAllPages = loadAllPages,
-                            )
-                        }
-                    }
+                val sections =
+                    processBrowseSections(
+                        listOfNotNull(primarySectionList, secondarySectionList)
+                            .distinct()
+                            .flatMap { it["contents"]?.jsonArray.orEmpty() }
+                            .map { it.jsonObject },
+                        isPersonal = true,
+                        setLogin = setLogin,
+                        loadAllPages = loadAllPages,
+                    )
 
                 BrowsePageData(
                     title = title ?: response.pageTitle(),
@@ -199,6 +201,25 @@ internal class YouTubeBrowseOperations(
             }
         }
 
+    private suspend fun processBrowseSections(
+        elements: List<JsonObject>,
+        isPersonal: Boolean,
+        setLogin: Boolean,
+        loadAllPages: Boolean,
+        shelfRequests: Semaphore = Semaphore(SHELF_CONCURRENCY),
+    ): List<HomeSection> =
+        coroutineScope {
+            elements
+                .map { element ->
+                    async {
+                        val sections = mutableListOf<HomeSection>()
+                        processBrowseSection(element, sections, isPersonal, setLogin, loadAllPages, shelfRequests)
+                        sections
+                    }
+                }.awaitAll()
+                .flatten()
+        }
+
     /**
      * Processes one top-level browse section. List-style shelves (playlist/song lists) follow their own
      * continuation so mixes whose first page holds no tracks still get populated.
@@ -208,13 +229,19 @@ internal class YouTubeBrowseOperations(
         sections: MutableList<HomeSection>,
         isPersonal: Boolean = false,
         setLogin: Boolean = false,
-        loadAllPages: Boolean = true,
+        loadAllPages: Boolean,
+        shelfRequests: Semaphore,
     ) {
         val itemSection = sectionElement["itemSectionRenderer"]?.jsonObject
         if (itemSection != null) {
-            itemSection["contents"]?.jsonArray?.forEach {
-                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin, loadAllPages)
-            }
+            sections +=
+                processBrowseSections(
+                    itemSection["contents"]?.jsonArray.orEmpty().map { it.jsonObject },
+                    isPersonal,
+                    setLogin,
+                    loadAllPages,
+                    shelfRequests,
+                )
             return
         }
 
@@ -246,7 +273,10 @@ internal class YouTubeBrowseOperations(
         processShelfToSections(sectionElement, initialSections, isPersonal)
         val initialSection = initialSections.singleOrNull()
         val token = shelf.continuationToken() ?: (shelf["contents"] ?: shelf["items"]).findContinuationToken()
-        val rest = shelfPager().collectPage(token, maxPages = if (loadAllPages) 50 else 0, setLogin = setLogin)
+        val rest =
+            shelfRequests.withPermit {
+                shelfPager().collectPage(token, maxPages = if (loadAllPages) 50 else 0, setLogin = setLogin)
+            }
         val items = initialSection?.items.orEmpty() + rest.items
 
         if (items.isNotEmpty() || rest.continuation != null) {
@@ -306,11 +336,18 @@ internal class YouTubeBrowseOperations(
         withContext(responseDecodeDispatcher) {
             val setLogin = isPersonal || innerTube.useLoginForBrowse
             val response = browseContinuation(token, setLogin)
-            val sections = mutableListOf<HomeSection>()
             val cont = response.continuationContents?.sectionListContinuation
-            cont?.get("contents")?.jsonArray?.forEach {
-                processBrowseSection(it.jsonObject, sections, isPersonal, setLogin, loadAllPages = false)
-            }
+            val sections =
+                processBrowseSections(
+                    cont
+                        ?.get("contents")
+                        ?.jsonArray
+                        .orEmpty()
+                        .map { it.jsonObject },
+                    isPersonal,
+                    setLogin,
+                    loadAllPages = false,
+                )
             val next =
                 cont
                     ?.get("continuations")
@@ -323,21 +360,28 @@ internal class YouTubeBrowseOperations(
                     ?.jsonPrimitive
                     ?.contentOrNull
 
-            return@withContext sections
-                .map { section ->
-                    if (section.continuation != null) {
-                        val extra =
-                            shelfPager().collectPage(
-                                section.continuation,
-                                maxPages = if (loadAllPages) 4 else 0,
-                                setLogin = setLogin,
-                            )
-                        section.copy(items = section.items + extra.items, continuation = extra.continuation)
-                    } else {
-                        section
-                    }
-                }.let { filledSections ->
-                    BlockedContent.filterSections(filledSections) to next
+            val filledSections =
+                coroutineScope {
+                    val shelfRequests = Semaphore(SHELF_CONCURRENCY)
+                    sections
+                        .map { section ->
+                            async {
+                                if (section.continuation != null) {
+                                    val extra =
+                                        shelfRequests.withPermit {
+                                            shelfPager().collectPage(
+                                                section.continuation,
+                                                maxPages = if (loadAllPages) 4 else 0,
+                                                setLogin = setLogin,
+                                            )
+                                        }
+                                    section.copy(items = section.items + extra.items, continuation = extra.continuation)
+                                } else {
+                                    section
+                                }
+                            }
+                        }.awaitAll()
                 }
+            return@withContext BlockedContent.filterSections(filledSections) to next
         }
 }
