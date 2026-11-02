@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.responseDecodeDispatcher
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -15,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -36,6 +38,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class YouTubePlaybackReplayTest {
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var previousDecodeDispatcher: CoroutineDispatcher
 
     private fun mockEngine(handler: MockRequestHandler) =
         MockEngine(
@@ -47,6 +50,8 @@ class YouTubePlaybackReplayTest {
 
     @BeforeTest
     fun isolateSettings() {
+        previousDecodeDispatcher = responseDecodeDispatcher
+        responseDecodeDispatcher = testDispatcher
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.pauseListenHistory = false
         Settings.shared.queueYouTubeHistoryWhenOffline = true
@@ -54,6 +59,7 @@ class YouTubePlaybackReplayTest {
 
     @AfterTest
     fun restoreSettings() {
+        responseDecodeDispatcher = previousDecodeDispatcher
         Settings.replaceSharedForTest(null)
     }
 

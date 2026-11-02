@@ -4,6 +4,7 @@ import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.extraction.PlaybackTrackingData
 import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.responseDecodeDispatcher
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -50,6 +51,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class YouTubePlaybackReporterTest {
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var previousDecodeDispatcher: CoroutineDispatcher
     private lateinit var previousNetwork: PlaybackNetworkState
 
     private fun mockEngine(handler: MockRequestHandler) =
@@ -62,6 +64,8 @@ class YouTubePlaybackReporterTest {
 
     @BeforeTest
     fun isolateSettings() {
+        previousDecodeDispatcher = responseDecodeDispatcher
+        responseDecodeDispatcher = testDispatcher
         previousNetwork = PlaybackNetworkStateStore.current
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.pauseListenHistory = false
@@ -71,6 +75,7 @@ class YouTubePlaybackReporterTest {
 
     @AfterTest
     fun restoreSettings() {
+        responseDecodeDispatcher = previousDecodeDispatcher
         PlaybackNetworkStateStore.publish(previousNetwork)
         Settings.replaceSharedForTest(null)
     }

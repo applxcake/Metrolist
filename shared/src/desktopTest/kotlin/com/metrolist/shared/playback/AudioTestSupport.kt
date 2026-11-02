@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import java.lang.reflect.Proxy
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import javax.sound.sampled.AudioFormat
@@ -26,7 +27,12 @@ internal class TestPlaybackLine(
     private var writtenFrames = 0L
     private var playedFrames = 0L
     private val writes = LinkedBlockingQueue<Long>()
+    private val buffered = CountDownLatch(1)
     private val lock = Any()
+
+    fun awaitBuffered() {
+        check(buffered.await(5, TimeUnit.SECONDS)) { "Audio output did not buffer PCM" }
+    }
 
     fun advance(frames: Long) =
         synchronized(lock) {
@@ -77,6 +83,7 @@ internal class TestPlaybackLine(
                     }
 
                     "available" -> {
+                        if (writtenFrames > 0L) buffered.countDown()
                         check(capacity > 0) { "Audio output opened with no capacity" }
                         capacity - ((writtenFrames - playedFrames) * format.frameSize).toInt()
                     }

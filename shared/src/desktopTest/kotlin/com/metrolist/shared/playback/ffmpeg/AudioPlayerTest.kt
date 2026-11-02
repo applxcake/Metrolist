@@ -109,10 +109,12 @@ class AudioPlayerTest {
     @Test
     fun asynchronousCloseStopsTheAudioLineBeforeReturning() {
         val file = Files.createTempFile("metrolist-audio-close", ".wav")
-        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+        val line = TestPlaybackLine()
+        val player = AudioPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line.line) })
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 40_000))
             assertTrue(player.loadFile(file.toString()))
+            line.awaitBuffered()
             val renderer =
                 AudioPlayer::class.java
                     .getDeclaredField("renderer")
