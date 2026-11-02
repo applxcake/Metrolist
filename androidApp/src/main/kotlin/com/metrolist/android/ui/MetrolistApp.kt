@@ -10,7 +10,6 @@ import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -73,7 +72,6 @@ import androidx.compose.runtime.HostDefaultKey
 import androidx.compose.runtime.HostDefaultProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LocalHostDefaultProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -145,7 +143,6 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
-import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
@@ -324,10 +321,8 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalContentObscured
-import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
-import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
@@ -368,7 +363,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MetrolistApp(
     navigationSaveKey: String,
@@ -733,7 +728,6 @@ fun MetrolistApp(
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         val shouldShowMiniPlayer = hasMedia
-        val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
@@ -1272,7 +1266,6 @@ fun MetrolistApp(
                             LocalContentObscured provides (isInPipMode || contentObscured),
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
-                            LocalImmersiveContent provides immersiveContent,
                         ) {
                             MetrolistNavigationScaffold(
                                 navigator = navigator,
@@ -1529,7 +1522,7 @@ fun MetrolistApp(
                                                             enabled = !navigator.canGoBack && !playerHandlesBack,
                                                             onExit = onExitApp,
                                                         )
-                                                        NavSharedTransitionLayout(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                                             NavDisplay(
                                                                 modifier =
                                                                     if (useDesktopUi) {
@@ -1590,7 +1583,7 @@ fun MetrolistApp(
                                             Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                         },
                                     ).zIndex(
-                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer || immersiveContent.value) {
+                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer) {
                                             -1f
                                         } else {
                                             1f
@@ -2312,41 +2305,37 @@ fun getEntryProvider(
         }
 
         entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
-            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
-                ArtistScreenHost(
-                    artistId = artist.id,
-                    onBackClick = { navigator.goBack() },
-                    onNavigateToAlbum = { albumId, albums ->
-                        navigator.navigate(
-                            Screen.Album(
-                                id = albumId,
-                                gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
-                            ),
-                        )
-                    },
-                    onNavigateToPlaylist = { id, thumbnail ->
-                        navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
-                    },
-                    onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                    onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
-                    onNavigateToBrowse = { browseId, params, title ->
-                        navigator.navigate(Screen.Browse(browseId, params, title))
-                    },
-                    onNavigateToAboutArtist = { artistId, artistName ->
-                        navigator.navigate(Screen.AboutArtist(artistId, artistName))
-                    },
-                )
-            }
+            ArtistScreenHost(
+                artistId = artist.id,
+                onBackClick = { navigator.goBack() },
+                onNavigateToAlbum = { albumId, albums ->
+                    navigator.navigate(
+                        Screen.Album(
+                            id = albumId,
+                            gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
+                        ),
+                    )
+                },
+                onNavigateToPlaylist = { id, thumbnail ->
+                    navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
+                },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
+                },
+                onNavigateToAboutArtist = { artistId, artistName ->
+                    navigator.navigate(Screen.AboutArtist(artistId, artistName))
+                },
+            )
         }
 
         entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->
-            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
-                AboutArtistScreen(
-                    artistId = aboutArtist.id,
-                    artistName = aboutArtist.name,
-                    onBackClick = { navigator.goBack() },
-                )
-            }
+            AboutArtistScreen(
+                artistId = aboutArtist.id,
+                artistName = aboutArtist.name,
+                onBackClick = { navigator.goBack() },
+            )
         }
 
         entry<Screen.Integrations>(metadata = navTabMetadata) {
@@ -2536,6 +2525,3 @@ private fun NavigationContentProvider(
 ) {
     CompositionLocalProvider(LocalMiniPlayerBottomInset provides miniPlayerInset(), *values, content = content)
 }
-
-/** Set while a screen shows full-screen media; the player sheet then drops behind the content so it is covered. */
-val LocalImmersiveContent = staticCompositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }

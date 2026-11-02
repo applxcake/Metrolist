@@ -123,8 +123,6 @@ import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.layouts.LayoutUtils
 import com.metrolist.desktop.ui.screens.DesktopOnboarding
-import com.metrolist.desktop.ui.screens.LastFmArtistBrowser
-import com.metrolist.desktop.ui.screens.LastFmArtistBrowserHost
 import com.metrolist.desktop.ui.screens.LoginDialog
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
@@ -294,7 +292,6 @@ private fun WindowScope.AppContent(
         val contentFocusRequester = remember { FocusRequester() }
         var isRootFocused by remember { mutableStateOf(false) }
         var isPlayerBackgroundFocused by remember { mutableStateOf(false) }
-        val lastFmBrowser = remember { LastFmArtistBrowser().also { LastFM.renderedPageLoader = it::load } }
         setSingletonImageLoaderFactory { context ->
             DesktopImageLoader.create(context)
         }
@@ -354,7 +351,6 @@ private fun WindowScope.AppContent(
                     .focusGroup()
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
-            LastFmArtistBrowserHost(lastFmBrowser)
             Box(
                 Modifier
                     .fillMaxSize()

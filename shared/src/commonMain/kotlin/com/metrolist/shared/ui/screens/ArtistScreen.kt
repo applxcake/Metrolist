@@ -77,6 +77,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -1272,21 +1274,18 @@ private fun ArtistAboutCard(
                 onClick = onClick,
                 modifier = artistCardModifier(isWide),
                 shape = RoundedCornerShape(28.dp),
-                // With a photo the container lives inside the shared element, so nothing stays behind during the morph.
                 color = if (imageUrl.isNullOrBlank()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
             ) {
                 Box(contentAlignment = Alignment.BottomStart) {
                     if (!imageUrl.isNullOrBlank()) {
-                        val gradient by navGradientStrength(settled = 1f)
                         ArtistAboutPhoto(
                             url = imageUrl,
-                            gradient = { gradient },
-                            modifier = Modifier.artistPhotoNavTransition(imageUrl, RoundedCornerShape(28.dp)).fillMaxWidth().height(420.dp),
+                            modifier = Modifier.fillMaxWidth().height(420.dp),
                             alignment = BiasAlignment(0f, -0.44f),
                         )
                     }
                     Row(
-                        modifier = Modifier.artistPhotoNavOverlayContent().fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
@@ -1381,5 +1380,60 @@ private fun ArtistAbout(
                 onExpansionFinished = { scope.launch { descriptionBringIntoViewRequester.bringIntoView() } },
             )
         }
+    }
+}
+
+@Composable
+private fun ArtistAboutPhoto(
+    url: String,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+        BlurredArtworkBackground(
+            url = url,
+            modifier =
+                Modifier.matchParentSize().graphicsLayer {
+                    alpha = 0.55f
+                    colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.3f) })
+                },
+            blurRadiusPx = with(LocalDensity.current) { 48.dp.toPx() },
+        )
+        AsyncImage(
+            url = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush =
+                                Brush.verticalGradient(
+                                    0.35f to Color.Black,
+                                    0.7f to Color.Black.copy(alpha = 0.35f),
+                                    1f to Color.Black.copy(alpha = 0f),
+                                ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            alignment = alignment,
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .background(
+                    Brush.verticalGradient(
+                        0f to surface.copy(alpha = 0f),
+                        0.45f to surface.copy(alpha = 0.72f),
+                        1f to surface.copy(alpha = 0.92f),
+                    ),
+                ),
+        )
     }
 }

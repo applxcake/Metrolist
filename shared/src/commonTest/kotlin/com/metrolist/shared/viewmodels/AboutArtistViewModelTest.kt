@@ -17,8 +17,9 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class AboutArtistViewModelTest {
     @Test
-    fun reopeningRetriesOfflineLoadsAndClearsABiographyInAnotherLanguage() =
+    fun reopeningBacksOffOfflineLoadsAndClearsABiographyInAnotherLanguage() =
         runTest {
+            var now = 1L
             var online = false
             var language = "en"
             lastFmArtistClient(beforeRequest = { check(online) }).use { client ->
@@ -28,7 +29,7 @@ class AboutArtistViewModelTest {
                         "Artist",
                         backgroundScope,
                         client,
-                        LastFmArtistCache({ "{}" }, {}, { 1L }, { language }),
+                        LastFmArtistCache({ "{}" }, {}, { now }, { language }),
                     )
                 viewModel.load(listOf("Song"))
                 runCurrent()
@@ -38,6 +39,7 @@ class AboutArtistViewModelTest {
                 )
                 assertFalse(viewModel.uiState.value.isLoading)
                 online = true
+                now += 24 * 60 * 60 * 1_000L
                 viewModel.load(listOf("Song"))
                 runCurrent()
                 assertEquals(

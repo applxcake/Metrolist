@@ -51,6 +51,11 @@ internal sealed interface MobileRoute {
         val name: String,
     ) : MobileRoute
 
+    data class AboutArtist(
+        val artist: ArtistItem,
+        val catalogTitles: List<String>,
+    ) : MobileRoute
+
     data class Playlist(
         val id: String,
         val title: String,

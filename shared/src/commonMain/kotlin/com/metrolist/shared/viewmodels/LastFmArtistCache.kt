@@ -1,6 +1,5 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
@@ -55,7 +54,7 @@ class LastFmArtistCache internal constructor(
     // A bio stored under another content language stays hidden until a refresh replaces it.
     private fun CachedLastFmArtist.current() = if (language == contentLanguage()) data else data.copy(summary = null)
 
-    /** Fetches the artist unless the stored copy is recent. A failed fetch leaves the stored copy in place. */
+    /** Fetches metadata and the first photo page at most daily, including empty or blocked results. */
     suspend fun refresh(
         artistId: String,
         artistName: String,
@@ -64,38 +63,23 @@ class LastFmArtistCache internal constructor(
     ) = refreshLock.withLock {
         val cached = entries.value[artistId]
         val language = contentLanguage()
-        val isRecent = cached != null && now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
-        if (isRecent && cached?.language == language) return@withLock
-        val renderPage = LastFM.renderedPageLoader
-        val matched = LastFM.getMatchedArtist(client, artistName, catalogTitles, language, renderPage) ?: return@withLock
-        val fallbackPhotos = listOfNotNull(LastFM.parseArtistImage(matched.info), matched.page?.avatarUrl)
+        val isRecent = cached != null && cached.fetchedAtMillis > 0 && now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
+        if (isRecent && cached.language == language) return@withLock
+        val matched = LastFM.getMatchedArtist(client, artistName, catalogTitles, language)
+        if (matched == null) {
+            store(artistId, LastFmArtistData(), now(), language)
+            return@withLock
+        }
         val audience = LastFM.parseArtistAudience(matched.info, matched.page)
-
-        fun toPhotos(vararg sources: List<String>) =
-            sources
-                .asSequence()
-                .flatten()
-                .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
-                .distinct()
-                .map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
-                .toList()
         val metadata =
             LastFmArtistData(
-                photos =
-                    cached
-                        ?.data
-                        ?.photos
-                        .orEmpty()
-                        .ifEmpty { toPhotos(fallbackPhotos) },
                 tags = audience.genres,
                 summary = LastFM.parseArtistBio(matched.info, matched.page, language),
             )
-        store(artistId, metadata, cached?.fetchedAtMillis ?: 0, language)
-        val gallery = LastFM.getArtistPhotos(client, artistName, renderPage)
-        // An empty gallery may only mean Last.fm challenged the request, so it keeps the photos and retries next visit.
-        if (gallery.isNotEmpty()) {
-            store(artistId, metadata.copy(photos = toPhotos(gallery, fallbackPhotos)), now(), language)
-        }
+        store(artistId, metadata, 0, language)
+        val photos = LastFM.getArtistPhotos(client, artistName, language).map(::ArtistPhoto)
+        // Empty and blocked galleries also back off for a day.
+        store(artistId, metadata.copy(photos = photos), now(), language)
     }
 
     private fun store(

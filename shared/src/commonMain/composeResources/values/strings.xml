@@ -5293,13 +5293,7 @@
     <string name="total_views">Total views</string>
     <string name="no_bio_title">No bio available</string>
     <string name="no_bio_hint">This artist doesn\u0027t have a bio yet, but you can help by editing their Last.fm profile.</string>
-    <string name="artist_photo_position">%1$d of %2$d</string>
-    <string name="artist_photo_view_on_lastfm">View on Last.fm</string>
-    <string name="artist_photo_open_original">Open original</string>
     <string name="artist_photo_content_description">Photo of %1$s</string>
-    <string name="artist_photo_uploaded">Uploaded %1$s</string>
-    <string name="artist_photo_view_author">View uploader’s Last.fm profile</string>
-    <string name="artist_photo_details_unavailable">Image details unavailable</string>
     <string name="android_auto_quick_add_playlist">Quick-add playlist</string>
     <string name="android_auto_quick_add_playlist_not_set">Choose a quick-add playlist in Android Auto settings.</string>
 </resources>

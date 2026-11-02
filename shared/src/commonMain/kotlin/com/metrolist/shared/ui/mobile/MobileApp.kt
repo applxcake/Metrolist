@@ -1573,6 +1573,7 @@ fun MobileApp(
 
                             is MobileRoute.Artist -> {
                                 MobileArtistScreen(
+                                    onAbout = { artist, titles -> open(MobileRoute.AboutArtist(artist, titles)) },
                                     artistId = route.id,
                                     fallbackTitle = route.name,
                                     playbackController = playbackController,
@@ -1582,6 +1583,12 @@ fun MobileApp(
                                     onBrowse = { open(MobileRoute.Browse(it)) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                            }
+
+                            is MobileRoute.AboutArtist -> {
+                                Box(Modifier.fillMaxSize().padding(padding)) {
+                                    MobileAboutArtistScreen(route, onBack = ::back)
+                                }
                             }
 
                             is MobileRoute.Playlist -> {

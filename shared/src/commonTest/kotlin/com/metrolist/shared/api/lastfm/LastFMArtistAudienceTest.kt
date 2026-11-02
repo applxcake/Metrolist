@@ -3,6 +3,9 @@ package com.metrolist.shared.api.lastfm
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -15,49 +18,63 @@ import kotlin.test.assertTrue
 
 class LastFMArtistAudienceTest {
     @Test
-    fun challengedArtistOverviewUsesRenderedPageForCatalogMatching() =
+    fun blockedGalleriesSkipPhotosWithoutFallbackOrPagination() =
         runTest {
-            HttpClient(MockEngine { respond("<title>Client Challenge</title>") }).use { client ->
-                val matched =
-                    LastFM.getMatchedArtist(client, "Test Artist", listOf("Only Song")) { url ->
-                        assertEquals("https://www.last.fm/music/Test+Artist", url)
-                        """<html lang="pt-BR"><p class="truncate-4-lines">Artist biography</p><a href="/tag/pop"></a>""" +
-                            """<a href="/music/Test+Artist/_/Only+Song"></a><!--${" ".repeat(10_000)}-->"""
-                    }
-                assertEquals("Artist biography", matched?.page?.bio)
-                assertEquals("pt", matched?.page?.language)
-                assertEquals(listOf("pop"), matched?.page?.tags)
-            }
-        }
-
-    @Test
-    fun onlyChallengedGalleriesUseTheBrowser() =
-        runTest {
-            val gallery = """<li class="image-list-item"><img src="https://lastfm-img.freetls.fastly.net/i/u/avatar170s/abc123"></li>"""
-            for (challenged in listOf(false, true)) {
-                var renders = 0
-                HttpClient(MockEngine { respond(if (challenged) "<title>Client Challenge</title>" else gallery) }).use { client ->
-                    val photos =
-                        LastFM.getArtistPhotos(client, "Sydney Rose") {
-                            renders++
-                            gallery
-                        }
-                    assertEquals(listOf("https://lastfm-img.freetls.fastly.net/i/u/ar0/abc123"), photos)
-                    assertEquals(if (challenged) 1 else 0, renders)
+            for (status in listOf(
+                HttpStatusCode.OK,
+                HttpStatusCode.Forbidden,
+                HttpStatusCode.TooManyRequests,
+                HttpStatusCode.ServiceUnavailable,
+            )) {
+                var requests = 0
+                HttpClient(
+                    MockEngine { request ->
+                        requests++
+                        assertEquals("/music/Artist/+images", request.url.encodedPath)
+                        assertEquals("de", request.headers[HttpHeaders.AcceptLanguage])
+                        assertTrue(request.headers[HttpHeaders.UserAgent].orEmpty().startsWith("Mozilla/5.0"))
+                        assertTrue(request.headers[HttpHeaders.Accept].orEmpty().contains("text/html"))
+                        respond("<title>Client Challenge</title>", status)
+                    },
+                ).use { client ->
+                    assertTrue(LastFM.getArtistPhotos(client, "Artist", "de").isEmpty())
+                    assertEquals(1, requests)
                 }
             }
         }
 
     @Test
-    fun browserTimeoutLeavesGalleryEmptyAndCancellationPropagates() =
+    fun photosRejectUnexpectedContentTypesAndPropagateCancellation() =
         runTest {
-            HttpClient(MockEngine { respond("<title>Client Challenge</title>") }).use { client ->
-                assertTrue(LastFM.getArtistPhotos(client, "Sydney Rose") { null }.isEmpty())
-                assertFailsWith<CancellationException> {
-                    LastFM.getArtistPhotos(client, "Sydney Rose") { throw CancellationException("Screen closed") }
-                }
+            HttpClient(
+                MockEngine {
+                    respond(
+                        """<li class="image-list-item"><img src="https://lastfm-img.freetls.fastly.net/i/u/ar0/photo"></li>""",
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                },
+            ).use { client -> assertTrue(LastFM.getArtistPhotos(client, "Artist").isEmpty()) }
+            HttpClient(MockEngine { throw CancellationException("Screen closed") }).use { client ->
+                assertFailsWith<CancellationException> { LastFM.getArtistPhotos(client, "Artist") }
             }
         }
+
+    @Test
+    fun photosAreBoundedDeduplicatedAndRestrictedToTheImageCdn() {
+        fun image(url: String) = """<li class="image-list-item"><img src="$url"></li>"""
+        val valid = "https://lastfm-img.freetls.fastly.net/i/u/300x300/photo"
+        val html =
+            image(valid) + image(valid) +
+                image("https://evil.example/lastfm-img.freetls.fastly.net/i/u/ar0/photo") +
+                image("http://lastfm-img.freetls.fastly.net/i/u/ar0/photo") +
+                image("https://lastfm-img.freetls.fastly.net/i/u/ar0/$LASTFM_PLACEHOLDER_HASH") +
+                (1..30).joinToString("") { image(valid + it) }
+        val photos = LastFM.extractGalleryPhotos(html)
+        assertEquals(20, photos.size)
+        assertEquals(toFullResolution(valid), photos.first())
+        assertEquals(photos.size, photos.distinct().size)
+        assertTrue(photos.all { it.startsWith("https://lastfm-img.freetls.fastly.net/i/u/ar0/photo") })
+    }
 
     @Test
     fun catalogMatchRequiresSharedTitles() {

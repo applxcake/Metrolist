@@ -26,11 +26,9 @@ class LastFmArtistResponseTest {
             ).use { client ->
                 try {
                     withTimeout(5_000) {
+                        assertNull(LastFM.getArtistInfo(client, "Artist"))
                         assertTrue(LastFM.getArtistPhotos(client, "Artist").isEmpty())
                         assertTrue(LastFM.scrapeArtistPage(client, "Artist").topTitles.isEmpty())
-                        assertNull(
-                            LastFM.getPhotoDetails(client, "https://www.last.fm/music/Artist/+images/0123456789abcdef0123456789abcdef"),
-                        )
                     }
                     assertTrue(channels.isNotEmpty())
                     assertTrue(channels.all { it.isClosedForWrite })

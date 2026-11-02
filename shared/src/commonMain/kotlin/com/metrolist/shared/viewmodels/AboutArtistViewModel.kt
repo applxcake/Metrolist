@@ -14,11 +14,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
-/** A gallery photo and, when it has one, its Last.fm page. */
+/** A cached Last.fm carousel photo. */
 @Serializable
 data class ArtistPhoto(
     val url: String,
-    val pageUrl: String? = null,
 )
 
 @Serializable

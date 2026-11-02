@@ -82,7 +82,6 @@ import com.metrolist.shared.constants.IosOnboardingCompleteKey
 import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastFmArtistCacheJsonKey
-import com.metrolist.shared.constants.LastFmPhotoCacheJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
@@ -558,7 +557,6 @@ class Settings(
     var artistIconSource by preference("YOUTUBE")
     var artistCustomBannersJson by preference("{}")
     var lastFmArtistCacheJson by preference(LastFmArtistCacheJsonKey, "{}")
-    var lastFmPhotoCacheJson by preference(LastFmPhotoCacheJsonKey, "{}")
 
     var listenBrainzToken by preference("")
     var listenBrainzUsername by preference("")
@@ -1250,7 +1248,7 @@ class Settings(
                     "playbackClientHealthJson",
                     "appleMusicArtistCacheJson",
                     LastFmArtistCacheJsonKey,
-                    LastFmPhotoCacheJsonKey,
+                    "lastFmPhotoCacheJson",
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1

@@ -134,6 +134,8 @@ Artist song shelves share a five-row pager across Android, desktop and iOS, so f
 
 The shared artist header shows the subscriber count under the artist name and adapts its action row to the window width. Below 600dp, Subscribe stretches beside icon-only Radio, Shuffle and Play buttons; from 600dp, Subscribe keeps a fixed width and Play shows its label; from 840dp, Radio and Shuffle show labels too. Icon-only buttons keep localized accessibility descriptions. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
 
+About Artist is shared by Android, desktop and iOS. Platform hosts open `AboutArtistContent` and load `AboutArtistViewModel` on navigation. `LastFmArtistCache` holds the daily metadata and first-page photo result, including blocked or empty responses. Photos use the stock Material 3 carousel without a viewer or photo actions. See [Rendering](rendering.md) for request validation and caching.
+
 Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
 
 Android and iOS share the add-to-playlist sheet. Select destination playlists, then tap **Add** to submit the same song batch to each. Completed destinations stay marked while failed destinations retain their progress for retry. Duplicate prompts apply to one song occurrence in one destination; **Skip** continues the batch without adding that occurrence.

@@ -59,6 +59,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
@@ -71,6 +72,7 @@ import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.listState
+import com.metrolist.shared.ui.screens.AboutArtistContent
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.ArtistScreen
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -79,7 +81,9 @@ import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.AboutArtistViewModel
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
+import com.metrolist.shared.viewmodels.artistCatalogTitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -241,6 +245,7 @@ internal fun MobileArtistScreen(
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
     onBack: () -> Unit,
+    onAbout: (ArtistItem, List<String>) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onSongMenu: (YTItem) -> Unit,
     onBrowse: ((MobileBrowseDestination) -> Unit)? = null,
@@ -343,6 +348,9 @@ internal fun MobileArtistScreen(
                 isSongLiked = { songId -> SongLikeState.isLiked(songId) },
                 onLikeSong = { SongLikeState.toggleLike(it) },
                 onBackClick = onBack,
+                onAboutClick = { onAbout(artist, artistCatalogTitles(loaded.sections)) },
+                description = artist.description,
+                aboutImageUrl = artist.banner ?: artist.thumbnail,
                 onMenuClick = { onSongMenu(artist) },
                 onPlayAllClick = { playArtistSongs(false) },
                 onShuffleClick = { playArtistSongs(true) },
@@ -772,5 +780,24 @@ internal fun MobilePodcastScreen(
         },
         contentPadding = PaddingValues(bottom = 88.dp),
         modifier = modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+internal fun MobileAboutArtistScreen(
+    route: MobileRoute.AboutArtist,
+    onBack: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val viewModel = remember(route.artist.id) { AboutArtistViewModel(route.artist.id, route.artist.title, scope) }
+    val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(viewModel, Settings.shared.lastResolvedContentLanguage) {
+        viewModel.load(route.catalogTitles)
+    }
+    AboutArtistContent(
+        artistName = route.artist.title,
+        info = route.artist,
+        uiState = uiState,
+        onBackClick = onBack,
     )
 }

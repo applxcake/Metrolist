@@ -25,6 +25,8 @@ The Swift iOS host does not define separate media context menus. It mounts `Mobi
 
 Desktop menu hosts capture presses with the shared `contextMenuAnchor` modifier, which converts local pointer positions to window coordinates before child click handlers run. Every menu state opened by a host must use that capture, including separate header and item states. Artist shelves share one item state for songs, videos, albums, playlists, related artists, podcasts and episodes.
 
+About Artist photos are display-only carousel items. They do not open a viewer or expose share, download or photo-details menus on Android, desktop or iOS.
+
 ## Collection headers
 
 Playlist and album headers reuse the connected Expressive playback group. Play uses the playlist-play icon without text. Shuffle shows its label when it fits and keeps an accessible icon button at narrower widths. Playlist and album headers place playback on the left and a connected Like, Edit and More button group on the right. The Like button retains its checked state. Search sits at the right end of the sort row above the tracks. Android also retains its top-bar menus for access while scrolled.
