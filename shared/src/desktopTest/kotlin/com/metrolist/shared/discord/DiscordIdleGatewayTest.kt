@@ -4,18 +4,21 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DiscordIdleGatewayTest {
     @Test
     fun savedCredentialsDoNotOpenGatewayWhenPresenceIsDisabled() =
-        runBlocking {
+        runTest {
             val settings =
                 Settings(MapSettings()).apply {
                     enableDiscordIntegration = false
@@ -31,10 +34,10 @@ class DiscordIdleGatewayTest {
                     },
                 )
             try {
-                DiscordRpcManager.init(client)
+                DiscordRpcManager.init(client, StandardTestDispatcher(testScheduler))
                 withTimeout(5_000) { DiscordRpcManager.accessTokenFlow.first { it == "saved-token" } }
                 DiscordRpcManager.reconnectWithToken("replacement-token")
-                delay(100)
+                runCurrent()
                 assertEquals(0, requests.get())
                 assertEquals("replacement-token", DiscordRpcManager.accessTokenFlow.value)
                 assertEquals(DiscordRpcManager.Status.Disconnected, DiscordRpcManager.connectionStatus.value)
