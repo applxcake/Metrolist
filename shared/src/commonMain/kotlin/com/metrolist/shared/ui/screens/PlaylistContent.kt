@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +38,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
-import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
@@ -54,15 +49,15 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
+import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.isDesktop
@@ -158,6 +153,7 @@ fun PlaylistContent(
             updateQuery("")
         }
     }
+    NavigationBackHandler(enabled = isSearchOpen, onBack = toggleSearch)
     val displayedIndices =
         remember(songs, effectiveQuery, onSearchQueryChange == null) {
             if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
@@ -178,7 +174,7 @@ fun PlaylistContent(
         onReorderFinished()
     }
 
-    LaunchedEffect(reorderMode) {
+    LaunchedEffect(reorderMode, isSearchOpen) {
         if (reorderMode && isSearchOpen) {
             setSearchOpen(false)
             updateQuery("")
@@ -189,13 +185,13 @@ fun PlaylistContent(
     val layoutDirection = LocalLayoutDirection.current
 
     Box(modifier = modifier.fillMaxSize()) {
-        CollectionHeaderNavigation(onBackClick, onMoreOptions) {
+        CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
-                LaunchedEffect(isSearchOpen) {
+                LaunchedEffect(isSearchOpen, isWide, loadingHeader) {
                     // Opened from outside the list (top bar) while scrolled away: bring the search bar into view.
-                    if (isSearchOpen && !isWide && listState.layoutInfo.visibleItemsInfo.none { it.key == "search_bar" }) {
+                    if (isSearchOpen && !isWide && listState.layoutInfo.visibleItemsInfo.none { it.key == "order_controls" }) {
                         listState.animateScrollToItem(listOfNotNull(header).size + 1)
                     }
                 }
@@ -271,18 +267,13 @@ fun PlaylistContent(
 
                             // Right Panel: Song List
                             Column(modifier = Modifier.weight(1f)) {
-                                ExpandableSearchBar(
-                                    visible = isSearchOpen,
-                                    query = effectiveQuery,
-                                    onQueryChange = updateQuery,
-                                    onClose = toggleSearch,
-                                    modifier = Modifier.padding(bottom = 12.dp),
-                                )
-
-                                if (loadingHeader == null && (orderControls != null || searchEnabled)) {
-                                    PlaylistSearchRow(
-                                        onToggleSearch = toggleSearch.takeIf { searchEnabled && !reorderMode && searchOpen == null },
+                                if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) {
+                                    InlineSearchRow(
+                                        onSearchToggle = toggleSearch.takeIf { searchEnabled && !reorderMode && searchOpen == null },
                                         isSearchOpen = isSearchOpen,
+                                        query = effectiveQuery,
+                                        onQueryChange = updateQuery,
+                                        onClose = toggleSearch,
                                         orderControls = orderControls,
                                     )
                                 }
@@ -442,24 +433,15 @@ fun PlaylistContent(
                                 }
                             }
 
-                            item(key = "search_bar") {
-                                Box(itemModifier) {
-                                    ExpandableSearchBar(
-                                        visible = isSearchOpen,
-                                        query = effectiveQuery,
-                                        onQueryChange = updateQuery,
-                                        onClose = toggleSearch,
-                                        modifier = controlsModifier.padding(vertical = 8.dp),
-                                    )
-                                }
-                            }
-
-                            if (loadingHeader == null && (orderControls != null || searchEnabled)) {
+                            if (loadingHeader == null && (orderControls != null || searchEnabled || isSearchOpen)) {
                                 item(key = "order_controls") {
                                     Box(itemModifier.then(controlsModifier)) {
-                                        PlaylistSearchRow(
-                                            onToggleSearch = toggleSearch.takeIf { searchEnabled && !reorderMode && searchOpen == null },
+                                        InlineSearchRow(
+                                            onSearchToggle = toggleSearch.takeIf { searchEnabled && !reorderMode && searchOpen == null },
                                             isSearchOpen = isSearchOpen,
+                                            query = effectiveQuery,
+                                            onQueryChange = updateQuery,
+                                            onClose = toggleSearch,
                                             orderControls = orderControls,
                                         )
                                     }
@@ -755,29 +737,6 @@ private fun PlaylistSuggestionItemRow(
                 showThumbnail = true,
                 clickableMetadata = isDesktop,
             )
-        }
-    }
-}
-
-@Composable
-private fun PlaylistSearchRow(
-    onToggleSearch: (() -> Unit)?,
-    isSearchOpen: Boolean,
-    orderControls: (@Composable () -> Unit)?,
-) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { orderControls?.invoke() }
-        if (onToggleSearch != null) {
-            FilledTonalIconButton(
-                onClick = onToggleSearch,
-                modifier = Modifier.size(40.dp),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
-                )
-            }
         }
     }
 }

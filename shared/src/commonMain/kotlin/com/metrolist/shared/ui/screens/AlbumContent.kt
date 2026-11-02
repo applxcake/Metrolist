@@ -47,14 +47,15 @@ import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
-import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
+import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -132,6 +133,7 @@ fun AlbumContent(
             updateQuery("")
         }
     }
+    NavigationBackHandler(enabled = isSearchOpen, onBack = toggleSearch)
     val sortedSongs =
         remember(songs, sortAvailable, sort, sortDirection) {
             if (sortAvailable) songs.sortedForPlaylist(sort, sortDirection) else songs
@@ -153,7 +155,7 @@ fun AlbumContent(
     val layoutDirection = LocalLayoutDirection.current
 
     Box(modifier = modifier.fillMaxSize()) {
-        CollectionHeaderNavigation(onBackClick, onMoreOptions) {
+        CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
@@ -206,29 +208,27 @@ fun AlbumContent(
                             Column(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             ) {
-                                if (sortAvailable) {
-                                    PlaylistOrderControls(
-                                        text = orderText,
-                                        sort = sort,
-                                        sortDirection = sortDirection,
-                                        reorderMode = false,
-                                        canReorder = false,
-                                        onSortChange = { sort = it },
-                                        onSortDirectionChange = { sortDirection = it },
-                                        onReorderModeChange = {},
-                                        modifier = Modifier.padding(vertical = 8.dp),
-                                        onSearchToggle = toggleSearch.takeIf { searchAvailable },
+                                if (sortAvailable || searchAvailable) {
+                                    InlineSearchRow(
                                         isSearchOpen = isSearchOpen,
-                                    )
-                                }
-                                if (searchAvailable) {
-                                    ExpandableSearchBar(
-                                        visible = isSearchOpen,
                                         query = effectiveQuery,
                                         onQueryChange = updateQuery,
                                         onClose = toggleSearch,
-                                        modifier = Modifier.padding(bottom = 16.dp),
-                                    )
+                                        onSearchToggle = toggleSearch.takeIf { searchAvailable },
+                                    ) {
+                                        if (sortAvailable) {
+                                            PlaylistOrderControls(
+                                                text = orderText,
+                                                sort = sort,
+                                                sortDirection = sortDirection,
+                                                reorderMode = false,
+                                                canReorder = false,
+                                                onSortChange = { sort = it },
+                                                onSortDirectionChange = { sortDirection = it },
+                                                onReorderModeChange = {},
+                                            )
+                                        }
+                                    }
                                 }
                                 Box(
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -367,36 +367,29 @@ fun AlbumContent(
                                 }
                             }
 
-                            if (searchAvailable) {
-                                item(key = "search_bar") {
-                                    Box(itemModifier) {
-                                        ExpandableSearchBar(
-                                            visible = isSearchOpen,
+                            if (sortAvailable || searchAvailable) {
+                                item(key = "order_controls") {
+                                    Box(itemModifier.then(controlsModifier)) {
+                                        InlineSearchRow(
+                                            isSearchOpen = isSearchOpen,
                                             query = effectiveQuery,
                                             onQueryChange = updateQuery,
                                             onClose = toggleSearch,
-                                            modifier = controlsModifier.padding(vertical = 8.dp),
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (sortAvailable) {
-                                item(key = "order_controls") {
-                                    Box(itemModifier) {
-                                        PlaylistOrderControls(
-                                            text = orderText,
-                                            sort = sort,
-                                            sortDirection = sortDirection,
-                                            reorderMode = false,
-                                            canReorder = false,
-                                            onSortChange = { sort = it },
-                                            onSortDirectionChange = { sortDirection = it },
-                                            onReorderModeChange = {},
-                                            modifier = controlsModifier.padding(vertical = 8.dp),
-                                            onSearchToggle = if (searchAvailable) toggleSearch else null,
-                                            isSearchOpen = isSearchOpen,
-                                        )
+                                            onSearchToggle = toggleSearch.takeIf { searchAvailable },
+                                        ) {
+                                            if (sortAvailable) {
+                                                PlaylistOrderControls(
+                                                    text = orderText,
+                                                    sort = sort,
+                                                    sortDirection = sortDirection,
+                                                    reorderMode = false,
+                                                    canReorder = false,
+                                                    onSortChange = { sort = it },
+                                                    onSortDirectionChange = { sortDirection = it },
+                                                    onReorderModeChange = {},
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

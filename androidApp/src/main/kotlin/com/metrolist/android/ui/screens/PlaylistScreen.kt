@@ -238,7 +238,6 @@ fun PlaylistScreen(
     var editDescription by remember(playlistInfo?.description) { mutableStateOf(playlistInfo?.description.orEmpty()) }
     var reorderMode by remember(playlistInfo?.id) { mutableStateOf(false) }
     var searchQuery by remember(playlistInfo?.id) { mutableStateOf("") }
-    var searchOpen by remember(playlistInfo?.id) { mutableStateOf(false) }
     val sorting =
         Settings.shared.playlistSongSorting(
             "playlist:$playlistId",
@@ -687,8 +686,6 @@ fun PlaylistScreen(
                     downloadedSongIds = downloadedSongIds,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
-                    searchOpen = searchOpen,
-                    onSearchOpenChange = { searchOpen = it },
                     reorderMode = reorderMode,
                     onArtistClick = onArtistClick,
                     onReorder = { from, to -> viewModel.moveDisplayedSong(from, to, selectedSongs) },
@@ -727,16 +724,6 @@ fun PlaylistScreen(
                                 }
                             },
                             modifier = Modifier.padding(vertical = 8.dp),
-                            onSearchToggle =
-                                if (reorderMode) {
-                                    null
-                                } else {
-                                    {
-                                        if (searchOpen) searchQuery = ""
-                                        searchOpen = !searchOpen
-                                    }
-                                },
-                            isSearchOpen = searchOpen,
                         )
                     },
                     trackTrailingContent =

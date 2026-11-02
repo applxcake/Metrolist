@@ -5,9 +5,11 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +33,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -39,16 +43,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -56,8 +65,97 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.search_songs
+import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun InlineSearchRow(
+    isSearchOpen: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    onSearchToggle: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    orderControls: (@Composable () -> Unit)? = null,
+) {
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = isSearchOpen
+    val searchButtonFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val inputModeManager = LocalInputModeManager.current
+    val isTv = LocalIsTv.current
+    var wasSearchOpen by remember { mutableStateOf(false) }
+    var restoreFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(isSearchOpen) {
+        if (wasSearchOpen && !isSearchOpen) {
+            restoreFocus = isTv || inputModeManager.inputMode == InputMode.Keyboard
+            focusManager.clearFocus()
+        }
+        wasSearchOpen = isSearchOpen
+    }
+    LaunchedEffect(visibility.isIdle, visibility.currentState, restoreFocus) {
+        if (visibility.isIdle && !visibility.currentState && restoreFocus) {
+            if (onSearchToggle != null) searchButtonFocus.requestFocus()
+            restoreFocus = false
+        }
+    }
+    Box(modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
+        AnimatedVisibility(
+            visible = !isSearchOpen,
+            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { orderControls?.invoke() }
+                if (onSearchToggle != null) {
+                    FilledTonalIconButton(
+                        onClick = onSearchToggle,
+                        modifier = Modifier.size(40.dp).focusRequester(searchButtonFocus),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.Search, stringResource(Res.string.search_songs))
+                    }
+                }
+            }
+        }
+        val buttonWidth = with(LocalDensity.current) { 40.dp.roundToPx() }
+        AnimatedVisibility(
+            visibleState = visibility,
+            enter =
+                expandHorizontally(
+                    MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    expandFrom = Alignment.End,
+                    initialWidth = { buttonWidth },
+                ),
+            exit =
+                shrinkHorizontally(
+                    MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    shrinkTowards = Alignment.End,
+                    targetWidth = { buttonWidth },
+                ),
+            modifier = Modifier.clip(RoundedCornerShape(100.dp)),
+        ) {
+            val focusRequester = remember { FocusRequester() }
+            val bringIntoViewRequester = remember { BringIntoViewRequester() }
+            val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+            LaunchedEffect(visibility.isIdle, visibility.currentState) {
+                if (visibility.isIdle && visibility.currentState) focusRequester.requestFocus()
+            }
+            LaunchedEffect(visibility.isIdle, visibility.currentState, imeBottom) {
+                if (visibility.isIdle && visibility.currentState) bringIntoViewRequester.bringIntoView()
+            }
+            CompactSearchBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = stringResource(Res.string.search_songs),
+                focusRequester = focusRequester,
+                onClose = onClose,
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoViewRequester),
+            )
+        }
+    }
+}
 
 @Composable
 fun ExpandableSearchBar(
