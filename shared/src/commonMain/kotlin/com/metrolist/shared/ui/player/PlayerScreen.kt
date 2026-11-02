@@ -1936,6 +1936,7 @@ fun PlayerScreen(
                                             when (playerType) {
                                                 PlayerType.CLASSIC -> {
                                                     VintageClassicControls(
+                                                        playPauseFocusRequester = playPauseFocusRequester,
                                                         text =
                                                             VintageClassicControlsText(
                                                                 repeat = stringResource(Res.string.repeat),
@@ -1988,6 +1989,7 @@ fun PlayerScreen(
 
                                                 PlayerType.VINTAGE -> {
                                                     VintagePlayerControls(
+                                                        playPauseFocusRequester = playPauseFocusRequester,
                                                         text = vintagePlayerControlsText(),
                                                         isShuffled = isShuffleOn,
                                                         onShuffleClick = {

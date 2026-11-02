@@ -481,6 +481,7 @@ internal fun TabletPlayerContent(
                                 if (!isListenTogetherGuest) {
                                     if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC) {
                                         VintagePlayerControls(
+                                            playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
                                             isShuffled = isShuffleOn,
                                             onShuffleClick =
@@ -1260,6 +1261,7 @@ internal fun LandscapePlayerContent(
                             when {
                                 isClassic -> {
                                     VintageClassicControls(
+                                        playPauseFocusRequester = playPauseFocusRequester,
                                         text =
                                             VintageClassicControlsText(
                                                 repeat = stringResource(Res.string.repeat),
@@ -1310,6 +1312,7 @@ internal fun LandscapePlayerContent(
 
                                 isVintage -> {
                                     VintagePlayerControls(
+                                        playPauseFocusRequester = playPauseFocusRequester,
                                         text = vintagePlayerControlsText(),
                                         isShuffled = isShuffleOn,
                                         onShuffleClick = {

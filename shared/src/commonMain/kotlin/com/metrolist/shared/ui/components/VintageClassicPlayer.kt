@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -43,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
 /** Icon colour that stays readable on top of the filled classic player buttons. */
@@ -95,6 +99,7 @@ fun VintageClassicControls(
     modifier: Modifier = Modifier,
     showLoadingIndicator: Boolean = true,
     buttonSize: Dp = 72.dp,
+    playPauseFocusRequester: FocusRequester? = null,
 ) {
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) 24.dp else 36.dp,
@@ -115,7 +120,7 @@ fun VintageClassicControls(
             IconButton(
                 onClick = onToggleRepeat,
                 colors = iconColors,
-                modifier = Modifier.size(48.dp).alpha(if (repeatMode == 0) 0.5f else 1f),
+                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape).alpha(if (repeatMode == 0) 0.5f else 1f),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -131,7 +136,7 @@ fun VintageClassicControls(
                 onClick = { onSkipPrevious?.invoke() },
                 enabled = onSkipPrevious != null,
                 colors = iconColors,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -152,7 +157,10 @@ fun VintageClassicControls(
                     .size(buttonSize)
                     .clip(RoundedCornerShape(playPauseRoundness))
                     .background(buttonColor)
-                    .semantics { contentDescription = playPauseDescription }
+                    .tvFocusHighlight(RoundedCornerShape(playPauseRoundness), color = onButtonColor)
+                    .then(
+                        if (playPauseFocusRequester != null) Modifier.focusRequester(playPauseFocusRequester) else Modifier,
+                    ).semantics { contentDescription = playPauseDescription }
                     .clickable(role = Role.Button, onClick = onTogglePlay),
         ) {
             if (isLoading && showLoadingIndicator) {
@@ -178,7 +186,7 @@ fun VintageClassicControls(
                 onClick = { onSkipNext?.invoke() },
                 enabled = onSkipNext != null,
                 colors = iconColors,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -196,7 +204,7 @@ fun VintageClassicControls(
                     IconButtonDefaults.iconButtonColors(
                         contentColor = if (isLiked) MaterialTheme.colorScheme.error else contentColor,
                     ),
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -286,6 +294,7 @@ private fun VintageCircleButton(
                 .size(40.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(buttonColor)
+                .tvFocusHighlight(CircleShape, color = onButtonColor)
                 .semantics { contentDescription = description }
                 .clickable(role = Role.Button, onClick = onClick),
     ) {
@@ -428,6 +437,7 @@ private fun VintageBottomBarItem(
                     horizontal = if (spec.showLabels) spec.itemPadding else 6.dp,
                     vertical = 8.dp,
                 ),
+            modifier = Modifier.tvFocusHighlight(CircleShape),
             shapes = ButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(VintageBottomBarIconSize))
@@ -448,6 +458,7 @@ private fun VintageBottomBarItem(
                     contentColor = contentColor,
                     disabledContentColor = contentColor.copy(alpha = 0.38f),
                 ),
+            modifier = Modifier.tvFocusHighlight(CircleShape),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(24.dp))
@@ -536,6 +547,7 @@ private fun VintageAudioVideoModeItem(
             modifier
                 .clip(shape)
                 .background(if (selected) selectedColor else Color.Transparent)
+                .tvFocusHighlight(shape, color = iconTint)
                 .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

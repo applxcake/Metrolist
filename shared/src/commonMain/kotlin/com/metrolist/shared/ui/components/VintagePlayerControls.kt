@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,6 +53,7 @@ import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
 data class VintagePlayerControlsText(
@@ -85,6 +89,7 @@ fun VintagePlayerControls(
     onShuffleClick: (() -> Unit)? = null,
     repeatMode: RepeatMode = RepeatMode.OFF,
     onRepeatClick: (() -> Unit)? = null,
+    playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hasSecondaryControls = onShuffleClick != null || onRepeatClick != null
     val haptic = LocalHapticFeedback.current
@@ -146,6 +151,7 @@ fun VintagePlayerControls(
                             contentColor = sideButtonColor.copy(alpha = 0.6f),
                             checkedContentColor = MaterialTheme.colorScheme.primary,
                         ),
+                    modifier = Modifier.tvFocusHighlight(CircleShape),
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) {
                     Icon(
@@ -161,7 +167,7 @@ fun VintagePlayerControls(
                 onClick = { onSkipPrevious?.invoke() },
                 enabled = enabled && onSkipPrevious != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = primaryButtonModifier.size(buttonSize),
+                modifier = primaryButtonModifier.size(buttonSize).tvFocusHighlight(CircleShape),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -180,7 +186,11 @@ fun VintagePlayerControls(
                 modifier =
                     primaryButtonModifier
                         .size(playButtonSize)
-                        .scale(scale.value),
+                        .scale(scale.value)
+                        .tvFocusHighlight(CircleShape)
+                        .then(
+                            if (playPauseFocusRequester != null) Modifier.focusRequester(playPauseFocusRequester) else Modifier,
+                        ),
                 enabled = enabled,
                 interactionSource = interactionSource,
                 shapes = IconButtonDefaults.shapes(),
@@ -210,7 +220,7 @@ fun VintagePlayerControls(
                 onClick = { onSkipNext?.invoke() },
                 enabled = enabled && onSkipNext != null,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = sideButtonColor),
-                modifier = primaryButtonModifier.size(buttonSize),
+                modifier = primaryButtonModifier.size(buttonSize).tvFocusHighlight(CircleShape),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
@@ -234,7 +244,7 @@ fun VintagePlayerControls(
                                     sideButtonColor.copy(alpha = 0.6f)
                                 },
                         ),
-                    modifier = Modifier.semantics { stateDescription = repeatDescription },
+                    modifier = Modifier.tvFocusHighlight(CircleShape).semantics { stateDescription = repeatDescription },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(

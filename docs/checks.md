@@ -29,6 +29,8 @@ For artwork menus, manually check Home shelves (including Keep listening and New
 
 For settings in Android desktop mode and on tablets, check both sides of the 840 dp content-width breakpoint with playback active and dismissed. In the two-pane layout, scroll the left navigation list to Info/About and search results to their last row. Check the last control in a standard detail page and the equalizer. Repeat for Integrations. Both panes must keep their final item above the player bar and system navigation area. Check desktop settings at narrow and wide widths and shared mobile settings on an iPad.
 
+For Android TV player controls, open the mini-player with D-pad OK and confirm Play/Pause receives visible focus. Traverse and activate the playback controls in Classic and Vintage, including shuffle, repeat and like where present. Check Classic's audio/video switch, share/menu actions, Queue, Sleep timer and Lyrics. Repeat in portrait, landscape and tablet layouts, with playback paused, playing and loading; check focus when returning from menus and collapsing/reopening the player.
+
 `.editorconfig` changes run Android and desktop ktlint checks. Flatpak manifest and Makefile changes run manifest parsing and packaging-target dry runs in repository checks.
 
 `make ios-test` parses all Swift host sources with the iOS Simulator SDK on macOS; it requires Xcode command-line tools.
