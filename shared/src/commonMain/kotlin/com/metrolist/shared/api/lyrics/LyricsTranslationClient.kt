@@ -31,7 +31,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -141,10 +140,9 @@ class LyricsTranslationClient(
             for (batch in detectionBatches(nonBlank)) {
                 currentCoroutineContext().ensureActive()
                 val prompt =
-                    "Determine whether any lyric line needs translation to $target. " +
-                        "Return true when at least one line contains meaningful text in a language other than $target. " +
-                        "Do not use the majority or dominant language to decide: songs may mix languages. " +
-                        "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$batch"
+                    "Inspect every passage in every lyric line. " +
+                        foreignPassageInstructions(target) +
+                        " Copy one short matching passage verbatim into foreign_text, or return an empty string if none exists.\n\n$batch"
                 val content =
                     requestStructuredAi(
                         provider = provider,
@@ -162,11 +160,7 @@ class LyricsTranslationClient(
                     ).getOrThrow()
                 val json =
                     parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
-                val needsTranslation =
-                    json["needs_translation"]?.jsonPrimitive?.booleanOrNull
-                        ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
-                        ?: true
-                if (needsTranslation) return Result.success(true)
+                if (hasForeignPassage(json["foreign_text"])) return Result.success(true)
             }
             Result.success(false)
         } catch (e: CancellationException) {
@@ -203,22 +197,19 @@ class LyricsTranslationClient(
                         model = model,
                         systemPrompt = systemPrompt.ifBlank { "You are a fast language detector. Return only the requested JSON object." },
                         userPrompt =
-                            "For each lyric in the lines array, independently decide whether it needs translation to " +
-                                "${languageName(targetLanguage)}. Return a boolean per input in the same order in lines. " +
-                                "Use false for text already in the target language, names, short interjections and empty lines. " +
-                                "Do not let another lyric's language affect the decision.\n\n{\"lines\":$input}",
+                            "Inspect every passage within each lyric independently. " +
+                                foreignPassageInstructions(languageName(targetLanguage)) +
+                                " In lines, return one string per input in the same order: copy one short matching passage verbatim, " +
+                                "or use an empty string if none exists. Do not let another lyric's language affect the decision.\n\n{\"lines\":$input}",
                         schemaName = "lyrics_line_language_detection",
-                        schema = lyricsLinesSchema("boolean"),
-                        maxTokens = 1024,
+                        schema = lyricsLinesSchema(),
+                        maxTokens = 2048,
                         temperature = 0.0,
                     ).getOrThrow()
-                val flags = requireNotNull(parseJsonObjectPayload(content)?.get("lines")?.jsonArray)
-                require(flags.size == batch.size) { "AI detector returned misaligned lyric decisions" }
+                val passages = requireNotNull(parseJsonObjectPayload(content)?.get("lines")?.jsonArray)
+                require(passages.size == batch.size) { "AI detector returned misaligned lyric decisions" }
                 batch.forEachIndexed { index, line ->
-                    decisions[line] =
-                        requireNotNull(
-                            flags[index].jsonPrimitive.takeUnless { it.isString }?.booleanOrNull,
-                        ) { "AI detector returned an invalid decision" }
+                    decisions[line] = hasForeignPassage(passages[index])
                 }
             }
             Result.success(lines.map { decisions[it] ?: false })
@@ -1053,7 +1044,7 @@ class LyricsTranslationClient(
             )
         }
 
-    private fun lyricsLinesSchema(itemType: String = "string"): JsonObject =
+    private fun lyricsLinesSchema(): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
             put(
@@ -1063,7 +1054,7 @@ class LyricsTranslationClient(
                         "lines",
                         buildJsonObject {
                             put("type", JsonPrimitive("array"))
-                            put("items", buildJsonObject { put("type", JsonPrimitive(itemType)) })
+                            put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
                         },
                     )
                 },
@@ -1146,17 +1137,29 @@ class LyricsTranslationClient(
         return Pair(parsedLines, parsedWords)
     }
 
+    private fun foreignPassageInstructions(target: String): String =
+        "Find meaningful text in a language other than $target, even inside a line otherwise written in $target. " +
+            "Do not use the majority or dominant language or a minimum percentage. " +
+            "Check both different scripts and languages sharing a script. " +
+            "A script used by $target is not by itself foreign. Ignore names, short interjections, punctuation and numbers. " +
+            "Text entirely in $target needs no translation."
+
+    // Models may normalize quotes or spacing, so an inexact copy still counts; an extra translated line is cheaper than failing.
+    private fun hasForeignPassage(value: JsonElement?): Boolean =
+        requireNotNull((value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull) {
+            "AI detector returned an invalid foreign passage"
+        }.any(Char::isLetter)
+
     private fun detectionSchema(): JsonObject =
         buildJsonObject {
             put("type", JsonPrimitive("object"))
             put(
                 "properties",
                 buildJsonObject {
-                    put("needs_translation", buildJsonObject { put("type", JsonPrimitive("boolean")) })
-                    put("detected_language", buildJsonObject { put("type", JsonPrimitive("string")) })
+                    put("foreign_text", buildJsonObject { put("type", JsonPrimitive("string")) })
                 },
             )
-            put("required", JsonArray(listOf(JsonPrimitive("needs_translation"), JsonPrimitive("detected_language"))))
+            put("required", JsonArray(listOf(JsonPrimitive("foreign_text"))))
             put("additionalProperties", JsonPrimitive(false))
         }
 
@@ -1194,7 +1197,7 @@ class LyricsTranslationClient(
             "Return exactly $lineCount strings in `lines`, preserving input line order. Empty input lines must stay empty. " +
             "Make translations natural for music listening while staying faithful to meaning, tense, names, punctuation, " +
             "and repeated hooks. " +
-            "If a line is already in the target language or is untranslatable, keep it concise instead of inventing text."
+            "Preserve text already in the target language verbatim, including the target-language parts of mixed lines."
 
     private fun linesAreAligned(
         source: List<String>,

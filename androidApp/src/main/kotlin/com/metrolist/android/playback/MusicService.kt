@@ -433,6 +433,7 @@ class MusicService :
         media3Player =
             MediaSessionPlayer(
                 artworkUri = { mediaArtworkUri(this, it) },
+                currentArtworkUri = { mediaArtworkUri(this, it, isCurrent = true) },
                 musicPlayer = player,
                 repeatMode = _repeatMode,
                 shuffleModeEnabled = _shuffleModeEnabled,
@@ -2251,6 +2252,7 @@ class MusicService :
         serviceScope.cancel()
         contentResolver.unregisterContentObserver(volumeMuteObserver)
         mediaSession?.release()
+        MediaArtworkProvider.currentArtwork = null
         player.release()
         super.onDestroy()
     }

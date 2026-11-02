@@ -36,6 +36,8 @@ The blurred-artwork player background uses a blur radius of 60 and a 50% black o
 
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider checks retained download covers first, then resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
 
+The current media-session cover retains its authorization separately from the bounded queue and browse approvals. Publishing a large queue must not invalidate the current cover before a background notification loads it. Verify automatic advance and rapid skips with the activity backgrounded, both with cached covers and uncached covers, including queues over 2,000 tracks.
+
 Speed Dial titles on Android, desktop and iOS have a dark backing across the full label row, in addition to the artwork gradient. The backing follows the text height so white labels remain legible over bright artwork or embedded titles at larger font scales. Keep the title text and tile actions accessible.
 
 Speed Dial fills recommendations up to 26 media items, reserving the 27th tile for Randomize so a 3×3 layout fits three pages. Stored pins take priority: all 27 supported media pins remain visible, with Randomize as an additional tile when the pin capacity is full. This shared policy applies to Android, desktop and iOS.

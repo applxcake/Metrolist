@@ -42,6 +42,78 @@ import java.util.concurrent.atomic.AtomicInteger
 class MediaArtworkProviderTest {
     @Test
     @OptIn(DelicateCoilApi::class)
+    fun currentArtworkLoadsWithoutAnActivityAfterQueuePublicationEvictsItsApproval() {
+        val context = RuntimeEnvironment.getApplication()
+        val fetchedUrls = mutableListOf<String>()
+        val loader =
+            ImageLoader
+                .Builder(context)
+                .diskCache(null)
+                .components {
+                    add(
+                        object : Interceptor {
+                            override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+                                fetchedUrls += chain.request.data as String
+                                return SuccessResult(
+                                    image = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).asImage(),
+                                    request = chain.request,
+                                    dataSource = DataSource.NETWORK,
+                                )
+                            }
+                        },
+                    )
+                }.build()
+        SingletonImageLoader.setUnsafe(loader)
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+        try {
+            val provider = MediaArtworkProvider()
+            provider.attachInfo(context, ProviderInfo().apply { authority = "${context.packageName}.media-artwork" })
+            val cache = MediaSessionItemCache { mediaArtworkUri(context, it, isCurrent = true) }
+            val songs =
+                List(2_002) { index ->
+                    SongItem(
+                        id = "background-$index",
+                        title = "Song $index",
+                        artists = emptyList(),
+                        album = null,
+                        thumbnail = "https://lh3.googleusercontent.com/background-$index=s512",
+                    )
+                }
+            var previousUri: Uri? = null
+            for (song in songs.take(2)) {
+                val metadata = cache.get(song)!!
+                val uri = metadata.mediaMetadata.artworkUri!!
+                val timeline =
+                    mediaSessionTimeline(
+                        songs.mapIndexed { index, entry -> MusicQueueEntry(index.toLong(), entry) },
+                        songs.indexOf(song),
+                        1_000,
+                        artworkUri = { mediaArtworkUri(context, it) },
+                    )
+                val window = Timeline.Window()
+                repeat(timeline.windowCount) { timeline.getWindow(it, window) }
+                assertSame(metadata, cache.get(song))
+                val bytes = ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri, "r")).use { it.readBytes() }
+                assertEquals(8, BitmapFactory.decodeByteArray(bytes, 0, bytes.size).width)
+                previousUri?.let { expired ->
+                    assertThrows(FileNotFoundException::class.java) { provider.openFile(expired, "r") }
+                }
+                previousUri = uri
+            }
+            assertEquals(songs.take(2).map { it.thumbnail }, fetchedUrls)
+            mediaArtworkUri(context, null, isCurrent = true)
+            assertThrows(FileNotFoundException::class.java) { provider.openFile(previousUri!!, "r") }
+            assertEquals(2, fetchedUrls.size)
+        } finally {
+            MediaArtworkProvider.currentArtwork = null
+            Settings.replaceSharedForTest(null)
+            SingletonImageLoader.reset()
+            loader.shutdown()
+        }
+    }
+
+    @Test
+    @OptIn(DelicateCoilApi::class)
     fun fetchedArtworkRemainsReadableWhenDiskCachingIsDisabledOrAbsent() {
         val context = RuntimeEnvironment.getApplication()
         val directory = Files.createTempDirectory("media-artwork-disabled").toFile()

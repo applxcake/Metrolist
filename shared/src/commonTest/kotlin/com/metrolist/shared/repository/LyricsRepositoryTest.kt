@@ -257,6 +257,63 @@ class LyricsRepositoryTest {
         }
 
     @Test
+    fun automaticTranslationSelectsMixedLinesAndPreservesTargetLanguageLines() =
+        runBlocking {
+            Settings.shared.lyricsAiTranslationEnabled = true
+            Settings.shared.lyricsAiActivationMode = "Automatic"
+            Settings.shared.lyricsAiProvider = "OpenRouter"
+            Settings.shared.lyricsAiTargetLanguage = "en"
+            Settings.shared.lyricsAiApiKey = "test-key"
+            Settings.shared.lyricsRomanizationEnabled = false
+            val mixed = "I will remember this song forever 忘れない"
+            val target = "I will remember this song forever"
+            for (withBackground in listOf(false, true)) {
+                var requests = 0
+                HttpClient(
+                    MockEngine { request ->
+                        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                        val prompt =
+                            body
+                                .getValue("messages")
+                                .jsonArray
+                                .last()
+                                .jsonObject
+                                .getValue("content")
+                                .jsonPrimitive.content
+                        val input =
+                            Json
+                                .parseToJsonElement(prompt.substringAfter("\n\n"))
+                                .jsonObject
+                                .getValue("lines")
+                                .jsonArray
+                        val sources = input.map { it.jsonPrimitive.content }
+                        val payload =
+                            if (requests++ == 0) {
+                                assertEquals(listOf(mixed, target), sources)
+                                """{"lines":["忘れない",""]}"""
+                            } else {
+                                assertEquals(listOf(mixed), sources)
+                                """{"lines":["I will remember this song forever, I will not forget"]}"""
+                            }
+                        respond("{\"choices\":[{\"message\":{\"content\":${JsonPrimitive(payload)}}}]}")
+                    },
+                ).use { client ->
+                    val repository = LyricsRepository(FakeLyricsFetcher(emptyMap()), LyricsTranslationClient(client))
+                    val entries =
+                        listOf(
+                            LyricsEntry(0, mixed, backgroundText = target.takeIf { withBackground }),
+                            LyricsEntry(1000, target),
+                        )
+                    val result = repository.enrichLyricsEntries("song", entries)
+                    assertEquals("I will remember this song forever, I will not forget", result[0].translatedText)
+                    assertNull(result[0].backgroundTranslatedText)
+                    assertEquals(entries[1], result[1])
+                    assertEquals(2, requests)
+                }
+            }
+        }
+
+    @Test
     fun mainAndBackgroundVocalsTranslateIndependently() =
         runBlocking {
             Settings.shared.lyricsAiTranslationEnabled = true
@@ -291,7 +348,9 @@ class LyricsRepositoryTest {
                             if (requests++ == 0) {
                                 assertTrue(prompt.contains("Hello"))
                                 assertTrue(prompt.contains("Goodbye"))
-                                "{\"lines\":[$mainNeeded,$backgroundNeeded]}"
+                                "{\"lines\":${JsonArray(
+                                    listOf(if (mainNeeded) "Hello" else "", if (backgroundNeeded) "Goodbye" else "").map(::JsonPrimitive),
+                                )}}"
                             } else {
                                 val input =
                                     Json
@@ -1926,24 +1985,24 @@ class LyricsRepositoryTest {
                     translationLanguage = "fr",
                     translationMode = "Literal",
                     translationSourceHash = "source",
-                    translationConfigKey = "v4|config",
+                    translationConfigKey = "v5|config",
                     translationNotNeeded = true,
                 )
 
-            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "v4|config")
+            val cached = repository.readCachedTranslation(entity, "fr", "Literal", "source", "v5|config")
 
             assertNotNull(cached)
             assertNull(cached.result)
-            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v4|config"))
-            assertNull(repository.readCachedTranslation(entity, "fr", "Literal", "source", "v4|config", allowNotNeeded = false))
-            for (version in listOf("v2", "v3")) {
+            assertNull(repository.readCachedTranslation(entity, "de", "Literal", "source", "v5|config"))
+            assertNull(repository.readCachedTranslation(entity, "fr", "Literal", "source", "v5|config", allowNotNeeded = false))
+            for (version in listOf("v2", "v3", "v4")) {
                 assertNull(
                     repository.readCachedTranslation(
                         entity.copy(translationConfigKey = "$version|config"),
                         "fr",
                         "Literal",
                         "source",
-                        "v4|config",
+                        "v5|config",
                     ),
                 )
             }
@@ -1966,7 +2025,7 @@ class LyricsRepositoryTest {
                     translationConfigKey = "v2|config",
                 )
 
-            for (version in listOf("v2", "v3")) {
+            for (version in listOf("v2", "v3", "v4")) {
                 val legacy = entity.copy(translationConfigKey = "$version|config")
                 val cached =
                     repository.readCachedTranslation(
@@ -1974,12 +2033,12 @@ class LyricsRepositoryTest {
                         "fr",
                         "Literal",
                         "source",
-                        "v4|config",
+                        "v5|config",
                         sourceLines = listOf("lyrics"),
                     )
 
                 assertEquals(listOf("one"), assertNotNull(cached).result?.translatedLines)
-                assertNull(repository.readCachedTranslation(legacy, "fr", "Literal", "source", "v4|other-config"))
+                assertNull(repository.readCachedTranslation(legacy, "fr", "Literal", "source", "v5|other-config"))
             }
         }
     }

@@ -55,12 +55,12 @@ class LyricsPersistenceTest {
             val responses =
                 ArrayDeque(
                     listOf(
-                        "{\"lines\":[false,true]}",
+                        """{"lines":["","Goodbye"]}""",
                         "{\"lines\":[\"Au revoir\"]}",
-                        "{\"lines\":[false,true]}",
+                        """{"lines":["","Good night"]}""",
                         "{\"lines\":[\"Bonne nuit\"]}",
                         "{\"lines\":[\"Salut\",\"Bonne nuit\"]}",
-                        "{\"lines\":[false,false]}",
+                        """{"lines":["",""]}""",
                         "{\"lines\":[\"Salut\",\"À bientôt\"]}",
                     ),
                 )
@@ -74,9 +74,24 @@ class LyricsPersistenceTest {
                     },
                 )
             try {
-                database.dao().saveLyrics(LyricsEntity("song", "source", "Local"))
                 var repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
                 val original = listOf(LyricsEntry(1000, "Bonjour", backgroundText = "Goodbye"))
+                database.dao().saveLyrics(
+                    LyricsEntity(
+                        "song",
+                        "source",
+                        "Local",
+                        translatedLyrics = """METROLIST_TRANSLATION_V2:{"lines":["Bonjour","Old translation"]}""",
+                        translationLanguage = "fr",
+                        translationMode = "Literal",
+                        translationSourceHash = "Bonjour\nGoodbye".hashCode().toString(),
+                        translationConfigKey =
+                            repository.buildTranslationConfigKey().replaceFirst("v5|", "v4|") + "|vocals-v1|false",
+                    ),
+                )
+                val offline = repository.enrichLyricsEntries("song", original, allowRemoteTranslation = false)
+                assertEquals("Old translation", offline.single().backgroundTranslatedText)
+                assertEquals(0, requests)
                 val translated = repository.enrichLyricsEntries("song", original)
                 assertNull(translated.single().translatedText)
                 assertEquals("Au revoir", translated.single().backgroundTranslatedText)

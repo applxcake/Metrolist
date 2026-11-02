@@ -311,6 +311,7 @@ internal class AndroidQueueCoordinator(
                     title = queueTitle,
                     finite = finite ?: true,
                     enabled = shuffleEnabled,
+                    preserveHistory = shuffleModeEnabled != true,
                     positionMs = startPositionMs,
                 ),
             )
@@ -325,7 +326,7 @@ internal class AndroidQueueCoordinator(
                 startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
-            if (shuffleEnabled) player.toggleShuffle()
+            if (shuffleEnabled) player.toggleShuffle(preserveHistory = shuffleModeEnabled != true)
             _shuffleModeEnabled.value = player.isShuffleEnabled
         }
     }
