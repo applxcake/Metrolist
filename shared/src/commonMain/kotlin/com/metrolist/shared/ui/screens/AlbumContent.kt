@@ -490,6 +490,7 @@ fun AlbumContent(
         if (showPlayback) {
             MediaPlaybackButtons(
                 listState = listState,
+                hidden = isSearchOpen,
                 onPlayAllClick = { onPlayAll(displayedSongs) },
                 onShuffleClick = { onShuffle(displayedSongs) },
                 playLabel = text.play,

@@ -48,6 +48,7 @@ fun MediaPlaybackButtons(
     modifier: Modifier = Modifier,
     showPlayback: Boolean = true,
     onAddSong: (() -> Unit)? = null,
+    hidden: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(true) }
     val threshold = with(LocalDensity.current) { FabToggleDistance.toPx() }
@@ -80,7 +81,7 @@ fun MediaPlaybackButtons(
         }
     }
     AnimatedVisibility(
-        visible = !nearEnd,
+        visible = !nearEnd && !hidden,
         modifier = modifier,
         enter = slideInHorizontally { it * 2 } + fadeIn(),
         exit = slideOutHorizontally { it * 2 } + fadeOut(),
