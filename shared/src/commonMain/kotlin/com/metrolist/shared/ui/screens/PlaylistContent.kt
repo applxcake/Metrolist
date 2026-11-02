@@ -580,6 +580,7 @@ fun PlaylistContent(
         }
         if (showPlayback || onAddSong != null) {
             MediaPlaybackButtons(
+                listState = listState,
                 onPlayAllClick = onPlayAll,
                 onShuffleClick = onShuffle,
                 playLabel = text.play,
