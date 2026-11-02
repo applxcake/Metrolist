@@ -3,7 +3,6 @@ package com.metrolist.shared.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
@@ -47,24 +47,23 @@ fun CollectionInfoCard(
     }
 }
 
-val CollectionHeaderNavigationWidth = CollectionHeaderHorizontalPadding + 48.dp
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CollectionHeaderNavigation(
     onBackClick: (() -> Unit)?,
+    horizontalPadding: Dp = CollectionHeaderHorizontalPadding,
     content: @Composable () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
         if (onBackClick != null) {
             IconButton(
                 onClick = onBackClick,
-                modifier = Modifier.padding(start = CollectionHeaderHorizontalPadding, top = 16.dp).size(48.dp),
+                modifier = Modifier.padding(start = horizontalPadding, top = 16.dp, bottom = 8.dp).size(48.dp),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
             }
         }
-        Box(Modifier.weight(1f)) { content() }
+        Box { content() }
     }
 }

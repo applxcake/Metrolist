@@ -53,7 +53,6 @@ import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
-import com.metrolist.shared.ui.components.CollectionHeaderNavigationWidth
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
@@ -188,14 +187,6 @@ fun PlaylistContent(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (isLoading) {
-                Box(
-                    Modifier.fillMaxWidth().padding(top = contentPadding.calculateTopPadding(), bottom = 8.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    ContainedLoadingIndicator()
-                }
-            }
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
@@ -430,7 +421,7 @@ fun PlaylistContent(
                             val headerPadding = if (isMedium) 24.dp else CollectionHeaderHorizontalPadding
                             val controlsModifier =
                                 Modifier.padding(
-                                    start = headerPadding + if (onBackClick != null) CollectionHeaderNavigationWidth else 0.dp,
+                                    start = headerPadding,
                                     end = headerPadding,
                                 )
                             val itemModifier =
@@ -455,7 +446,7 @@ fun PlaylistContent(
 
                             item(key = "header") {
                                 Box(itemModifier) {
-                                    CollectionHeaderNavigation(onBackClick) {
+                                    CollectionHeaderNavigation(onBackClick, horizontalPadding = headerPadding) {
                                         if (loadingHeader != null) {
                                             loadingHeader()
                                         } else {
@@ -603,6 +594,11 @@ fun PlaylistContent(
                     }
                 }
             }
+        }
+        if (isLoading) {
+            ContainedLoadingIndicator(
+                Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
+            )
         }
         // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
         selectionControls?.let { bar ->

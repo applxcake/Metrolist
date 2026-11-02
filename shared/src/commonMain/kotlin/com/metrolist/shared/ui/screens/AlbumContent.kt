@@ -49,7 +49,6 @@ import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
-import com.metrolist.shared.ui.components.CollectionHeaderNavigationWidth
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -353,7 +352,7 @@ fun AlbumContent(
                         val headerPadding = if (isMedium) 24.dp else CollectionHeaderHorizontalPadding
                         val controlsModifier =
                             Modifier.padding(
-                                start = headerPadding + if (onBackClick != null) CollectionHeaderNavigationWidth else 0.dp,
+                                start = headerPadding,
                                 end = headerPadding,
                             )
                         val itemModifier =
@@ -378,7 +377,7 @@ fun AlbumContent(
 
                         item(key = "header") {
                             Box(itemModifier) {
-                                CollectionHeaderNavigation(onBackClick) {
+                                CollectionHeaderNavigation(onBackClick, horizontalPadding = headerPadding) {
                                     AlbumHeader(
                                         album = album,
                                         songs = songs,
