@@ -22,7 +22,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -295,7 +295,7 @@ class HomePageParsingTest {
 
     @Test
     fun homeAndLibraryShareRequestsAndCacheConfirmedOwnership() =
-        runBlocking {
+        runTest {
             val playlistStarted = CompletableDeferred<Unit>()
             val releasePlaylist = CompletableDeferred<Unit>()
             val engine =
@@ -323,16 +323,14 @@ class HomePageParsingTest {
             try {
                 val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" }
                 val repository = YouTubeRepository(innerTube)
-                withTimeout(5_000L) {
-                    val library = async { repository.getCompleteLibraryItemsResult() }
-                    playlistStarted.await()
-                    val home = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
-                    releasePlaylist.complete(Unit)
-                    assertTrue(library.await().complete)
-                    val playlists = home.await()
-                    assertTrue(playlists.complete)
-                    assertTrue(assertIs<PlaylistItem>(playlists.items.single()).isEditable)
-                }
+                val library = async { repository.getCompleteLibraryItemsResult() }
+                playlistStarted.await()
+                val home = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
+                releasePlaylist.complete(Unit)
+                assertTrue(library.await().complete)
+                val playlists = home.await()
+                assertTrue(playlists.complete)
+                assertTrue(assertIs<PlaylistItem>(playlists.items.single()).isEditable)
 
                 fun requestsFor(browseId: String) =
                     engine.requestHistory.count {
@@ -354,7 +352,7 @@ class HomePageParsingTest {
 
     @Test
     fun cancelledPlaylistOwnerDoesNotCancelItsWaiter() =
-        runBlocking {
+        runTest {
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             val client =
@@ -367,14 +365,12 @@ class HomePageParsingTest {
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
-                withTimeout(5_000) {
-                    val owner = async { repository.getUserPlaylistsResult() }
-                    started.await()
-                    val waiter = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
-                    owner.cancel()
-                    release.complete(Unit)
-                    assertTrue(waiter.await().complete)
-                }
+                val owner = async { repository.getUserPlaylistsResult() }
+                started.await()
+                val waiter = async(start = CoroutineStart.UNDISPATCHED) { repository.getUserPlaylistsResult() }
+                owner.cancel()
+                release.complete(Unit)
+                assertTrue(waiter.await().complete)
             } finally {
                 client.close()
             }
@@ -382,7 +378,7 @@ class HomePageParsingTest {
 
     @Test
     fun independentLibraryFeedsStartBeforeAnyCompletes() =
-        runBlocking {
+        runTest {
             val started = mutableSetOf<String>()
             val mutex = Mutex()
             val allStarted = CompletableDeferred<Unit>()
@@ -407,7 +403,7 @@ class HomePageParsingTest {
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=session" })
-                withTimeout(5_000) { assertTrue(repository.getCompleteLibraryItemsResult().complete) }
+                assertTrue(repository.getCompleteLibraryItemsResult().complete)
                 assertEquals(5, started.size)
             } finally {
                 client.close()
