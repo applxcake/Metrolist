@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
@@ -49,7 +50,7 @@ class BrowseConcurrencyTest {
                                                 (request.body as TextContent).text,
                                             ).jsonObject["continuation"]
                                             ?.jsonPrimitive
-                                            ?.content
+                                            ?.contentOrNull
                                     if (token == null || token == "home") {
                                         respond(page(home), headers = headersOf(HttpHeaders.ContentType, "application/json"))
                                     } else {
@@ -75,7 +76,7 @@ class BrowseConcurrencyTest {
                             } else {
                                 repository.getBrowsePageData("browse").sections
                             }
-                        assertEquals(3, peak)
+                        assertEquals(3, peak, "Continuation requests: $requests")
                         assertEquals(300L, testScheduler.currentTime - started)
                         assertEquals((0..4).map { "shelf-$it" }, requests)
                         assertEquals((0..4).map { "Shelf $it" }, sections.map { it.title })
@@ -108,7 +109,7 @@ class BrowseConcurrencyTest {
                                             (request.body as TextContent).text,
                                         ).jsonObject["continuation"]
                                         ?.jsonPrimitive
-                                        ?.content
+                                        ?.contentOrNull
                                 if (token == null) {
                                     respond(page(false), headers = headersOf(HttpHeaders.ContentType, "application/json"))
                                 } else {
