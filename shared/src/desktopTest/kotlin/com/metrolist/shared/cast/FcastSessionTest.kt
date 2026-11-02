@@ -21,7 +21,7 @@ class FcastSessionTest {
     @Test
     fun loadingPreservesReceiverVolumeUntilExplicitAdjustment() =
         runBlocking {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
                 val received =
                     async(Dispatchers.IO) {

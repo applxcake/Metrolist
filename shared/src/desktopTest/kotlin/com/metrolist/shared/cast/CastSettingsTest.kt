@@ -6,7 +6,6 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -23,7 +22,7 @@ class CastSettingsTest {
     fun disabledCastNeverCreatesDiscoveryOrConnectsAnyProtocol() =
         runBlocking {
             val settings = Settings(MapSettings()).apply { castEnabled = false }
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var discoveryCreations = 0
             val manager =
                 JvmCastManager(
@@ -66,7 +65,7 @@ class CastSettingsTest {
     @Test
     fun restartingDiscoveryDropsOldDevicesAndRetainsPendingErrors() =
         runBlocking {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var found: ((CastDevice) -> Unit)? = null
             val discovery =
                 object : MdnsCastDiscovery {
@@ -119,7 +118,7 @@ class CastSettingsTest {
     fun disablingStopsDiscoveryClearsDevicesAndAllowsLaterReenable() =
         runBlocking {
             val settings = Settings(MapSettings())
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var started = CompletableDeferred<Unit>()
             val stopped = CompletableDeferred<Unit>()
             val discovery =

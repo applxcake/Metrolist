@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -21,7 +21,6 @@ import java.net.Socket
 import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -39,7 +38,7 @@ class DlnaSessionTest {
         runBlocking {
             Receiver(protocol).use { receiver ->
                 receiver.volume = 20
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
                 val manager = manager(scope, Settings(MapSettings()))
                 try {
                     assertTrue(manager.cast(receiver.device, media, 0L, true, 1f))
@@ -63,7 +62,7 @@ class DlnaSessionTest {
     fun loadPreservesVolumeAndOptionalVolumeFailuresDoNotEndPlayback() =
         runBlocking {
             Receiver().use { receiver ->
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
                 val manager = manager(scope, Settings(MapSettings()))
                 try {
                     assertTrue(manager.cast(receiver.device, media, 42_000L, true, 0.376f))
@@ -77,15 +76,15 @@ class DlnaSessionTest {
                     manager.setVolume(0.9f)
                     assertTrue(manager.state.value.isConnected)
                     withTimeout(12_000L) {
-                        while (receiver.failedVolumePolls.get() < 6) delay(50L)
+                        receiver.failedVolumePolls.first { it >= 6 }
                     }
                     assertTrue(manager.state.value.isConnected)
                     assertTrue(manager.state.value.isPlaying)
                     assertEquals(0.37f, manager.state.value.volume)
                     manager.showError(CastError.UNSUPPORTED_STREAM)
-                    val polls = receiver.failedVolumePolls.get()
+                    val polls = receiver.failedVolumePolls.value
                     withTimeout(3_000L) {
-                        while (receiver.failedVolumePolls.get() == polls) delay(50L)
+                        receiver.failedVolumePolls.first { it > polls }
                     }
                     assertEquals(CastError.UNSUPPORTED_STREAM, manager.state.value.error)
                     manager.disconnect()
@@ -126,7 +125,7 @@ class DlnaSessionTest {
     fun supersededHandoffStopsTheReceiverWithoutPublishingAConnection() =
         runBlocking {
             Receiver().use { receiver ->
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
                 val manager = manager(scope, Settings(MapSettings()))
                 val current = AtomicBoolean(true)
                 receiver.onPlay = { current.set(false) }
@@ -146,7 +145,7 @@ class DlnaSessionTest {
     fun cancelledReplacementClosesItsProxyAndAllowsAnotherReplacement() =
         runBlocking {
             Receiver().use { receiver ->
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val scope = CoroutineScope(coroutineContext + SupervisorJob())
                 val manager = manager(scope, Settings(MapSettings()))
                 try {
                     assertTrue(manager.cast(receiver.device, media, 0L, true, 1f))
@@ -189,7 +188,7 @@ class DlnaSessionTest {
     ) : AutoCloseable {
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val actions = CopyOnWriteArrayList<String>()
-        val failedVolumePolls = AtomicInteger()
+        val failedVolumePolls = MutableStateFlow(0)
 
         @Volatile var onPlay: () -> Unit = {}
 
@@ -251,7 +250,7 @@ class DlnaSessionTest {
                             }
 
                             "GetVolume" -> {
-                                if (failed) failedVolumePolls.incrementAndGet()
+                                if (failed) failedVolumePolls.value++
                             }
                         }
                         when (action) {

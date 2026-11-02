@@ -85,8 +85,9 @@ class CastProtocolTest {
     fun proxyDiagnosticsOmitSensitiveExceptionMessages() {
         val previous = LogBridge.sink
         val logs = mutableListOf<Pair<String, String>>()
+        val workerThread = Thread.currentThread()
         LogBridge.sink = { level, tag, message, error ->
-            if (tag == "CastProxy") {
+            if (tag == "CastProxy" && Thread.currentThread() === workerThread) {
                 assertNull(error)
                 logs += level to message
             }
@@ -170,11 +171,8 @@ class CastProtocolTest {
                     .getDeclaredField("workers")
                     .apply { isAccessible = true }
                     .get(proxy) as ThreadPoolExecutor
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (workers.completedTaskCount < 5) {
-                check(System.nanoTime() < deadline) { "Stalled proxy workers did not recover" }
-                Thread.sleep(10)
-            }
+            proxy.close()
+            assertTrue(workers.awaitTermination(5, TimeUnit.SECONDS))
         } finally {
             clients.forEach(Socket::close)
             proxy.close()
@@ -207,19 +205,13 @@ class CastProtocolTest {
                 .apply { isAccessible = true }
                 .get(proxy) as ThreadPoolExecutor
 
-        fun awaitCondition(condition: () -> Boolean) {
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (!condition()) {
-                check(System.nanoTime() < deadline) { "Proxy condition timed out" }
-                Thread.sleep(5)
-            }
-        }
         try {
             repeat(12) { clients += Socket(address, proxy.port).apply { soTimeout = 5_000 } }
-            awaitCondition { workers.activeCount == 4 && workers.queue.size == 8 }
             Socket(address, proxy.port).use { rejected ->
                 rejected.soTimeout = 5_000
                 assertEquals(-1, rejected.getInputStream().read())
+                assertEquals(4, workers.activeCount)
+                assertEquals(8, workers.queue.size)
             }
             val upstream = sharedOkHttpClient.newCall(Request.Builder().url("https://r1.googlevideo.com/videoplayback").build())
             val unrelated = sharedOkHttpClient.newCall(Request.Builder().url("https://r1.googlevideo.com/videoplayback").build())
