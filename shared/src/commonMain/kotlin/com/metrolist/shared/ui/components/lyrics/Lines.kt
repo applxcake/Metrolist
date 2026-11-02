@@ -864,7 +864,7 @@ internal fun InlineLyricsLine(
         )
     val lineLook = remember(entry) { LineLookState(lineLookTarget) }
     LaunchedEffect(lineLook, lineLookTarget) {
-        lineLook.animateTo(lineLookTarget, if (isActive) staggerDurationMs else LINE_VISIBILITY_MS, scaleStaggerDurationMs)
+        lineLook.animateTo(lineLookTarget, staggerDurationMs, scaleStaggerDurationMs)
     }
     val lineColor = remember(textColor, lineLook) { ColorProducer { textColor.copy(alpha = lineLook.alpha) } }
     val isWordSynced = isWordAnimEnabled && !mainWords.isNullOrEmpty()

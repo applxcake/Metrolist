@@ -284,7 +284,7 @@ class LyricsDeadlinePositionTest {
     @Test
     fun captionDeadlinesIncludeEndsAndTrailingVisibilityWithoutOverflow() {
         val lyrics = listOf(LyricsEntry(1_000L, "First", endTime = 2_000L), LyricsEntry(10_000L, "Last"))
-        assertEquals(listOf(1_000L, 2_001L, 10_000L, 15_001L, 17_001L), buildCaptionLyricsDeadlines(lyrics, 5_000L))
+        assertEquals(listOf(901L, 1_000L, 2_001L, 9_901L, 10_000L, 15_001L, 17_001L), buildCaptionLyricsDeadlines(lyrics, 5_000L))
         assertTrue(buildCaptionLyricsDeadlines(lyrics, null).all { it >= 0L })
         val deadlines = buildCaptionLyricsDeadlines(lyrics, 5_000L)
         var publishedPosition = 0L

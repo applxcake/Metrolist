@@ -1815,11 +1815,7 @@ internal fun LaunchLineColorAnimations(
             withContext(FixedMotionDurationScale) {
                 animState.colorState.animateTo(
                     targetCS,
-                    if (targetCS == 1f) {
-                        tween(LINE_RELEASE_MS, easing = LinearOutSlowInEasing)
-                    } else {
-                        spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy)
-                    },
+                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
@@ -1833,19 +1829,12 @@ internal fun LaunchLineColorAnimations(
             withContext(FixedMotionDurationScale) {
                 animState.simpleState.animateTo(
                     targetSS,
-                    if (targetSS == 0f) {
-                        tween(LINE_RELEASE_MS, easing = LinearOutSlowInEasing)
-                    } else {
-                        spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy)
-                    },
+                    spring(stiffness = 200f, dampingRatio = Spring.DampingRatioNoBouncy),
                 )
             }
         }
     }
 }
-
-// A finished line must dim before the next line is visibly sung, even when their timings overlap.
-private const val LINE_RELEASE_MS = 250
 
 internal fun Modifier.lyricsWordCanvasLayout(
     mainText: String,

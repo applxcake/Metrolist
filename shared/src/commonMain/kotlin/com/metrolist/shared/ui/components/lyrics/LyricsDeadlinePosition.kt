@@ -185,6 +185,7 @@ internal fun buildCaptionLyricsDeadlines(
 ): List<Long> =
     buildSet {
         for ((index, line) in lyrics.withIndex()) {
+            add(line.time - LyricsUtils.LINE_SELECTION_LOOK_AHEAD_MS + 1L)
             add(line.time)
             val end = LyricsUtils.getLineEndTime(line, lyrics.getOrNull(index + 1), finalLineDurationMs)
             add(end + 1L)

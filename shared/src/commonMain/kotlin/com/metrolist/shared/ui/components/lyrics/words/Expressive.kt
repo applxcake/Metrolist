@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.components.lyrics.words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -137,7 +139,18 @@ internal fun ExpressiveWordAnimation(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
+    useFixedTone: Boolean = true,
 ) {
+    val tone =
+        if (useFixedTone) {
+            MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
+        } else {
+            expressiveAccent
+        }
+    val toneLineColor: () -> Color = remember(tone, lineColor) { { tone.copy(alpha = lineColor().alpha) } }
+    val expressiveAccent = tone
+    val lineColor = toneLineColor
+
     val useOgRtlEngine = remember(mainText) { mainText.containsRtl() || mainText.containsJoinedIndic() }
     if (useOgRtlEngine) {
         OgRtlExpressiveWordAnimation(
@@ -289,8 +302,10 @@ internal fun ExpressiveWordAnimation(
                 val dur = ((word.endTime - word.startTime) * 1000.0).toFloat()
                 val wordLenText = word.text.length.coerceAtLeast(1)
                 val impactRatio = dur / wordLenText
-                (((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                    ((dur - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f).coerceIn(0f, 1f)
+                (
+                    ((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
+                        ((dur - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f
+                ).coerceIn(0f, 1f)
             }
         }
 
@@ -388,7 +403,11 @@ internal fun ExpressiveWordAnimation(
                 var currentPos = 0
                 var clCursor = 0
                 effectiveWords.forEachIndexed { wordIdx, word ->
-                    val rawWordText = word.text.stripBidiControls().replace('\u00A0', ' ').trimEnd(' ')
+                    val rawWordText =
+                        word.text
+                            .stripBidiControls()
+                            .replace('\u00A0', ' ')
+                            .trimEnd(' ')
                     if (rawWordText.isEmpty()) return@forEachIndexed
                     var indexInMain = formattedMainText.indexOf(rawWordText, currentPos, ignoreCase = true)
                     if (indexInMain == -1 && currentPos < formattedMainText.length) {
@@ -820,9 +839,18 @@ internal fun ExpressiveWordAnimation(
                     val glowShadow = if (wordIdx != -1) wordGlowShadows[wordIdx] ?: LyricsClearShadow else LyricsClearShadow
                     val glyphBrush: Brush =
                         when {
-                            wordIdx == -1 -> unlitBrush
-                            isWordSung || charLp > 0.99f -> pastBrush
-                            charLp <= 0f -> wordBaseBrushes[wordIdx] ?: unlitBrush
+                            wordIdx == -1 -> {
+                                unlitBrush
+                            }
+
+                            isWordSung || charLp > 0.99f -> {
+                                pastBrush
+                            }
+
+                            charLp <= 0f -> {
+                                wordBaseBrushes[wordIdx] ?: unlitBrush
+                            }
+
                             else -> {
                                 val fXL = cWidth * charLp
                                 val eW = (cWidth * 0.45f).coerceAtLeast(1f)
