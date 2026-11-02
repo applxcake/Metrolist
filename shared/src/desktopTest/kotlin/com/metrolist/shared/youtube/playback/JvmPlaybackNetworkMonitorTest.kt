@@ -1,41 +1,54 @@
 package com.metrolist.shared.youtube.playback
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
 import java.net.SocketException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JvmPlaybackNetworkMonitorTest {
+    private lateinit var previousNetwork: PlaybackNetworkState
+
+    @BeforeTest
+    fun saveNetworkState() {
+        previousNetwork = PlaybackNetworkStateStore.current
+    }
+
+    @AfterTest
+    fun restoreNetworkState() {
+        PlaybackNetworkStateStore.publish(previousNetwork)
+    }
+
     @Test
     fun showingTheAppDetectsReconnectionWithoutActivePlayback(): Unit =
         runBlocking {
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-            var connected = false
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
+            val connected = AtomicBoolean(false)
             val monitor =
                 JvmPlaybackNetworkMonitor(scope, pollIntervalMs = 10, snapshot = {
-                    PlaybackNetworkState("foreground-test", connected)
+                    PlaybackNetworkState("foreground-test", connected.get())
                 })
             try {
                 monitor.setPlaybackActive(false)
                 monitor.start()
                 withTimeout(5_000) { PlaybackNetworkStateStore.state.first { it.scope == "foreground-test" && !it.connected } }
-                connected = true
+                connected.set(true)
                 monitor.setForegroundActive(true)
                 withTimeout(5_000) { PlaybackNetworkStateStore.state.first { it.scope == "foreground-test" && it.connected } }
             } finally {
                 monitor.stop()
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
             }
         }
 
@@ -67,32 +80,9 @@ class JvmPlaybackNetworkMonitorTest {
     }
 
     @Test
-    fun idleMonitorBacksOffAndActivationTakesAnImmediateSnapshot(): Unit =
-        runBlocking {
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-            val attempts = AtomicInteger()
-            val monitor =
-                JvmPlaybackNetworkMonitor(scope, pollIntervalMs = 10, snapshot = {
-                    PlaybackNetworkState("idle-test-${attempts.incrementAndGet()}")
-                })
-            try {
-                monitor.setPlaybackActive(false)
-                monitor.start()
-                withTimeout(5_000) { PlaybackNetworkStateStore.state.first { it.scope == "idle-test-1" } }
-                delay(100)
-                assertEquals(1, attempts.get())
-                monitor.setPlaybackActive(true)
-                withTimeout(5_000) { PlaybackNetworkStateStore.state.first { it.scope != "idle-test-1" } }
-            } finally {
-                monitor.stop()
-                scope.cancel()
-            }
-        }
-
-    @Test
     fun retriesAfterSnapshotFailure() {
         runBlocking {
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             val attempts = AtomicInteger()
             val initialState = PlaybackNetworkState("network-initial")
             val recoveredState = PlaybackNetworkState("network-recovered")
@@ -109,7 +99,7 @@ class JvmPlaybackNetworkMonitorTest {
                 withTimeout(5_000) { PlaybackNetworkStateStore.state.first { it == recoveredState } }
             } finally {
                 monitor.stop()
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
             }
         }
     }

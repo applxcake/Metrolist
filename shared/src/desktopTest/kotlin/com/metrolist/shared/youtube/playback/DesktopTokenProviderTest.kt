@@ -564,7 +564,7 @@ class DesktopTokenProviderTest {
         runTest {
             val maintenance = TestScope(TestCoroutineScheduler())
             val runtime = ScriptedDesktopPoTokenRuntime()
-            var now = System.currentTimeMillis()
+            var now = 0L
             val provider =
                 DesktopTokenProvider(
                     client = pageBoundClient(),
@@ -578,11 +578,11 @@ class DesktopTokenProviderTest {
                 maintenance.runCurrent()
                 requireNotNull(provider.getPoToken("video", "visitor", null))
                 assertEquals(1, runtime.minterCount)
-                // The fixture's integrity lifetime is 1200s, less the existing 600s safety margin.
-                now += 601_000
+                // Expire the cache regardless of when the runtime created the minter.
+                now = Long.MAX_VALUE
                 requireNotNull(provider.getPoToken("video", "visitor", null))
                 assertEquals(2, runtime.minterCount)
-                now = System.currentTimeMillis()
+                now = 0L
                 requireNotNull(provider.getPoToken("video", "other-visitor", null))
                 assertEquals(3, runtime.minterCount)
                 requireNotNull(provider.getPoToken("video", "other-visitor", "cookie"))
