@@ -842,7 +842,23 @@ internal class IosPlaybackController(
         if (!inListenTogether) player.setPlaybackSpeed(speed)
     }
 
-    override fun startRadio(song: SongItem) = play(song, emptyList())
+    override fun startRadio(song: SongItem) {
+        if (guestLocked) return
+        val current = player.currentSong.value
+        if (pendingPlayback.value != null || current?.id != song.id || player.currentPlaybackResource.value == null ||
+            player.loadError.value != null
+        ) {
+            play(song, emptyList())
+            return
+        }
+        preResolveJob?.cancel()
+        preResolveKey = null
+        player.cancelCrossfadeTransition()
+        clearRadioState()
+        recommendationsSongsOnly = false
+        editQueue { syncQueue(listOf(current), 0, Settings.shared.persistentShuffleAcrossQueues) }
+        bootstrapRecommendations(song.id)
+    }
 
     override fun selectQueueChip(chipId: String) {
         if (guestLocked) return

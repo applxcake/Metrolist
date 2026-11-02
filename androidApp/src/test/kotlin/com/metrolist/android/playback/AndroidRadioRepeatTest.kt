@@ -10,6 +10,7 @@ import com.metrolist.shared.model.RadioQueuePage
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
@@ -39,7 +40,16 @@ class AndroidRadioRepeatTest {
     @Test
     fun ordinaryQueuePlaybackPreservesRepeat() = checkRepeatModes(startRadio = false)
 
-    private fun checkRepeatModes(startRadio: Boolean) =
+    @Test
+    fun currentSongRadioRetainsPlaybackWithoutRequestingOrSeekingAudio() = checkRepeatModes(startRadio = true, currentSongId = "seed")
+
+    @Test
+    fun differentSongRadioStartsFromZero() = checkRepeatModes(startRadio = true, currentSongId = "other")
+
+    private fun checkRepeatModes(
+        startRadio: Boolean,
+        currentSongId: String? = null,
+    ) {
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val previousNetwork = PlaybackNetworkStateStore.current
@@ -65,12 +75,36 @@ class AndroidRadioRepeatTest {
                     val queue = MusicQueue()
                     val seed = SongItem("seed", "Seed", null, emptyList(), null)
                     val recommendation = seed.copy(id = "recommendation")
+                    currentSongId?.let { queue.setQueue(listOf(seed.copy(id = "previous"), seed.copy(id = it), seed.copy(id = "next")), 1) }
+                    var playbackRequests = 0
+                    var queueRestores = 0
                     val player =
                         Proxy.newProxyInstance(
                             AndroidPlaybackPlayer::class.java.classLoader,
                             arrayOf(AndroidPlaybackPlayer::class.java),
                         ) { _, method, args ->
                             when (method.name) {
+                                "getCurrentSong" -> {
+                                    MutableStateFlow(queue.currentItem())
+                                }
+
+                                "isReady" -> {
+                                    currentSongId != null
+                                }
+
+                                "getPlaybackTransitionPending" -> {
+                                    MutableStateFlow(false)
+                                }
+
+                                "getRealtimePositionMs" -> {
+                                    42_000L
+                                }
+
+                                "restoreQueue" -> {
+                                    queueRestores++
+                                    queue.restore(args!![0] as MusicQueueSnapshot)
+                                }
+
                                 "isShuffleEnabled" -> {
                                     false
                                 }
@@ -92,6 +126,8 @@ class AndroidRadioRepeatTest {
                                 }
 
                                 "setQueue" -> {
+                                    playbackRequests++
+                                    assertEquals(0L, args!![3])
                                     assertEquals(if (startRadio) Player.REPEAT_MODE_OFF else mode, repeat.value)
                                     @Suppress("UNCHECKED_CAST")
                                     queue.setQueue(args!![0] as List<SongItem>)
@@ -121,6 +157,10 @@ class AndroidRadioRepeatTest {
                         )
                     if (startRadio) {
                         coordinator.playMix(seed)
+                        val retained = currentSongId == seed.id
+                        assertEquals(if (retained) 0 else 1, playbackRequests)
+                        assertEquals(if (retained) 1 else 0, queueRestores)
+                        assertEquals(0, queue.currentIndex.value)
                         val appended =
                             suspendCoroutineUninterceptedOrReturn<Boolean> { continuation ->
                                 ReflectionHelpers.callInstanceMethod<Any?>(
@@ -161,4 +201,5 @@ class AndroidRadioRepeatTest {
                 Settings.replaceSharedForTest(null)
             }
         }
+    }
 }

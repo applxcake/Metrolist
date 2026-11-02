@@ -3117,21 +3117,34 @@ object PlayerState {
 
     fun startRadio(song: SongItem) {
         if (deviceConnect.intercept(
-                DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(song), index = 0, finite = false),
+                DcPlaybackCommand(
+                    DcPlaybackAction.REPLACE_QUEUE,
+                    songs = listOf(song),
+                    index = 0,
+                    finite = false,
+                    positionMs = if (currentTrack?.id == song.id) player.currentPlaybackPositionMs() else 0L,
+                    preserveCurrentTrack = true,
+                ),
             )
         ) {
             return
         }
         // Guests in Listen Together cannot start radio
-        if (isListenTogetherGuest()) return
+        if (isListenTogetherGuest() || isSongBlocked(song)) return
 
         cancelCrossfadeForManualAction()
-        val generation = beginPlaybackTransition()
+        val preserveCurrent = player.currentSong.value?.id == song.id && player.playbackReady && !isPlaybackResolving
+        val generation =
+            if (preserveCurrent) {
+                playbackTransitionJob?.cancel()
+                ++playbackTransitionGeneration
+            } else {
+                beginPlaybackTransition()
+            }
         initialRecommendationsGeneration = generation
+        replaceQueue(listOf(song))
         playbackTransitionJob =
             scope.launch {
-                if (isSongBlocked(song)) return@launch
-                replaceQueue(listOf(song))
                 val recommendations =
                     async(Dispatchers.IO) {
                         try {
@@ -3142,10 +3155,12 @@ object PlayerState {
                             emptyList()
                         }
                     }
-                val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(song) }
-                if (resource != null && isCurrentPlaybackTransition(generation)) {
-                    withContext(Dispatchers.IO) { player.play(song, resource) }
-                    onTrackPlaybackStarted(song, resource, generation)
+                if (!preserveCurrent) {
+                    val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(song) }
+                    if (resource != null && isCurrentPlaybackTransition(generation)) {
+                        withContext(Dispatchers.IO) { player.play(song, resource) }
+                        onTrackPlaybackStarted(song, resource, generation)
+                    }
                 }
                 appendRadioRecommendations(recommendations.await(), generation)
             }

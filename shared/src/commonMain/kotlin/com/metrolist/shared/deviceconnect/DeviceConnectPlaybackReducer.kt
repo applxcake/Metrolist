@@ -191,9 +191,13 @@ internal fun reduceDcPlayback(
             ) {
                 return null
             }
+            val preserveCurrent =
+                command.preserveCurrentTrack && state.ready && queue.currentItem()?.id == command.songs[command.index].id
             queue.setQueue(command.songs, command.index)
             if (command.enabled == true) queue.toggleShuffle(command.preserveHistory)
-            select(queue.currentIndex.value, command.positionMs)
+            if (!preserveCurrent) {
+                select(queue.currentIndex.value, if (command.preserveCurrentTrack) 0L else command.positionMs)
+            }
             next = next.copy(title = command.title, finite = command.finite)
         }
 

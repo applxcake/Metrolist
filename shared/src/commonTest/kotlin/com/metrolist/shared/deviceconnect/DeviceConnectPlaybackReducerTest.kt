@@ -11,6 +11,46 @@ import kotlin.test.assertTrue
 
 class DeviceConnectPlaybackReducerTest {
     @Test
+    fun radioReplacementRetainsTheAudibleTracksClockAndPlaybackState() {
+        val seed = SongItem("seed", "Seed", null, emptyList(), null, duration = 180)
+        val queue = MusicQueue().apply { setQueue(listOf(seed.copy(id = "previous"), seed, seed.copy(id = "next")), 1) }
+        val command =
+            DcPlaybackCommand(
+                DcPlaybackAction.REPLACE_QUEUE,
+                songs = listOf(seed),
+                index = 0,
+                finite = false,
+                positionMs = 30_000L,
+                preserveCurrentTrack = true,
+            )
+        assertEquals(command, DcJson.decodeFromString<DcPlaybackCommand>(DcJson.encodeToString(command)))
+        for (playing in listOf(false, true)) {
+            val state = DcLocalPlaybackState(queue = queue.snapshot(), ready = true, playing = playing, positionMs = 42_000L)
+            val change = reduceDcPlayback(state, command)!!
+            assertFalse(change.trackChanged)
+            assertEquals(42_000L, change.playback.positionMs)
+            assertEquals(playing, change.playback.playing)
+            assertTrue(change.playback.ready)
+            assertFalse(change.playback.finite)
+            assertEquals(listOf(seed), change.playback.queue.displayedItems)
+            assertEquals(0, change.playback.queue.currentIndex)
+
+            val different = reduceDcPlayback(state, command.copy(songs = listOf(seed.copy(id = "different"))))!!
+            assertTrue(different.trackChanged)
+            assertEquals(0L, different.playback.positionMs)
+            assertFalse(different.playback.ready)
+
+            val ordinary = reduceDcPlayback(state, command.copy(preserveCurrentTrack = false, positionMs = 0L))!!
+            assertTrue(ordinary.trackChanged)
+            assertEquals(0L, ordinary.playback.positionMs)
+
+            val unloaded = reduceDcPlayback(state.copy(ready = false), command)!!
+            assertTrue(unloaded.trackChanged)
+            assertEquals(0L, unloaded.playback.positionMs)
+        }
+    }
+
+    @Test
     fun pitchCommandsValidateBoundsAndPreserveSpeedAndQueue() {
         val state = DcLocalPlaybackState(positionMs = 1234L, speed = 1.25f, pitch = 0.8f)
         val command = DcPlaybackCommand(DcPlaybackAction.PITCH)

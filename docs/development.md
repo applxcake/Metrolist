@@ -106,6 +106,8 @@ Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like ot
 
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
+Start radio for the current song keeps its audio, position and paused or playing state while replacing the queue with recommendations. A different seed starts from the beginning.
+
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.
 
 Android built-in collections, including Downloaded, start finite queues from song rows, Play all, Shuffle and selection actions, matching their collection menus. With automatic loading disabled, these actions keep playback within the selected collection instead of adding a mix. Verify each action from Downloaded with automatic loading disabled.

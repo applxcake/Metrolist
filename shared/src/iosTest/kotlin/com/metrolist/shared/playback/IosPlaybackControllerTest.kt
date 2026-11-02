@@ -2114,6 +2114,76 @@ class IosPlaybackControllerTest {
         }
 
     @Test
+    fun radioForCurrentSongKeepsThePlaybackInstanceAndPosition() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            responseDecodeDispatcher = dispatcher
+            Settings.shared.autoLoadMore = false
+            val client =
+                HttpClient(
+                    MockEngine.create {
+                        this.dispatcher = dispatcher
+                        addHandler {
+                            respond(
+                                radioResponse(listOf("recommendation"), null),
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        }
+                    },
+                ) {
+                    install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+                }
+            val repository = YouTubeRepository(InnerTube(client))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            try {
+                val controller =
+                    IosPlaybackController(
+                        player,
+                        fileResolver,
+                        database,
+                        backgroundScope,
+                        persistenceDispatcher = dispatcher,
+                    ) { repository }
+                val seed = song("seed")
+                controller.play(seed, listOf(song("previous"), seed, song("next")))
+                runCurrent()
+                player.pause()
+                player.seekTo(42_000L)
+                runCurrent()
+                val instance = assertNotNull(player.playbackInstance.value)
+                val resource = assertNotNull(player.currentPlaybackResource.value)
+
+                controller.startRadio(seed)
+                runCurrent()
+
+                assertEquals(instance, player.playbackInstance.value)
+                assertSame(resource, player.currentPlaybackResource.value)
+                assertEquals(42_000L, player.currentPosition.value)
+                assertFalse(player.isPlaying.value)
+                assertEquals(listOf(seed), player.songQueue.value)
+                assertEquals(
+                    listOf("recommendation"),
+                    controller.state.value.suggestedTracks
+                        .map { it.id },
+                )
+
+                controller.startRadio(song("different"))
+                runCurrent()
+                assertNotEquals(instance, player.playbackInstance.value)
+                assertEquals("different", player.currentSong.value?.id)
+                assertEquals(0L, player.currentPosition.value)
+            } finally {
+                backgroundScope.cancel()
+                player.release()
+                client.close()
+                runCurrent()
+                database.close()
+            }
+        }
+
+    @Test
     fun radioSkipsFilteredPagesAndStopsContinuationCycles() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)

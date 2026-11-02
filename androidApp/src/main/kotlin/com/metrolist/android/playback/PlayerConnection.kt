@@ -1074,18 +1074,6 @@ class PlayerConnection(
             listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
-        if (AndroidDeviceConnect.intercept(
-                DcPlaybackCommand(
-                    DcPlaybackAction.REPLACE_QUEUE,
-                    songs = listOf(song),
-                    index = 0,
-                    title = context.getString(R.string.song_mix_title, song.title),
-                    finite = false,
-                ),
-            )
-        ) {
-            return
-        }
         musicService?.playMix(song)
     }
 

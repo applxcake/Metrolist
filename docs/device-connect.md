@@ -43,6 +43,8 @@ Android media-session bulk move, remove and replace requests remain rejected whi
 
 Selected queue reordering sends one revision-checked `REORDER` command containing a permutation of queue indices. The target validates that every occurrence appears exactly once and retains its current occurrence, playback position and shuffle identity, even if playback advanced while the command was in transit. Both peers need playback version 4; version 3 peers cannot join these playback sessions.
 
+Radio queue replacement sends the optional `preserveCurrentTrack` flag. The audible target keeps its current position and playback instance when the seed still matches a ready track; if it has advanced to another track, the seed starts at zero. Older targets ignore the flag and use the supplied position, so they may briefly reload audio.
+
 Queue replacement still requires a complete snapshot. First-page-only replacement needs negotiated continuation ownership, cancellation and acknowledgement support before it can be introduced.
 
 ## Transport and account identity

@@ -50,6 +50,7 @@ data class DcPlaybackCommand(
     val expectedTrackRevision: Long? = null,
     val order: List<Int> = emptyList(),
     val volume: Float? = null,
+    val preserveCurrentTrack: Boolean = false,
 )
 
 @Serializable

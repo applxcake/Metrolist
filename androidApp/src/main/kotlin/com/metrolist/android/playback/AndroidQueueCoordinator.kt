@@ -19,6 +19,7 @@ import com.metrolist.shared.model.buildRadioQueueRecommendations
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.selectRadioQueueChip
+import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
@@ -382,23 +383,40 @@ internal class AndroidQueueCoordinator(
     }
 
     fun playMix(seed: SongItem) {
+        if (BlockedContent.isBlocked(seed)) return
         val title = context.getString(R.string.song_mix_title, seed.title)
+        val current = player.currentSong.value?.takeIf { it.id == seed.id }
         if (AndroidDeviceConnect.intercept(
-                DcPlaybackCommand(DcPlaybackAction.REPLACE_QUEUE, songs = listOf(seed), index = 0, title = title, finite = false),
+                DcPlaybackCommand(
+                    DcPlaybackAction.REPLACE_QUEUE,
+                    songs = listOf(seed),
+                    index = 0,
+                    title = title,
+                    finite = false,
+                    positionMs = if (current != null) player.getRealtimePositionMs() else 0L,
+                    preserveCurrentTrack = true,
+                ),
             )
         ) {
             return
         }
         // Explicit radio must allow recommendations before the seed starts playing.
         _repeatMode.value = Player.REPEAT_MODE_OFF
-        playQueue(
-            songs = listOf(seed),
-            queueTitle = context.getString(R.string.song_mix_title, seed.title),
-            finite = false,
-        )
+        val preserveCurrent = current != null && player.isReady && !player.playbackTransitionPending.value
+        if (preserveCurrent) {
+            replaceQueueSession(listOf(requireNotNull(current)), 0, title, finite = false) {
+                val queue = MusicQueue().apply { setQueue(listOf(current)) }
+                if (Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) queue.toggleShuffle()
+                player.restoreQueue(queue.snapshot())
+                _shuffleModeEnabled.value = player.isShuffleEnabled
+            }
+        } else {
+            playQueue(songs = listOf(seed), queueTitle = title, finite = false, fromRemote = true)
+        }
         isRadioQueue = true
         radioQueuePlaylistId = "RDAMVM${seed.id}"
         radioQueueParams = null
+        if (preserveCurrent) bootstrapRecommendations(seed.id)
         onSave()
     }
 
