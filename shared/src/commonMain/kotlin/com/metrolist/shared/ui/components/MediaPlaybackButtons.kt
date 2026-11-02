@@ -11,16 +11,26 @@ import androidx.compose.material3.MediumExtendedFloatingActionButton
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+private const val FAB_SCALE = 0.7f
+private val FabToggleDistance = 48.dp
 
 @Composable
 fun MediaPlaybackButtons(
@@ -33,10 +43,43 @@ fun MediaPlaybackButtons(
     showPlayback: Boolean = true,
     onAddSong: (() -> Unit)? = null,
 ) {
-    // Collapse to icons while scrolling down; expand again at the top or when scrolling back up.
-    val expanded by remember(listState) { derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward } }
+    var expanded by remember { mutableStateOf(true) }
+    val threshold = with(LocalDensity.current) { FabToggleDistance.toPx() }
+    // Toggle only after a sustained scroll in one direction so small back-and-forth scrolls don't flip the FABs.
+    LaunchedEffect(listState, threshold) {
+        var previous = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        var travelled = 0f
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }.collect { current ->
+            val delta =
+                if (current.first == previous.first) {
+                    (current.second - previous.second).toFloat()
+                } else {
+                    (current.first - previous.first) * threshold
+                }
+            previous = current
+            if (delta != 0f && (delta > 0f) != (travelled > 0f)) travelled = 0f
+            travelled += delta
+            when {
+                !listState.canScrollBackward -> expanded = true
+                travelled > threshold -> expanded = false
+                travelled < -threshold -> expanded = true
+            }
+        }
+    }
     Column(
-        modifier = modifier,
+        modifier =
+            modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val width = (placeable.width * FAB_SCALE).roundToInt()
+                val height = (placeable.height * FAB_SCALE).roundToInt()
+                layout(width, height) {
+                    placeable.placeWithLayer(width - placeable.width, height - placeable.height) {
+                        scaleX = FAB_SCALE
+                        scaleY = FAB_SCALE
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    }
+                }
+            },
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
