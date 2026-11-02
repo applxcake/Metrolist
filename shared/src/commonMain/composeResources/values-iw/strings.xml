@@ -451,4 +451,9 @@
     <string name="crash_logs">יומני קריסה</string>
     <string name="crash_restart">הפעלה מחדש של היישום</string>
     <string name="database_downgrade">שנמוך גרסת מסד הנתונים אינו נתמך לעולם, כי הוא יגרום לאובדן נתונים. יש להתקין שוב את הגרסה החדשה יותר של Metrolist.</string>
+    <string name="song_cache_location_custom">תיקייה מותאמת אישית</string>
+    <string name="song_cache_location_custom_desc">תיקייה מותאמת אישית שנבחרה דרך Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">אישור צימוד</string>
+    <string name="device_connect_pairing_code">קוד: %1$s</string>
+    <string name="device_connect_confirm">הקודים תואמים</string>
 </resources>

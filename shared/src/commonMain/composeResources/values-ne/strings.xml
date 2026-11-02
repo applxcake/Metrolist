@@ -1182,4 +1182,7 @@
     <string name="bottom_sheet_pane_title">बटम शिट</string>
     <string name="ui_enhancements">युआईमा सुधारहरू</string>
     <string name="ui_enhancements_description">गोलाकार आर्टवर्क, कलात्मक कलाकारका आकृतिहरू र प्ले बटनहरूको सट्टा चल्दै गरेका सूचकहरू</string>
+    <string name="device_connect_confirm_pairing">जोडा बनाउने कार्य पुष्टि गर्नुहोस्</string>
+    <string name="device_connect_pairing_code">कोड: %1$s</string>
+    <string name="device_connect_confirm">कोडहरू मेल खान्छन्</string>
 </resources>

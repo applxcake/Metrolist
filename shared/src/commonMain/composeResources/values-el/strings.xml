@@ -439,4 +439,9 @@
     <string name="crash_logs">Αρχεία καταγραφής σφαλμάτων</string>
     <string name="crash_restart">Επανεκκίνηση εφαρμογής</string>
     <string name="database_downgrade">Η υποβάθμιση της βάσης δεδομένων δεν υποστηρίζεται ποτέ, επειδή θα προκαλούσε απώλεια δεδομένων. Εγκαταστήστε ξανά τη νεότερη έκδοση του Metrolist.</string>
+    <string name="song_cache_location_custom">Προσαρμοσμένος φάκελος</string>
+    <string name="song_cache_location_custom_desc">Προσαρμοσμένος φάκελος που επιλέχθηκε μέσω του Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Επιβεβαίωση σύζευξης</string>
+    <string name="device_connect_pairing_code">Κωδικός: %1$s</string>
+    <string name="device_connect_confirm">Οι κωδικοί ταιριάζουν</string>
 </resources>

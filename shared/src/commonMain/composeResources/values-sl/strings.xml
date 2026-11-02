@@ -557,4 +557,7 @@
     <string name="crash_logs">Dnevniki zrušitev</string>
     <string name="crash_restart">Znova zaženi aplikacijo</string>
     <string name="database_downgrade">Prehod na starejšo različico podatkovne zbirke ni nikoli podprt, ker bi povzročil izgubo podatkov. Znova namestite novejšo različico aplikacije Metrolist.</string>
+    <string name="device_connect_confirm_pairing">Potrdite seznanjanje</string>
+    <string name="device_connect_pairing_code">Koda: %1$s</string>
+    <string name="device_connect_confirm">Kodi se ujemata</string>
 </resources>

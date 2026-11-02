@@ -272,4 +272,7 @@
     <string name="crash_logs">Crash logs</string>
     <string name="crash_restart">Restart app</string>
     <string name="database_downgrade">Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.</string>
+    <string name="device_connect_confirm_pairing">Confirm pairing</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Codes match</string>
 </resources>

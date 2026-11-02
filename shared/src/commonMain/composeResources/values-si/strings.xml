@@ -266,4 +266,12 @@
     <string name="crash_logs">බිඳවැටීම් සටහන්</string>
     <string name="crash_restart">යෙදුම නැවත අරඹන්න</string>
     <string name="database_downgrade">දත්ත අහිමි වන බැවින් දත්ත සමුදායේ අනුවාදය පහත හෙළීම කිසි විටෙකත් සහාය නොදක්වයි. Metrolist හි නව අනුවාදය නැවත ස්ථාපනය කරන්න.</string>
+    <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
+    <string name="lyrics_timing_line_synced">පේළිය අනුව සමමුහුර්ත කළ ගී පද</string>
+    <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>
+    <string name="song_cache_location_custom">අභිරුචි ෆෝල්ඩරය</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework හරහා තෝරාගත් අභිරුචි ෆෝල්ඩරය</string>
+    <string name="device_connect_confirm_pairing">යුගල කිරීම තහවුරු කරන්න</string>
+    <string name="device_connect_pairing_code">කේතය: %1$s</string>
+    <string name="device_connect_confirm">කේත ගැළපේ</string>
 </resources>

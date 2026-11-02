@@ -2234,4 +2234,7 @@
     <string name="crash_logs">Registres de fallades</string>
     <string name="crash_restart">Reinicia l’aplicació</string>
     <string name="database_downgrade">No es permet mai tornar a una versió anterior de la base de dades perquè es perdrien dades. Torna a instal·lar la versió més nova de Metrolist.</string>
+    <string name="device_connect_confirm_pairing">Confirma l’aparellament</string>
+    <string name="device_connect_pairing_code">Codi: %1$s</string>
+    <string name="device_connect_confirm">Els codis coincideixen</string>
 </resources>

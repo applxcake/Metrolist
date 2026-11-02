@@ -1153,4 +1153,7 @@
     <string name="bottom_sheet_pane_title">Helaian bawah</string>
     <string name="discord_refresh_success">Kehadiran disegarkan semula</string>
     <string name="discord_refresh_error">Gagal menyegarkan kehadiran</string>
+    <string name="device_connect_confirm_pairing">Sahkan pemasangan</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Kod sepadan</string>
 </resources>

@@ -433,4 +433,9 @@
     <string name="crash_logs">Krasjlogger</string>
     <string name="crash_restart">Start appen på nytt</string>
     <string name="database_downgrade">Nedgradering av databasen støttes aldri fordi det ville føre til tap av data. Installer den nyere versjonen av Metrolist på nytt.</string>
+    <string name="song_cache_location_custom">Egendefinert mappe</string>
+    <string name="song_cache_location_custom_desc">Egendefinert mappe valgt via Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Bekreft sammenkobling</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Kodene samsvarer</string>
 </resources>

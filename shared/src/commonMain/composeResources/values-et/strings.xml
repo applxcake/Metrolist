@@ -587,4 +587,7 @@
     <string name="downloads_empty">Allalaadimisi pole pooleli</string>
     <string name="downloads_empty_hint">Laulud mis sa salvestad internetita kuulamiseks ilmuvad siia allalaadimisel.</string>
     <string name="edit_playlist_cover">Muuda esitusloendi kaant</string>
+    <string name="device_connect_confirm_pairing">Kinnita sidumine</string>
+    <string name="device_connect_pairing_code">Kood: %1$s</string>
+    <string name="device_connect_confirm">Koodid kattuvad</string>
 </resources>

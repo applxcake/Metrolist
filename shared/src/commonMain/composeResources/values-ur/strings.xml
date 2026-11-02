@@ -265,4 +265,12 @@
     <string name="crash_logs">کریش لاگز</string>
     <string name="crash_restart">ایپ دوبارہ شروع کریں</string>
     <string name="database_downgrade">ڈیٹابیس کا ورژن کم کرنا کبھی معاون نہیں ہے، کیونکہ اس سے ڈیٹا ضائع ہو جائے گا۔ Metrolist کا نیا ورژن دوبارہ انسٹال کریں۔</string>
+    <string name="lyrics_timing_unsynced">غیر ہم وقت گانے کے بول</string>
+    <string name="lyrics_timing_line_synced">سطر کے لحاظ سے ہم وقت گانے کے بول</string>
+    <string name="lyrics_timing_word_synced">لفظ کے لحاظ سے ہم وقت گانے کے بول</string>
+    <string name="song_cache_location_custom">حسب ضرورت فولڈر</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework کے ذریعے منتخب کردہ حسب ضرورت فولڈر</string>
+    <string name="device_connect_confirm_pairing">جوڑا بنانے کی تصدیق کریں</string>
+    <string name="device_connect_pairing_code">کوڈ: %1$s</string>
+    <string name="device_connect_confirm">کوڈ مماثل ہیں</string>
 </resources>

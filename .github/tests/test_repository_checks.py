@@ -22,7 +22,6 @@ class RepositoryChecksTest(unittest.TestCase):
     def test_checks_and_tooling_inputs_trigger_both_events(self):
         workflow = WORKFLOW.read_text()
         commands = set(re.findall(r'^          python3 (\S+)\s*$', workflow, re.MULTILINE))
-        self.assertIn('scripts/test_import_official_translations.py', commands)
         self.assertIn('scripts/check_translation_mechanics.py', commands)
         self.assertIn('scripts/test_translation_mechanics.py', commands)
         self.assertIn('scripts/test_build_ios.py', commands)
@@ -39,9 +38,6 @@ class RepositoryChecksTest(unittest.TestCase):
             'packaging/nix/package.nix',
             'packaging/flatpak/com.metrolist.desktop.json.in',
             'flake.nix',
-            'scripts/import_official_translations.py',
-            'scripts/kmp_only_base_strings.xml',
-            'scripts/kmp_translations.json',
             'shared/src/commonMain/composeResources/values/strings.xml',
             'shared/src/commonMain/composeResources/values-b+hi+Latn/strings.xml',
             'scripts/metromem',

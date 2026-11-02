@@ -435,4 +435,9 @@
     <string name="crash_logs">บันทึกข้อขัดข้อง</string>
     <string name="crash_restart">เริ่มแอปใหม่</string>
     <string name="database_downgrade">ไม่รองรับการลดเวอร์ชันฐานข้อมูลโดยเด็ดขาด เนื่องจากจะทำให้ข้อมูลสูญหาย โปรดติดตั้ง Metrolist เวอร์ชันใหม่กว่าอีกครั้ง</string>
+    <string name="song_cache_location_custom">โฟลเดอร์ที่กำหนดเอง</string>
+    <string name="song_cache_location_custom_desc">โฟลเดอร์ที่กำหนดเองซึ่งเลือกผ่าน Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">ยืนยันการจับคู่</string>
+    <string name="device_connect_pairing_code">รหัส: %1$s</string>
+    <string name="device_connect_confirm">รหัสตรงกัน</string>
 </resources>

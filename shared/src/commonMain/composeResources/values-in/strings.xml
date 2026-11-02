@@ -1870,4 +1870,7 @@
     <string name="customize_colors">Sesuaikan warna</string>
     <string name="ai_translation_trigger_automatic_description">Deteksi bahasa, lalu terjemahkan hanya saat diperlukan</string>
     <string name="album_charts">Album Teratas</string>
+    <string name="device_connect_confirm_pairing">Konfirmasi penyandingan</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Kode cocok</string>
 </resources>

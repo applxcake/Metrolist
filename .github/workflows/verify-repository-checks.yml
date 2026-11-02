@@ -25,10 +25,6 @@ on:
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/ios_version.sh'
-      - 'scripts/import_official_translations.py'
-      - 'scripts/test_import_official_translations.py'
-      - 'scripts/kmp_only_base_strings.xml'
-      - 'scripts/kmp_translations.json'
       - 'scripts/metromem'
       - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
@@ -58,10 +54,6 @@ on:
       - 'scripts/test_hooks.py'
       - 'scripts/test_build_ios.py'
       - 'scripts/ios_version.sh'
-      - 'scripts/import_official_translations.py'
-      - 'scripts/test_import_official_translations.py'
-      - 'scripts/kmp_only_base_strings.xml'
-      - 'scripts/kmp_translations.json'
       - 'scripts/metromem'
       - 'scripts/test_metromem.py'
       - 'scripts/test_build_appimage.py'
@@ -92,7 +84,6 @@ jobs:
           python3 scripts/test_translation_mechanics.py
           python3 scripts/test_hooks.py
           python3 scripts/test_build_ios.py
-          python3 scripts/test_import_official_translations.py
           python3 scripts/test_metromem.py
           python3 .github/tests/test_repository_checks.py
           python3 scripts/test_build_appimage.py

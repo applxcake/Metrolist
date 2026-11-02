@@ -2205,4 +2205,7 @@
     <string name="recognition_tip_move_closer">Siirry lähemmäs musiikkia</string>
     <string name="recognition_tip_reduce_noise">Vähennä taustaääniä</string>
     <string name="recognition_tip_clearer_part">Nauhoita äänekkäämpi tai selkeämpi kohta</string>
+    <string name="device_connect_confirm_pairing">Vahvista laitepari</string>
+    <string name="device_connect_pairing_code">Koodi: %1$s</string>
+    <string name="device_connect_confirm">Koodit täsmäävät</string>
 </resources>

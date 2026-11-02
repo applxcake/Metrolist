@@ -1,6 +1,6 @@
 # Translation attribution
 
-The shared translations in `shared/src/commonMain/composeResources/values-*` include strings imported from the
+The shared translations in `shared/src/commonMain/composeResources/values-*` include strings originally imported from the
 [official Metrolist Android app](https://github.com/MetrolistGroup/Metrolist) at revision
 [`6ee482cbe3a076092436a3cb1b53571ffead3097`](https://github.com/MetrolistGroup/Metrolist/tree/6ee482cbe3a076092436a3cb1b53571ffead3097/app/src/main/res).
 Metrolist distributes them under its GPL-3.0 license.
@@ -20,5 +20,7 @@ Each imported resource file carries a source revision and a link back to this no
 Do not remove those headers or this attribution when updating or redistributing the
 translations.
 
-KMP-specific translations are project contributions, not part of the upstream import. They are maintained in
-`scripts/kmp_translations.json` and merged by `scripts/import_official_translations.py`. See [strings.md](strings.md).
+KMP-specific translations are project contributions, not part of the upstream import. All translations now live in
+`shared/src/commonMain/composeResources/values-*/strings.xml` and are maintained through the
+[Metrolist KMP Weblate project](https://translate.metrolist.cc/projects/metrolist-kmp/metrolist-kmp/).
+See [strings.md](strings.md) for the catalog workflow.

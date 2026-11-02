@@ -72,7 +72,6 @@ jobs:
         run: |
           bash -n scripts/build_ios.sh
           python3 scripts/test_build_ios.py
-          python3 scripts/test_import_official_translations.py
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle

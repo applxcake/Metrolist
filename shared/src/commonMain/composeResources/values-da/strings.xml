@@ -270,4 +270,12 @@
     <string name="crash_logs">Nedbrudslogge</string>
     <string name="crash_restart">Genstart appen</string>
     <string name="database_downgrade">Nedgradering af databasen understøttes aldrig, da det ville medføre tab af data. Installer den nyere version af Metrolist igen.</string>
+    <string name="lyrics_timing_unsynced">Usynkroniserede sangtekster</string>
+    <string name="lyrics_timing_line_synced">Linjesynkroniserede sangtekster</string>
+    <string name="lyrics_timing_word_synced">Ordsynkroniserede sangtekster</string>
+    <string name="song_cache_location_custom">Brugerdefineret mappe</string>
+    <string name="song_cache_location_custom_desc">Brugerdefineret mappe valgt via Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Bekræft parring</string>
+    <string name="device_connect_pairing_code">Kode: %1$s</string>
+    <string name="device_connect_confirm">Koderne matcher</string>
 </resources>

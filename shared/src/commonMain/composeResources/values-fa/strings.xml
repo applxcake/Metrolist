@@ -539,4 +539,9 @@
     <string name="crash_logs">گزارش‌های خرابی</string>
     <string name="crash_restart">راه‌اندازی دوبارهٔ برنامه</string>
     <string name="database_downgrade">کاهش نسخهٔ پایگاه داده هرگز پشتیبانی نمی‌شود، زیرا باعث از دست رفتن داده‌ها می‌شود. نسخهٔ جدیدتر Metrolist را دوباره نصب کنید.</string>
+    <string name="song_cache_location_custom">پوشه سفارشی</string>
+    <string name="song_cache_location_custom_desc">پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">تأیید جفت‌سازی</string>
+    <string name="device_connect_pairing_code">کد: %1$s</string>
+    <string name="device_connect_confirm">کدها مطابقت دارند</string>
 </resources>

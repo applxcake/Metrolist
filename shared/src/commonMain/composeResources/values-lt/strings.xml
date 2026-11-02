@@ -272,4 +272,12 @@
     <string name="crash_logs">Strigčių žurnalai</string>
     <string name="crash_restart">Paleisti programą iš naujo</string>
     <string name="database_downgrade">Duomenų bazės versijos mažinimas niekada nepalaikomas, nes dėl to būtų prarasti duomenys. Iš naujo įdiekite naujesnę „Metrolist“ versiją.</string>
+    <string name="lyrics_timing_unsynced">Nesinchronizuoti dainų žodžiai</string>
+    <string name="lyrics_timing_line_synced">Eilutėmis sinchronizuoti dainų žodžiai</string>
+    <string name="lyrics_timing_word_synced">Žodžiais sinchronizuoti dainų žodžiai</string>
+    <string name="song_cache_location_custom">Pasirinktinis aplankas</string>
+    <string name="song_cache_location_custom_desc">Pasirinktinis aplankas, pasirinktas per Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Patvirtinti susiejimą</string>
+    <string name="device_connect_pairing_code">Kodas: %1$s</string>
+    <string name="device_connect_confirm">Kodai sutampa</string>
 </resources>

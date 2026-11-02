@@ -708,4 +708,7 @@
     <string name="crash_logs">崩溃日志</string>
     <string name="crash_restart">重启应用</string>
     <string name="database_downgrade">数据库降级会导致数据丢失，因此绝不支持。请重新安装较新版本的 Metrolist。</string>
+    <string name="device_connect_confirm_pairing">确认配对</string>
+    <string name="device_connect_pairing_code">验证码：%1$s</string>
+    <string name="device_connect_confirm">验证码一致</string>
 </resources>

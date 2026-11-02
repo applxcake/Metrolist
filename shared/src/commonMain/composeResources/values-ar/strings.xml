@@ -589,4 +589,7 @@
     <string name="history_playlist_weekly">الأغاني الأكثر استماعاً هذا الأسبوع</string>
     <string name="history_playlist_monthly">الأغاني الأكثر استماعاً هذا الشهر</string>
     <string name="hidden_playlists_desc">استرجاع المحتوى المخفي من مكتبتك</string>
+    <string name="device_connect_confirm_pairing">تأكيد الاقتران</string>
+    <string name="device_connect_pairing_code">الرمز: %1$s</string>
+    <string name="device_connect_confirm">الرمزان متطابقان</string>
 </resources>

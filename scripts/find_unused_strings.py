@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Conservatively audit Compose strings; dry-run by default, --apply to prune.
 
-Any literal mention (including imports, comments and translation input tables)
+Any literal mention (including imports, comments and configuration)
 protects a name. Literal dynamic prefixes protect every matching name. Generated
 outputs and this auditor's tests are excluded; catalog declarations do not count
 as references. Catalog XML references do count. No source files are rewritten.

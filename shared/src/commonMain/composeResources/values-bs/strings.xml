@@ -441,4 +441,9 @@
     <string name="crash_logs">Zapisi o rušenjima</string>
     <string name="crash_restart">Ponovo pokreni aplikaciju</string>
     <string name="database_downgrade">Vraćanje baze podataka na stariju verziju nikada nije podržano jer bi dovelo do gubitka podataka. Ponovo instalirajte noviju verziju aplikacije Metrolist.</string>
+    <string name="song_cache_location_custom">Prilagođena fascikla</string>
+    <string name="song_cache_location_custom_desc">Prilagođena fascikla izabrana putem Storage Access Frameworka</string>
+    <string name="device_connect_confirm_pairing">Potvrdite uparivanje</string>
+    <string name="device_connect_pairing_code">Kôd: %1$s</string>
+    <string name="device_connect_confirm">Kodovi se podudaraju</string>
 </resources>

@@ -435,4 +435,9 @@
     <string name="crash_logs">Nhật ký sự cố</string>
     <string name="crash_restart">Khởi động lại ứng dụng</string>
     <string name="database_downgrade">Không bao giờ hỗ trợ hạ phiên bản cơ sở dữ liệu vì sẽ gây mất dữ liệu. Hãy cài đặt lại phiên bản Metrolist mới hơn.</string>
+    <string name="song_cache_location_custom">Thư mục tùy chỉnh</string>
+    <string name="song_cache_location_custom_desc">Thư mục tùy chỉnh được chọn qua Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Xác nhận ghép nối</string>
+    <string name="device_connect_pairing_code">Mã: %1$s</string>
+    <string name="device_connect_confirm">Các mã trùng khớp</string>
 </resources>

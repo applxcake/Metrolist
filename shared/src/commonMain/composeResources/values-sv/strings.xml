@@ -1646,4 +1646,7 @@
     <string name="crash_logs">Kraschloggar</string>
     <string name="crash_restart">Starta om appen</string>
     <string name="database_downgrade">Nedgradering av databasen stöds aldrig eftersom det skulle orsaka dataförlust. Installera den nyare versionen av Metrolist igen.</string>
+    <string name="device_connect_confirm_pairing">Bekräfta parkoppling</string>
+    <string name="device_connect_pairing_code">Kod: %1$s</string>
+    <string name="device_connect_confirm">Koderna matchar</string>
 </resources>

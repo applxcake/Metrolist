@@ -435,4 +435,9 @@
     <string name="crash_logs">クラッシュログ</string>
     <string name="crash_restart">アプリを再起動</string>
     <string name="database_downgrade">データベースのダウングレードはデータ損失につながるため、一切サポートされていません。新しいバージョンのMetrolistを再インストールしてください。</string>
+    <string name="song_cache_location_custom">カスタムフォルダ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework で選択したカスタムフォルダ</string>
+    <string name="device_connect_confirm_pairing">ペア設定を確認</string>
+    <string name="device_connect_pairing_code">コード: %1$s</string>
+    <string name="device_connect_confirm">コードが一致しています</string>
 </resources>

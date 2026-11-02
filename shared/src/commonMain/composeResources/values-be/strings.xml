@@ -420,4 +420,9 @@
     <string name="crash_logs">Журналы збояў</string>
     <string name="crash_restart">Перазапусціць праграму</string>
     <string name="database_downgrade">Паніжэнне версіі базы даных ніколі не падтрымліваецца, бо прывядзе да страты даных. Усталюйце навейшую версію Metrolist зноў.</string>
+    <string name="song_cache_location_custom">Уласная папка</string>
+    <string name="song_cache_location_custom_desc">Уласная папка, выбраная праз Storage Access Framework</string>
+    <string name="device_connect_confirm_pairing">Пацвердзіць спалучэнне</string>
+    <string name="device_connect_pairing_code">Код: %1$s</string>
+    <string name="device_connect_confirm">Коды супадаюць</string>
 </resources>

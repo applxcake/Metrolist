@@ -880,4 +880,7 @@
     <string name="crash_logs">Crash ke logs</string>
     <string name="crash_restart">App dobara shuru karein</string>
     <string name="database_downgrade">Database ka version ghatana kabhi samarthit nahin hai, kyunki isse data kho jayega. Metrolist ka naya version dobara install karein.</string>
+    <string name="device_connect_confirm_pairing">Pairing confirm karo</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Codes match karte hain</string>
 </resources>

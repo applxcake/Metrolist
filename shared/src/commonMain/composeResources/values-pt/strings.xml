@@ -864,4 +864,7 @@
     <string name="crash_logs">Registos de falhas</string>
     <string name="crash_restart">Reiniciar aplicação</string>
     <string name="database_downgrade">A mudança para uma versão anterior da base de dados nunca é suportada, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist.</string>
+    <string name="device_connect_confirm_pairing">Confirmar emparelhamento</string>
+    <string name="device_connect_pairing_code">Código: %1$s</string>
+    <string name="device_connect_confirm">Os códigos coincidem</string>
 </resources>

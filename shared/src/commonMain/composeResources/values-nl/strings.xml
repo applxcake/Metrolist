@@ -1294,4 +1294,7 @@
     <string name="crash_logs">Crashlogboeken</string>
     <string name="crash_restart">App herstarten</string>
     <string name="database_downgrade">Een downgrade van de database wordt nooit ondersteund, omdat dit gegevensverlies zou veroorzaken. Installeer de nieuwere versie van Metrolist opnieuw.</string>
+    <string name="device_connect_confirm_pairing">Koppeling bevestigen</string>
+    <string name="device_connect_pairing_code">Code: %1$s</string>
+    <string name="device_connect_confirm">Codes komen overeen</string>
 </resources>

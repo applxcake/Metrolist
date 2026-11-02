@@ -1219,4 +1219,7 @@
     <string name="ai_provider_group_services">अनुवाद सेवाएं</string>
     <string name="ai_connection">कनेक्शन</string>
     <string name="itag">Itag</string>
+    <string name="device_connect_confirm_pairing">पेयरिंग की पुष्टि करें</string>
+    <string name="device_connect_pairing_code">कोड: %1$s</string>
+    <string name="device_connect_confirm">कोड मेल खाते हैं</string>
 </resources>

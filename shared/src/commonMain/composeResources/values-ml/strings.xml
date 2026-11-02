@@ -431,4 +431,9 @@
     <string name="crash_logs">ക്രാഷ് ലോഗുകൾ</string>
     <string name="crash_restart">ആപ്പ് വീണ്ടും ആരംഭിക്കുക</string>
     <string name="database_downgrade">ഡാറ്റ നഷ്ടപ്പെടുമെന്നതിനാൽ ഡാറ്റാബേസ് പഴയ പതിപ്പിലേക്ക് മാറ്റുന്നത് ഒരിക്കലും പിന്തുണയ്ക്കില്ല. Metrolist-ന്റെ പുതിയ പതിപ്പ് വീണ്ടും ഇൻസ്റ്റാൾ ചെയ്യുക.</string>
+    <string name="song_cache_location_custom">ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework വഴി തിരഞ്ഞെടുത്ത ഇഷ്ടാനുസൃത ഫോൾഡർ</string>
+    <string name="device_connect_confirm_pairing">ജോടിയാക്കൽ സ്ഥിരീകരിക്കുക</string>
+    <string name="device_connect_pairing_code">കോഡ്: %1$s</string>
+    <string name="device_connect_confirm">കോഡുകൾ പൊരുത്തപ്പെടുന്നു</string>
 </resources>

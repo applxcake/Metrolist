@@ -1089,4 +1089,8 @@
     <string name="crash_logs">Дневници рушења</string>
     <string name="crash_restart">Поново покрени апликацију</string>
     <string name="database_downgrade">Враћање базе података на старију верзију никада није подржано јер би довело до губитка података. Поново инсталирајте новију верзију апликације Metrolist.</string>
+    <string name="import_error_file_read_failed">Датотека плејлисте није могла да се прочита. Изаберите је поново и одобрите приступ датотеци.</string>
+    <string name="device_connect_confirm_pairing">Потврдите упаривање</string>
+    <string name="device_connect_pairing_code">Код: %1$s</string>
+    <string name="device_connect_confirm">Кодови се подударају</string>
 </resources>

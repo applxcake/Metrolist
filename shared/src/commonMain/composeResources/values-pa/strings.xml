@@ -409,4 +409,9 @@
     <string name="crash_logs">ਕ੍ਰੈਸ਼ ਲੌਗ</string>
     <string name="crash_restart">ਐਪ ਮੁੜ ਚਾਲੂ ਕਰੋ</string>
     <string name="database_downgrade">ਡਾਟਾਬੇਸ ਦੇ ਵਰਜਨ ਨੂੰ ਘਟਾਉਣਾ ਕਦੇ ਵੀ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ, ਕਿਉਂਕਿ ਇਸ ਨਾਲ ਡਾਟਾ ਗੁਆਚ ਜਾਵੇਗਾ। Metrolist ਦਾ ਨਵਾਂ ਵਰਜਨ ਦੁਬਾਰਾ ਸਥਾਪਤ ਕਰੋ।</string>
+    <string name="song_cache_location_custom">ਕਸਟਮ ਫੋਲਡਰ</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ</string>
+    <string name="device_connect_confirm_pairing">ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ</string>
+    <string name="device_connect_pairing_code">ਕੋਡ: %1$s</string>
+    <string name="device_connect_confirm">ਕੋਡ ਮੇਲ ਖਾਂਦੇ ਹਨ</string>
 </resources>

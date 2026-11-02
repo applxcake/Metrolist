@@ -2199,4 +2199,7 @@
     <string name="crash_logs">Journaux de plantage</string>
     <string name="crash_restart">Redémarrer l’application</string>
     <string name="database_downgrade">Le retour à une version antérieure de la base de données n’est jamais pris en charge, car il entraînerait une perte de données. Réinstallez la version plus récente de Metrolist.</string>
+    <string name="device_connect_confirm_pairing">Confirmer l’association</string>
+    <string name="device_connect_pairing_code">Code : %1$s</string>
+    <string name="device_connect_confirm">Les codes correspondent</string>
 </resources>

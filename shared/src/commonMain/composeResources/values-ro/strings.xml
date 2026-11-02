@@ -2268,4 +2268,7 @@
     <string name="crash_logs">Jurnale de blocare</string>
     <string name="crash_restart">Repornește aplicația</string>
     <string name="database_downgrade">Revenirea la o versiune mai veche a bazei de date nu este niciodată acceptată, deoarece ar duce la pierderea datelor. Instalează din nou versiunea mai nouă de Metrolist.</string>
+    <string name="device_connect_confirm_pairing">Confirmați asocierea</string>
+    <string name="device_connect_pairing_code">Cod: %1$s</string>
+    <string name="device_connect_confirm">Codurile coincid</string>
 </resources>
