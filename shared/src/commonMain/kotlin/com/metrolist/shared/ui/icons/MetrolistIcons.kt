@@ -93,6 +93,14 @@ object MetrolistIcons {
                 )
             }
 
+            val PlaylistPlay: ImageVector by lazy {
+                materialSymbol(
+                    name = "AutoMirrored.Filled.PlaylistPlay",
+                    pathData = "M120-320v-80h320v80H120Zm0-160v-80h480v80H120Zm0-160v-80h480v80H120Zm520 520v-320l240 160-240 160Z",
+                    autoMirror = true,
+                )
+            }
+
             val QueueMusic: ImageVector by lazy {
                 materialSymbol(
                     name = "AutoMirrored.Filled.QueueMusic",

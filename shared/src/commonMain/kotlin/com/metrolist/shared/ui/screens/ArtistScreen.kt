@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +40,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -48,8 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,13 +80,16 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.GridTileSpacing
@@ -143,6 +146,7 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
+import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -760,53 +764,106 @@ private fun ArtistHeaderDetails(
         Spacer(Modifier.height(16.dp))
         val subscriberCount = artist.subscribers?.takeIf { it.isNotBlank() }
         val buttonPadding = if (isWide) 20.dp else 14.dp
-        FlowRow(
+        Layout(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box {
-                if (showSubscribe) {
-                    ArtistSubscribeButton(isSubscribed, subscriberCount, onSubscribeClick, buttonPadding)
+            content = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showSubscribe) {
+                        ArtistSubscribeButton(
+                            isSubscribed,
+                            subscriberCount,
+                            onSubscribeClick,
+                            buttonPadding,
+                            Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    if (artist.isBlocked) {
+                        ArtistUnblockButton(onUnblockClick, buttonPadding)
+                    }
+                    if (isWide && onMenuClick != null) {
+                        FilledTonalIconButton(
+                            onClick = onMenuClick,
+                            modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.MoreVert,
+                                stringResource(Res.string.artist_actions),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
+                ArtistPlaybackButtons(false, onPlayAllClick, onShuffleClick, onMixClick)
+                ArtistPlaybackButtons(true, onPlayAllClick, onShuffleClick, onMixClick)
+            },
+        ) { measurables, constraints ->
+            val buttonConstraints = Constraints(maxHeight = constraints.maxHeight)
+            val compact = measurables[1].measure(buttonConstraints)
+            val gap = 8.dp.roundToPx()
+            // Reserve the compact group before measuring long subscription labels and counts.
+            val leading =
+                measurables[0].measure(
+                    buttonConstraints.copy(maxWidth = (constraints.maxWidth - compact.width - gap).coerceAtLeast(0)),
+                )
+            val expanded = measurables[2].measure(buttonConstraints)
+            val availableWidth = constraints.maxWidth - leading.width - if (leading.width > 0) gap else 0
+            val playback = if (expanded.width <= availableWidth) expanded else compact
+            val height = constraints.constrainHeight(maxOf(leading.height, playback.height))
+            layout(constraints.maxWidth, height) {
+                leading.placeRelative(0, (height - leading.height) / 2)
+                playback.placeRelative(constraints.maxWidth - playback.width, (height - playback.height) / 2)
             }
-            FilledTonalButton(onClick = onPlayAllClick, modifier = Modifier.height(40.dp), shapes = ButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.artist_play_all), maxLines = 1)
-            }
-            val actionButtonHeight = 40.dp
-            SplitButtonLayout(
-                modifier = Modifier.height(actionButtonHeight),
-                leadingButton = {
-                    SplitButtonDefaults.LeadingButton(
-                        onClick = onShuffleClick,
-                        shapes = SplitButtonDefaults.leadingButtonShapesFor(actionButtonHeight),
-                        contentPadding = SplitButtonDefaults.leadingButtonContentPaddingFor(actionButtonHeight),
+        }
+    }
+}
+
+@Composable
+private fun ArtistPlaybackButtons(
+    showShuffleLabel: Boolean,
+    onPlayAllClick: () -> Unit,
+    onShuffleClick: () -> Unit,
+    onMixClick: () -> Unit,
+) {
+    val labels = listOf(stringResource(Res.string.artist_play_all), stringResource(Res.string.shuffle), stringResource(Res.string.radio))
+    val icons = listOf(MetrolistIcons.AutoMirrored.Filled.PlaylistPlay, MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.Radio)
+    val callbacks = listOf(onPlayAllClick, onShuffleClick, onMixClick)
+    ButtonGroup(
+        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        labels.forEachIndexed { index, label ->
+            customItem(
+                buttonGroupContent = {
+                    val showLabel = index == 1 && showShuffleLabel
+                    val shapes =
+                        when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            1 -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        }.withStaticCorners()
+                    Button(
+                        onClick = callbacks[index],
+                        modifier = Modifier.height(40.dp).then(if (showLabel) Modifier else Modifier.width(48.dp)),
+                        shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                        contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
                     ) {
-                        Icon(MetrolistIcons.Default.Shuffle, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.shuffle), maxLines = 1)
+                        Icon(icons[index], if (showLabel) null else label, Modifier.size(20.dp))
+                        if (showLabel) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(label, maxLines = 1, softWrap = false)
+                        }
                     }
                 },
-                trailingButton = {
-                    SplitButtonDefaults.TrailingButton(
-                        onClick = onMixClick,
-                        shapes = SplitButtonDefaults.trailingButtonShapesFor(actionButtonHeight),
-                        contentPadding = SplitButtonDefaults.trailingButtonContentPaddingFor(actionButtonHeight),
-                    ) {
-                        Icon(MetrolistIcons.Outlined.Sensors, stringResource(Res.string.radio), Modifier.size(20.dp))
-                    }
+                menuContent = {
+                    DropdownMenuItem(text = { Text(label) }, onClick = callbacks[index])
                 },
             )
-            if (artist.isBlocked) {
-                ArtistUnblockButton(onUnblockClick, buttonPadding)
-            }
-            if (isWide && onMenuClick != null) {
-                FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp), shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(20.dp))
-                }
-            }
         }
     }
 }
@@ -817,10 +874,11 @@ private fun ArtistSubscribeButton(
     subscriberCount: String?,
     onClick: () -> Unit,
     horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = Modifier.height(40.dp).semantics { selected = isSubscribed },
+        modifier = modifier.height(40.dp).semantics { selected = isSubscribed },
         contentPadding = PaddingValues(horizontal = horizontalPadding),
         shapes = ButtonDefaults.shapes(),
     ) {

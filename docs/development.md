@@ -124,6 +124,8 @@ Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belo
 
 Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. On desktop, shelves with additional pages show previous/next buttons, including access to the existing continuation loading and retry page. Mouse wheel, drag and touch paging remain available on all platforms.
 
+The shared artist header keeps Subscribe at the start and a connected Play all, Shuffle and Radio group at the end of one row. Play all and Radio use icons with localized accessibility descriptions; Shuffle keeps its text only when the measured controls fit. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
+
 Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
 
 Android and iOS share the add-to-playlist sheet. Select destination playlists, then tap **Add** to submit the same song batch to each. Completed destinations stay marked while failed destinations retain their progress for retry. Duplicate prompts apply to one song occurrence in one destination; **Skip** continues the batch without adding that occurrence.
