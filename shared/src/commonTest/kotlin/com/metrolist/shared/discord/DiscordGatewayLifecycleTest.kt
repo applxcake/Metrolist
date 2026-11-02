@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -78,6 +79,7 @@ class DiscordGatewayLifecycleTest {
     fun disabledStartupDoesNotInitializeUntilSettingsOpenOrIntegrationIsEnabled() =
         runTest {
             val settings = Settings(MapSettings()).apply { enableDiscordIntegration = false }
+            val previousVisibility = discordSettingsVisible
             Settings.replaceSharedForTest(settings)
             discordSettingsVisible = false
             var initializations = 0
@@ -97,8 +99,8 @@ class DiscordGatewayLifecycleTest {
                 runCurrent()
                 assertEquals(2, initializations)
             } finally {
-                observer.cancel()
-                discordSettingsVisible = false
+                observer.cancelAndJoin()
+                discordSettingsVisible = previousVisibility
                 Settings.replaceSharedForTest(null)
             }
         }

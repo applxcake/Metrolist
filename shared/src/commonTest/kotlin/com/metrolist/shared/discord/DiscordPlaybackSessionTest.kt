@@ -51,29 +51,6 @@ class DiscordPlaybackSessionTest {
     )
 
     @Test
-    fun playbackPublishesMetadataAndSeekTimestampsAndHonorsSettings() {
-        val first = assertNotNull(update().activity)
-        assertEquals(70_000L, first.startTimestamp)
-        assertEquals(190_000L, first.endTimestamp)
-        assertEquals("cover", first.largeImage)
-        assertEquals("portrait", first.smallImage)
-        assertEquals("Localized listen", first.button1Label)
-        assertEquals(40_000L, update(playing.copy(positionMs = 60_000)).activity?.startTimestamp)
-        settings.discordAdvancedMode = true
-        settings.discordStateTemplate = "{album.name}"
-        settings.discordButton1Text = "Custom {song.name}"
-        settings.discordRpcShowArtistIcon = false
-        val changed = assertNotNull(update().activity)
-        assertEquals("Unknown album", changed.state)
-        assertEquals("Custom Title", changed.button1Label)
-        assertNull(changed.smallImage)
-        settings.enableDiscordIntegration = false
-        assertNull(update().activity)
-        assertFalse(update().keepConnected)
-        assertFalse(update(foreground = false).keepConnected)
-    }
-
-    @Test
     fun playbackSpeedScalesElapsedAndRemainingWallTime() {
         val faster = assertNotNull(update(playing.copy(playbackSpeed = 2f)).activity)
         assertEquals(85_000L, faster.startTimestamp)

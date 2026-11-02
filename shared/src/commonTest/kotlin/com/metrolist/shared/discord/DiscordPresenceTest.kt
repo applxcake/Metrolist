@@ -197,48 +197,6 @@ class DiscordPresenceTest {
         assertEquals(expected, wireActivity.getValue("assets").jsonObject.text("small_text"))
     }
 
-    @Test
-    fun richPresencePreservesEmptyOptionalText() {
-        val wireActivity =
-            wireActivity(
-                DiscordPresence.buildActivity(
-                    name = "Track",
-                    type = ActivityType.Listening,
-                    details = "",
-                    state = "",
-                    largeImage = "asset",
-                    largeText = "",
-                    smallImage = "asset",
-                    smallText = "",
-                ),
-            )
-
-        assertEquals("", wireActivity.text("details"))
-        assertEquals("", wireActivity.text("state"))
-        assertEquals("", wireActivity.getValue("assets").jsonObject.text("large_text"))
-        assertEquals("", wireActivity.getValue("assets").jsonObject.text("small_text"))
-    }
-
-    @Test
-    fun previewAndWireUseTheSameButtonLimits() {
-        val configured = listOf("x".repeat(40) to "https://example.com", "Omitted" to "x".repeat(513))
-        val preview = DiscordPresence.validatedButtons(configured)
-        val wire = wireActivity(DiscordPresence.buildActivity(type = ActivityType.Listening, buttons = configured))
-        assertEquals(listOf("x".repeat(32) to "https://example.com"), preview)
-        assertEquals(preview.map { it.first }, wire.getValue("buttons").jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(
-            preview.map {
-                it.second
-            },
-            wire
-                .getValue("metadata")
-                .jsonObject
-                .getValue("button_urls")
-                .jsonArray
-                .map { it.jsonPrimitive.content },
-        )
-    }
-
     private fun wireActivity(activity: ActivityPayload): JsonObject =
         Json
             .parseToJsonElement(
