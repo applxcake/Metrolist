@@ -220,7 +220,10 @@ class LyricsPersistenceTest {
                 val repository = LyricsRepository(NoOpLyricsFetcher, LyricsTranslationClient(client), database.dao())
                 payloads.forEachIndexed { index, payload ->
                     val videoId = "song$index"
-                    val cached = requireNotNull(repository.getLyrics(videoId, "Song", "Artist", null, preferredProviders = emptyList()))
+                    val cached =
+                        requireNotNull(
+                            repository.getLyrics(videoId, "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.LYPRIO)),
+                        )
                     assertEquals(payload, cached.lyrics)
                     assertNull(repository.getVideoSpecificLyrics(videoId, "Song", "Artist", null))
                     database.dao().saveLyrics(LyricsEntity(videoId, payload, "Lyprio/KUGOU", isUserSelected = true))
@@ -789,6 +792,108 @@ class LyricsPersistenceTest {
                         assertEquals(425, repository.getLyricsOffset(id))
                     }
                 }
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun disabledAutomaticCacheIsNeverPublishedOrReturned() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-disabled-cache", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("No network expected") })
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.lyricsEnabledProviders = "PAXSENIX"
+            val enabled = LyricsWithProvider("[00:01.00]Enabled lyrics", "Paxsenix")
+            try {
+                for (cachedProvider in listOf("LrcLib", "Lyprio/KUGOU")) {
+                    for (outcome in listOf("success", "empty", "failure")) {
+                        for (writeDuringFetch in listOf(false, true)) {
+                            val id = "$cachedProvider-$outcome-$writeDuringFetch"
+                            val cached = LyricsEntity(id, "[00:01.00]Disabled lyrics", cachedProvider, offsetMs = 425)
+                            if (!writeDuringFetch) database.dao().saveLyrics(cached)
+                            val calls = mutableListOf<LyricsProvider>()
+                            val published = mutableListOf<LyricsWithProvider>()
+                            val fetcher =
+                                object : LyricsFetcher {
+                                    override suspend fun getLyrics(
+                                        title: String,
+                                        artist: String,
+                                        duration: Long?,
+                                        album: String?,
+                                        videoId: String?,
+                                        provider: LyricsProvider,
+                                        isVideoContext: Boolean,
+                                    ): LyricsWithProvider? {
+                                        calls += provider
+                                        if (writeDuringFetch) database.dao().saveLyrics(cached)
+                                        return when (outcome) {
+                                            "success" -> enabled
+                                            "empty" -> null
+                                            else -> error("Provider unavailable")
+                                        }
+                                    }
+                                }
+                            val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                            val result = repository.getLyrics(id, "Song", "Artist", null, onLyricsAvailable = { published += it })
+                            assertEquals(if (outcome == "success") enabled else null, result, id)
+                            assertEquals(if (outcome == "success") listOf(enabled) else emptyList(), published, id)
+                            assertEquals(
+                                if (outcome == "success") {
+                                    listOf(LyricsProvider.PAXSENIX)
+                                } else {
+                                    listOf(LyricsProvider.PAXSENIX) + LyricsProvider.afterUserLyricsFallbacks
+                                },
+                                calls,
+                            )
+                            val stored = requireNotNull(database.dao().cachedLyrics(id))
+                            assertEquals(425, stored.offsetMs)
+                            when {
+                                outcome == "success" -> assertEquals(enabled.lyrics, stored.lyrics)
+                                outcome == "failure" || writeDuringFetch -> assertEquals(cached, stored)
+                                else -> assertEquals(LyricsEntity.LYRICS_NOT_FOUND, stored.provider)
+                            }
+                        }
+                    }
+                }
+            } finally {
+                Settings.replaceSharedForTest(null)
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
+    fun disabledProvidersDoNotInvalidateManualSelectionsOrLocalEdits() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-disabled-manual", ".db")
+            Files.deleteIfExists(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("No network expected") })
+            val fetcher = CountingLyricsFetcher()
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                for ((provider, selected) in listOf("Lyprio/KUGOU" to true, LOCAL_LYRICS_PROVIDER to false, "Local" to false)) {
+                    val lyrics = "[00:01.00]Saved lyrics"
+                    val cached = LyricsEntity(provider, lyrics, provider, isUserSelected = selected, offsetMs = 425)
+                    database.dao().saveLyrics(cached)
+                    val result =
+                        repository.getLyrics(
+                            provider,
+                            "Song",
+                            "Artist",
+                            null,
+                            preferredProviders = listOf(LyricsProvider.PAXSENIX),
+                        )
+                    assertEquals(LyricsWithProvider(lyrics, provider, isUserSelected = selected), result)
+                    assertEquals(cached, database.dao().cachedLyrics(provider))
+                }
+                assertEquals(0, fetcher.calls)
             } finally {
                 client.close()
                 database.close()

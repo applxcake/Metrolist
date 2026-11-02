@@ -328,6 +328,10 @@ class LyricsRepository(
             cachedLyrics
                 ?.takeIf { entity ->
                     entity.provider != LyricsEntity.LYRICS_NOT_FOUND && entity.lyrics.isNotBlank() &&
+                        (
+                            entity.isUserSelected || isLocalLyricsProvider(entity.provider) ||
+                                providerPriority(entity.provider, providers) != Int.MAX_VALUE
+                        ) &&
                         (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
                 }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         if (!skipCache && cachedResult != null &&
@@ -434,6 +438,10 @@ class LyricsRepository(
                 ?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
                 ?.takeIf {
                     it.lyrics.isNotBlank() &&
+                        (
+                            it.isUserSelected || isLocalLyricsProvider(it.provider) ||
+                                providerPriority(it.provider, providers) != Int.MAX_VALUE
+                        ) &&
                         (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
                 }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
         }
