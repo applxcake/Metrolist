@@ -1,8 +1,8 @@
 package com.metrolist.shared.playback.ffmpeg
 
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -91,8 +91,7 @@ class DirectPlaybackCacheTest {
                 DirectPlaybackCache.begin(complete, directory, 8192)!!.record(0, ByteArray(2048), 2048)
                 val capture = DirectPlaybackCache.begin(partial, directory, 8192)!!
                 capture.record(0, ByteArray(1024), 2048)
-                val waiting = async { DirectPlaybackCache.awaitCompletion(partial) }
-                delay(50)
+                val waiting = async(start = CoroutineStart.UNDISPATCHED) { DirectPlaybackCache.awaitCompletion(partial) }
                 DirectPlaybackCache.clear()
                 assertFalse(waiting.await())
                 assertFalse(DirectPlaybackCache.copyComplete(complete, directory.resolve("bad.audio")))

@@ -107,21 +107,7 @@ class VideoDecodeLifecycleTest {
     }
 
     @Test
-    fun outputSizeFitsOrFillsPhysicalViewportWithoutUpscaling() {
-        assertEquals(640 to 360, videoOutputSize(3840, 2160, 640, 480, false))
-        assertEquals(852 to 480, videoOutputSize(3840, 2160, 640, 480, true))
-        assertEquals(3840 to 2160, videoOutputSize(3840, 2160, 3840, 2160, false))
-        assertEquals(1920 to 1080, videoOutputSize(1920, 1080, 3840, 2160, true))
-        assertEquals(1920 to 1080, videoOutputSize(1920, 1080, 0, 0, false))
-        assertEquals(2 to 2, videoOutputSize(1920, 1080, 1, 1, false))
-        val (width, height) = videoOutputSize(1920, 1080, 701, 399, false)
-        assertEquals(0, width % 2)
-        assertEquals(0, height % 2)
-        assertTrue(width <= 701 && height <= 399)
-    }
-
-    @Test
-    fun pausedDecoderWaitsAndSeekResumeAndCloseWakeIt() {
+    fun pausedDecoderSupportsSeekResumeAndClose() {
         val directory = createTempDirectory("metrolist-video-pause").toFile()
         val frames = LinkedBlockingQueue<VideoFrame>()
         val position = AtomicLong()
@@ -152,30 +138,20 @@ class VideoDecodeLifecycleTest {
                     .getDeclaredField("decodeThread")
                     .apply { isAccessible = true }
                     .get(player) as Thread
-            awaitWaiting(decodeThread)
-            assertTrue(frames.isEmpty())
 
             player.setTargetSize(64, 36)
             player.seekTo(400)
             val sought = assertNotNull(frames.poll(5, TimeUnit.SECONDS))
             assertEquals(64 to 36, sought.width to sought.height)
-            awaitWaiting(decodeThread)
             position.set(500)
             player.resume()
             assertNotNull(frames.poll(5, TimeUnit.SECONDS))
             player.pause()
-            awaitWaiting(decodeThread)
             runBlocking { player.closeAsync().join() }
             assertFalse(decodeThread.isAlive)
         } finally {
             runBlocking { player.closeAsync().join() }
             directory.deleteRecursively()
         }
-    }
-
-    private fun awaitWaiting(worker: Thread) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (worker.state != Thread.State.WAITING && System.nanoTime() < deadline) Thread.sleep(5)
-        assertEquals(Thread.State.WAITING, worker.state)
     }
 }

@@ -6,6 +6,8 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
@@ -14,11 +16,14 @@ import io.ktor.http.Url
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
@@ -28,7 +33,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class YouTubePlaybackReplayTest {
+    private val testDispatcher = StandardTestDispatcher()
+
+    private fun mockEngine(handler: MockRequestHandler) =
+        MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler(handler)
+            },
+        )
+
     @BeforeTest
     fun isolateSettings() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -43,7 +59,7 @@ class YouTubePlaybackReplayTest {
 
     @Test
     fun timerRetriesOnlyRemainingPingsWithoutRestartingPlayback() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             var rejectWatchtime = true
             val client =
@@ -88,14 +104,14 @@ class YouTubePlaybackReplayTest {
                 assertEquals(2, requests.count { it.encodedPath.endsWith("player") })
                 assertEquals(listOf(15_000L, 15_000L), waits)
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun restartRemovesInactiveEmptyReportWithoutFetchingTracking() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 client {
@@ -113,14 +129,14 @@ class YouTubePlaybackReplayTest {
                 assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
                 assertEquals(0, requests.count { it.encodedPath.endsWith("player") })
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun pingsAppendedAfterDrainSnapshotAreNotRemovedAsEmpty() =
-        runBlocking {
+        runTest(testDispatcher) {
             val client = client { HttpStatusCode.NoContent }
             val repository = repository(client)
             val first = report(repository)
@@ -141,14 +157,14 @@ class YouTubePlaybackReplayTest {
                 assertEquals(growing.id, remaining.id)
                 assertEquals(listOf(pendingStart), remaining.pings)
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun accountSwitchDuringPacingDoesNotSendRemainingWatchtime() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 client {
@@ -177,14 +193,14 @@ class YouTubePlaybackReplayTest {
                         .pings.size,
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun clearingPendingHistoryDuringPacingDoesNotResurrectIt() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 client {
@@ -205,7 +221,7 @@ class YouTubePlaybackReplayTest {
                 assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
                 assertFalse(requests.any { it.encodedPath.endsWith("watchtime") })
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
@@ -231,7 +247,7 @@ class YouTubePlaybackReplayTest {
 
     private fun client(status: (Url) -> HttpStatusCode) =
         HttpClient(
-            MockEngine { request ->
+            mockEngine { request ->
                 val responseStatus = status(request.url)
                 if (request.url.encodedPath.endsWith("player")) {
                     respond(

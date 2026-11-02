@@ -2,6 +2,8 @@ package com.metrolist.shared.playback
 
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
 import java.lang.reflect.Proxy
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.Control
 import javax.sound.sampled.DataLine
@@ -12,10 +14,10 @@ internal fun testAudioRenderer(
     channels: Int,
 ): AudioRenderer = AudioRenderer(sampleRate, channels, TestPlaybackLine().line)
 
-/** An in-memory output line, with an optional manually advanced playback clock. */
+/** An in-memory output line whose playback clock advances only when the test consumes frames. */
 internal class TestPlaybackLine(
     @Volatile
-    var automatic: Boolean = true,
+    var automatic: Boolean = false,
 ) {
     private var format = AudioFormat(8_000f, 16, 1, true, false)
     private var capacity = 0
@@ -23,7 +25,7 @@ internal class TestPlaybackLine(
     private var active = false
     private var writtenFrames = 0L
     private var playedFrames = 0L
-    private var lastTick = System.nanoTime()
+    private val writes = LinkedBlockingQueue<Long>()
     private val lock = Any()
 
     fun advance(frames: Long) =
@@ -31,16 +33,17 @@ internal class TestPlaybackLine(
             playedFrames = minOf(writtenFrames, playedFrames + frames)
         }
 
+    fun advanceUntil(frame: Long) {
+        while (synchronized(lock) { playedFrames < frame }) {
+            checkNotNull(writes.poll(5, TimeUnit.SECONDS)) { "Audio output stopped before frame $frame" }
+            synchronized(lock) { playedFrames = minOf(writtenFrames, frame) }
+        }
+    }
+
     val line =
         Proxy.newProxyInstance(SourceDataLine::class.java.classLoader, arrayOf(SourceDataLine::class.java)) { _, method, args ->
             synchronized(lock) {
-                val now = System.nanoTime()
-                if (automatic &&
-                    active
-                ) {
-                    playedFrames = minOf(writtenFrames, playedFrames + ((now - lastTick) * format.sampleRate / 1_000_000_000).toLong())
-                }
-                lastTick = now
+                if (automatic && active) playedFrames = writtenFrames
                 when (method.name) {
                     "open" -> {
                         format = args!![0] as AudioFormat
@@ -99,7 +102,10 @@ internal class TestPlaybackLine(
                     }
 
                     "write" -> {
-                        (args!![2] as Int).also { writtenFrames += it / format.frameSize }
+                        (args!![2] as Int).also {
+                            writtenFrames += it / format.frameSize
+                            writes.offer(writtenFrames)
+                        }
                     }
 
                     "flush" -> {

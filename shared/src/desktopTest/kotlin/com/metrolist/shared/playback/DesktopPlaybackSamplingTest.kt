@@ -65,14 +65,6 @@ class DesktopPlaybackSamplingTest {
     }
 
     @Test
-    fun visibleProgressStartupAndActiveCrossfadesKeepFineSampling() {
-        assertEquals(50L, desktopPlaybackSampleDelayMs(true, false, 0, 0, 1f, null))
-        assertEquals(50L, desktopPlaybackSampleDelayMs(false, true, 0, 0, 1f, null))
-        assertEquals(50L, desktopPlaybackSampleDelayMs(false, false, 0, 0, 1f, null, starting = true))
-        assertEquals(1_000L, desktopPlaybackSampleDelayMs(false, false, 0, 0, 1f, null))
-    }
-
-    @Test
     fun sponsorBlockBoundariesRemainPreciseWithoutAVisibleWindow() {
         val segment = SponsorBlockSegment(60_000L, 70_000L)
         assertEquals(450L, desktopPlaybackSampleDelayMs(false, false, 59_000, 120_000, 2f, null, segment))

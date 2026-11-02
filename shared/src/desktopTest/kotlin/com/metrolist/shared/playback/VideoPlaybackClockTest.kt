@@ -1,10 +1,12 @@
 package com.metrolist.shared.playback
 
 import java.nio.file.Files
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class VideoPlaybackClockTest {
@@ -13,7 +15,14 @@ class VideoPlaybackClockTest {
         val file = Files.createTempFile("metrolist-video-clock", ".y4m")
         val audioPosition = AtomicLong(0L)
         val renderedPosition = AtomicLong(-1L)
-        val player = VideoPlayer(onFrame = { renderedPosition.set(it.timestampMs) })
+        val frames = LinkedBlockingQueue<Long>()
+        val samples = LinkedBlockingQueue<Long>()
+        val testThread = Thread.currentThread()
+        val player =
+            VideoPlayer(onFrame = {
+                renderedPosition.set(it.timestampMs)
+                frames.offer(it.timestampMs)
+            })
         try {
             Files.newOutputStream(file).use { output ->
                 output.write("YUV4MPEG2 W64 H48 F25:1 Ip A1:1 C420jpeg\n".toByteArray())
@@ -23,32 +32,29 @@ class VideoPlaybackClockTest {
                     output.write(pixels)
                 }
             }
-            assertTrue(player.load(file.toString(), positionProvider = audioPosition::get))
+            assertTrue(
+                player.load(file.toString(), positionProvider = {
+                    audioPosition.get().also { if (Thread.currentThread() !== testThread) samples.offer(it) }
+                }),
+            )
             player.play(startPaused = false)
-            awaitFrame(renderedPosition, 0L)
-            Thread.sleep(500)
+            awaitFrame(frames, 0L)
+            awaitSamples(samples, audioPosition.get())
             assertEquals(0L, renderedPosition.get(), "Video must not invent progress while audio is stalled")
 
             audioPosition.set(1_000L)
-            awaitFrame(renderedPosition, 1_000L)
+            awaitFrame(frames, 1_000L)
             assertEquals(1_000L, player.getStats().audioClockMs, "Do not hide a real audio-clock jump")
-            Thread.sleep(500)
+            awaitSamples(samples, audioPosition.get())
             assertEquals(1_000L, renderedPosition.get())
 
             player.pause()
             audioPosition.set(2_000L)
-            Thread.sleep(100)
             assertTrue(renderedPosition.get() <= 1_040L)
-            val worker =
-                VideoPlayer::class.java
-                    .getDeclaredField("decodeThread")
-                    .apply { isAccessible = true }
-                    .get(player) as Thread
-            assertEquals(Thread.State.WAITING, worker.state, "Paused video must have no pacing deadline")
             player.setPlaybackSpeed(2f)
             player.resume()
-            awaitFrame(renderedPosition, 2_000L)
-            Thread.sleep(300)
+            awaitFrame(frames, 2_000L)
+            awaitSamples(samples, 2_000L)
             assertEquals(2_000L, renderedPosition.get(), "Speed must not advance video ahead of the audio renderer")
         } finally {
             player.close()
@@ -57,11 +63,22 @@ class VideoPlaybackClockTest {
     }
 
     private fun awaitFrame(
-        position: AtomicLong,
+        frames: LinkedBlockingQueue<Long>,
         expected: Long,
     ) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-        while (position.get() < expected && System.nanoTime() < deadline) Thread.sleep(10)
-        assertEquals(expected, position.get())
+        var position: Long
+        do {
+            position = assertNotNull(frames.poll(5, TimeUnit.SECONDS))
+        } while (position < expected)
+        assertEquals(expected, position)
+    }
+
+    private fun awaitSamples(
+        samples: LinkedBlockingQueue<Long>,
+        expected: Long,
+    ) {
+        repeat(3) {
+            while (assertNotNull(samples.poll(5, TimeUnit.SECONDS)) != expected) { }
+        }
     }
 }

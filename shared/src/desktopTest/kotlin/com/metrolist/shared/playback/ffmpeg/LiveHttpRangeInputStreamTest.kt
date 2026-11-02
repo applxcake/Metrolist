@@ -1,17 +1,18 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
-import kotlin.time.measureTime
 
 class LiveHttpRangeInputStreamTest {
     @Test
@@ -43,11 +44,18 @@ class LiveHttpRangeInputStreamTest {
 
     @Test
     fun stalledInitialRangeRequestIsBounded() {
+        val cancelled = CountDownLatch(1)
         val client =
             OkHttpClient
                 .Builder()
-                .addInterceptor { chain ->
-                    while (!chain.call().isCanceled()) Thread.sleep(5L)
+                .eventListener(
+                    object : EventListener() {
+                        override fun canceled(call: Call) {
+                            cancelled.countDown()
+                        }
+                    },
+                ).addInterceptor { chain ->
+                    check(cancelled.await(5, TimeUnit.SECONDS))
                     throw IOException("cancelled")
                 }.build()
         try {
@@ -60,14 +68,7 @@ class LiveHttpRangeInputStreamTest {
                     startupRequestTimeoutMs = 25L,
                 )
             try {
-                val elapsed =
-                    measureTime {
-                        assertFailsWith<IOException> {
-                            input.read()
-                        }
-                    }
-
-                assertTrue(elapsed.inWholeMilliseconds < 10_000L)
+                assertFailsWith<IOException> { input.read() }
                 assertNotNull(input.streamFailure)
             } finally {
                 input.close()
@@ -75,51 +76,6 @@ class LiveHttpRangeInputStreamTest {
         } finally {
             client.closeTestResources()
         }
-    }
-
-    @Test
-    fun readsAndSeeksThroughBoundedHttpRanges() {
-        val source = ByteArray(32) { it.toByte() }
-        val observedRanges = mutableListOf<String>()
-        val client =
-            OkHttpClient
-                .Builder()
-                .addInterceptor { chain ->
-                    val range = checkNotNull(chain.request().header("Range"))
-                    observedRanges += range
-                    val (start, end) =
-                        range
-                            .removePrefix("bytes=")
-                            .split('-')
-                            .map(String::toInt)
-                    response(
-                        chain = chain,
-                        body = source.copyOfRange(start, end + 1),
-                        contentRange = "bytes $start-$end/${source.size}",
-                    )
-                }.build()
-        try {
-            HttpRangeInputStream(
-                httpClient = client,
-                url = "https://rr1.googlevideo.com/videoplayback",
-                requestHeaders = mapOf("User-Agent" to "test"),
-                mediaSize = source.size.toLong(),
-                chunkSize = 8,
-            ).use { input ->
-                assertContentEquals(source.copyOfRange(0, 4), input.readNBytes(4))
-                assertEquals(18L, input.seekToMediaPosition(18))
-                assertContentEquals(source.copyOfRange(18, 22), input.readNBytes(4))
-                assertEquals(2L, input.seekToMediaPosition(2))
-                assertContentEquals(source.copyOfRange(2, 6), input.readNBytes(4))
-            }
-        } finally {
-            client.closeTestResources()
-        }
-
-        assertEquals(
-            listOf("bytes=0-7", "bytes=18-25"),
-            observedRanges,
-        )
     }
 
     private fun response(

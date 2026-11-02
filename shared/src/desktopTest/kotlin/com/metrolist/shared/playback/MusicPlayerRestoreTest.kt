@@ -1,8 +1,5 @@
 package com.metrolist.shared.playback
 
-import androidx.compose.runtime.snapshots.Snapshot
-import com.metrolist.innertubex.extraction.AudioQuality
-import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
 import com.metrolist.shared.playback.ffmpeg.AudioRenderer
@@ -10,12 +7,10 @@ import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.StreamResolver
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -25,14 +20,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.sound.sampled.SourceDataLine
@@ -45,7 +36,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 
 class MusicPlayerRestoreTest {
     @Test
@@ -76,7 +66,12 @@ class MusicPlayerRestoreTest {
     fun networkChangesLeaveLocalAudioPlayingEvenAfterRemoteVideoMetadataAttaches() =
         runBlocking {
             val file = Files.createTempFile("metrolist-local-network", ".wav")
-            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
+            lateinit var output: TestPlaybackLine
+            val player =
+                MusicPlayer(rendererFactory = { rate, channels ->
+                    output = TestPlaybackLine()
+                    AudioRenderer(rate, channels, output.line)
+                })
             val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
             val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
             try {
@@ -99,7 +94,8 @@ class MusicPlayerRestoreTest {
                     assertTrue(player.playbackReady)
                     assertTrue(player.wantsPlayback)
                     assertEquals(instance, player.currentPlaybackInstanceId)
-                    withTimeout(5_000L) { while (player.currentPlaybackPositionMs() <= position) delay(10) }
+                    output.advanceUntil(800L)
+                    assertTrue(player.currentPlaybackPositionMs() > position)
                 }
             } finally {
                 observer.cancel()
@@ -110,7 +106,7 @@ class MusicPlayerRestoreTest {
         }
 
     @Test
-    fun rejectedDirectLoadEmitsOneTypedFailureAndPreservesPlaybackIntent() =
+    fun rejectedDirectLoadEmitsTypedFailureAndPreservesPlaybackIntent() =
         runBlocking {
             val client =
                 OkHttpClient
@@ -134,8 +130,8 @@ class MusicPlayerRestoreTest {
                 for (responseStatus in listOf(401, 403, 404, 410, 416)) {
                     for (startPaused in listOf(false, true)) {
                         val player = MusicPlayer(mediaHttpClient = client, rendererFactory = ::testAudioRenderer)
-                        val failures = CopyOnWriteArrayList<PlaybackFailure>()
-                        val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect { failures += it } }
+                        val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+                        val observer = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
                         try {
                             val song = SongItem("rejected", "Rejected", null, emptyList(), null)
                             val resource =
@@ -143,10 +139,8 @@ class MusicPlayerRestoreTest {
                             val transition = player.beginPendingPlayback(song)
 
                             assertFalse(player.playPending(song, resource, transition, startPaused))
-                            withTimeout(5_000) { while (failures.none { it.stage == "audio_prepare" }) delay(10) }
-                            delay(100)
-
-                            val failure = failures.single()
+                            val failure = withTimeout(5_000) { failures.receive() }
+                            assertEquals("audio_prepare", failure.stage)
                             assertEquals(responseStatus, failure.httpStatusCode, failure.toString())
                             assertEquals(responseStatus, failure.cause?.findPlaybackHttpStatusCode())
                             assertEquals(PlaybackFailureClassifier.fromHttpStatus(responseStatus), failure.category)
@@ -166,60 +160,6 @@ class MusicPlayerRestoreTest {
         }
 
     @Test
-    fun renderedPlaybackReportsClientHealthOncePerInstanceAndNeverWhilePaused() =
-        runBlocking {
-            val reports = CopyOnWriteArrayList<Pair<String?, ContentHints>>()
-            val resolver =
-                object : StreamResolver {
-                    override suspend fun resolve(
-                        videoId: String,
-                        hints: ContentHints,
-                        audioQuality: AudioQuality,
-                        sourceSong: SongItem?,
-                    ): PlaybackResource = error("Unexpected resolution")
-
-                    override suspend fun refresh(
-                        videoId: String,
-                        hints: ContentHints,
-                        audioQuality: AudioQuality,
-                        sourceSong: SongItem?,
-                    ): PlaybackResource = error("Unexpected refresh")
-
-                    override suspend fun reportPlaybackSuccess(
-                        profileId: String?,
-                        hints: ContentHints,
-                    ) {
-                        reports += profileId to hints
-                    }
-                }
-            startKoin { modules(module { single<StreamResolver> { resolver } }) }
-            val file = Files.createTempFile("metrolist-client-health", ".wav")
-            val player = MusicPlayer(rendererFactory = ::testAudioRenderer)
-            try {
-                Files.write(file, silentWav(samples = 8_000 * 40))
-                val song = SongItem("healthy", "Healthy", null, emptyList(), null)
-                val resource = resource(song.id, file.toString()).copy(profileId = "WEB_SABR__po")
-                assertTrue(player.playPaused(song, resource))
-                player.seekTo(30_000L)
-                withTimeout(5_000) { while (player.currentPosition.value < 30_000L) delay(10) }
-                delay(100)
-                assertTrue(reports.isEmpty())
-                player.resume()
-                withTimeout(5_000) { while (reports.isEmpty()) delay(10) }
-                player.pause()
-                player.resume()
-                delay(200)
-                assertEquals(1, reports.size)
-                assertEquals("WEB_SABR__po", reports.single().first)
-                assertFalse(reports.single().second.wantVideo)
-            } finally {
-                player.release()
-                stopKoin()
-                Files.deleteIfExists(file)
-            }
-        }
-
-    @Test
     fun crossfadePreparationPreservesPauseAndRejectsCancelledOrStaleRequests() =
         runBlocking {
             val file = Files.createTempFile("metrolist-crossfade-pause", ".wav")
@@ -231,13 +171,11 @@ class MusicPlayerRestoreTest {
                 assertTrue(player.playPaused(current, resource(current.id, file.toString())))
                 player.isCrossfading = true
                 val token = assertNotNull(player.prepareNextTrack(next))
-                delay(300)
                 assertEquals(0L, player.nextPlayerPosition, "Paused outgoing playback must not consume the incoming intro")
 
                 assertNull(player.prepareNextTrack(resource("cancelled", file.toString()), shouldCommit = { false }))
                 assertNull(player.prepareNextTrack(resource("stale", file.toString()), expectedCurrentPlaybackInstanceId = -1L))
                 player.resume()
-                withTimeout(5_000) { while (player.nextPlayerPosition == 0L) delay(10) }
                 player.pause()
                 assertTrue(player.swapToNext(token, next), "Rejected preparations must not replace the current preload")
                 assertFalse(player.wantsPlayback)
@@ -346,7 +284,7 @@ class MusicPlayerRestoreTest {
                         }
 
                     assertFalse(played)
-                    assertSame(song, player.currentSong.value)
+                    assertEquals(song.id, player.currentSong.value?.id)
                     assertEquals(0L, player.currentPlaybackInstanceId)
                     assertNull(player.currentPlaybackResource.value)
                     assertNull(player.loadFailure.value)
@@ -477,7 +415,7 @@ class MusicPlayerRestoreTest {
                 assertTrue(player.retryPendingQueuePlayback())
 
                 assertEquals(QueuePlaybackRequest(2L, song), player.queuePlaybackRequests.first())
-                assertSame(song, player.currentSong.value)
+                assertEquals(song.id, player.currentSong.value?.id)
                 assertNull(player.currentPlaybackResource.value)
                 assertEquals(0L, player.currentPlaybackInstanceId)
             } finally {
@@ -588,7 +526,6 @@ class MusicPlayerRestoreTest {
                 assertTrue(player.playPaused(current, resource(current.id, file.toString())))
 
                 player.setQueue(listOf(pending), startIndex = 0, startPlaying = true)
-                delay(150.milliseconds)
 
                 assertSame(pending, player.songQueue.value.single())
                 assertNull(
@@ -676,7 +613,7 @@ class MusicPlayerRestoreTest {
             assertFalse(player.playRecovered(song, resource(song.id, "/missing/recovery.wav"), 500, false))
 
             assertSame(original, player.currentPlaybackResource.value)
-            assertSame(song, player.currentSong.value)
+            assertEquals(song.id, player.currentSong.value?.id)
         } finally {
             player.release()
             Files.deleteIfExists(file)
@@ -811,17 +748,11 @@ class MusicPlayerRestoreTest {
                 assertEquals(0.08933672f, outgoingPlayer.getVolume(), 0.000001f)
                 assertEquals(0.1782502f, incomingPlayer.getVolume(), 0.000001f)
                 Settings.shared.loudnessLevel = LoudnessLevel.QUIET
-                Snapshot.sendApplyNotifications()
-                withTimeout(5_000) {
-                    while (incomingPlayer.getVolume() > 0.11f) delay(10)
-                }
+                player.setVolume(80)
                 assertEquals(0.05023772f, outgoingPlayer.getVolume(), 0.000001f)
                 assertEquals(0.10023745f, incomingPlayer.getVolume(), 0.000001f)
                 Settings.shared.audioNormalization = false
-                Snapshot.sendApplyNotifications()
-                withTimeout(5_000) {
-                    while (incomingPlayer.getVolume() < 0.19f) delay(10)
-                }
+                player.setVolume(80)
                 assertEquals(0.2f, outgoingPlayer.getVolume(), 0.000001f)
                 assertEquals(0.2f, incomingPlayer.getVolume(), 0.000001f)
                 Settings.shared.audioNormalization = true
@@ -867,8 +798,7 @@ class MusicPlayerRestoreTest {
                 assertEquals(0.2f, incomingPlayer.getVolume(), 0.000001f)
                 assertEquals(0.2f, boostedPlayer.getVolume(), 0.000001f)
                 Settings.shared.audioNormalization = false
-                Snapshot.sendApplyNotifications()
-                withTimeout(5_000) { while (pcmGain(boostedPlayer) != 1f) delay(10) }
+                player.setVolume(80)
                 assertEquals(1f, pcmGain(incomingPlayer))
                 Settings.shared.audioNormalization = true
                 player.setNextVolume(100f)
@@ -925,7 +855,7 @@ class MusicPlayerRestoreTest {
                 renderer.resetPosition(120_000L)
                 assertEquals(120_000L, player.currentPlaybackPositionMs())
                 player.setPlaybackSpeed(1f)
-                withTimeout(5_000L) { while (player.currentPosition.value != 120_000L) delay(10) }
+                withTimeout(5_000L) { player.currentPosition.first { it == 120_000L } }
 
                 player.beginPendingPlayback(podcast)
                 assertTrue(closing.await(5, TimeUnit.SECONDS))

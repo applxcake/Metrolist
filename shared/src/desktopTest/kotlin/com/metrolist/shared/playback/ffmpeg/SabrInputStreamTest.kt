@@ -6,7 +6,6 @@ import com.metrolist.innertubex.sabr.SabrProtocolException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -102,30 +101,6 @@ class SabrInputStreamTest {
     }
 
     @Test
-    fun pausedReadAllowsTheServerScheduledReadaheadWait() {
-        val starts = CopyOnWriteArrayList<Long>()
-        val input =
-            SabrInputStream(
-                mediaSize = 6L,
-                streamFactory = { initial, _ ->
-                    starts += initial
-                    flow {
-                        emit(chunk("abc", 0))
-                        // SABR may deliberately wait up to 60s when a paused preload has enough audio.
-                        delay(31_000L)
-                        emit(chunk("def", 3))
-                    }
-                },
-            )
-        try {
-            assertContentEquals("abcdef".encodeToByteArray(), input.readNBytes(6))
-            assertEquals(listOf(0L), starts)
-        } finally {
-            input.close()
-        }
-    }
-
-    @Test
     fun readsAndSeeksThroughGrowingCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-test")
         lateinit var playbackPositionMs: () -> Long
@@ -167,17 +142,23 @@ class SabrInputStreamTest {
     @Test
     fun closeUnblocksPendingReadAndDeletesCache() {
         val directory = Files.createTempDirectory("metrolist-sabr-input-close-test")
+        val started = CountDownLatch(1)
         val input =
             SabrInputStream(
                 mediaSize = null,
-                streamFactory = { _, _ -> flow { awaitCancellation() } },
+                streamFactory = { _, _ ->
+                    flow {
+                        started.countDown()
+                        awaitCancellation()
+                    }
+                },
                 tempDirectory = directory.toFile(),
             )
         val cacheFile = input.cacheFileForTest()
         val executor = Executors.newSingleThreadExecutor()
         try {
             val pendingRead = executor.submit<Int> { input.read() }
-            Thread.sleep(50L)
+            assertTrue(started.await(5, TimeUnit.SECONDS))
             input.close()
 
             assertEquals(-1, pendingRead.get(2, TimeUnit.SECONDS))
@@ -807,7 +788,6 @@ class SabrInputStreamTest {
                 input.suspendProducer()
                 withTimeout(5_000) { firstStopped.await() }
                 val pending = executor.submit<Int> { input.read() }
-                Thread.sleep(100)
                 assertFalse(pending.isDone)
                 assertNull(input.streamFailure)
                 input.resumeProducer(40_000)

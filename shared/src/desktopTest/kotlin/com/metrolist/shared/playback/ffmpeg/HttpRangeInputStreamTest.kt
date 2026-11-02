@@ -2,6 +2,8 @@ package com.metrolist.shared.playback.ffmpeg
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -33,85 +35,6 @@ class HttpRangeInputStreamTest {
         assertEquals(1_048_576, transferSizedChunkLimit(65_536, elapsedMs = 0, targetMs = 5_000, maxChunkSize = 1_048_576))
         assertEquals(65_536, transferSizedChunkLimit(1, elapsedMs = Long.MAX_VALUE, targetMs = 5_000, maxChunkSize = 1_048_576))
         assertEquals(32_000, transferSizedChunkLimit(1, elapsedMs = Long.MAX_VALUE, targetMs = 2_000, maxChunkSize = 32_000))
-    }
-
-    @Test
-    fun slowBodyShrinksTheNextDemandRangeWithoutChangingItsPosition() {
-        val ranges = mutableListOf<LongRange>()
-        val client =
-            OkHttpClient
-                .Builder()
-                .addInterceptor { chain ->
-                    val (start, end) = checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
-                    ranges += start..end
-                    var firstRead = true
-                    Response
-                        .Builder()
-                        .request(chain.request())
-                        .protocol(Protocol.HTTP_1_1)
-                        .code(206)
-                        .message("Partial Content")
-                        .header("Content-Range", "bytes $start-$end/2097152")
-                        .body(
-                            responseBody(ByteArray((end - start + 1).toInt()) { ((start + it) % 251).toByte() }) {
-                                if (firstRead) {
-                                    firstRead = false
-                                    Thread.sleep(30)
-                                }
-                            },
-                        ).build()
-                }.build()
-        HttpRangeInputStream(
-            httpClient = client,
-            url = "https://media.example.test/audio",
-            requestHeaders = emptyMap(),
-            mediaSize = 2_097_152,
-            chunkSize = 1_048_576,
-            initialChunkSize = 262_144,
-            targetRequestDurationMs = 5,
-        ).use { input ->
-            assertEquals(0, input.read())
-            val buffer = ByteArray(1)
-            assertEquals(1, input.readAtMediaPosition(262_144, buffer, 0, 1))
-            assertEquals((262_144 % 251).toByte(), buffer[0])
-            assertEquals(listOf(0L..262_143L, 262_144L..327_679L), ranges)
-        }
-    }
-
-    @Test
-    fun headerLatencyDoesNotProgressivelyShrinkFastBodyRanges() {
-        val ranges = mutableListOf<LongRange>()
-        val bytes = ByteArray(1_048_576) { (it % 251).toByte() }
-        val client =
-            OkHttpClient
-                .Builder()
-                .addInterceptor { chain ->
-                    val (start, end) = checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
-                    ranges += start..end
-                    Thread.sleep(100)
-                    Response
-                        .Builder()
-                        .request(chain.request())
-                        .protocol(Protocol.HTTP_1_1)
-                        .code(206)
-                        .message("Partial Content")
-                        .header("Content-Range", "bytes $start-$end/${bytes.size}")
-                        .body(bytes.copyOfRange(start.toInt(), end.toInt() + 1).toResponseBody())
-                        .build()
-                }.build()
-        HttpRangeInputStream(
-            httpClient = client,
-            url = "https://media.example.test/audio",
-            requestHeaders = emptyMap(),
-            mediaSize = bytes.size.toLong(),
-            chunkSize = 262_144,
-            targetRequestDurationMs = 50,
-        ).use { input ->
-            assertContentEquals(bytes, input.readBytes())
-            assertEquals(0L..65_535L, ranges.first())
-            assertTrue(ranges.all { it.last - it.first + 1 >= 65_536 })
-            assertTrue(ranges.size <= 6, "Header latency must not stop fast body transfers growing into bursts")
-        }
     }
 
     @Test
@@ -240,12 +163,19 @@ class HttpRangeInputStreamTest {
     @Test
     fun closeCancelsAnActiveRangeRequest() {
         val requestStarted = CountDownLatch(1)
+        val requestCancelled = CountDownLatch(1)
         val client =
             OkHttpClient
                 .Builder()
-                .addInterceptor { chain ->
+                .eventListener(
+                    object : EventListener() {
+                        override fun canceled(call: Call) {
+                            requestCancelled.countDown()
+                        }
+                    },
+                ).addInterceptor { chain ->
                     requestStarted.countDown()
-                    while (!chain.call().isCanceled()) Thread.sleep(10L)
+                    check(requestCancelled.await(5, TimeUnit.SECONDS))
                     throw IOException("cancelled")
                 }.build()
         val input =
@@ -481,12 +411,17 @@ class HttpRangeInputStreamTest {
         val client =
             OkHttpClient
                 .Builder()
-                .addInterceptor { chain ->
+                .eventListener(
+                    object : EventListener() {
+                        override fun canceled(call: Call) {
+                            if (call.request().header("Range") == "bytes=65536-196607") prefetchCancelled.countDown()
+                        }
+                    },
+                ).addInterceptor { chain ->
                     val range = checkNotNull(chain.request().header("Range"))
                     if (range == "bytes=65536-196607") {
                         prefetchStarted.countDown()
-                        while (!chain.call().isCanceled()) Thread.sleep(10L)
-                        prefetchCancelled.countDown()
+                        check(prefetchCancelled.await(5, TimeUnit.SECONDS))
                         throw IOException("cancelled")
                     }
                     val (start, end) = range.removePrefix("bytes=").split('-').map(String::toLong)

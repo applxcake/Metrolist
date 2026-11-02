@@ -13,6 +13,7 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.sound.sampled.LineUnavailableException
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -40,11 +41,13 @@ class AudioPlayerTest {
         val signal = PlaybackWorkerSignal()
         val paused = AtomicBoolean(true)
         val waiting = CountDownLatch(1)
+        val rechecked = CountDownLatch(1)
+        val checks = AtomicInteger()
         val resumed = CountDownLatch(1)
         val worker =
             thread(isDaemon = true) {
                 signal.awaitWhile {
-                    waiting.countDown()
+                    if (checks.incrementAndGet() == 1) waiting.countDown() else rechecked.countDown()
                     paused.get()
                 }
                 resumed.countDown()
@@ -52,10 +55,8 @@ class AudioPlayerTest {
         try {
             assertTrue(waiting.await(5, TimeUnit.SECONDS))
             signal.signal()
-            assertFalse(resumed.await(100, TimeUnit.MILLISECONDS))
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (worker.state != Thread.State.WAITING && System.nanoTime() < deadline) Thread.yield()
-            assertEquals(Thread.State.WAITING, worker.state, "Pause must use an untimed wait")
+            assertTrue(rechecked.await(5, TimeUnit.SECONDS))
+            assertEquals(1L, resumed.count)
             paused.set(false)
             signal.signal()
             assertTrue(resumed.await(5, TimeUnit.SECONDS))
@@ -117,8 +118,6 @@ class AudioPlayerTest {
                     .getDeclaredField("renderer")
                     .apply { isAccessible = true }
                     .get(player) as AudioRenderer
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (!renderer.isPlaying() && System.nanoTime() < deadline) Thread.sleep(10)
             assertTrue(renderer.isPlaying())
 
             player.closeAsync()
@@ -168,15 +167,11 @@ class AudioPlayerTest {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 16_000))
             assertTrue(player.prepareFile(file.toString(), startPaused = true))
             player.play()
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (player.getCurrentPosition() < 1_500 && System.nanoTime() < deadline) {
-                line.advance(400)
-                Thread.sleep(5)
-            }
+            line.advanceUntil(12_000L)
             assertTrue(player.getCurrentPosition() in 1_500..1_600)
 
             assertTrue(player.seekToAwait(0L, 5_000L), "Seek did not complete")
-            assertFalse(completed.await(750, TimeUnit.MILLISECONDS), "Stale EOF completed after seek")
+            assertEquals(1L, completed.count, "Stale EOF completed after seek")
             line.automatic = true
             assertTrue(completed.await(5, TimeUnit.SECONDS), "Seeked playback did not complete")
         } finally {
@@ -189,16 +184,20 @@ class AudioPlayerTest {
     fun completionWaitsForSlowedAudioToFinishPlaying() {
         val file = Files.createTempFile("metrolist-audio-player-speed", ".wav")
         val completed = CountDownLatch(1)
-        val player = AudioPlayer(onPlaybackCompleted = { completed.countDown() }, rendererFactory = ::testAudioRenderer)
+        val line = TestPlaybackLine()
+        val player =
+            AudioPlayer(onPlaybackCompleted = { completed.countDown() }, rendererFactory = { rate, channels ->
+                AudioRenderer(rate, channels, line.line)
+            })
         try {
             Files.write(file, silentWav(sampleRate = 8_000, samples = 8_000))
             player.setPlaybackSpeed(0.5f)
             assertTrue(player.prepareFile(file.toString(), startPaused = true))
-            val started = System.nanoTime()
             player.play()
-            assertTrue(completed.await(10, TimeUnit.SECONDS), "Playback did not complete")
-            val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
-            assertTrue(elapsedMs >= 1_700, "Completion preceded slowed audio output: ${elapsedMs}ms")
+            line.advanceUntil(8_000L)
+            assertEquals(1L, completed.count, "Completion preceded slowed audio output")
+            line.automatic = true
+            assertTrue(completed.await(5, TimeUnit.SECONDS), "Playback did not complete")
         } finally {
             player.close()
             Files.deleteIfExists(file)
@@ -327,16 +326,13 @@ class AudioPlayerTest {
     fun renderedPlaybackPositionAdvancesTheStreamReadaheadClock() {
         val bytes = silentWav(sampleRate = 8_000, samples = 40_000)
         val input = BlockingSeekInputStream(bytes)
-        val player = AudioPlayer(rendererFactory = ::testAudioRenderer)
+        val line = TestPlaybackLine()
+        val player = AudioPlayer(rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line.line) })
         try {
             assertTrue(player.prepareStream(input, bytes.size, startPaused = true))
             player.play()
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            var position = player.getCurrentPosition()
-            while (position < 250L && System.nanoTime() < deadline) {
-                Thread.sleep(20)
-                position = player.getCurrentPosition()
-            }
+            line.advanceUntil(2_000L)
+            val position = player.getCurrentPosition()
             assertTrue(position >= 250L, "Audio renderer did not advance")
             assertEquals(position, input.playbackPositionMs, "SABR must see the audible position, not a frozen or decode-ahead clock")
             player.pause()

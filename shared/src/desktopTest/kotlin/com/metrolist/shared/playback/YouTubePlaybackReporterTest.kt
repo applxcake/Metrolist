@@ -11,6 +11,8 @@ import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
+import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
@@ -21,15 +23,18 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
@@ -42,7 +47,18 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class YouTubePlaybackReporterTest {
+    private val testDispatcher = StandardTestDispatcher()
+
+    private fun mockEngine(handler: MockRequestHandler) =
+        MockEngine(
+            MockEngineConfig().apply {
+                dispatcher = testDispatcher
+                addHandler(handler)
+            },
+        )
+
     @BeforeTest
     fun isolateSettings() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -59,8 +75,8 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun pendingRetryWaitsForItsExactDeadline() =
-        runBlocking {
-            val client = HttpClient(MockEngine { error("Retry is not due yet") })
+        runTest(testDispatcher) {
+            val client = HttpClient(mockEngine { error("Retry is not due yet") })
             val job = SupervisorJob()
             val delayRequested = CompletableDeferred<Long>()
             try {
@@ -96,9 +112,9 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun emptyOfflineQueueDoesNotScheduleRetries() =
-        runBlocking {
+        runTest(testDispatcher) {
             var retries = 0
-            val client = HttpClient(MockEngine { error("Empty queue must not contact YouTube") })
+            val client = HttpClient(mockEngine { error("Empty queue must not contact YouTube") })
             val job = SupervisorJob()
             try {
                 val innerTube = InnerTube(client).apply { replaceSession("SAPISID=session", "visitor", "account", "0", true) }
@@ -112,7 +128,7 @@ class YouTubePlaybackReporterTest {
                         },
                     )
                 withTimeout(5_000) { reporter.awaitPendingPings() }
-                delay(100)
+                runCurrent()
                 assertEquals(0, retries)
             } finally {
                 job.cancelAndJoin()
@@ -153,23 +169,23 @@ class YouTubePlaybackReporterTest {
                 assertEquals("0.0", recorded.last().parameters["st"])
                 assertEquals("1.0", recorded.last().parameters["et"])
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun overlappingPlayersReportSeparateListensAndCloseEachOnce() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         respond("", HttpStatusCode.NoContent)
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var nowMs = 0L
             try {
                 val repository = YouTubeRepository(InnerTube(client))
@@ -198,23 +214,23 @@ class YouTubePlaybackReporterTest {
                     assertEquals("0.0" to end, watchtimes.single().parameters["st"] to watchtimes.single().parameters["et"])
                 }
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun recoveredStreamFormatAppliesToSubsequentWatchtimeOnSamePlaybackInstance() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         respond("", HttpStatusCode.NoContent)
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
                 val resource = trackedResource("format-change").copy(itag = 140)
@@ -232,21 +248,21 @@ class YouTubePlaybackReporterTest {
                     },
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun renderingGapsAreNotReportedAsWatchtime() =
-        runBlocking {
+        runTest(testDispatcher) {
             val client =
                 HttpClient(
-                    MockEngine {
+                    mockEngine {
                         respond("", HttpStatusCode.NoContent)
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var nowMs = 0L
             val results = mutableListOf<PlaybackReporterPingResult>()
             try {
@@ -279,18 +295,18 @@ class YouTubePlaybackReporterTest {
                     },
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun missingTrackingCachedYouTubeResourceFetchesFreshTracking() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         if (request.url.encodedPath.contains("/player")) {
                             respond(
@@ -312,7 +328,7 @@ class YouTubePlaybackReporterTest {
                 ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val results = mutableListOf<PlaybackReporterPingResult>()
                 val innerTube =
@@ -358,18 +374,18 @@ class YouTubePlaybackReporterTest {
                     recorded.joinToString { it.toString() },
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun nonWebRemixTrackingFetchesWebRemixTrackingAndKeepsStatsHost() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         if (request.url.encodedPath.contains("/player")) {
                             respond(
@@ -391,7 +407,7 @@ class YouTubePlaybackReporterTest {
                 ) {
                     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
                 }
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
                 val resource = trackedResource("shared-cpn").copy(clientName = "ANDROID")
@@ -422,23 +438,23 @@ class YouTubePlaybackReporterTest {
                     recorded.joinToString { it.toString() },
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun missingTrackingResourceWithoutFallbackIsIgnored() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         respond("", HttpStatusCode.NoContent)
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
                 reporter.onPlaybackSample(
@@ -453,18 +469,18 @@ class YouTubePlaybackReporterTest {
                 reporter.awaitPendingPings()
                 assertEquals(emptyList(), synchronized(requests) { requests.toList() })
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
             }
         }
 
     @Test
     fun failedReportsPersistAndReplayWithFreshTrackingAndRecordedPacing() =
-        runBlocking {
+        runTest(testDispatcher) {
             PendingYouTubePlaybackReportStore.clear()
             var nowMs = 0L
-            val failedClient = HttpClient(MockEngine { respond("", HttpStatusCode.ServiceUnavailable) })
-            val failedScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val failedClient = HttpClient(mockEngine { respond("", HttpStatusCode.ServiceUnavailable) })
+            val failedScope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val innerTube =
                     InnerTube(failedClient).apply {
@@ -489,7 +505,7 @@ class YouTubePlaybackReporterTest {
                         .pings.size >= 2,
                 )
             } finally {
-                failedScope.cancel()
+                failedScope.coroutineContext[Job]!!.cancelAndJoin()
                 failedClient.close()
             }
 
@@ -498,7 +514,7 @@ class YouTubePlaybackReporterTest {
             val delays = mutableListOf<Long>()
             val successClient =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         if (request.url.encodedPath.contains("/player")) {
                             respond(
@@ -518,7 +534,7 @@ class YouTubePlaybackReporterTest {
                         }
                     },
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
-            val successScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val successScope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val innerTube =
                     InnerTube(successClient).apply {
@@ -543,7 +559,7 @@ class YouTubePlaybackReporterTest {
                 assertEquals(1, synchronized(requests) { requests.count { it.encodedPath == "/api/stats/playback" } })
                 assertEquals(1, synchronized(requests) { requests.count { it.encodedPath == "/api/stats/watchtime" } })
             } finally {
-                successScope.cancel()
+                successScope.coroutineContext[Job]!!.cancelAndJoin()
                 successClient.close()
                 PendingYouTubePlaybackReportStore.clear()
             }
@@ -551,7 +567,7 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun pausedDeferredSessionReplaysBeforeCompletionAndRetainsAcknowledgedOffset() =
-        runBlocking {
+        runTest(testDispatcher) {
             PendingYouTubePlaybackReportStore.clear()
             var nowMs = 0L
             var online = false
@@ -566,7 +582,7 @@ class YouTubePlaybackReporterTest {
             var replayedWatchtimeCount = 0
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         when {
                             request.url.encodedPath.contains("/player") && !online -> {
@@ -694,7 +710,7 @@ class YouTubePlaybackReporterTest {
                 )
                 assertEquals(listOf(60_000L, 40_000L), replayDelays)
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
                 PendingYouTubePlaybackReportStore.clear()
             }
@@ -702,13 +718,13 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun offlineQueueSettingGatesPersistence() =
-        runBlocking {
+        runTest(testDispatcher) {
             PendingYouTubePlaybackReportStore.clear()
 
             val previousPauseHistory = Settings.shared.pauseListenHistory
             val previousQueueOffline = Settings.shared.queueYouTubeHistoryWhenOffline
-            val client = HttpClient(MockEngine { respond("", HttpStatusCode.ServiceUnavailable) })
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val client = HttpClient(mockEngine { respond("", HttpStatusCode.ServiceUnavailable) })
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 Settings.shared.pauseListenHistory = false
                 Settings.shared.queueYouTubeHistoryWhenOffline = false
@@ -721,7 +737,7 @@ class YouTubePlaybackReporterTest {
             } finally {
                 Settings.shared.pauseListenHistory = previousPauseHistory
                 Settings.shared.queueYouTubeHistoryWhenOffline = previousQueueOffline
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
                 PendingYouTubePlaybackReportStore.clear()
             }
@@ -729,14 +745,14 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun partialAckRetryDoesNotResendStart() =
-        runBlocking {
+        runTest(testDispatcher) {
             PendingYouTubePlaybackReportStore.clear()
 
             val requests = mutableListOf<Url>()
             var failWatchtime = true
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         if (request.url.encodedPath == "/api/stats/watchtime" && failWatchtime) {
                             failWatchtime = false
@@ -746,7 +762,7 @@ class YouTubePlaybackReporterTest {
                         }
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
                 val innerTube = InnerTube(client).apply { replaceSession("SAPISID=session-a", "visitor-a", "account-a", "0", true) }
                 val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(innerTube))
@@ -757,7 +773,7 @@ class YouTubePlaybackReporterTest {
                 assertTrue(pending.pings.none { it is PendingYouTubePlaybackPing.Start })
                 assertTrue(pending.pings.any { it is PendingYouTubePlaybackPing.Watchtime })
             } finally {
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
                 PendingYouTubePlaybackReportStore.clear()
             }
@@ -765,10 +781,10 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun pendingReplayStaysScopedAndBounded() =
-        runBlocking {
+        runTest(testDispatcher) {
             PendingYouTubePlaybackReportStore.clear()
 
-            val accountAClient = HttpClient(MockEngine { respond("", HttpStatusCode.NoContent) })
+            val accountAClient = HttpClient(mockEngine { respond("", HttpStatusCode.NoContent) })
             val accountA =
                 YouTubeRepository(
                     InnerTube(accountAClient).apply {
@@ -792,12 +808,12 @@ class YouTubePlaybackReporterTest {
             val requests = mutableListOf<Url>()
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         synchronized(requests) { requests += request.url }
                         respond("", HttpStatusCode.NoContent)
                     },
                 )
-            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             val previousPauseHistory = Settings.shared.pauseListenHistory
             val previousQueueOffline = Settings.shared.queueYouTubeHistoryWhenOffline
             Settings.shared.pauseListenHistory = false
@@ -832,7 +848,7 @@ class YouTubePlaybackReporterTest {
                 Settings.shared.pauseListenHistory = previousPauseHistory
                 Settings.shared.queueYouTubeHistoryWhenOffline = previousQueueOffline
                 accountAClient.close()
-                scope.cancel()
+                scope.coroutineContext[Job]!!.cancelAndJoin()
                 client.close()
                 PendingYouTubePlaybackReportStore.clear()
             }
@@ -876,11 +892,11 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun accountSwitchDuringSessionCreationDoesNotMixIdentityAndCredentials() =
-        runBlocking {
+        runTest(testDispatcher) {
             var requests = 0
             val client =
                 HttpClient(
-                    MockEngine {
+                    mockEngine {
                         requests++
                         respond("", HttpStatusCode.NoContent)
                     },
@@ -920,12 +936,12 @@ class YouTubePlaybackReporterTest {
 
     @Test
     fun credentialRefreshRetainsAndReplaysProgressWithoutResendingAcknowledgedStart() =
-        runBlocking {
+        runTest(testDispatcher) {
             val requests = mutableListOf<Pair<Url, String?>>()
             var rejectWatchtime = true
             val client =
                 HttpClient(
-                    MockEngine { request ->
+                    mockEngine { request ->
                         requests += request.url to request.headers[HttpHeaders.Cookie]
                         if (request.url.encodedPath.endsWith("player")) {
                             respond(

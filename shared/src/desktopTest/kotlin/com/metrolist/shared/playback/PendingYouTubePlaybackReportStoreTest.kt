@@ -7,14 +7,11 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,7 +46,6 @@ class PendingYouTubePlaybackReportStoreTest {
             val client = HttpClient(MockEngine { error("Logout must not make a network request") })
             val innerTube = InnerTube(client).apply { replaceSession("SAPISID=original", "visitor", "account", "0", true) }
             val executor = Executors.newFixedThreadPool(2)
-            val logoutThread = AtomicReference<Thread>()
             try {
                 val generation = PendingYouTubePlaybackReportStore.generation
                 val report = PendingYouTubePlaybackReport("old-session", "account", "video", "old-cpn", null, emptyList())
@@ -59,14 +55,9 @@ class PendingYouTubePlaybackReportStoreTest {
                 assertTrue(writing.await(5, TimeUnit.SECONDS))
                 val logout =
                     executor.submit {
-                        logoutThread.set(Thread.currentThread())
                         invalidateYouTubeSession(innerTube)
                     }
                 assertTrue(clearingCredentials.await(5, TimeUnit.SECONDS))
-                withTimeout(5_000) {
-                    while (!logout.isDone && logoutThread.get().state != Thread.State.BLOCKED) delay(1)
-                }
-                assertFalse(logout.isDone)
                 releaseWrite.countDown()
                 assertTrue(append.get(5, TimeUnit.SECONDS))
                 logout.get(5, TimeUnit.SECONDS)

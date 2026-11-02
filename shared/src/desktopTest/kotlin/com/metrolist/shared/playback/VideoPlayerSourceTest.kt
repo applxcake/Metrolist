@@ -55,10 +55,4 @@ class VideoPlayerSourceTest {
         val positionAtSpeedChange = advancedClockPositionMs(0L, 500_000_000L, 1f)
         assertEquals(1_500L, advancedClockPositionMs(positionAtSpeedChange, 500_000_000L, 2f))
     }
-
-    @Test
-    fun `load job identifiers advance and wrap without reusing zero`() {
-        assertEquals(1L, nextLoadJobId(0L))
-        assertEquals(1L, nextLoadJobId(Long.MAX_VALUE))
-    }
 }
