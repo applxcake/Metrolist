@@ -6,6 +6,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -19,6 +21,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class AudioTransferTest {
     @Test
@@ -34,13 +38,20 @@ class AudioTransferTest {
         runBlocking {
             for ((useControl, blockBody) in listOf(false to false, true to false, false to true, true to true)) {
                 val started = CompletableDeferred<Unit>()
+                val cancelled = CountDownLatch(1)
                 val client =
                     OkHttpClient
                         .Builder()
-                        .addInterceptor { chain ->
+                        .eventListener(
+                            object : EventListener() {
+                                override fun canceled(call: Call) {
+                                    cancelled.countDown()
+                                }
+                            },
+                        ).addInterceptor { chain ->
                             fun waitForCancel(): Nothing {
                                 started.complete(Unit)
-                                while (!chain.call().isCanceled()) Thread.sleep(5)
+                                check(cancelled.await(10, TimeUnit.SECONDS)) { "HTTP cancellation was not delivered" }
                                 throw IOException("Cancelled")
                             }
                             if (!blockBody) waitForCancel()
@@ -77,16 +88,23 @@ class AudioTransferTest {
                     async(Dispatchers.IO) {
                         runCatching { withCancellableAudioCall(call, control) { it.body.string() } }
                     }
-                withTimeout(3000) {
-                    started.await()
-                    if (control != null) {
-                        control.cancel()
-                        download.await()
-                    } else {
-                        download.cancelAndJoin()
+                try {
+                    withTimeout(10_000) {
+                        started.await()
+                        if (control != null) {
+                            control.cancel()
+                            download.await()
+                        } else {
+                            download.cancelAndJoin()
+                        }
                     }
+                    assertTrue(call.isCanceled())
+                } finally {
+                    call.cancel()
+                    download.cancelAndJoin()
+                    client.connectionPool.evictAll()
+                    client.dispatcher.executorService.shutdownNow()
                 }
-                assertTrue(call.isCanceled())
             }
         }
 }

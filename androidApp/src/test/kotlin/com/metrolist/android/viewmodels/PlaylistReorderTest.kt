@@ -11,12 +11,11 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.junit.Assert.assertEquals
@@ -42,9 +41,9 @@ class PlaylistReorderTest {
 
     @Test
     fun overlappingCommitsKeepBothRemoteMovesAndLocalOrder() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
-            Dispatchers.setMain(Dispatchers.Unconfined)
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
             val store = ViewModelStore()
             try {
@@ -75,21 +74,18 @@ class PlaylistReorderTest {
                         },
                     )
                 store.put("playlist", model)
-                awaitCondition { model.songs.value.size == 4 }
+                awaitPlaylistState { model.songs.value.size == 4 }
                 db.dao().update(playlist.copy(browseId = "remote"))
 
                 model.moveSong(0, 2)
                 model.commitPendingReorder()
-                withTimeout(10_000) { lookupStarted.await() }
+                lookupStarted.await()
                 model.moveSong(3, 0)
                 model.commitPendingReorder()
                 assertEquals(listOf("d", "b", "c", "a"), model.songs.value.map { it.id })
                 releaseLookup.complete(Unit)
 
-                val final =
-                    withTimeout(10_000) {
-                        db.dao().playlistSongs(playlist.id).first { songs -> songs.map { it.song.id } == listOf("d", "b", "c", "a") }
-                    }
+                val final = db.dao().playlistSongs(playlist.id).first { songs -> songs.map { it.song.id } == listOf("d", "b", "c", "a") }
                 assertEquals(listOf("set-a" to "set-d", "set-d" to "set-b"), calls)
                 assertEquals(listOf(0, 1, 2, 3), final.map { it.map.position })
             } finally {
@@ -102,9 +98,9 @@ class PlaylistReorderTest {
 
     @Test
     fun rejectedRemoteMoveDoesNotChangeCachedMembershipPositions() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
-            Dispatchers.setMain(Dispatchers.Unconfined)
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
             val store = ViewModelStore()
             try {
@@ -134,11 +130,11 @@ class PlaylistReorderTest {
                         },
                     )
                 store.put("playlist", model)
-                awaitCondition { model.songs.value.size == 2 }
+                awaitPlaylistState { model.songs.value.size == 2 }
                 model.moveSong(0, 1)
                 model.commitPendingReorder()
-                withTimeout(10_000) { attempted.await() }
-                awaitCondition { model.operationState.value.message != null }
+                attempted.await()
+                awaitPlaylistState { model.operationState.value.message != null }
                 assertEquals(
                     listOf("a", "b"),
                     db
@@ -158,10 +154,10 @@ class PlaylistReorderTest {
 
     @Test
     fun selectedDuplicateOccurrencesPersistLocallyAndRemotelyWithPartialFailureRecovery() =
-        runBlocking {
+        runTest {
             for (mode in listOf("local", "remote", "failure")) {
                 Settings.replaceSharedForTest(Settings(MapSettings()))
-                Dispatchers.setMain(Dispatchers.Unconfined)
+                Dispatchers.setMain(StandardTestDispatcher(testScheduler))
                 val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
                 val store = ViewModelStore()
                 try {
@@ -197,11 +193,11 @@ class PlaylistReorderTest {
                             },
                         )
                     store.put("playlist", model)
-                    awaitCondition { model.songs.value.size == 5 }
+                    awaitPlaylistState { model.songs.value.size == 5 }
                     if (mode == "local") {
                         model.moveSong(0, 4, setOf(0, 2))
                         model.loadPlaylist()
-                        awaitCondition { model.songs.value.map { it.playlistSetVideoId } == (1..5).map { "set-$it" } }
+                        awaitPlaylistState { model.songs.value.map { it.playlistSetVideoId } == (1..5).map { "set-$it" } }
                         model.commitPendingReorder()
                         assertEquals(
                             (1..5).toList(),
@@ -221,15 +217,8 @@ class PlaylistReorderTest {
                     assertTrue(calls.isEmpty())
                     model.commitPendingReorder()
                     val expected = if (mode == "failure") listOf(1, 2, 3, 5, 4) else listOf(1, 3, 5, 2, 4)
-                    if (mode == "failure") awaitCondition { model.operationState.value.message != null }
-                    val saved =
-                        withTimeout(10_000) {
-                            db.dao().playlistSongs(playlist.id).first {
-                                it.map { row ->
-                                    row.map.id
-                                } == expected
-                            }
-                        }
+                    if (mode == "failure") awaitPlaylistState { model.operationState.value.message != null }
+                    val saved = db.dao().playlistSongs(playlist.id).first { songs -> songs.map { it.map.id } == expected }
                     assertEquals(listOf(0, 1, 2, 3, 4), saved.map { it.map.position })
                     assertEquals(if (mode == "local") emptyList() else listOf("set-4" to null, "set-2" to "set-4"), calls)
                 } finally {
@@ -240,10 +229,4 @@ class PlaylistReorderTest {
                 }
             }
         }
-
-    private suspend fun awaitCondition(condition: () -> Boolean) {
-        withTimeout(10_000) {
-            while (!condition()) delay(10)
-        }
-    }
 }

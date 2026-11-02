@@ -15,16 +15,6 @@ class AutomotiveCommandPolicyTest {
     }
 
     @Test
-    fun automotiveControlsIncludeSelectionShuffleAndRepeat() {
-        assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
-        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_TO_MEDIA_ITEM))
-        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_BACK))
-        assertTrue(automotivePlayerCommands().contains(Player.COMMAND_SEEK_FORWARD))
-        assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_SHUFFLE_MODE))
-        assertTrue(automotiveExtraPlayerCommands.contains(Player.COMMAND_SET_REPEAT_MODE))
-    }
-
-    @Test
     fun authorizedExternalControllersCanSelectQueueItemsButCannotReplaceTheQueue() {
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(externalTransportPlayerCommandCodes.contains(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))

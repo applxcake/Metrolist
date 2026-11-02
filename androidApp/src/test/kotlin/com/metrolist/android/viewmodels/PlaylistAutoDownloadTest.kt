@@ -13,11 +13,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.junit.Assert.assertEquals
@@ -107,7 +106,7 @@ class PlaylistAutoDownloadTest {
                     },
                 )
             try {
-                withTimeout(10_000) { downloadStarted.await() }
+                downloadStarted.await()
                 assertNull(model.toggleFavorite { error("Duplicate download") })
                 assertTrue(model.isFavorite.value)
             } finally {
@@ -128,11 +127,11 @@ class PlaylistAutoDownloadTest {
         }
 
     private fun withPlaylist(test: suspend (PlaylistViewModel, MusicDatabase) -> Unit) =
-        runBlocking {
+        runTest {
             val context = RuntimeEnvironment.getApplication()
             setResourceReaderAndroidContext(context)
             Settings.replaceSharedForTest(Settings(MapSettings()))
-            Dispatchers.setMain(Dispatchers.Unconfined)
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
             val store = ViewModelStore()
             try {
@@ -143,9 +142,7 @@ class PlaylistAutoDownloadTest {
                 }
                 val model = PlaylistViewModel(playlistId = "LPtest", database = database)
                 store.put("playlist", model)
-                withTimeout(10_000) {
-                    while (model.songs.value.size != 3) delay(10)
-                }
+                awaitPlaylistState { model.songs.value.size == 3 }
                 test(model, database)
             } finally {
                 store.clear()

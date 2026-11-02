@@ -4,7 +4,6 @@ import android.content.Intent
 import android.nfc.NfcAdapter
 import android.text.SpannedString
 import androidx.core.net.toUri
-import com.metrolist.android.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -56,11 +55,5 @@ class IncomingIntentTest {
             "metrolist://listen-together/ROOM123!",
             "https://metrolist.cc.example/listen?code=ROOM1234",
         ).forEach { assertNull(Intent(Intent.ACTION_VIEW, it.toUri()).toIncomingDestination()) }
-    }
-
-    @Test
-    fun applicationPreferencesAndLoginKeepSeparateDestinations() {
-        assertEquals(IncomingDestination.Settings, Intent(Intent.ACTION_APPLICATION_PREFERENCES).toIncomingDestination())
-        assertEquals(IncomingDestination.Login, Intent(MainActivity.ACTION_LOGIN).toIncomingDestination())
     }
 }

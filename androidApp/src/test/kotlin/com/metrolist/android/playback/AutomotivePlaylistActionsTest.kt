@@ -163,6 +163,7 @@ class AutomotivePlaylistActionsTest {
         } finally {
             client.close()
             database.close()
+            Settings.replaceSharedForTest(null)
         }
     }
 }

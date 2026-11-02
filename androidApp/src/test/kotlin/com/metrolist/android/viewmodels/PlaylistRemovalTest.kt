@@ -19,11 +19,10 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.junit.Assert.assertEquals
@@ -60,9 +59,9 @@ class PlaylistRemovalTest {
     private fun checkRemoval(
         refreshFails: Boolean = false,
         removalFails: Boolean = false,
-    ) = runBlocking {
+    ) = runTest {
         Settings.replaceSharedForTest(Settings(MapSettings()))
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
         val store = ViewModelStore()
         val refreshStarted = CompletableDeferred<Unit>()
@@ -117,12 +116,12 @@ class PlaylistRemovalTest {
                 )
             val model = PlaylistViewModel(playlistId = "PLremote", database = database, repositoryProvider = { repository })
             store.put("playlist", model)
-            awaitCondition { model.songs.value.size == 2 }
+            awaitPlaylistState { model.songs.value.size == 2 }
             assertTrue(model.page.value?.hasMore == true)
             assertNull(database.dao().findPlaylistEntity("PLremote"))
             val removed = model.songs.value.first()
             model.removeSong(removed)
-            awaitCondition { model.operationState.value.message != null }
+            awaitPlaylistState { model.operationState.value.message != null }
             assertTrue(
                 model.operationState.value.inProgressSongIds
                     .isEmpty(),
@@ -135,13 +134,12 @@ class PlaylistRemovalTest {
                 assertEquals(listOf("first", "second"), model.songs.value.map { it.playlistSetVideoId })
                 assertEquals(1, browseCalls.get())
                 model.removeSong(removed)
-                awaitCondition {
-                    edits.size == 2 &&
-                        model.operationState.value.inProgressSongIds
-                            .isEmpty()
+                awaitPlaylistState {
+                    model.operationState.value.inProgressSongIds
+                        .isEmpty() && edits.size == 2
                 }
             } else {
-                withTimeout(10_000) { refreshStarted.await() }
+                refreshStarted.await()
                 assertEquals(listOf("second"), model.songs.value.map { it.playlistSetVideoId })
                 assertEquals(model.songs.value, model.presentation.value.songs)
                 assertEquals(0, model.sourceIndices[model.songs.value.single()])
@@ -154,7 +152,7 @@ class PlaylistRemovalTest {
                         .isNotEmpty(),
                 )
                 releaseRefresh.complete(Unit)
-                awaitCondition {
+                awaitPlaylistState {
                     model.operationState.value.inProgressSongIds
                         .isEmpty()
                 }
@@ -169,12 +167,6 @@ class PlaylistRemovalTest {
             database.close()
             Dispatchers.resetMain()
             Settings.replaceSharedForTest(null)
-        }
-    }
-
-    private suspend fun awaitCondition(condition: () -> Boolean) {
-        withTimeout(10_000) {
-            while (!condition()) delay(10)
         }
     }
 

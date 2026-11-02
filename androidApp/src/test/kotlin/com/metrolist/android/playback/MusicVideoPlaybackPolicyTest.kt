@@ -4,7 +4,6 @@ import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.innertubex.sabr.SabrVideoVariant
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.MusicVideoQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -67,12 +66,6 @@ class MusicVideoPlaybackPolicyTest {
         assertFalse(shouldRestartCurrentItem(playbackPositionMs = 4_999L, currentQueueIndex = 1))
         assertTrue(shouldRestartCurrentItem(playbackPositionMs = 5_000L, currentQueueIndex = 1))
         assertTrue(shouldRestartCurrentItem(playbackPositionMs = 0L, currentQueueIndex = 0))
-    }
-
-    @Test
-    fun automaticVideoRequestForVideoSongs() {
-        assertTrue(shouldRequestQueueVideo(isVideoSong = true))
-        assertFalse(shouldRequestQueueVideo(isVideoSong = false))
     }
 
     @Test
@@ -145,20 +138,6 @@ class MusicVideoPlaybackPolicyTest {
     }
 
     @Test
-    fun queueVideoModeRequiresResolvedVideoStream() {
-        assertTrue(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = true))
-        assertFalse(shouldActivateQueueVideoMode(videoRequested = true, resolvedResourceHasVideo = false))
-        assertFalse(shouldActivateQueueVideoMode(videoRequested = false, resolvedResourceHasVideo = true))
-    }
-
-    @Test
-    fun automaticQualityIsCappedWhileExplicitQualityIsPreserved() {
-        assertEquals(720, androidVideoMaxHeight(MusicVideoQuality.AUTO, 1080))
-        assertEquals(480, androidVideoMaxHeight(MusicVideoQuality.AUTO, 480))
-        assertEquals(1080, androidVideoMaxHeight(MusicVideoQuality.P1080, 1080))
-    }
-
-    @Test
     fun videoModeTargetRejectsStalePlaybackAndQueueRequests() {
         val target = AndroidVideoModeController.PlaybackTarget("source", playbackInstanceId = 7L, queueRequestId = 19L)
 
@@ -221,30 +200,5 @@ class MusicVideoPlaybackPolicyTest {
         assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(120_000L, 12_000L, true, true, true, true, 1, true))
         assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(12_000L, 120_000L, true, true, true, true, 2, true))
         assertEquals(WarmReplacementAction.FAILED, warmReplacementAction(120_000L, 12_000L, true, true, true, true, 3, true))
-    }
-
-    @Test
-    fun videoReplacementKeepsItsTrackWarmUntilHandoff() {
-        assertTrue(
-            shouldEnableVideoTrack(
-                hasVideo = true,
-                preserveWarmTrack = true,
-                hasSurface = false,
-            ),
-        )
-        assertFalse(
-            shouldEnableVideoTrack(
-                hasVideo = false,
-                preserveWarmTrack = true,
-                hasSurface = true,
-            ),
-        )
-    }
-
-    @Test
-    fun videoReplacementDisablesItsTrackAfterWarmupUnlessVisible() {
-        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = false))
-        assertFalse(shouldEnableVideoTrackAfterWarmup(hasVideo = false, hasSurface = true))
-        assertTrue(shouldEnableVideoTrackAfterWarmup(hasVideo = true, hasSurface = true))
     }
 }

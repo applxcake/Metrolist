@@ -9,11 +9,9 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +29,7 @@ import java.lang.reflect.Proxy
 @Config(manifest = Config.NONE, sdk = [33])
 class StartupShufflePersistenceTest {
     private val storage = MapSettings()
-    private val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+    private val scope = TestScope()
     private lateinit var database: MusicDatabase
     private val songs = listOf("first", "second", "third").map { SongItem(it, it, null, emptyList(), null) }
 

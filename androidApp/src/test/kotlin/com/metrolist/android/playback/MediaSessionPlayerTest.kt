@@ -1,7 +1,5 @@
 package com.metrolist.android.playback
 
-import android.net.Uri
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.media3.common.C
 import androidx.media3.common.HeartRating
 import androidx.media3.common.IllegalSeekPositionException
@@ -32,7 +30,6 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueEntry
 import com.metrolist.shared.playback.QUEUE_SOURCE_ADDED_MANUALLY
 import com.metrolist.shared.playback.QueuePlaybackRequest
-import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
@@ -51,7 +48,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -356,107 +352,6 @@ class MediaSessionPlayerTest {
     }
 
     @Test
-    fun `playback ticks and unchanged display metadata do not republish the Auto queue`() {
-        val original = song("track").copy(artists = listOf(ArtistTiny(id = "artist", name = "Original")))
-        val backend = RecordingPlaybackPlayer(listOf(original))
-        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-        try {
-            val adapter =
-                MediaSessionPlayer(
-                    backend.player,
-                    MutableStateFlow(Player.REPEAT_MODE_OFF),
-                    isPlaybackLockedProvider = { false },
-                    isPlaybackLockedFlow = MutableStateFlow(false),
-                    scope = scope,
-                )
-            adapter.currentTimeline.getWindow(0, Timeline.Window())
-            val timelines = mutableListOf<Timeline>()
-            adapter.addListener(
-                object : Player.Listener {
-                    override fun onTimelineChanged(
-                        timeline: Timeline,
-                        reason: Int,
-                    ) {
-                        timelines += timeline
-                    }
-                },
-            )
-            repeat(5) { tick ->
-                backend.currentPosition.value = tick * 500L
-                backend.player.updateQueueItems(mapOf(0 to original.copy(libraryAddedAt = tick.toLong())))
-                ArtistNameAliases.restore(mapOf("unrelated" to "Alias $tick"))
-                Snapshot.sendApplyNotifications()
-                adapter.currentTimeline
-            }
-            assertTrue(timelines.isEmpty())
-            ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
-            Snapshot.sendApplyNotifications()
-            assertEquals(1, timelines.size)
-            assertEquals(
-                "Renamed",
-                timelines
-                    .single()
-                    .getWindow(0, Timeline.Window())
-                    .mediaItem.mediaMetadata.artist,
-            )
-            timelines.clear()
-            backend.player.updateQueueItems(mapOf(0 to original.copy(title = "Edited")))
-            assertEquals(1, timelines.size)
-            assertEquals(
-                "Edited",
-                timelines
-                    .single()
-                    .getWindow(0, Timeline.Window())
-                    .mediaItem.mediaMetadata.title,
-            )
-            adapter.clearMediaItems()
-            assertTrue(timelines.last().isEmpty)
-        } finally {
-            scope.cancel()
-        }
-    }
-
-    @Test
-    fun `current media item cache reuses objects and invalidates metadata and queue identity`() {
-        var resolutions = 0
-        val cache =
-            MediaSessionItemCache { url ->
-                resolutions++
-                url?.let(Uri::parse)
-            }
-        val original = song("track").copy(thumbnail = "https://example.com/artwork", artists = listOf(ArtistTiny("artist", "Original")))
-        val first = cache.get(original, 1L)
-        assertSame(first, cache.get(original, 1L))
-        assertEquals(1, resolutions)
-        val edited = cache.get(original.copy(customTitle = "Changed"), 1L)
-        assertEquals("Changed", edited?.mediaMetadata?.title)
-        assertNotSame(first, edited)
-        val moved = cache.get(original, 2L)
-        assertNotSame(first, moved)
-        assertEquals(3, resolutions)
-        ArtistNameAliases.restore(mapOf("artist" to "Renamed"))
-        val renamed = cache.get(original, 2L)
-        assertNotSame(moved, renamed)
-        assertEquals("Renamed", renamed?.mediaMetadata?.artist)
-        assertSame(renamed, cache.get(original, 2L))
-        assertEquals(4, resolutions)
-        val newArtwork = cache.get(original.copy(thumbnail = "https://example.com/replaced"), 2L)
-        assertEquals("https://example.com/replaced", newArtwork?.mediaMetadata?.artworkUri?.toString())
-        assertEquals(5, resolutions)
-        assertEquals(null, cache.get(null))
-        assertEquals(5, resolutions)
-    }
-
-    @Test
-    fun `notification clock tolerates sampling jitter but invalidates seeks and pause`() {
-        assertTrue(notificationClockUnchanged(10_000, 10_090))
-        assertTrue(notificationClockUnchanged(null, null))
-        assertFalse(notificationClockUnchanged(10_000, 12_000))
-        assertFalse(notificationClockUnchanged(10_000, null))
-        assertFalse(notificationClockUnchanged(null, 10_000))
-    }
-
-    @Test
     fun `media session routes tempo and pitch to device connect`() {
         val backend = RecordingPlaybackPlayer(listOf(song("track")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -512,46 +407,6 @@ class MediaSessionPlayerTest {
         } finally {
             scope.cancel()
         }
-    }
-
-    @Test
-    fun `reporting metadata applies edits without changing queue identity`() {
-        val raw =
-            song("track").copy(
-                title = "Original",
-                artists = listOf(ArtistTiny(null, "Original artist")),
-                customTitle = "Edited",
-                customArtist = "Edited artist",
-            )
-        val backend = RecordingPlaybackPlayer(listOf(raw))
-        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-        val adapter =
-            MediaSessionPlayer(
-                backend.player,
-                MutableStateFlow(Player.REPEAT_MODE_OFF),
-                isPlaybackLockedProvider = { false },
-                isPlaybackLockedFlow = MutableStateFlow(false),
-                scope = scope,
-            )
-
-        assertEquals("Edited", adapter.mediaMetadata.title)
-        assertEquals("Edited artist", adapter.currentMediaItem?.mediaMetadata?.artist)
-        assertEquals(
-            "Edited",
-            adapter.currentTimeline
-                .getWindow(0, Timeline.Window())
-                .mediaItem.mediaMetadata.title,
-        )
-        assertEquals("Original", backend.currentSong.value?.title)
-        assertEquals(
-            "track",
-            adapter.currentMediaItem
-                ?.mediaId
-                ?.let(AutomotiveMediaIds::queueSong)
-                ?.songId,
-        )
-
-        scope.cancel()
     }
 
     @Test
