@@ -1733,14 +1733,14 @@
     <string name="import_paste_amazon_prompt">Bir Amazon Music bağlantısını yapıştırın</string>
     <string name="import_paste_amazon_hint" translatable="false">https://music.amazon.com/playlists/...</string>
     <string name="apple_music_sign_in">Apple Music\u0027e giriş yap</string>
-    <string name="apple_music_login_failed">Apple Music\'te oturum açma işlemi başarısız oldu</string>
+    <string name="apple_music_login_failed">Apple Music'te oturum açma işlemi başarısız oldu</string>
     <string name="apple_music_session_sign_in">Devam etmek için yukarıdaki pencerede Apple Kimliğinizle oturum açın.</string>
     <string name="import_connect_deezer_account">Deezer hesabınızla giriş yapın</string>
     <string name="import_deezer_session_sign_in">Devam etmek için yukarıdaki pencerede Deezer hesabınızla oturum açın.</string>
     <string name="import_deezer_picker_title">Deezer kütüphanesinden seçim yapın</string>
     <string name="import_deezer_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_deezer_selected_count">%1$d seçildi</string>
-    <string name="deezer_login_failed">Deezer\'da oturum açma işlemi başarısız oldu</string>
+    <string name="deezer_login_failed">Deezer'da oturum açma işlemi başarısız oldu</string>
     <string name="import_connect_tidal_account">Tidal hesabınızla giriş yapın</string>
     <string name="import_tidal_session_sign_in">Devam etmek için yukarıdaki pencerede Tidal hesabınızla oturum açın.</string>
     <string name="import_tidal_picker_title">Tidal kütüphanesinden seçim yapın</string>
@@ -1752,7 +1752,7 @@
     <string name="import_amazon_picker_title">Amazon Music kütüphanesinden seçim yapın</string>
     <string name="import_amazon_picker_description">İçe aktarmak istediğiniz çalma listelerini seçin</string>
     <string name="import_amazon_selected_count">%1$d seçildi</string>
-    <string name="amazon_music_login_failed">Amazon Music\'te oturum açma işlemi başarısız oldu</string>
+    <string name="amazon_music_login_failed">Amazon Music'te oturum açma işlemi başarısız oldu</string>
     <string name="import_notifier_title">Çalma listesi içe aktarılıyor</string>
     <string name="import_status_fetching_metadata">Çalma listesi meta verileri alınıyor…</string>
     <string name="import_status_fetching_tracks">Parçalar yükleniyor: %1$d / %2$s…</string>

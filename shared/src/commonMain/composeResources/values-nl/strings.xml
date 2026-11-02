@@ -962,7 +962,7 @@
     <string name="upload_failed">Uploaden mislukt</string>
     <string name="onboarding_welcome_description">Stel de privacy en systeem rechten in voordat je voor het eerst naar muziek luistert.</string>
     <string name="onboarding_migration_title">Je v13 bibliotheek is hier</string>
-    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video\'s die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
+    <string name="onboarding_migration_description">We hebben een alleenstaande Metrolist database gevonden. Migreer afspeellijsten, geschiedenis, video's die je leuk vind en bibliotheekgegevens zonder alles te verwijderen. Je oorspronkelijke gegevens blijven herstelbaar als de overzetten mislukt.</string>
     <string name="onboarding_migration_complete_title">Je account is overgezet</string>
     <string name="onboarding_migration_complete_description">Je account, afspeellijsten, geschiedenis, video\u0027s die je leuk vind en bibliotheekgegevens zijn beschikbaar in deze versie van Metrolist.</string>
     <string name="onboarding_crash_reports_title">Help Metrolist te verbeteren</string>
