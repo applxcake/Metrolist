@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -67,22 +69,31 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
+import com.metrolist.shared.ui.components.CollectionPreviews
+import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+
+private class RetainedAlbumPage {
+    var page: AlbumPage? = null
+}
 
 @Composable
 fun AlbumScreen(
@@ -91,7 +102,19 @@ fun AlbumScreen(
 ) {
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
 
-    if (PlaylistAlbumState.albumLoadFailed && !PlaylistAlbumState.isAlbumLoading) {
+    val selected = PlaylistAlbumState.selectedAlbumId == albumId
+    val retainedPage = remember(albumId) { RetainedAlbumPage() }
+    val preview = remember(albumId) { CollectionPreviews.albumPage(albumId) }
+    val currentPage = PlaylistAlbumState.albumPageData.takeIf { selected }
+    SideEffect {
+        if (currentPage != null) {
+            retainedPage.page = currentPage
+            CollectionPreviews.record(currentPage)
+        }
+    }
+    val loaded = currentPage ?: retainedPage.page
+    val page = loaded ?: preview
+    if (selected && PlaylistAlbumState.albumLoadFailed) {
         val errorNavigator = LocalNavigator.current
         CollectionHeaderNavigation({ errorNavigator.goBack() }) {
             RetryableError(stringResource(Res.string.error_occurred)) {
@@ -100,16 +123,16 @@ fun AlbumScreen(
         }
         return
     }
-    if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
+    if (page == null) {
         val loadingNavigator = LocalNavigator.current
         CollectionHeaderNavigation({ loadingNavigator.goBack() }) { LoadingScreen() }
         return
     }
 
-    val page = PlaylistAlbumState.albumPageData ?: return
     val album = page.album
     val songs = page.songs
-    val listState = HomeState.rememberListState("album_$albumId")
+    // A songless preview would clamp and overwrite the saved scroll position before the page loads.
+    val listState = if (loaded != null) HomeState.rememberListState("album_$albumId") else rememberLazyListState()
     val albumMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
@@ -134,10 +157,15 @@ fun AlbumScreen(
             trackContainer = { song, content -> SongSwipeActions(song, content = content) },
             album = album,
             songs = displayedSongs,
+            paginationContent = {
+                if (loaded == null && selected && PlaylistAlbumState.isAlbumLoading) {
+                    CollectionSongsLoadingPlaceholder()
+                }
+            },
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
-            onMoreOptions = { albumMenu.open() },
+            onMoreOptions = { albumMenu.open() }.takeIf { loaded != null },
             onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
             onShuffle = { queue ->
                 if (queue.isNotEmpty()) {
@@ -202,7 +230,11 @@ fun AlbumScreen(
             description = page.description,
             otherVersions = page.otherVersions,
             onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
+            onAlbumArtworkClick = { id, token -> navigator.navigate(Screen.Album(id, artworkSource = token)) },
         )
+        if (loaded != null && selected && PlaylistAlbumState.isAlbumLoading) {
+            ContainedLoadingIndicator(Modifier.align(Alignment.TopCenter))
+        }
         AlbumContextMenu(
             album = album,
             isFavorite = isFavorite,

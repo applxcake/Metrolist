@@ -96,6 +96,7 @@ fun AlbumContent(
     description: String? = null,
     otherVersions: List<AlbumItem> = emptyList(),
     onAlbumClick: (String) -> Unit = {},
+    onAlbumArtworkClick: ((String, String) -> Unit)? = null,
     header: @Composable (() -> Unit)? = null,
     trackContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
     searchQuery: String = "",
@@ -308,7 +309,10 @@ fun AlbumContent(
                                                     items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                                         OtherVersionItem(
                                                             album = other,
-                                                            onClick = { onAlbumClick(other.id) },
+                                                            sourceAlbumId = album.id,
+                                                            onClick = { token ->
+                                                                onAlbumArtworkClick?.invoke(other.id, token) ?: onAlbumClick(other.id)
+                                                            },
                                                         )
                                                     }
                                                 }
@@ -467,7 +471,10 @@ fun AlbumContent(
                                             items(otherVersions, key = { it.id }, contentType = { "album" }) { other ->
                                                 OtherVersionItem(
                                                     album = other,
-                                                    onClick = { onAlbumClick(other.id) },
+                                                    sourceAlbumId = album.id,
+                                                    onClick = { token ->
+                                                        onAlbumArtworkClick?.invoke(other.id, token) ?: onAlbumClick(other.id)
+                                                    },
                                                 )
                                             }
                                         }

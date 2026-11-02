@@ -1,6 +1,11 @@
 package com.metrolist.shared.utils
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.memory.MemoryCache
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 
@@ -79,6 +84,26 @@ fun artworkCacheCandidates(
                 .filter { it >= resolvedSizePx }
                 .map { sizedArtworkUrl(url, it) }
     ).distinct()
+}
+
+fun ImageLoader.cachedArtworkPreview(url: String?): Pair<MemoryCache.Key, MemoryCache.Value>? {
+    if (url.isNullOrBlank()) return null
+    val cache = memoryCache ?: return null
+    return (listOf(url) + artworkCacheCandidates(url, 1).reversed())
+        .firstNotNullOfOrNull { candidate ->
+            val key = MemoryCache.Key(candidate)
+            cache[key]?.let { key to it }
+        }
+}
+
+/** Looked up once per image: a load's own cache write would otherwise change the result and restart the request. */
+@Composable
+fun rememberCachedArtworkPreview(
+    url: String?,
+    previewUrl: String?,
+): Pair<MemoryCache.Key, MemoryCache.Value>? {
+    val context = LocalPlatformContext.current
+    return remember(url, previewUrl, context) { SingletonImageLoader.get(context).cachedArtworkPreview(previewUrl) }
 }
 
 fun highResolutionArtworkUrl(url: String): String = sizedArtworkUrl(url, MAX_ARTWORK_SIZE_PX)

@@ -73,7 +73,7 @@ fun ArtistScreenHost(
             key = artistId,
             parameters = { parametersOf(artistId) },
         ),
-    onNavigateToAlbum: (String, List<AlbumItem>) -> Unit = { _, _ -> },
+    onNavigateToAlbum: (String, List<AlbumItem>, String?) -> Unit = { _, _, _ -> },
     onNavigateToPlaylist: (String, String?) -> Unit = { _, _ -> },
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
@@ -205,6 +205,9 @@ fun ArtistScreenHost(
         isLoading = uiState.isLoading,
         errorMessage = uiState.errorMessage,
         onRefresh = ::refresh,
+        onAlbumArtworkClick = { album, token ->
+            onNavigateToAlbum(album.id, sections.values.flatten().filterIsInstance<AlbumItem>(), token)
+        },
         onItemClick = { item ->
             val tracks =
                 sections.values
@@ -216,7 +219,7 @@ fun ArtistScreenHost(
             } else {
                 handleItemClick(
                     item,
-                    { id -> onNavigateToAlbum(id, sections.values.flatten().filterIsInstance<AlbumItem>()) },
+                    { id -> onNavigateToAlbum(id, sections.values.flatten().filterIsInstance<AlbumItem>(), null) },
                     onNavigateToArtist,
                     onNavigateToPlaylist,
                     onNavigateToPodcast,
@@ -384,7 +387,7 @@ fun ArtistScreenHost(
                                 ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
                         context.startActivitySafely(chooser)
                     },
-                    onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList()) } },
+                    onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList(), null) } },
                     onGoToArtist = onNavigateToArtist,
                 )
             }

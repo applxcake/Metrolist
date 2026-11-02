@@ -61,6 +61,7 @@ sealed class Screen : NavKey {
     data class Album(
         val id: String,
         val gallery: List<AlbumSeed> = emptyList(),
+        val artworkSource: String? = null,
     ) : Screen()
 
     @Serializable

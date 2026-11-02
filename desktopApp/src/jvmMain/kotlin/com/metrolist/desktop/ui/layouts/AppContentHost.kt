@@ -110,7 +110,13 @@ fun AppContentHost(
             NavigationTransition(route = route) { destination ->
                 when (destination) {
                     is Screen.Artist -> {
-                        if (ArtistState.selectedArtistId == destination.id) ArtistScreenHost() else LoadingScreen()
+                        if (ArtistState.selectedArtistId == destination.id ||
+                            ArtistState.loadedArtistId == destination.id
+                        ) {
+                            ArtistScreenHost()
+                        } else {
+                            LoadingScreen()
+                        }
                     }
 
                     is Screen.AboutArtist -> {
@@ -130,11 +136,7 @@ fun AppContentHost(
                     }
 
                     is Screen.Album -> {
-                        if (PlaylistAlbumState.selectedAlbumId == destination.id) {
-                            AlbumScreen(destination.id, colorScheme)
-                        } else {
-                            CollectionHeaderNavigation({ navigator.goBack() }) { LoadingScreen() }
-                        }
+                        AlbumScreen(destination.id, colorScheme)
                     }
 
                     is Screen.Browse -> {

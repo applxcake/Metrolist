@@ -156,6 +156,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -185,6 +186,7 @@ fun ArtistScreen(
     errorMessage: String?,
     onRefresh: () -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)? = null,
     onPlayItem: ((YTItem) -> Unit)? = null,
@@ -230,6 +232,7 @@ fun ArtistScreen(
                 loadableSections = loadableSections,
                 sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
+                onAlbumArtworkClick = onAlbumArtworkClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
                 onPlayItem = onPlayItem,
@@ -362,6 +365,7 @@ private fun ArtistScreenContent(
     loadableSections: Set<String>,
     sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
     onPlayItem: ((YTItem) -> Unit)? = null,
@@ -434,6 +438,7 @@ private fun ArtistScreenContent(
                 loadableSections = loadableSections,
                 sectionContinuation = sectionContinuation,
                 onItemClick = onItemClick,
+                onAlbumArtworkClick = onAlbumArtworkClick,
                 onItemLongClick = onItemLongClick,
                 onSectionClick = onSectionClick,
                 onPlayItem = onPlayItem,
@@ -490,6 +495,7 @@ private fun LazyListScope.renderArtistSections(
     loadableSections: Set<String>,
     sectionContinuation: (@Composable (String) -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onSectionClick: ((String, String?, String) -> Unit)?,
     onPlayItem: ((YTItem) -> Unit)?,
@@ -534,6 +540,7 @@ private fun LazyListScope.renderArtistSections(
                         Spacer(Modifier.height(10.dp))
 
                         ArtistSectionContent(
+                            sectionKey = title,
                             items = items,
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
@@ -550,6 +557,7 @@ private fun LazyListScope.renderArtistSections(
                                     null
                                 },
                             onItemClick = onItemClick,
+                            onAlbumArtworkClick = onAlbumArtworkClick,
                             onItemLongClick = onItemLongClick,
                             onPlayItem = onPlayItem,
                             isSongLiked = isSongLiked,
@@ -1047,6 +1055,7 @@ private fun ArtistUnblockButton(
 
 @Composable
 private fun ArtistSectionContent(
+    sectionKey: String,
     items: List<YTItem>,
     currentSongId: String?,
     isPlaying: Boolean,
@@ -1058,6 +1067,7 @@ private fun ArtistSectionContent(
     onItemsVisible: ((List<YTItem>) -> Unit)?,
     continuationContent: (@Composable () -> Unit)?,
     onItemClick: (YTItem) -> Unit,
+    onAlbumArtworkClick: ((AlbumItem, String) -> Unit)? = null,
     onItemLongClick: (YTItem) -> Unit,
     onPlayItem: ((YTItem) -> Unit)?,
     isSongLiked: ((String) -> Boolean)?,
@@ -1077,6 +1087,11 @@ private fun ArtistSectionContent(
     if (release != null) {
         val menuLabel = stringResource(Res.string.more_options)
         val imageSize = if (isSpacious) 180.dp else 135.dp
+        val token = "artist:$sectionKey:0"
+        val artworkSource =
+            AlbumArtworkSource(release, token) {
+                onAlbumArtworkClick?.invoke(release, token) ?: onItemClick(release)
+            }
         Surface(
             modifier = if (isWide) Modifier.padding(horizontal = 24.dp).fillMaxWidth() else artistCardModifier(false),
             shape = MaterialTheme.shapes.large,
@@ -1088,7 +1103,9 @@ private fun ArtistSectionContent(
                         .fillMaxWidth()
                         .artworkMenuActions({ onItemLongClick(release) }, menuLabel)
                         .combinedClickable(
-                            onClick = { onItemClick(release) },
+                            onClick = {
+                                artworkSource.select()
+                            },
                             onLongClick = { onItemLongClick(release) },
                             onLongClickLabel = menuLabel,
                         ).padding(16.dp),
@@ -1096,9 +1113,8 @@ private fun ArtistSectionContent(
             ) {
                 AsyncImage(
                     release.thumbnail.orEmpty(),
-                    modifier = Modifier.size(imageSize),
+                    modifier = artworkSource.modifier(uiEnhanced(6.dp, 12.dp)).size(imageSize),
                     contentScale = ContentScale.Crop,
-                    shape = RoundedCornerShape(uiEnhanced(6.dp, 12.dp)),
                 )
                 Column(Modifier.height(imageSize).weight(1f)) {
                     Text(
@@ -1249,14 +1265,22 @@ private fun ArtistSectionContent(
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
         ) {
-            itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
+            itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { index, item ->
                 if (item is SongItem) {
                     LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
                 }
+                val token = "artist:$sectionKey:$index"
+                val artworkSource =
+                    (item as? AlbumItem)?.let { album ->
+                        AlbumArtworkSource(album, token) { onAlbumArtworkClick?.invoke(album, token) ?: onItemClick(album) }
+                    }
                 Box(Modifier.width(imageSize)) {
                     YTGridItem(
                         item = item,
-                        onClick = { onItemClick(item) },
+                        onClick = {
+                            if (artworkSource != null) artworkSource.select() else onItemClick(item)
+                        },
+                        artwork = artworkSource,
                         onLongClick = { onItemLongClick(item) },
                         onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                         imageSize = imageSize,

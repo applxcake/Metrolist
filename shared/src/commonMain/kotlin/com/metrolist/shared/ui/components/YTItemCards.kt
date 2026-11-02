@@ -112,6 +112,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -413,6 +414,7 @@ fun YTGridItem(
     enabled: Boolean = true,
     onAlbumPlay: (() -> Unit)? = null,
     menuActionLabel: String = stringResource(Res.string.more_options),
+    artwork: AlbumArtworkSource? = null,
 ) {
     val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
@@ -470,9 +472,10 @@ fun YTGridItem(
 
             Box(
                 modifier =
-                    imageModifier
+                    (artwork?.modifier(uiEnhanced(ThumbnailCornerRadius, 12.dp)) ?: Modifier)
+                        .then(imageModifier)
                         .clipToBounds()
-                        .clip(shape)
+                        .then(if (artwork == null) Modifier.clip(shape) else Modifier)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {

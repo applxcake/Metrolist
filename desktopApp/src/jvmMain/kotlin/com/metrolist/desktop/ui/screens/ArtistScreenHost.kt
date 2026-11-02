@@ -94,7 +94,7 @@ fun ArtistScreenHost() {
                 },
         )
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
-    val artistId = ArtistState.selectedArtistId
+    val artistId = artist?.id
     val lastFmCache = LastFmArtistCache.shared
     val contentLanguage = Settings.shared.lastResolvedContentLanguage
     val lastFmArtist by remember(artistId, contentLanguage) { artistId?.let(lastFmCache::artist) ?: flowOf(null) }
@@ -137,9 +137,10 @@ fun ArtistScreenHost() {
         isLoading = ArtistState.isArtistLoading,
         errorMessage = null,
         onRefresh = {
-            ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
+            artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
         },
         onItemClick = { openArtistItem(it) },
+        onAlbumArtworkClick = { album, token -> navigator.navigate(Screen.Album(album.id, artworkSource = token)) },
         onItemLongClick = { item ->
             if (item !is BrowseItem) {
                 selectedItem.value = item

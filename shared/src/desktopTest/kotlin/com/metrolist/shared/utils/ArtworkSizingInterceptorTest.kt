@@ -2,7 +2,9 @@ package com.metrolist.shared.utils
 
 import coil3.ImageLoader
 import coil3.PlatformContext
+import coil3.asImage
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -19,6 +21,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 
 class ArtworkSizingInterceptorTest {
     private val png =
@@ -64,6 +68,31 @@ class ArtworkSizingInterceptorTest {
             loader?.shutdown()
             server.stop(0)
             directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cached preview finds bucketed thumbnails largest first`() {
+        val loader =
+            ImageLoader
+                .Builder(PlatformContext.INSTANCE)
+                .memoryCache { MemoryCache.Builder().maxSizeBytes(1024 * 1024).build() }
+                .build()
+        try {
+            val url = "https://lh3.googleusercontent.com/preview=w226-h226"
+            val cache = assertNotNull(loader.memoryCache)
+            val image = Bitmap().apply { allocN32Pixels(8, 8) }.asImage()
+            val candidates = artworkCacheCandidates(url, 1)
+            assertEquals(listOf(256, 544, 1200, 2400).map { "https://lh3.googleusercontent.com/preview=s$it" }, candidates)
+            candidates.forEach { cache[MemoryCache.Key(it)] = MemoryCache.Value(image) }
+            candidates.reversed().forEach { candidate ->
+                val preview = assertNotNull(loader.cachedArtworkPreview(url))
+                assertEquals(MemoryCache.Key(candidate), preview.first)
+                assertSame(image, preview.second.image)
+                cache.remove(preview.first)
+            }
+        } finally {
+            loader.shutdown()
         }
     }
 }

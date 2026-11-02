@@ -143,6 +143,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
@@ -305,9 +306,12 @@ import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
+import com.metrolist.shared.ui.navigation.LocalAlbumArtworkSource
 import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
+import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
@@ -1515,7 +1519,7 @@ fun MetrolistApp(
                                                             enabled = !navigator.canGoBack && !playerHandlesBack,
                                                             onExit = onExitApp,
                                                         )
-                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                                        NavSharedTransitionLayout(Modifier.fillMaxSize(), Alignment.TopCenter) {
                                                             NavDisplay(
                                                                 modifier =
                                                                     if (useDesktopUi) {
@@ -2271,38 +2275,47 @@ fun getEntryProvider(
         }
 
         entry<Screen.Album>(metadata = navTabMetadata) { album ->
-            AlbumScreen(
-                albumId = album.id,
-                onBackClick = { navigator.goBack() },
-                onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },
-            )
+            CompositionLocalProvider(
+                LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current,
+                LocalAlbumArtworkSource provides album.artworkSource,
+            ) {
+                AlbumScreen(
+                    albumId = album.id,
+                    onBackClick = { navigator.goBack() },
+                    onArtistClick = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                    onAlbumClick = { newAlbumId -> navigator.navigate(Screen.Album(newAlbumId)) },
+                    onAlbumArtworkClick = { id, token -> navigator.navigate(Screen.Album(id, artworkSource = token)) },
+                )
+            }
         }
 
         entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
-            ArtistScreenHost(
-                artistId = artist.id,
-                onBackClick = { navigator.goBack() },
-                onNavigateToAlbum = { albumId, albums ->
-                    navigator.navigate(
-                        Screen.Album(
-                            id = albumId,
-                            gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
-                        ),
-                    )
-                },
-                onNavigateToPlaylist = { id, thumbnail ->
-                    navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
-                },
-                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
-                onNavigateToBrowse = { browseId, params, title ->
-                    navigator.navigate(Screen.Browse(browseId, params, title))
-                },
-                onNavigateToAboutArtist = { artist ->
-                    navigator.navigate(Screen.AboutArtist(artist.id, artist.title, artist))
-                },
-            )
+            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
+                ArtistScreenHost(
+                    artistId = artist.id,
+                    onBackClick = { navigator.goBack() },
+                    onNavigateToAlbum = { albumId, albums, token ->
+                        navigator.navigate(
+                            Screen.Album(
+                                id = albumId,
+                                gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
+                                artworkSource = token,
+                            ),
+                        )
+                    },
+                    onNavigateToPlaylist = { id, thumbnail ->
+                        navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
+                    },
+                    onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                    onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                    onNavigateToBrowse = { browseId, params, title ->
+                        navigator.navigate(Screen.Browse(browseId, params, title))
+                    },
+                    onNavigateToAboutArtist = { artist ->
+                        navigator.navigate(Screen.AboutArtist(artist.id, artist.title, artist))
+                    },
+                )
+            }
         }
 
         entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->

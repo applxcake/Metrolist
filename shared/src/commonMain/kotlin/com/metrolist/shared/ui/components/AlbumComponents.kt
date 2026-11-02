@@ -35,6 +35,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
@@ -46,6 +47,9 @@ import com.metrolist.shared.model.albumTotalDuration
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistLinksText
+import com.metrolist.shared.ui.navigation.AlbumArtworkRole
+import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.albumArtworkTransition
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 
@@ -115,11 +119,7 @@ fun AlbumHeaderMedium(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                url = album.thumbnail ?: "",
-                modifier = Modifier.size(176.dp).clip(RoundedCornerShape(uiEnhanced(8.dp, 16.dp))),
-                contentScale = ContentScale.Crop,
-            )
+            AlbumHeaderArtwork(album, Modifier.size(176.dp), uiEnhanced(8.dp, 16.dp))
             AlbumInfoCard(
                 album = album,
                 songs = songs,
@@ -149,11 +149,7 @@ private fun AlbumHeaderCompact(
                 .padding(horizontal = CollectionHeaderHorizontalPadding)
                 .padding(top = 8.dp, bottom = 8.dp),
     ) {
-        AsyncImage(
-            url = album.thumbnail ?: "",
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(collectionCoverShape()),
-            contentScale = ContentScale.Crop,
-        )
+        AlbumHeaderArtwork(album, Modifier.fillMaxWidth().aspectRatio(1f), uiEnhanced(8.dp, 28.dp))
 
         Spacer(Modifier.height(16.dp))
 
@@ -205,20 +201,34 @@ private fun AlbumHeaderCompact(
 }
 
 @Composable
+private fun AlbumHeaderArtwork(
+    album: AlbumItem,
+    modifier: Modifier,
+    cornerRadius: Dp,
+) {
+    AsyncImage(
+        url = album.thumbnail ?: "",
+        previewUrl = CollectionPreviews.album(album.id)?.thumbnail ?: album.thumbnail,
+        modifier = Modifier.albumArtworkTransition(album.id, AlbumArtworkRole.Header, cornerRadius).then(modifier),
+        contentScale = ContentScale.Crop,
+    )
+}
+
+@Composable
 private fun albumMetadataText(
     album: AlbumItem,
     songs: List<SongItem>,
 ): String {
-    val songCount = album.songCount ?: songs.size
-    val songsCountText = pluralStringResource(Res.plurals.n_song, songCount, songCount)
+    val songCount = album.songCount ?: songs.size.takeIf { it > 0 }
+    val songsCountText = songCount?.let { pluralStringResource(Res.plurals.n_song, it, it) }
     val minutes = albumTotalDuration(album, songs)?.div(60)?.toInt()
     val durationText = minutes?.let { pluralStringResource(Res.plurals.minutes_short, it, it) }
-    return buildString {
-        songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) }?.let { append("$it • ") }
-        album.year?.let { append("$it • ") }
-        append(songsCountText)
-        if (durationText != null) append(" • $durationText")
-    }
+    return listOfNotNull(
+        songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
+        album.year,
+        songsCountText,
+        durationText,
+    ).joinToString(" • ")
 }
 
 @Composable
@@ -231,15 +241,7 @@ private fun AlbumHeaderWide(
     showLessLabel: String,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        AsyncImage(
-            url = album.thumbnail ?: "",
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
-            contentScale = ContentScale.Crop,
-        )
+        AlbumHeaderArtwork(album, Modifier.fillMaxWidth().aspectRatio(1f), uiEnhanced(8.dp, 20.dp))
         Spacer(Modifier.height(16.dp))
         AlbumInfoCard(
             album = album,
@@ -320,21 +322,26 @@ private fun AlbumInfoCard(
 @Composable
 fun OtherVersionItem(
     album: AlbumItem,
-    onClick: () -> Unit,
+    sourceAlbumId: String,
+    onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val thumbnailSize = currentGridThumbnailHeight()
+    val token = "album:$sourceAlbumId:${album.id}"
+    val artworkSource = AlbumArtworkSource(album, token) { onClick(token) }
     Column(
         modifier =
             modifier
                 .width(thumbnailSize)
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onClick),
+                .clickable {
+                    artworkSource.select()
+                },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
             url = album.thumbnail ?: "",
-            modifier = Modifier.size(thumbnailSize).clip(RoundedCornerShape(8.dp)),
+            modifier = artworkSource.modifier(8.dp).size(thumbnailSize),
             contentScale = ContentScale.Crop,
         )
 

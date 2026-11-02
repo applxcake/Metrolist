@@ -112,6 +112,7 @@ fun AlbumScreen(
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
+    onAlbumArtworkClick: ((String, String) -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
@@ -378,6 +379,7 @@ fun AlbumScreen(
                             description = albumPage?.description,
                             otherVersions = albumPage?.otherVersions.orEmpty(),
                             onAlbumClick = onAlbumClick,
+                            onAlbumArtworkClick = onAlbumArtworkClick,
                             contentPadding =
                                 PaddingValues(
                                     top = paddingValues.calculateTopPadding() + 16.dp,

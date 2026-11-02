@@ -6,6 +6,7 @@
 package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
 
@@ -15,19 +16,36 @@ import com.metrolist.shared.model.YTItem
  */
 object CollectionPreviews {
     private const val CAPACITY = 32
-    private val items = LinkedHashMap<String, YTItem>()
+
+    private data class Preview(
+        val item: YTItem,
+        val otherVersions: List<AlbumItem> = emptyList(),
+    )
+
+    private val items = LinkedHashMap<String, Preview>()
 
     fun record(item: YTItem) {
         if (item !is AlbumItem && item !is PlaylistItem) return
         val key = previewKey(item.id)
-        items.remove(key)
-        items[key] = item
+        val previous = items.remove(key)
+        items[key] = Preview(item, previous?.otherVersions.orEmpty())
         if (items.size > CAPACITY) items.remove(items.keys.first())
     }
 
-    fun album(id: String): AlbumItem? = items[previewKey(id)] as? AlbumItem
+    fun record(page: AlbumPage) {
+        record(page.album)
+        items[previewKey(page.album.id)] = Preview(page.album, page.otherVersions.take(CAPACITY))
+    }
 
-    fun playlist(id: String): PlaylistItem? = items[previewKey(id)] as? PlaylistItem
+    fun albumPage(id: String): AlbumPage? {
+        val preview = items[previewKey(id)] ?: return null
+        val album = preview.item as? AlbumItem ?: return null
+        return AlbumPage(album, emptyList(), otherVersions = preview.otherVersions)
+    }
+
+    fun album(id: String): AlbumItem? = items[previewKey(id)]?.item as? AlbumItem
+
+    fun playlist(id: String): PlaylistItem? = items[previewKey(id)]?.item as? PlaylistItem
 
     // Browse IDs carry a "VL" prefix that navigation sometimes drops.
     private fun previewKey(id: String) = id.removePrefix("VL")

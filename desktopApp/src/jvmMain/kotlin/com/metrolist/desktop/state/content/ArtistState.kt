@@ -82,6 +82,7 @@ object ArtistState {
 
     // Core artist selection state
     var selectedArtistId by mutableStateOf<String?>(null)
+    val loadedArtistId: String? get() = (artistData["header"]?.firstOrNull() as? ArtistItem)?.id
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredArtistData: Map<String, List<YTItem>> = emptyMap()
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
@@ -141,7 +142,7 @@ object ArtistState {
         if (addToHistory && selectedArtistId == id && DesktopNavigation.navigator.state.currentRoute == Screen.Artist(id)) return
         PodcastState.clear()
         if (addToHistory) DesktopNavigation.navigate(Screen.Artist(id))
-        val artistChanged = selectedArtistId != id
+        val artistChanged = (selectedArtistId ?: loadedArtistId) != id
         selectedArtistId = id
         PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedAlbumId = null
