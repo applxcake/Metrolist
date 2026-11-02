@@ -14,6 +14,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.screens.PodcastContent
@@ -25,7 +26,7 @@ fun PodcastScreen(colorScheme: ColorScheme) {
     val podcastMenu = rememberCursorContextMenuState()
     val songs = page?.episodes?.map { it.toSongItem(page.podcast.title) }.orEmpty()
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().contextMenuAnchor(podcastMenu)) {
         PodcastContent(
             page = page,
             isLoading = PodcastState.isLoading,

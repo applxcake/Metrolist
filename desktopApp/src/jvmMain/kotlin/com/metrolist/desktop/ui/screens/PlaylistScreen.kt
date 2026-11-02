@@ -111,6 +111,7 @@ import com.metrolist.shared.ui.components.PlaylistOrderControlsText
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -356,7 +357,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
     val navigator = LocalNavigator.current
 
-    Box(Modifier.fillMaxSize().cursorContextMenu(playlistMenu, openOnSecondaryClick = false)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .cursorContextMenu(playlistMenu, openOnSecondaryClick = false)
+            .contextMenuAnchor(playlistActionsMenu),
+    ) {
         PlaylistContent(
             onBackClick = { navigator.goBack() },
             trackContainer = { song, _, content ->

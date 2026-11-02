@@ -23,6 +23,8 @@ Android queue actions and group order live in `QueueMediaMenuModel.kt`. `QueueMe
 
 The Swift iOS host does not define separate media context menus. It mounts `MobileApp`, whose item and player menus already live in common code. TV queue controls also remain in common code with their remote-control interaction model. Lyrics editors, artwork-card overflow entry points and account menus are separate from this consolidation.
 
+Desktop menu hosts capture presses with the shared `contextMenuAnchor` modifier, which converts local pointer positions to window coordinates before child click handlers run. Every menu state opened by a host must use that capture, including separate header and item states. Artist shelves share one item state for songs, videos, albums, playlists, related artists, podcasts and episodes.
+
 ## Collection headers
 
 Playlist, album and artist headers reuse the connected Expressive playback group. Play uses the playlist-play icon without text. Shuffle shows its label when it fits and keeps an accessible icon button at narrower widths. Playlist and album headers place playback on the left and a connected Like, Edit and More button group on the right. The Like button retains its checked state. Search sits at the right end of the sort row above the tracks. Android also retains its top-bar menus for access while scrolled.
@@ -34,5 +36,7 @@ Desktop playlists keep download, download progress and removal in the existing M
 `MediaMenuPlaybackActionsTest` covers ordered album/playlist playback, artist shuffle behavior, shuffled duplicate occurrences, queue insertion, empty loads, failures and cancellation. It exercises handlers without a UI harness.
 
 Build Android and desktop and run shared and Android backend tests using the repository's required build launcher. Compile and exercise iOS on macOS. Manually compare song, album, artist, playlist, queue and player menus with and without a playing track; check guest mode, missing album/artist IDs, like/dislike, download progress, alternate sharing and playlist picker dismissal. Check Android touch, mouse and TV focus, desktop cursor placement and Shift-sharing, and iOS sheet navigation.
+
+For desktop placement, open artist header and latest-release overflow buttons, song and video row menus, and artwork-card right-click menus. Repeat after scrolling, with the navigation sidebar visible, and at different display scales. Check search results and playlist and podcast headers too; menus should start at the clicked position and stay inside the window.
 
 For collection headers, check Liked Music, a remote playlist, an editable playlist and an album at phone, medium and two-pane widths. Confirm that Back sits above the artwork and background loading stays top-centered without shifting the page, Search opens from the sort row, Like and More stay at the right edge, and Play and Shuffle remain connected on the left. Check equal artwork margins in the wide left pane and matching artwork, action and sort-row edges in narrow layouts. Verify Back remains available during initial loading and after a load failure. Repeat with a long Shuffle translation and a larger font, then open and close search, reorder tracks and enter selection mode.

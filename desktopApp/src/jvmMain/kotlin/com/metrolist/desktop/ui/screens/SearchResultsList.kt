@@ -15,10 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
@@ -49,6 +45,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.menu.contextMenuAnchor
+import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.SearchScreen
 import com.metrolist.shared.ui.screens.searchScreenText
 import kotlinx.coroutines.launch
@@ -60,24 +58,13 @@ fun SearchResultsList(
 ) {
     val uiState = SearchState.uiState
     var selectedItemForMenu by remember { mutableStateOf<YTItem?>(null) }
-    var menuOffset by remember { mutableStateOf(DpOffset.Zero) }
-    val density = LocalDensity.current
+    val menuAnchor = rememberCursorContextMenuState()
 
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press) {
-                                val position = event.changes.first().position
-                                menuOffset = with(density) { DpOffset(position.x.toDp(), position.y.toDp()) }
-                            }
-                        }
-                    }
-                },
+                .contextMenuAnchor(menuAnchor),
     ) {
         SearchScreen(
             itemContainer = { item, content ->
@@ -155,7 +142,7 @@ fun SearchResultsList(
                     SongContextMenu(
                         song = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }
@@ -164,7 +151,7 @@ fun SearchResultsList(
                     AlbumContextMenu(
                         album = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }
@@ -173,7 +160,7 @@ fun SearchResultsList(
                     ArtistContextMenu(
                         artist = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }
@@ -182,7 +169,7 @@ fun SearchResultsList(
                     PlaylistContextMenu(
                         playlist = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }
@@ -191,7 +178,7 @@ fun SearchResultsList(
                     PodcastContextMenu(
                         podcast = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }
@@ -200,7 +187,7 @@ fun SearchResultsList(
                     EpisodeContextMenu(
                         episode = item,
                         expanded = true,
-                        offset = menuOffset,
+                        offset = menuAnchor.offset,
                         onDismiss = { selectedItemForMenu = null },
                     )
                 }

@@ -20,6 +20,9 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.AnimatedCover
 import com.metrolist.desktop.ui.components.ArtistContextMenu
+import com.metrolist.desktop.ui.components.EpisodeContextMenu
+import com.metrolist.desktop.ui.components.PlaylistContextMenu
+import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.retry
@@ -37,6 +40,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
@@ -48,10 +52,8 @@ fun ArtistScreenHost() {
     val navigator = LocalNavigator.current
     val artist = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem
     val artistMenu = rememberCursorContextMenuState()
-    val songMenu = rememberCursorContextMenuState()
-    val albumMenu = rememberCursorContextMenuState()
-    val selectedSong = remember { mutableStateOf<SongItem?>(null) }
-    val selectedAlbum = remember { mutableStateOf<AlbumItem?>(null) }
+    val itemMenu = rememberCursorContextMenuState()
+    val selectedItem = remember { mutableStateOf<YTItem?>(null) }
     val banner =
         artist?.let { loadedArtist ->
             ArtistState.artistBannerCache[loadedArtist.id]
@@ -89,6 +91,8 @@ fun ArtistScreenHost() {
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
     LaunchedEffect(artist?.id) {
         artistMenu.dismiss()
+        itemMenu.dismiss()
+        selectedItem.value = null
     }
     LaunchedEffect(
         artist?.title,
@@ -126,19 +130,10 @@ fun ArtistScreenHost() {
             ArtistState.selectedArtistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
         },
         onItemClick = { openArtistItem(it) },
-        onItemLongClick = {
-            when (it) {
-                is SongItem -> {
-                    selectedSong.value = it
-                    songMenu.open()
-                }
-
-                is AlbumItem -> {
-                    selectedAlbum.value = it
-                    albumMenu.open()
-                }
-
-                else -> {}
+        onItemLongClick = { item ->
+            if (item !is BrowseItem) {
+                selectedItem.value = item
+                itemMenu.open()
             }
         },
         onSectionClick = { browseId, params, title -> BrowseState.fetchBrowseData(browseId, params, title) },
@@ -156,7 +151,10 @@ fun ArtistScreenHost() {
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
         listState = listState,
         headerWindowInsets = WindowInsets(0),
-        modifier = Modifier.cursorContextMenu(artistMenu, openOnSecondaryClick = false),
+        modifier =
+            Modifier
+                .cursorContextMenu(artistMenu, openOnSecondaryClick = false)
+                .contextMenuAnchor(itemMenu),
         headerVideoLayer =
             ArtistState.appleMusicVideoUrl
                 ?.takeIf { Settings.shared.enableAppleMusicArtistVideos }
@@ -181,27 +179,56 @@ fun ArtistScreenHost() {
                     onDismiss = artistMenu::dismiss,
                 )
             }
-            selectedAlbum.value?.let { album ->
-                AlbumContextMenu(
-                    album = album,
-                    expanded = albumMenu.expanded,
-                    offset = albumMenu.offset,
-                    onDismiss = {
-                        albumMenu.dismiss()
-                        selectedAlbum.value = null
-                    },
-                )
+            val dismissItemMenu = {
+                itemMenu.dismiss()
+                selectedItem.value = null
             }
-            selectedSong.value?.let { song ->
-                SongContextMenu(
-                    song = song,
-                    expanded = songMenu.expanded,
-                    offset = songMenu.offset,
-                    onDismiss = {
-                        songMenu.dismiss()
-                        selectedSong.value = null
-                    },
-                )
+            when (val item = selectedItem.value) {
+                is SongItem -> {
+                    SongContextMenu(item, expanded = itemMenu.expanded, offset = itemMenu.offset, onDismiss = dismissItemMenu)
+                }
+
+                is AlbumItem -> {
+                    AlbumContextMenu(item, expanded = itemMenu.expanded, offset = itemMenu.offset, onDismiss = dismissItemMenu)
+                }
+
+                is ArtistItem -> {
+                    ArtistContextMenu(
+                        item,
+                        expanded = itemMenu.expanded,
+                        offset = itemMenu.offset,
+                        onDismiss = dismissItemMenu,
+                    )
+                }
+
+                is PlaylistItem -> {
+                    PlaylistContextMenu(
+                        item,
+                        expanded = itemMenu.expanded,
+                        offset = itemMenu.offset,
+                        onDismiss = dismissItemMenu,
+                    )
+                }
+
+                is PodcastItem -> {
+                    PodcastContextMenu(
+                        item,
+                        expanded = itemMenu.expanded,
+                        offset = itemMenu.offset,
+                        onDismiss = dismissItemMenu,
+                    )
+                }
+
+                is EpisodeItem -> {
+                    EpisodeContextMenu(
+                        item,
+                        expanded = itemMenu.expanded,
+                        offset = itemMenu.offset,
+                        onDismiss = dismissItemMenu,
+                    )
+                }
+
+                else -> {}
             }
         },
     )
