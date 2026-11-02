@@ -8,6 +8,19 @@ import kotlin.test.assertTrue
 
 class BackupFormatTest {
     @Test
+    fun realisticDatabaseSizesFitWhileUncompressedLimitsStillApply() {
+        for (size in listOf(1L, 7L, 256L, 512L)) {
+            requireBackupSize(size * 1024 * 1024, BackupArchiveLimits.DATABASE_BYTES)
+        }
+        for (limit in listOf(BackupArchiveLimits.DATABASE_BYTES, BackupArchiveLimits.TOTAL_UNCOMPRESSED_BYTES)) {
+            assertEquals(
+                BackupValidationFailure.TOO_LARGE,
+                assertFailsWith<BackupValidationException> { requireBackupSize(limit + 1, limit) }.reason,
+            )
+        }
+    }
+
+    @Test
     fun validationFailuresKeepDistinctReasonsForLocalizedRestoreMessages() {
         assertEquals(
             BackupValidationFailure.UNSUPPORTED_FORMAT,

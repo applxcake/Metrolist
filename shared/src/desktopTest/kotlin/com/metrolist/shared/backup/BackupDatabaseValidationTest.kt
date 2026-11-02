@@ -1,11 +1,48 @@
 package com.metrolist.shared.backup
 
 import com.metrolist.shared.db.JdbcSQLiteDriver
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class BackupDatabaseValidationTest {
+    @Test
+    fun checkpointKeepsWalRowsWhenOnlyTheDatabaseIsMoved() {
+        val directory = Files.createTempDirectory("backup-wal").toFile()
+        val source = directory.resolve("source.db")
+        val staged = directory.resolve("staged.db")
+        val driver = JdbcSQLiteDriver()
+        try {
+            driver.open(source.path).use { connection ->
+                listOf(
+                    "PRAGMA journal_mode=WAL",
+                    "PRAGMA wal_autocheckpoint=0",
+                    "CREATE TABLE song (id INTEGER PRIMARY KEY, title TEXT)",
+                    "PRAGMA wal_checkpoint(TRUNCATE)",
+                    "INSERT INTO song VALUES (1, 'Committed to WAL')",
+                ).forEach { sql -> connection.prepare(sql).use { it.step() } }
+                source.copyTo(staged)
+                directory.resolve("source.db-wal").copyTo(directory.resolve("staged.db-wal"))
+                driver.open(staged.path).use { stagedConnection ->
+                    checkpointBackupDatabase(stagedConnection)
+                    // Copy before closing the connection so SQLite's close-time checkpoint cannot hide a failure.
+                    val installed = directory.resolve("installed.db")
+                    staged.copyTo(installed)
+                    driver.open(installed.path).use { installedConnection ->
+                        installedConnection.prepare("SELECT title FROM song").use {
+                            assertTrue(it.step())
+                            assertEquals("Committed to WAL", it.getText(0))
+                        }
+                    }
+                }
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun rejectsMissingRoomTableEvenWhenIdentityHashMatches() {
         val driver = JdbcSQLiteDriver()

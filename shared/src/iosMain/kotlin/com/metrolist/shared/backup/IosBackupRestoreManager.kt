@@ -279,6 +279,7 @@ class IosBackupRestoreManager(
                 }
             } finally {
                 fileManager.removeItemAtPath(stagedDatabase, error = null)
+                removeDatabaseSidecars(stagedDatabase)
             }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
@@ -319,6 +320,8 @@ class IosBackupRestoreManager(
                     parsed
                 }
             val databaseEntry = entries.singleOrNull { it.name == BACKUP_DATABASE_ENTRY }
+            val walEntry = entries.singleOrNull { it.name == "$BACKUP_DATABASE_ENTRY-wal" }
+            check(walEntry == null || databaseEntry != null) { "Backup WAL has no database" }
             val settingsEntry = entries.singleOrNull { it.name == BACKUP_SETTINGS_ENTRY }
             val legacySettingsEntry = entries.singleOrNull { it.name == LEGACY_SETTINGS_ENTRY }
             check(
@@ -326,6 +329,11 @@ class IosBackupRestoreManager(
             ) { "Backup does not contain Metrolist data" }
             databaseEntry?.let {
                 accountExtracted(copyEntry(archive, it, stagedDatabase, BackupArchiveLimits.DATABASE_BYTES))
+            }
+            walEntry?.let {
+                accountExtracted(copyEntry(archive, it, "$stagedDatabase-wal", BackupArchiveLimits.DATABASE_BYTES))
+                withConnection(stagedDatabase, ::checkpointBackupDatabase)
+                requireBackupSize(FileSystem.SYSTEM.metadata(stagedDatabase.toPath()).size!!, BackupArchiveLimits.DATABASE_BYTES)
             }
             val portableBytes =
                 settingsEntry?.let {
@@ -353,13 +361,13 @@ class IosBackupRestoreManager(
                         setOf(
                             BACKUP_MANIFEST_ENTRY,
                             BACKUP_DATABASE_ENTRY,
+                            "$BACKUP_DATABASE_ENTRY-wal",
                             BACKUP_SETTINGS_ENTRY,
                             LEGACY_SETTINGS_ENTRY,
                             ArtistNameAliases.BACKUP_FILENAME,
                         )
                 }.forEach {
-                    val limit = if (it.name == "$BACKUP_DATABASE_ENTRY-wal") 0L else entryLimit(it.name)
-                    accountExtracted(drainEntry(archive, it, limit))
+                    accountExtracted(drainEntry(archive, it, entryLimit(it.name)))
                 }
             return RestoredBackup(
                 manifest = manifest,

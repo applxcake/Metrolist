@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.backup
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.getIosDatabaseBuilder
 import com.metrolist.shared.settings.Settings
@@ -13,6 +14,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import no.synth.kmpzip.io.OutputStream
+import no.synth.kmpzip.zip.ZipEntry
+import no.synth.kmpzip.zip.ZipOutputStream
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import platform.Foundation.NSTemporaryDirectory
@@ -30,6 +34,71 @@ class IosBackupRestoreManagerTest {
     fun tearDown() {
         Dispatchers.resetMain()
     }
+
+    @Test
+    fun restorePreservesSongChangesFromNonemptyWal() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val directory = "${NSTemporaryDirectory()}wal-restore-${NSUUID().UUIDString}".toPath()
+            val fs = FileSystem.SYSTEM
+            fs.createDirectories(directory)
+            val source = directory / "source.db"
+            val target = directory / "target.db"
+            val archive = directory / "backup.zip"
+            try {
+                val original = getIosDatabaseBuilder(source.toString()).build()
+                try {
+                    original.dao().upsert(SongEntity(id = "song", title = "Before WAL"))
+                } finally {
+                    original.close()
+                }
+                BundledSQLiteDriver().open(source.toString()).use { connection ->
+                    listOf(
+                        "PRAGMA journal_mode=WAL",
+                        "PRAGMA wal_autocheckpoint=0",
+                        "PRAGMA wal_checkpoint(TRUNCATE)",
+                        "UPDATE song SET title = 'From WAL' WHERE id = 'song'",
+                    ).forEach { sql -> connection.prepare(sql).use { it.step() } }
+                    fs.write(archive) {
+                        val sink = this
+                        val output =
+                            object : OutputStream() {
+                                override fun write(b: Int) {
+                                    sink.writeByte(b)
+                                }
+
+                                override fun write(
+                                    b: ByteArray,
+                                    off: Int,
+                                    len: Int,
+                                ) {
+                                    sink.write(b, off, len)
+                                }
+
+                                override fun close() = Unit
+                            }
+                        ZipOutputStream(output).use { zip ->
+                            listOf("-wal", "").forEach { suffix ->
+                                zip.putNextEntry(ZipEntry("$BACKUP_DATABASE_ENTRY$suffix"))
+                                zip.write(fs.read("$source$suffix".toPath()) { readByteArray() })
+                                zip.closeEntry()
+                            }
+                        }
+                    }
+                }
+                val manager = IosBackupRestoreManager(target.toString(), Settings(MapSettings()))
+                manager.restore(archive.toString(), closeDatabase = {}, reopenDatabase = {}).getOrThrow()
+                val restored = getIosDatabaseBuilder(target.toString()).build()
+                try {
+                    assertEquals("From WAL", restored.dao().getSongById("song")?.title)
+                } finally {
+                    restored.close()
+                }
+                assertFalse(fs.list(directory).any { it.name.startsWith("target.db.restore-staged-") })
+            } finally {
+                fs.deleteRecursively(directory)
+            }
+        }
 
     @Test
     fun successfulRestoreAndSettingsFailureKeepDatabaseAndPreferencesTogether() =

@@ -11,7 +11,9 @@ import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
+import com.metrolist.shared.backup.requireBackupSize
 import com.metrolist.shared.backup.requireSupportedBackupDatabaseVersion
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
@@ -135,7 +137,7 @@ object DesktopBackupRestoreManager {
                     check(++entryCount <= BackupArchiveLimits.ENTRY_COUNT) { "Backup contains too many entries" }
                     val destination =
                         when (entry.name) {
-                            BACKUP_DATABASE_ENTRY -> File(restoreDir, BACKUP_DATABASE_ENTRY)
+                            BACKUP_DATABASE_ENTRY, "$BACKUP_DATABASE_ENTRY-wal" -> File(restoreDir, entry.name)
                             BACKUP_SETTINGS_ENTRY -> File(restoreDir, BACKUP_SETTINGS_ENTRY)
                             ArtistNameAliases.BACKUP_FILENAME -> File(restoreDir, ArtistNameAliases.BACKUP_FILENAME)
                             LEGACY_SETTINGS_ENTRY -> File(restoreDir, LEGACY_SETTINGS_ENTRY).also { foundLegacySettings = true }
@@ -146,7 +148,7 @@ object DesktopBackupRestoreManager {
                     } else if (destination != null) {
                         check(!destination.exists()) { "Backup contains duplicate ${entry.name}" }
                         val limit =
-                            if (entry.name == BACKUP_DATABASE_ENTRY) {
+                            if (entry.name == BACKUP_DATABASE_ENTRY || entry.name == "$BACKUP_DATABASE_ENTRY-wal") {
                                 BackupArchiveLimits.DATABASE_BYTES
                             } else {
                                 BackupArchiveLimits.SETTINGS_BYTES
@@ -154,8 +156,6 @@ object DesktopBackupRestoreManager {
                         extractedBytes += destination.outputStream().buffered().use { zip.copyTo(it, limit) }
                         restrictToOwner(destination, directory = false)
                         foundData = true
-                    } else if (entry.name == "$BACKUP_DATABASE_ENTRY-wal") {
-                        zip.discard(0L)
                     } else if (entry.name == "$BACKUP_DATABASE_ENTRY-shm") {
                         extractedBytes += zip.discard(BackupArchiveLimits.DATABASE_BYTES)
                     } else {
@@ -167,6 +167,8 @@ object DesktopBackupRestoreManager {
                 }
             }
             check(foundData) { "Backup does not contain Metrolist data" }
+            val stagedWal = File(restoreDir, "$BACKUP_DATABASE_ENTRY-wal")
+            check(!stagedWal.exists() || File(restoreDir, BACKUP_DATABASE_ENTRY).exists()) { "Backup WAL has no database" }
             val portableSettings = File(restoreDir, BACKUP_SETTINGS_ENTRY).takeIf(File::exists)
             portableSettings?.let {
                 json.decodeFromString(PortableSettings.serializer(), it.readText()).also(Settings.shared::validatePortableSettings)
@@ -189,6 +191,10 @@ object DesktopBackupRestoreManager {
             }
             File(restoreDir, LEGACY_SETTINGS_ENTRY).delete()
             File(restoreDir, BACKUP_DATABASE_ENTRY).takeIf(File::exists)?.let { staged ->
+                if (stagedWal.exists()) {
+                    JdbcSQLiteDriver().open(staged.absolutePath).use(::checkpointBackupDatabase)
+                    requireBackupSize(staged.length(), BackupArchiveLimits.DATABASE_BYTES)
+                }
                 val version = validateDatabase(staged)
                 manifest?.databaseVersion?.let { declared ->
                     check(declared == version) { "Backup database version does not match its manifest" }

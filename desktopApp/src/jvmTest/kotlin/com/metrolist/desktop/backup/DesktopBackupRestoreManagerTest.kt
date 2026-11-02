@@ -149,31 +149,76 @@ class DesktopBackupRestoreManagerTest {
     }
 
     @Test
-    fun nonemptyWalIsRejectedBeforeInstallingAnOlderDatabase() {
-        val source = File(root, "wal-source.db")
-        DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { connection ->
-            connection.createStatement().use { statement ->
-                statement.execute("PRAGMA journal_mode=WAL")
-                statement.execute("PRAGMA wal_autocheckpoint=0")
-                statement.execute("CREATE TABLE committed_rows (id INTEGER)")
-                statement.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                statement.execute("INSERT INTO committed_rows VALUES (1)")
-            }
-            val archive = File(root, "wal.zip")
-            ZipOutputStream(archive.outputStream()).use { zip ->
-                listOf(
-                    source to BACKUP_DATABASE_ENTRY,
-                    File(source.path + "-wal") to "$BACKUP_DATABASE_ENTRY-wal",
-                ).forEach { (file, name) ->
-                    zip.putNextEntry(ZipEntry(name))
-                    file.inputStream().use { it.copyTo(zip) }
-                    zip.closeEntry()
+    fun legacyBackupsAroundOneAndSevenMiBRestoreSongsCommittedOnlyToWal() {
+        for (sizeMiB in listOf(1, 7)) {
+            val source = androidV1Database()
+            DriverManager.getConnection("jdbc:sqlite:${source.absolutePath}").use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.execute("PRAGMA journal_mode=WAL")
+                    statement.execute("PRAGMA wal_autocheckpoint=0")
+                    statement.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    statement.execute(
+                        """
+                        WITH RECURSIVE songs(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM songs WHERE n < ${sizeMiB * 10_000})
+                        INSERT INTO song
+                        SELECT 'wal-' || n, 'Song ' || hex(randomblob(64)), 180, 0, 7, 1700000000000, 0 FROM songs
+                        """.trimIndent(),
+                    )
+                }
+                val archive = File(root, "legacy-$sizeMiB.zip")
+                ZipOutputStream(archive.outputStream()).use { zip ->
+                    // Legacy archives have no manifest; accept the WAL before or after the database.
+                    val entries = listOf(source to BACKUP_DATABASE_ENTRY, File(source.path + "-wal") to "$BACKUP_DATABASE_ENTRY-wal")
+                    (if (sizeMiB == 1) entries else entries.reversed()).forEach { (file, name) ->
+                        zip.putNextEntry(ZipEntry(name))
+                        file.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                }
+                assertTrue(archive.length() in sizeMiB * 750_000L..sizeMiB * 1_500_000L, "Archive bytes: ${archive.length()}")
+                DesktopBackupRestoreManager.stageRestore(archive).getOrThrow()
+                val staged = File(restore, BACKUP_DATABASE_ENTRY)
+                assertTrue(File(staged.path + "-wal").length() == 0L)
+                DriverManager.getConnection("jdbc:sqlite:${staged.toURI().toASCIIString()}?mode=ro&immutable=1").use { restored ->
+                    restored.createStatement().use { statement ->
+                        statement.executeQuery("SELECT COUNT(*) FROM song WHERE id LIKE 'wal-%'").use {
+                            assertTrue(it.next())
+                            assertEquals(sizeMiB * 10_000, it.getInt(1))
+                        }
+                    }
                 }
             }
-            assertTrue(DesktopBackupRestoreManager.stageRestore(archive).isFailure)
-            assertFalse(restore.exists())
-            assertFalse(database.exists())
         }
+    }
+
+    @Test
+    fun compressedWalCannotExceedTheUncompressedDatabaseLimit() {
+        val archive = File(root, "oversized-wal.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("$BACKUP_DATABASE_ENTRY-wal"))
+            val block = ByteArray(64 * 1024)
+            repeat((BackupArchiveLimits.DATABASE_BYTES / block.size).toInt()) { zip.write(block) }
+            zip.write(0)
+            zip.closeEntry()
+        }
+        assertTrue(archive.length() < 1024 * 1024)
+        val failure = DesktopBackupRestoreManager.stageRestore(archive).exceptionOrNull()
+        assertEquals("Backup entry is too large", failure?.message)
+        assertFalse(restore.exists())
+        assertFalse(database.exists())
+    }
+
+    @Test
+    fun orphanWalFailsBeforeChangingTheCurrentDatabase() {
+        val archive = File(root, "orphan.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("$BACKUP_DATABASE_ENTRY-wal"))
+            zip.write(byteArrayOf(1))
+            zip.closeEntry()
+        }
+        assertTrue(DesktopBackupRestoreManager.stageRestore(archive).isFailure)
+        assertFalse(restore.exists())
+        assertFalse(database.exists())
     }
 
     @Test

@@ -22,7 +22,9 @@ import com.metrolist.shared.backup.BackupArchiveLimits
 import com.metrolist.shared.backup.BackupManifest
 import com.metrolist.shared.backup.BackupPlatform
 import com.metrolist.shared.backup.LEGACY_SETTINGS_ENTRY
+import com.metrolist.shared.backup.checkpointBackupDatabase
 import com.metrolist.shared.backup.copyLegacyBackupTables
+import com.metrolist.shared.backup.requireBackupSize
 import com.metrolist.shared.backup.requireSupportedFormat
 import com.metrolist.shared.backup.shouldConvertRestoredDatabase
 import com.metrolist.shared.backup.shouldMigrateDatabaseLikes
@@ -146,6 +148,7 @@ class BackupRestoreManager(
         withContext(Dispatchers.IO) {
             var restoreStage = RestoreStage.READING_BACKUP
             val stagedDb = File(context.cacheDir, "restore-$BACKUP_DATABASE_ENTRY")
+            val stagedWal = File("${stagedDb.path}-wal")
             val stagedSettings = File(context.cacheDir, "restore-$BACKUP_SETTINGS_ENTRY")
             val stagedLegacySettings = File(context.cacheDir, "restore-$LEGACY_SETTINGS_ENTRY")
 
@@ -155,6 +158,8 @@ class BackupRestoreManager(
                     val currentDbVersion = database.openHelper.writableDatabase.version
 
                     stagedDb.delete()
+                    stagedWal.delete()
+                    File("${stagedDb.path}-shm").delete()
                     stagedSettings.delete()
                     stagedLegacySettings.delete()
 
@@ -213,7 +218,11 @@ class BackupRestoreManager(
                                     }
 
                                     "$BACKUP_DATABASE_ENTRY-wal" -> {
-                                        zip.discard(0L)
+                                        check(!stagedWal.exists()) { "Backup contains duplicate WAL entries" }
+                                        extractedBytes +=
+                                            stagedWal.outputStream().buffered().use {
+                                                zip.copyTo(it, BackupArchiveLimits.DATABASE_BYTES)
+                                            }
                                     }
 
                                     "$BACKUP_DATABASE_ENTRY-shm" -> {
@@ -234,6 +243,7 @@ class BackupRestoreManager(
                     if (!foundDb && !foundSettings && !foundLegacySettings && aliasJson == null) {
                         error("Backup does not contain Metrolist data")
                     }
+                    check(!stagedWal.exists() || foundDb) { "Backup WAL has no database" }
                     manifest?.requireSupportedFormat()
 
                     restoreStage = RestoreStage.READING_SETTINGS
@@ -254,6 +264,10 @@ class BackupRestoreManager(
 
                     if (foundDb) {
                         restoreStage = RestoreStage.VALIDATING_DATABASE
+                        if (stagedWal.exists()) {
+                            AndroidSQLiteDriver().open(stagedDb.path).use(::checkpointBackupDatabase)
+                            requireBackupSize(stagedDb.length(), BackupArchiveLimits.DATABASE_BYTES)
+                        }
                         val backupMetadata = readDatabaseMetadata(stagedDb)
                         check(backupMetadata.version > 0) { "Backup database version is missing or invalid" }
                         if (backupMetadata.version > currentDbVersion) {

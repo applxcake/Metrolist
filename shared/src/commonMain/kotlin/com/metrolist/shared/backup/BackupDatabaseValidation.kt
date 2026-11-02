@@ -10,3 +10,12 @@ internal fun validateBackupDatabase(connection: SQLiteConnection) {
         check(!it.step()) { "Backup database contains invalid relationships" }
     }
 }
+
+/** Merge a staged backup's WAL before validating, converting or moving its database alone. */
+fun checkpointBackupDatabase(connection: SQLiteConnection) {
+    connection.prepare("PRAGMA wal_checkpoint(TRUNCATE)").use {
+        check(it.step() && it.getLong(0) == 0L && it.getLong(1) == it.getLong(2)) {
+            "Could not checkpoint backup database"
+        }
+    }
+}
