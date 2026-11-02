@@ -198,6 +198,7 @@ class Settings(
             settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
         }
         settings.removeExisting(
+            "lastFmPhotoCacheJson",
             "keepScreenOn",
             "listenTogetherPairedRoomCode",
             "listenTogetherAutoJoinPairedRoom",

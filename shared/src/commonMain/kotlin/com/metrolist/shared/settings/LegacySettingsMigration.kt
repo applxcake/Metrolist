@@ -304,7 +304,6 @@ private val floatKeys =
 
 /** Migrates values in-place before [Settings] delegates read them. */
 internal fun migrateLegacySettings(settings: KmpSettings) {
-    settings.remove("lastFmPhotoCacheJson")
     val migrationVersion = settings.readIntOrNull(LEGACY_MIGRATION_VERSION_KEY) ?: 0
     if (migrationVersion < LEGACY_MIGRATION_VERSION) removedUnusedSettingsKeys.forEach(settings::remove)
     if (migrationVersion == 11) {
