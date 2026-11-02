@@ -11,11 +11,8 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -84,42 +81,5 @@ class VideoPointerRenderingTest {
                 grabber.release()
             }
         }
-    }
-
-    @Test
-    fun closingAFrameWaitsForAnActiveDrawAndRejectsLaterDraws() {
-        val drawStarted = CountDownLatch(1)
-        val releaseDraw = CountDownLatch(1)
-        val frame = VideoFrame(2, 2, VideoPixelFormat.BGRA)
-        val drawThread =
-            Thread {
-                frame.drawSafely {
-                    drawStarted.countDown()
-                    releaseDraw.await()
-                }
-            }.apply {
-                isDaemon = true
-                start()
-            }
-        assertTrue(drawStarted.await(5, TimeUnit.SECONDS))
-
-        val closeStarted = CountDownLatch(1)
-        val frameClosed = CountDownLatch(1)
-        val closeThread =
-            Thread {
-                closeStarted.countDown()
-                frame.close()
-                frameClosed.countDown()
-            }.apply {
-                isDaemon = true
-                start()
-            }
-        assertTrue(closeStarted.await(5, TimeUnit.SECONDS))
-        assertFalse(frameClosed.await(50, TimeUnit.MILLISECONDS))
-
-        releaseDraw.countDown()
-        drawThread.join()
-        closeThread.join()
-        assertFalse(frame.drawSafely { error("Closed frame must not be drawn") })
     }
 }

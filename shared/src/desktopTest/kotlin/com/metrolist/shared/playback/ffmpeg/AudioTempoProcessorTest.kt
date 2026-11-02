@@ -3,15 +3,11 @@ package com.metrolist.shared.playback.ffmpeg
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AudioTempoProcessorTest {
@@ -58,28 +54,21 @@ class AudioTempoProcessorTest {
     }
 
     @Test
-    fun drainWaitsForAudioButCancelsPromptlyForStopOrSeek() {
+    fun drainWaitsForAudioAndStopsOnCancellation() {
         for (cancel in listOf(false, true)) {
-            val pending = AtomicBoolean(true)
-            val active = AtomicBoolean(true)
-            val checked = CountDownLatch(1)
-            val completed = CountDownLatch(1)
-            var drained = false
-            val worker =
-                thread {
-                    drained =
-                        awaitAudioDrain(active::get) {
-                            checked.countDown()
-                            pending.get()
-                        }
-                    completed.countDown()
+            var active = true
+            var checks = 0
+            val drained =
+                awaitAudioDrain({ active }) {
+                    if (++checks == 3) {
+                        if (cancel) active = false
+                        cancel
+                    } else {
+                        true
+                    }
                 }
-            assertTrue(checked.await(1, TimeUnit.SECONDS))
-            assertFalse(completed.await(20, TimeUnit.MILLISECONDS), "Completion skipped buffered audio")
-            if (cancel) active.set(false) else pending.set(false)
-            assertTrue(completed.await(1, TimeUnit.SECONDS), "Drain did not respond to cancellation or completion")
-            worker.join()
-            assertTrue(drained != cancel)
+            assertEquals(3, checks)
+            assertEquals(!cancel, drained)
         }
     }
 

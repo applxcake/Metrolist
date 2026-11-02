@@ -50,6 +50,7 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class YouTubePlaybackReporterTest {
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var previousNetwork: PlaybackNetworkState
 
     private fun mockEngine(handler: MockRequestHandler) =
         MockEngine(
@@ -61,6 +62,7 @@ class YouTubePlaybackReporterTest {
 
     @BeforeTest
     fun isolateSettings() {
+        previousNetwork = PlaybackNetworkStateStore.current
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.pauseListenHistory = false
         Settings.shared.queueYouTubeHistoryWhenOffline = true
@@ -69,7 +71,7 @@ class YouTubePlaybackReporterTest {
 
     @AfterTest
     fun restoreSettings() {
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(""))
+        PlaybackNetworkStateStore.publish(previousNetwork)
         Settings.replaceSharedForTest(null)
     }
 
