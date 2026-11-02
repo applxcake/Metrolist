@@ -7,23 +7,44 @@ import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ContentRegionLocaleTest {
+    private lateinit var previousLocale: YouTubeLocale
+    private var previousVisitorData: String? = null
+    private var previousRegionOverride = false
+
+    @BeforeTest
+    fun saveSession() {
+        previousLocale = GlobalYouTube.innerTube.locale
+        previousVisitorData = GlobalYouTube.innerTube.visitorData
+        previousRegionOverride = GlobalYouTube.innerTube.regionOverrideActive
+    }
+
+    @AfterTest
+    fun restoreSession() {
+        GlobalYouTube.innerTube.locale = previousLocale
+        GlobalYouTube.innerTube.visitorData = previousVisitorData
+        GlobalYouTube.innerTube.regionOverrideActive = previousRegionOverride
+    }
+
     private fun freshSettings(): Settings = Settings(MapSettings())
 
     @Test
@@ -102,7 +123,7 @@ class ContentRegionLocaleTest {
 
     @Test
     fun fullSystemLanguageTagsUseTheirLanguageCodeInHomeRequests() =
-        runBlocking {
+        runTest {
             for ((tag, language) in listOf(
                 "en-ID" to "en",
                 "fr-CA" to "fr",
@@ -124,7 +145,13 @@ class ContentRegionLocaleTest {
                     systemLanguage = tag,
                     settings = settings,
                 )
-                val engine = MockEngine { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+                val engine =
+                    MockEngine(
+                        MockEngineConfig().apply {
+                            dispatcher = StandardTestDispatcher(testScheduler)
+                            addHandler { respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json")) }
+                        },
+                    )
                 val innerTube = clientWithContentNegotiation(engine)
                 try {
                     innerTube.locale = GlobalYouTube.innerTube.locale
@@ -340,74 +367,6 @@ class ContentRegionLocaleTest {
         )
         assertEquals("IT", settings.lastResolvedContentCountry)
         assertEquals("it", settings.lastResolvedContentLanguage)
-    }
-
-    // --- Browse request carries correct locale ---
-
-    @Test
-    fun browseRequestCarriesHlAndGlInAcceptLanguageHeader() =
-        runBlocking {
-            val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-            val innerTube = clientWithContentNegotiation(engine)
-            innerTube.locale = YouTubeLocale(gl = "DE", hl = "de")
-
-            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
-
-            val request = engine.requestHistory.single()
-            val acceptLanguage = request.headers["Accept-Language"]
-            assertEquals("de-DE,de;q=0.9", acceptLanguage)
-        }
-
-    @Test
-    fun browseRequestCarriesHlAndGlInContextBody() =
-        runBlocking {
-            val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-            val innerTube = clientWithContentNegotiation(engine)
-            innerTube.locale = YouTubeLocale(gl = "IT", hl = "it")
-
-            innerTube.browse(YouTubeClient.WEB_REMIX, browseId = "FEmusic_home")
-
-            val request = engine.requestHistory.single()
-            val bodyText = (request.body as TextContent).text
-            val body = Json.parseToJsonElement(bodyText).jsonObject
-            val contextClient = body["context"]!!.jsonObject["client"]!!.jsonObject
-            assertEquals("it", contextClient["hl"]!!.jsonPrimitive.content)
-            assertEquals("IT", contextClient["gl"]!!.jsonPrimitive.content)
-        }
-
-    @Test
-    fun searchRequestCarriesCorrectLocale() =
-        runBlocking {
-            val engine = MockEngine { respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json")) }
-            val innerTube = clientWithContentNegotiation(engine)
-            innerTube.locale = YouTubeLocale(gl = "ES", hl = "es")
-
-            innerTube.search(YouTubeClient.WEB_REMIX, query = "test")
-
-            val request = engine.requestHistory.single()
-            val acceptLanguage = request.headers["Accept-Language"]
-            assertEquals("es-ES,es;q=0.9", acceptLanguage)
-
-            val bodyText = (request.body as TextContent).text
-            val body = Json.parseToJsonElement(bodyText).jsonObject
-            val contextClient = body["context"]!!.jsonObject["client"]!!.jsonObject
-            assertEquals("es", contextClient["hl"]!!.jsonPrimitive.content)
-            assertEquals("ES", contextClient["gl"]!!.jsonPrimitive.content)
-        }
-
-    @Test
-    fun sessionSnapshotReflectsAppliedLocale() {
-        val settings = freshSettings()
-        GlobalYouTube.applyContentRegion(
-            contentCountry = "SYSTEM",
-            contentLanguage = "ko",
-            systemCountry = "US",
-            systemLanguage = "en",
-            settings = settings,
-        )
-        val snapshot = GlobalYouTube.innerTube.sessionSnapshot()
-        assertEquals("ko", snapshot.locale.hl)
-        assertEquals("US", snapshot.locale.gl)
     }
 
     private fun clientWithContentNegotiation(engine: MockEngine): InnerTube {

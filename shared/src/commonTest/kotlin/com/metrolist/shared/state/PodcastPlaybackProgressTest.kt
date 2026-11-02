@@ -25,7 +25,13 @@ class PodcastPlaybackProgressTest {
     fun savesPauseTrackChangeAndFinalCheckpointInOrder() =
         runTest {
             val writes = mutableListOf<Pair<String, Long>>()
-            val progress = PodcastPlaybackProgress(backgroundScope, { song, position, _, _ -> writes += song.id to position }, { throw it })
+            val progress =
+                PodcastPlaybackProgress(
+                    backgroundScope,
+                    { song, position, _, _ -> writes += song.id to position },
+                    { throw it },
+                    TestTimeSource(),
+                )
             progress.update(episode, 0, 8_636_000, true)
             progress.update(episode, 2_813_000, 8_636_000, false)
             progress.update(episode, 2_813_000, 8_636_000, false)
@@ -63,7 +69,8 @@ class PodcastPlaybackProgressTest {
     fun seekingToStartWhilePausedClearsPreviousProgress() =
         runTest {
             val writes = mutableListOf<Long>()
-            val progress = PodcastPlaybackProgress(backgroundScope, { _, position, _, _ -> writes += position }, { throw it })
+            val progress =
+                PodcastPlaybackProgress(backgroundScope, { _, position, _, _ -> writes += position }, { throw it }, TestTimeSource())
             progress.update(episode, 42_000, 100_000, false)
             progress.update(episode, 0, 100_000, false)
             progress.flush()?.join()
@@ -104,6 +111,7 @@ class PodcastPlaybackProgressTest {
                         }
                     },
                     {},
+                    TestTimeSource(),
                 )
             progress.update(episode, 1_000, 100_000, false)
             progress.update(episode, 2_000, 100_000, false)

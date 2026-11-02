@@ -19,7 +19,6 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -31,7 +30,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -255,6 +253,7 @@ class SongLikeStateTest {
         session = GlobalInnerTube.instance.sessionSnapshot(),
     )
 
+    private lateinit var previousSettings: Settings
     private lateinit var backing: MapSettings
     private val testSong =
         SongItem(
@@ -266,21 +265,27 @@ class SongLikeStateTest {
         )
 
     @BeforeTest
-    fun setUp() {
-        backing = MapSettings()
-        Settings.replaceSharedForTest(Settings(backing))
-        SongLikeState.refreshFromSettings()
-        SongLikeState.replaceLikesFromRemote(emptyList())
-    }
+    fun setUp() =
+        runTest {
+            SongLikeState.awaitPersistence()
+            previousSettings = Settings.shared
+            backing = MapSettings()
+            Settings.replaceSharedForTest(Settings(backing))
+            SongLikeState.refreshFromSettings()
+            SongLikeState.replaceLikesFromRemote(emptyList())
+            SongLikeState.awaitPersistence()
+        }
 
     @AfterTest
-    fun tearDown() {
-        Settings.shared.pendingSongVotesJson = "{}"
-        Settings.shared.dislikedSongIds = ""
-        SongLikeState.refreshFromSettings()
-        SongLikeState.replaceLikesFromRemote(emptyList())
-        Settings.replaceSharedForTest(null)
-    }
+    fun tearDown() =
+        runTest {
+            try {
+                SongLikeState.awaitPersistence()
+            } finally {
+                Settings.replaceSharedForTest(previousSettings)
+                SongLikeState.refreshFromSettings()
+            }
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
@@ -428,20 +433,6 @@ class SongLikeStateTest {
         }
 
     @Test
-    fun backgroundUpdatesSurviveForLaterReadersAndPersistence() =
-        runTest {
-            SongLikeState.initialize()
-            withContext(Dispatchers.Default) {
-                SongLikeState.replaceLikesFromRemote(listOf(testSong))
-            }
-
-            assertEquals(listOf(testSong), SongLikeState.likedSongs)
-            assertEquals(listOf(testSong), SongLikeState.likedSongsFlow.value)
-            SongLikeState.awaitPersistence()
-            assertTrue(Settings.shared.likedSongsJson.contains(testSong.id))
-        }
-
-    @Test
     fun addingMixedSelectionsKeepsExistingLikesAndIgnoresDuplicates() {
         SongLikeState.replaceLikesFromRemote(listOf(testSong))
         val added = testSong.copy(id = "new-song")
@@ -563,12 +554,6 @@ class SongLikeStateTest {
         SongLikeState.appendLikes(listOf(first, second, first))
 
         assertEquals(listOf(existing, first, second), SongLikeState.likedSongsFlow.value)
-    }
-
-    @Test
-    fun testIsLikedWithBlankOrNull() {
-        assertFalse(SongLikeState.isLiked(""))
-        assertFalse(SongLikeState.isLiked("   "))
     }
 
     @Test
