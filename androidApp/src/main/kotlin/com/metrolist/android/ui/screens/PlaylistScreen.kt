@@ -714,6 +714,7 @@ fun PlaylistScreen(
                     },
                     onReorderFinished = viewModel::commitPendingReorder,
                     isFavorite = isFavorite,
+                    onMoreOptions = { showMenu = true },
                     onFavorite =
                         if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
                             { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }

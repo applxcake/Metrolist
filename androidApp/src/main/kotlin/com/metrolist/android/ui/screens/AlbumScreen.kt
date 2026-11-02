@@ -336,7 +336,7 @@ fun AlbumScreen(
                                 }
                             },
                             listState = listState,
-                            searchAvailable = false,
+                            searchAvailable = true,
                             sortAvailable = true,
                             isFavorite = isFavorite,
                             onPlayAll = { queue ->
@@ -349,6 +349,7 @@ fun AlbumScreen(
                                     playerConnection?.shuffleQueue(queue, info.title, finite = true, playlistPage = albumPage?.playlistPage)
                                 }
                             },
+                            onMoreOptions = { showMenu = true },
                             onFavorite = { viewModel.toggleFavorite(info, songs) },
                             onArtistClick = onArtistClick,
                             onTrackLongClick = { song -> selection.begin(song.id) },

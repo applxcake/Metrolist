@@ -2,7 +2,6 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,27 +23,23 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.search_no_results
-import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
@@ -53,7 +48,6 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
-import com.metrolist.shared.ui.components.CompactSearchBar
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -111,7 +105,7 @@ fun AlbumContent(
     onSearchQueryChange: ((String) -> Unit)? = null,
     searchAvailable: Boolean = true,
     // Shows the shared sort row (sort split button and search toggle) above the tracks.
-    sortAvailable: Boolean = false,
+    sortAvailable: Boolean = true,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
     selectionControls: @Composable (() -> Unit)? = null,
     trackTrailingContent: @Composable ((SongItem, Int) -> Unit)? = null,
@@ -216,11 +210,6 @@ fun AlbumContent(
                                 description = description,
                                 showMoreLabel = text.showMore,
                                 showLessLabel = text.showLess,
-                                isSearchOpen = isSearchOpen,
-                                onToggleSearch = toggleSearch,
-                                searchQuery = effectiveQuery,
-                                onSearchQueryChange = updateQuery,
-                                isSearchAvailable = searchAvailable,
                             )
                             Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
                         }
@@ -240,35 +229,18 @@ fun AlbumContent(
                                     onSortDirectionChange = { sortDirection = it },
                                     onReorderModeChange = {},
                                     modifier = Modifier.padding(vertical = 8.dp),
+                                    onSearchToggle = toggleSearch.takeIf { searchAvailable },
+                                    isSearchOpen = isSearchOpen,
                                 )
                             }
                             if (searchAvailable) {
-                                Crossfade(
-                                    targetState = isSearchOpen,
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).height(48.dp),
-                                ) { searchOpen ->
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                                        if (searchOpen) {
-                                            val focusRequester = remember { FocusRequester() }
-                                            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-                                            CompactSearchBar(
-                                                query = effectiveQuery,
-                                                onQueryChange = updateQuery,
-                                                onClose = toggleSearch,
-                                                placeholder = stringResource(Res.string.search_songs),
-                                                focusRequester = focusRequester,
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        } else {
-                                            FilledTonalIconButton(onClick = toggleSearch, shapes = IconButtonDefaults.shapes()) {
-                                                Icon(
-                                                    imageVector = MetrolistIcons.Default.Search,
-                                                    contentDescription = stringResource(Res.string.search_songs),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                ExpandableSearchBar(
+                                    visible = isSearchOpen,
+                                    query = effectiveQuery,
+                                    onQueryChange = updateQuery,
+                                    onClose = toggleSearch,
+                                    modifier = Modifier.padding(bottom = 16.dp),
+                                )
                             }
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -423,11 +395,6 @@ fun AlbumContent(
                                     showMoreLabel = text.showMore,
                                     showLessLabel = text.showLess,
                                     isMedium = isMedium,
-                                    isSearchOpen = isSearchOpen,
-                                    onToggleSearch = toggleSearch,
-                                    searchQuery = effectiveQuery,
-                                    onSearchQueryChange = updateQuery,
-                                    isSearchAvailable = searchAvailable && !sortAvailable,
                                 )
                             }
                         }

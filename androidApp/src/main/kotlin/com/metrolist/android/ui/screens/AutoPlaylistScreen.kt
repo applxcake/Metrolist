@@ -756,6 +756,7 @@ fun AutoPlaylistScreen(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 PlaylistContent(
+                    onMoreOptions = if (isLikedCollection) ({ showCollectionMenu = true }) else null,
                     playlist =
                         PlaylistItem(
                             id = currentType,

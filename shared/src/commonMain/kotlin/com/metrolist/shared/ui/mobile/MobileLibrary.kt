@@ -898,6 +898,7 @@ internal fun MobileSongCollectionScreen(
                     if (isStoredCollection) {
                         {
                             CollectionFilterBar(
+                                showSearch = false,
                                 text = collectionFilterBarText(),
                                 query = collectionQuery,
                                 onQueryChange = { collectionQuery = it },

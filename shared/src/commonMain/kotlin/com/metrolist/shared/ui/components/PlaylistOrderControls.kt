@@ -69,7 +69,7 @@ fun PlaylistOrderControls(
     onSortDirectionChange: (SortDirection) -> Unit,
     onReorderModeChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    // Non-null shows a round search toggle right after the sort control.
+    // Non-null shows a round search toggle at the end of the sort row.
     onSearchToggle: (() -> Unit)? = null,
     isSearchOpen: Boolean = false,
 ) {
@@ -160,29 +160,6 @@ fun PlaylistOrderControls(
                 onOptionSelected = { option -> onSortChange(option) },
             )
         }
-        if (onSearchToggle != null) {
-            FilledTonalIconButton(
-                onClick = onSearchToggle,
-                modifier = Modifier.size(ButtonDefaults.MinHeight),
-                colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor =
-                            if (isSearchOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor =
-                            if (isSearchOpen) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            },
-                    ),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    contentDescription = stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
-                )
-            }
-        }
         Spacer(Modifier.weight(1f))
         if (canReorder) {
             FilledTonalButton(
@@ -207,6 +184,29 @@ fun PlaylistOrderControls(
                 shapes = ButtonDefaults.shapes(),
             ) {
                 Text(text.reorder, maxLines = 1, softWrap = false)
+            }
+        }
+        if (onSearchToggle != null) {
+            FilledTonalIconButton(
+                onClick = onSearchToggle,
+                modifier = Modifier.size(ButtonDefaults.MinHeight),
+                colors =
+                    IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor =
+                            if (isSearchOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor =
+                            if (isSearchOpen) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
+                    ),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                    contentDescription = stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
+                )
             }
         }
     }

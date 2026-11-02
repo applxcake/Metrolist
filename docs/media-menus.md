@@ -25,12 +25,14 @@ The Swift iOS host does not define separate media context menus. It mounts `Mobi
 
 ## Collection headers
 
-Playlist and album headers share a connected Expressive button group. Play and Shuffle show labels when they fit and become labeled icon buttons at narrower widths. Search, Like and More join the group when the host supplies those actions. Android retains search and menus in its top bar where those actions are hoisted.
+Playlist, album and artist headers reuse the connected Expressive playback group. Play uses the playlist-play icon without text. Shuffle shows its label when it fits and keeps an accessible icon button at narrower widths. Playlist and album headers place playback on the left and Like, Edit and More on the right. Search sits at the right end of the sort row above the tracks. Android also retains its top-bar menus for access while scrolled.
 
-Desktop playlists keep download, download progress and removal in the existing More menu, without a separate Download row. Local collections use the same header menu entry point, and desktop albums open their existing album menu from More. Playlist background loading appears at the top center of the page, including local collections; mobile pagination and pull-to-refresh indicators retain their existing placement.
+Desktop playlists keep download, download progress and removal in the existing More menu, without a separate Download row. Local collections use the same header menu entry point, and desktop albums open their existing album menu from More. Desktop playlist and album pages reserve a separate top row for the back button. Playlist background loading reserves space at the top center of the content, above the header and tracks, including local collections; mobile pagination and pull-to-refresh indicators retain their existing placement.
 
 ## Verification
 
 `MediaMenuPlaybackActionsTest` covers ordered album/playlist playback, artist shuffle behavior, shuffled duplicate occurrences, queue insertion, empty loads, failures and cancellation. It exercises handlers without a UI harness.
 
 Build Android and desktop and run shared and Android backend tests using the repository's required build launcher. Compile and exercise iOS on macOS. Manually compare song, album, artist, playlist, queue and player menus with and without a playing track; check guest mode, missing album/artist IDs, like/dislike, download progress, alternate sharing and playlist picker dismissal. Check Android touch, mouse and TV focus, desktop cursor placement and Shift-sharing, and iOS sheet navigation.
+
+For collection headers, check Liked Music, a remote playlist, an editable playlist and an album at phone, medium and two-pane widths. Confirm that Back and background loading do not cover artwork or titles, Search opens from the sort row, Like and More stay at the right edge, and Play and Shuffle remain connected on the left. Repeat with a long Shuffle translation and a larger font, then open and close search, reorder tracks and enter selection mode.

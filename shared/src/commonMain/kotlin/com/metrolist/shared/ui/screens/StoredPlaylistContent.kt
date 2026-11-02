@@ -324,6 +324,7 @@ fun StoredPlaylistContent(
                                 DownloadPlaylistFilterBar(downloadFilter, downloadFilterDatabase, Modifier.padding(horizontal = 8.dp))
                             }
                             CollectionFilterBar(
+                                showSearch = false,
                                 text = collectionFilterBarText(includeClear = true),
                                 query = query,
                                 onQueryChange = { query = it },

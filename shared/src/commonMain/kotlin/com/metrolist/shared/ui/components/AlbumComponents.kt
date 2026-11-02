@@ -66,11 +66,6 @@ fun AlbumHeader(
     showMoreLabel: String,
     showLessLabel: String,
     isMedium: Boolean = false,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    isSearchAvailable: Boolean = true,
 ) {
     when {
         isWide -> {
@@ -88,11 +83,6 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -111,11 +101,6 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
             )
         }
 
@@ -134,11 +119,6 @@ fun AlbumHeader(
                 description = description,
                 showMoreLabel = showMoreLabel,
                 showLessLabel = showLessLabel,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
             )
         }
     }
@@ -160,11 +140,6 @@ fun AlbumHeaderMedium(
     showMoreLabel: String,
     showLessLabel: String,
     modifier: Modifier = Modifier,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    isSearchAvailable: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
@@ -192,11 +167,6 @@ fun AlbumHeaderMedium(
             showLessLabel = showLessLabel,
             modifier = Modifier.weight(1f),
             buttonHeight = 40.dp,
-            isSearchOpen = isSearchOpen,
-            onToggleSearch = onToggleSearch,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -216,11 +186,6 @@ private fun AlbumHeaderCompact(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    isSearchAvailable: Boolean = true,
 ) {
     Column(
         modifier =
@@ -292,11 +257,6 @@ private fun AlbumHeaderCompact(
                 isFavorite = isFavorite,
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
             )
         }
     }
@@ -334,11 +294,6 @@ private fun AlbumHeaderWide(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    isSearchAvailable: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         AsyncImage(
@@ -362,11 +317,6 @@ private fun AlbumHeaderWide(
             showMoreLabel = showMoreLabel,
             showLessLabel = showLessLabel,
             modifier = Modifier.fillMaxWidth(),
-            isSearchOpen = isSearchOpen,
-            onToggleSearch = onToggleSearch,
-            searchQuery = searchQuery,
-            onSearchQueryChange = onSearchQueryChange,
-            isSearchAvailable = isSearchAvailable,
         )
     }
 }
@@ -388,11 +338,6 @@ private fun AlbumInfoCard(
     showLessLabel: String,
     modifier: Modifier,
     buttonHeight: Dp = 48.dp,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    isSearchAvailable: Boolean = true,
 ) {
     Surface(
         modifier = modifier,
@@ -455,11 +400,6 @@ private fun AlbumInfoCard(
                 playLabel = playLabel,
                 shuffleLabel = shuffleLabel,
                 buttonHeight = buttonHeight,
-                isSearchOpen = isSearchOpen,
-                onToggleSearch = onToggleSearch,
-                searchQuery = searchQuery,
-                onSearchQueryChange = onSearchQueryChange,
-                isSearchAvailable = isSearchAvailable,
             )
         }
     }

@@ -11,15 +11,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,19 +30,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_to_favorites
@@ -93,30 +85,13 @@ fun MediaHeaderActions(
     shuffleLabel: String,
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
-    isSearchOpen: Boolean = false,
-    onToggleSearch: () -> Unit = {},
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     buttonHeight: Dp = 48.dp,
-    isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
-    searchPlaceholder: String = stringResource(Res.string.search_songs),
 ) {
     val actions =
         listOfNotNull(
-            HeaderAction(playLabel, MetrolistIcons.Rounded.PlayArrow, onPlayAll),
-            HeaderAction(shuffleLabel, MetrolistIcons.Default.Shuffle, onShuffle),
-            if (isSearchAvailable) {
-                HeaderAction(
-                    stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
-                    if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                    onToggleSearch,
-                )
-            } else {
-                null
-            },
             onEdit?.let { HeaderAction(stringResource(Res.string.edit_playlist), MetrolistIcons.Default.Edit, it) },
             onFavorite?.let {
                 HeaderAction(
@@ -131,80 +106,52 @@ fun MediaHeaderActions(
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
-            MediaHeaderButtonGroup(actions, showLabels = true, buttonHeight = buttonHeight)
-            MediaHeaderButtonGroup(actions, showLabels = false, buttonHeight = buttonHeight)
-        },
-    ) { measurables, constraints ->
-        val expanded = measurables[0].measure(Constraints(maxHeight = constraints.maxHeight))
-        val compact = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val group = if (expanded.width <= constraints.maxWidth) expanded else compact
-        layout(constraints.constrainWidth(group.width), constraints.constrainHeight(group.height)) {
-            group.placeRelative(0, 0)
-        }
-    }
-}
-
-@Composable
-private fun MediaHeaderButtonGroup(
-    actions: List<HeaderAction>,
-    showLabels: Boolean,
-    buttonHeight: Dp,
-) {
-    ButtonGroup(
-        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        actions.forEachIndexed { index, action ->
-            customItem(
-                buttonGroupContent = {
-                    val showLabel = showLabels && index < 2
-                    val shapes =
-                        when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        }.withStaticCorners()
-                    val buttonModifier = Modifier.heightIn(min = buttonHeight).then(if (showLabel) Modifier else Modifier.width(48.dp))
-                    val padding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp)
-                    val content: @Composable RowScope.() -> Unit = {
-                        Icon(action.icon, if (showLabel) null else action.label, Modifier.size(20.dp))
-                        if (showLabel) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(action.label, maxLines = 1, softWrap = false)
-                        }
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                actions.forEach { action ->
                     if (action.checked != null) {
-                        ToggleButton(
+                        FilledTonalIconToggleButton(
                             checked = action.checked,
                             onCheckedChange = { action.onClick() },
-                            modifier = buttonModifier,
-                            shapes = shapes,
-                            contentPadding = padding,
-                            content = content,
-                        )
+                            shapes = IconButtonDefaults.toggleableShapes(),
+                        ) {
+                            Icon(action.icon, action.label)
+                        }
                     } else {
-                        Button(
-                            onClick = action.onClick,
-                            modifier = buttonModifier,
-                            shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                            colors = if (index == 0) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                            contentPadding = padding,
-                            content = content,
-                        )
+                        FilledTonalIconButton(onClick = action.onClick, shapes = IconButtonDefaults.shapes()) {
+                            Icon(action.icon, action.label)
+                        }
                     }
-                },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        text = { Text(action.label) },
-                        onClick = {
-                            menuState.dismiss()
-                            action.onClick()
-                        },
-                    )
-                },
+                }
+            }
+            MediaPlaybackButtons(
+                false,
+                onPlayAll,
+                onShuffle,
+                playLabel = playLabel,
+                shuffleLabel = shuffleLabel,
+                buttonHeight = buttonHeight,
             )
+            MediaPlaybackButtons(
+                true,
+                onPlayAll,
+                onShuffle,
+                playLabel = playLabel,
+                shuffleLabel = shuffleLabel,
+                buttonHeight = buttonHeight,
+            )
+        },
+    ) { measurables, constraints ->
+        val buttonConstraints = Constraints(maxHeight = constraints.maxHeight)
+        val trailing = measurables[0].measure(buttonConstraints)
+        val gap = if (trailing.width > 0) 8.dp.roundToPx() else 0
+        val availableWidth = (constraints.maxWidth - trailing.width - gap).coerceAtLeast(0)
+        val expanded = measurables[2].measure(buttonConstraints)
+        val compact = measurables[1].measure(buttonConstraints.copy(maxWidth = availableWidth))
+        val playback = if (expanded.width <= availableWidth) expanded else compact
+        val height = constraints.constrainHeight(maxOf(trailing.height, playback.height))
+        layout(constraints.maxWidth, height) {
+            playback.placeRelative(0, (height - playback.height) / 2)
+            trailing.placeRelative(constraints.maxWidth - trailing.width, (height - trailing.height) / 2)
         }
     }
 }

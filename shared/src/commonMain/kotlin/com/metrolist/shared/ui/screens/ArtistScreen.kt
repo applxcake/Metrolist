@@ -39,9 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -99,7 +96,6 @@ import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist_actions
 import com.metrolist.shared.generated.resources.artist_latest_release
-import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.artist_refresh
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.downloaded
@@ -108,12 +104,10 @@ import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.play
-import com.metrolist.shared.generated.resources.radio
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.see_all
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
-import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.song_count
 import com.metrolist.shared.generated.resources.songs
 import com.metrolist.shared.generated.resources.subscribe
@@ -137,6 +131,7 @@ import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
@@ -144,7 +139,6 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
-import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -795,8 +789,8 @@ private fun ArtistHeaderDetails(
                         }
                     }
                 }
-                ArtistPlaybackButtons(false, onPlayAllClick, onShuffleClick, onMixClick)
-                ArtistPlaybackButtons(true, onPlayAllClick, onShuffleClick, onMixClick)
+                MediaPlaybackButtons(false, onPlayAllClick, onShuffleClick, onMixClick)
+                MediaPlaybackButtons(true, onPlayAllClick, onShuffleClick, onMixClick)
             },
         ) { measurables, constraints ->
             val buttonConstraints = Constraints(maxHeight = constraints.maxHeight)
@@ -815,53 +809,6 @@ private fun ArtistHeaderDetails(
                 leading.placeRelative(0, (height - leading.height) / 2)
                 playback.placeRelative(constraints.maxWidth - playback.width, (height - playback.height) / 2)
             }
-        }
-    }
-}
-
-@Composable
-private fun ArtistPlaybackButtons(
-    showShuffleLabel: Boolean,
-    onPlayAllClick: () -> Unit,
-    onShuffleClick: () -> Unit,
-    onMixClick: () -> Unit,
-) {
-    val labels = listOf(stringResource(Res.string.artist_play_all), stringResource(Res.string.shuffle), stringResource(Res.string.radio))
-    val icons = listOf(MetrolistIcons.AutoMirrored.Filled.PlaylistPlay, MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.Radio)
-    val callbacks = listOf(onPlayAllClick, onShuffleClick, onMixClick)
-    ButtonGroup(
-        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-        expandedRatio = 1f,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        labels.forEachIndexed { index, label ->
-            customItem(
-                buttonGroupContent = {
-                    val showLabel = index == 1 && showShuffleLabel
-                    val shapes =
-                        when (index) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            1 -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        }.withStaticCorners()
-                    Button(
-                        onClick = callbacks[index],
-                        modifier = Modifier.height(40.dp).then(if (showLabel) Modifier else Modifier.width(48.dp)),
-                        shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                        contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
-                    ) {
-                        Icon(icons[index], if (showLabel) null else label, Modifier.size(20.dp))
-                        if (showLabel) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(label, maxLines = 1, softWrap = false)
-                        }
-                    }
-                },
-                menuContent = {
-                    DropdownMenuItem(text = { Text(label) }, onClick = callbacks[index])
-                },
-            )
         }
     }
 }
