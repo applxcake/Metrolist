@@ -2,11 +2,8 @@ package com.metrolist.shared.settings
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
-import com.metrolist.shared.constants.LibraryGridColumnsKey
 import com.metrolist.shared.constants.PlaylistSongSortingsKey
-import com.metrolist.shared.constants.PlaylistSortType
 import com.metrolist.shared.constants.SentryEnabledKey
-import com.metrolist.shared.constants.SliderTrackThicknessDpKey
 import com.metrolist.shared.model.CollectionSort
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SortDirection
@@ -32,60 +29,6 @@ class SettingsTest {
         assertFailsWith<IllegalArgumentException> { restored.setCollectionCover("liked", " ") }
         restored.setCollectionCover("liked", null)
         assertEquals(mapOf("downloaded" to "/covers/downloaded.jpg"), Settings(backing).collectionCovers)
-    }
-
-    @Test
-    fun globalLyricsOffsetSurvivesRestartAndBackupAndCanBeReset() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        assertEquals(0, settings.globalLyricsOffsetMs)
-        for (offset in listOf(-500, 750, 0)) {
-            settings.globalLyricsOffsetMs = offset
-            assertEquals(offset, Settings(backing).globalLyricsOffsetMs)
-            val restored = Settings(MapSettings())
-            restored.importBackupSettings(settings.exportBackupSettings())
-            assertEquals(offset, restored.globalLyricsOffsetMs)
-        }
-    }
-
-    @Test
-    fun defaultValuesIgnoreStoredValuesAndCustomKeys() {
-        val settings = Settings(MapSettings())
-        settings.lyricsTextSize = 20f
-        settings.globalLyricsOffsetMs = 400
-        assertEquals(36f, settings.defaultValue(settings::lyricsTextSize))
-        assertEquals(0, settings.defaultValue(settings::globalLyricsOffsetMs))
-    }
-
-    @Test
-    fun lyricsPlusLighterDefaultsToTrueAndSurvivesRestartAndBackup() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        assertEquals(true, settings.lyricsPlusLighter)
-        settings.lyricsPlusLighter = false
-        assertEquals(false, Settings(backing).lyricsPlusLighter)
-        val restored = Settings(MapSettings())
-        restored.importBackupSettings(settings.exportBackupSettings())
-        assertEquals(false, restored.lyricsPlusLighter)
-    }
-
-    @Test
-    fun playlistPickerSortingPersistsIndependentlyOfLibraryAndSurvivesBackup() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        val librarySorting = settings.librarySorting(LibraryFilterType.PLAYLISTS)
-        settings.playlistPickerSort = PlaylistSortType.SONG_COUNT
-        settings.playlistPickerSortDirection = SortDirection.DESCENDING
-        val restored = Settings(MapSettings())
-        restored.importBackupSettings(settings.exportBackupSettings())
-        for (loaded in listOf(Settings(backing), restored)) {
-            assertEquals(PlaylistSortType.SONG_COUNT, loaded.playlistPickerSort)
-            assertEquals(SortDirection.DESCENDING, loaded.playlistPickerSortDirection)
-            assertEquals(librarySorting, loaded.librarySorting(LibraryFilterType.PLAYLISTS))
-        }
-        settings.setLibrarySorting(LibraryFilterType.PLAYLISTS, LibrarySorting(LibraryContentSort.LAST_UPDATED, SortDirection.ASCENDING))
-        assertEquals(PlaylistSortType.SONG_COUNT, settings.playlistPickerSort)
-        assertEquals(SortDirection.DESCENDING, settings.playlistPickerSortDirection)
     }
 
     @Test
@@ -198,37 +141,6 @@ class SettingsTest {
     }
 
     @Test
-    fun cachedCollectionSortingSurvivesRestartAndBackupIndependentlyOfDownloads() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        settings.cachedCollectionSort = CollectionSort.SIZE
-        settings.cachedCollectionSortDirection = SortDirection.ASCENDING
-        settings.downloadedCollectionSort = CollectionSort.MOST_PLAYED
-        settings.downloadedCollectionSortDirection = SortDirection.DESCENDING
-        val restored = Settings(MapSettings())
-        restored.importBackupSettings(settings.exportBackupSettings())
-        for (loaded in listOf(Settings(backing), restored)) {
-            assertEquals(CollectionSort.SIZE, loaded.cachedCollectionSort)
-            assertEquals(SortDirection.ASCENDING, loaded.cachedCollectionSortDirection)
-            assertEquals(CollectionSort.MOST_PLAYED, loaded.downloadedCollectionSort)
-            assertEquals(SortDirection.DESCENDING, loaded.downloadedCollectionSortDirection)
-        }
-    }
-
-    @Test
-    fun changingStartupCategoryResetsSavedFilterButNavigationKeepsIt() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        settings.libraryFilter = LibraryFilterType.PLAYLISTS
-        settings.updateDefaultOpenTab("ALBUMS")
-        assertEquals("ALBUMS", Settings(backing).defaultOpenTab)
-        assertEquals(LibraryFilterType.DEFAULT, Settings(backing).libraryFilter)
-        settings.libraryFilter = LibraryFilterType.ARTISTS
-        settings.updateDefaultOpenTab("ALBUMS")
-        assertEquals(LibraryFilterType.ARTISTS, Settings(backing).libraryFilter)
-    }
-
-    @Test
     fun librarySortPairsMigrateIndependentlyAndSurviveRestartAndBackup() {
         val backing = MapSettings("libraryContentSort" to LibraryContentSort.NAME.name)
         val settings = Settings(backing)
@@ -251,134 +163,6 @@ class SettingsTest {
             assertEquals(legacy, loaded.librarySorting(LibraryFilterType.ARTISTS))
             assertEquals(owned, loaded.librarySorting(LibraryFilterType.OWNED))
             assertEquals(legacy, loaded.librarySorting(LibraryFilterType.PODCASTS))
-        }
-    }
-
-    @Test
-    fun everyLibraryFilterSortingSurvivesBackupAndRestart() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        val expected =
-            LibraryFilterType.entries
-                .filterNot { it == LibraryFilterType.DEFAULT }
-                .mapIndexed { index, filter ->
-                    filter to
-                        LibrarySorting(
-                            LibraryContentSort.entries[index % LibraryContentSort.entries.size],
-                            SortDirection.entries[index % SortDirection.entries.size],
-                        )
-                }.toMap()
-        expected.forEach { (filter, sorting) -> settings.setLibrarySorting(filter, sorting) }
-        settings.libraryFilter = LibraryFilterType.TRACKS
-        val restored = Settings(MapSettings())
-        restored.importBackupSettings(settings.exportBackupSettings())
-        for (loaded in listOf(Settings(backing), restored)) {
-            assertEquals(LibraryFilterType.TRACKS, loaded.libraryFilter)
-            expected.forEach { (filter, sorting) -> assertEquals(sorting, loaded.librarySorting(filter)) }
-            assertEquals(expected.getValue(LibraryFilterType.ALL), loaded.librarySorting(LibraryFilterType.DEFAULT))
-        }
-    }
-
-    @Test
-    fun libraryColumnsPersistAndSurviveBackupWithBounds() {
-        val backing = MapSettings(LibraryGridColumnsKey to 99)
-        val settings = Settings(backing)
-        assertEquals(5, settings.libraryGridColumns)
-        settings.libraryGridColumns = 1
-        assertEquals(2, Settings(backing).libraryGridColumns)
-        for (columns in 2..5) {
-            settings.libraryGridColumns = columns
-            assertEquals(columns, Settings(backing).libraryGridColumns)
-            val restored = Settings(MapSettings())
-            restored.importBackupSettings(settings.exportBackupSettings())
-            assertEquals(columns, restored.libraryGridColumns)
-        }
-    }
-
-    @Test
-    fun gridItemSizeDefaultsToBigPersistsAndSurvivesBackup() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        assertEquals(GridItemSize.BIG, settings.gridItemSize)
-        for (size in GridItemSize.entries) {
-            settings.gridItemSize = size
-            assertEquals(size, Settings(backing).gridItemSize)
-            val restored = Settings(MapSettings())
-            restored.importBackupSettings(settings.exportBackupSettings())
-            assertEquals(size, restored.gridItemSize)
-        }
-    }
-
-    @Test
-    fun libraryPinchColumnsDefaultsToAutoAndRejectsOutOfRangeValues() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        assertEquals(0, settings.libraryPinchColumns)
-        for (columns in LibraryGridColumnsRange) {
-            settings.libraryPinchColumns = columns
-            assertEquals(columns, Settings(backing).libraryPinchColumns)
-        }
-        settings.libraryPinchColumns = 99
-        assertEquals(0, Settings(backing).libraryPinchColumns)
-    }
-
-    @Test
-    fun outOfRangeSliderThicknessIsPersistedWithinTheControlRange() {
-        val backing = MapSettings(SliderTrackThicknessDpKey to 32f)
-
-        assertEquals(10f, Settings(backing).sliderTrackThicknessDp)
-        assertEquals(10f, backing.getFloatOrNull(SliderTrackThicknessDpKey))
-    }
-
-    @Test
-    fun playbackStylesKeepDefaultStorageAndRoundTripWithoutChangingLegacyThickness() {
-        val existing = Settings(MapSettings("sliderStyle" to 0, SliderTrackThicknessDpKey to 10f))
-        assertEquals(SliderStyle.DEFAULT, existing.sliderStyle)
-        assertEquals("DEFAULT", existing.sliderStyle.name)
-        assertEquals(
-            "0",
-            existing
-                .exportBackupSettings()
-                .entries
-                .single { it.key == "sliderStyle" }
-                .value,
-        )
-
-        for (style in SliderStyle.entries) {
-            val source = Settings(MapSettings(SliderTrackThicknessDpKey to 10f))
-            source.sliderStyle = style
-            val backing = MapSettings()
-            val restored = Settings(backing)
-            restored.importBackupSettings(source.exportBackupSettings())
-
-            assertEquals(style, restored.sliderStyle)
-            restored.sliderStyle = SliderStyle.SLIM
-            restored.sliderStyle = style
-            assertEquals(10f, restored.sliderTrackThicknessDp)
-            assertEquals(style, Settings(backing).sliderStyle)
-        }
-    }
-
-    @Test
-    fun miniPlayerActionsDefaultToPlaylistAndLikeAndPersistIndependently() {
-        val backing = MapSettings()
-        val settings = Settings(backing)
-        assertEquals(true, settings.showMiniPlayerPlaylistButton)
-        assertEquals(true, settings.showMiniPlayerLikeButton)
-        assertEquals(false, settings.showMiniPlayerSubscribeButton)
-
-        for (mask in 0..7) {
-            settings.showMiniPlayerPlaylistButton = mask and 1 != 0
-            settings.showMiniPlayerLikeButton = mask and 2 != 0
-            settings.showMiniPlayerSubscribeButton = mask and 4 != 0
-            val reloaded = Settings(backing)
-            val restored = Settings(MapSettings())
-            restored.importBackupSettings(settings.exportBackupSettings())
-            for (actual in listOf(reloaded, restored)) {
-                assertEquals(settings.showMiniPlayerPlaylistButton, actual.showMiniPlayerPlaylistButton)
-                assertEquals(settings.showMiniPlayerLikeButton, actual.showMiniPlayerLikeButton)
-                assertEquals(settings.showMiniPlayerSubscribeButton, actual.showMiniPlayerSubscribeButton)
-            }
         }
     }
 

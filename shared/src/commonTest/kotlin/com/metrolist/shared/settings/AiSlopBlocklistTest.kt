@@ -18,6 +18,7 @@ class AiSlopBlocklistTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
+        AiSlopBlocklist.replaceForTest(emptySet())
     }
 
     @Test

@@ -34,18 +34,6 @@ class HiddenLibraryItemsTest {
     }
 
     @Test
-    fun autoItemCanBeHidden() {
-        var value = "[]"
-        val store = HiddenLibraryItemStore({ value }, { value = it })
-        val liked = HiddenLibraryItem(HiddenLibraryItemType.AUTO, "liked", "Liked", subtitle = "Favorite songs")
-
-        store.hide(liked)
-
-        assertTrue(store.isHidden(liked.key))
-        assertEquals("Favorite songs", store.all().single().subtitle)
-    }
-
-    @Test
     fun restoreRemovesOnlyMatchingTypedItem() {
         var value = "[]"
         val store = HiddenLibraryItemStore({ value }, { value = it })

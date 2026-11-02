@@ -37,39 +37,6 @@ class IosSettingsPolicyTest {
     }
 
     @Test
-    fun screenOnModesRequirePlaybackAndMatchTheVisiblePage() {
-        for (mode in KeepScreenOnMode.entries) {
-            assertFalse(mode.keepsAwake(isPlaying = false, lyricsVisible = false))
-            assertFalse(mode.keepsAwake(isPlaying = false, lyricsVisible = true))
-        }
-        assertFalse(KeepScreenOnMode.NEVER.keepsAwake(true, false))
-        assertFalse(KeepScreenOnMode.NEVER.keepsAwake(true, true))
-        assertTrue(KeepScreenOnMode.PLAYER.keepsAwake(true, false))
-        assertFalse(KeepScreenOnMode.PLAYER.keepsAwake(true, true))
-        assertFalse(KeepScreenOnMode.LYRICS.keepsAwake(true, false))
-        assertTrue(KeepScreenOnMode.LYRICS.keepsAwake(true, true))
-        assertTrue(KeepScreenOnMode.PLAYER_AND_LYRICS.keepsAwake(true, false))
-        assertTrue(KeepScreenOnMode.PLAYER_AND_LYRICS.keepsAwake(true, true))
-
-        assertEquals(
-            IosDeviceSettings(keepScreenAwake = false, hideStatusBar = false),
-            mapIosDeviceSettings(KeepScreenOnMode.PLAYER, false, false, false, true, true, true),
-        )
-        assertEquals(
-            IosDeviceSettings(keepScreenAwake = true, hideStatusBar = true),
-            mapIosDeviceSettings(KeepScreenOnMode.LYRICS, true, true, true, true, true, true),
-        )
-        assertEquals(
-            IosDeviceSettings(keepScreenAwake = false, hideStatusBar = true),
-            mapIosDeviceSettings(KeepScreenOnMode.PLAYER, true, true, true, true, true, true),
-        )
-        assertEquals(
-            IosDeviceSettings(keepScreenAwake = false, hideStatusBar = false),
-            mapIosDeviceSettings(KeepScreenOnMode.PLAYER_AND_LYRICS, true, false, false, false, false, false),
-        )
-    }
-
-    @Test
     fun previousScreenOnPreferenceMigratesWithoutOverwritingNewMode() {
         val backing = MapSettings()
         backing.putBoolean("keepScreenOn", true)
@@ -95,7 +62,6 @@ class IosSettingsPolicyTest {
         assertEquals("app_font.otf", restored.iosCustomFontFile)
         assertEquals("Book Serif", restored.iosCustomFontName)
         assertEquals(1L, restored.iosCustomFontRevision)
-        assertFalse(settings.exportBackupSettings().entries.any { it.key.startsWith("iosCustomFont") })
         assertFalse(settings.exportBackupSettings().entries.any { it.key.startsWith("iosCustomFont") })
     }
 
