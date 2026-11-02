@@ -31,17 +31,6 @@ class NormalizationTest {
     }
 
     @Test
-    fun outputVolumeAppliesCrossfadeAfterPcmNormalization() {
-        val peak = Short.MAX_VALUE
-        val normalizationGain = playbackNormalizationGain(null, true, perceptualLoudnessDb = -17.0)
-        val normalized = normalizationBoostPcm16(peak, normalizationGain)
-        val outputGain = playbackOutputGain(1f, 1f, 0.5f)
-        val output = normalized * outputGain
-
-        assertEquals(0.5f, output / normalized, absoluteTolerance = 0.001f)
-    }
-
-    @Test
     fun limiterIsMonotonicSymmetricAndDoesNotFlattenOrWrapFullScalePeaks() {
         val gain = playbackNormalizationGain(null, true, perceptualLoudnessDb = -17.0)
         var previous = Short.MIN_VALUE

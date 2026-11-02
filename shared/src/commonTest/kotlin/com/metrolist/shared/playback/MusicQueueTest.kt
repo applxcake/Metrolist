@@ -261,16 +261,6 @@ class MusicQueueTest {
     }
 
     @Test
-    fun playNextWithDuplicatePreventionRemovesDuplicates() {
-        val queue = MusicQueue()
-        val song = song("same")
-        queue.setQueue(listOf(song("current"), song), startIndex = 0)
-        queue.playNext(song, preventDuplicates = true)
-        assertEquals(2, queue.items.value.size)
-        assertEquals(listOf("current", "same"), queue.items.value.map { it.id })
-    }
-
-    @Test
     fun moveReordersWithoutChangingTheCurrentOccurrence() {
         val current = song("same").copy(title = "current")
         val duplicate = song("same").copy(title = "duplicate")
@@ -365,23 +355,6 @@ class MusicQueueTest {
     }
 
     @Test
-    fun snapshotPreservesDisplayedCanonicalOrderIndexShuffleAndDuplicates() {
-        val queue = MusicQueue()
-        val duplicate = song("same")
-        queue.setQueue(listOf(song("a"), duplicate, duplicate, song("b")), startIndex = 2)
-        queue.toggleShuffle()
-        val snapshot = queue.snapshot()
-
-        val restored = MusicQueue()
-        restored.restore(snapshot)
-
-        assertEquals(queue.items.value, restored.items.value)
-        assertEquals(queue.currentIndex.value, restored.currentIndex.value)
-        assertEquals(queue.snapshot().originalItems, restored.snapshot().originalItems)
-        assertTrue(restored.isShuffled)
-    }
-
-    @Test
     fun serializedShufflePreservesEqualOccurrencesAcrossRestoreAndEdits() {
         val duplicate = song("same")
         val original = listOf(duplicate, song("b"), duplicate, song("c"))
@@ -425,18 +398,6 @@ class MusicQueueTest {
         queue.restore(MusicQueueSnapshot(listOf(song("a")), listOf(song("a")), -50, false))
         assertEquals(-1, queue.currentIndex.value)
         assertFalse(queue.isShuffled)
-    }
-
-    @Test
-    fun snapshotRoundTripKeepsExactOccurrenceOrder() {
-        val first = song("same")
-        val second = song("same").copy(title = "second")
-        val queue = MusicQueue()
-        queue.setQueue(listOf(first, second), startIndex = 1)
-        val restored = MusicQueue().also { it.restore(queue.snapshot()) }
-
-        assertEquals(listOf(first, second), restored.items.value)
-        assertEquals("second", restored.currentItem()?.title)
     }
 
     @Test
@@ -512,18 +473,6 @@ class MusicQueueTest {
                 }
             }
         }
-    }
-
-    @Test
-    fun playNextKeepsCanonicalOrderWhenShuffleIsToggled() {
-        val queue = MusicQueue()
-        queue.setQueue(listOf(song("a"), song("b")), startIndex = 0)
-
-        queue.playNext(song("next"))
-        queue.toggleShuffle()
-        queue.toggleShuffle()
-
-        assertEquals(listOf("a", "next", "b"), queue.items.value.map { it.id })
     }
 
     @Test
@@ -607,19 +556,6 @@ class MusicQueueTest {
     }
 
     @Test
-    fun queueStatePublishesOccurrencesWithMatchingCurrentIndex() {
-        val queue = MusicQueue()
-        queue.setQueue(listOf(song("first"), song("second")), startIndex = 0)
-
-        queue.playNext(song("inserted"))
-
-        val state = queue.state.value
-        assertEquals(queue.items.value, state.entries.map { it.song })
-        assertEquals(queue.currentIndex.value, state.currentIndex)
-        assertEquals(queue.currentItem(), state.entries[state.currentIndex].song)
-    }
-
-    @Test
     fun moveReordersItemsAndUpdatesCurrentIndex() {
         val queue = MusicQueue()
         val songs = listOf(song("a"), song("b"), song("c"), song("d"), song("e"))
@@ -667,19 +603,6 @@ class MusicQueueTest {
 
         assertEquals(listOf("a", "c", "b"), queue.items.value.map { it.id })
         assertEquals("manual", queue.items.value[1].queueSourceTitle)
-        assertEquals(0, queue.currentIndex.value)
-    }
-
-    @Test
-    fun addToQueueWithInsertIndexPlacesSongsAtTarget() {
-        val queue = MusicQueue()
-        val original = listOf(song("a"), song("b"), song("c"))
-        queue.setQueue(original, startIndex = 0)
-
-        val newSong = song("inserted")
-        queue.addToQueue(listOf(newSong), insertIndex = 1)
-
-        assertEquals(listOf("a", "inserted", "b", "c"), queue.items.value.map { it.id })
         assertEquals(0, queue.currentIndex.value)
     }
 

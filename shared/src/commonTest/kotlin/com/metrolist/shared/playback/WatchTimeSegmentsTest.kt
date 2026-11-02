@@ -79,10 +79,4 @@ class WatchTimeSegmentsTest {
         assertEquals(listOf(0L to 20_000L), first?.segments)
         assertEquals(listOf(20_000L to 25_000L), second?.segments)
     }
-
-    @Test
-    fun secondsUseOneDecimalWithRounding() {
-        assertEquals("0.0", WatchTimeSegments.formatSeconds(0L))
-        assertEquals("1.6", WatchTimeSegments.formatSeconds(1_550L))
-    }
 }

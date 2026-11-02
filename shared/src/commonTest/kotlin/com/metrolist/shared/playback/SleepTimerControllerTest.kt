@@ -1,10 +1,8 @@
 package com.metrolist.shared.playback
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -13,8 +11,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SleepTimerControllerTest {
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun lateSongFadeStartsAtFullGainAndUsesRemainingDuration() =
         runTest {
@@ -31,7 +29,6 @@ class SleepTimerControllerTest {
             assertEquals(0f, player.gain)
         }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun unobservedTimerWaitsUntilFadeAndPausedTrackDoesNotRepeatGainWrites() =
         runTest {
@@ -66,97 +63,99 @@ class SleepTimerControllerTest {
         }
 
     @Test
-    fun startTimerPublishesStateAndReplacesPreviousTimer() {
-        val player = FakeSleepTimerPlayer()
-        val controller = controller(player)
+    fun startTimerPublishesStateAndReplacesPreviousTimer() =
+        runTest {
+            val player = FakeSleepTimerPlayer()
+            val controller = controller(player)
 
-        controller.start(10_000L, fadeOut = true)
-        controller.start(20_000L, fadeOut = false)
+            controller.start(10_000L, fadeOut = true)
+            controller.start(20_000L, fadeOut = false)
 
-        assertEquals(SleepTimerState(true, 20_000L, 20_000L, fadeOut = false), controller.state.value)
-        assertEquals(1f, player.gain)
-    }
-
-    @Test
-    fun elapsedTimerPausesAndCompletesAtDeadline() {
-        val player = FakeSleepTimerPlayer()
-        var now = 0L
-        val controller =
-            SleepTimerController(
-                scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
-                player = player,
-                elapsedRealtimeMs = {
-                    now += 10_000L
-                    now
-                },
-            )
-
-        controller.start(10_000L, fadeOut = false)
-
-        assertTrue(player.paused)
-        assertEquals(SleepTimerState(), controller.state.value)
-    }
+            assertEquals(SleepTimerState(true, 20_000L, 20_000L, fadeOut = false), controller.state.value)
+            assertEquals(1f, player.gain)
+        }
 
     @Test
-    fun stopAfterCurrentSongCancelsCrossfadeAndSetsPauseAtEnd() {
-        val player = FakeSleepTimerPlayer(durationMs = 120_000L, currentPositionMs = 90_000L)
-        val controller = controller(player)
+    fun elapsedTimerPausesAndCompletesAtDeadline() =
+        runTest {
+            val player = FakeSleepTimerPlayer()
+            val controller = controller(player)
+            controller.start(10_000L, fadeOut = false)
+            runCurrent()
+            advanceTimeBy(9_999L)
+            runCurrent()
+            assertFalse(player.paused)
+            advanceTimeBy(1L)
+            runCurrent()
 
-        controller.stopAfterCurrentSong(fadeOut = true)
-
-        assertTrue(player.crossfadeCancelled)
-        assertTrue(player.pauseAtEndOfMediaItems)
-        assertEquals(30_000L, controller.state.value.remainingMs)
-        assertTrue(controller.state.value.stopAfterCurrentSong)
-        assertEquals(1f, player.gain)
-    }
-
-    @Test
-    fun endOfMediaFinishesStopAfterCurrentSongAndRestoresGain() {
-        val player = FakeSleepTimerPlayer(durationMs = 60_000L, currentPositionMs = 1_000L)
-        val controller = controller(player)
-        controller.stopAfterCurrentSong(fadeOut = true)
-
-        player.gain = 0.25f
-        controller.onEndOfMediaItem()
-
-        assertEquals(SleepTimerState(), controller.state.value)
-        assertTrue(player.paused)
-        assertFalse(player.pauseAtEndOfMediaItems)
-        assertEquals(1f, player.gain)
-    }
+            assertTrue(player.paused)
+            assertEquals(SleepTimerState(), controller.state.value)
+        }
 
     @Test
-    fun cancelClearsTimerAndRestoresPlayerPolicy() {
-        val player = FakeSleepTimerPlayer()
-        val controller = controller(player)
-        controller.stopAfterCurrentSong(fadeOut = true)
-        player.gain = 0.5f
+    fun stopAfterCurrentSongCancelsCrossfadeAndSetsPauseAtEnd() =
+        runTest {
+            val player = FakeSleepTimerPlayer(durationMs = 120_000L, currentPositionMs = 90_000L)
+            val controller = controller(player)
 
-        controller.cancel()
+            controller.stopAfterCurrentSong(fadeOut = true)
 
-        assertEquals(SleepTimerState(), controller.state.value)
-        assertFalse(player.pauseAtEndOfMediaItems)
-        assertEquals(1f, player.gain)
-    }
+            assertTrue(player.crossfadeCancelled)
+            assertTrue(player.pauseAtEndOfMediaItems)
+            assertEquals(30_000L, controller.state.value.remainingMs)
+            assertTrue(controller.state.value.stopAfterCurrentSong)
+            assertEquals(1f, player.gain)
+        }
 
     @Test
-    fun destroyUsesSameCleanupAsCancellation() {
-        val player = FakeSleepTimerPlayer()
-        val controller = controller(player)
-        controller.start(10_000L, fadeOut = true)
+    fun endOfMediaFinishesStopAfterCurrentSongAndRestoresGain() =
+        runTest {
+            val player = FakeSleepTimerPlayer(durationMs = 60_000L, currentPositionMs = 1_000L)
+            val controller = controller(player)
+            controller.stopAfterCurrentSong(fadeOut = true)
 
-        controller.onDestroy()
+            player.gain = 0.25f
+            controller.onEndOfMediaItem()
 
-        assertEquals(SleepTimerState(), controller.state.value)
-        assertEquals(1f, player.gain)
-    }
+            assertEquals(SleepTimerState(), controller.state.value)
+            assertTrue(player.paused)
+            assertFalse(player.pauseAtEndOfMediaItems)
+            assertEquals(1f, player.gain)
+        }
 
-    private fun controller(player: FakeSleepTimerPlayer) =
+    @Test
+    fun cancelClearsTimerAndRestoresPlayerPolicy() =
+        runTest {
+            val player = FakeSleepTimerPlayer()
+            val controller = controller(player)
+            controller.stopAfterCurrentSong(fadeOut = true)
+            player.gain = 0.5f
+
+            controller.cancel()
+
+            assertEquals(SleepTimerState(), controller.state.value)
+            assertFalse(player.pauseAtEndOfMediaItems)
+            assertEquals(1f, player.gain)
+        }
+
+    @Test
+    fun destroyUsesSameCleanupAsCancellation() =
+        runTest {
+            val player = FakeSleepTimerPlayer()
+            val controller = controller(player)
+            controller.start(10_000L, fadeOut = true)
+
+            controller.onDestroy()
+
+            assertEquals(SleepTimerState(), controller.state.value)
+            assertEquals(1f, player.gain)
+        }
+
+    private fun TestScope.controller(player: FakeSleepTimerPlayer) =
         SleepTimerController(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            scope = backgroundScope,
             player = player,
-            elapsedRealtimeMs = { 0L },
+            elapsedRealtimeMs = { testScheduler.currentTime },
         )
 
     private class FakeSleepTimerPlayer(

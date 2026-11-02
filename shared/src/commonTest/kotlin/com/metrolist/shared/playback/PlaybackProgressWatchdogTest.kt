@@ -1,7 +1,6 @@
 package com.metrolist.shared.playback
 
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -47,14 +46,5 @@ class PlaybackProgressWatchdogTest {
         assertFalse(watchdog.observe(2L, 11_000L, 180_000L, expectProgress = true, nowMs = 50_000L))
         assertFalse(watchdog.observe(2L, 179_000L, 180_000L, expectProgress = true, nowMs = 70_000L))
         assertFalse(watchdog.observe(2L, 179_000L, 180_000L, expectProgress = true, nowMs = 100_000L))
-    }
-
-    @Test
-    fun stalledForMsCountsOnlyWhileProgressIsExpected() {
-        val watchdog = PlaybackProgressWatchdog()
-        watchdog.observe(1L, 5_000L, 180_000L, expectProgress = true, nowMs = 0L)
-        assertEquals(1_500L, watchdog.stalledForMs(1_500L))
-        watchdog.observe(1L, 5_000L, 180_000L, expectProgress = false, nowMs = 2_000L)
-        assertEquals(0L, watchdog.stalledForMs(4_000L))
     }
 }

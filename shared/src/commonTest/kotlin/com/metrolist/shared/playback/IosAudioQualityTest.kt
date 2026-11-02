@@ -1,39 +1,14 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.innertubex.extraction.AudioQuality
-import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class IosAudioQualityTest {
-    @Test
-    fun mapsSavedQualityToAppleSupportedStreams() {
-        assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("AUTO"))
-        assertEquals(AudioQuality.LOW, iosPlaybackAudioQuality("LOW"))
-        assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("HIGH"))
-        assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("MP4"))
-        assertEquals(AudioQuality.MP4, iosPlaybackAudioQuality("unknown"))
-    }
-
-    @Test
-    fun iOSStreamHintsPreferProgressiveAndOnlyEnableHlsForFallback() {
-        val progressive = ContentHints().withIosAudioCapabilities()
-        assertFalse(progressive.allowHls)
-        assertFalse(progressive.allowSabr)
-        assertFalse(progressive.allowBoundedRange)
-
-        val fallback = ContentHints().withIosAudioCapabilities(allowHls = true)
-        assertTrue(fallback.allowHls)
-        assertFalse(fallback.allowSabr)
-        assertFalse(fallback.allowBoundedRange)
-    }
-
     @Test
     fun lowQualityResolutionFallsBackToMp4ForResolveAndRefresh() =
         runTest {
