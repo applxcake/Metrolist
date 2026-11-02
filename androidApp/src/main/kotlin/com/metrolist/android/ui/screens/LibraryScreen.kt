@@ -185,6 +185,8 @@ fun LibraryScreen(
     val errorOccurredText = stringResource(Res.string.error_occurred)
 
     val playerConnection = LocalPlayerConnection.current
+    val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val rootActive = LocalRootContentActive.current
     val currentRootActive by rememberUpdatedState(rootActive)
     // Invalidate pending navigation even if this root is reopened before a callback completes.
@@ -514,6 +516,9 @@ fun LibraryScreen(
                         scope,
                     )
                 },
+                onPlaySongs = { songs, index -> playerConnection?.playQueue(songs, index) },
+                currentSongId = currentSong?.id,
+                isPlaying = isPlaying,
                 onAutoPlaylistClick = {
                     if (it == "uploaded") UploadNotificationState.markSeen()
                     onNavigateToAutoPlaylist?.invoke(it)

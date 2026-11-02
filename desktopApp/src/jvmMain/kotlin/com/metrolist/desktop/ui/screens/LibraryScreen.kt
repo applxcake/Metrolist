@@ -214,6 +214,9 @@ fun LibraryScreen(
                     Settings.shared.libraryManualOrder = it
                 },
                 onItemClick = ::openLibraryItem,
+                onPlaySongs = { songs, index -> PlayerState.playTrack(songs[index], songs) },
+                currentSongId = PlayerState.currentTrack?.id,
+                isPlaying = PlayerState.isPlaying,
                 onAutoPlaylistClick = LibraryState::navigateToAutoPlaylist,
                 searchQuery = searchQuery,
                 isSearchOpen = isSearchOpen,

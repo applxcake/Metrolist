@@ -169,6 +169,7 @@ import com.metrolist.shared.model.toSongItem as episodeToSongItem
 @Composable
 internal fun MobileLibrary(
     viewModel: LibraryViewModel,
+    playbackController: PlaybackController,
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: (String, String) -> Unit,
     modifier: Modifier = Modifier,
@@ -176,6 +177,9 @@ internal fun MobileLibrary(
     onCreatePlaylist: (() -> Unit)? = null,
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
 ) {
+    val playbackState by remember(playbackController) {
+        playbackController.listState
+    }.collectAsState(playbackController.state.value.listState())
     val uiState by viewModel.uiState.collectAsState()
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsState()
     val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsState()
@@ -330,6 +334,9 @@ internal fun MobileLibrary(
                     Settings.shared.libraryManualOrder = it
                 },
                 onItemClick = onItemClick,
+                onPlaySongs = { songs, index -> playbackController.playQueue(songs, index) },
+                currentSongId = playbackState.currentSongId,
+                isPlaying = playbackState.isPlaying,
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },

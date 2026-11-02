@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -65,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.shared.constants.GridRowSpacing
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
+import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridCells
 import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
@@ -105,6 +107,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
+import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.menuAnchorSemantics
@@ -187,6 +190,9 @@ fun LibraryContent(
     onGridViewChange: (Boolean) -> Unit,
     onManualOrderChange: (String) -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onPlaySongs: (List<SongItem>, Int) -> Unit,
+    currentSongId: String?,
+    isPlaying: Boolean,
     onAutoPlaylistClick: (String) -> Unit,
     itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
     bottomPadding: Dp = 0.dp,
@@ -411,12 +417,14 @@ fun LibraryContent(
                             itemContainer(
                                 HiddenLibraryItem.from(item),
                                 item,
-                                { onItemClick(item) },
+                                { dispatchLibraryItemClick(searchedItems, index, onPlaySongs, onItemClick) },
                             ) {
                                 LibraryItem(
                                     text = text,
                                     item = item,
                                     isGridView = isGridView,
+                                    isCurrent = item is SongItem && item.id == currentSongId,
+                                    isPlaying = isPlaying,
                                     onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
                                     onMoveUp =
                                         if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
@@ -756,7 +764,21 @@ private fun LibraryItem(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onAlbumPlay: (() -> Unit)? = null,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
 ) {
+    val artworkOverlay: (@Composable BoxScope.() -> Unit)? =
+        if (item is SongItem) {
+            {
+                SongThumbnailPlayingIndicator(
+                    isActive = isCurrent,
+                    isPlaying = isPlaying,
+                    shape = RoundedCornerShape(ThumbnailCornerRadius),
+                )
+            }
+        } else {
+            albumPlayOverlay(onAlbumPlay)
+        }
     val subtitle =
         when (item) {
             is SongItem -> item.artists.joinToString { it.displayName }
@@ -784,7 +806,7 @@ private fun LibraryItem(
                     isPlaylistArtwork = item is PlaylistItem,
                     icon = null,
                     artistId = artistId,
-                    artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                    artworkOverlay = artworkOverlay,
                     artworkAspectRatio = item.thumbnailAspectRatio,
                 )
                 if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
@@ -802,7 +824,7 @@ private fun LibraryItem(
                     isPlaylistArtwork = item is PlaylistItem,
                     icon = null,
                     artistId = artistId,
-                    artworkOverlay = albumPlayOverlay(onAlbumPlay),
+                    artworkOverlay = artworkOverlay,
                     artworkAspectRatio = item.thumbnailAspectRatio,
                 )
             }
@@ -996,4 +1018,19 @@ internal fun prepareLibraryItems(
             visibleItems.filterForLibrarySearch(query) + contentMatchedSongs.filterForLibrary(filter, hiddenItemKeys)
         }
     return sortLibraryItems(matches.distinctBy { it::class to it.id }, sort, manualOrder, direction)
+}
+
+internal fun dispatchLibraryItemClick(
+    displayedItems: List<YTItem>,
+    index: Int,
+    onPlaySongs: (List<SongItem>, Int) -> Unit,
+    onOpenItem: (YTItem) -> Unit,
+) {
+    val item = displayedItems.getOrNull(index) ?: return
+    if (item is SongItem) {
+        val songs = displayedItems.filterIsInstance<SongItem>()
+        onPlaySongs(songs, songs.indexOf(item))
+    } else {
+        onOpenItem(item)
+    }
 }

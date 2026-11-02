@@ -1162,6 +1162,7 @@ fun MobileApp(
                             MobileRoute.Library -> {
                                 MobileLibrary(
                                     viewModel = libraryViewModel,
+                                    playbackController = playbackController,
                                     onItemClick = ::openItem,
                                     onItemLongClick = { menuItem = it to null },
                                     onAutoPlaylistClick = { type, title -> open(MobileRoute.SongCollection(type, title)) },
