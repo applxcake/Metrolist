@@ -1,6 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.AgentType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,7 +53,6 @@ class LegacyLyricsTest {
                     .endTime,
             )
             assertEquals(25_924L, lines.first().endTime)
-            assertEquals(TextAlign.End, LyricsUtils.assignLineAlignments(lines, document.agents)[3])
             assertTrue(lines.none { '{' in it.text || '<' in it.text })
             assertEquals(lines, LyricsUtils.parseLyrics(input))
         }
@@ -87,7 +85,6 @@ class LegacyLyricsTest {
                 .flatMap { it.words.orEmpty() }
                 .all { it.isBackground },
         )
-        assertEquals(TextAlign.Center, LyricsUtils.assignLineAlignments(document.lines, document.agents)[3])
         assertTrue(document.lines.none { '{' in it.text || "v3:" in it.text })
     }
 

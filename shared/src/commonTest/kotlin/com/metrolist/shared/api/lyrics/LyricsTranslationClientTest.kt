@@ -14,9 +14,13 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -646,17 +650,20 @@ class LyricsTranslationClientTest {
             assertEquals(1, requests)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun slowAiCompletionOutlivesSharedHttpTimeoutWithoutRetrying(): Unit =
-        runBlocking {
+    fun slowAiCompletionOutlivesSharedHttpTimeoutWithoutRetrying() =
+        runTest {
             var requests = 0
-            HttpClient(
-                MockEngine {
-                    requests++
-                    delay(150.milliseconds)
-                    respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""", HttpStatusCode.OK, JSON_HEADERS)
-                },
-            ) {
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        requests++
+                        delay(150.milliseconds)
+                        respond("""{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""", HttpStatusCode.OK, JSON_HEADERS)
+                    }
+                }
                 install(HttpTimeout) { requestTimeoutMillis = 50 }
             }.use { client ->
                 val result =
@@ -671,6 +678,7 @@ class LyricsTranslationClientTest {
                     )
                 assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
                 assertEquals(1, requests)
+                assertEquals(150L, testScheduler.currentTime)
             }
         }
 
@@ -703,29 +711,35 @@ class LyricsTranslationClientTest {
             }
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun aiRequestCancellationIsPropagated(): Unit =
-        runBlocking {
-            val client =
-                HttpClient(
-                    MockEngine {
-                        delay(Long.MAX_VALUE.milliseconds)
-                        respond("", HttpStatusCode.OK)
-                    },
-                )
-
-            assertFailsWith<TimeoutCancellationException> {
-                withTimeout(100.milliseconds) {
-                    LyricsTranslationClient(client).translateLyricsLines(
-                        lines = listOf("Hello"),
-                        provider = "OpenAI",
-                        targetLanguage = "es",
-                        mode = "Literal",
-                        apiKey = "test-key",
-                        baseUrl = "https://example.test/chat/completions",
-                        model = "test-model",
-                    )
+    fun aiRequestCancellationIsPropagated() =
+        runTest {
+            var started = false
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler {
+                        started = true
+                        awaitCancellation()
+                    }
                 }
+            }.use { client ->
+                assertFailsWith<TimeoutCancellationException> {
+                    withTimeout(100.milliseconds) {
+                        LyricsTranslationClient(client).translateLyricsLines(
+                            lines = listOf("Hello"),
+                            provider = "OpenAI",
+                            targetLanguage = "es",
+                            mode = "Literal",
+                            apiKey = "test-key",
+                            baseUrl = "https://example.test/chat/completions",
+                            model = "test-model",
+                        )
+                    }
+                }
+                assertTrue(started)
+                assertEquals(100L, testScheduler.currentTime)
             }
         }
 
