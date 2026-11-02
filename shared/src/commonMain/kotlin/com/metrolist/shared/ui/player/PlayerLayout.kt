@@ -169,6 +169,7 @@ import kotlin.math.max
 internal fun TabletPlayerContent(
     viewModel: PlayerViewModel,
     artworkOverlay: @Composable (Modifier) -> Unit,
+    onToggleFullscreen: (() -> Unit)?,
     showLyricsOffsetEditor: Boolean,
     onLyricsOffsetChange: (Int) -> Unit,
     onDoneLyricsOffset: () -> Unit,
@@ -370,7 +371,7 @@ internal fun TabletPlayerContent(
                                             cornerRadius = LandscapePlayerArtworkCornerRadius,
                                             showControls = true,
                                             useSurfaceView = false,
-                                            onFullscreenClick = viewModel::toggleFullscreen,
+                                            onFullscreenClick = onToggleFullscreen,
                                             onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
                                         )
                                     } else {
@@ -797,6 +798,7 @@ private val LandscapeSliderToControlsGap = 6.dp
 internal fun LandscapePlayerContent(
     viewModel: PlayerViewModel,
     artworkOverlay: @Composable (Modifier) -> Unit,
+    onToggleFullscreen: (() -> Unit)?,
     showLyricsOffsetEditor: Boolean,
     onLyricsOffsetChange: (Int) -> Unit,
     onDoneLyricsOffset: () -> Unit,
@@ -1052,7 +1054,7 @@ internal fun LandscapePlayerContent(
                                         cornerRadius = LandscapePlayerArtworkCornerRadius,
                                         showControls = true,
                                         useSurfaceView = false,
-                                        onFullscreenClick = viewModel::toggleFullscreen,
+                                        onFullscreenClick = onToggleFullscreen,
                                         onPiPClick = { platform.enterPictureInPicture(isPlaying = isPlaying, hasVideo = true) },
                                     )
                                 } else {

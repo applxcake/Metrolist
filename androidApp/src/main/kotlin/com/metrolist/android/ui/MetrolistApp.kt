@@ -966,7 +966,6 @@ fun MetrolistApp(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                         .then(if (hasDesktopCaption) Modifier.consumeWindowInsets(WindowInsets.captionBar) else Modifier),
                 ) {
                     val maxHeight = this.maxHeight
@@ -1287,6 +1286,7 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
+                                        .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                         .focusProperties {
                                             onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
                                         }.focusGroup()
@@ -1575,7 +1575,13 @@ fun MetrolistApp(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .zIndex(
+                                    .then(
+                                        if (Settings.shared.immersivePlayer && isLandscape) {
+                                            Modifier
+                                        } else {
+                                            Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
+                                        },
+                                    ).zIndex(
                                         if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer) {
                                             -1f
                                         } else {
@@ -1628,6 +1634,7 @@ fun MetrolistApp(
                                         cardFocusRequester = miniPlayerFocusRequester,
                                         modifier =
                                             Modifier
+                                                .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                                 .semantics {
                                                     customActions =
                                                         listOf(
@@ -1695,7 +1702,8 @@ fun MetrolistApp(
                             Modifier
                                 .align(
                                     Alignment.BottomCenter,
-                                ).padding(bottom = miniPlayerCollapsedBound + 16.dp)
+                                ).windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
+                                .padding(bottom = miniPlayerCollapsedBound + 16.dp)
                                 .zIndex(100f),
                     )
 
@@ -1750,6 +1758,7 @@ fun MetrolistApp(
                                 Modifier
                                     .fillMaxSize()
                                     .zIndex(999f)
+                                    .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                     .background(Color.Black),
                             contentAlignment = Alignment.Center,
                         ) {

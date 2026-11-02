@@ -456,6 +456,15 @@ fun PlayerScreen(
             isInPipMode = LocalIsInPipMode.current,
         )
     val uiState by viewModel.uiState.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val isLandscape = windowSize.width > windowSize.height
+    val isImmersive = Settings.shared.immersivePlayer
+    val allowArtworkExpansion = !isImmersive || !isLandscape
+    val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
+    val onToggleFullscreen = viewModel::toggleFullscreen.takeIf { allowArtworkExpansion }
+    LaunchedEffect(allowArtworkExpansion, uiState.isFullscreen) {
+        if (!allowArtworkExpansion && uiState.isFullscreen) viewModel.setFullscreen(false)
+    }
     // Track changes stay live while collapsed so preserved artwork decodes before the sheet opens.
     val liveCurrentSong =
         remember(viewModel) { viewModel.uiState.map { it.currentSong }.distinctUntilChanged() }
@@ -542,7 +551,7 @@ fun PlayerScreen(
             uiState.isQueueVisible -> viewModel.setQueueVisible(false)
             uiState.isLyricsExpanded -> viewModel.setLyricsExpanded(false)
             uiState.isLyricsVisible -> viewModel.setLyricsVisible(false)
-            uiState.isFullscreen -> viewModel.toggleFullscreen()
+            isFullscreen -> viewModel.toggleFullscreen()
             else -> onClose()
         }
     }
@@ -556,8 +565,6 @@ fun PlayerScreen(
         }
     }
 
-    val windowSize = LocalWindowInfo.current.containerSize
-    val isLandscape = windowSize.width > windowSize.height
     val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
     val playerBackgroundBlurRadiusPx = with(LocalDensity.current) { 150.dp.toPx() }
 
@@ -567,24 +574,23 @@ fun PlayerScreen(
             isTv = isTv,
             touchExplorationEnabled = platform.isTouchExplorationEnabled(),
         )
-    val isImmersive = Settings.shared.immersivePlayer
     val shouldHideSystemBars =
         !isInPipMode &&
             (
-                (uiState.isFullscreen && isPlayerContentVisible) ||
+                (isFullscreen && isPlayerContentVisible) ||
                     (bottomSheetState.isExpanded && (isImmersive || uiState.isLyricsExpanded))
             )
     platform.PlayerWindowEffects(
         hideSystemBars = shouldHideSystemBars,
         lockLandscape =
-            !isTv && uiState.isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode,
+            !isTv && isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode,
     )
 
     // Keep artwork, title and controls warm. Heavy content is attached only after settling.
 
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val playerType = Settings.shared.playerType
-    val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+    val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN && allowArtworkExpansion
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
     val artworkAllowedOnNetwork = Settings.shared.isAnimatedArtworkAllowedOnNetwork(playbackNetwork)
     val canvasLayers = remember(currentSong?.id, artworkAllowedOnNetwork) { CanvasLayers() }
@@ -689,7 +695,7 @@ fun PlayerScreen(
     )
 
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
-    if (!isCanvasBackdropVisible) canvasMinimalUi = false
+    if (!isCanvasBackdropVisible || !allowArtworkExpansion) canvasMinimalUi = false
     val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
 
     LaunchedEffect(currentSong?.id, shouldLoadLyrics, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
@@ -764,12 +770,16 @@ fun PlayerScreen(
     }
     val albumArtShape = RoundedCornerShape(if (playerContentState.isSettled) albumArtCornerRadius else settledAlbumArtCornerRadius)
     val albumArtBoundsTransform =
-        remember {
+        remember(allowArtworkExpansion) {
             BoundsTransform { _, _ ->
-                spring(
-                    stiffness = Spring.StiffnessMediumLow,
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                )
+                if (!allowArtworkExpansion) {
+                    snap()
+                } else {
+                    spring(
+                        stiffness = Spring.StiffnessMediumLow,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                    )
+                }
             }
         }
 
@@ -823,7 +833,7 @@ fun PlayerScreen(
             val hasVisibleVideoTransitionIndicator =
                 isVideoModeResolving &&
                     showVideoButton &&
-                    !uiState.isFullscreen &&
+                    !isFullscreen &&
                     (useLandscapeLayout || !uiState.isLyricsVisible) &&
                     !canvasMinimalUi
             val artworkCrossfade = if (contentActive) platform.artworkCrossfade(currentSong?.id) else PlayerArtworkCrossfade()
@@ -907,7 +917,7 @@ fun PlayerScreen(
                     )
 
                     // Keep static artwork painted during sheet gestures and activity exit animations.
-                    if (isPlayerContentVisible && !isInPipMode && !uiState.isFullscreen) {
+                    if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                             // Retain the painter and blur renderer when lyrics replace the player content.
                             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
@@ -1044,7 +1054,7 @@ fun PlayerScreen(
                     // Main player content
                     SharedTransitionLayout(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                         val sharedTransitionScope = this
-                        if (uiState.isFullscreen) {
+                        if (isFullscreen) {
                             FullscreenPlayerContent(
                                 canControlPlayback = !isListenTogetherGuest,
                                 viewModel = viewModel,
@@ -1069,6 +1079,7 @@ fun PlayerScreen(
                                 TabletPlayerContent(
                                     viewModel = viewModel,
                                     artworkOverlay = artworkOverlay,
+                                    onToggleFullscreen = onToggleFullscreen,
                                     showLyricsOffsetEditor = showLyricsOffsetEditor,
                                     onLyricsOffsetChange = { offset -> currentSong?.let { viewModel.setLyricsOffset(it.id, offset) } },
                                     onDoneLyricsOffset = { showLyricsOffsetEditor = false },
@@ -1117,6 +1128,7 @@ fun PlayerScreen(
                                 LandscapePlayerContent(
                                     viewModel = viewModel,
                                     artworkOverlay = artworkOverlay,
+                                    onToggleFullscreen = onToggleFullscreen,
                                     showLyricsOffsetEditor = showLyricsOffsetEditor,
                                     onLyricsOffsetChange = { offset -> currentSong?.let { viewModel.setLyricsOffset(it.id, offset) } },
                                     onDoneLyricsOffset = { showLyricsOffsetEditor = false },
@@ -1542,13 +1554,13 @@ fun PlayerScreen(
                                                                 seekEnabled = !isListenTogetherGuest,
                                                                 stepMs = artworkSeekStepMs,
                                                                 onTap =
-                                                                    if (isCanvasBackdropVisible) {
+                                                                    if (isCanvasBackdropVisible && allowArtworkExpansion) {
                                                                         { canvasMinimalUi = !canvasMinimalUi }
                                                                     } else {
                                                                         null
                                                                     },
                                                                 tapLabel =
-                                                                    if (isCanvasBackdropVisible) {
+                                                                    if (isCanvasBackdropVisible && allowArtworkExpansion) {
                                                                         stringResource(
                                                                             if (canvasMinimalUi) Res.string.expand else Res.string.collapse,
                                                                         )
@@ -1564,7 +1576,7 @@ fun PlayerScreen(
                                                             cornerRadius = 0.dp,
                                                             showControls = true,
                                                             useSurfaceView = false,
-                                                            onFullscreenClick = viewModel::toggleFullscreen,
+                                                            onFullscreenClick = onToggleFullscreen,
                                                             onPiPClick = {
                                                                 platform.enterPictureInPicture(
                                                                     isPlaying = isPlaying,

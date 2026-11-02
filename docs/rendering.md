@@ -32,6 +32,15 @@ Desktop artwork theme colors clear when artwork is missing or color extraction f
 
 Mobile player artwork follows horizontal swipes and springs back on release or cancellation.
 
+With immersive player enabled, landscape keeps artwork and music video in the normal player layout. Fullscreen requests and Canvas taps cannot expand it; rotating from an expanded portrait player clears expansion before drawing landscape. Portrait and non-immersive landscape keep their existing behavior. Android draws the immersive landscape background beneath either display cutout edge while content uses safe drawing insets. `MainActivity.enableEdgeToEdge` already selects short-edge cutout layout on Android 9–10 and always on Android 11 or later; player window effects hide system bars without changing that mode.
+
+On an Android phone with a cutout, enable immersive player and repeat these checks with the cutout on the left and on the right:
+
+- Open the player with static artwork, an Apple Music animated cover, a Canvas backdrop and a music video. Tap, double-tap, swipe, skip tracks and wait for automatic track changes. Artwork and video must stay in their normal slot, with no fullscreen action or enlargement animation.
+- Try blurred artwork, gradient, animated gradient, liquid and solid backgrounds, including fullscreen thumbnail style. The selected background must reach the cutout edge; controls, lyrics, queue and menus must remain clear of the cutout. Reveal transient system bars with an edge swipe and let them hide again.
+- Expand video or minimize Canvas controls in portrait, then rotate to each landscape orientation. Return to portrait and verify expansion remains available. Disable immersive player and verify landscape video fullscreen still works.
+- Collapse and reopen the player, open lyrics and queue, and leave and resume the app. Check the mini-player and navigation content retain their side insets. Repeat with gesture navigation and three-button navigation.
+
 The blurred-artwork player background uses a blur radius of 60 and a 50% black overlay, without an additional artwork opacity reduction. The mobile player retains the blurred-artwork painter and renderer when switching to and from lyrics so an empty image-loading frame cannot expose the base color. Desktop blurred backgrounds use a radius of 60 in the expanded player, mini-player and lyrics drawer; the expanded player uses the same 50% black overlay.
 
 Android media-session and Android Auto artwork use stable content URIs. Metadata queries do not inspect the disk cache; the artwork provider checks retained download covers first, then resolves the original URL and cached size variants on IO when a client opens the URI. Cache misses fetch only approved HTTPS URLs, with a temporary descriptor when image disk caching is disabled.
