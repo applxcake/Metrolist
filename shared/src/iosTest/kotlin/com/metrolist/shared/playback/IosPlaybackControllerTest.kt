@@ -829,7 +829,9 @@ class IosPlaybackControllerTest {
                     assertEquals(listOf(newer), controller.state.value.queue)
                     assertEquals(if (remoteReplacement) "New room" else "New local", controller.state.value.queueTitle)
                     assertEquals(!remoteReplacement, player.isPlaying.value)
-                    assertFalse(controller.state.value.isLoading)
+                    assertEquals(!remoteReplacement, controller.state.value.isPlaying)
+                    // Committing resolution does not finish native buffering of the missing test file.
+                    assertEquals(!remoteReplacement && player.isWaitingToPlay.value, controller.state.value.isLoading)
                     assertNull(controller.state.value.error)
                     val persisted =
                         persistedState(Settings.shared)
@@ -879,7 +881,8 @@ class IosPlaybackControllerTest {
                 assertTrue(loading.isCancelled)
                 assertEquals(incoming, player.currentSong.value)
                 assertEquals("Room", controller.state.value.queueTitle)
-                assertFalse(controller.state.value.isLoading)
+                assertTrue(controller.state.value.isPlaying)
+                assertEquals(player.isWaitingToPlay.value, controller.state.value.isLoading)
                 assertTrue(player.isPlaying.value)
             } finally {
                 backgroundScope.cancel()
@@ -1352,7 +1355,8 @@ class IosPlaybackControllerTest {
                 resolution.complete(resource)
                 runCurrent()
                 assertEquals(33_000L, player.currentPosition.value)
-                assertFalse(controller.state.value.isLoading)
+                assertTrue(controller.state.value.isPlaying)
+                assertEquals(player.isWaitingToPlay.value, controller.state.value.isLoading)
 
                 player.handlePlaybackFailed()
                 runCurrent()
@@ -1380,7 +1384,8 @@ class IosPlaybackControllerTest {
                 resolution.complete(resource)
                 runCurrent()
                 assertNull(controller.state.value.error)
-                assertFalse(controller.state.value.isLoading)
+                assertTrue(controller.state.value.isPlaying)
+                assertEquals(player.isWaitingToPlay.value, controller.state.value.isLoading)
                 assertEquals(songs[1], player.currentSong.value)
                 assertEquals(0L, player.currentPosition.value)
                 assertEquals(0L, persistedPosition())
@@ -1555,7 +1560,8 @@ class IosPlaybackControllerTest {
 
             resolution.complete(resource)
             runCurrent()
-            assertFalse(controller.state.value.isLoading)
+            assertTrue(controller.state.value.isPlaying)
+            assertEquals(player.isWaitingToPlay.value, controller.state.value.isLoading)
             assertEquals(expected.snapshot(), player.queueSnapshot())
             if (shuffled) {
                 controller.toggleShuffle()
