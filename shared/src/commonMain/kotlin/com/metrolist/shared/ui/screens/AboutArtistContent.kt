@@ -117,8 +117,13 @@ fun AboutArtistContent(
                 state = galleryState,
                 preferredItemWidth = 280.dp,
                 itemSpacing = 12.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                modifier = Modifier.fillMaxWidth().height(300.dp).carouselScroll(galleryState),
+                contentPadding = PaddingValues(0.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(300.dp)
+                        .carouselScroll(galleryState),
             ) { index ->
                 Box(Modifier.fillMaxSize().maskClip(MaterialTheme.shapes.large)) {
                     if (loading) {

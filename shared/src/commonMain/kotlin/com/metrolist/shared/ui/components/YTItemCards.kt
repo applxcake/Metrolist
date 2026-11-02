@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -115,6 +116,7 @@ import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
+import com.metrolist.shared.ui.utils.carouselCaption
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
@@ -399,6 +401,7 @@ fun YTGridItem(
     imageShape: Shape? = null,
     artworkModifier: Modifier = Modifier,
     artworkAspectRatio: Float? = null,
+    carouselItemDrawInfo: CarouselItemDrawInfo? = null,
     contentPadding: Dp = 0.dp,
     subtitleOverride: String? = null,
     isCurrent: Boolean = false,
@@ -419,7 +422,7 @@ fun YTGridItem(
             fontWeight = FontWeight.Medium,
         )
     // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
-    val inset = gridCellInset()
+    val inset = if (carouselItemDrawInfo == null) gridCellInset() else 0.dp
     val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
     val shape =
         imageShape
@@ -538,112 +541,114 @@ fun YTGridItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Column(Modifier.carouselCaption(carouselItemDrawInfo)) {
+            Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        val subtitle =
-            subtitleOverride ?: when (item) {
-                is SongItem -> {
-                    SongMetadataState.apply(item).artists.joinToString { it.displayName }
-                }
-
-                is AlbumItem -> {
-                    item.artists.joinToString { it.displayName }
-                }
-
-                is ArtistItem -> {
-                    ""
-                }
-
-                is PlaylistItem -> {
-                    listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount)
-                        .joinToString(" • ")
-                        .ifEmpty { stringResource(Res.string.playlist) }
-                }
-
-                is PodcastItem -> {
-                    stringResource(Res.string.podcast)
-                }
-
-                is EpisodeItem -> {
-                    stringResource(Res.string.episode)
-                }
-
-                is BrowseItem -> {
-                    item.subtitle ?: stringResource(Res.string.browse)
-                }
-            }
-
-        if (subtitle.isNotEmpty()) {
-            Row(
+            Text(
+                text = (item as? SongItem)?.let(SongMetadataState::apply)?.title ?: item.displayTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
-            ) {
-                ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
-                if (subtitleOverride != null) {
-                    Text(
-                        text = subtitleOverride,
-                        style = subtitleStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else if (item is SongItem || item is AlbumItem) {
-                    val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
-                    if (item is SongItem) {
-                        SongSubtitle(
-                            SongMetadataState.apply(item),
-                            onArtistClick,
-                            clickableMetadata,
-                            subtitleStyle,
-                            Modifier.weight(1f),
-                        )
-                    } else if (item is AlbumItem) {
-                        val type = item.type ?: stringResource(Res.string.album_type)
-                        val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
-                        SuffixedSubtitle(
-                            fullSuffix = listOfNotNull(type, detail).joinToString(" • "),
-                            compactSuffix = type,
+            val subtitle =
+                subtitleOverride ?: when (item) {
+                    is SongItem -> {
+                        SongMetadataState.apply(item).artists.joinToString { it.displayName }
+                    }
+
+                    is AlbumItem -> {
+                        item.artists.joinToString { it.displayName }
+                    }
+
+                    is ArtistItem -> {
+                        ""
+                    }
+
+                    is PlaylistItem -> {
+                        listOfNotNull(item.author?.let { ArtistNameAliases.resolve(null, it) }, item.songCount)
+                            .joinToString(" • ")
+                            .ifEmpty { stringResource(Res.string.playlist) }
+                    }
+
+                    is PodcastItem -> {
+                        stringResource(Res.string.podcast)
+                    }
+
+                    is EpisodeItem -> {
+                        stringResource(Res.string.episode)
+                    }
+
+                    is BrowseItem -> {
+                        item.subtitle ?: stringResource(Res.string.browse)
+                    }
+                }
+
+            if (subtitle.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = if (item is ArtistItem) Arrangement.Center else Arrangement.Start,
+                ) {
+                    ItemStatusBadges((item as? SongItem)?.let(SongMetadataState::apply) ?: item)
+                    if (subtitleOverride != null) {
+                        Text(
+                            text = subtitleOverride,
                             style = subtitleStyle,
-                            color = subtitleColor,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            ArtistSubtitle(
-                                artists = item.artists,
-                                onArtistClick = onArtistClick,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (item is SongItem || item is AlbumItem) {
+                        val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                        if (item is SongItem) {
+                            SongSubtitle(
+                                SongMetadataState.apply(item),
+                                onArtistClick,
+                                clickableMetadata,
+                                subtitleStyle,
+                                Modifier.weight(1f),
+                            )
+                        } else if (item is AlbumItem) {
+                            val type = item.type ?: stringResource(Res.string.album_type)
+                            val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
+                            SuffixedSubtitle(
+                                fullSuffix = listOfNotNull(type, detail).joinToString(" • "),
+                                compactSuffix = type,
                                 style = subtitleStyle,
                                 color = subtitleColor,
-                                clickable = clickableMetadata,
-                            )
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                ArtistSubtitle(
+                                    artists = item.artists,
+                                    onArtistClick = onArtistClick,
+                                    style = subtitleStyle,
+                                    color = subtitleColor,
+                                    clickable = clickableMetadata,
+                                )
+                            }
                         }
+                    } else {
+                        Text(
+                            text = subtitle,
+                            style = subtitleStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                } else {
-                    Text(
-                        text = subtitle,
-                        style = subtitleStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
-        }
 
-        // Safe space under the caption so descenders / Arabic marks are never clipped by the cell.
-        Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
+            // Safe space under the caption so descenders / Arabic marks are never clipped by the cell.
+            Spacer(modifier = Modifier.height(GridCaptionSafeSpace))
+        }
     }
 }
 

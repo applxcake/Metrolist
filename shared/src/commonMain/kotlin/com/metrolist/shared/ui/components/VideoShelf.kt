@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
@@ -45,8 +46,8 @@ fun VideoShelf(
         state = state,
         preferredItemWidth = if (isWide) 320.dp else 280.dp,
         itemSpacing = 12.dp,
-        contentPadding = contentPadding,
-        modifier = modifier.fillMaxWidth().carouselScroll(state),
+        contentPadding = PaddingValues(0.dp),
+        modifier = modifier.fillMaxWidth().padding(contentPadding).carouselScroll(state),
     ) { index ->
         if (index == items.size) {
             Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -66,6 +67,7 @@ fun VideoShelf(
                 fillWidth = true,
                 artworkAspectRatio = 16f / 9f,
                 artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                carouselItemDrawInfo = carouselItemDrawInfo,
                 isCurrent = item.id == currentSongId,
                 isPlaying = isPlaying,
                 enabled = enabled,

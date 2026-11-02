@@ -1149,8 +1149,8 @@ private fun ArtistSectionContent(
             state = carouselState,
             preferredItemWidth = if (isSpacious) 200.dp else 160.dp,
             itemSpacing = 12.dp,
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-            modifier = Modifier.fillMaxWidth().carouselScroll(carouselState),
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
         ) { index ->
             if (index == items.size) {
                 Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
@@ -1168,6 +1168,7 @@ private fun ArtistSectionContent(
                     fillWidth = true,
                     squareArtwork = true,
                     artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                    carouselItemDrawInfo = carouselItemDrawInfo,
                     isCurrent = item.id == currentSongId,
                     isPlaying = isPlaying,
                     clickableMetadata = isSpacious,

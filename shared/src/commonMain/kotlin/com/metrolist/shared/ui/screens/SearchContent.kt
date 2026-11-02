@@ -453,6 +453,7 @@ private fun SearchEmptyState(
                                 onItemLongClick = { recentItemToRemove = it },
                                 menuActionLabel = text.removeRecentSearchItemAction,
                                 isWide = isWide,
+                                contentPadding = PaddingValues(horizontal = 16.dp),
                                 modifier = Modifier.focusGroup().focusRestorer(),
                             )
                         } else {
@@ -1887,6 +1888,7 @@ private fun SearchResultGroup(
                 onItemClick = onItemClick,
                 onItemLongClick = onItemLongClick,
                 isWide = isWide,
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
                 onArtistClick = onArtistClick,
