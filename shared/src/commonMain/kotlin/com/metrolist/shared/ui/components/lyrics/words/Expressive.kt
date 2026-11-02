@@ -8,25 +8,28 @@ package com.metrolist.shared.ui.components.lyrics.words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
@@ -41,12 +45,12 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.time.TimeSource
 
 private fun String.containsRtl(): Boolean = isRtlText(this)
 
 private fun String.containsJoinedIndic(): Boolean = any { it in '\u0900'..'\u0DFF' } || isJoiningScript(this)
 
-// Joining scripts use the full shaped layout below; keep surrogate pairs together for other text.
 internal fun String.toLyricsGraphemeClusters(): List<String> =
     buildList {
         var index = 0
@@ -67,35 +71,35 @@ internal fun String.toLyricsGraphemeClusters(): List<String> =
         }
     }
 
-// Fit entrance motion inside the source word so no glyph snaps when its clock stops.
 internal fun experimentalWordWobble(
     word: WordTimestamp,
     position: Long,
 ): Float {
-    val duration = ((word.endTime - word.startTime) * 1000).coerceIn(1.0, 750.0)
-    val progress = ((position - word.startTime * 1000) / duration).toFloat()
-    return if (progress < 1f / 6f) (progress * 6f).coerceAtLeast(0f) else ((1f - progress) * 1.2f).coerceAtLeast(0f)
+    val startMs = (word.startTime * 1000).toLong()
+    val timeSinceStart = (position - startMs).toFloat()
+    return if (timeSinceStart in 0f..750f) {
+        if (timeSinceStart < 125f) {
+            timeSinceStart / 125f
+        } else {
+            (1f - (timeSinceStart - 125f) / 625f).coerceAtLeast(0f)
+        }
+    } else {
+        0f
+    }
 }
 
-internal fun experimentalWordRelease(
-    word: WordTimestamp,
-    position: Long,
-): Float {
-    val duration = ((word.endTime - word.startTime) * 1000).coerceAtLeast(1.0)
-    return ((word.endTime * 1000 - position) / minOf(200.0, duration / 2)).coerceIn(0.0, 1.0).toFloat()
-}
-
-// Use the supplied interval even for short syllables, so the final glyph reaches one without snapping at word end.
 internal fun experimentalGlyphProgress(
     word: WordTimestamp,
     position: Long,
     glyphIndex: Int,
     glyphCount: Int,
 ): Float {
-    val duration = ((word.endTime - word.startTime) * 1000).coerceAtLeast(1.0)
-    val progress = (position - word.startTime * 1000) / duration
-    val count = glyphCount.coerceAtLeast(1).toDouble()
-    return ((progress - glyphIndex / count) * count).coerceIn(0.0, 1.0).toFloat()
+    val sMs = word.startTime * 1000.0
+    val dur = (word.endTime * 1000.0 - sMs).coerceAtLeast(100.0)
+    val wProg = (position.toDouble() - sMs) / dur
+    val cInW = glyphIndex.toDouble()
+    val wLen = glyphCount.coerceAtLeast(1).toDouble()
+    return ((wProg - cInW / wLen) * wLen).coerceIn(0.0, 1.0).toFloat()
 }
 
 private class ExpressiveClusterStatics(
@@ -115,57 +119,8 @@ private class ExpressiveHyphenGroups(
     val groupEndMs: LongArray,
 )
 
-// Fixed tones keep their lightness in light and dark themes, so they stay readable on either text side of the artwork scrim.
-// The whole line uses one tone and varies only alpha, so wipes and line changes never shift hue.
 @Composable
 internal fun ExpressiveWordAnimation(
-    mainText: String,
-    words: List<WordTimestamp>,
-    isActiveLine: Boolean,
-    positionProvider: () -> Long,
-    adjustedEndTimeMs: Long?,
-    lyricStyle: TextStyle,
-    lineColor: () -> Color,
-    expressiveAccent: Color,
-    focusedAlpha: () -> Float,
-    alignment: TextAlign,
-    textMeasurer: TextMeasurer,
-    isPlaying: Boolean = true,
-    romanizedWords: List<WordTimestamp>? = null,
-    romanizedText: String? = null,
-    showSyllableRomanization: Boolean = false,
-    prewarmMasks: Boolean = isActiveLine,
-    useFixedTone: Boolean = true,
-) {
-    val tone =
-        if (useFixedTone) {
-            MaterialTheme.colorScheme.run { if (expressiveAccent.luminance() > 0.5f) primaryFixed else onPrimaryFixedVariant }
-        } else {
-            expressiveAccent
-        }
-    val toneLineColor: () -> Color = remember(tone, lineColor) { { tone.copy(alpha = lineColor().alpha) } }
-    ExpressiveWordAnimationContent(
-        mainText = mainText,
-        words = words,
-        isActiveLine = isActiveLine,
-        positionProvider = positionProvider,
-        adjustedEndTimeMs = adjustedEndTimeMs,
-        lyricStyle = lyricStyle,
-        lineColor = toneLineColor,
-        expressiveAccent = tone,
-        focusedAlpha = focusedAlpha,
-        alignment = alignment,
-        textMeasurer = textMeasurer,
-        isPlaying = isPlaying,
-        romanizedWords = romanizedWords,
-        romanizedText = romanizedText,
-        showSyllableRomanization = showSyllableRomanization,
-        prewarmMasks = prewarmMasks,
-    )
-}
-
-@Composable
-private fun ExpressiveWordAnimationContent(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
@@ -208,8 +163,46 @@ private fun ExpressiveWordAnimationContent(
     val latestPosition by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle, density) { with(density) { lyricStyle.fontSize.toPx() } }
+    val maxGlowRadiusPx = remember(density) { with(density) { 12.dp.toPx() } }
     val gradientWidth = fontSizePx * 0.4f
     val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
+
+    var frameSmoothPosition by remember { mutableLongStateOf(positionProvider()) }
+    var frameWallTimeMs by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(isActiveLine, isPlaying) {
+        if (!isActiveLine) {
+            frameSmoothPosition = latestPosition()
+            return@LaunchedEffect
+        }
+        var lastProviderPos = latestPosition()
+        var lastProviderMark = TimeSource.Monotonic.markNow()
+        frameSmoothPosition = lastProviderPos
+        while (true) {
+            withFrameNanos { nanos ->
+                frameWallTimeMs = nanos / 1_000_000L
+                val rawPos = latestPosition()
+                if (rawPos != lastProviderPos) {
+                    lastProviderPos = rawPos
+                    lastProviderMark = TimeSource.Monotonic.markNow()
+                }
+                val speed = Settings.shared.playbackSpeed.coerceAtLeast(0.1f)
+                val elapsed =
+                    if (isPlaying) {
+                        (lastProviderMark.elapsedNow().inWholeMilliseconds * speed).toLong().coerceAtMost(200L)
+                    } else {
+                        0L
+                    }
+                val candidate = lastProviderPos + elapsed
+                frameSmoothPosition =
+                    if (isPlaying && candidate < frameSmoothPosition && frameSmoothPosition - candidate <= 30L) {
+                        frameSmoothPosition
+                    } else {
+                        candidate
+                    }
+            }
+        }
+    }
 
     val (effectiveWords, effectiveToOriginalIdx) =
         remember(words) {
@@ -289,6 +282,18 @@ private fun ExpressiveWordAnimationContent(
         remember(effectiveWords) {
             LongArray(effectiveWords.size) { (effectiveWords[it].endTime * 1000).toLong() }
         }
+    val effWordImpactBase =
+        remember(effectiveWords) {
+            FloatArray(effectiveWords.size) { wIdx ->
+                val word = effectiveWords[wIdx]
+                val dur = ((word.endTime - word.startTime) * 1000.0).toFloat()
+                val wordLenText = word.text.length.coerceAtLeast(1)
+                val impactRatio = dur / wordLenText
+                (((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
+                    ((dur - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f).coerceIn(0f, 1f)
+            }
+        }
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
         if (widthPx <= 0) return@BoxWithConstraints
@@ -383,7 +388,7 @@ private fun ExpressiveWordAnimationContent(
                 var currentPos = 0
                 var clCursor = 0
                 effectiveWords.forEachIndexed { wordIdx, word ->
-                    val rawWordText = word.text.stripBidiControls()
+                    val rawWordText = word.text.stripBidiControls().replace('\u00A0', ' ').trimEnd(' ')
                     if (rawWordText.isEmpty()) return@forEachIndexed
                     var indexInMain = formattedMainText.indexOf(rawWordText, currentPos, ignoreCase = true)
                     if (indexInMain == -1 && currentPos < formattedMainText.length) {
@@ -450,6 +455,8 @@ private fun ExpressiveWordAnimationContent(
         val clusterStatics =
             remember(
                 textLayoutResult,
+                letterLayouts,
+                lineBaselines,
                 graphemeClusters,
                 clusterCharOffsets,
                 charToWordData,
@@ -485,7 +492,7 @@ private fun ExpressiveWordAnimationContent(
                     val origIdx = if (wIdx != -1) effectiveToOriginalIdx[wIdx] else -1
                     val gapShift = calculateGapShift(origIdx, romanStartShift)
                     leftArr[i] = bounds.left + gapShift
-                    topArr[i] = bounds.top + li * lineExtraHeight
+                    topArr[i] = lineBaselines[li] - letterLayouts[i].getLineBaseline(0) + li * lineExtraHeight
                     widthArr[i] = bounds.width
                     heightArr[i] = bounds.height
                 }
@@ -542,7 +549,9 @@ private fun ExpressiveWordAnimationContent(
         val wordSungFactors = remember(effectiveWords.size) { FloatArray(effectiveWords.size) }
         val wordIsSung = remember(effectiveWords.size) { BooleanArray(effectiveWords.size) }
         val wordIsActive = remember(effectiveWords.size) { BooleanArray(effectiveWords.size) }
-        val wordReleases = remember(effectiveWords.size) { FloatArray(effectiveWords.size) }
+        val wordBaseAlphas = remember(effectiveWords.size) { FloatArray(effectiveWords.size) }
+        val wordBaseBrushes = remember(effectiveWords.size) { arrayOfNulls<SolidColor>(effectiveWords.size) }
+        val wordGlowShadows = remember(effectiveWords.size) { arrayOfNulls<Shadow>(effectiveWords.size) }
         val wordWobbles = remember(words.size) { FloatArray(words.size) }
         val lineCurrentPushes = remember(lineCount) { FloatArray(lineCount) }
         val lineTotalPushes = remember(lineCount) { FloatArray(lineCount) }
@@ -628,13 +637,14 @@ private fun ExpressiveWordAnimationContent(
                 return@Canvas
             }
 
-            val smoothPosition = latestPosition()
+            val smoothPosition = if (isPlaying) frameSmoothPosition else latestPosition()
+            val wallTimeMs = frameWallTimeMs
 
             val effectiveCount = effectiveWords.size
             for (wIdx in 0 until effectiveCount) {
                 val wStartMs = effWordStartMs[wIdx]
                 val wEndMs = effWordEndMs[wIdx]
-                val isSung = smoothPosition >= wEndMs
+                val isSung = smoothPosition > wEndMs
                 val isAct = smoothPosition in wStartMs..wEndMs
                 val factor =
                     if (isSung) {
@@ -647,12 +657,35 @@ private fun ExpressiveWordAnimationContent(
                 wordSungFactors[wIdx] = factor
                 wordIsSung[wIdx] = isSung
                 wordIsActive[wIdx] = isAct
-                wordReleases[wIdx] =
-                    if (isAct && !isSung) {
-                        experimentalWordRelease(effectiveWords[wIdx], smoothPosition)
-                    } else {
-                        0f
+
+                val baseAlpha = if (isSung) 1f else (unfocusedAlphaVal + (1f - unfocusedAlphaVal) * factor)
+                wordBaseAlphas[wIdx] = baseAlpha
+                wordBaseBrushes[wIdx] =
+                    when {
+                        isSung || baseAlpha >= 0.999f -> pastBrush
+                        factor <= 0f -> unlitBrush
+                        else -> SolidColor(expressiveAccent.copy(alpha = baseAlpha))
                     }
+
+                if (!isSung && factor > 0.001f) {
+                    val fadeFactor = (factor * 5f).coerceIn(0f, 1f) * ((1f - factor) * 8f).coerceIn(0f, 1f)
+                    val impactFactor = effWordImpactBase[wIdx] * fadeFactor
+                    if (impactFactor > 0.01f) {
+                        val glowAlpha = (0.35f * impactFactor).coerceIn(0f, 0.4f)
+                        val compensatedAlpha = (glowAlpha / baseAlpha.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                        val glowRadius = (maxGlowRadiusPx * impactFactor).coerceAtLeast(0.5f)
+                        wordGlowShadows[wIdx] =
+                            Shadow(
+                                color = expressiveAccent.copy(alpha = compensatedAlpha),
+                                offset = Offset.Zero,
+                                blurRadius = glowRadius,
+                            )
+                    } else {
+                        wordGlowShadows[wIdx] = null
+                    }
+                } else {
+                    wordGlowShadows[wIdx] = null
+                }
             }
 
             val (wordIdxMap, charInWordMap, wordLenMap) = charToWordData
@@ -663,7 +696,6 @@ private fun ExpressiveWordAnimationContent(
             lineCurrentPushes.fill(0f)
             lineTotalPushes.fill(0f)
 
-            // Pre-calculate total pushes per line to handle alignment accurately.
             for (i in 0 until clusterCount) {
                 if (!clusterStatics.visible[i]) continue
                 val lineIdx = clusterStatics.lineIdx[i]
@@ -674,29 +706,38 @@ private fun ExpressiveWordAnimationContent(
                 val isWordSung = if (wordIdx != -1) wordIsSung[wordIdx] else false
                 val wobble = if (originalWordIdx != -1) wordWobbles[originalWordIdx] else 0f
 
+                var crescendoDeltaXPre = 0f
                 var crescendoDeltaX = 0f
                 var crescendoDeltaY = 0f
-                if (wordIdx != -1 && hyphenGroups.hasGroup[wordIdx] && !isWordSung && sungFactor > 0f) {
+                if (wordIdx != -1 && hyphenGroups.hasGroup[wordIdx]) {
                     val p = sungFactor
+                    val timeSinceEnd = (smoothPosition - hyphenGroups.groupEndMs[wordIdx]).toFloat()
+                    val exitDuration = 600f
+                    val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
                     val peakScale = 0.06f
-                    val decay = 3.5f
-                    val freq = 5.0f
                     val baseScalePerSegment = 0.012f
                     val gPos = hyphenGroups.pos[wordIdx]
-                    if (hyphenGroups.isLast[wordIdx]) {
+                    if (pOut > 0f) {
+                        val baseAtEnd = gPos * baseScalePerSegment
+                        val totalAtEnd = baseAtEnd + peakScale
+                        crescendoDeltaXPre = totalAtEnd * exp(-2.5f * pOut) * cos(10.0f * pOut * PI.toFloat()) * (1f - pOut)
+                        val springOut = totalAtEnd * exp(-3.5f * pOut) * cos(5.0f * pOut * PI.toFloat()) * (1f - pOut)
+                        crescendoDeltaX = springOut
+                        crescendoDeltaY = springOut
+                    } else if (hyphenGroups.isLast[wordIdx]) {
                         val base = gPos * baseScalePerSegment
-                        val springPart = peakScale * (1f - exp(-decay * p) * cos(freq * p * PI.toFloat()) * (1f - p))
+                        val springPartPre = peakScale * (1f - exp(-2.5f * p) * cos(10.0f * p * PI.toFloat()) * (1f - p))
+                        crescendoDeltaXPre = base + springPartPre
+                        val springPart = peakScale * (1f - exp(-3.5f * p) * cos(5.0f * p * PI.toFloat()) * (1f - p))
                         crescendoDeltaX = base + springPart
                         crescendoDeltaY = base + springPart
                     } else {
                         val boost = if (p > 0f) 0.02f * (1f - p) else 0f
                         val base = (gPos * baseScalePerSegment) + boost
+                        crescendoDeltaXPre = base
                         crescendoDeltaX = base
                         crescendoDeltaY = base
                     }
-                    val release = wordReleases[wordIdx]
-                    crescendoDeltaX *= release
-                    crescendoDeltaY *= release
                 }
 
                 val charLp =
@@ -719,14 +760,14 @@ private fun ExpressiveWordAnimationContent(
                         0f
                     }
 
+                val preScaleX = 1f + (wobble * 0.025f) + crescendoDeltaXPre + (nudgeScale * 0.3f)
                 val scaleX = 1f + (wobble * 0.025f) + crescendoDeltaX + (nudgeScale * 0.3f)
                 val scaleY = 1f + (wobble * 0.015f) + crescendoDeltaY + nudgeScale
                 clusterScaleX[i] = scaleX
                 clusterScaleY[i] = scaleY
-                lineTotalPushes[lineIdx] += clusterStatics.width[i] * (scaleX - 1f)
+                lineTotalPushes[lineIdx] += clusterStatics.width[i] * (preScaleX - 1f)
             }
 
-            // Main drawing loop: each grapheme cluster is drawn with wobble, crescendo, wave and highlight.
             for (i in 0 until clusterCount) {
                 if (!clusterStatics.visible[i]) continue
                 val lineIdx = clusterStatics.lineIdx[i]
@@ -743,14 +784,13 @@ private fun ExpressiveWordAnimationContent(
                         else -> 0f
                     }
 
-                val sungFactor = if (wordIdx != -1) wordSungFactors[wordIdx] else 0f
                 val isWordSung = if (wordIdx != -1) wordIsSung[wordIdx] else false
                 val charLp = clusterCharLp[i]
                 val charScaleX = clusterScaleX[i]
                 val charScaleY = clusterScaleY[i]
 
                 var waveOffset = 0f
-                if (wordIdx != -1 && hyphenGroups.hasGroup[wordIdx] && !isWordSung && sungFactor > 0f) {
+                if (wordIdx != -1 && hyphenGroups.hasGroup[wordIdx]) {
                     val gStart = hyphenGroups.groupStartMs[wordIdx]
                     val gEnd = hyphenGroups.groupEndMs[wordIdx]
                     val timeInGroup = (smoothPosition - gStart).toFloat()
@@ -760,8 +800,7 @@ private fun ExpressiveWordAnimationContent(
                         val waveSpeed = 0.006f
                         val waveHeight = 3.24f
                         val phaseOffset = i * 0.4f
-                        waveOffset =
-                            sin(smoothPosition * waveSpeed + phaseOffset) * waveHeight * waveFade * wordReleases[wordIdx]
+                        waveOffset = sin(wallTimeMs * waveSpeed + phaseOffset) * waveHeight * waveFade
                     }
                 }
 
@@ -778,17 +817,32 @@ private fun ExpressiveWordAnimationContent(
                         )
                     }
                 }) {
-                    // Each glyph crossfades within one tone, so highlighting never shows a gradient edge, glow or hue shift.
-                    val glyphBrush =
+                    val glowShadow = if (wordIdx != -1) wordGlowShadows[wordIdx] ?: LyricsClearShadow else LyricsClearShadow
+                    val glyphBrush: Brush =
                         when {
-                            wordIdx == -1 || charLp <= 0f -> unlitBrush
-                            isWordSung || charLp >= 1f -> pastBrush
-                            else -> SolidColor(lerp(unlitColor, litColor, charLp))
+                            wordIdx == -1 -> unlitBrush
+                            isWordSung || charLp > 0.99f -> pastBrush
+                            charLp <= 0f -> wordBaseBrushes[wordIdx] ?: unlitBrush
+                            else -> {
+                                val fXL = cWidth * charLp
+                                val eW = (cWidth * 0.45f).coerceAtLeast(1f)
+                                val sWL = (fXL - eW).coerceAtLeast(0f)
+                                val baseColor = expressiveAccent.copy(alpha = wordBaseAlphas[wordIdx])
+                                val edgeProgress = ((fXL - sWL) / eW).coerceIn(0f, 1f)
+                                val edgeColor = lerp(litColor, baseColor, edgeProgress)
+                                Brush.linearGradient(
+                                    0.0f to litColor,
+                                    0.98f to edgeColor,
+                                    1.0f to baseColor,
+                                    start = Offset(sWL, 0f),
+                                    end = Offset((fXL + 0.5f).coerceAtLeast(sWL + 0.5f), 0f),
+                                )
+                            }
                         }
                     drawText(
                         textLayoutResult = letterLayouts[i],
                         brush = glyphBrush,
-                        shadow = LyricsClearShadow,
+                        shadow = glowShadow,
                     )
                 }
 
