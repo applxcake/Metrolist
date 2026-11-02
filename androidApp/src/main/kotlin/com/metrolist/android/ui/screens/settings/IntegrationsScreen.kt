@@ -26,6 +26,7 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -37,6 +38,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun IntegrationsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToListenTogether: () -> Unit,
     initialPage: SettingsPageId? = null,
 ) {
     val copiedMessage = stringResource(Res.string.copied)
@@ -47,7 +49,7 @@ fun IntegrationsScreen(
     val playbackSpeed by playerConnection?.playbackSpeedFlow?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { mutableStateOf(false) }
     val discordLoginInProgress = DiscordLoginFlow.isActive
-    var showDeviceConnect by remember { mutableStateOf(false) }
+    var showDeviceConnect by remember { mutableStateOf(initialPage == SettingsPageId.DEVICE_CONNECT) }
 
     LaunchedEffect(discordLoginInProgress) {
         if (discordLoginInProgress) {
@@ -57,6 +59,12 @@ fun IntegrationsScreen(
                 DiscordRpcManager.setError("discord_error_timeout")
             }
         }
+    }
+
+    if (showDeviceConnect) {
+        NavigationBackHandler(onBack = { showDeviceConnect = false })
+        DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
+        return
     }
 
     SharedIntegrationsScreen(
@@ -89,13 +97,12 @@ fun IntegrationsScreen(
                         }
                 },
                 onOpenDeviceConnect = { showDeviceConnect = true },
+                onOpenListenTogether = onNavigateToListenTogether,
                 onOpenUrl = { url -> runCatching { context.openDiscordUrl(url) } },
                 onCopyText = { label, text -> context.copyToClipboard(label, text, copiedMessage) },
                 onMessage = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() },
             ),
     )
-
-    if (showDeviceConnect) DeviceConnectSheet(onDismissRequest = { showDeviceConnect = false })
 }
 
 private fun Context.copyToClipboard(

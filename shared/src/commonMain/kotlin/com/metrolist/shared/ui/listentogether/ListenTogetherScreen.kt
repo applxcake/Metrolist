@@ -243,8 +243,10 @@ import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.SettingsMainSwitch
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -454,81 +456,90 @@ fun ListenTogetherSettingsScreen(
         onNavigateBack = onNavigateBack,
         bottomInset = bottomInset,
     ) {
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.account),
-            items =
-                listOf(
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.username),
-                        description = username.ifBlank { stringResource(Res.string.not_set) },
-                        onClick = { showUsernameDialog = true },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.listen_together_blocked_users),
-                        description =
-                            blockedUsers.size.takeIf { it > 0 }?.let {
-                                pluralStringResource(Res.plurals.listen_together_blocked_users_count, it, it)
-                            },
-                        onClick = onNavigateToBlockedUsers,
-                    ),
-                ),
+        SettingsMainSwitch(
+            title = stringResource(Res.string.listen_together),
+            checked = Settings.shared.listenTogetherEnabled,
+            onCheckedChange = manager::setEnabled,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
+        if (Settings.shared.listenTogetherEnabled) {
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.account),
+                items =
+                    listOf(
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.username),
+                            description = username.ifBlank { stringResource(Res.string.not_set) },
+                            onClick = { showUsernameDialog = true },
+                        ),
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.listen_together_blocked_users),
+                            description =
+                                blockedUsers.size.takeIf { it > 0 }?.let {
+                                    pluralStringResource(Res.plurals.listen_together_blocked_users_count, it, it)
+                                },
+                            onClick = onNavigateToBlockedUsers,
+                        ),
+                    ),
+            )
 
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.general),
-            items =
-                listOf(
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.listen_together_server),
-                        description = servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} -\u00a0${it.location}" } ?: serverUrl,
-                        onClick = onNavigateToServer,
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.general),
+                items =
+                    listOf(
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.listen_together_server),
+                            description =
+                                servers.firstOrNull { it.url == serverUrl }?.let { "${it.name} -\u00a0${it.location}" } ?: serverUrl,
+                            onClick = onNavigateToServer,
+                        ),
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.listen_together_auto_approval_joins),
+                            description = stringResource(Res.string.listen_together_auto_approval_joins_desc),
+                            checked = autoApproveJoinRequests,
+                            onCheckedChange = manager::setAutoApproveJoinRequests,
+                        ),
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.listen_together_auto_approval_suggestions),
+                            description = stringResource(Res.string.listen_together_auto_approval_suggestions_desc),
+                            checked = autoApproveSongSuggestions,
+                            onCheckedChange = manager::setAutoApproveSongSuggestions,
+                        ),
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.listen_together_sync_volume),
+                            description = stringResource(Res.string.listen_together_sync_volume_desc),
+                            checked = syncHostVolume,
+                            onCheckedChange = manager::setSyncHostVolume,
+                        ),
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(Res.string.listen_together_auto_approval_joins),
-                        description = stringResource(Res.string.listen_together_auto_approval_joins_desc),
-                        checked = autoApproveJoinRequests,
-                        onCheckedChange = manager::setAutoApproveJoinRequests,
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(Res.string.listen_together_auto_approval_suggestions),
-                        description = stringResource(Res.string.listen_together_auto_approval_suggestions_desc),
-                        checked = autoApproveSongSuggestions,
-                        onCheckedChange = manager::setAutoApproveSongSuggestions,
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(Res.string.listen_together_sync_volume),
-                        description = stringResource(Res.string.listen_together_sync_volume_desc),
-                        checked = syncHostVolume,
-                        onCheckedChange = manager::setSyncHostVolume,
-                    ),
-                ),
-        )
+            )
 
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.listen_together_logs),
-            items =
-                listOf(
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.server_logs),
-                        description = stringResource(Res.string.server_logs_desc),
-                        onClick = onNavigateToLogs,
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.listen_together_logs),
+                items =
+                    listOf(
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.server_logs),
+                            description = stringResource(Res.string.server_logs_desc),
+                            onClick = onNavigateToLogs,
+                        ),
                     ),
-                ),
-        )
+            )
 
-        SettingsSubScreenGroup(
-            title = stringResource(Res.string.about),
-            items =
-                listOf(
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.listen_together_how_it_works),
-                        description =
-                            stringResource(Res.string.listen_together_how_it_works_body) +
-                                "\n\n" +
-                                stringResource(Res.string.listen_together_how_it_works_bullets),
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.about),
+                items =
+                    listOf(
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.listen_together_how_it_works),
+                            description =
+                                stringResource(Res.string.listen_together_how_it_works_body) +
+                                    "\n\n" +
+                                    stringResource(Res.string.listen_together_how_it_works_bullets),
+                        ),
                     ),
-                ),
-        )
+            )
+        }
     }
 
     if (showUsernameDialog) {

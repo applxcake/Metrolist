@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.constants
 
+val ListenTogetherEnabledKey = "listenTogetherEnabled"
+
 val DiscordPendingAuthSessionKey = "discordPendingAuthSession"
 val DesktopWindowPositionKey = "desktopWindowPosition"
 val DesktopWindowPlacementKey = "desktopWindowPlacement"

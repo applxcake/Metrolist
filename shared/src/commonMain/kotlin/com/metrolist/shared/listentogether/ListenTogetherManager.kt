@@ -1,5 +1,6 @@
 package com.metrolist.shared.listentogether
 
+import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.listentogether.network.ApproveJoinPayload
 import com.metrolist.shared.listentogether.network.ApproveSuggestionPayload
@@ -308,7 +309,7 @@ class ListenTogetherManager(
         if (sessionPersistenceEnabled) restoreSession()
         scope.launch {
             for (message in outgoing) {
-                if (socket !== message.session) {
+                if (!Settings.shared.listenTogetherEnabled || socket !== message.session) {
                     message.delivered.complete(false)
                     continue
                 }
@@ -325,8 +326,33 @@ class ListenTogetherManager(
         }
     }
 
+    fun setEnabled(enabled: Boolean) {
+        Settings.shared.listenTogetherEnabled = enabled
+        if (!enabled) disconnectIntegration()
+    }
+
+    private fun disconnectIntegration() {
+        synchronized(participationLock) {
+            if (Settings.shared.listenTogetherEnabled) return
+            val session = socket
+            socket = null
+            ++connectionGeneration
+            connectJob?.cancel()
+            connectJob = null
+            pingJob?.cancel()
+            pingJob = null
+            cleanupRoom(clearSession = true)
+            _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
+            session?.cancel()
+        }
+    }
+
     fun connect() {
-        if (!playbackParticipationAllowed || closed || connectJob?.isActive == true || socket != null) return
+        if (!Settings.shared.listenTogetherEnabled || !playbackParticipationAllowed || closed || connectJob?.isActive == true ||
+            socket != null
+        ) {
+            return
+        }
         val generation = ++connectionGeneration
         _connectionState.value =
             if (reconnectAttempts > 0) {
@@ -339,9 +365,10 @@ class ListenTogetherManager(
                 var protocolRejected = false
                 var transport: DefaultClientWebSocketSession? = null
                 try {
+                    if (!Settings.shared.listenTogetherEnabled) return@launch
                     val session = httpClient.webSocketSession { url(_serverUrl.value) }
                     transport = session
-                    if (closed || generation != connectionGeneration) {
+                    if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) {
                         session.close()
                         return@launch
                     }
@@ -362,7 +389,7 @@ class ListenTogetherManager(
                             val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
                             runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull()
                         }
-                    if (closed || generation != connectionGeneration) return@launch
+                    if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) return@launch
                     if (serverCapabilities?.supportsProtobuf != true) {
                         protocolRejected = true
                         clearRoomRequest()
@@ -411,6 +438,7 @@ class ListenTogetherManager(
         val username = overrideUsername?.trim() ?: _username.value
         val requestGeneration =
             synchronized(participationLock) {
+                if (!Settings.shared.listenTogetherEnabled) return false
                 if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                 if (overrideUsername != null) setUsername(username)
                 pendingAction = PendingAction.Create
@@ -430,6 +458,7 @@ class ListenTogetherManager(
         val username = overrideUsername?.trim() ?: _username.value
         val requestGeneration =
             synchronized(participationLock) {
+                if (!Settings.shared.listenTogetherEnabled) return false
                 if (!playbackParticipationAllowed || hasActiveOrPendingRoom || username.isBlank() || closed) return false
                 val code = sanitizeRoomCode(roomCode)
                 if (code.isBlank()) return false
@@ -722,6 +751,14 @@ class ListenTogetherManager(
     private val participationLock = SynchronizedObject()
 
     @Volatile private var playbackParticipationAllowed = true
+
+    init {
+        scope.launch {
+            snapshotFlow { Settings.shared.listenTogetherEnabled }.collect { enabled ->
+                if (!enabled) disconnectIntegration()
+            }
+        }
+    }
 
     val hasActiveOrPendingRoom: Boolean
         get() = _isInRoom.value || hasPendingRoomRequest || hasPersistedSession || reconnectJob?.isActive == true
@@ -1067,6 +1104,7 @@ class ListenTogetherManager(
         data: ByteArray,
         expectedConnectionGeneration: Long? = null,
     ) {
+        if (!Settings.shared.listenTogetherEnabled) return
         if (expectedConnectionGeneration != null && expectedConnectionGeneration != connectionGeneration) return
         val decoded =
             runCatching { codec.decodeEnvelope(data) }.getOrElse {

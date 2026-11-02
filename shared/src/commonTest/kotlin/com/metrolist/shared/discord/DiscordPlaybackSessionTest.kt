@@ -62,7 +62,7 @@ class DiscordPlaybackSessionTest {
     }
 
     @Test
-    fun disabledIntegrationConnectsOnlyForExplicitForegroundSettings() {
+    fun disabledIntegrationStaysDisconnectedEvenInForegroundSettings() {
         settings.enableDiscordIntegration = false
         val update =
             buildMobileDiscordPlaybackUpdate(
@@ -75,7 +75,7 @@ class DiscordPlaybackSessionTest {
                 button2Default = "Visit",
                 settingsVisible = true,
             )
-        assertTrue(update.keepConnected)
+        assertFalse(update.keepConnected)
         assertNull(update.activity)
     }
 

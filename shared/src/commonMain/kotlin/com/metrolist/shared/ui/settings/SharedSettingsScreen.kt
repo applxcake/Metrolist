@@ -221,7 +221,7 @@ internal fun SharedSettingsRegistryScreen(
 
     var containerWidth by remember { mutableIntStateOf(0) }
     val expanded =
-        with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
+        !host.singlePane && with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
     Box(
         modifier =
             modifier
@@ -734,7 +734,18 @@ private fun SettingsPageList(
             ) {
                 groups.forEachIndexed { groupIndex, group ->
                     item("heading_${group.id}", contentType = "heading") {
-                        Box(Modifier.padding(top = if (groupIndex == 0) 8.dp else 24.dp)) {
+                        Box(
+                            Modifier.padding(
+                                top =
+                                    if (group.title.isBlank()) {
+                                        0.dp
+                                    } else if (groupIndex == 0) {
+                                        8.dp
+                                    } else {
+                                        24.dp
+                                    },
+                            ),
+                        ) {
                             SettingsItemGroup(group.copy(items = emptyList()), highlightedItemId, onSettingValueChanged, {})
                         }
                     }
@@ -757,7 +768,7 @@ private fun SettingsPageList(
                                 onSettingValueChanged = onSettingValueChanged,
                                 onClick = {
                                     when (item.control) {
-                                        SettingsControl.SWITCH -> {
+                                        SettingsControl.SWITCH, SettingsControl.MAIN_SWITCH -> {
                                             item.onCheckedChange?.invoke(item.checked != true)
                                             onSettingValueChanged()
                                         }
@@ -957,7 +968,7 @@ internal fun SettingsItemGroup(
     showHeading: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
-        if (showHeading) {
+        if (showHeading && group.title.isNotBlank()) {
             Column(
                 modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1005,6 +1016,18 @@ private fun SettingsItemRow(
     onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
+    if (item.control == SettingsControl.MAIN_SWITCH) {
+        SettingsMainSwitch(
+            title = item.title,
+            checked = item.checked == true,
+            enabled = item.enabled,
+            onCheckedChange = {
+                item.onCheckedChange?.invoke(it)
+                onSettingValueChanged()
+            },
+        )
+        return
+    }
     val needsOutline = MaterialTheme.colorScheme.surfaceContainer == MaterialTheme.colorScheme.background
     if (item.control == SettingsControl.CUSTOM) {
         Surface(
@@ -1126,7 +1149,7 @@ private fun SettingsItemRow(
             }
             Spacer(Modifier.width(16.dp))
             when (item.control) {
-                SettingsControl.SWITCH -> {
+                SettingsControl.SWITCH, SettingsControl.MAIN_SWITCH -> {
                     ExpressiveSwitch(checked = item.checked == true, onCheckedChange = null, enabled = item.enabled)
                 }
 

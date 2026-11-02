@@ -1241,7 +1241,9 @@ fun MobileApp(
                                                     )
                                                 },
                                             onMessage = onSwipeFeedback,
-                                            onOpenListenTogether = { open(MobileRoute.ListenTogether()) },
+                                            listenTogetherManager = listenTogetherManager,
+                                            onCopyText = { _, text -> scope.launch { clipboard.setText(text) } },
+                                            onShareText = playerServices::shareText,
                                             onStartDiscordLogin = { session ->
                                                 account.startDiscordLogin(session)
                                                 tryOpenUrl(session.authorizeUrl) { opened ->

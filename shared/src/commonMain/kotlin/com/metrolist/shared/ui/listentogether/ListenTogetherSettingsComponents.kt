@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsSubScreen(
+fun SettingsSubScreen(
     title: String,
     onNavigateBack: (() -> Unit)?,
     bottomInset: Dp = 0.dp,

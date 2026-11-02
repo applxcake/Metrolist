@@ -75,6 +75,7 @@ import com.metrolist.shared.discord.discordPlaybackTimestamps
 import com.metrolist.shared.discord.discordSettingsVisible
 import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.scrobble.ScrobbleProvider
 import com.metrolist.shared.scrobble.ScrobbleSessions
@@ -84,6 +85,8 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
+import com.metrolist.shared.ui.mobile.MobileListenTogetherScreen
+import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.playback.wholeSecondPosition
 import com.metrolist.shared.utils.MetrolistClock
 import com.metrolist.shared.utils.formatDuration
@@ -106,9 +109,11 @@ data class SharedIntegrationsHost(
     val onStartDiscordLogin: (DiscordAuthSession) -> Unit,
     val onDiscordSettingsChanged: () -> Unit = {},
     val onOpenDeviceConnect: (() -> Unit)? = null,
+    val listenTogetherManager: ListenTogetherManager? = null,
     val onOpenListenTogether: (() -> Unit)? = null,
     val onOpenUrl: (String) -> Unit = {},
     val onCopyText: (String, String) -> Unit = { _, _ -> },
+    val onShareText: ((String) -> Unit)? = null,
     val onMessage: (String) -> Unit = {},
 )
 
@@ -153,17 +158,33 @@ fun SharedIntegrationsScreen(
         }
     }
 
+    var showListenTogether by remember { mutableStateOf(host.initialPage == SettingsPageId.LISTEN_TOGETHER) }
+    if (showListenTogether && host.listenTogetherManager != null) {
+        NavigationBackHandler(onBack = { showListenTogether = false })
+        MobileListenTogetherScreen(
+            manager = host.listenTogetherManager,
+            onBack = { showListenTogether = false },
+            onCopyText = host.onCopyText,
+            onShareText = host.onShareText,
+            onMessage = host.onMessage,
+            bottomInset = host.bottomContentPadding,
+            initialSettings = true,
+        )
+        return
+    }
+
     val settingsHost =
         SharedSettingsHost(
             platform = host.platform,
             onClose = host.onClose,
             title = stringResource(Res.string.integrations),
             bottomContentPadding = host.bottomContentPadding,
-            initialPage = host.initialPage,
+            initialPage = host.initialPage?.takeUnless { it == SettingsPageId.DEVICE_CONNECT || it == SettingsPageId.LISTEN_TOGETHER },
+            singlePane = true,
             onOpenPage = { page ->
                 when (page) {
                     SettingsPageId.DEVICE_CONNECT -> host.onOpenDeviceConnect?.invoke()
-                    SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke()
+                    SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke() ?: run { showListenTogether = true }
                     else -> Unit
                 }
             },
@@ -263,7 +284,25 @@ private fun buildIntegrationsRegistry(
         icon = MetrolistIconsBrand.Discord,
         tone = SettingsTone.ORANGE,
     ) {
-        group("discordAccount", stringResource(Res.string.discord_account_section)) {
+        group("discordMaster", "") {
+            mainSwitch(
+                id = "discordEnabled",
+                title = stringResource(Res.string.discord_enable_rich_presence),
+                checked = settings.enableDiscordIntegration,
+                description = stringResource(Res.string.discord_presence_status_warning),
+                enabled = !host.discordLoginInProgress,
+            ) {
+                if (it && !discordLoggedIn) {
+                    runCatching { DiscordRpcManager.auth.createSession() }
+                        .onSuccess(host.onStartDiscordLogin)
+                        .onFailure { DiscordRpcManager.setError("discord_error_no_browser") }
+                } else {
+                    settings.enableDiscordIntegration = it
+                    notifyDiscordChanged()
+                }
+            }
+        }
+        group("discordAccount", stringResource(Res.string.discord_account_section), enabled = settings.enableDiscordIntegration) {
             if (discordError != null) {
                 custom("discordError", stringResource(Res.string.error_title)) {
                     DiscordErrorPanel(discordError, host)
@@ -297,18 +336,13 @@ private fun buildIntegrationsRegistry(
                 }
             }
         }
-        group("discordPresence", stringResource(Res.string.discord_rich_presence)) {
-            switch(
-                id = "discordEnabled",
-                title = stringResource(Res.string.discord_enable_rich_presence),
-                description = stringResource(Res.string.discord_presence_status_warning),
-                checked = settings.enableDiscordIntegration,
-                enabled = discordLoggedIn,
-            ) {
-                settings.enableDiscordIntegration = it
-                notifyDiscordChanged()
-            }
-            host.playback?.let { playback ->
+        group(
+            "discordPresence",
+            stringResource(Res.string.discord_rich_presence),
+            description = stringResource(Res.string.discord_presence_status_warning),
+            enabled = settings.enableDiscordIntegration,
+        ) {
+            host.playback?.takeIf { settings.enableDiscordIntegration }?.let { playback ->
                 custom("discordPreview", stringResource(Res.string.discord_rich_presence)) {
                     val position =
                         host.playbackPosition?.let { source ->
@@ -371,7 +405,7 @@ private fun buildIntegrationsRegistry(
                 )
             }
         }
-        group("discordAdvanced", stringResource(Res.string.basic_settings)) {
+        group("discordAdvanced", stringResource(Res.string.basic_settings), enabled = settings.enableDiscordIntegration) {
             switch(
                 id = "discordAdvancedMode",
                 title = stringResource(Res.string.discord_advanced_mode),
@@ -421,7 +455,7 @@ private fun buildIntegrationsRegistry(
             }
         }
         if (settings.discordAdvancedMode) {
-            group("discordButton1", stringResource(Res.string.discord_button_1)) {
+            group("discordButton1", stringResource(Res.string.discord_button_1), enabled = settings.enableDiscordIntegration) {
                 switch(
                     id = "discordButton1Enabled",
                     title = stringResource(Res.string.discord_button_1),
@@ -446,7 +480,7 @@ private fun buildIntegrationsRegistry(
                     }
                 }
             }
-            group("discordButton2", stringResource(Res.string.discord_button_2)) {
+            group("discordButton2", stringResource(Res.string.discord_button_2), enabled = settings.enableDiscordIntegration) {
                 switch(
                     id = "discordButton2Enabled",
                     title = stringResource(Res.string.discord_button_2),
@@ -483,7 +517,15 @@ private fun buildIntegrationsRegistry(
         icon = MetrolistIconsBrand.LastFm,
         tone = SettingsTone.ROSE,
     ) {
-        group("lastFmAccount", stringResource(Res.string.lastfm_account_section)) {
+        group("lastFmMaster", "") {
+            mainSwitch(
+                id = "lastFmEnabled",
+                title = stringResource(Res.string.scrobble_enable),
+                checked = settings.lastFmEnabled,
+                description = stringResource(Res.string.lastfm_enable_description),
+            ) { settings.lastFmEnabled = it }
+        }
+        group("lastFmAccount", stringResource(Res.string.lastfm_account_section), enabled = settings.lastFmEnabled) {
             if (lastFmAccount == null) {
                 action(
                     id = "lastFmLogin",
@@ -501,13 +543,12 @@ private fun buildIntegrationsRegistry(
             }
         }
         if (lastFmAccount != null) {
-            group("lastFmScrobbling", stringResource(Res.string.scrobble_section)) {
-                switch(
-                    id = "lastFmEnabled",
-                    title = stringResource(Res.string.scrobble_enable),
-                    description = stringResource(Res.string.lastfm_enable_description),
-                    checked = settings.lastFmEnabled,
-                ) { settings.lastFmEnabled = it }
+            group(
+                "lastFmScrobbling",
+                stringResource(Res.string.scrobble_section),
+                description = stringResource(Res.string.lastfm_enable_description),
+                enabled = settings.lastFmEnabled,
+            ) {
                 switch(
                     id = "lastFmNowPlaying",
                     title = stringResource(Res.string.scrobble_now_playing),
@@ -516,7 +557,7 @@ private fun buildIntegrationsRegistry(
                     enabled = settings.lastFmEnabled,
                 ) { settings.lastFmUseNowPlaying = it }
             }
-            group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity)) {
+            group("lastFmSensitivity", stringResource(Res.string.scrobble_sensitivity), enabled = settings.lastFmEnabled) {
                 slider(
                     id = "lastFmDelay",
                     title = stringResource(Res.string.scrobble_delay),
@@ -574,7 +615,15 @@ private fun buildIntegrationsRegistry(
         icon = MetrolistIcons.Outlined.MusicNote,
         tone = SettingsTone.PURPLE,
     ) {
-        group("listenBrainzAccount", stringResource(Res.string.account)) {
+        group("listenBrainzMaster", "") {
+            mainSwitch(
+                id = "listenBrainzEnabled",
+                title = stringResource(Res.string.scrobble_enable),
+                checked = settings.listenBrainzEnabled,
+                description = stringResource(Res.string.listenbrainz_enable_description),
+            ) { settings.listenBrainzEnabled = it }
+        }
+        group("listenBrainzAccount", stringResource(Res.string.account), enabled = settings.listenBrainzEnabled) {
             if (listenBrainzAccount == null) {
                 action(
                     id = "listenBrainzLogin",
@@ -592,13 +641,12 @@ private fun buildIntegrationsRegistry(
             }
         }
         if (listenBrainzAccount != null) {
-            group("listenBrainzScrobbling", stringResource(Res.string.scrobble_section)) {
-                switch(
-                    id = "listenBrainzEnabled",
-                    title = stringResource(Res.string.scrobble_enable),
-                    description = stringResource(Res.string.listenbrainz_enable_description),
-                    checked = settings.listenBrainzEnabled,
-                ) { settings.listenBrainzEnabled = it }
+            group(
+                "listenBrainzScrobbling",
+                stringResource(Res.string.scrobble_section),
+                description = stringResource(Res.string.listenbrainz_enable_description),
+                enabled = settings.listenBrainzEnabled,
+            ) {
                 switch(
                     id = "listenBrainzNowPlaying",
                     title = stringResource(Res.string.scrobble_now_playing),
@@ -619,7 +667,7 @@ private fun buildIntegrationsRegistry(
             SettingsTone.BLUE,
         )
     }
-    if (host.onOpenListenTogether != null) {
+    if (host.listenTogetherManager != null || host.onOpenListenTogether != null) {
         builder.customPage(
             SettingsPageId.LISTEN_TOGETHER,
             stringResource(Res.string.listen_together),
@@ -635,7 +683,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.LAST_FM,
             SettingsPageId.LISTEN_BRAINZ,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.onOpenDeviceConnect != null },
-            SettingsPageId.LISTEN_TOGETHER.takeIf { host.onOpenListenTogether != null },
+            SettingsPageId.LISTEN_TOGETHER.takeIf { host.listenTogetherManager != null || host.onOpenListenTogether != null },
         ).toTypedArray(),
     )
     return builder.build()
@@ -654,7 +702,7 @@ internal fun buildMobileDiscordPlaybackUpdate(
 ): DiscordPlaybackUpdate =
     DiscordPlaybackUpdate(
         keepConnected =
-            (foreground && settingsVisible) || (settings.enableDiscordIntegration && (foreground || playback?.isPlaying == true)),
+            settings.enableDiscordIntegration && ((foreground && settingsVisible) || foreground || playback?.isPlaying == true),
         songId = playback?.song?.id,
         activity =
             if (settings.enableDiscordIntegration && playback?.isPlaying == true) {

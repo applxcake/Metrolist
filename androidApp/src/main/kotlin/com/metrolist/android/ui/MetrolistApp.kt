@@ -2340,12 +2340,16 @@ fun getEntryProvider(
         }
 
         entry<Screen.Integrations>(metadata = navTabMetadata) {
-            IntegrationsScreen(onNavigateBack = { navigator.goBack() })
+            IntegrationsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
+            )
         }
 
         entry<Screen.Discord>(metadata = navTabMetadata) {
             SettingsIntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
                 initialPage = SettingsPageId.DISCORD,
             )
         }
@@ -2398,6 +2402,7 @@ fun getEntryProvider(
         entry<Screen.LastFm>(metadata = navTabMetadata) {
             SettingsIntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
                 initialPage = SettingsPageId.LAST_FM,
             )
         }
@@ -2405,6 +2410,7 @@ fun getEntryProvider(
         entry<Screen.ListenBrainz>(metadata = navTabMetadata) {
             SettingsIntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
                 initialPage = SettingsPageId.LISTEN_BRAINZ,
             )
         }

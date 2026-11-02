@@ -103,6 +103,7 @@ data class SharedSettingsHost(
     val availablePages: Set<SettingsPageId> = emptySet(),
     val inlinePages: Set<SettingsPageId> = emptySet(),
     val initialPage: SettingsPageId? = null,
+    val singlePane: Boolean = false,
     val onPageChanged: (SettingsPageId?) -> Unit = {},
     val onOpenPage: (SettingsPageId) -> Unit = {},
     val onSettingChanged: (SettingsChangeEffect, Boolean?) -> Unit = { _, _ -> },
@@ -128,6 +129,7 @@ data class SharedSettingsHost(
 
 enum class SettingsControl {
     SWITCH,
+    MAIN_SWITCH,
     CHOICE,
     SLIDER,
     TEXT,
@@ -269,6 +271,26 @@ class SettingsGroupRegistryBuilder internal constructor(
                 enabled = enabled,
                 checked = checked,
                 annotatedDescription = annotatedDescription,
+                onCheckedChange = onCheckedChange,
+            )
+    }
+
+    fun mainSwitch(
+        id: String,
+        title: String,
+        checked: Boolean,
+        description: String? = null,
+        enabled: Boolean = true,
+        onCheckedChange: (Boolean) -> Unit,
+    ) {
+        items +=
+            SettingsItemRegistration(
+                id = id,
+                title = title,
+                description = description,
+                control = SettingsControl.MAIN_SWITCH,
+                checked = checked,
+                enabled = enabled,
                 onCheckedChange = onCheckedChange,
             )
     }

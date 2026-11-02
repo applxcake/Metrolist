@@ -21,20 +21,22 @@ internal fun MobileListenTogetherScreen(
     manager: ListenTogetherManager,
     onBack: () -> Unit,
     onCopyText: (String, String) -> Unit,
-    onShareText: (String) -> Unit,
+    onShareText: ((String) -> Unit)?,
     onMessage: (String) -> Unit,
     bottomInset: Dp,
     initialRoomCode: String? = null,
+    initialSettings: Boolean = false,
 ) {
-    var page by remember(manager, initialRoomCode) { mutableStateOf(ListenTogetherPage.ROOM) }
+    val rootPage = if (initialSettings) ListenTogetherPage.SETTINGS else ListenTogetherPage.ROOM
+    var page by remember(manager, initialRoomCode, initialSettings) { mutableStateOf(rootPage) }
     val back = {
         when (page) {
             ListenTogetherPage.ROOM -> onBack()
-            ListenTogetherPage.SETTINGS -> page = ListenTogetherPage.ROOM
+            ListenTogetherPage.SETTINGS -> if (initialSettings) onBack() else page = ListenTogetherPage.ROOM
             else -> page = ListenTogetherPage.SETTINGS
         }
     }
-    NavigationBackHandler(enabled = page != ListenTogetherPage.ROOM, onBack = back)
+    NavigationBackHandler(enabled = page != rootPage, onBack = back)
     when (page) {
         ListenTogetherPage.ROOM -> {
             ListenTogetherScreen(

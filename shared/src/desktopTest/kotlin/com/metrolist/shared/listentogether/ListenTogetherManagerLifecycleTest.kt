@@ -42,6 +42,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -251,6 +252,59 @@ class ListenTogetherManagerLifecycleTest {
     fun tearDown() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun `master switch disconnects the room and blocks creation joining and restoration`() =
+        runBlocking {
+            val server = HandoffTestServer()
+            val client = loopbackClient(server.port())
+            val caller = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            Settings.shared.listenTogetherServerUrl = "wss://127.0.0.1:${server.port()}/ws"
+            val manager = handoffManager(caller, client, sessionPersistenceEnabled = true)
+            var restored: ListenTogetherManager? = null
+            try {
+                assertTrue(Settings.shared.listenTogetherEnabled)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                val savedSession =
+                    withTimeout(5_000L.milliseconds) {
+                        snapshotFlow { Settings.shared.listenTogetherDesktopSession }.first { it.isNotBlank() }
+                    }
+
+                manager.setEnabled(false)
+                assertFalse(manager.isInRoom.value)
+                assertFalse(manager.hasActiveOrPendingRoom)
+                assertEquals(ListenTogetherConnectionState.DISCONNECTED, manager.connectionState.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+                assertFalse(manager.createRoom("ignored"))
+                assertFalse(manager.joinRoom("ROOM1234", "ignored"))
+                manager.connect()
+                assertEquals(ListenTogetherConnectionState.DISCONNECTED, manager.connectionState.value)
+                assertEquals("Listener", manager.username.value)
+                manager.handleBinary(
+                    MessageCodec().encode(MessageTypes.ROOM_CREATED, RoomCreatedPayload("ROOM123", "host", "late-session")),
+                )
+                assertFalse(manager.isInRoom.value)
+                assertEquals("", Settings.shared.listenTogetherDesktopSession)
+
+                Settings.shared.listenTogetherDesktopSession = savedSession
+                restored = handoffManager(caller, client, sessionPersistenceEnabled = true)
+                delay(600L)
+                assertEquals(1, server.connections.value)
+                assertFalse(restored.hasActiveOrPendingRoom)
+                restored.close()
+                manager.setEnabled(true)
+                assertTrue(manager.createRoom("Listener"))
+                withTimeout(5_000L.milliseconds) { manager.isInRoom.first { it } }
+                assertEquals(2, server.connections.value)
+            } finally {
+                restored?.close()
+                manager.close()
+                client.close()
+                caller.cancel()
+                server.stop()
+            }
+        }
 
     @Test
     fun `device follower cannot create join or restore an independent room`() {

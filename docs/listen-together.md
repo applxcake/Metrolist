@@ -35,6 +35,8 @@ Changing servers replaces an active or reconnecting connection immediately. It c
 
 On Android, reading guest-lock state must not construct the network manager. Room entry and recovery request playback binding on demand; see [Android startup](android-startup.md). Read the playback position when synchronizing instead of forwarding an idle UI position clock.
 
+The integration master switch defaults to on. Disabling it disconnects the transport, cancels pending room requests and retries, and clears the saved room session. Room creation, joining and session restoration remain blocked until the switch is enabled again. Enabling it does not rejoin the previous room.
+
 ## Invitation links
 
 On Windows, launching the packaged desktop app registers `metrolist://` for the current user, with no administrator privileges. The registry command quotes the packaged executable and forwards the URL as one argument. Both `metrolist://listen?code=ABCDEFGH` and `metrolist://listen-together/ABCDEFGH` use the existing desktop invitation handler, including forwarding to a running instance. Development runs do not register a handler. Launch the app again after moving its portable directory to refresh the registered path.

@@ -20,11 +20,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,15 +30,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -75,7 +71,6 @@ import com.metrolist.shared.deviceconnect.deviceConnectDeviceMetadata
 import com.metrolist.shared.deviceconnect.deviceConnectPeerStatus
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
-import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_beta
 import com.metrolist.shared.generated.resources.device_connect_devices
 import com.metrolist.shared.generated.resources.device_connect_discovery_failed
@@ -103,6 +98,8 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.listentogether.SettingsSubScreen
+import com.metrolist.shared.ui.settings.SettingsMainSwitch
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
@@ -215,162 +212,148 @@ fun DeviceConnectSheet(onDismissRequest: () -> Unit) {
             if (granted && !state.enabled) scope.launch { manager.enable(context.applicationContext) }
         }
 
-    AdaptiveModalBottomSheet(
-        onDismissRequest = {
+    SettingsSubScreen(
+        title = stringResource(Res.string.device_connect_title),
+        onNavigateBack = {
             commitDeviceName()
             onDismissRequest()
         },
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        bottomInset = LocalMiniPlayerBottomInset.current,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.device_connect_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+            SettingsMainSwitch(
+                title = enableToggleDescription,
+                checked = configuredEnabled,
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        manager.disable()
+                    } else if (permissionGranted || requiredPermission == null) {
+                        scope.launch { manager.enable(context.applicationContext) }
+                    } else {
+                        launcher.launch(requiredPermission)
+                    }
+                },
+            )
+            if (configuredEnabled) {
+                Spacer(Modifier.height(16.dp))
                 Text(
                     stringResource(Res.string.device_connect_beta),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            IconButton(
-                onClick = {
-                    commitDeviceName()
-                    onDismissRequest()
-                },
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
-            }
-        }
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-        ) {
-            Material3SettingsGroup(
-                horizontalPadding = 0.dp,
-                items =
-                    listOf(
-                        Material3SettingsItem(
-                            title = { Text(enableToggleDescription) },
-                            checked = configuredEnabled,
-                            trailingContent = { Switch(checked = configuredEnabled, onCheckedChange = null) },
-                            onClick = {
-                                if (configuredEnabled) {
-                                    manager.disable()
-                                } else if (permissionGranted || requiredPermission == null) {
-                                    scope.launch { manager.enable(context.applicationContext) }
-                                } else {
-                                    launcher.launch(requiredPermission)
-                                }
-                            },
+                Spacer(Modifier.height(16.dp))
+                Material3SettingsGroup(
+                    horizontalPadding = 0.dp,
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(deviceName.ifBlank { state.localDeviceName }) },
+                                description = { Text(stringResource(Res.string.device_connect_this_device_label)) },
+                                leadingContent = { DeviceConnectDeviceTypeIcon(state.localDeviceType) },
+                                trailingContent = { Icon(MetrolistIcons.Outlined.Edit, contentDescription = null) },
+                                onClickLabel = stringResource(Res.string.device_connect_edit_name),
+                                onClick = { editingName = true },
+                            ),
                         ),
-                        Material3SettingsItem(
-                            title = { Text(deviceName.ifBlank { state.localDeviceName }) },
-                            description = { Text(stringResource(Res.string.device_connect_this_device_label)) },
-                            leadingContent = { DeviceConnectDeviceTypeIcon(state.localDeviceType) },
-                            trailingContent = { Icon(MetrolistIcons.Outlined.Edit, contentDescription = null) },
-                            onClickLabel = stringResource(Res.string.device_connect_edit_name),
-                            onClick = { editingName = true },
-                        ),
-                    ),
-            )
-            Spacer(Modifier.height(16.dp))
-
-            if (state.anonymous) {
-                Text(
-                    stringResource(Res.string.device_connect_signed_out_pairing),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
                 )
-            }
+                Spacer(Modifier.height(16.dp))
 
-            if (!permissionGranted && requiredPermission != null) {
+                if (state.anonymous) {
+                    Text(
+                        stringResource(Res.string.device_connect_signed_out_pairing),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+
+                if (!permissionGranted && requiredPermission != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(Res.string.device_connect_permission_needed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick = { launcher.launch(requiredPermission) }, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(Res.string.device_connect_grant_permission))
+                    }
+                }
+
                 Spacer(Modifier.height(8.dp))
+                if (state.serverFailed) {
+                    Text(stringResource(Res.string.device_connect_server_failed), color = MaterialTheme.colorScheme.error)
+                    TextButton(
+                        onClick = { scope.launch { manager.enable(context.applicationContext) } },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.retry))
+                    }
+                }
+                if (state.discoveryFailed) {
+                    Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
+                }
+                DeviceConnectDirectConnection(state, manager::connectDirect)
+                DeviceConnectPlaybackStatus(playbackState)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(Res.string.device_connect_devices),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f).padding(start = 16.dp),
+                    )
+                    TextButton(onClick = manager::rescan, enabled = state.serverRunning, shapes = ButtonDefaults.shapes()) {
+                        Text(stringResource(Res.string.device_connect_rescan))
+                    }
+                }
+
+                if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
+                    Text(
+                        stringResource(Res.string.device_connect_no_devices),
+                        modifier = Modifier.padding(vertical = 16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val deviceCount = state.peers.size + offlinePairedDevices.size
+                    state.peers.forEachIndexed { index, peer ->
+                        val pairingRequest = state.pairingRequests.firstOrNull { it.deviceId == peer.id }
+                        DeviceConnectPeerRow(
+                            peer = peer,
+                            shape = deviceConnectGroupShape(index, deviceCount),
+                            isPaired = peer.id in pairedIds,
+                            pairingRequest = pairingRequest,
+                            onPair = { manager.pair(peer.id) },
+                            onCancelPairing = { pairingRequest?.let { manager.rejectPairing(it.requestId) } },
+                            onForget = {
+                                forgetTarget = state.pairedDevices.firstOrNull { it.deviceId == peer.id }
+                            },
+                        )
+                    }
+                    offlinePairedDevices.forEachIndexed { index, pairedDevice ->
+                        DeviceConnectOfflinePairedRow(
+                            pairedDevice = pairedDevice,
+                            shape = deviceConnectGroupShape(state.peers.size + index, deviceCount),
+                            onForget = { forgetTarget = pairedDevice },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
                 Text(
-                    stringResource(Res.string.device_connect_permission_needed),
-                    color = MaterialTheme.colorScheme.error,
+                    stringResource(Res.string.device_connect_summary),
                     style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(4.dp))
-                Button(onClick = { launcher.launch(requiredPermission) }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.device_connect_grant_permission))
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            if (state.serverFailed) {
-                Text(stringResource(Res.string.device_connect_server_failed), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { scope.launch { manager.enable(context.applicationContext) } }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.retry))
-                }
-            }
-            if (state.discoveryFailed) {
-                Text(stringResource(Res.string.device_connect_discovery_failed), color = MaterialTheme.colorScheme.error)
-            }
-            DeviceConnectDirectConnection(state, manager::connectDirect)
-            DeviceConnectPlaybackStatus(playbackState)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    stringResource(Res.string.device_connect_devices),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f).padding(start = 16.dp),
-                )
-                TextButton(onClick = manager::rescan, enabled = state.serverRunning, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.device_connect_rescan))
-                }
-            }
-
-            if (state.peers.isEmpty() && offlinePairedDevices.isEmpty() && !state.serverFailed && !state.discoveryFailed) {
-                Text(
-                    stringResource(Res.string.device_connect_no_devices),
-                    modifier = Modifier.padding(vertical = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                val deviceCount = state.peers.size + offlinePairedDevices.size
-                state.peers.forEachIndexed { index, peer ->
-                    val pairingRequest = state.pairingRequests.firstOrNull { it.deviceId == peer.id }
-                    DeviceConnectPeerRow(
-                        peer = peer,
-                        shape = deviceConnectGroupShape(index, deviceCount),
-                        isPaired = peer.id in pairedIds,
-                        pairingRequest = pairingRequest,
-                        onPair = { manager.pair(peer.id) },
-                        onCancelPairing = { pairingRequest?.let { manager.rejectPairing(it.requestId) } },
-                        onForget = {
-                            forgetTarget = state.pairedDevices.firstOrNull { it.deviceId == peer.id }
-                        },
-                    )
-                }
-                offlinePairedDevices.forEachIndexed { index, pairedDevice ->
-                    DeviceConnectOfflinePairedRow(
-                        pairedDevice = pairedDevice,
-                        shape = deviceConnectGroupShape(state.peers.size + index, deviceCount),
-                        onForget = { forgetTarget = pairedDevice },
-                    )
-                }
             }
-
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(Res.string.device_connect_summary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 
