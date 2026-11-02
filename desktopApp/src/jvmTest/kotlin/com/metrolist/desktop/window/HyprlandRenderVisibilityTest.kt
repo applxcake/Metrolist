@@ -37,40 +37,41 @@ import kotlin.test.assertTrue
 class HyprlandRenderVisibilityTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun hidingWaitsForTheAnimationAndRechecksTheCompositor() =
+    fun leavingTheWorkspacePausesRenderingWithoutAnAnimationDelay() =
         runTest {
             val events = MutableSharedFlow<Unit>()
-            var visible = false
-            var queries = 0
+            var visible = true
             val applied = mutableListOf<Boolean>()
             backgroundScope.launch {
-                collectHyprlandVisibility(events, {
-                    queries++
-                    visible
-                }, { applied.add(it) })
+                collectHyprlandVisibility(events, { visible }, { applied.add(it) })
             }
             runCurrent()
             events.emit(Unit)
             runCurrent()
-            advanceTimeBy(999)
-            assertTrue(applied.isEmpty())
-            visible = true // Recheck even when a return-to-workspace event was missed.
-            advanceTimeBy(1)
-            runCurrent()
-            assertEquals(listOf(true), applied)
-            assertEquals(2, queries)
-
             visible = false
             events.emit(Unit)
             runCurrent()
+            assertEquals(listOf(true, false), applied)
+
+            // Focus/title events must not postpone pausing or restart rendering while hidden.
+            repeat(5) {
+                advanceTimeBy(100)
+                events.emit(Unit)
+                runCurrent()
+                assertFalse(applied.last())
+            }
+            visible = true
+            events.emit(Unit)
+            runCurrent()
+            assertTrue(applied.last())
             advanceTimeBy(1_000)
             runCurrent()
-            assertEquals(listOf(true, false), applied)
+            assertTrue(applied.last())
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun returningToTheWorkspaceCancelsPendingHidingAndRestoresImmediately() =
+    fun returningBeforeOneSecondRestoresRenderingWithoutALateHide() =
         runTest {
             val events = MutableSharedFlow<Unit>()
             var visible = false
@@ -81,24 +82,15 @@ class HyprlandRenderVisibilityTest {
             runCurrent()
             events.emit(Unit)
             runCurrent()
-            advanceTimeBy(500)
+            assertEquals(listOf(false), applied)
+            advanceTimeBy(100)
             visible = true
             events.emit(Unit)
             runCurrent()
-            assertEquals(listOf(true), applied)
+            assertEquals(listOf(false, true), applied)
             advanceTimeBy(1_000)
             runCurrent()
-            assertEquals(listOf(true), applied)
-
-            visible = false
-            events.emit(Unit)
-            runCurrent()
-            advanceTimeBy(1_000)
-            runCurrent()
-            visible = true
-            events.emit(Unit)
-            runCurrent()
-            assertEquals(listOf(true, false, true), applied)
+            assertEquals(listOf(false, true), applied)
         }
 
     private val monitors =
@@ -172,7 +164,7 @@ class HyprlandRenderVisibilityTest {
     }
 
     @Test
-    fun eventSocketCoalescesSplitLinesAndReportsDisconnects() {
+    fun eventSocketReadsSplitLinesIgnoresUnrelatedEventsAndReportsDisconnects() {
         withServer { server, path ->
             runBlocking {
                 withTimeout(5_000) {
@@ -181,7 +173,7 @@ class HyprlandRenderVisibilityTest {
                     runInterruptible(Dispatchers.IO) { server.accept() }.use { client ->
                         updates.receive() // Initial snapshot without an event.
                         client.write(ByteBuffer.wrap("workspace".toByteArray()))
-                        client.write(ByteBuffer.wrap(">>2\nworkspacev2>>2,2\nfocusedmon>>DP-1,2\n".toByteArray()))
+                        client.write(ByteBuffer.wrap(">>2\n".toByteArray()))
                         updates.receive()
                         client.write(ByteBuffer.wrap("submap>>resize\nbell>>\n".toByteArray()))
                         assertNull(withTimeoutOrNull(250) { updates.receive() })

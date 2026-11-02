@@ -70,7 +70,7 @@ Cursor and scale discovery runs before AWT initialization. JVM startup probes sh
 
 On GNOME, startup scale discovery reads Mutter's primary logical monitor scale, and the background watcher refreshes every active monitor's geometry and scale. Window density follows the monitor with the largest window intersection. If no scale probe succeeds, the app leaves the toolkit density unchanged.
 
-Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/window/HyprlandRenderVisibility.kt`. Test workspace changes, visible-window animation and actual audio-control latency on Hyprland when changing it. Backend tests cannot establish native presentation latency. Investigation history is associated with issue #345.
+Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/window/HyprlandRenderVisibility.kt`. On leaving a workspace, it retains the last frame in a Swing component and hides the Skia layer immediately so off-workspace GL swaps cannot keep blocking media commands on the EDT. The retained frame stays visible to the compositor during workspace animations and is released on return or disposal. Vsync and the renderer frame limiter stay enabled. See [hidden-workspace MPRIS verification](issue-345-hidden-workspace-mpris.md) for the regression history and native checks.
 
 Linux MPRIS volume should update both the in-app slider and D-Bus readback. With the app running, check `playerctl -p metrolist volume 0.5`, then `playerctl -p metrolist volume`; the latter should report `0.5`.
 

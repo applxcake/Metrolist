@@ -6,14 +6,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.awt.ComposeWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -26,6 +24,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.jetbrains.skiko.SkiaLayer
+import org.jetbrains.skiko.toBufferedImage
+import java.awt.Graphics
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
+import java.awt.image.BufferedImage
 import java.beans.PropertyChangeListener
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
@@ -39,6 +43,9 @@ import java.nio.channels.Selector
 import java.nio.channels.SocketChannel
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
+import javax.swing.JComponent
+import javax.swing.JLayeredPane
+import javax.swing.SwingUtilities
 
 // Off-workspace buffer swaps can block the EDT and delay media commands on Hyprland (#345).
 @Composable
@@ -56,16 +63,25 @@ internal fun ObserveHyprlandRenderVisibility(
         val socket = Path.of(runtime, "hypr", instance, ".socket.sock")
         val events = socket.resolveSibling(".socket2.sock")
         val pid = ProcessHandle.current().pid()
+        var retainedFrame: HyprlandRetainedFrame? = null
         val job =
             scope.launch(Dispatchers.IO) {
                 suspend fun setVisible(visible: Boolean) {
                     withContext(Dispatchers.Main) {
                         onVisibilityChanged(visible)
-                        // Skiko's Linux redrawer skips non-showing layers, preserving its normal vsync/frame limiter.
                         window.findSkiaLayer()?.let { layer ->
-                            if (layer.isVisible != visible) {
-                                layer.isVisible = visible
-                                if (visible) layer.needRender()
+                            if (visible) {
+                                if (!layer.isVisible) {
+                                    layer.isVisible = true
+                                    layer.needRender()
+                                }
+                                retainedFrame?.close()
+                                retainedFrame = null
+                            } else if (layer.isShowing) {
+                                // Keep the last frame mapped for workspace animations without another GL swap.
+                                val image = layer.screenshot()?.use { it.toBufferedImage() }
+                                if (image != null) retainedFrame = HyprlandRetainedFrame(window, layer, image)
+                                layer.isVisible = false
                             }
                         }
                     }
@@ -99,6 +115,7 @@ internal fun ObserveHyprlandRenderVisibility(
             }
         onDispose {
             job.cancel()
+            retainedFrame?.close()
             window.removePropertyChangeListener("title", listener)
             window.findSkiaLayer()?.isVisible = true
         }
@@ -110,18 +127,50 @@ internal suspend fun collectHyprlandVisibility(
     queryVisibility: () -> Boolean,
     setVisible: suspend (Boolean) -> Unit,
 ) {
-    events.collectLatest {
-        if (queryVisibility()) {
-            setVisible(true)
-        } else {
-            // Keep the last workspace visible through the compositor's transition animation.
-            delay(1_000)
-            setVisible(queryVisibility())
-        }
+    events.collect {
+        setVisible(queryVisibility())
     }
 }
 
-@OptIn(FlowPreview::class)
+private class HyprlandRetainedFrame(
+    private val window: ComposeWindow,
+    private val layer: SkiaLayer,
+    private val image: BufferedImage,
+) : JComponent(),
+    AutoCloseable {
+    private val boundsListener =
+        object : ComponentAdapter() {
+            override fun componentResized(event: ComponentEvent) = updateBounds()
+
+            override fun componentMoved(event: ComponentEvent) = updateBounds()
+        }
+
+    init {
+        isOpaque = true
+        isFocusable = false
+        updateBounds()
+        window.layeredPane.add(this, JLayeredPane.DRAG_LAYER)
+        layer.addComponentListener(boundsListener)
+        // Paint before unmapping the heavyweight canvas so its parent never exposes a blank frame.
+        paintImmediately(0, 0, width, height)
+    }
+
+    private fun updateBounds() {
+        bounds = SwingUtilities.convertRectangle(layer.parent, layer.bounds, window.layeredPane)
+    }
+
+    override fun paintComponent(graphics: Graphics) {
+        graphics.drawImage(image, 0, 0, width, height, null)
+    }
+
+    override fun close() {
+        layer.removeComponentListener(boundsListener)
+        window.layeredPane.remove(this)
+        window.layeredPane.repaint(bounds)
+        image.flush()
+    }
+}
+
 internal fun hyprlandVisibilityEvents(socket: Path) =
     channelFlow {
         try {
@@ -141,7 +190,7 @@ internal fun hyprlandVisibilityEvents(socket: Path) =
             ensureActive()
             throw interrupted
         }
-    }.conflate().debounce(100)
+    }.conflate()
 
 internal fun hyprlandEventAffectsVisibility(line: String): Boolean =
     when (line.substringBefore(">>", "").removeSuffix("v2")) {
