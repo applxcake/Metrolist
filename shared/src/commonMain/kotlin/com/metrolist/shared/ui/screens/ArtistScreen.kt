@@ -5,7 +5,6 @@ package com.metrolist.shared.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -133,7 +132,6 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
-import com.metrolist.shared.ui.components.CarouselControls
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
@@ -929,7 +927,6 @@ private fun ArtistSectionContent(
     isMedium: Boolean,
 ) {
     val isSpacious = isWide || isMedium
-    val scope = rememberCoroutineScope()
     val horizontalPadding = if (isWide) 24.dp else 16.dp
     val showReleaseType =
         items
@@ -995,56 +992,43 @@ private fun ArtistSectionContent(
         val pages = remember(items, songRows) { items.chunked(songRows) }
         val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
         val flingBehavior = PagerDefaults.flingBehavior(pagerState)
-        CarouselControls(
+        HorizontalPager(
             state = pagerState,
-            onPrevious = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
-            onNext = {
-                scope.launch {
-                    pagerState.animateScrollToPage(
-                        (pagerState.currentPage + 1).coerceAtMost(pagerState.pageCount - 1),
-                    )
+            modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            pageSpacing = 8.dp,
+            flingBehavior = flingBehavior,
+            verticalAlignment = Alignment.Top,
+        ) { page ->
+            if (page == pages.size) {
+                Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
+                    continuationContent?.invoke()
                 }
-            },
-            onScrollFinished = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage) } },
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
-                contentPadding = PaddingValues(horizontal = horizontalPadding),
-                pageSpacing = 8.dp,
-                flingBehavior = flingBehavior,
-                verticalAlignment = Alignment.Top,
-            ) { page ->
-                if (page == pages.size) {
-                    Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
-                        continuationContent?.invoke()
-                    }
-                } else {
-                    LaunchedEffect(pages[page].map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(pages[page]) }
-                    Column {
-                        pages[page].forEach { item ->
-                            if (isWide) {
-                                val song = item as SongItem
-                                ArtistSongListItem(
-                                    song = song,
-                                    isCurrent = song.id == currentSongId,
-                                    isPlaying = isPlaying,
-                                    isLiked = isSongLiked?.invoke(song.id) == true,
-                                    onClick = { onItemClick(song) },
-                                    onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
-                                    onMenuClick = { onItemLongClick(song) },
-                                )
-                            } else {
-                                YTListItem(
-                                    item = item,
-                                    onClick = { onItemClick(item) },
-                                    onShowMenu = { onItemLongClick(item) },
-                                    clickableMetadata = isSpacious,
-                                    compactSongSubtitle = true,
-                                    isCurrent = item.id == currentSongId,
-                                    isPlaying = isPlaying,
-                                )
-                            }
+            } else {
+                LaunchedEffect(pages[page].map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(pages[page]) }
+                Column {
+                    pages[page].forEach { item ->
+                        if (isWide) {
+                            val song = item as SongItem
+                            ArtistSongListItem(
+                                song = song,
+                                isCurrent = song.id == currentSongId,
+                                isPlaying = isPlaying,
+                                isLiked = isSongLiked?.invoke(song.id) == true,
+                                onClick = { onItemClick(song) },
+                                onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
+                                onMenuClick = { onItemLongClick(song) },
+                            )
+                        } else {
+                            YTListItem(
+                                item = item,
+                                onClick = { onItemClick(item) },
+                                onShowMenu = { onItemLongClick(item) },
+                                clickableMetadata = isSpacious,
+                                compactSongSubtitle = true,
+                                isCurrent = item.id == currentSongId,
+                                isPlaying = isPlaying,
+                            )
                         }
                     }
                 }
@@ -1060,71 +1044,51 @@ private fun ArtistSectionContent(
                 currentGridThumbnailHeight()
             }
         val rowState = rememberLazyListState()
-        CarouselControls(
+        LazyRow(
             state = rowState,
-            onPrevious = {
-                scope.launch {
-                    rowState.animateScrollBy(
-                        -rowState.layoutInfo.viewportSize.width
-                            .toFloat(),
-                    )
-                }
-            },
-            onNext = {
-                scope.launch {
-                    rowState.animateScrollBy(
-                        rowState.layoutInfo.viewportSize.width
-                            .toFloat(),
-                    )
-                }
-            },
+            modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
         ) {
-            LazyRow(
-                state = rowState,
-                modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
-                contentPadding = PaddingValues(horizontal = horizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
-            ) {
-                itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
-                    if (item is SongItem) {
-                        LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
-                    }
-                    Box(Modifier.width(imageSize)) {
-                        YTGridItem(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onLongClick = { onItemLongClick(item) },
-                            onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
-                            imageSize = imageSize,
-                            contentPadding = 0.dp,
-                            isCurrent = item is SongItem && item.id == currentSongId,
-                            isPlaying = isPlaying,
-                            subtitleOverride =
-                                when (item) {
-                                    is AlbumItem -> {
-                                        listOfNotNull(
-                                            item.type.takeIf { showReleaseType },
-                                            item.year,
-                                            item.songCount?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.song_count, it, it) },
-                                        ).joinToString(" • ")
-                                    }
+            itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { _, item ->
+                if (item is SongItem) {
+                    LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
+                }
+                Box(Modifier.width(imageSize)) {
+                    YTGridItem(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongClick = { onItemLongClick(item) },
+                        onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
+                        imageSize = imageSize,
+                        contentPadding = 0.dp,
+                        isCurrent = item is SongItem && item.id == currentSongId,
+                        isPlaying = isPlaying,
+                        subtitleOverride =
+                            when (item) {
+                                is AlbumItem -> {
+                                    listOfNotNull(
+                                        item.type.takeIf { showReleaseType },
+                                        item.year,
+                                        item.songCount?.takeIf { it > 1 }?.let { pluralStringResource(Res.plurals.song_count, it, it) },
+                                    ).joinToString(" • ")
+                                }
 
-                                    is PlaylistItem -> {
-                                        val count = item.songCount?.substringBefore(' ')?.toIntOrNull()
-                                        when {
-                                            count == null -> item.songCount.orEmpty()
-                                            count > 1 -> pluralStringResource(Res.plurals.song_count, count, count)
-                                            else -> ""
-                                        }
+                                is PlaylistItem -> {
+                                    val count = item.songCount?.substringBefore(' ')?.toIntOrNull()
+                                    when {
+                                        count == null -> item.songCount.orEmpty()
+                                        count > 1 -> pluralStringResource(Res.plurals.song_count, count, count)
+                                        else -> ""
                                     }
+                                }
 
-                                    else -> {
-                                        null
-                                    }
-                                },
-                            clickableMetadata = isSpacious,
-                        )
-                    }
+                                else -> {
+                                    null
+                                }
+                            },
+                        clickableMetadata = isSpacious,
+                    )
                 }
             }
         }

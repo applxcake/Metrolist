@@ -5246,7 +5246,6 @@
     <string name="tempo_pitch_save_preset">Save preset</string>
     <string name="tempo_pitch_preset_name">Preset name</string>
     <string name="tempo_pitch_delete_preset">Delete preset “%1$s”?</string>
-    <string name="scroll_carousel">Scroll carousel</string>
     <string name="back_again_to_exit">Press back again to exit</string>
     <string name="system_equalizer_unavailable">System equalizer is unavailable. Start local playback and make sure an equalizer app is installed.</string>
     <string name="download_filter_in_playlist">In playlist</string>
