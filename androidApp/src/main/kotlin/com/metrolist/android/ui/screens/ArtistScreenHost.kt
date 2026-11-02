@@ -86,7 +86,6 @@ fun ArtistScreenHost(
     val shareAlbumText = stringResource(Res.string.share_album)
     val shareSongText = stringResource(Res.string.share_song)
     val subscriptionError = stringResource(Res.string.error_occurred)
-    var isSubscribing by remember(artistId) { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
     val currentSong = playerConnection?.currentSong?.collectAsState()?.value
@@ -104,7 +103,6 @@ fun ArtistScreenHost(
     var selectedMenuPlaylist by remember { mutableStateOf<PlaylistItem?>(null) }
     var selectedMenuArtist by remember { mutableStateOf<ArtistItem?>(null) }
     var showArtistMenu by remember(artistId) { mutableStateOf(false) }
-    var isSubscribed by remember(info) { mutableStateOf(info?.isSubscribed == true) }
     val displayArtist =
         info?.let { artist ->
             val appleMusicImage = uiState.appleMusicArtworkUrl
@@ -258,25 +256,12 @@ fun ArtistScreenHost(
             }
         },
         onRefreshClick = if (LocalIsTv.current) ::refresh else null,
-        isSubscribed = isSubscribed,
+        isSubscribed = viewModel.shared.subscription.isSubscribed,
+        subscribeSuccessCount = viewModel.shared.subscription.subscribeSuccessCount,
         showSubscribe = true,
         onSubscribeClick = {
-            displayArtist?.let { artist ->
-                if (!isSubscribing) {
-                    isSubscribing = true
-                    scope.launch {
-                        try {
-                            val requested = !isSubscribed
-                            if (viewModel.shared.subscribe(artist.id, requested)) {
-                                isSubscribed = requested
-                            } else {
-                                Toast.makeText(context, subscriptionError, Toast.LENGTH_SHORT).show()
-                            }
-                        } finally {
-                            isSubscribing = false
-                        }
-                    }
-                }
+            viewModel.shared.toggleSubscription {
+                Toast.makeText(context, subscriptionError, Toast.LENGTH_SHORT).show()
             }
         },
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },

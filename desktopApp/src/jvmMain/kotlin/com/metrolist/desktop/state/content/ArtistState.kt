@@ -28,6 +28,7 @@ import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.ArtistTracksLoader
 import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
 import kotlinx.coroutines.CoroutineScope
@@ -87,6 +88,7 @@ object ArtistState {
     var isArtistLoading by mutableStateOf(false)
     private var artistSubscription by mutableStateOf(ArtistSubscriptionState())
     val artistIsSubscribed get() = artistSubscription.isSubscribed
+    val artistSubscribeSuccessCount get() = artistSubscription.subscribeSuccessCount
     var topBarScrollOffset by mutableStateOf(Int.MAX_VALUE)
 
     var artistGenres by mutableStateOf<List<String>>(emptyList())
@@ -350,17 +352,12 @@ object ArtistState {
 
     fun toggleArtistSubscription() {
         val artistInfo = artistData["header"]?.firstOrNull() as? ArtistItem ?: return
-        val subscription = artistSubscription
-        val newState = subscription.beginToggle() ?: return
-        artistSubscriptionJob =
-            AppState.scope.launch {
-                var succeeded = false
-                try {
-                    succeeded = GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, newState)
-                } finally {
-                    subscription.finishToggle(newState, succeeded)
-                }
-            }
+        artistSubscription
+            .toggle(
+                AppState.scope,
+                request = { GlobalYouTubeRepository.instance.subscribeChannel(artistInfo.id, it) },
+                onError = { AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred)) },
+            )?.let { artistSubscriptionJob = it }
     }
 
     fun startArtistRadio() {

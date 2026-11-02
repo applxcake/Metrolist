@@ -156,6 +156,7 @@ fun ArtistScreenHost() {
         onShuffleClick = ArtistState::shuffleArtistSongs,
         onMixClick = ArtistState::startArtistRadio,
         isSubscribed = ArtistState.artistIsSubscribed,
+        subscribeSuccessCount = ArtistState.artistSubscribeSuccessCount,
         showSubscribe = true,
         onSubscribeClick = ArtistState::toggleArtistSubscription,
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },

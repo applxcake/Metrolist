@@ -82,6 +82,7 @@ import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.AboutArtistViewModel
+import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -247,10 +248,12 @@ internal fun MobileArtistScreen(
     onAbout: (ArtistItem) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onSongMenu: (YTItem) -> Unit,
+    onError: (String) -> Unit,
     onBrowse: ((MobileBrowseDestination) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val subscription = remember(artistId) { ArtistSubscriptionState() }
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -263,11 +266,13 @@ internal fun MobileArtistScreen(
     val blockedVersion by BlockedContent.version.collectAsState()
 
     LaunchedEffect(artistId, reloadKey) {
+        val subscriptionRevision = subscription.revision
         isLoading = true
         loadError = null
         try {
             val result = GlobalYouTubeRepository.instance.getArtist(artistId)
             check(result.sections.isNotEmpty()) { "Artist load failed" }
+            subscription.applyBrowse((result.sections["header"]?.firstOrNull() as? ArtistItem)?.isSubscribed == true, subscriptionRevision)
             artistPage = result
         } catch (e: CancellationException) {
             throw e
@@ -344,6 +349,16 @@ internal fun MobileArtistScreen(
                             browse(MobileBrowseDestination(browseId, params, title))
                         }
                     },
+                isSubscribed = subscription.isSubscribed,
+                subscribeSuccessCount = subscription.subscribeSuccessCount,
+                showSubscribe = true,
+                onSubscribeClick = {
+                    subscription.toggle(
+                        scope,
+                        request = { GlobalYouTubeRepository.instance.subscribeChannel(artistId, it) },
+                        onError = { onError(errorText) },
+                    )
+                },
                 isSongLiked = { songId -> SongLikeState.isLiked(songId) },
                 onLikeSong = { SongLikeState.toggleLike(it) },
                 onBackClick = onBack,

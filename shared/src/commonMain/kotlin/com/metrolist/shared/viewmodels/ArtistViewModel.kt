@@ -45,6 +45,7 @@ class ArtistViewModel(
     private val scope: CoroutineScope,
     private val animatedArtworkService: AnimatedArtworkService,
 ) {
+    val subscription = ArtistSubscriptionState()
     private val _uiState = MutableStateFlow(ArtistUiState())
     private var loadGeneration = 0L
     private val tracksLoader = ArtistTracksLoader(artistId, scope, _uiState)
@@ -77,6 +78,7 @@ class ArtistViewModel(
             return
         }
 
+        val subscriptionRevision = subscription.revision
         val generation = ++loadGeneration
         val metadataToReload = tracksLoader.reset()
         scope.launch {
@@ -86,6 +88,7 @@ class ArtistViewModel(
                 if (generation != loadGeneration) return@launch
                 val filteredSections = visibleArtistSections(artistPage.sections, artistId)
                 val artistInfo = filteredSections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()
+                subscription.applyBrowse(artistInfo?.isSubscribed == true, subscriptionRevision)
                 _uiState.update { state ->
                     state.copy(
                         unfilteredSections = artistPage.sections,
@@ -116,10 +119,10 @@ class ArtistViewModel(
 
     fun loadItemMetadata(items: List<YTItem>) = tracksLoader.loadItemMetadata(items)
 
-    suspend fun subscribe(
-        channelId: String,
-        subscribe: Boolean,
-    ): Boolean = GlobalYouTubeRepository.instance.subscribeChannel(channelId, subscribe)
+    fun toggleSubscription(onError: suspend () -> Unit) {
+        val channelId = _uiState.value.artistInfo?.id ?: return
+        subscription.toggle(scope, { GlobalYouTubeRepository.instance.subscribeChannel(channelId, it) }, onError)
+    }
 
     fun refresh(onComplete: () -> Unit) = loadArtist(onComplete)
 

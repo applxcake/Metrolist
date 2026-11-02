@@ -146,6 +146,7 @@ import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.SubscribeConfetti
 import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
@@ -153,6 +154,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
+import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -199,6 +201,7 @@ fun ArtistScreen(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     headerWindowInsets: WindowInsets = WindowInsets.statusBars,
     isSubscribed: Boolean = false,
+    subscribeSuccessCount: Int = 0,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
     onUnblockClick: () -> Unit = {},
@@ -242,6 +245,7 @@ fun ArtistScreen(
                 contentPadding = contentPadding,
                 headerWindowInsets = headerWindowInsets,
                 isSubscribed = isSubscribed,
+                subscribeSuccessCount = subscribeSuccessCount,
                 showSubscribe = showSubscribe,
                 onSubscribeClick = onSubscribeClick,
                 onUnblockClick = onUnblockClick,
@@ -374,6 +378,7 @@ private fun ArtistScreenContent(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     headerWindowInsets: WindowInsets = WindowInsets.statusBars,
     isSubscribed: Boolean = false,
+    subscribeSuccessCount: Int = 0,
     showSubscribe: Boolean = false,
     onSubscribeClick: () -> Unit = {},
     onUnblockClick: () -> Unit = {},
@@ -404,6 +409,7 @@ private fun ArtistScreenContent(
                     isMedium = isMedium,
                     actionSize = actionSize,
                     isSubscribed = isSubscribed,
+                    subscribeSuccessCount = subscribeSuccessCount,
                     showSubscribe = showSubscribe,
                     onBackClick = onBackClick,
                     onMenuClick = onMenuClick,
@@ -566,6 +572,7 @@ private fun ArtistHeader(
     isMedium: Boolean,
     actionSize: ArtistActionSize,
     isSubscribed: Boolean,
+    subscribeSuccessCount: Int,
     showSubscribe: Boolean,
     onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)?,
@@ -613,6 +620,7 @@ private fun ArtistHeader(
                         isMedium = isMedium,
                         actionSize = actionSize,
                         isSubscribed = isSubscribed,
+                        subscribeSuccessCount = subscribeSuccessCount,
                         showSubscribe = showSubscribe,
                         onPlayAllClick = onPlayAllClick,
                         onShuffleClick = onShuffleClick,
@@ -777,6 +785,7 @@ private fun ArtistHeaderDetails(
     isMedium: Boolean,
     actionSize: ArtistActionSize,
     isSubscribed: Boolean,
+    subscribeSuccessCount: Int,
     showSubscribe: Boolean,
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
@@ -819,6 +828,7 @@ private fun ArtistHeaderDetails(
             size = actionSize,
             artist = artist,
             isSubscribed = isSubscribed,
+            subscribeSuccessCount = subscribeSuccessCount,
             showSubscribe = showSubscribe,
             unblockPadding = if (isWide) 20.dp else 14.dp,
             onPlayAllClick = onPlayAllClick,
@@ -839,6 +849,7 @@ private fun ArtistActionRow(
     size: ArtistActionSize,
     artist: ArtistItem,
     isSubscribed: Boolean,
+    subscribeSuccessCount: Int,
     showSubscribe: Boolean,
     unblockPadding: Dp,
     onPlayAllClick: () -> Unit,
@@ -874,23 +885,25 @@ private fun ArtistActionRow(
                     .toDp()
             }
         val menuWidth = if (!compact && onMenuClick != null) 56.dp else 0.dp
+        val connectedGap = 4.dp
+        // Leave room for press expansion without shrinking the separation below 16 dp.
+        val minimumSeparation = 28.dp
         val subscribeWidth =
             if (showSubscribe) {
-                (labelWidth(subscribeLabel) + 24.dp).coerceAtMost((maxWidth - menuWidth - 196.dp).coerceAtLeast(48.dp))
+                (labelWidth(subscribeLabel) + 24.dp).coerceAtMost(
+                    (maxWidth - menuWidth - 160.dp - minimumSeparation - connectedGap * 4).coerceAtLeast(48.dp),
+                )
             } else {
                 0.dp
             }
-        val playbackWidth = maxWidth - subscribeWidth - menuWidth - if (showSubscribe) 20.dp else 12.dp
+        val groupSpacing = connectedGap * if (showSubscribe) 4 else 2
+        val playbackWidth = maxWidth - menuWidth - subscribeWidth - groupSpacing - if (showSubscribe) minimumSeparation else 0.dp
         val radioLabelWidth = labelWidth(radioLabel) + 56.dp
-        val shuffleLabelWidth = labelWidth(shuffleLabel) + 56.dp
-        val labelShuffle = size == ArtistActionSize.Expanded && playbackWidth >= radioLabelWidth + shuffleLabelWidth + 128.dp
-        val shuffleWidth = if (labelShuffle) shuffleLabelWidth else rowHeight
-        val labelRadio = playbackWidth >= radioLabelWidth + shuffleWidth + 96.dp
-        val radioWidth = if (labelRadio) radioLabelWidth else 64.dp
-        val groupSpacing = if (showSubscribe) 12.dp else 8.dp
-        val availablePlayWidth = maxWidth - menuWidth - subscribeWidth - radioWidth - shuffleWidth - groupSpacing
-        val playWidth = if (compact) availablePlayWidth.coerceAtLeast(48.dp) else availablePlayWidth.coerceIn(48.dp, 200.dp)
-        val groupWidth = subscribeWidth + radioWidth + shuffleWidth + playWidth + groupSpacing
+        val shuffleWidth = rowHeight
+        val labelRadio = playbackWidth >= radioLabelWidth * 2 + 16.dp + shuffleWidth
+        val radioWidth = if (labelRadio) radioLabelWidth else rowHeight
+        val playWidth = (playbackWidth - radioWidth - shuffleWidth).coerceIn(64.dp, maxOf(160.dp, radioWidth + 16.dp))
+        val separation = maxWidth - menuWidth - subscribeWidth - radioWidth - shuffleWidth - playWidth - groupSpacing
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -899,7 +912,7 @@ private fun ArtistActionRow(
             ) {
                 ButtonGroup(
                     overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                    modifier = Modifier.weight(1f, fill = false).widthIn(max = groupWidth),
+                    modifier = Modifier.weight(1f),
                     expandedRatio = 1f,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -908,34 +921,43 @@ private fun ArtistActionRow(
                         customItem(
                             buttonGroupContent = {
                                 val interactionSource = remember { MutableInteractionSource() }
-                                FilledTonalToggleButton(
-                                    checked = isSubscribed,
-                                    onCheckedChange = { onSubscribeClick() },
-                                    interactionSource = interactionSource,
-                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).width(subscribeWidth).height(rowHeight),
-                                    shapes =
-                                        FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
-                                            shape = MaterialTheme.shapes.small,
-                                            checkedShape = MaterialTheme.shapes.medium,
-                                        ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp),
-                                    colors =
-                                        tonalColors.copy(
-                                            containerColor = subscribeColor,
-                                            contentColor = subscribeContentColor,
-                                            checkedContainerColor = subscribeColor,
-                                            checkedContentColor = subscribeContentColor,
-                                        ),
-                                ) {
-                                    Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Box(Modifier.animateWidth(interactionSource, 12.dp).width(subscribeWidth).height(rowHeight)) {
+                                    FilledTonalToggleButton(
+                                        checked = isSubscribed,
+                                        onCheckedChange = { onSubscribeClick() },
+                                        interactionSource = interactionSource,
+                                        modifier = Modifier.fillMaxSize(),
+                                        shapes =
+                                            FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
+                                                shape = MaterialTheme.shapes.small,
+                                                checkedShape = MaterialTheme.shapes.medium,
+                                            ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        colors =
+                                            tonalColors.copy(
+                                                containerColor = subscribeColor,
+                                                contentColor = subscribeContentColor,
+                                                checkedContainerColor = subscribeColor,
+                                                checkedContentColor = subscribeContentColor,
+                                            ),
+                                    ) {
+                                        Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    SubscribeConfetti(subscribeSuccessCount, Modifier.matchParentSize())
                                 }
                             },
                             menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
                         )
                     }
+                    if (showSubscribe) {
+                        customItem(
+                            buttonGroupContent = { Spacer(Modifier.width(separation)) },
+                            menuContent = {},
+                        )
+                    }
                     listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
                         val onClick = if (index == 0) onMixClick else onShuffleClick
-                        val showLabel = if (index == 0) labelRadio else labelShuffle
+                        val showLabel = index == 0 && labelRadio
                         customItem(
                             buttonGroupContent = {
                                 val interactionSource = remember { MutableInteractionSource() }
@@ -943,7 +965,7 @@ private fun ArtistActionRow(
                                     if (index == 0) {
                                         ButtonGroupDefaults.connectedLeadingButtonShapes()
                                     } else {
-                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        ButtonGroupDefaults.connectedMiddleButtonShapes()
                                     }
                                 FilledTonalButton(
                                     onClick = onClick,
@@ -973,22 +995,15 @@ private fun ArtistActionRow(
                     customItem(
                         buttonGroupContent = {
                             val interactionSource = remember { MutableInteractionSource() }
+                            val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
                             Button(
                                 onClick = onPlayAllClick,
                                 interactionSource = interactionSource,
                                 modifier = Modifier.animateWidth(interactionSource, 12.dp).width(playWidth).height(rowHeight),
-                                shapes = ButtonDefaults.shapes(),
-                                contentPadding = PaddingValues(horizontal = if (compact) 0.dp else 12.dp),
+                                shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                contentPadding = PaddingValues(0.dp),
                             ) {
-                                Icon(
-                                    MetrolistIcons.Default.PlayArrow,
-                                    if (compact) stringResource(Res.string.artist_play_all) else null,
-                                    Modifier.size(if (compact) 32.dp else 28.dp),
-                                )
-                                if (!compact) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(Res.string.play), style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
                             }
                         },
                         menuContent = {
@@ -1060,6 +1075,7 @@ private fun ArtistSectionContent(
             .size > 1
     val release = (items.singleOrNull() as? AlbumItem)?.takeIf { isLatestRelease }
     if (release != null) {
+        val menuLabel = stringResource(Res.string.more_options)
         val imageSize = if (isSpacious) 180.dp else 135.dp
         Surface(
             modifier = if (isWide) Modifier.padding(horizontal = 24.dp).fillMaxWidth() else artistCardModifier(false),
@@ -1070,11 +1086,12 @@ private fun ArtistSectionContent(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .artworkMenuActions({ onItemLongClick(release) }, menuLabel)
                         .combinedClickable(
                             onClick = { onItemClick(release) },
                             onLongClick = { onItemLongClick(release) },
-                        ).onSecondaryClick { onItemLongClick(release) }
-                        .padding(16.dp),
+                            onLongClickLabel = menuLabel,
+                        ).padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 AsyncImage(
@@ -1109,9 +1126,6 @@ private fun ArtistSectionContent(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(Res.string.play))
                             }
-                        }
-                        IconButton(onClick = { onItemLongClick(release) }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                         }
                     }
                 }
