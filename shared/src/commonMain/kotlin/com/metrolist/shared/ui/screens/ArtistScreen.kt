@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,8 +41,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalToggleButton
@@ -50,8 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -131,6 +132,7 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.displayName
@@ -144,6 +146,7 @@ import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -884,85 +887,114 @@ private fun ArtistActionRow(
         val shuffleWidth = if (labelShuffle) shuffleLabelWidth else rowHeight
         val labelRadio = playbackWidth >= radioLabelWidth + shuffleWidth + 96.dp
         val radioWidth = if (labelRadio) radioLabelWidth else 64.dp
+        val groupSpacing = if (showSubscribe) 12.dp else 8.dp
+        val availablePlayWidth = maxWidth - menuWidth - subscribeWidth - radioWidth - shuffleWidth - groupSpacing
+        val playWidth = if (compact) availablePlayWidth.coerceAtLeast(48.dp) else availablePlayWidth.coerceIn(48.dp, 200.dp)
+        val groupWidth = subscribeWidth + radioWidth + shuffleWidth + playWidth + groupSpacing
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (showSubscribe) {
-                    FilledTonalToggleButton(
-                        checked = isSubscribed,
-                        onCheckedChange = { onSubscribeClick() },
-                        modifier = Modifier.width(subscribeWidth).height(rowHeight),
-                        shapes =
-                            FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
-                                shape = MaterialTheme.shapes.medium,
-                                checkedShape = CircleShape,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        colors =
-                            tonalColors.copy(
-                                containerColor = subscribeColor,
-                                contentColor = subscribeContentColor,
-                                checkedContainerColor = subscribeColor,
-                                checkedContentColor = subscribeContentColor,
-                            ),
-                    ) {
-                        Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ButtonGroup(
+                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                    modifier = Modifier.weight(1f, fill = false).widthIn(max = groupWidth),
+                    expandedRatio = 1f,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showSubscribe) {
+                        customItem(
+                            buttonGroupContent = {
+                                val interactionSource = remember { MutableInteractionSource() }
+                                FilledTonalToggleButton(
+                                    checked = isSubscribed,
+                                    onCheckedChange = { onSubscribeClick() },
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).width(subscribeWidth).height(rowHeight),
+                                    shapes =
+                                        FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
+                                            shape = MaterialTheme.shapes.small,
+                                            checkedShape = MaterialTheme.shapes.medium,
+                                        ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    colors =
+                                        tonalColors.copy(
+                                            containerColor = subscribeColor,
+                                            contentColor = subscribeContentColor,
+                                            checkedContainerColor = subscribeColor,
+                                            checkedContentColor = subscribeContentColor,
+                                        ),
+                                ) {
+                                    Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            },
+                            menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
+                        )
                     }
-                }
-                SplitButtonLayout(
-                    modifier = Modifier.height(rowHeight),
-                    leadingButton = {
-                        SplitButtonDefaults.LeadingButton(
-                            onClick = onMixClick,
-                            modifier = Modifier.width(radioWidth).height(rowHeight),
-                            shapes = SplitButtonDefaults.leadingButtonShapesFor(rowHeight),
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                            contentPadding = PaddingValues(horizontal = if (labelRadio) 12.dp else 0.dp),
-                        ) {
-                            Icon(MetrolistIcons.Outlined.Sensors, if (labelRadio) null else radioLabel, Modifier.size(24.dp))
-                            if (labelRadio) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(radioLabel, style = textStyle, maxLines = 1)
+                    listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
+                        val onClick = if (index == 0) onMixClick else onShuffleClick
+                        val showLabel = if (index == 0) labelRadio else labelShuffle
+                        customItem(
+                            buttonGroupContent = {
+                                val interactionSource = remember { MutableInteractionSource() }
+                                val shapes =
+                                    if (index == 0) {
+                                        ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    } else {
+                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    }
+                                FilledTonalButton(
+                                    onClick = onClick,
+                                    interactionSource = interactionSource,
+                                    modifier =
+                                        Modifier
+                                            .animateWidth(interactionSource, 12.dp)
+                                            .width(if (index == 0) radioWidth else shuffleWidth)
+                                            .height(rowHeight),
+                                    shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                    contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
+                                ) {
+                                    Icon(
+                                        if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Default.Shuffle,
+                                        if (showLabel) null else label,
+                                        Modifier.size(24.dp),
+                                    )
+                                    if (showLabel) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            },
+                            menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = onClick) },
+                        )
+                    }
+                    customItem(
+                        buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Button(
+                                onClick = onPlayAllClick,
+                                interactionSource = interactionSource,
+                                modifier = Modifier.animateWidth(interactionSource, 12.dp).width(playWidth).height(rowHeight),
+                                shapes = ButtonDefaults.shapes(),
+                                contentPadding = PaddingValues(horizontal = if (compact) 0.dp else 12.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.PlayArrow,
+                                    if (compact) stringResource(Res.string.artist_play_all) else null,
+                                    Modifier.size(if (compact) 32.dp else 28.dp),
+                                )
+                                if (!compact) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(Res.string.play), style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
-                        }
-                    },
-                    trailingButton = {
-                        SplitButtonDefaults.TrailingButton(
-                            onClick = onShuffleClick,
-                            modifier = Modifier.width(shuffleWidth).height(rowHeight),
-                            shapes = SplitButtonDefaults.trailingButtonShapesFor(rowHeight),
-                            colors = ButtonDefaults.filledTonalButtonColors(),
-                            contentPadding = PaddingValues(horizontal = if (labelShuffle) 12.dp else 0.dp),
-                        ) {
-                            Icon(MetrolistIcons.Default.Shuffle, if (labelShuffle) null else shuffleLabel, Modifier.size(24.dp))
-                            if (labelShuffle) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(shuffleLabel, style = textStyle, maxLines = 1)
-                            }
-                        }
-                    },
-                )
-                if (compact) {
-                    FilledIconButton(
-                        onClick = onPlayAllClick,
-                        modifier = Modifier.weight(1f).height(rowHeight),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
-                    }
-                } else {
-                    Button(
-                        onClick = onPlayAllClick,
-                        modifier = Modifier.weight(1f, fill = false).widthIn(min = 128.dp, max = 200.dp).height(rowHeight),
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(28.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.play), style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                        },
+                        menuContent = {
+                            DropdownMenuItem(text = { Text(stringResource(Res.string.artist_play_all)) }, onClick = onPlayAllClick)
+                        },
+                    )
                 }
                 if (!compact && onMenuClick != null) {
                     FilledTonalIconButton(
@@ -1085,6 +1117,18 @@ private fun ArtistSectionContent(
                 }
             }
         }
+    } else if (isVideo || items.isVideoShelf()) {
+        VideoShelf(
+            items = items,
+            onItemClick = onItemClick,
+            onItemLongClick = onItemLongClick,
+            isWide = isSpacious,
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            currentSongId = currentSongId,
+            isPlaying = isPlaying,
+            onItemsVisible = onItemsVisible,
+            continuationContent = continuationContent,
+        )
     } else if (isLibrary) {
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
         HorizontalMultiBrowseCarousel(
@@ -1116,7 +1160,7 @@ private fun ArtistSectionContent(
                 )
             }
         }
-    } else if (!isVideo && items.all { it is SongItem }) {
+    } else if (items.all { it is SongItem }) {
         @Composable
         fun SongRows(songs: List<YTItem>) {
             LaunchedEffect(songs.map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(songs) }
@@ -1174,9 +1218,7 @@ private fun ArtistSectionContent(
         }
     } else {
         val imageSize =
-            if (isVideo) {
-                if (isSpacious) 320.dp else 280.dp
-            } else if (isWide) {
+            if (isWide) {
                 200.dp
             } else if (isMedium) {
                 150.dp
@@ -1201,7 +1243,6 @@ private fun ArtistSectionContent(
                         onLongClick = { onItemLongClick(item) },
                         onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                         imageSize = imageSize,
-                        artworkAspectRatio = if (isVideo) 16f / 9f else null,
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,

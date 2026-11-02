@@ -8,6 +8,8 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_OMV
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -25,8 +27,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ArtistDetailsTest {
     @BeforeTest
@@ -192,6 +196,38 @@ class ArtistDetailsTest {
         assertEquals("De tu biblioteca", page.librarySection)
         assertEquals(setOf("Vídeos", "Actuaciones en directo", "Clips"), page.videoSections)
         assertNull(page.copy(sectionBrowseIds = emptyMap()).librarySection)
+    }
+
+    @Test
+    fun videoShelvesRequireEveryItemToBeAVideo() {
+        val track = SongItem("audio", "Track", null, emptyList(), null, musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
+        val videos =
+            listOf("MUSIC_VIDEO_TYPE_OMV", "MUSIC_VIDEO_TYPE_LIVE", "MUSIC_VIDEO_TYPE_UGC", "MUSIC_VIDEO_TYPE_VIDEO")
+                .mapIndexed { index, type -> track.copy(id = "video$index", musicVideoType = type) }
+        assertTrue(videos.isVideoShelf())
+        videos.forEach { assertTrue(listOf(it).isVideoShelf()) }
+        assertFalse(emptyList<YTItem>().isVideoShelf())
+        assertFalse((videos + track).isVideoShelf())
+        assertFalse((videos + ArtistItem("artist", "Artist", null)).isVideoShelf())
+        assertFalse((videos + track.copy(musicVideoType = null)).isVideoShelf())
+        assertFalse(listOf(track.copy(musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")).isVideoShelf())
+        assertFalse(listOf(videos.first().copy(isUploaded = true)).isVideoShelf())
+    }
+
+    @Test
+    fun artistVideoHintsCannotOverrideExplicitAudioOrUploadedItems() {
+        val untyped = SongItem("unknown", "Track", null, emptyList(), null)
+        val video = untyped.copy(id = "video", musicVideoType = MUSIC_VIDEO_TYPE_OMV)
+        val audio = untyped.copy(id = "audio", musicVideoType = "MUSIC_VIDEO_TYPE_ATV")
+        assertTrue(listOf(untyped, video).isVideoShelf(allowUntypedSongs = true))
+        assertFalse(listOf(audio, video).isVideoShelf(allowUntypedSongs = true))
+        assertFalse(listOf(untyped.copy(isUploaded = true)).isVideoShelf(allowUntypedSongs = true))
+        val page =
+            ArtistPageResult(
+                sections = mapOf("Mixed" to listOf(audio, video)),
+                sectionBrowseIds = mapOf("Mixed" to ("VLOLmixed" to null)),
+            )
+        assertEquals(emptySet(), page.videoSections)
     }
 
     @Test

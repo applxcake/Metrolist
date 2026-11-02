@@ -61,10 +61,12 @@ import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
+import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
@@ -293,29 +295,43 @@ fun BrowseContent(
                                     )
                                 }
                             }
-                            val isList = section.isListStyle || section.items.all { it is SongItem || it is EpisodeItem }
-                            itemsIndexed(
-                                items = section.items,
-                                key = { index, item -> "section_${sectionIndex}_${item.id}_$index" },
-                                span = { _, _ -> GridItemSpan(if (isList) maxLineSpan else 1) },
-                                contentType = { _, item -> item::class },
-                            ) { _, item ->
-                                if (isList) {
-                                    YTListItem(
-                                        item = item,
-                                        onClick = { onItemClick(item, songs) },
-                                        onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem }?.let { callback -> { callback(item) } },
+                            if (section.items.isVideoShelf()) {
+                                item(key = "section_${sectionIndex}_videos", span = { GridItemSpan(maxLineSpan) }) {
+                                    VideoShelf(
+                                        items = section.items,
+                                        onItemClick = { onItemClick(it, songs) },
+                                        onItemLongClick = onItemLongClick,
+                                        contentPadding = PaddingValues(0.dp),
                                     )
-                                } else {
-                                    YTGridItem(
-                                        item = item,
-                                        onClick = { onItemClick(item, songs) },
-                                        onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-                                        onShowMenu = onItemLongClick?.takeIf { item is AlbumItem },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        fillWidth = true,
-                                    )
+                                }
+                            } else {
+                                val isList = section.isListStyle || section.items.all { it is SongItem || it is EpisodeItem }
+                                itemsIndexed(
+                                    items = section.items,
+                                    key = { index, item -> "section_${sectionIndex}_${item.id}_$index" },
+                                    span = { _, _ -> GridItemSpan(if (isList) maxLineSpan else 1) },
+                                    contentType = { _, item -> item::class },
+                                ) { _, item ->
+                                    if (isList) {
+                                        YTListItem(
+                                            item = item,
+                                            onClick = { onItemClick(item, songs) },
+                                            onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                            onShowMenu =
+                                                onItemLongClick?.takeIf { item is AlbumItem }?.let { callback ->
+                                                    { callback(item) }
+                                                },
+                                        )
+                                    } else {
+                                        YTGridItem(
+                                            item = item,
+                                            onClick = { onItemClick(item, songs) },
+                                            onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                                            onShowMenu = onItemLongClick?.takeIf { item is AlbumItem },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            fillWidth = true,
+                                        )
+                                    }
                                 }
                             }
                         }

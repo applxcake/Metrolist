@@ -174,9 +174,11 @@ fun Modifier.cursorContextMenu(
         .onSecondaryClick(if (openOnSecondaryClick) state::open else null)
 
 @Composable
-fun Modifier.artworkMenuActions(onShowMenu: (() -> Unit)?): Modifier {
+fun Modifier.artworkMenuActions(
+    onShowMenu: (() -> Unit)?,
+    label: String = stringResource(Res.string.more_options),
+): Modifier {
     if (onShowMenu == null) return this
-    val label = stringResource(Res.string.more_options)
     return onPreviewKeyEvent { event ->
         val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
         if (event.type == KeyEventType.KeyDown && opensMenu) {

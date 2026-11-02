@@ -65,12 +65,14 @@ import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
+import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -301,7 +303,7 @@ fun LazyListScope.renderHomeShelves(
     isWide: Boolean = false,
 ) {
     shelves.forEach { shelf ->
-        if (shelf.style == HomeShelfStyle.SONG_LIST) {
+        if (shelf.style == HomeShelfStyle.SONG_LIST && !shelf.items.isVideoShelf()) {
             item(key = shelf.key, contentType = "home_list_header") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
@@ -416,6 +418,20 @@ internal fun DefaultHomeShelf(
     Column(Modifier.fillMaxWidth()) {
         HomeShelfHeader(shelf, shuffleLabel, onItemClick, onShuffleSongs, onLibraryClick, onLocalShelfClick, isItemEnabled, isWide)
 
+        if (shelf.style != HomeShelfStyle.SPEED_DIAL && shelf.items.isVideoShelf()) {
+            VideoShelf(
+                items = shelf.items,
+                onItemClick = onItemClick,
+                onItemLongClick = onItemLongClick,
+                isWide = isWide,
+                currentSongId = activeSongId,
+                isPlaying = isPlaying,
+                isItemEnabled = isItemEnabled,
+                onArtistClick = onArtistClick,
+                onAlbumClick = onAlbumClick,
+            )
+            return@Column
+        }
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
                 HomeCarouselShelf(

@@ -409,6 +409,7 @@ fun YTGridItem(
     clickableMetadata: Boolean = true,
     enabled: Boolean = true,
     onAlbumPlay: (() -> Unit)? = null,
+    menuActionLabel: String = stringResource(Res.string.more_options),
 ) {
     val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
@@ -433,7 +434,7 @@ fun YTGridItem(
             modifier
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(gridCellShape())
-                .artworkMenuActions(onMenuClick)
+                .artworkMenuActions(onMenuClick, menuActionLabel)
                 .combinedClickable(
                     // Keep the menu reachable when playback is unavailable.
                     enabled = enabled || onMenuClick != null,
@@ -444,6 +445,7 @@ fun YTGridItem(
                         }
                     },
                     onLongClick = onLongClick ?: onMenuClick,
+                    onLongClickLabel = menuActionLabel,
                 ).padding(inset)
                 .padding(contentPadding),
     ) {

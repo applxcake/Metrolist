@@ -264,6 +264,14 @@ data class PodcastPage(
     val continuation: String? get() = continuations.firstOrNull()
 }
 
+/** Artist video shelves can omit item types; other shelves require explicit video metadata. */
+fun List<YTItem>.isVideoShelf(allowUntypedSongs: Boolean = false): Boolean =
+    isNotEmpty() &&
+        all {
+            it is SongItem && !it.isUploaded &&
+                (it.isVideoSong || (allowUntypedSongs && it.musicVideoType.isNullOrBlank()))
+        }
+
 /** Result of loading an artist page, including per-section "view all" browse IDs. */
 data class ArtistPageResult(
     val sections: Map<String, List<YTItem>>,
@@ -277,9 +285,12 @@ data class ArtistPageResult(
         get() =
             sections
                 .filter { (title, items) ->
-                    title != librarySection && title != topTracksSection && items.isNotEmpty() &&
-                        items.all { it is SongItem } &&
-                        (items.any { (it as SongItem).isVideoSong } || sectionBrowseIds[title]?.first?.startsWith("VLOL") == true)
+                    title != librarySection && title != topTracksSection &&
+                        items.isVideoShelf(
+                            allowUntypedSongs =
+                                items.any { it is SongItem && it.isVideoSong } ||
+                                    sectionBrowseIds[title]?.first?.startsWith("VLOL") == true,
+                        )
                 }.keys
 
     // Video shelves can use the same playlist browse-ID prefix as the primary track shelf.

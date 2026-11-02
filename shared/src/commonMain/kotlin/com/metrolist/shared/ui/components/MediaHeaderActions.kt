@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -121,6 +122,7 @@ fun MediaHeaderActions(
                 actions.forEachIndexed { index, action ->
                     customItem(
                         buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
                             val shapes =
                                 when {
                                     actions.size == 1 -> ToggleButtonDefaults.shapesFor(buttonHeight)
@@ -132,7 +134,8 @@ fun MediaHeaderActions(
                                 ToggleButton(
                                     checked = action.checked,
                                     onCheckedChange = { action.onClick() },
-                                    modifier = Modifier.height(buttonHeight).width(48.dp),
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).height(buttonHeight).width(48.dp),
                                     shapes = shapes,
                                     contentPadding = PaddingValues(0.dp),
                                 ) {
@@ -141,7 +144,8 @@ fun MediaHeaderActions(
                             } else {
                                 FilledTonalButton(
                                     onClick = action.onClick,
-                                    modifier = Modifier.height(buttonHeight).width(48.dp),
+                                    interactionSource = interactionSource,
+                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).height(buttonHeight).width(48.dp),
                                     shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
                                     contentPadding = PaddingValues(0.dp),
                                 ) {

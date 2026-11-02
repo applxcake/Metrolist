@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -50,6 +52,7 @@ fun MediaPlaybackButtons(
         labels.forEachIndexed { index, label ->
             customItem(
                 buttonGroupContent = {
+                    val interactionSource = remember { MutableInteractionSource() }
                     val showLabel = index == 1 && showShuffleLabel
                     val shapes =
                         when (index) {
@@ -59,7 +62,14 @@ fun MediaPlaybackButtons(
                         }.withStaticCorners()
                     Button(
                         onClick = callbacks[index],
-                        modifier = Modifier.height(buttonHeight).then(if (showLabel) Modifier else Modifier.width(48.dp)),
+                        interactionSource = interactionSource,
+                        modifier =
+                            Modifier
+                                .animateWidth(
+                                    interactionSource,
+                                    12.dp,
+                                ).height(buttonHeight)
+                                .then(if (showLabel) Modifier else Modifier.width(48.dp)),
                         shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
                         contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
                     ) {

@@ -118,6 +118,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterAvailableSearchFilters
+import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
@@ -130,6 +131,7 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
+import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
@@ -444,22 +446,33 @@ private fun SearchEmptyState(
                             text = text,
                         )
                         Spacer(Modifier.height(12.dp))
-                        val recentSearchState = rememberLazyListState()
-                        LazyRow(
-                            state = recentSearchState,
-                            modifier = Modifier.focusGroup().focusRestorer().carouselScroll(recentSearchState),
-                            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                        ) {
-                            items(recentSearchItems.take(10), key = { it.id }) { item ->
-                                RecentSearchItemCard(
-                                    item = item,
-                                    text = text,
-                                    onClick = { onRecentItemClick(item) },
-                                    onLongClickLabel = text.removeRecentSearchItemAction,
-                                    onLongClick = { recentItemToRemove = item },
-                                    isWide = isWide,
-                                )
+                        if (recentSearchItems.isVideoShelf()) {
+                            VideoShelf(
+                                items = recentSearchItems.take(10),
+                                onItemClick = onRecentItemClick,
+                                onItemLongClick = { recentItemToRemove = it },
+                                menuActionLabel = text.removeRecentSearchItemAction,
+                                isWide = isWide,
+                                modifier = Modifier.focusGroup().focusRestorer(),
+                            )
+                        } else {
+                            val recentSearchState = rememberLazyListState()
+                            LazyRow(
+                                state = recentSearchState,
+                                modifier = Modifier.focusGroup().focusRestorer().carouselScroll(recentSearchState),
+                                horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 12.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                            ) {
+                                items(recentSearchItems.take(10), key = { it.id }) { item ->
+                                    RecentSearchItemCard(
+                                        item = item,
+                                        text = text,
+                                        onClick = { onRecentItemClick(item) },
+                                        onLongClickLabel = text.removeRecentSearchItemAction,
+                                        onLongClick = { recentItemToRemove = item },
+                                        isWide = isWide,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1868,7 +1881,18 @@ private fun SearchResultGroup(
             SectionHeader(title = title, isWide = isWide)
         }
 
-        if (isTopResults && items.isNotEmpty()) {
+        if (title != null && items.isVideoShelf()) {
+            VideoShelf(
+                items = items,
+                onItemClick = onItemClick,
+                onItemLongClick = onItemLongClick,
+                isWide = isWide,
+                currentSongId = currentSongId,
+                isPlaying = isPlaying,
+                onArtistClick = onArtistClick,
+                onAlbumClick = onAlbumClick,
+            )
+        } else if (isTopResults && items.isNotEmpty()) {
             val mainItem = items.first()
             val relatedItems = items.drop(1).take(3)
 
