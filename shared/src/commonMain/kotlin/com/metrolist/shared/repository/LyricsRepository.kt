@@ -27,6 +27,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.getSystemLanguage
 import com.metrolist.shared.utils.systemCountryCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -39,7 +40,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -239,6 +242,7 @@ class LyricsRepository(
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val prepareJapaneseDictionary: suspend () -> Boolean = ::prepareJapaneseRomanizer,
+    private val providerResultsDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -459,23 +463,35 @@ class LyricsRepository(
     ): Flow<LyricsProviderResult> =
         flow {
             val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-            for (provider in providers) {
-                for (result in fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)) {
-                    val document = LyricsUtils.parseMlxDocument(result.lyrics)
-                    val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
-                    if (!usableProviderLyrics(parsed)) continue
+            coroutineScope {
+                val semaphore = Semaphore(3)
+                val fetches =
+                    providers.map { provider ->
+                        async {
+                            semaphore.withPermit {
+                                fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)
+                            }
+                        }
+                    }
+                // Fetch concurrently, but retain the configured order in the source picker.
+                providers.zip(fetches).forEach { (provider, fetch) ->
+                    for (result in fetch.await()) {
+                        val document = LyricsUtils.parseMlxDocument(result.lyrics)
+                        val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
+                        if (!usableProviderLyrics(parsed)) continue
 
-                    emit(
-                        LyricsProviderResult(
-                            provider = provider,
-                            providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
-                            lyrics = result.lyrics,
-                            timingKind = lyricsTimingKind(parsed),
-                        ),
-                    )
+                        emit(
+                            LyricsProviderResult(
+                                provider = provider,
+                                providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
+                                lyrics = result.lyrics,
+                                timingKind = lyricsTimingKind(parsed),
+                            ),
+                        )
+                    }
                 }
             }
-        }.flowOn(Dispatchers.Default)
+        }.flowOn(providerResultsDispatcher)
 
     suspend fun getProviderResults(
         videoId: String,

@@ -1,7 +1,10 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.innertubex.models.YouTubeClient
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -11,9 +14,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class YouTubeLyricsProviderTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun returnsSyncedLyricsWhenTimedLyricsDataIsPresent() =
-        runBlocking {
+    fun returnsSyncedLyricsWhileFetchingSongwritersConcurrently() =
+        runTest {
             val watchNextJson =
                 """
                 {
@@ -89,7 +93,11 @@ class YouTubeLyricsProviderTest {
                 object : YouTubeLyricsApi {
                     override suspend fun watchNext(videoId: String): JsonObject = Json.parseToJsonElement(watchNextJson).jsonObject
 
-                    override suspend fun browse(browseId: String): JsonObject = JsonObject(emptyMap())
+                    override suspend fun browse(browseId: String): JsonObject {
+                        assertEquals("MPTCtest_video_id", browseId)
+                        delay(1_000)
+                        error("Optional songwriter request failed")
+                    }
 
                     override suspend fun browse(
                         client: YouTubeClient,
@@ -98,6 +106,7 @@ class YouTubeLyricsProviderTest {
                         assertEquals(YouTubeLyricsProvider.ANDROID_MUSIC_LYRICS_CLIENT.clientName, client.clientName)
                         assertEquals(YouTubeLyricsProvider.ANDROID_MUSIC_LYRICS_CLIENT.clientVersion, client.clientVersion)
                         assertEquals("MPLYt_test_123", browseId)
+                        delay(2_000)
                         return Json.parseToJsonElement(androidTimedLyricsJson).jsonObject
                     }
 
@@ -111,6 +120,7 @@ class YouTubeLyricsProviderTest {
             val provider = YouTubeLyricsProvider(api)
             val mlx = provider.getLyrics("test_video_id")
 
+            assertEquals(2_000L, testScheduler.currentTime)
             assertNotNull(mlx)
             assertTrue(mlx.contains("[00:00.000~00:13.520]♪"))
             assertTrue(mlx.contains("[00:13.520~00:16.240]Yeah"))

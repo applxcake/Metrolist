@@ -7,6 +7,8 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.innertubex.models.YouTubeClient
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -29,15 +31,19 @@ class YouTubeLyricsProvider(
             val nextResponse = youtubeLyricsApi.watchNext(videoId)
             val lyricsEndpointId = extractLyricsEndpointId(nextResponse) ?: return null
 
-            val androidResult =
-                runCatching {
-                    youtubeLyricsApi.browse(ANDROID_MUSIC_LYRICS_CLIENT, lyricsEndpointId)
-                }.onFailure { if (it is CancellationException) throw it }
+            val (androidResult, songwriters) =
+                coroutineScope {
+                    val songwriters = async { getSongwriters(videoId) }
+                    val lyrics =
+                        runCatching {
+                            youtubeLyricsApi.browse(ANDROID_MUSIC_LYRICS_CLIENT, lyricsEndpointId)
+                        }.onFailure { if (it is CancellationException) throw it }
+                    lyrics to songwriters.await()
+                }
             val androidResponse = androidResult.getOrNull()
 
             val timedLines = androidResponse?.let(::extractTimedLyrics).orEmpty()
             val hasTimings = timedLines.any { it.startMs > 0L || it.endMs > 0L }
-            val songwriters = getSongwriters(videoId)
 
             if (hasTimings) {
                 MlxBuilder()
