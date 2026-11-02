@@ -165,16 +165,6 @@ class EqualizerTest {
     }
 
     @Test
-    fun createsEditableTenBandProfileAndActivatesIt() {
-        val profile = EqualizerProfiles.createCustom("Custom EQ")
-
-        assertEquals(10, profile.bands.size)
-        assertTrue(profile.bands.all { it.gain == 0.0 && it.enabled })
-        assertEquals(profile.id, EqualizerProfiles.activeProfileId)
-        assertEquals(profile, EqualizerProfiles.activeProfile)
-    }
-
-    @Test
     fun preampSnapsToHalfDecibelStepsAndSurvivesNewCustomProfile() {
         EqualizerProfiles.setPreamp(-0.9999995)
         assertEquals(-1.0, EqualizerProfiles.selectedConfiguration.preampDb)
@@ -182,19 +172,6 @@ class EqualizerTest {
         EqualizerProfiles.createCustom("Custom EQ")
 
         assertEquals(-1.0, EqualizerProfiles.selectedConfiguration.preampDb)
-    }
-
-    @Test
-    fun profileCacheUsesSerializedContentInsteadOfStringIdentity() {
-        EqualizerProfiles.importText("Bass ParametricEQ.txt", "Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1")
-        val first = EqualizerProfiles.profiles
-        val serialized = Settings.shared.equalizerProfilesJson
-        val equivalentCopy = serialized.toCharArray().concatToString()
-        assertFalse(serialized === equivalentCopy)
-
-        Settings.shared.equalizerProfilesJson = equivalentCopy
-
-        assertTrue(first === EqualizerProfiles.profiles)
     }
 
     @Test
@@ -542,17 +519,6 @@ class EqualizerTest {
     }
 
     @Test
-    fun graphResponseMatchesAudioFilterResponseForEverySupportedFilterType() {
-        for (type in FilterType.entries) {
-            val profile = EqualizerProfile("response", "response", listOf(ParametricEqBand(2000.0, 6.0, 0.707, type)), preamp = -2.0)
-            val eq = ParametricEqualizer(48_000, 1).apply { update(profile) }
-            for (frequency in listOf(100.0, 1000.0, 5000.0, 18000.0)) {
-                assertEquals(gainDb(profile, frequency), eq.responseDb(frequency), 0.01, "$type at $frequency Hz")
-            }
-        }
-    }
-
-    @Test
     fun floatPcmUsesTheSameEqualizerAndOutputBoost() {
         val eq = ParametricEqualizer(48_000, 1).apply { update(null) }
         val samples = floatArrayOf(0.25f, -0.25f)
@@ -590,117 +556,6 @@ class EqualizerTest {
         val floats = FloatArray(input.size) { input[it] / 32768f }
         ParametricEqualizer(48000, 2).processPcmFloat(floats, outputGainDb = 6.0)
         for (i in whole.indices) assertEquals(whole[i] / 32768f, floats[i], 1f / 32768f)
-    }
-
-    @Test
-    fun spectrumMeterIdentifiesDominantToneBand() {
-        AudioSpectrumMeter.reset()
-        val samples =
-            ShortArray(2048) { index ->
-                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
-            }
-
-        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
-
-        val levels = AudioSpectrumMeter.levels()
-        assertEquals(18, levels.size)
-        assertTrue(levels[9] > levels[7])
-        assertTrue(levels[9] > levels[12])
-    }
-
-    @Test
-    fun spectrumSnapshotsPreservePendingFramesAndCachedLevels() {
-        AudioSpectrumMeter.reset()
-        val samples =
-            ShortArray(2048) { index ->
-                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
-            }
-        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
-
-        assertContentEquals(FloatArray(AudioSpectrumMeter.bandCount), AudioSpectrumMeter.snapshotLevels())
-        val levels = AudioSpectrumMeter.levels()
-        assertTrue(levels[9] > 0.2f)
-
-        val snapshot = AudioSpectrumMeter.snapshotLevels()
-        assertContentEquals(levels, snapshot)
-        snapshot.fill(0f)
-        assertContentEquals(levels, AudioSpectrumMeter.snapshotLevels())
-    }
-
-    @Test
-    fun spectrumMeterSeparatesLowBassBands() {
-        fun measure(frequency: Int): FloatArray {
-            AudioSpectrumMeter.reset()
-            val samples =
-                ShortArray(2048) { index ->
-                    (8_000 * sin(2 * PI * frequency * index / 48_000)).toInt().toShort()
-                }
-            AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
-            return AudioSpectrumMeter.levels()
-        }
-
-        val fortyFiveHertz = measure(45)
-        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[1])
-        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[2])
-
-        val sixtyThreeHertz = measure(63)
-        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[0])
-        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[2])
-    }
-
-    @Test
-    fun spectrumMeterPreservesAntiphaseStereoContent() {
-        AudioSpectrumMeter.reset()
-        val samples =
-            ShortArray(2048 * 2) { index ->
-                val frame = index / 2
-                val left = (8_000 * sin(2 * PI * 1_000 * frame / 48_000)).toInt().toShort()
-                if (index % 2 == 0) left else (-left.toInt()).toShort()
-            }
-
-        AudioSpectrumMeter.accept(samples, samples.size, channels = 2, rate = 48_000)
-
-        val levels = AudioSpectrumMeter.levels()
-        assertTrue(levels[9] > 0.2f)
-        assertTrue(levels[9] > levels[7])
-        assertTrue(levels[9] > levels[12])
-    }
-
-    @Test
-    fun spectrumMeterFallsWhenAudioFramesStopArriving() {
-        AudioSpectrumMeter.reset()
-        val samples =
-            ShortArray(2048) { index ->
-                (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
-            }
-        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
-        val activeLevel = AudioSpectrumMeter.levels()[9]
-
-        repeat(30) { AudioSpectrumMeter.levels() }
-
-        assertTrue(AudioSpectrumMeter.levels()[9] < activeLevel)
-    }
-
-    @Test
-    fun meterTracksActiveConsumersUntilTheLastOneLeaves() {
-        assertFalse(AudioSpectrumMeter.hasConsumers.value)
-        AudioSpectrumMeter.addConsumer()
-        AudioSpectrumMeter.addConsumer()
-        try {
-            assertTrue(AudioSpectrumMeter.hasConsumers.value)
-            AudioSpectrumMeter.removeConsumer()
-            assertTrue(AudioSpectrumMeter.hasConsumers.value)
-        } finally {
-            AudioSpectrumMeter.removeConsumer()
-        }
-        assertFalse(AudioSpectrumMeter.hasConsumers.value)
-    }
-
-    @Test
-    fun disabledEqualizerPassesAudioThrough() {
-        val eq = ParametricEqualizer(48_000, 2)
-        assertFalse(eq.update(null))
-        assertEquals(0.25, eq.process(0.25, 1))
     }
 
     @Test

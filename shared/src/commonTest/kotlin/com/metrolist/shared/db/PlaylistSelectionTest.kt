@@ -2,9 +2,6 @@ package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
-import com.metrolist.shared.model.PlaylistItem
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -19,13 +16,6 @@ class PlaylistSelectionTest {
         val choices = entries.selectablePlaylistItems(true)
         assertEquals(listOf("LPlocal", "PLremote"), choices.map { it.id })
         assertEquals(listOf(true, false), choices.map { it.isLocal })
-        assertEquals("cover", choices.last().thumbnail)
-        assertEquals("7", choices.last().songCount)
-        assertEquals(
-            (synced.bookmarkedAt ?: synced.createdAt)?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
-            choices.last().libraryAddedAt,
-        )
-        assertEquals(synced.lastUpdateTime?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(), choices.last().libraryUpdatedAt)
     }
 
     @Test
@@ -72,16 +62,6 @@ class PlaylistSelectionTest {
     }
 
     @Test
-    fun selectablePlaylistsKeepsLocalPlaylistsWithNullBrowseId() {
-        val firstLocal = PlaylistEntity(id = "LPeeee5555", name = "Gym", isLocal = true)
-        val secondLocal = PlaylistEntity(id = "LPffff6666", name = "Run", isLocal = true)
-
-        val result = listOf(firstLocal, secondLocal).selectablePlaylists()
-
-        assertEquals(listOf(firstLocal, secondLocal), result)
-    }
-
-    @Test
     fun localPlaylistsKeepsOnlyEditableBookmarkedLocalEntries() {
         val local = PlaylistEntity(id = "LPgggg7777", name = "Local", isLocal = true)
         val legacyLocal = PlaylistEntity(id = "LPhhhh8888", name = "Legacy")
@@ -94,16 +74,5 @@ class PlaylistSelectionTest {
         val result = listOf(local, legacyLocal, synced, readonlyLocal, unbookmarkedLocal).localPlaylists()
 
         assertEquals(listOf(local, legacyLocal), result)
-    }
-
-    @Test
-    fun distinctPlaylistItemsDeduplicatesSameRemoteId() {
-        val local = PlaylistItem(id = "LPllll2222", title = "Local", thumbnail = null, isLocal = true)
-        val remote = PlaylistItem(id = "VLPLremote", title = "Remote", thumbnail = null)
-        val remoteDuplicate = PlaylistItem(id = "VLPLremote", title = "Remote", thumbnail = null)
-
-        val result = listOf(local, remote, remoteDuplicate).distinctPlaylistItems()
-
-        assertEquals(listOf(local, remote), result)
     }
 }

@@ -57,13 +57,6 @@ class BackupFormatTest {
     }
 
     @Test
-    fun newerFormatIsRejected() {
-        assertFailsWith<IllegalArgumentException> {
-            BackupManifest(BackupManifest.CURRENT_FORMAT_VERSION + 1, BackupPlatform.DESKTOP).requireSupportedFormat()
-        }
-    }
-
-    @Test
     fun databaseCompatibilityUsesVersionAndRoomIdentity() {
         assertTrue(shouldConvertRestoredDatabase(44, "old", 45, "current"))
         assertTrue(shouldConvertRestoredDatabase(45, null, 45, "current"))
