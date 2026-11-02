@@ -1064,10 +1064,6 @@
     <string name="token_login_show_token">Belirteci göster</string>
     <string name="token_login_sensitive_warning_title">Hassas veriler</string>
     <string name="token_adv_login_description">Bunu yalnızca standart YouTube girişi çalışmıyorsa kullanın. Oturum açmak veya bu cihaza kaydedilen belirteci değiştirmek için tam bir InnerTube belirteci yapıştırın.</string>
-    <string name="token_login_token_label">Giriş belirteci</string>
-    <string name="token_login_token_placeholder">Tam belirtecinizi buraya yapıştırın…</string>
-    <string name="token_login_error_parsed_missing_auth">Ayrıştırılan çerezde SAPISID/APISID eksik. Belirtecinizi kontrol edin.</string>
-    <string name="token_login_error_empty_cookie">Çerez boş olamaz</string>
     <string name="token_login_error_missing_auth_cookie">Çerezde SAPISID/APISID kimlik doğrulama alanları eksik. Çerezin tamamını kopyaladığınızdan emin olun.</string>
     <string name="account_picker_title">Bir YouTube kanalı seçin</string>
     <string name="account_picker_subtitle">Bu Google hesabında birden fazla kanal var. Kullanmak istediğinizi seçin.</string>

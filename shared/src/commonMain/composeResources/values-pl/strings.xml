@@ -1131,10 +1131,6 @@
     <string name="token_login_show_token">Pokaż token</string>
     <string name="token_login_sensitive_warning_title">Poufne dane</string>
     <string name="token_adv_login_description">Używaj tego tylko wtedy, gdy standardowe logowanie do YouTube nie działa. Wklej kompletny token InnerTube, aby zalogować się lub zastąpić token zapisany na tym urządzeniu.</string>
-    <string name="token_login_token_label">Token logowania</string>
-    <string name="token_login_token_placeholder">Wklej tutaj swój token w całości…</string>
-    <string name="token_login_error_parsed_missing_auth">W przeanalizowanym pliku cookie brakuje SAPISID/APISID. Sprawdź swój token.</string>
-    <string name="token_login_error_empty_cookie">Plik cookie nie może być pusty</string>
     <string name="token_login_error_missing_auth_cookie">W pliku cookie brakuje pól uwierzytelniania SAPISID/APISID. Upewnij się, że skopiowano cały plik cookie.</string>
     <string name="account_picker_title">Wybierz kanał YouTube</string>
     <string name="account_picker_subtitle">To konto Google ma wiele kanałów. Wybierz ten, którego chcesz używać.</string>

@@ -827,7 +827,6 @@
     <string name="token_login_sensitive_warning_title">Données sensibles</string>
     <string name="account_sign_in">Se connecter</string>
     <string name="menu_sign_in">Connexion…</string>
-    <string name="token_login_token_label">Jeton de connexion</string>
     <string name="listen_together_add_custom_server">Ajouter un serveur</string>
     <string name="listen_together_server">Serveur</string>
     <string name="listen_together_servers">Serveurs</string>
@@ -1440,8 +1439,6 @@
     <string name="device_connect_sync_too_large">La file d\u0027attente est trop longue pour être synchronisée.</string>
     <string name="device_connect_sync_stale_queue">La file d\u0027attente a changé. Réessayez.</string>
     <string name="token_login_show_token">Afficher le jeton</string>
-    <string name="token_login_token_placeholder">Collez votre jeton complet ici…</string>
-    <string name="token_login_error_empty_cookie">Le champ ne peut être vide</string>
     <string name="onboarding_privacy_policy">Lire notre politique de confidentialité</string>
     <string name="onboarding_welcome_description">Réglez les paramètres de confidentialité et les permissions de l\u0027application avant votre première écoute.</string>
     <string name="onboarding_crash_reports_title">Contribuez à améliorer Metrolist</string>
@@ -1468,7 +1465,6 @@
     <string name="onboarding_backup_picker_title">Restaurez une sauvegarde Metrolist</string>
     <string name="onboarding_backup_restart_failed">La sauvegarde est prête, mais Metrolist n\u0027a pas pu redémarrer : %1$s</string>
     <string name="onboarding_backup_restore_failed">Échec de la restauration : %1$s</string>
-    <string name="token_login_error_parsed_missing_auth">Le jeton ne contient pas les cookies SAPISID/APISID. Veuillez le vérifier.</string>
     <string name="token_login_error_missing_auth_cookie">Le jeton ne contient pas les cookies SAPISID/APISID. Vérifiez que vous l\u0027avez bien copié en entier.</string>
     <string name="account_picker_title">Sélectionnez une chaîne YouTube</string>
     <string name="account_picker_subtitle">Ce compte Google est lié à plusieurs chaînes. Choisissez celle que vous souhaitez utiliser.</string>

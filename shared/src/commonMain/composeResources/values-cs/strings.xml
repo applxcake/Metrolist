@@ -1126,10 +1126,6 @@
     <string name="token_login_show_token">Zobrazit token</string>
     <string name="token_login_sensitive_warning_title">Citlivá data</string>
     <string name="token_adv_login_description">Používej tohle pouze pokud standardní přihlášení přes YouTube nefunguje. Vložte celý InnerTube token pro přihlášení nebo nahraď token který je uložený na tomto zařízení.</string>
-    <string name="token_login_token_label">Přihlašovací token</string>
-    <string name="token_login_token_placeholder">Vlož zde tvůj celý token…</string>
-    <string name="token_login_error_parsed_missing_auth">Zpracovanému cookie chybí SAPISID/APISID. Zkontrolujte svůj token.</string>
-    <string name="token_login_error_empty_cookie">Cookie nemůže být prázdné</string>
     <string name="token_login_error_missing_auth_cookie">V cookie chybí autentifikační pole SAPISID/APISID. Ujistěte se že jste zkopíroval celý cookie.</string>
     <string name="account_picker_title">Vyber YouTube kanál</string>
     <string name="account_picker_subtitle">Tento Google účet má několik kanálů. Vyber ten, který chceš používat.</string>

@@ -1053,10 +1053,6 @@
     <string name="token_login_show_token">Näytä tokeni</string>
     <string name="token_login_sensitive_warning_title">Sisältää arkaluonteisia tietoja</string>
     <string name="token_adv_login_description">Käytä tätä vain, jos normaali kirjautuminen ei toimi. Kopioi kokonainen Innertube-tokeni kirjautuaksesi sisään tai korvataksesi nykyisen tokenisi tällä laitteella.</string>
-    <string name="token_login_token_label">Kirjautumistokeni</string>
-    <string name="token_login_token_placeholder">Kopioi tokenisi tähän…</string>
-    <string name="token_login_error_parsed_missing_auth">Evästeestä puuttuu SAPISID/APISID. Tarkista tokenisi.</string>
-    <string name="token_login_error_empty_cookie">Tyhjä eväste ei kelpaa</string>
     <string name="token_login_error_missing_auth_cookie">Evästeestä puuttuu SAPISID/APISID-kentät. Tarkista, että kopioit koko tokenin.</string>
     <string name="account_picker_title">Valitse Youtube-kanava</string>
     <string name="account_picker_subtitle">Tällä Google-tilillä on useampia kanavia. Valitse mitä niistä haluat käyttää.</string>

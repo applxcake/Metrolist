@@ -1096,10 +1096,6 @@
     <string name="token_login_show_token">Afișează tokenul</string>
     <string name="token_login_sensitive_warning_title">Date sensibile</string>
     <string name="token_adv_login_description">Folosește această opțiune doar dacă autentificarea standard YouTube nu funcționează. Lipește un token InnerTube complet pentru a te autentifica sau pentru a înlocui tokenul salvat pe acest dispozitiv.</string>
-    <string name="token_login_token_label">Token de autentificare</string>
-    <string name="token_login_token_placeholder">Lipește tokenul complet aici…</string>
-    <string name="token_login_error_parsed_missing_auth">Cookie-ul analizat nu conține SAPISID/APISID. Verifică tokenul.</string>
-    <string name="token_login_error_empty_cookie">Cookie-ul nu poate fi gol</string>
     <string name="token_login_error_missing_auth_cookie">Cookie-ul nu conține câmpurile de autentificare SAPISID/APISID. Asigură-te că ai copiat cookie-ul complet.</string>
     <string name="account_picker_title">Alege un canal YouTube</string>
     <string name="account_picker_subtitle">Acest cont Google are mai multe canale. Alege-l pe cel pe care vrei să-l folosești.</string>

@@ -2822,15 +2822,7 @@
     <!-- Translators: Warning beneath the sensitive-data message in advanced YouTube sign-in. -->
     <string name="token_login_sensitive_warning_generic">DO NOT share the token.</string>
     <!-- Translators: Supporting text beneath the token adv login option in the sign-in flow and app-wide dialogs. -->
-    <string name="token_adv_login_description">An advanced alternative to web sign-in that speeds up logging in on multiple devices. Paste a token or enter its fields; invalid formats are rejected.</string>
-    <!-- Translators: Field or option label for token in the advanced YouTube sign-in. -->
-    <string name="token_login_token_label">Cookie</string>
-    <!-- Translators: Input hint for token in the advanced YouTube sign-in. -->
-    <string name="token_login_token_placeholder">Cookie header or browser cookie export</string>
-    <!-- Translators: Error message about parsed missing auth in the advanced YouTube sign-in. -->
-    <string name="token_login_error_parsed_missing_auth">No valid token found on the clipboard. Copy the complete token or cookie and try again.</string>
-    <!-- Translators: Error message about empty cookie in the advanced YouTube sign-in. -->
-    <string name="token_login_error_empty_cookie">Cookie cannot be empty</string>
+    <string name="token_adv_login_description">This is an advanced login method. As an alternative to the web portal, you may directly enter or update your login token here.\nFor example, this can speed up logging in on multiple devices.\nPlease note that any invalid token formats the app fails to parse will not be accepted.\n\nDo not share the token.</string>
     <!-- Translators: Error message about missing auth cookie in the advanced YouTube sign-in. -->
     <string name="token_login_error_missing_auth_cookie">Include a nonempty SAPISID, __Secure-1PAPISID or __Secure-3PAPISID cookie.</string>
     <!-- Translators: Heading for picker in the account menu. -->
@@ -5297,16 +5289,7 @@
     <string name="artist_lastfm_biography">Last.fm biography</string>
     <string name="artist_lastfm_read_more">Read more on Last.fm</string>
     <string name="artist_similar_artists">Similar artists on Last.fm</string>
-    <string name="token_login_visitor_data">Visitor data (optional)</string>
-    <string name="token_login_datasync_id">DataSync ID (optional)</string>
-    <string name="token_login_auth_user">Account index</string>
-    <string name="token_login_auth_user_error">Use digits only. Leave blank for the default account.</string>
-    <string name="token_login_paste">Paste token</string>
-    <string name="token_login_copy">Copy token</string>
-    <string name="token_login_clipboard_error">Could not access the clipboard. Try again.</string>
-    <string name="token_login_imported">Token imported.</string>
     <string name="token_login_saving">Verifying token…</string>
     <string name="token_login_saved">Token verified and saved.</string>
     <string name="token_login_save_failed">Could not verify and save the token. Check your connection and token, then try again.</string>
-    <string name="token_login_account_hint">Account details are verified when you save.</string>
 </resources>

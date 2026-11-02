@@ -1179,10 +1179,6 @@
     <string name="token_login_show_token">Mostra token</string>
     <string name="token_login_sensitive_warning_title">Dati sensibili</string>
     <string name="token_adv_login_description">Usa questa opzione se il login non funziona. Incolla il token InnerTube per accedere o sostituire il token salvato su questo dispositivo.</string>
-    <string name="token_login_token_label">Token di login</string>
-    <string name="token_login_token_placeholder">Incolla qui il token completo…</string>
-    <string name="token_login_error_parsed_missing_auth">Nei cookie mancano SAPISID/APISID. Controlla il token.</string>
-    <string name="token_login_error_empty_cookie">Il cookie non può essere vuoto</string>
     <string name="token_login_error_missing_auth_cookie">Nel cookie mancano i campi di autenticazione SAPISID/APISID. Controlla di aver copiato il cookie per intero.</string>
     <string name="statistics">Statistiche</string>
     <string name="save_changes">Salva modifiche</string>

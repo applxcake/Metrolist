@@ -9,6 +9,46 @@ import kotlin.test.assertTrue
 
 class TokenLoginParsingTest {
     @Test
+    fun plainTextEditsPreserveCombinedTokenFields() {
+        val text =
+            buildTokenText(
+                cookie = "SID=sid; SAPISID=old-secret",
+                visitorData = "old-visitor",
+                dataSyncId = "old-sync",
+                authUser = "0",
+                accountName = "Old account",
+                accountEmail = "old@example.invalid",
+                accountChannelHandle = "@old",
+            ).replace("old", "new")
+                .replace("Old account", "New account")
+                .replace("***AUTH USER*** =0", "***AUTH USER*** =2")
+                .replace("\n", "\r\n")
+        val parsed = parseToken(text)
+
+        assertTrue(hasAuthCookie(parsed.cookie))
+        assertEquals("SID=sid; SAPISID=new-secret", parsed.cookie)
+        assertEquals("new-visitor", parsed.visitorData)
+        assertEquals("new-sync", parsed.dataSyncId)
+        assertEquals("2", parsed.authUser)
+        assertEquals("New account", parsed.accountName)
+        assertEquals("new@example.invalid", parsed.accountEmail)
+        assertEquals("@new", parsed.accountChannelHandle)
+    }
+
+    @Test
+    fun invalidPlainTextCannotSupplyAuthentication() {
+        listOf(
+            "",
+            "not a token",
+            "***INNERTUBE COOKIE*** =SAPISID=\n***VISITOR DATA*** =visitor",
+            "***VISITOR DATA*** =SAPISID=secret",
+            "***UNKNOWN*** =SAPISID=secret",
+        ).forEach { text ->
+            assertFalse(hasAuthCookie(parseToken(text).cookie))
+        }
+    }
+
+    @Test
     fun emptyStructuredFieldsDoNotConsumeFollowingMarkers() {
         val parsed =
             parseToken(

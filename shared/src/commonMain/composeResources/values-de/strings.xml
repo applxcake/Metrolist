@@ -1057,10 +1057,6 @@
     <string name="token_login_show_token">Token einblenden</string>
     <string name="token_login_sensitive_warning_title">Sensible Daten</string>
     <string name="token_adv_login_description">Verwende dies nur, wenn die standardmäßige YouTube-Anmeldung nicht funktioniert. Füge einen vollständigen InnerTube-Token ein, um dich anzumelden, oder ersetze den auf diesem Gerät gespeicherten Token.</string>
-    <string name="token_login_token_label">Anmelde-Token</string>
-    <string name="token_login_token_placeholder">Füge deinen vollständigen Token hier ein…</string>
-    <string name="token_login_error_parsed_missing_auth">Im geparsten Cookie fehlen SAPISID/APISID. Überprüfe deinen eingefügten Token.</string>
-    <string name="token_login_error_empty_cookie">Cookie darf nicht leer sein</string>
     <string name="token_login_error_missing_auth_cookie">Im Cookie fehlen die SAPISID/APISID Authentifizierungsfelder. Stelle sicher, dass du den vollständigen Cookie kopiert hast.</string>
     <string name="account_picker_title">Einen YouTube-Kanal auswählen</string>
     <string name="account_picker_subtitle">Dieser Google-Account hat mehrere Kanäle. Wähle den aus, den du verwenden willst.</string>

@@ -592,7 +592,6 @@
     <string name="gradient">Gradijent</string>
     <string name="token_login_show_token">Pokaži token</string>
     <string name="token_login_sensitive_warning_title">Senzitivni podaci</string>
-    <string name="token_login_token_label">Token za prijavu</string>
     <string name="statistics">Statistika</string>
     <string name="general">Opšte</string>
     <string name="persistent_shuffle_title">Trajno nasumično puštanje</string>

@@ -1089,10 +1089,6 @@
     <string name="token_login_show_token">Mostrar token</string>
     <string name="token_login_sensitive_warning_title">Dados sensíveis</string>
     <string name="token_adv_login_description">Use isso apenas se o login padrão do YouTube não funcionar. Cole um token InnerTube completo para fazer login ou substituir o token salvo neste dispositivo.</string>
-    <string name="token_login_token_label">Token de início de sessão</string>
-    <string name="token_login_token_placeholder">Cole o seu token completo aqui…</string>
-    <string name="token_login_error_parsed_missing_auth">O cookie analisado não contém SAPISID/APISID. Verifique seu token.</string>
-    <string name="token_login_error_empty_cookie">O cookie não pode estar vazio</string>
     <string name="token_login_error_missing_auth_cookie">O cookie está faltando os campos de autorização SAPISID/APISID. Certifique-se de que copiou o cookie completo.</string>
     <string name="account_picker_title">Escolha um canal do YouTube</string>
     <string name="account_picker_subtitle">Essa conta do Google possui múltiplos canais. Escolha o que você queira usar.</string>
