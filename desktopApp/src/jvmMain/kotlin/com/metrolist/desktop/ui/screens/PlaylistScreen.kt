@@ -57,7 +57,6 @@ import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.DownloadState
-import com.metrolist.desktop.storage.playlistDownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -105,7 +104,6 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
@@ -361,18 +359,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             trackContainer = { song, _, content ->
                 SongSwipeActions(song, enabled = !reorderMode && !selection.active, content = content)
             },
-            onDownload =
-                if (playlistDownloadState(songs, LibraryState.downloadStates) ==
-                    DownloadState.DOWNLOADED
-                ) {
-                    null
-                } else {
-                    {
-                        playlistInfo?.let { playlist ->
-                            PlaylistAlbumState.withCompletePlaylist { DownloadManager.downloadPlaylist(playlist.id, it) }
-                        }
-                    }
-                },
+            isLoading = PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistHasMore,
             downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,
             songs = displayedSongs,
@@ -382,9 +369,6 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onReorder = { from, to -> PlaylistAlbumState.moveDisplayedSong(from, to, selectedSongs) },
             onReorderFinished = PlaylistAlbumState::commitPendingReorder,
             header = {
-                if (PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistHasMore) {
-                    ContainedLoadingIndicator(Modifier.padding(16.dp))
-                }
                 PlaylistAlbumState.playlistLoadError?.let { error ->
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(stringResource(Res.string.playlist_unavailable), color = colorScheme.error)

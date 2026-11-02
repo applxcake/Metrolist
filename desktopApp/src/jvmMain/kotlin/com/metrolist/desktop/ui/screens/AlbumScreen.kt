@@ -104,6 +104,7 @@ fun AlbumScreen(
     val album = page.album
     val songs = page.songs
     val listState = HomeState.rememberListState("album_$albumId")
+    val albumMenu = rememberCursorContextMenuState()
     val songMenu = rememberCursorContextMenuState()
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var searchQuery by remember(album.id) { mutableStateOf("") }
@@ -113,7 +114,14 @@ fun AlbumScreen(
             songs.filterForPlaylistSearch(searchQuery)
         }
 
-    Box(Modifier.fillMaxSize().cursorContextMenu(songMenu, openOnSecondaryClick = false)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .cursorContextMenu(
+                songMenu,
+                openOnSecondaryClick = false,
+            ).cursorContextMenu(albumMenu, openOnSecondaryClick = false),
+    ) {
         AlbumContent(
             trackContainer = { song, content -> SongSwipeActions(song, content = content) },
             album = album,
@@ -122,6 +130,7 @@ fun AlbumScreen(
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             isFavorite = isFavorite,
+            onMoreOptions = { albumMenu.open() },
             onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
             onShuffle = { queue ->
                 if (queue.isNotEmpty()) {
@@ -195,6 +204,13 @@ fun AlbumScreen(
             description = page.description,
             otherVersions = page.otherVersions,
             onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
+        )
+        AlbumContextMenu(
+            album = album,
+            songs = songs,
+            expanded = albumMenu.expanded,
+            offset = albumMenu.offset,
+            onDismiss = albumMenu::dismiss,
         )
         menuSong?.let { song ->
             SongContextMenu(

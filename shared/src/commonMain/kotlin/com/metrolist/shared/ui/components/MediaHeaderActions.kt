@@ -11,9 +11,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,17 +35,17 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,15 +57,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.edit_playlist
@@ -75,11 +78,17 @@ import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
+private data class HeaderAction(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    val checked: Boolean? = null,
+)
+
 @Composable
 fun MediaHeaderActions(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onDownload: (() -> Unit)? = null,
     playLabel: String,
     shuffleLabel: String,
     isFavorite: Boolean,
@@ -90,175 +99,112 @@ fun MediaHeaderActions(
     onSearchQueryChange: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     buttonHeight: Dp = 48.dp,
-    wrapContent: Boolean = false,
     isSearchAvailable: Boolean = true,
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     searchPlaceholder: String = stringResource(Res.string.search_songs),
 ) {
-    Column(modifier = modifier) {
-        Row(
-            modifier = if (wrapContent) Modifier else Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(if (wrapContent) 12.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val playModifier =
-                when {
-                    wrapContent -> Modifier.heightIn(min = buttonHeight)
-                    else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-                }
-            val shuffleModifier =
-                when {
-                    wrapContent -> Modifier.heightIn(min = buttonHeight)
-                    else -> Modifier.weight(1f).heightIn(min = buttonHeight)
-                }
-
-            Button(
-                onClick = onPlayAll,
-                modifier = playModifier,
-                shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-            ) {
-                Icon(
-                    MetrolistIcons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (buttonHeight < 44.dp) 20.dp else 24.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    playLabel,
-                    style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            FilledTonalButton(
-                onClick = onShuffle,
-                modifier = shuffleModifier,
-                shape = RoundedCornerShape(100.dp),
-                contentPadding = PaddingValues(horizontal = if (buttonHeight < 44.dp) 12.dp else 16.dp, vertical = 8.dp),
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                    ),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.Shuffle,
-                    contentDescription = null,
-                    modifier = Modifier.size(if (buttonHeight < 44.dp) 18.dp else 20.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    shuffleLabel,
-                    style = if (buttonHeight < 44.dp) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
+    val actions =
+        listOfNotNull(
+            HeaderAction(playLabel, MetrolistIcons.Rounded.PlayArrow, onPlayAll),
+            HeaderAction(shuffleLabel, MetrolistIcons.Default.Shuffle, onShuffle),
             if (isSearchAvailable) {
-                FilledTonalIconButton(
-                    onClick = onToggleSearch,
-                    modifier = Modifier.size(buttonHeight),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor =
-                                if (isSearchOpen) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                                },
-                            contentColor =
-                                if (isSearchOpen) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                },
-                        ),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        imageVector = if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
-                        contentDescription =
-                            stringResource(
-                                if (isSearchOpen) Res.string.clear_search else Res.string.search_songs,
-                            ),
-                    )
-                }
-            }
-
-            if (onEdit != null) {
-                FilledTonalIconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.size(buttonHeight),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        ),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Default.Edit,
-                        contentDescription = stringResource(Res.string.edit_playlist),
-                    )
-                }
-            }
-
-            if (onFavorite != null) {
-                FilledTonalIconToggleButton(
+                HeaderAction(
+                    stringResource(if (isSearchOpen) Res.string.clear_search else Res.string.search_songs),
+                    if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                    onToggleSearch,
+                )
+            } else {
+                null
+            },
+            onEdit?.let { HeaderAction(stringResource(Res.string.edit_playlist), MetrolistIcons.Default.Edit, it) },
+            onFavorite?.let {
+                HeaderAction(
+                    stringResource(if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites),
+                    if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                    it,
                     checked = isFavorite,
-                    onCheckedChange = { onFavorite() },
-                    modifier = Modifier.size(buttonHeight),
-                    shapes = IconButtonDefaults.toggleableShapes(),
-                    colors =
-                        IconButtonDefaults.filledTonalIconToggleButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            checkedContainerColor = MaterialTheme.colorScheme.secondary,
-                            checkedContentColor = MaterialTheme.colorScheme.onSecondary,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Default.FavoriteBorder,
-                        contentDescription =
-                            stringResource(
-                                if (isFavorite) Res.string.remove_from_favorites else Res.string.add_to_favorites,
-                            ),
-                    )
-                }
-            }
-
-            if (onMoreOptions != null) {
-                FilledTonalIconButton(
-                    onClick = onMoreOptions,
-                    modifier = Modifier.size(buttonHeight),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                        ),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                    )
-                }
-            }
+                )
+            },
+            onMoreOptions?.let { HeaderAction(stringResource(Res.string.more_options), MetrolistIcons.Default.MoreVert, it) },
+        )
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+            MediaHeaderButtonGroup(actions, showLabels = true, buttonHeight = buttonHeight)
+            MediaHeaderButtonGroup(actions, showLabels = false, buttonHeight = buttonHeight)
+        },
+    ) { measurables, constraints ->
+        val expanded = measurables[0].measure(Constraints(maxHeight = constraints.maxHeight))
+        val compact = measurables[1].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val group = if (expanded.width <= constraints.maxWidth) expanded else compact
+        layout(constraints.constrainWidth(group.width), constraints.constrainHeight(group.height)) {
+            group.placeRelative(0, 0)
         }
-        if (onDownload != null) {
-            TextButton(onClick = onDownload, shapes = ButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Outlined.Download, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.action_download))
-            }
+    }
+}
+
+@Composable
+private fun MediaHeaderButtonGroup(
+    actions: List<HeaderAction>,
+    showLabels: Boolean,
+    buttonHeight: Dp,
+) {
+    ButtonGroup(
+        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+        expandedRatio = 1f,
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        actions.forEachIndexed { index, action ->
+            customItem(
+                buttonGroupContent = {
+                    val showLabel = showLabels && index < 2
+                    val shapes =
+                        when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            actions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }.withStaticCorners()
+                    val buttonModifier = Modifier.heightIn(min = buttonHeight).then(if (showLabel) Modifier else Modifier.width(48.dp))
+                    val padding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp)
+                    val content: @Composable RowScope.() -> Unit = {
+                        Icon(action.icon, if (showLabel) null else action.label, Modifier.size(20.dp))
+                        if (showLabel) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(action.label, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    if (action.checked != null) {
+                        ToggleButton(
+                            checked = action.checked,
+                            onCheckedChange = { action.onClick() },
+                            modifier = buttonModifier,
+                            shapes = shapes,
+                            contentPadding = padding,
+                            content = content,
+                        )
+                    } else {
+                        Button(
+                            onClick = action.onClick,
+                            modifier = buttonModifier,
+                            shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                            colors = if (index == 0) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                            contentPadding = padding,
+                            content = content,
+                        )
+                    }
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        text = { Text(action.label) },
+                        onClick = {
+                            menuState.dismiss()
+                            action.onClick()
+                        },
+                    )
+                },
+            )
         }
     }
 }

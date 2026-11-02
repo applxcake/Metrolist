@@ -23,6 +23,12 @@ Android queue actions and group order live in `QueueMediaMenuModel.kt`. `QueueMe
 
 The Swift iOS host does not define separate media context menus. It mounts `MobileApp`, whose item and player menus already live in common code. TV queue controls also remain in common code with their remote-control interaction model. Lyrics editors, artwork-card overflow entry points and account menus are separate from this consolidation.
 
+## Collection headers
+
+Playlist and album headers share a connected Expressive button group. Play and Shuffle show labels when they fit and become labeled icon buttons at narrower widths. Search, Like and More join the group when the host supplies those actions. Android retains search and menus in its top bar where those actions are hoisted.
+
+Desktop playlists keep download, download progress and removal in the existing More menu, without a separate Download row. Local collections use the same header menu entry point, and desktop albums open their existing album menu from More. Playlist background loading appears at the top center of the page, including local collections; mobile pagination and pull-to-refresh indicators retain their existing placement.
+
 ## Verification
 
 `MediaMenuPlaybackActionsTest` covers ordered album/playlist playback, artist shuffle behavior, shuffled duplicate occurrences, queue insertion, empty loads, failures and cancellation. It exercises handlers without a UI harness.

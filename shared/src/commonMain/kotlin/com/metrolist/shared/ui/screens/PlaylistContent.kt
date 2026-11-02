@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -43,7 +42,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
-import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
@@ -51,6 +49,7 @@ import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
@@ -80,13 +79,13 @@ fun PlaylistContent(
     songs: List<SongItem>,
     artworkSongs: List<SongItem> = songs,
     hasMoreSongs: Boolean = false,
+    isLoading: Boolean = false,
     previewThumbnail: String? = null,
     loadingHeader: (@Composable () -> Unit)? = null,
     paginationContent: (@Composable () -> Unit)? = null,
     text: PlaylistContentText,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
-    onDownload: (() -> Unit)? = null,
     onTrackClick: (SongItem, Int) -> Unit,
     onTrackMenuClick: (SongItem, Int) -> Unit,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
@@ -266,7 +265,6 @@ fun PlaylistContent(
                                     isWide = true,
                                     onPlayAll = onPlayAll,
                                     onShuffle = onShuffle,
-                                    onDownload = onDownload,
                                     playLabel = text.play,
                                     shuffleLabel = text.shuffle,
                                     songCountLabel = songCountLabel,
@@ -278,7 +276,7 @@ fun PlaylistContent(
                                     searchQuery = effectiveQuery,
                                     onEditCover = onEditCover,
                                     onSearchQueryChange = updateQuery,
-                                    isSearchAvailable = false,
+                                    isSearchAvailable = searchEnabled && !reorderMode && searchOpen == null,
                                     onMoreOptions = onMoreOptions,
                                 )
                             }
@@ -286,19 +284,6 @@ fun PlaylistContent(
 
                         // Right Panel: Song List
                         Column(modifier = Modifier.weight(1f)) {
-                            if (loadingHeader == null && searchEnabled && !reorderMode && !isSearchOpen && searchOpen == null) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    FilledTonalIconButton(onClick = toggleSearch, shapes = IconButtonDefaults.shapes()) {
-                                        Icon(
-                                            imageVector = MetrolistIcons.Default.Search,
-                                            contentDescription = stringResource(Res.string.search_songs),
-                                        )
-                                    }
-                                }
-                            }
                             ExpandableSearchBar(
                                 visible = isSearchOpen,
                                 query = effectiveQuery,
@@ -472,7 +457,6 @@ fun PlaylistContent(
                                         isWide = false,
                                         onPlayAll = onPlayAll,
                                         onShuffle = onShuffle,
-                                        onDownload = onDownload,
                                         playLabel = text.play,
                                         shuffleLabel = text.shuffle,
                                         songCountLabel = songCountLabel,
@@ -608,6 +592,9 @@ fun PlaylistContent(
                     )
                 }
             }
+        }
+        if (isLoading) {
+            ContainedLoadingIndicator(Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding() + 16.dp))
         }
         // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
         selectionControls?.let { bar ->

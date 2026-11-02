@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -241,6 +240,8 @@ fun StoredPlaylistContent(
         songs = displayedSongs,
         text = playlistContentText(useTrackCount = id.removePrefix("local:") in setOf("podcasts", "SE")),
         hasMoreSongs = hasMoreSongs,
+        isLoading = hasMoreSongs,
+        onMoreOptions = { onCollectionMenu(displayedSongs) },
         onPlayAll = { playCollection() },
         onShuffle = { playCollection(shuffle = true) },
         onTrackClick = { song, _ ->
@@ -302,19 +303,18 @@ fun StoredPlaylistContent(
         listState = listState,
         currentSongId = playbackState.currentSongId,
         isPlaying = playbackState.isPlaying,
-        header = {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasMoreSongs) ContainedLoadingIndicator(Modifier.padding(8.dp))
-                headerAction?.invoke()
-                IconButton(onClick = { onCollectionMenu(displayedSongs) }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
+        header =
+            headerAction?.let { action ->
+                {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        action()
+                    }
                 }
-            }
-        },
+            },
         orderControls =
             when {
                 selectionEnabled -> {
