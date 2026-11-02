@@ -50,6 +50,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -175,6 +176,7 @@ fun PodcastContent(
     }
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
@@ -191,6 +193,11 @@ fun PodcastContent(
                         }
                     }
                 },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
             )
         },
     ) { scaffoldPadding ->
@@ -458,20 +465,13 @@ private fun EpisodeRow(
     val isPressed by interactionSource.collectIsPressedAsState()
     val progress = episodeProgressFraction(episode.id, episode.duration, episode.playbackProgressPercent)
     // Played and in-progress episodes stand out from unplayed ones at a glance.
-    val (cornerScale, primaryTint) =
+    val primaryTint =
         when {
-            progress == null -> 1f to 0f
-            progress >= 1f -> 2f to 0.24f
-            else -> 1.5f to 0.12f
+            progress == null -> 0f
+            progress >= 1f -> 0.24f
+            else -> 0.12f
         }
-    val shape =
-        segmentedGroupShape(
-            isFirst,
-            isLast,
-            isPressed,
-            outer = uiEnhanced(16.dp, 20.dp) * cornerScale,
-            inner = 4.dp * cornerScale,
-        )
+    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     Card(
         modifier =
             Modifier

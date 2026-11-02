@@ -55,6 +55,8 @@ Check the changed dialogs at large font and display scales, with long translatio
 
 ## Motion and loading
 
+Podcast pages use the panel's surface color for both the page and its pinned app bar. Episode cards use the shared segmented-list corners, including the first, last and single-item cases. Playback progress changes the tint and indicator without enlarging the corners. Check these states in light, dark and pure-black themes on desktop, Android and iOS.
+
 DEFAULT (Standard) must remain the stock Material 3 horizontal `Slider` in shared player controls and settings previews on Android, desktop and iOS. Do not replace or restyle its thumb or track or change its dimensions; only the player palette is passed through `colors`, and TV focus draws a ring around the whole slider. Custom thickness applies only to the other selectable styles.
 
 Player slider style previews show the playing state with wave motion unless system animations are disabled. The thickness dialog is disabled for Standard and previews the other styles using its draft thickness; Cancel discards the draft and Done saves it. Verify dragging from 2 to 10 dp, dismissing without saving, reopening after Done, and disabling system animations on Android, desktop and iOS.
