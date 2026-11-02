@@ -397,6 +397,8 @@ fun YTGridItem(
     onAlbumClick: ((String) -> Unit)? = null,
     imageSize: Dp = currentGridThumbnailHeight(),
     imageShape: Shape? = null,
+    artworkModifier: Modifier = Modifier,
+    artworkAspectRatio: Float? = null,
     contentPadding: Dp = 0.dp,
     subtitleOverride: String? = null,
     isCurrent: Boolean = false,
@@ -445,13 +447,15 @@ fun YTGridItem(
                 ).padding(inset)
                 .padding(contentPadding),
     ) {
-        // The artwork always sits in a square slot: a 16:9 video thumbnail is centered inside it, so its title lines
-        // up with the titles of the square song covers next to it.
+        // Mixed shelves keep square slots so captions align; video shelves use rectangular slots.
         Box(
-            modifier = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(artworkSize),
+            modifier =
+                (if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(artworkSize))
+                    .aspectRatio(artworkAspectRatio ?: 1f)
+                    .then(artworkModifier),
             contentAlignment = Alignment.Center,
         ) {
-            val aspectRatio = if (squareArtwork) 1f else (item as? SongItem)?.previewAspectRatio ?: 1f
+            val aspectRatio = if (squareArtwork) 1f else artworkAspectRatio ?: (item as? SongItem)?.previewAspectRatio ?: 1f
             val imageModifier =
                 if (fillWidth) {
                     Modifier.fillMaxWidth().aspectRatio(aspectRatio)

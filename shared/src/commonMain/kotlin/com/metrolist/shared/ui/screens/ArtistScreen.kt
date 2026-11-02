@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +56,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -87,6 +89,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -487,9 +490,11 @@ private fun LazyListScope.renderArtistSections(
     isMedium: Boolean = false,
     about: (LazyListScope.() -> Unit)? = null,
 ) {
-    val topTracksSection = ArtistPageResult(sections, sectionBrowseIds).topTracksSection
+    val page = ArtistPageResult(sections, sectionBrowseIds)
+    val topTracksSection = page.topTracksSection
+    val videoSections = page.videoSections
     // "From your library" opens the library-artist page (MPLA browse ID); About sits above it, or last without it.
-    val aboutBefore = sections.keys.firstOrNull { sectionBrowseIds[it]?.first?.startsWith("MPLA") == true }
+    val aboutBefore = page.librarySection
     sections.forEach { (title, items) ->
         if (title == aboutBefore) about?.invoke(this)
         if (items.isNotEmpty() && title != "header") {
@@ -526,6 +531,8 @@ private fun LazyListScope.renderArtistSections(
                             isLatestRelease = title == "latest_release",
                             songRows = if (title == topTracksSection) 5 else 4,
                             isTopTracks = title == topTracksSection,
+                            isLibrary = title == page.librarySection,
+                            isVideo = title in videoSections,
                             onItemsVisible = onItemsVisible,
                             continuationContent =
                                 if (title in loadableSections && sectionContinuation != null) {
@@ -839,91 +846,136 @@ private fun ArtistActionRow(
     onMenuClick: (() -> Unit)?,
 ) {
     val compact = size == ArtistActionSize.Compact
-    val labelled = size == ArtistActionSize.Expanded
     val rowHeight = 48.dp
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (showSubscribe) {
-            FilledTonalToggleButton(
-                checked = isSubscribed,
-                onCheckedChange = { onSubscribeClick() },
-                // Stretching suits a phone row; on wider layouts it would span the whole page.
-                modifier = if (compact) Modifier.weight(1f).height(rowHeight) else Modifier.widthIn(min = 160.dp).height(rowHeight),
-                colors =
-                    FilledTonalToggleButtonDefaults.colors(
-                        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
+    val subscribeLabel = stringResource(if (isSubscribed) Res.string.subscribed else Res.string.subscribe)
+    val radioLabel = stringResource(Res.string.radio)
+    val shuffleLabel = stringResource(Res.string.shuffle)
+    val textStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val tonalColors = FilledTonalToggleButtonDefaults.colors()
+    val subscribeColor by animateColorAsState(
+        if (isSubscribed) MaterialTheme.colorScheme.primary else tonalColors.containerColor,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+    )
+    val subscribeContentColor by animateColorAsState(
+        if (isSubscribed) MaterialTheme.colorScheme.onPrimary else tonalColors.contentColor,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        fun labelWidth(text: String): Dp =
+            with(density) {
+                textMeasurer
+                    .measure(text, textStyle)
+                    .size.width
+                    .toDp()
+            }
+        val menuWidth = if (!compact && onMenuClick != null) 56.dp else 0.dp
+        val subscribeWidth =
+            if (showSubscribe) {
+                (labelWidth(subscribeLabel) + 24.dp).coerceAtMost((maxWidth - menuWidth - 196.dp).coerceAtLeast(48.dp))
+            } else {
+                0.dp
+            }
+        val playbackWidth = maxWidth - subscribeWidth - menuWidth - if (showSubscribe) 20.dp else 12.dp
+        val radioLabelWidth = labelWidth(radioLabel) + 56.dp
+        val shuffleLabelWidth = labelWidth(shuffleLabel) + 56.dp
+        val labelShuffle = size == ArtistActionSize.Expanded && playbackWidth >= radioLabelWidth + shuffleLabelWidth + 128.dp
+        val shuffleWidth = if (labelShuffle) shuffleLabelWidth else rowHeight
+        val labelRadio = playbackWidth >= radioLabelWidth + shuffleWidth + 96.dp
+        val radioWidth = if (labelRadio) radioLabelWidth else 64.dp
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (isSubscribed) {
-                    Icon(MetrolistIcons.Filled.Check, null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
+                if (showSubscribe) {
+                    FilledTonalToggleButton(
+                        checked = isSubscribed,
+                        onCheckedChange = { onSubscribeClick() },
+                        modifier = Modifier.width(subscribeWidth).height(rowHeight),
+                        shapes =
+                            FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
+                                shape = MaterialTheme.shapes.medium,
+                                checkedShape = CircleShape,
+                            ),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors =
+                            tonalColors.copy(
+                                containerColor = subscribeColor,
+                                contentColor = subscribeContentColor,
+                                checkedContainerColor = subscribeColor,
+                                checkedContentColor = subscribeContentColor,
+                            ),
+                    ) {
+                        Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Text(
-                    stringResource(if (isSubscribed) Res.string.subscribed else Res.string.subscribe),
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                SplitButtonLayout(
+                    modifier = Modifier.height(rowHeight),
+                    leadingButton = {
+                        SplitButtonDefaults.LeadingButton(
+                            onClick = onMixClick,
+                            modifier = Modifier.width(radioWidth).height(rowHeight),
+                            shapes = SplitButtonDefaults.leadingButtonShapesFor(rowHeight),
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            contentPadding = PaddingValues(horizontal = if (labelRadio) 12.dp else 0.dp),
+                        ) {
+                            Icon(MetrolistIcons.Outlined.Sensors, if (labelRadio) null else radioLabel, Modifier.size(24.dp))
+                            if (labelRadio) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(radioLabel, style = textStyle, maxLines = 1)
+                            }
+                        }
+                    },
+                    trailingButton = {
+                        SplitButtonDefaults.TrailingButton(
+                            onClick = onShuffleClick,
+                            modifier = Modifier.width(shuffleWidth).height(rowHeight),
+                            shapes = SplitButtonDefaults.trailingButtonShapesFor(rowHeight),
+                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            contentPadding = PaddingValues(horizontal = if (labelShuffle) 12.dp else 0.dp),
+                        ) {
+                            Icon(MetrolistIcons.Default.Shuffle, if (labelShuffle) null else shuffleLabel, Modifier.size(24.dp))
+                            if (labelShuffle) {
+                                Spacer(Modifier.width(8.dp))
+                                Text(shuffleLabel, style = textStyle, maxLines = 1)
+                            }
+                        }
+                    },
                 )
-            }
-        }
-        SplitButtonLayout(
-            modifier = Modifier.height(rowHeight),
-            leadingButton = {
-                SplitButtonDefaults.LeadingButton(
-                    onClick = onMixClick,
-                    modifier = if (labelled) Modifier.height(rowHeight) else Modifier.size(rowHeight),
-                    shapes = SplitButtonDefaults.leadingButtonShapesFor(rowHeight),
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                    contentPadding = if (labelled) PaddingValues(horizontal = 20.dp) else PaddingValues(0.dp),
-                ) {
-                    Icon(MetrolistIcons.Outlined.Sensors, if (labelled) null else stringResource(Res.string.radio), Modifier.size(24.dp))
-                    if (labelled) {
+                if (compact) {
+                    FilledIconButton(
+                        onClick = onPlayAllClick,
+                        modifier = Modifier.weight(1f).height(rowHeight),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
+                    }
+                } else {
+                    Button(
+                        onClick = onPlayAllClick,
+                        modifier = Modifier.weight(1f, fill = false).widthIn(min = 128.dp, max = 200.dp).height(rowHeight),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(28.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.radio), fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(stringResource(Res.string.play), style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            },
-            trailingButton = {
-                SplitButtonDefaults.TrailingButton(
-                    onClick = onShuffleClick,
-                    modifier = if (labelled) Modifier.height(rowHeight) else Modifier.size(rowHeight),
-                    shapes = SplitButtonDefaults.trailingButtonShapesFor(rowHeight),
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                    contentPadding = if (labelled) PaddingValues(horizontal = 20.dp) else PaddingValues(0.dp),
-                ) {
-                    Icon(MetrolistIcons.Default.Shuffle, if (labelled) null else stringResource(Res.string.shuffle), Modifier.size(24.dp))
-                    if (labelled) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(Res.string.shuffle), fontWeight = FontWeight.Bold, maxLines = 1)
+                if (!compact && onMenuClick != null) {
+                    FilledTonalIconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier.size(rowHeight),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
                     }
                 }
-            },
-        )
-        if (compact) {
-            FilledIconButton(
-                onClick = onPlayAllClick,
-                modifier = Modifier.size(width = 64.dp, height = rowHeight),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
             }
-        } else {
-            Button(onClick = onPlayAllClick, modifier = Modifier.height(rowHeight), shapes = ButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.PlayArrow, null, Modifier.size(24.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.play), fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
-        if (artist.isBlocked) {
-            ArtistUnblockButton(onUnblockClick, unblockPadding)
-        }
-        if (!compact && onMenuClick != null) {
-            FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(rowHeight), shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
+            if (artist.isBlocked) {
+                ArtistUnblockButton(onUnblockClick, unblockPadding)
             }
         }
     }
@@ -954,6 +1006,8 @@ private fun ArtistSectionContent(
     isLatestRelease: Boolean,
     songRows: Int,
     isTopTracks: Boolean,
+    isLibrary: Boolean,
+    isVideo: Boolean,
     onItemsVisible: ((List<YTItem>) -> Unit)?,
     continuationContent: (@Composable () -> Unit)?,
     onItemClick: (YTItem) -> Unit,
@@ -1031,7 +1085,38 @@ private fun ArtistSectionContent(
                 }
             }
         }
-    } else if (items.all { it is SongItem }) {
+    } else if (isLibrary) {
+        val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
+        HorizontalMultiBrowseCarousel(
+            state = carouselState,
+            preferredItemWidth = if (isSpacious) 200.dp else 160.dp,
+            itemSpacing = 12.dp,
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
+            modifier = Modifier.fillMaxWidth().carouselScroll(carouselState),
+        ) { index ->
+            if (index == items.size) {
+                Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                    continuationContent?.invoke()
+                }
+            } else {
+                val item = items[index]
+                if (item is SongItem) {
+                    LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
+                }
+                YTGridItem(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongClick = { onItemLongClick(item) },
+                    fillWidth = true,
+                    squareArtwork = true,
+                    artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                    isCurrent = item.id == currentSongId,
+                    isPlaying = isPlaying,
+                    clickableMetadata = isSpacious,
+                )
+            }
+        }
+    } else if (!isVideo && items.all { it is SongItem }) {
         @Composable
         fun SongRows(songs: List<YTItem>) {
             LaunchedEffect(songs.map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(songs) }
@@ -1089,7 +1174,9 @@ private fun ArtistSectionContent(
         }
     } else {
         val imageSize =
-            if (isWide) {
+            if (isVideo) {
+                if (isSpacious) 320.dp else 280.dp
+            } else if (isWide) {
                 200.dp
             } else if (isMedium) {
                 150.dp
@@ -1114,6 +1201,7 @@ private fun ArtistSectionContent(
                         onLongClick = { onItemLongClick(item) },
                         onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                         imageSize = imageSize,
+                        artworkAspectRatio = if (isVideo) 16f / 9f else null,
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,
@@ -1142,6 +1230,13 @@ private fun ArtistSectionContent(
                             },
                         clickableMetadata = isSpacious,
                     )
+                }
+            }
+            if (continuationContent != null) {
+                item(key = "continuation") {
+                    Box(Modifier.width(imageSize).height(imageSize), contentAlignment = Alignment.Center) {
+                        continuationContent()
+                    }
                 }
             }
         }

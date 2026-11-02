@@ -270,6 +270,18 @@ data class ArtistPageResult(
     /** Maps section title -> (browseId, params?) for "See all" navigation. */
     val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
 ) {
+    val librarySection: String?
+        get() = sections.keys.firstOrNull { sectionBrowseIds[it]?.first?.startsWith("MPLA") == true }
+
+    val videoSections: Set<String>
+        get() =
+            sections
+                .filter { (title, items) ->
+                    title != librarySection && title != topTracksSection && items.isNotEmpty() &&
+                        items.all { it is SongItem } &&
+                        (items.any { (it as SongItem).isVideoSong } || sectionBrowseIds[title]?.first?.startsWith("VLOL") == true)
+                }.keys
+
     // Video shelves can use the same playlist browse-ID prefix as the primary track shelf.
     val topTracksSection: String?
         get() =

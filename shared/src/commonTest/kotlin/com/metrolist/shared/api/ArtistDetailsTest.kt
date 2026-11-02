@@ -165,6 +165,36 @@ class ArtistDetailsTest {
     }
 
     @Test
+    fun artistShelfKindsUseMetadataInsteadOfTranslatedTitles() {
+        val track = SongItem("audio", "Track", null, emptyList(), null)
+        val video = track.copy(id = "video", musicVideoType = MUSIC_VIDEO_TYPE_OMV)
+        val live = video.copy(id = "live", musicVideoType = "MUSIC_VIDEO_TYPE_LIVE")
+        val page =
+            ArtistPageResult(
+                sections =
+                    linkedMapOf(
+                        "Canciones" to listOf(track),
+                        "De tu biblioteca" to listOf(video),
+                        "Vídeos" to listOf(video),
+                        "Actuaciones en directo" to listOf(live, track.copy(id = "untyped-live")),
+                        "Clips" to listOf(track.copy(id = "untyped-video")),
+                        "Vacío" to emptyList(),
+                    ),
+                sectionBrowseIds =
+                    mapOf(
+                        "Canciones" to ("VLOLtracks" to null),
+                        "De tu biblioteca" to ("MPLAartist" to null),
+                        "Vídeos" to ("VLOLvideos" to null),
+                        "Clips" to ("VLOLclips" to null),
+                    ),
+            )
+        assertEquals("Canciones", page.topTracksSection)
+        assertEquals("De tu biblioteca", page.librarySection)
+        assertEquals(setOf("Vídeos", "Actuaciones en directo", "Clips"), page.videoSections)
+        assertNull(page.copy(sectionBrowseIds = emptyMap()).librarySection)
+    }
+
+    @Test
     fun missingDurationsAreFetchedInOneBatchAndMatchedById() =
         runBlocking {
             var requests = 0
