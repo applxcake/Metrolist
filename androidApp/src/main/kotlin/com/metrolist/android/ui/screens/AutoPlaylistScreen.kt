@@ -625,8 +625,8 @@ fun AutoPlaylistScreen(
         SongSelectionControls(
             selectedCount = selectedSongs.size,
             selectedSongs = selectedSongs,
-            onPlay = { playerConnection?.playQueue(selectedSongs, 0, autoPlaylistTitle(currentType)) },
-            onShuffle = { playerConnection?.shuffleQueue(selectedSongs, autoPlaylistTitle(currentType)) },
+            onPlay = { playerConnection?.playQueue(selectedSongs, 0, autoPlaylistTitle(currentType), finite = true) },
+            onShuffle = { playerConnection?.shuffleQueue(selectedSongs, autoPlaylistTitle(currentType), finite = true) },
             allSelected = selection.allSelected(displayedSongIds),
             onDone = selection::exit,
             onSelectAll = { selection.toggleAll(displayedSongIds) },
@@ -781,19 +781,20 @@ fun AutoPlaylistScreen(
                                 displayedSongs,
                                 0,
                                 autoPlaylistTitle(currentType),
+                                finite = true,
                             )
                         }
                     },
                     onShuffle = {
                         if (displayedSongs.isNotEmpty()) {
-                            playerConnection?.shuffleQueue(displayedSongs, autoPlaylistTitle(currentType))
+                            playerConnection?.shuffleQueue(displayedSongs, autoPlaylistTitle(currentType), finite = true)
                         }
                     },
                     onTrackClick = { _, index ->
                         if (selection.active) {
                             selection.toggle(displayedSongs[index].id)
                         } else {
-                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType))
+                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType), finite = true)
                         }
                     },
                     onTrackMenuClick = { song, _ -> selectedMenuSong = song },

@@ -108,6 +108,8 @@ Android uses a desktop player bar when the existing adaptive layout selects desk
 
 On Android, Start radio turns repeat off before starting the seed so recommendations can populate the queue. Ordinary queue playback retains its repeat mode.
 
+Android built-in collections, including Downloaded, start finite queues from song rows, Play all, Shuffle and selection actions, matching their collection menus. With automatic loading disabled, these actions keep playback within the selected collection instead of adding a mix. Verify each action from Downloaded with automatic loading disabled.
+
 Android 15+ desktop windows place search and the existing account menu in the transparent system caption bar at every window width. Narrow captions use a search icon. The layout reserves the system-reported app-menu and window-control bounds; only interactive app controls exclude caption drag gestures. Check resize, light/dark themes, native minimize/maximize/close, caption dragging, search and account actions on Android desktop.
 
 Android media menus follow the invoking input independently of the navigation layout: mouse and trackpad presses open cursor-positioned menus, while touch presses keep sheets. Library search songs use the same song actions and retain Hide from library. Check right-click and touch long-press behavior while resizing across the expanded breakpoint.

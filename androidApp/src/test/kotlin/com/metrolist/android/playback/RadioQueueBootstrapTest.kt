@@ -42,6 +42,36 @@ class RadioQueueBootstrapTest {
     }
 
     @Test
+    fun finiteCollectionDoesNotFetchOrAppendRecommendationsWithAutoLoadDisabled() =
+        runTest {
+            val songs = listOf(song("downloaded-first"), song("downloaded-last"))
+            val queue = MusicQueue().apply { setQueue(songs, 1) }
+            var requests = 0
+
+            bootstrapRadioQueue(
+                loadPage = {
+                    requests++
+                    page(listOf("not-downloaded"), null)
+                },
+                isCurrent = {
+                    shouldBootstrapQueueRecommendations(
+                        finiteQueue = true,
+                        autoLoadMore = false,
+                        hasMorePlaylistPages = false,
+                    )
+                },
+                applyPage = { page, _ ->
+                    queue.addToQueue(page.songs)
+                    page.songs.isNotEmpty()
+                },
+            )
+
+            assertEquals(0, requests)
+            assertEquals(songs, queue.items.value)
+            assertEquals(1, queue.currentIndex.value)
+        }
+
+    @Test
     fun playlistPagesPrecedeGeneratedSongsAndRetainTheirOccurrences() =
         runTest {
             val queue = MusicQueue().apply { setQueue(listOf(song("first"), song("repeat"))) }
