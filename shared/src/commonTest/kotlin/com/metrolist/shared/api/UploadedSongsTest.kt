@@ -176,6 +176,82 @@ class UploadedSongsTest {
         }
 
     @Test
+    fun emptyUploadLibraryIsACompleteSuccessfulFetch() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" })
+                assertTrue(repository.getLibraryUploadSongsResult(limit = null).getOrThrow().isEmpty())
+                assertTrue(repository.getCompleteLibraryItemsResult().complete)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun incompleteUploadPaginationCannotConfirmLibraryRemovals() =
+        runBlocking {
+            for (failure in listOf("http", "cycle", "ambiguous", "missing-shelf", "missing-library")) {
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+                            val upload = body["browseId"]?.jsonPrimitive?.content == "FEmusic_library_privately_owned_tracks"
+                            val continuation = body["continuation"] != null
+                            val next = """{"nextContinuationData":{"continuation":"next"}}"""
+                            val tokens =
+                                if (failure == "ambiguous") {
+                                    "$next," + """{"nextContinuationData":{"continuation":"other"}}"""
+                                } else {
+                                    next
+                                }
+                            val response =
+                                when {
+                                    upload && failure == "missing-library" -> {
+                                        "{}"
+                                    }
+
+                                    upload -> {
+                                        """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[${row(
+                                            "first",
+                                        )}],"continuations":[$tokens]}}]}}}"""
+                                    }
+
+                                    continuation && failure == "cycle" -> {
+                                        val shelf = """{"contents":[],"continuations":[$next]}"""
+                                        """{"continuationContents":{"musicShelfContinuation":$shelf}}"""
+                                    }
+
+                                    else -> {
+                                        "{}"
+                                    }
+                                }
+                            respond(
+                                response,
+                                status = if (continuation && failure == "http") HttpStatusCode.Forbidden else HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                    ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+                try {
+                    val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" })
+                    assertTrue(repository.getLibraryUploadSongsResult(limit = null).isFailure, failure)
+                    assertFalse(repository.getCompleteLibraryItemsResult().complete, failure)
+                } finally {
+                    client.close()
+                }
+            }
+        }
+
+    @Test
     fun accountSwitchDuringUploadBrowseCancelsInsteadOfPublishingOldSongs() =
         runBlocking {
             lateinit var tube: InnerTube

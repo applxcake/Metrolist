@@ -307,7 +307,12 @@ class HomePageParsingTest {
                         releasePlaylist.await()
                     }
                     respond(
-                        content = if (browseId in setOf("FEmusic_liked_playlists", "VLPL_user")) PLAYLIST_LIBRARY_RESPONSE else "{}",
+                        content =
+                            if (browseId in setOf("FEmusic_liked_playlists", "VLPL_user")) {
+                                PLAYLIST_LIBRARY_RESPONSE
+                            } else {
+                                """{"contents":{"sectionListRenderer":{"contents":[]}}}"""
+                            },
                         headers = headersOf(HttpHeaders.ContentType, "application/json"),
                     )
                 }
@@ -394,7 +399,10 @@ class HomePageParsingTest {
                             if (started.size == 5) allStarted.complete(Unit)
                         }
                         allStarted.await()
-                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
                     },
                 ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
             try {

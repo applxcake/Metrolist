@@ -638,7 +638,7 @@ class LibraryViewModel(
         return (playlists + songs + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }
 
-    private suspend fun synchronizeRemote(
+    internal suspend fun synchronizeRemote(
         database: MusicDatabase,
         items: List<YTItem>,
         podcasts: List<PodcastItem>,
@@ -651,10 +651,13 @@ class LibraryViewModel(
         database.syncRemotePlaylists(items.filterIsInstance<PlaylistItem>())
         database.syncRemoteLibraryItems(items, now)
         if (reconcile) {
+            val librarySongs = dao.songsByCreateDateAsc().first()
+            // Older syncs forgot absent upload keys without clearing their library membership.
+            val uploadedKeys = librarySongs.filter { it.song.isUploaded && !it.song.isLocal }.map { "song:${it.song.id}" }
             val previousRemoteKeys =
                 runCatching {
                     Json.decodeFromString<Set<String>>(Settings.shared.lastRemoteLibraryItemKeysJson)
-                }.getOrDefault(emptySet())
+                }.getOrDefault(emptySet()) + uploadedKeys
             val previousPendingRemovals =
                 runCatching {
                     Json.decodeFromString<Set<String>>(Settings.shared.pendingRemoteLibraryRemovalKeysJson)
@@ -674,23 +677,23 @@ class LibraryViewModel(
 
             val remoteSongIds = items.filterIsInstance<SongItem>().mapTo(mutableSetOf()) { it.id }
             remoteSongIds += episodes.map { it.id }
-            dao.songsByCreateDateAsc().first().forEach { song ->
+            librarySongs.forEach { song ->
                 val key = if (song.song.isEpisode) "episode:${song.song.id}" else "song:${song.song.id}"
-                if (!song.song.isLocal && !song.song.isUploaded && key in confirmedRemovals && song.song.id !in remoteSongIds) {
+                if (!song.song.isLocal && key in confirmedRemovals && song.song.id !in remoteSongIds) {
                     dao.inLibrary(song.song.id, null)
                 }
             }
 
             val remoteArtistIds = items.filterIsInstance<ArtistItem>().mapTo(mutableSetOf()) { it.id }
             dao.artistsBookmarkedByCreateDateAsc().first().forEach { artist ->
-                if ("artist:${artist.artist.id}" in confirmedRemovals && artist.artist.id !in remoteArtistIds) {
+                if (!artist.artist.isLocal && "artist:${artist.artist.id}" in confirmedRemovals && artist.artist.id !in remoteArtistIds) {
                     dao.upsert(artist.artist.copy(bookmarkedAt = null))
                 }
             }
 
             val remoteAlbumIds = items.filterIsInstance<AlbumItem>().mapTo(mutableSetOf()) { it.id }
             dao.albumsLikedByCreateDateAsc().first().forEach { album ->
-                if ("album:${album.album.id}" in confirmedRemovals && album.album.id !in remoteAlbumIds) {
+                if (!album.album.isLocal && "album:${album.album.id}" in confirmedRemovals && album.album.id !in remoteAlbumIds) {
                     dao.upsert(album.album.copy(bookmarkedAt = null))
                 }
             }

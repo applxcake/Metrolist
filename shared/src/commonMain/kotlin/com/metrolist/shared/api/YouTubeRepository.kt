@@ -19,7 +19,6 @@ import com.metrolist.shared.api.YouTubeResponseParser.asArray
 import com.metrolist.shared.api.YouTubeResponseParser.asObject
 import com.metrolist.shared.api.YouTubeResponseParser.browseId
 import com.metrolist.shared.api.YouTubeResponseParser.cleanSubscriberCount
-import com.metrolist.shared.api.YouTubeResponseParser.continuationToken
 import com.metrolist.shared.api.YouTubeResponseParser.feedbackToken
 import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
 import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
@@ -529,6 +528,7 @@ class YouTubeRepository(
             }
             val songs = mutableListOf<SongItem>()
             val response = browseUploads()
+            check(response.contents != null) { "Missing upload library contents" }
             val shelves = response.uploadShelfObjects()
             shelves.forEach { shelf ->
                 songs += parseUploadedSongItems(shelf["contents"].asArray())
@@ -547,16 +547,25 @@ class YouTubeRepository(
                     }
                 }
             }
-            var continuation = shelves.firstNotNullOfOrNull { it.continuationToken() }
+
+            fun uploadContinuation(page: BrowseResponse): String? {
+                val tokens =
+                    page.uploadShelfObjects().flatMap { it.findContinuationTokens() }.toSet() +
+                        parseBrowseResponse(page).continuationBranches.map { it.token }
+                check(tokens.size <= 1) { "Ambiguous upload continuations" }
+                return tokens.singleOrNull()
+            }
+            var continuation = uploadContinuation(response)
             val seen = mutableSetOf<String>()
             while (continuation != null && (limit == null || songs.size < limit)) {
                 check(seen.add(continuation)) { "Upload continuation cycle" }
                 val continuationResponse = browseUploads(continuation)
                 val continuationShelves = continuationResponse.uploadShelfObjects()
+                check(continuationShelves.isNotEmpty()) { "Missing upload continuation shelf" }
                 continuationShelves.forEach { shelf ->
                     songs += parseUploadedSongItems(shelf["contents"].asArray())
                 }
-                continuation = continuationShelves.firstNotNullOfOrNull { it.continuationToken() }
+                continuation = uploadContinuation(continuationResponse)
             }
 
             val distinctSongs = songs.distinctBy { it.id }
