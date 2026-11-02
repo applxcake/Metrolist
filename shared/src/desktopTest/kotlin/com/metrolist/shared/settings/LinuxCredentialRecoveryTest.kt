@@ -225,7 +225,7 @@ class LinuxCredentialRecoveryTest {
                 service.beforeCommand = {
                     if (it == blockedCommand) {
                         started.countDown()
-                        check(release.await(5, TimeUnit.SECONDS))
+                        check(release.await(60, TimeUnit.SECONDS))
                     }
                 }
                 val recovering =
@@ -233,7 +233,7 @@ class LinuxCredentialRecoveryTest {
                         settings.recoverSecrets {
                             if (blockedCommand == "migration") {
                                 started.countDown()
-                                check(release.await(5, TimeUnit.SECONDS))
+                                check(release.await(60, TimeUnit.SECONDS))
                             }
                         }
                     }
@@ -258,7 +258,7 @@ class LinuxCredentialRecoveryTest {
                         settings.putString("visitorData", "latest-visitor")
                         assertEquals("SAPISID=second-login", settings.getStringOrNull("innerTubeCookie"))
                         assertTrue(file.readText().contains("SAPISID\\=second-login"))
-                    }.get(1, TimeUnit.SECONDS)
+                    }.get(30, TimeUnit.SECONDS)
                 release.countDown()
                 assertEquals(true, recovering.get(5, TimeUnit.SECONDS))
                 val restarted = service.store(file)
@@ -336,6 +336,8 @@ class LinuxCredentialRecoveryTest {
         runBlocking {
             val root = createTempDirectory("metrolist-pending-session").toFile()
             val previous = GlobalInnerTube.instance.sessionSnapshot()
+            val previousLocale = GlobalYouTube.innerTube.locale
+            val previousRegionOverride = GlobalYouTube.innerTube.regionOverrideActive
             try {
                 val service = Service()
                 val file = File(root, "secrets.properties")
@@ -353,6 +355,8 @@ class LinuxCredentialRecoveryTest {
                 assertEquals("", restarted.get("visitorData"))
                 assertEquals("stored-lastfm", restarted.get("lastFmSession"))
             } finally {
+                GlobalYouTube.innerTube.locale = previousLocale
+                GlobalYouTube.innerTube.regionOverrideActive = previousRegionOverride
                 GlobalInnerTube.instance.replaceSession(
                     previous.cookie,
                     previous.visitorData,

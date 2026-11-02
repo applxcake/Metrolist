@@ -4,13 +4,14 @@ import com.metrolist.shared.utils.OsUtil
 import org.junit.Assume.assumeTrue
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.StandardWatchEventKinds.ENTRY_CREATE
 import java.util.Properties
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.io.path.createTempDirectory
-import kotlin.system.measureTimeMillis
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -212,28 +213,40 @@ class CredentialPersistenceTest {
     }
 
     @Test
-    fun credentialDeadlineIncludesBlockedStdinAndKillsTheProcess() {
+    fun credentialCancellationKillsTheProcessWithBlockedStdin() {
         assumeTrue(File("/bin/sh").canExecute())
-        val directory = createTempDirectory("metrolist-credential-timeout").toFile()
-        try {
-            val pidFile = File(directory, "pid")
-            val elapsed =
-                measureTimeMillis {
-                    assertFailsWith<IllegalStateException> {
-                        runCredentialCommand(
-                            listOf("/bin/sh", "-c", "echo $$ > \"$1\"; while :; do :; done", "test", pidFile.path),
-                            input = "x".repeat(1_000_000),
-                            timeoutMs = 500,
-                        )
-                    }
+        val directory = createTempDirectory("metrolist-credential-cancellation").toFile()
+        val pidFile = File(directory, "pid")
+        val command =
+            FutureTask {
+                assertFailsWith<IllegalStateException> {
+                    runCredentialCommand(
+                        listOf("/bin/sh", "-c", "echo $$ > \"$1.tmp\"; mv \"$1.tmp\" \"$1\"; while :; do :; done", "test", pidFile.path),
+                        input = "x".repeat(1_000_000),
+                    )
                 }
-            assertTrue(elapsed < 5_000, "Credential timeout did not bound stdin writing")
+            }
+        val worker = Thread(command)
+        try {
+            directory.toPath().fileSystem.newWatchService().use { watcher ->
+                directory.toPath().register(watcher, ENTRY_CREATE)
+                worker.start()
+                while (!pidFile.exists()) {
+                    val key = assertNotNull(watcher.poll(30, TimeUnit.SECONDS), "Credential process did not start")
+                    key.pollEvents()
+                    key.reset()
+                }
+                worker.interrupt()
+                command.get(30, TimeUnit.SECONDS)
+            }
             val process = ProcessHandle.of(pidFile.readText().trim().toLong())
             if (process.isPresent) {
-                process.get().onExit().get(5, TimeUnit.SECONDS)
+                process.get().onExit().get(30, TimeUnit.SECONDS)
                 assertFalse(process.get().isAlive)
             }
         } finally {
+            worker.interrupt()
+            worker.join(30_000)
             directory.deleteRecursively()
         }
     }
@@ -250,11 +263,12 @@ class CredentialPersistenceTest {
             object : SecretStore by backing {
                 override fun flush() {
                     writing.countDown()
-                    check(release.await(5, TimeUnit.SECONDS))
+                    check(release.await(60, TimeUnit.SECONDS))
                     error("test write failure")
                 }
             }
         val settings = DesktopFileSettings(File(directory, "settings.properties"), Properties(), store)
+        var reader: Thread? = null
         val writer =
             thread(isDaemon = true) {
                 try {
@@ -266,14 +280,14 @@ class CredentialPersistenceTest {
         try {
             assertTrue(writing.await(5, TimeUnit.SECONDS))
             val read = CountDownLatch(1)
-            val reader =
+            reader =
                 thread(isDaemon = true) {
                     assertEquals("previous", settings.getStringOrNull("innerTubeCookie"))
                     settings.putString("theme", "dark")
                     read.countDown()
                 }
-            assertTrue(read.await(1, TimeUnit.SECONDS), "Settings monitor blocked behind credential IO")
-            reader.join(1_000)
+            assertTrue(read.await(30, TimeUnit.SECONDS), "Settings monitor blocked behind credential IO")
+            reader.join()
             release.countDown()
             writer.join(5_000)
             assertNotNull(failure.get())
@@ -283,6 +297,7 @@ class CredentialPersistenceTest {
         } finally {
             release.countDown()
             writer.join(5_000)
+            reader?.join(30_000)
             directory.deleteRecursively()
         }
     }

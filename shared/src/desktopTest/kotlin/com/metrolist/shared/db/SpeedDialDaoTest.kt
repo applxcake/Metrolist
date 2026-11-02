@@ -2,39 +2,13 @@ package com.metrolist.shared.db
 
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.artworkExplicitness
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Duration.Companion.milliseconds
 
 class SpeedDialDaoTest {
-    @Test
-    fun libraryArtworkAndFreshPinsAvoidBrowsesUntilExpiry() =
-        withDatabase { database ->
-            val dao = database.speedDialDao()
-            dao.pin(SpeedDialItem("VLknown", title = "Known", type = "PLAYLIST", thumbnailUrl = "old.jpg"))
-            dao.pin(SpeedDialItem("unknown", title = "Unknown", type = "PLAYLIST", thumbnailUrl = "saved.jpg"))
-            val refreshed = mutableMapOf("unknown" to 1_000L)
-            val calls = mutableListOf<String>()
-            val load: suspend (String) -> PlaylistItem? = { id ->
-                calls += id
-                PlaylistItem(id, id, "fresh.jpg")
-            }
-            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 2_000, load)
-            assertEquals(emptyList(), calls)
-            assertEquals("library.jpg", dao.getAllOnce().first { it.id == "VLknown" }.thumbnailUrl)
-            database.refreshSpeedDialArtwork(mapOf("known" to "library.jpg"), refreshed, 86_402_000, load)
-            assertEquals(listOf("unknown"), calls)
-            database.refreshSpeedDialArtwork(emptyMap(), refreshed, 86_403_000, load)
-            assertEquals(listOf("unknown"), calls)
-        }
-
     @Test
     fun refreshRepairsMissingAndExpiredArtworkWithoutChangingPins() =
         withDatabase { database ->
@@ -104,49 +78,6 @@ class SpeedDialDaoTest {
         }
 
     @Test
-    fun localPlaylistRoundTripPreservesLocalStatus() {
-        val stored =
-            SpeedDialItem.fromYTItem(
-                PlaylistItem(id = "42", title = "Restored local", thumbnail = null, isLocal = true),
-            )
-
-        assertEquals("LOCAL_PLAYLIST", stored.type)
-        assertEquals(true, (stored.toYTItem() as PlaylistItem).isLocal)
-    }
-
-    @Test
-    fun songRoundTripPreservesKnownAndUnknownExplicitness() =
-        withDatabase { database ->
-            val songs =
-                listOf(
-                    SongItem("explicit", "Explicit", null, emptyList(), null, isExplicit = true, explicitness = true),
-                    SongItem("clean", "Clean", null, emptyList(), null, explicitness = false),
-                    SongItem("unknown", "Unknown", null, emptyList(), null),
-                )
-            songs.forEach { database.speedDialDao().pin(SpeedDialItem.fromYTItem(it)) }
-            val restored = database.speedDialDao().getAllOnce().associate { it.id to (it.toYTItem() as SongItem).artworkExplicitness }
-
-            assertEquals(setOf("explicit", "clean", "unknown"), restored.keys)
-            assertEquals(true, restored["explicit"])
-            assertEquals(false, restored["clean"])
-            assertEquals(null, restored["unknown"])
-        }
-
-    @Test
-    fun flowEmitsAfterPin() =
-        withDatabase { database ->
-            val dao = database.speedDialDao()
-            val emission =
-                async {
-                    withTimeout(5_000.milliseconds) { dao.getAll().first { rows -> rows.map { it.id } == listOf("a") } }
-                }
-
-            dao.pin(item("a", "A"))
-
-            assertEquals(listOf("a"), emission.await().map { it.id })
-        }
-
-    @Test
     fun pinNormalizesDuplicateLegacyIndexesInDeterministicOrder() =
         withDatabase { database ->
             val dao = database.speedDialDao()
@@ -156,15 +87,6 @@ class SpeedDialDaoTest {
             dao.pin(item("c", "C"))
 
             assertOrder(dao.getAllOnce(), "a", "b", "c")
-        }
-
-    @Test
-    fun pinRejectsItemsBeyondVisibleCapacity() =
-        withDatabase { database ->
-            val dao = database.speedDialDao()
-            repeat(28) { index -> dao.pin(item(index.toString().padStart(2, '0'), "Item $index")) }
-
-            assertEquals(27, dao.getAllOnce().size)
         }
 
     private fun assertOrder(

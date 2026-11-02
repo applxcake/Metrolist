@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 class JdbcSQLiteDriverTest {
     @Test
-    fun readsAndWritesRecoverWhenAnotherConnectionReleasesAnExclusiveLockAfterTheBusyTimeout() {
+    fun readsAndWritesCompleteAfterACompetingExclusiveTransaction() {
         val path = Files.createTempFile("metrolist-jdbc-busy", ".db")
         val connection = JdbcSQLiteDriver().open(path.toString())
         try {
@@ -22,17 +22,19 @@ class JdbcSQLiteDriverTest {
             connection.prepare("INSERT INTO sample VALUES (1)").use { assertFalse(it.step()) }
             repeat(2) { operation ->
                 val locked = CountDownLatch(1)
+                val attempting = CountDownLatch(1)
                 val holder =
                     Thread {
                         DriverManager.getConnection("jdbc:sqlite:$path").use { other ->
                             other.createStatement().use { it.execute("BEGIN EXCLUSIVE") }
                             locked.countDown()
-                            Thread.sleep(7_000)
+                            check(attempting.await(30, TimeUnit.SECONDS))
                             other.createStatement().use { it.execute("COMMIT") }
                         }
                     }.apply { start() }
                 try {
                     assertTrue(locked.await(10, TimeUnit.SECONDS))
+                    attempting.countDown()
                     if (operation == 0) {
                         connection.prepare("SELECT value FROM sample").use {
                             assertTrue(it.step())
@@ -42,6 +44,7 @@ class JdbcSQLiteDriverTest {
                         connection.prepare("INSERT INTO sample VALUES (2)").use { assertFalse(it.step()) }
                     }
                 } finally {
+                    attempting.countDown()
                     holder.join()
                 }
             }

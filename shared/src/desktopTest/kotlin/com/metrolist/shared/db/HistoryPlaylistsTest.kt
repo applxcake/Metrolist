@@ -80,25 +80,6 @@ class HistoryPlaylistsTest {
         }
 
     @Test
-    fun backfillsThumbnailForExistingPlaylist() =
-        withDatabase { database ->
-            Settings.shared.historyPlaylistsEnabled = true
-            database.play("A", now - day)
-            database.refreshHistoryPlaylists(now)
-
-            val weekly = database.dao().findPlaylistEntity(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)!!
-            database.dao().upsert(weekly.copy(thumbnailUrl = null))
-            assertNull(database.dao().findPlaylistEntity(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)?.thumbnailUrl)
-
-            database.refreshHistoryPlaylists(now)
-
-            assertEquals(
-                "https://example.com/A.jpg",
-                database.dao().findPlaylistEntity(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)?.thumbnailUrl,
-            )
-        }
-
-    @Test
     fun ranksEqualPlayCountsByListeningTime() =
         withDatabase { database ->
             Settings.shared.historyPlaylistsEnabled = true

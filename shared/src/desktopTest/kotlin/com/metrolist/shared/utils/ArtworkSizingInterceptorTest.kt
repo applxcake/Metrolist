@@ -39,13 +39,13 @@ class ArtworkSizingInterceptorTest {
         }
         server.start()
         val directory = Files.createTempDirectory("artwork-cache").toFile()
+        var loader: ImageLoader? = null
         try {
-            lateinit var loader: ImageLoader
             loader =
                 ImageLoader
                     .Builder(PlatformContext.INSTANCE)
                     .components {
-                        add(ArtworkSizingInterceptor(isNetworkConnected = { true }) { loader })
+                        add(ArtworkSizingInterceptor(isNetworkConnected = { true }) { requireNotNull(loader) })
                         add(OkHttpNetworkFetcherFactory())
                     }.diskCache { DiskCache.Builder().directory(directory.toOkioPath()).build() }
                     .memoryCache(null)
@@ -57,10 +57,11 @@ class ArtworkSizingInterceptorTest {
                     .data(url)
                     .size(8, 8)
                     .build()
-            val result = runBlocking { loader.execute(request) }
+            val result = runBlocking { requireNotNull(loader).execute(request) }
             assertIs<SuccessResult>(result)
             assertEquals(2, requests.get())
         } finally {
+            loader?.shutdown()
             server.stop(0)
             directory.deleteRecursively()
         }

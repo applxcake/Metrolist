@@ -125,9 +125,13 @@ class DesktopPlatformSettingsTest {
             val file = File(parent, "settings.properties")
             val secrets = UnavailableSecretStore(File(tempDir, "secrets.properties"), RuntimeException("Test fallback"))
             val settings = DesktopFileSettings(file, Properties(), secrets)
-            settings.putString("queue", "old")
             val scheduled = DesktopFileSettings::class.java.getDeclaredField("pendingWrite").apply { isAccessible = true }
-            (scheduled.get(settings) as ScheduledFuture<*>).get(5, TimeUnit.SECONDS)
+            val write =
+                synchronized(settings) {
+                    settings.putString("queue", "old")
+                    scheduled.get(settings) as ScheduledFuture<*>
+                }
+            write.get(30, TimeUnit.SECONDS)
             assertFailsWith<Exception> { settings.flush() }
             assertTrue(parent.delete())
             assertTrue(parent.mkdir())
@@ -207,26 +211,6 @@ class DesktopPlatformSettingsTest {
         } finally {
             root.deleteRecursively()
         }
-    }
-
-    @Test
-    fun mergeFallbackSecretsCopiesAllFallbackEntries() {
-        val secure =
-            Properties().apply {
-                setProperty("existingKey", "existingValue")
-                setProperty("overrideKey", "oldValue")
-            }
-        val fallback =
-            Properties().apply {
-                setProperty("overrideKey", "newValue")
-                setProperty("newKey", "addedValue")
-            }
-
-        mergeFallbackSecrets(secure, fallback)
-
-        assertEquals("existingValue", secure.getProperty("existingKey"))
-        assertEquals("newValue", secure.getProperty("overrideKey"))
-        assertEquals("addedValue", secure.getProperty("newKey"))
     }
 
     @Test

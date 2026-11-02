@@ -14,8 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -27,13 +27,13 @@ import kotlin.time.Clock
 class LibraryContentSearchTest {
     @Test
     fun tracksLoadSavedSongsAndObserveLibraryMembershipChanges() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(
                 Settings(MapSettings()).apply { lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds() },
             )
             val path = Files.createTempFile("library-tracks", ".db")
             Files.delete(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             val job = Job()
             try {
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
@@ -46,23 +46,21 @@ class LibraryContentSearchTest {
                 }
                 val viewModel = LibraryViewModel(CoroutineScope(coroutineContext + job), database)
                 val initial =
-                    withTimeout(10_000) {
-                        viewModel.uiState.first { state -> state.items.any { it is SongItem && it.id == "saved" } }
-                    }.items.filterIsInstance<SongItem>()
+                    viewModel.uiState
+                        .first { state ->
+                            state.items.any { it is SongItem && it.id == "saved" }
+                        }.items
+                        .filterIsInstance<SongItem>()
                 assertEquals(listOf("saved"), initial.map { it.id })
                 assertEquals("Renamed", initial.single().title)
                 assertEquals(now.toInstant(TimeZone.UTC).toEpochMilliseconds(), initial.single().libraryAddedAt)
                 assertEquals(initial.single().libraryAddedAt, initial.single().libraryUpdatedAt)
 
                 database.dao().upsert(SongEntity("added", "Newly saved", isLocal = true, inLibrary = now))
-                withTimeout(10_000) {
-                    viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().size == 2 }
-                }
+                viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().size == 2 }
                 database.dao().upsert(saved.copy(inLibrary = null))
                 val remaining =
-                    withTimeout(10_000) {
-                        viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().map { it.id } == listOf("added") }
-                    }
+                    viewModel.uiState.first { state -> state.items.filterIsInstance<SongItem>().map { it.id } == listOf("added") }
                 assertEquals(listOf("added"), remaining.items.filterIsInstance<SongItem>().map { it.id })
             } finally {
                 job.cancelAndJoin()
@@ -74,13 +72,13 @@ class LibraryContentSearchTest {
 
     @Test
     fun viewModelLoadsOnlyRequestedPagesAndRestartsSupersededSearches() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(
                 Settings(MapSettings()).apply { lastLibraryRefreshEpoch = Clock.System.now().toEpochMilliseconds() },
             )
             val path = Files.createTempFile("library-demand-pages", ".db")
             Files.delete(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             val job = Job()
             try {
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
@@ -92,22 +90,22 @@ class LibraryContentSearchTest {
                 }
                 val viewModel = LibraryViewModel(CoroutineScope(coroutineContext + job), database)
                 viewModel.setSearchQuery("Matching")
-                withTimeout(10_000) { viewModel.contentMatchedSongs.first { it.size == 200 } }
+                viewModel.contentMatchedSongs.first { it.size == 200 }
                 delay(400)
                 assertEquals(200, viewModel.contentMatchedSongs.value.size)
                 viewModel.loadMoreContentMatches()
                 viewModel.loadMoreContentMatches()
-                withTimeout(10_000) { viewModel.contentMatchedSongs.first { it.size == 400 } }
+                viewModel.contentMatchedSongs.first { it.size == 400 }
                 viewModel.loadMoreContentMatches()
-                withTimeout(10_000) { viewModel.contentMatchedSongs.first { it.size == 405 } }
+                viewModel.contentMatchedSongs.first { it.size == 405 }
                 assertEquals(false, viewModel.contentSearchHasMore.value)
                 viewModel.setSearchDescending(true)
-                val descending = withTimeout(10_000) { viewModel.contentMatchedSongs.first { it.size == 200 } }
+                val descending = viewModel.contentMatchedSongs.first { it.size == 200 }
                 assertEquals("404", descending.first().id)
                 viewModel.loadMoreContentMatches()
                 viewModel.setSearchQuery("missing")
                 viewModel.setSearchQuery("Matching")
-                val restarted = withTimeout(10_000) { viewModel.contentMatchedSongs.first { it.size == 200 } }
+                val restarted = viewModel.contentMatchedSongs.first { it.size == 200 }
                 assertEquals(descending, restarted)
             } finally {
                 job.cancelAndJoin()
@@ -119,10 +117,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun pagesUseTheDisplayedTitleInBothDirectionsWithoutDuplicatingArtistMatches() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("library-sorted-pages", ".db")
             Files.delete(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
                 database.withDatabaseTransaction {
@@ -164,10 +162,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun allMatchingSongsRemainAvailableBeyondFiveHundred() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("library-many-matches", ".db")
             Files.delete(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
                 database.withDatabaseTransaction {
@@ -196,10 +194,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun contentSearchMatchesSongTitles() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("metrolist-library-search", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 val dao = database.dao()
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
@@ -215,10 +213,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun contentSearchMatchesByArtistAndAlbumName() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("metrolist-library-search-name", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 val dao = database.dao()
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
@@ -236,10 +234,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun editedTitleAndArtistMatchBothDatabaseSearches() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("metrolist-library-search-edited", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 val dao = database.dao()
                 val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
@@ -268,10 +266,10 @@ class LibraryContentSearchTest {
 
     @Test
     fun blankAndSingleCharacterQueriesReturnNoContentMatches() =
-        runBlocking {
+        runTest {
             val path = Files.createTempFile("metrolist-library-search-empty", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(StandardTestDispatcher(testScheduler)).build()
             try {
                 assertEquals(emptyList(), contentMatchedSongs(database, "   "))
                 assertEquals(emptyList(), contentMatchedSongs(database, "a"))

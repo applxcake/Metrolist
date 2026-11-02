@@ -9,8 +9,8 @@ import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -23,6 +23,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DirectCanvasProviderTest {
+    private val now = 1_800_000_000_000L
     private val jwt =
         "eyJhbGciOiJIUzI1NiJ9." +
             Base64.getUrlEncoder().withoutPadding().encodeToString("""{"iss":"AMPWebPlay","exp":4000000000}""".toByteArray()) +
@@ -34,7 +35,7 @@ class DirectCanvasProviderTest {
             var searches = 0
             val session =
                 Json.encodeToString(
-                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", clientToken = "client"),
                 )
             val client =
                 HttpClient(
@@ -78,7 +79,7 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { session }, { "DE" }, { "de-DE" })
+                val provider = DirectCanvasProvider(client, { session }, { "DE" }, { "de-DE" }, now = { now })
                 val result = provider.getCanvases("Song", "Artist", 200_000, "Album")
                 assertEquals("https://canvaz.scdn.co/canvas.mp4", result.spotify)
                 assertEquals("https://mvod.itunes.apple.com/art.m3u8", result.appleMusic)
@@ -93,7 +94,7 @@ class DirectCanvasProviderTest {
             var appleRequests = 0
             val session =
                 Json.encodeToString(
-                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", clientToken = "client"),
                 )
             val client =
                 HttpClient(
@@ -128,7 +129,7 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { session })
+                val provider = DirectCanvasProvider(client, { session }, now = { now })
                 assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000, "Album"))
                 assertEquals(0, appleRequests)
             }
@@ -182,7 +183,12 @@ class DirectCanvasProviderTest {
                 },
             ).use { client ->
                 val provider =
-                    DirectCanvasProvider(client, { "" }, saveSession = { error("Anonymous tokens must not become a saved login") })
+                    DirectCanvasProvider(
+                        client,
+                        { "" },
+                        now = { now },
+                        saveSession = { error("Anonymous tokens must not become a saved login") },
+                    )
                 assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000))
                 assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_000))
                 assertEquals("https://canvaz.scdn.co/canvas.mp4", provider.getSpotifyCanvas("Song", "Artist", 200_001))
@@ -236,7 +242,13 @@ class DirectCanvasProviderTest {
                         }
                     },
                 ).use { client ->
-                    val provider = DirectCanvasProvider(client, { session }, saveSession = { error("Do not save anonymous sessions") })
+                    val provider =
+                        DirectCanvasProvider(
+                            client,
+                            { session },
+                            now = { now },
+                            saveSession = { error("Do not save anonymous sessions") },
+                        )
                     assertNull(provider.getSpotifyCanvas("Song", "Artist", null))
                     assertNull(provider.getSpotifyCanvas("Song", "Artist", null))
                     assertEquals(1, publicCalls)
@@ -283,7 +295,14 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val result = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" }).getCanvases("Song", "Artist", null)
+                val result =
+                    DirectCanvasProvider(
+                        client,
+                        { "" },
+                        { "JP" },
+                        { "ja-JP" },
+                        now = { now },
+                    ).getCanvases("Song", "Artist", null)
                 assertNull(result.spotify)
                 assertEquals("https://is1-ssl.mzstatic.com/art.m3u8", result.appleMusic)
                 assertEquals(2, searches)
@@ -298,7 +317,7 @@ class DirectCanvasProviderTest {
             var tokenRefreshes = 0
             var session =
                 Json.encodeToString(
-                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "stale", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "stale", clientToken = "client"),
                 )
             val client =
                 HttpClient(
@@ -330,7 +349,8 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, saveSession = { session = it })
+                val provider =
+                    DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, now = { now }, saveSession = { session = it })
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertEquals(2, searches)
@@ -348,7 +368,7 @@ class DirectCanvasProviderTest {
             val appleStarted = CompletableDeferred<Unit>()
             val session =
                 Json.encodeToString(
-                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", 4_000_000_000_000, "client", System.currentTimeMillis()),
+                    SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", clientToken = "client"),
                 )
             HttpClient(
                 MockEngine { request ->
@@ -364,7 +384,7 @@ class DirectCanvasProviderTest {
                     }
                 },
             ).use { client ->
-                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" })
+                val provider = DirectCanvasProvider(client, { session }, { "JP" }, { "ja-JP" }, now = { now })
                 assertEquals(DirectCanvasUrls(), provider.getCanvases("Song", "Artist", null))
                 assertTrue(spotifyStarted.isCompleted)
                 assertTrue(appleStarted.isCompleted)
@@ -375,7 +395,7 @@ class DirectCanvasProviderTest {
     fun refreshedSpotifyTokensAreStoredForTheNextTrack() =
         runBlocking {
             var saved =
-                Json.encodeToString(SpotifySession(mapOf("sp_dc" to "own-cookie"), "expired", 1, "client", System.currentTimeMillis()))
+                Json.encodeToString(SpotifySession(mapOf("sp_dc" to "own-cookie"), "expired", 1, "client"))
             var refreshes = 0
             val client =
                 HttpClient(
@@ -405,7 +425,8 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { saved }, { "JP" }, { "ja-JP" }, saveSession = { saved = it })
+                val provider =
+                    DirectCanvasProvider(client, { saved }, { "JP" }, { "ja-JP" }, now = { now }, saveSession = { saved = it })
                 provider.getCanvases("One", "Artist", null)
                 provider.getCanvases("Two", "Artist", null)
                 assertEquals(1, refreshes)
@@ -427,7 +448,14 @@ class DirectCanvasProviderTest {
                     },
                 )
             client.use {
-                val result = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" }).getCanvases("Song", "Artist", null)
+                val result =
+                    DirectCanvasProvider(
+                        client,
+                        { "" },
+                        { "JP" },
+                        { "ja-JP" },
+                        now = { now },
+                    ).getCanvases("Song", "Artist", null)
                 assertEquals(DirectCanvasUrls(), result)
                 assertEquals(1, calls)
             }
@@ -473,17 +501,18 @@ class DirectCanvasProviderTest {
             assertFalse(DirectCanvasProvider.trustedMedia("https://canvaz.scdn.co.evil.example/file", false))
             assertFalse(DirectCanvasProvider.trustedMedia("http://mvod.itunes.apple.com/file", true))
             assertFalse(DirectCanvasProvider.trustedMedia("https://user:pass@mvod.itunes.apple.com/file", true))
+            val started = CompletableDeferred<Unit>()
             val client =
                 HttpClient(
                     MockEngine {
-                        delay(10_000)
-                        error("must cancel")
+                        started.complete(Unit)
+                        awaitCancellation()
                     },
                 )
             client.use {
-                val provider = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" })
+                val provider = DirectCanvasProvider(client, { "" }, { "JP" }, { "ja-JP" }, now = { now })
                 val job = async { provider.getCanvases("Song", "Artist", null) }
-                delay(100)
+                started.await()
                 job.cancelAndJoin()
                 assertTrue(job.isCancelled)
             }

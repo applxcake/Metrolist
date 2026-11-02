@@ -1,8 +1,5 @@
 package com.metrolist.shared.state
 
-import androidx.room.useReaderConnection
-import androidx.room.useWriterConnection
-import androidx.sqlite.SQLiteException
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
@@ -11,7 +8,6 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -19,7 +15,6 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -103,7 +98,7 @@ class AlbumLikeStatePersistenceTest {
                 )
                 coroutineScope {
                     repeat(2) {
-                        launch(Dispatchers.Default) { database.toggleAlbumLiked(album, songs, repository) }
+                        launch { database.toggleAlbumLiked(album, songs, repository) }
                     }
                 }
                 assertNull(

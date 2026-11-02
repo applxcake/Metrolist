@@ -19,7 +19,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -374,7 +373,7 @@ class PlaylistSyncTest {
                     )
                 (1..12)
                     .map { index ->
-                        async(Dispatchers.Default) {
+                        async {
                             if (index % 2 == 0) {
                                 database.syncRemotePlaylists(listOf(remote))
                             } else {

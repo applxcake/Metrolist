@@ -39,21 +39,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -78,14 +75,14 @@ class PlayerLyricsRetryTest {
             Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { preparing.await() }
+            preparing.await()
             val plain = vm.uiState.value
             assertEquals(listOf("あい", "うえ"), plain.lyrics.map { it.text })
             assertTrue(plain.lyrics.all { it.romanizedText == null })
             assertFalse(plain.isLyricsLoading)
             vm.setLyricsOffset(song.id, 350)
             release.complete(Unit)
-            val enriched = withTimeout(5_000) { vm.uiState.first { it.lyrics.firstOrNull()?.romanizedText == "ai" } }
+            val enriched = vm.uiState.first { it.lyrics.firstOrNull()?.romanizedText == "ai" }
             assertEquals(plain.lyrics.map { it.time }, enriched.lyrics.map { it.time })
             assertEquals(1, LyricsUtils.findCurrentLineIndex(enriched.lyrics, 2_500))
             assertEquals(plain.rawLyrics, enriched.rawLyrics)
@@ -98,6 +95,7 @@ class PlayerLyricsRetryTest {
     @Test
     fun cachedTranslationStaysVisibleWhilePreferredCandidatePreparesItsDictionary() {
         val preparationCalls = AtomicInteger()
+        val preparingAgain = CompletableDeferred<Unit>()
         val releaseProvider = CompletableDeferred<Unit>()
         val preparing = CompletableDeferred<Unit>()
         val releaseDictionary = CompletableDeferred<Unit>()
@@ -109,7 +107,7 @@ class PlayerLyricsRetryTest {
                 LyricsWithProvider(replacement, "LRCLIB")
             },
             prepareJapaneseDictionary = {
-                preparationCalls.incrementAndGet()
+                if (preparationCalls.incrementAndGet() == 2) preparingAgain.complete(Unit)
                 preparing.complete(Unit)
                 releaseDictionary.await()
                 false
@@ -122,23 +120,21 @@ class PlayerLyricsRetryTest {
                 database.dao().saveLyrics(LyricsEntity(song.id, fallback, "LYRICSPLUS"))
                 vm.loadLyrics(song.id, song.title)
                 val translated =
-                    withTimeout(5_000) {
-                        vm.uiState.first { it.lyrics.singleOrNull()?.translatedText == "Traduction" }
-                    }
+                    vm.uiState.first { it.lyrics.singleOrNull()?.translatedText == "Traduction" }
                 releaseProvider.complete(Unit)
-                withTimeout(5_000) { preparing.await() }
+                preparing.await()
                 assertEquals(translated.lyrics, vm.uiState.value.lyrics)
                 assertEquals(fallback, vm.uiState.value.rawLyrics)
                 assertEquals("LYRICSPLUS", vm.uiState.value.lyricsProvider)
                 assertFalse(vm.uiState.value.isLyricsLoading)
 
                 vm.loadLyrics(song.id, song.title, skipCache = true)
-                withTimeout(5_000) { while (preparationCalls.get() < 2) delay(1) }
+                preparingAgain.await()
                 assertEquals(translated.lyrics, vm.uiState.value.lyrics)
                 assertFalse(vm.uiState.value.isLyricsLoading)
 
                 releaseDictionary.complete(Unit)
-                val preferred = withTimeout(5_000) { vm.uiState.first { it.rawLyrics == replacement } }
+                val preferred = vm.uiState.first { it.rawLyrics == replacement }
                 assertEquals("あい", preferred.lyrics.single().text)
                 assertEquals("ai", preferred.lyrics.single().romanizedText)
                 assertEquals("LRCLIB", preferred.lyricsProvider)
@@ -174,14 +170,14 @@ class PlayerLyricsRetryTest {
                 val song = requireNotNull(controller.state.value.currentSong)
                 database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Cached lyrics", "LYRICSPLUS"))
                 vm.loadLyrics(song.id, song.title)
-                withTimeout(5_000) { requested.await() }
+                requested.await()
                 controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-                val cachedVideo = withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                val cachedVideo = vm.uiState.first { it.mvLyricsRetimed }
                 assertEquals(6_000L, cachedVideo.lyrics.single().time)
                 assertEquals("LYRICSPLUS", cachedVideo.lyricsProvider)
 
                 releaseProvider.complete(Unit)
-                withTimeout(5_000) { preparing.await() }
+                preparing.await()
                 assertEquals(cachedVideo.lyrics, vm.uiState.value.lyrics)
                 assertEquals(cachedVideo.rawLyrics, vm.uiState.value.rawLyrics)
                 assertEquals(cachedVideo.lyricsProvider, vm.uiState.value.lyricsProvider)
@@ -190,9 +186,7 @@ class PlayerLyricsRetryTest {
 
                 releaseDictionary.complete(Unit)
                 val preferredVideo =
-                    withTimeout(5_000) {
-                        vm.uiState.first { it.rawLyrics == replacement && it.mvLyricsRetimed }
-                    }
+                    vm.uiState.first { it.rawLyrics == replacement && it.mvLyricsRetimed }
                 assertEquals(8_000L, preferredVideo.lyrics.single().time)
                 assertEquals("ai", preferredVideo.lyrics.single().romanizedText)
                 assertEquals("LRCLIB", preferredVideo.lyricsProvider)
@@ -223,7 +217,7 @@ class PlayerLyricsRetryTest {
                 Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
                 val song = requireNotNull(controller.state.value.currentSong)
                 vm.loadLyrics(song.id, song.title)
-                withTimeout(5_000) { preparing[0].await() }
+                preparing[0].await()
                 assertEquals(
                     1_000L,
                     vm.uiState.value.lyrics
@@ -232,7 +226,7 @@ class PlayerLyricsRetryTest {
                 )
                 controller.state.value = controller.state.value.copy(isVideoModeActive = true)
                 release[1].complete(Unit)
-                withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                vm.uiState.first { it.mvLyricsRetimed }
                 val video = vm.uiState.value
                 assertEquals(20_000L, video.lyrics.single().time)
                 assertEquals("SimpMusic", video.lyricsProvider)
@@ -240,7 +234,7 @@ class PlayerLyricsRetryTest {
                 // Pause the next pass so neither stale publication can be masked by another retime.
                 for ((completed, next) in listOf(0 to 2, 2 to 3)) {
                     release[completed].complete(Unit)
-                    withTimeout(5_000) { preparing[next].await() }
+                    preparing[next].await()
                     assertEquals(video.lyrics, vm.uiState.value.lyrics)
                     assertEquals(video.lyricsProvider, vm.uiState.value.lyricsProvider)
                     assertEquals(video.rawLyrics, vm.uiState.value.rawLyrics)
@@ -269,7 +263,7 @@ class PlayerLyricsRetryTest {
                 Settings.shared.lyricsRomanizeLanguages = "Japanese:true"
                 val song = requireNotNull(controller.state.value.currentSong)
                 vm.loadLyrics(song.id, song.title)
-                withTimeout(5_000) { preparing.await() }
+                preparing.await()
                 assertEquals(
                     "あい",
                     vm.uiState.value.lyrics
@@ -281,7 +275,7 @@ class PlayerLyricsRetryTest {
                     LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
                 )
                 release.complete(Unit)
-                withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" } }
+                vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" }
                 assertEquals(
                     "My chosen lyrics",
                     vm.uiState.value.lyrics
@@ -297,20 +291,20 @@ class PlayerLyricsRetryTest {
 
     @Test
     fun cachedLyricsBecomeReadyWhileOfflineSongwriterLookupIsPending() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Settings.shared.enableAnimatedCovers = false
             Settings.shared.lyricsRomanizationEnabled = true
             Settings.shared.lyricsRomanizeLanguages = "Korean:true"
             Settings.shared.lyricsAiTranslationEnabled = true
             Settings.shared.lyricsAiTargetLanguage = "fr"
-            val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+            val dispatcher = StandardTestDispatcher(testScheduler)
             val scope = CoroutineScope(SupervisorJob() + dispatcher)
             val client = HttpClient(MockEngine { error("Unexpected network request") })
             val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
             val path = Files.createTempFile("metrolist-offline-lyrics", ".db")
             Files.deleteIfExists(path)
-            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
             val songwriterRequested = CompletableDeferred<Unit>()
             val api =
                 object : YouTubeLyricsApi {
@@ -368,9 +362,9 @@ class PlayerLyricsRetryTest {
                             scope,
                         )
                     }
-                withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == song.id } }
+                vm.uiState.first { it.currentSong?.id == song.id }
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
-                withTimeout(5_000L) { songwriterRequested.await() }
+                songwriterRequested.await()
                 withContext(dispatcher) {
                     assertEquals(
                         "안녕",
@@ -393,24 +387,23 @@ class PlayerLyricsRetryTest {
                     assertFalse(vm.uiState.value.isLyricsLoading)
                 }
             } finally {
-                scope.cancel()
+                scope.coroutineContext.job.cancelAndJoin()
                 imageLoader.shutdown()
                 client.close()
                 database.close()
                 Files.deleteIfExists(path)
-                dispatcher.close()
                 Settings.replaceSharedForTest(null)
             }
         }
 
     @Test
     fun failedRequestCanRetryAndSuccessfulRequestStaysDeduplicated() =
-        runBlocking {
+        runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Settings.shared.enableAnimatedCovers = false
             Settings.shared.lyricsRomanizationEnabled = false
             Settings.shared.lyricsAiTranslationEnabled = false
-            val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+            val dispatcher = StandardTestDispatcher(testScheduler)
             val scope = CoroutineScope(SupervisorJob() + dispatcher)
             val client = HttpClient(MockEngine { error("Unexpected network request") })
             val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
@@ -456,7 +449,7 @@ class PlayerLyricsRetryTest {
                             scope,
                         )
                     }
-                withTimeout(5_000L) { vm.uiState.first { it.currentSong?.id == song.id && it.queueItems.isNotEmpty() } }
+                vm.uiState.first { it.currentSong?.id == song.id && it.queueItems.isNotEmpty() }
                 assertEquals(
                     "Edited song",
                     vm.uiState.value.queueItems
@@ -465,10 +458,10 @@ class PlayerLyricsRetryTest {
                 )
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
                 fetched.await()
-                withTimeout(5_000L) { vm.uiState.first { !it.isLyricsLoading } }
+                vm.uiState.first { !it.isLyricsLoading }
                 available.set(true)
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
-                withTimeout(5_000L) { vm.uiState.first { !it.isLyricsLoading && it.lyrics.isNotEmpty() } }
+                vm.uiState.first { !it.isLyricsLoading && it.lyrics.isNotEmpty() }
                 val successfulCalls = calls.get()
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
                 assertEquals(successfulCalls, calls.get())
@@ -479,10 +472,9 @@ class PlayerLyricsRetryTest {
                         .text,
                 )
             } finally {
-                scope.cancel()
+                scope.coroutineContext.job.cancelAndJoin()
                 imageLoader.shutdown()
                 client.close()
-                dispatcher.close()
                 Settings.replaceSharedForTest(null)
             }
         }
@@ -492,13 +484,13 @@ class PlayerLyricsRetryTest {
         withLyricsPlayer { vm, controller, _, requests ->
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
+            vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading }
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+            vm.uiState.first { it.mvLyricsRetimed }
             assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
             val plain = LyricsProviderResult(LyricsProvider.LYPRIO, "Lyprio/AUDIOMACK", "Chosen plain lyrics", LyricsTimingKind.UNSYNCED)
             vm.selectLyricsProviderResult(song.id, plain)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == plain.lyrics } }
+            vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == plain.lyrics }
             delay(150)
             assertEquals(plain.providerName, vm.uiState.value.lyricsProvider)
             assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
@@ -507,15 +499,15 @@ class PlayerLyricsRetryTest {
 
             for (video in listOf(false, true)) {
                 controller.state.value = controller.state.value.copy(isVideoModeActive = video)
-                withTimeout(5_000) { vm.uiState.first { it.isVideoModeActive == video } }
+                vm.uiState.first { it.isVideoModeActive == video }
             }
             val other = song.copy(id = "other")
             controller.state.value = controller.state.value.copy(currentSong = other)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == other.id } }
+            vm.uiState.first { it.currentSong?.id == other.id }
             controller.state.value = controller.state.value.copy(currentSong = song)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == song.id } }
+            vm.uiState.first { it.currentSong?.id == song.id }
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && !it.isLyricsLoading } }
+            vm.uiState.first { it.lyricsUserSelected && !it.isLyricsLoading }
             delay(150)
             assertEquals(plain.providerName, vm.uiState.value.lyricsProvider)
             assertEquals(plain.lyrics, vm.uiState.value.rawLyrics)
@@ -529,7 +521,7 @@ class PlayerLyricsRetryTest {
                     timingKind = LyricsTimingKind.LINE_SYNCED,
                 )
             vm.selectLyricsProviderResult(song.id, timed)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == timed.lyrics && it.mvLyricsRetimed } }
+            vm.uiState.first { it.rawLyrics == timed.lyrics && it.mvLyricsRetimed }
             assertEquals(
                 6_000L,
                 vm.uiState.value.lyrics
@@ -538,7 +530,7 @@ class PlayerLyricsRetryTest {
             )
             assertEquals(timed.providerName, vm.uiState.value.lyricsProvider)
             controller.state.value = controller.state.value.copy(isVideoModeActive = false)
-            withTimeout(5_000) { vm.uiState.first { !it.mvLyricsRetimed } }
+            vm.uiState.first { !it.mvLyricsRetimed }
             assertEquals(
                 1_000L,
                 vm.uiState.value.lyrics
@@ -547,7 +539,7 @@ class PlayerLyricsRetryTest {
             )
             assertEquals(timed.lyrics, vm.uiState.value.rawLyrics)
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+            vm.uiState.first { it.mvLyricsRetimed }
             assertEquals(
                 6_000L,
                 vm.uiState.value.lyrics
@@ -557,7 +549,7 @@ class PlayerLyricsRetryTest {
             assertEquals(timed.providerName, vm.uiState.value.lyricsProvider)
             val wordLyrics = MlxBuilder().meta("Chosen").line(1_000, 2_000, words = listOf(MlxWord("Words", 1_000, 2_000))).build()
             vm.selectLyricsProviderResult(song.id, timed.copy(lyrics = wordLyrics, timingKind = LyricsTimingKind.WORD_SYNCED))
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == wordLyrics && it.mvLyricsRetimed } }
+            vm.uiState.first { it.rawLyrics == wordLyrics && it.mvLyricsRetimed }
             assertEquals(
                 6.0,
                 vm.uiState.value.lyrics
@@ -575,16 +567,16 @@ class PlayerLyricsRetryTest {
         withLyricsPlayer { vm, controller, _, _ ->
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
+            vm.uiState.first { it.lyricsProvider == "LRCLIB" }
             val raw = vm.uiState.value.rawLyrics
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+            vm.uiState.first { it.mvLyricsRetimed }
             assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
             assertEquals(LyricsTimingKind.LINE_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
             assertEquals(raw, vm.uiState.value.rawLyrics)
             assertFalse(vm.uiState.value.lyricsUserSelected)
             controller.state.value = controller.state.value.copy(isVideoModeActive = false)
-            withTimeout(5_000) { vm.uiState.first { !it.mvLyricsRetimed && it.lyricsProvider == "LRCLIB" } }
+            vm.uiState.first { !it.mvLyricsRetimed && it.lyricsProvider == "LRCLIB" }
             assertEquals(
                 1_000L,
                 vm.uiState.value.lyrics
@@ -599,10 +591,10 @@ class PlayerLyricsRetryTest {
             withLyricsPlayer(videoResponse = { LyricsWithProvider(videoLyrics, "SimpMusic") }) { vm, controller, _, _ ->
                 val song = requireNotNull(controller.state.value.currentSong)
                 vm.loadLyrics(song.id, song.title)
-                withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
+                vm.uiState.first { it.lyricsProvider == "LRCLIB" }
                 val raw = vm.uiState.value.rawLyrics
                 controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-                withTimeout(5_000) { vm.uiState.first { it.mvLyricsRetimed } }
+                vm.uiState.first { it.mvLyricsRetimed }
                 assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
                 assertEquals(raw, vm.uiState.value.rawLyrics)
                 assertEquals(
@@ -619,7 +611,7 @@ class PlayerLyricsRetryTest {
                 )
                 assertFalse(vm.uiState.value.lyricsUserSelected)
                 controller.state.value = controller.state.value.copy(isVideoModeActive = false)
-                withTimeout(5_000) { vm.uiState.first { !it.mvLyricsRetimed } }
+                vm.uiState.first { !it.mvLyricsRetimed }
                 assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
                 assertEquals(raw, vm.uiState.value.rawLyrics)
                 assertEquals(
@@ -637,9 +629,9 @@ class PlayerLyricsRetryTest {
         withLyricsPlayer { vm, controller, _, requests ->
             val song = requireNotNull(controller.state.value.currentSong)
             controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { vm.uiState.first { it.isVideoModeActive } }
+            vm.uiState.first { it.isVideoModeActive }
             vm.saveCustomLyrics(song.id, "My plain edit")
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == "My plain edit" } }
+            vm.uiState.first { it.rawLyrics == "My plain edit" }
             delay(150)
             assertEquals(LOCAL_LYRICS_PROVIDER, vm.uiState.value.lyricsProvider)
             assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
@@ -648,7 +640,7 @@ class PlayerLyricsRetryTest {
                 song.id,
                 LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", ignored, LyricsTimingKind.LINE_SYNCED),
             )
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == ignored } }
+            vm.uiState.first { it.rawLyrics == ignored }
             delay(150)
             assertEquals(
                 1_000L,
@@ -671,17 +663,21 @@ class PlayerLyricsRetryTest {
                 LyricsWithProvider("[00:20]Stale video lyrics", "SimpMusic")
             },
         ) { vm, controller, _, _ ->
-            val song = requireNotNull(controller.state.value.currentSong)
-            vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
-            controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { requested.await() }
-            controller.state.value = controller.state.value.copy(isVideoModeActive = false)
-            withTimeout(5_000) { vm.uiState.first { !it.isVideoModeActive } }
-            release.complete(Unit)
-            delay(150)
-            assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
-            assertFalse(vm.uiState.value.mvLyricsRetimed)
+            try {
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                vm.uiState.first { it.lyricsProvider == "LRCLIB" }
+                controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+                requested.await()
+                controller.state.value = controller.state.value.copy(isVideoModeActive = false)
+                vm.uiState.first { !it.isVideoModeActive }
+                release.complete(Unit)
+                delay(150)
+                assertEquals("LRCLIB", vm.uiState.value.lyricsProvider)
+                assertFalse(vm.uiState.value.mvLyricsRetimed)
+            } finally {
+                release.complete(Unit)
+            }
         }
     }
 
@@ -696,20 +692,24 @@ class PlayerLyricsRetryTest {
                 LyricsWithProvider("[00:20]Stale video lyrics", "SimpMusic")
             },
         ) { vm, controller, _, _ ->
-            val song = requireNotNull(controller.state.value.currentSong)
-            vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsProvider == "LRCLIB" } }
-            controller.state.value = controller.state.value.copy(isVideoModeActive = true)
-            withTimeout(5_000) { requested.await() }
-            vm.selectLyricsProviderResult(
-                song.id,
-                LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My source", LyricsTimingKind.UNSYNCED),
-            )
-            release.complete(Unit)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My source" } }
-            delay(150)
-            assertEquals("Chosen", vm.uiState.value.lyricsProvider)
-            assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
+            try {
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                vm.uiState.first { it.lyricsProvider == "LRCLIB" }
+                controller.state.value = controller.state.value.copy(isVideoModeActive = true)
+                requested.await()
+                vm.selectLyricsProviderResult(
+                    song.id,
+                    LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My source", LyricsTimingKind.UNSYNCED),
+                )
+                release.complete(Unit)
+                vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My source" }
+                delay(150)
+                assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+                assertEquals(LyricsTimingKind.UNSYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
+            } finally {
+                release.complete(Unit)
+            }
         }
     }
 
@@ -719,9 +719,7 @@ class PlayerLyricsRetryTest {
             val audio = requireNotNull(controller.state.value.currentSong)
             val video = audio.copy(id = "video", musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
             controller.state.value = controller.state.value.copy(currentSong = video, isVideoModeActive = true)
-            withTimeout(5_000) {
-                vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id && it.mvPositionMap != null }
-            }
+            vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id && it.mvPositionMap != null }
             assertEquals(25_000L, requireNotNull(vm.uiState.value.mvPositionMap).mapPosition(20_000L))
             val wordLyrics =
                 MlxBuilder()
@@ -739,7 +737,7 @@ class PlayerLyricsRetryTest {
                 LyricsProviderResult(LyricsProvider.YOUTUBESUBTITLE, "YouTube subtitles", wordLyrics, LyricsTimingKind.WORD_SYNCED),
             )) {
                 vm.selectLyricsProviderResult(video.id, result)
-                withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == result.lyrics } }
+                vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == result.lyrics }
                 delay(150)
                 assertEquals(
                     20_000L,
@@ -752,7 +750,7 @@ class PlayerLyricsRetryTest {
             }
             for (viewer in listOf(false, true, false)) {
                 controller.state.value = controller.state.value.copy(isVideoModeActive = viewer)
-                withTimeout(5_000) { vm.uiState.first { it.isVideoModeActive == viewer } }
+                vm.uiState.first { it.isVideoModeActive == viewer }
                 delay(150)
                 assertEquals(
                     20_000L,
@@ -771,11 +769,11 @@ class PlayerLyricsRetryTest {
                 assertFalse(vm.uiState.value.mvLyricsRetimed)
             }
             controller.state.value = controller.state.value.copy(currentSong = audio)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == audio.id } }
+            vm.uiState.first { it.currentSong?.id == audio.id }
             controller.state.value = controller.state.value.copy(currentSong = video)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id } }
+            vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id }
             vm.loadLyrics(video.id, video.title)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && !it.isLyricsLoading } }
+            vm.uiState.first { it.lyricsUserSelected && !it.isLyricsLoading }
             delay(150)
             assertEquals(
                 20_000L,
@@ -805,19 +803,19 @@ class PlayerLyricsRetryTest {
             database.dao().setLyricsOffset("video", 150)
             val video = audio.copy(id = "video", musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
             controller.state.value = controller.state.value.copy(currentSong = video, isVideoModeActive = false)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id } }
+            vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id }
             vm.loadLyrics(video.id, video.title)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
+            vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading }
             assertEquals(150, vm.uiState.value.lyricsOffsetMs)
             vm.setLyricsOffset(video.id, 300)
-            withTimeout(5_000) { database.dao().lyrics(video.id).first { it?.offsetMs == 300 } }
+            database.dao().lyrics(video.id).first { it?.offsetMs == 300 }
             assertEquals(450, database.dao().lyricsOffset(audio.id))
             controller.state.value = controller.state.value.copy(currentSong = audio)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == audio.id } }
+            vm.uiState.first { it.currentSong?.id == audio.id }
             controller.state.value = controller.state.value.copy(currentSong = video)
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id } }
+            vm.uiState.first { it.currentSong?.id == video.id && it.counterpartTrackId == audio.id }
             vm.loadLyrics(video.id, video.title)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
+            vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading }
             assertEquals(300, vm.uiState.value.lyricsOffsetMs)
         }
 
@@ -841,7 +839,7 @@ class PlayerLyricsRetryTest {
             Settings.shared.lyricsRomanizeLanguages = "Korean:true"
             val song = requireNotNull(controller.state.value.currentSong)
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading } }
+            vm.uiState.first { it.rawLyrics != null && !it.isLyricsLoading }
             assertEquals(
                 "안녕",
                 vm.uiState.value.lyrics
@@ -856,11 +854,11 @@ class PlayerLyricsRetryTest {
             )
             assertFalse(vm.uiState.value.isLyricsLoading)
             vm.setLyricsOffset(song.id, 450)
-            withTimeout(5_000) { database.dao().lyrics(song.id).first { it?.offsetMs == 450 } }
+            database.dao().lyrics(song.id).first { it?.offsetMs == 450 }
             Settings.shared.lyricsProviderOrder = "LYRICSPLUS,LRCLIB"
             vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == words } }
-            withTimeout(5_000) { database.dao().lyrics(song.id).first { it?.lyrics == words } }
+            vm.uiState.first { it.rawLyrics == words }
+            database.dao().lyrics(song.id).first { it?.lyrics == words }
             assertEquals(LyricsTimingKind.WORD_SYNCED, lyricsTimingKind(vm.uiState.value.lyrics))
             assertEquals(450, vm.uiState.value.lyricsOffsetMs)
         }
@@ -887,17 +885,21 @@ class PlayerLyricsRetryTest {
                 }
             },
         ) { vm, controller, database, _ ->
-            val song = requireNotNull(controller.state.value.currentSong)
-            vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { requested.await() }
-            vm.selectLyricsProviderResult(
-                song.id,
-                LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
-            )
-            release.complete(Unit)
-            withTimeout(5_000) { vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" } }
-            assertEquals("My chosen lyrics", database.dao().cachedLyrics(song.id)?.lyrics)
-            assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+            try {
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                requested.await()
+                vm.selectLyricsProviderResult(
+                    song.id,
+                    LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "My chosen lyrics", LyricsTimingKind.UNSYNCED),
+                )
+                release.complete(Unit)
+                vm.uiState.first { it.lyricsUserSelected && it.rawLyrics == "My chosen lyrics" }
+                assertEquals("My chosen lyrics", database.dao().cachedLyrics(song.id)?.lyrics)
+                assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+            } finally {
+                release.complete(Unit)
+            }
         }
     }
 
@@ -916,18 +918,22 @@ class PlayerLyricsRetryTest {
                 }
             },
         ) { vm, controller, _, _ ->
-            val song = requireNotNull(controller.state.value.currentSong)
-            vm.loadLyrics(song.id, song.title)
-            withTimeout(5_000) { requested.await() }
-            controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "other"))
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == "other" } }
-            release.complete(Unit)
-            vm.selectLyricsProviderResult(
-                "other",
-                LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "Other song lyrics", LyricsTimingKind.UNSYNCED),
-            )
-            withTimeout(5_000) { vm.uiState.first { it.rawLyrics == "Other song lyrics" } }
-            assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+            try {
+                val song = requireNotNull(controller.state.value.currentSong)
+                vm.loadLyrics(song.id, song.title)
+                requested.await()
+                controller.state.value = controller.state.value.copy(currentSong = song.copy(id = "other"))
+                vm.uiState.first { it.currentSong?.id == "other" }
+                release.complete(Unit)
+                vm.selectLyricsProviderResult(
+                    "other",
+                    LyricsProviderResult(LyricsProvider.LYPRIO, "Chosen", "Other song lyrics", LyricsTimingKind.UNSYNCED),
+                )
+                vm.uiState.first { it.rawLyrics == "Other song lyrics" }
+                assertEquals("Chosen", vm.uiState.value.lyricsProvider)
+            } finally {
+                release.complete(Unit)
+            }
         }
     }
 
@@ -944,7 +950,7 @@ class PlayerLyricsRetryTest {
             LyricsWithProvider(lyrics, "SimpMusic")
         },
         block: suspend (PlayerViewModel, TestController, MusicDatabase, ConcurrentLinkedQueue<String>) -> Unit,
-    ) = runBlocking {
+    ) = runTest {
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.enableAnimatedCovers = false
         Settings.shared.lyricsRomanizationEnabled = false
@@ -953,13 +959,13 @@ class PlayerLyricsRetryTest {
             Settings.shared.lyricsProviderOrder = "LRCLIB,LYRICSPLUS"
             Settings.shared.lyricsEnabledProviders = "LRCLIB,LYRICSPLUS"
         }
-        val dispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        val dispatcher = StandardTestDispatcher(testScheduler)
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         val client = HttpClient(MockEngine { error("Unexpected network request") })
         val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
         val path = Files.createTempFile("lyrics-player-selection", ".db")
         Files.delete(path)
-        val database = getDesktopDatabaseBuilder(path.toFile()).build()
+        val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
         val requests = ConcurrentLinkedQueue<String>()
         val fetcher =
             object : LyricsFetcher {
@@ -1021,7 +1027,7 @@ class PlayerLyricsRetryTest {
                         scope,
                     )
                 }
-            withTimeout(5_000) { vm.uiState.first { it.currentSong?.id == song.id } }
+            vm.uiState.first { it.currentSong?.id == song.id }
             withContext(dispatcher) { block(vm, controller, database, requests) }
         } finally {
             scope.coroutineContext.job.cancelAndJoin()
@@ -1029,7 +1035,6 @@ class PlayerLyricsRetryTest {
             client.close()
             database.close()
             Files.deleteIfExists(path)
-            dispatcher.close()
             Settings.replaceSharedForTest(null)
         }
     }

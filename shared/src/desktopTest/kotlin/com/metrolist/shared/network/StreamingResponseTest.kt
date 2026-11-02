@@ -6,7 +6,6 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.prepareGet
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.writeFully
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -24,7 +23,7 @@ class StreamingResponseTest {
             val channel = ByteChannel(autoFlush = true)
             val chunksWritten = AtomicInteger()
             val producer =
-                launch(Dispatchers.Default) {
+                launch {
                     try {
                         val chunk = ByteArray(1024) { 'x'.code.toByte() }
                         repeat(65_536) {

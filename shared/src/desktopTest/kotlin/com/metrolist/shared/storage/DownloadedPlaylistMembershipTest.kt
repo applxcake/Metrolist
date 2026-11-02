@@ -11,10 +11,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
@@ -28,7 +28,7 @@ class DownloadedPlaylistMembershipTest {
             val path = Files.createTempFile("downloaded-playlist-membership", ".db")
             Files.delete(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val scope = CoroutineScope(coroutineContext + SupervisorJob())
             val changes = Channel<Pair<String, List<String>>>(Channel.UNLIMITED)
             val backing = MapSettings()
             Settings.replaceSharedForTest(Settings(backing))
@@ -64,7 +64,7 @@ class DownloadedPlaylistMembershipTest {
                 SongLikeState.replaceLikesFromRemote(listOf(local))
                 awaitMembers("LM", listOf(local.id))
             } finally {
-                scope.cancel()
+                scope.coroutineContext.job.cancelAndJoin()
                 database.close()
                 SongLikeState.replaceLikesFromRemote(emptyList())
                 Settings.replaceSharedForTest(null)

@@ -2,7 +2,6 @@ package com.metrolist.shared.state
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -11,7 +10,6 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -120,7 +118,7 @@ class ArtistSubscribeStatePersistenceTest {
 
                 coroutineScope {
                     repeat(2) {
-                        launch(Dispatchers.Default) { database.updateArtistSubscribed(artistId, "Artist") }
+                        launch { database.updateArtistSubscribed(artistId, "Artist") }
                     }
                 }
                 assertNull(database.dao().getArtistById(artistId)?.bookmarkedAt)

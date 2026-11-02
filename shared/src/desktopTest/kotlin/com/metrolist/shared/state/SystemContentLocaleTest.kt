@@ -3,10 +3,22 @@ package com.metrolist.shared.state
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import java.util.Locale
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SystemContentLocaleTest {
+    private val previousLocale = GlobalYouTube.innerTube.locale
+    private val previousRegionOverride = GlobalYouTube.innerTube.regionOverrideActive
+    private val previousVisitorData = GlobalYouTube.innerTube.visitorData
+
+    @AfterTest
+    fun restoreRegion() {
+        GlobalYouTube.innerTube.locale = previousLocale
+        GlobalYouTube.innerTube.regionOverrideActive = previousRegionOverride
+        GlobalYouTube.innerTube.visitorData = previousVisitorData
+    }
+
     @Test
     fun macroregionSystemLocalesResolveToACountryWhenRestoringInvalidSettings() {
         for ((tag, country) in listOf("nl-150" to "NL", "fr-001" to "FR")) {

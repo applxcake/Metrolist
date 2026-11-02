@@ -25,7 +25,7 @@ class LibraryDeletionConcurrencyTest {
                 ids.chunked(50).map { batch ->
                     executor.submit {
                         assertTrue(start.await(5, TimeUnit.SECONDS))
-                        batch.forEach { LibraryDeletionTracker.trackDeletedPlaylist(it) }
+                        batch.forEach { LibraryDeletionTracker.trackDeletedPlaylist(it, timestamp = 1_000) }
                     }
                 } +
                     executor.submit {
@@ -35,7 +35,7 @@ class LibraryDeletionConcurrencyTest {
             start.countDown()
             tasks.forEach { it.get(15, TimeUnit.SECONDS) }
 
-            assertTrue(keys.all { LibraryDeletionTracker.isDeleted(it) })
+            assertTrue(keys.all { LibraryDeletionTracker.isDeleted(it, now = 1_000) })
             assertEquals(keys, Json.decodeFromString<Map<String, Long>>(settings.deletedPlaylistIdsJson).keys)
         } finally {
             executor.shutdownNow()

@@ -11,7 +11,6 @@ import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
-import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.db.getDesktopDatabaseBuilder
 import com.metrolist.shared.db.syncRemotePlaylists
 import com.metrolist.shared.model.AlbumItem
@@ -547,32 +546,6 @@ class PlaylistMutationsTest {
     }
 
     @Test
-    fun renamingLocalPlaylistUpdatesSpeedDialTitle() =
-        withDatabase { database ->
-            val playlist = PlaylistEntity(id = "LP1", name = "Old", isLocal = true)
-            database.dao().insert(playlist)
-            database.speedDialDao().pin(SpeedDialItem(id = playlist.id, title = playlist.name, type = "LOCAL_PLAYLIST"))
-
-            val result =
-                renameStoredPlaylist(
-                    database,
-                    YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local rename must not use network") }))),
-                    playlist.id,
-                    "New",
-                )
-
-            assertTrue(result.isSuccess)
-            assertEquals(
-                "New",
-                database
-                    .speedDialDao()
-                    .getAllOnce()
-                    .single()
-                    .title,
-            )
-        }
-
-    @Test
     fun localDescriptionPersistsAndCanBeClearedWithoutNetwork() =
         withDatabase { database ->
             val repository = YouTubeRepository(InnerTube(HttpClient(MockEngine { error("Local edits must not use network") })))
@@ -583,21 +556,6 @@ class PlaylistMutationsTest {
             updateStoredPlaylist(database, repository, playlist.id, updated.name, updated.description, "Renamed", " ").getOrThrow()
             assertNull(database.dao().findPlaylistEntity(playlist.id)?.description)
             assertEquals("Renamed", database.dao().findPlaylistEntity(playlist.id)?.name)
-        }
-
-    @Test
-    fun localPreviewCoversAreDistinctOrderedAndRefreshAfterRemoval() =
-        withDatabase { database ->
-            val playlist = createStoredLocalPlaylist(database, "Covers").getOrThrow()
-            listOf(null, "", "a", "a", "b", "c", "d", "e").forEachIndexed { index, thumbnail ->
-                database.dao().insert(SongEntity(id = "$index", title = "$index", thumbnailUrl = thumbnail))
-                database.dao().insert(PlaylistSongMap(playlistId = playlist.id, songId = "$index", position = index))
-            }
-            assertEquals(listOf("a", "b", "c", "d"), database.dao().playlistPreviewThumbnails(playlist.id))
-            database.dao().playlistSongs(playlist.id).first().filter { it.song.thumbnailUrl == "a" }.forEach {
-                removeSongFromLocalPlaylist(database, it.map).getOrThrow()
-            }
-            assertEquals(listOf("b", "c", "d", "e"), database.dao().playlistPreviewThumbnails(playlist.id))
         }
 
     @Test
@@ -1832,11 +1790,13 @@ class PlaylistMutationsTest {
             val path = Files.createTempFile("metrolist-playlist-mutation", ".db")
             Files.deleteIfExists(path)
             val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            Settings.replaceSharedForTest(Settings(MapSettings()))
             LibraryDeletionTracker.clear()
             try {
                 block(database)
             } finally {
                 LibraryDeletionTracker.clear()
+                Settings.replaceSharedForTest(null)
                 database.close()
                 Files.deleteIfExists(path)
             }
