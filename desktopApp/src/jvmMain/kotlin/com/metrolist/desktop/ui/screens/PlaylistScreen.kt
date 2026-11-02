@@ -26,7 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -69,7 +68,6 @@ import com.metrolist.shared.api.playlistSuggestions
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
-import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_from_library
 import com.metrolist.shared.generated.resources.delete
@@ -420,8 +418,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     shuffled.firstOrNull()?.let { PlayerState.playTrack(it, shuffled) }
                 }
             },
-            isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
-            onFavorite = PlaylistAlbumState::toggleSelectedPlaylistBookmark,
+            onAddSong = if (isEditable) ({ showAddSongDialog = true }) else null,
             onTrackClick = { song, index ->
                 if (index >= displayedSongs.size) {
                     PlayerState.playTrack(song, suggestions)
@@ -567,6 +564,8 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         playlistInfo?.let { playlist ->
             PlaylistContextMenu(
                 playlist = playlist,
+                isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
+                onFavorite = PlaylistAlbumState::toggleSelectedPlaylistBookmark.takeUnless { isLocal || isEditable || playlist.id == "LM" },
                 songs = songs.takeUnless { PlaylistAlbumState.playlistHasMore }.orEmpty(),
                 expanded = playlistActionsMenu.expanded,
                 offset = playlistActionsMenu.offset,
@@ -591,16 +590,6 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     },
                 onHideFromLibrary = { HiddenLibraryItems.hide(playlist) }.takeUnless { isHistoryPlaylistId(playlist.id) },
                 onDismiss = playlistActionsMenu::dismiss,
-            )
-        }
-
-        if (isEditable) {
-            ExtendedFloatingActionButton(
-                onClick = { showAddSongDialog = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add_a_song)) },
-                text = { Text(stringResource(Res.string.add_a_song)) },
-                expanded = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
             )
         }
     }

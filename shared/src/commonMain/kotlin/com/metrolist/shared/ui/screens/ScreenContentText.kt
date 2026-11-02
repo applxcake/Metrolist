@@ -2,10 +2,10 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.add_to_favorites
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.albums
 import com.metrolist.shared.generated.resources.artist
+import com.metrolist.shared.generated.resources.artist_play_all
 import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.browse
@@ -77,7 +77,6 @@ import com.metrolist.shared.generated.resources.recent_from_searches
 import com.metrolist.shared.generated.resources.recent_searches
 import com.metrolist.shared.generated.resources.recognize_music
 import com.metrolist.shared.generated.resources.recommended
-import com.metrolist.shared.generated.resources.remove_from_favorites
 import com.metrolist.shared.generated.resources.remove_from_recent_question
 import com.metrolist.shared.generated.resources.remove_recent_search_action
 import com.metrolist.shared.generated.resources.remove_recent_search_description
@@ -126,10 +125,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun albumContentText() =
     AlbumContentText(
-        play = stringResource(Res.string.play),
+        play = stringResource(Res.string.artist_play_all),
         shuffle = stringResource(Res.string.shuffle),
-        addToFavorites = stringResource(Res.string.add_to_favorites),
-        removeFromFavorites = stringResource(Res.string.remove_from_favorites),
         songs = stringResource(Res.string.songs),
         otherVersions = stringResource(Res.string.other_versions),
         showMore = stringResource(Res.string.show_more),
@@ -273,7 +270,7 @@ fun collectionFilterBarText(includeClear: Boolean = false) =
 @Composable
 fun playlistContentText(useTrackCount: Boolean = false) =
     PlaylistContentText(
-        play = stringResource(Res.string.play),
+        play = stringResource(Res.string.artist_play_all),
         shuffle = stringResource(Res.string.shuffle),
         songCount = { count ->
             pluralStringResource(if (useTrackCount) Res.plurals.n_track else Res.plurals.song_count, count, count)

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
@@ -36,6 +37,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.storage.trackedDownloadPlaylistId
@@ -55,6 +57,7 @@ import com.metrolist.shared.ui.menu.withMediaMenuSongs
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.ShareUrls
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -102,6 +105,7 @@ internal fun MobileItemMenu(
     onOpenArtist: (String) -> Unit,
     onOpenAlbum: (String, String) -> Unit,
     onCopyText: (String) -> Unit,
+    onError: (String) -> Unit,
     scope: CoroutineScope,
     onShareText: ((String) -> Unit)? = null,
 ) {
@@ -284,6 +288,8 @@ internal fun MobileItemMenu(
         }
 
         is AlbumItem -> {
+            val isFavorite by remember(item.id) { AlbumLikeState.albumLiked(item.id) }.collectAsState(false)
+            val errorText = stringResource(Res.string.error_occurred)
             val pin = rememberSpeedDialToggle(item, database)
             var albumSongs by remember(item) { mutableStateOf<List<SongItem>?>(null) }
 
@@ -323,6 +329,20 @@ internal fun MobileItemMenu(
                     MediaMenuSheetContent(
                         albumMediaMenuModel(
                             album = item,
+                            isFavorite = isFavorite,
+                            onFavorite = {
+                                scope.launch {
+                                    try {
+                                        AlbumLikeState.toggleAlbumLike(item, resolveSongs()) { result ->
+                                            if (result.isFailure) onError(errorText)
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        onError(errorText)
+                                    }
+                                }
+                            },
                             onDismiss = { onDismiss() },
                             isPinned = pin.isPinned,
                             downloadState =

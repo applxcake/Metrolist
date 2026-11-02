@@ -137,22 +137,12 @@ fun AlbumScreen(
             searchQuery = searchQuery,
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
-            isFavorite = isFavorite,
             onMoreOptions = { albumMenu.open() },
             onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
             onShuffle = { queue ->
                 if (queue.isNotEmpty()) {
                     val shuffled = queue.shuffled()
                     PlayerState.playTrack(shuffled[0], shuffled)
-                }
-            },
-            onFavorite = {
-                AlbumLikeState.toggleAlbumLike(album, songs) { result ->
-                    if (result.isFailure) {
-                        AppState.scope.launch {
-                            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
-                        }
-                    }
                 }
             },
             onArtistClick = { ArtistState.fetchArtistData(it) },
@@ -215,6 +205,16 @@ fun AlbumScreen(
         )
         AlbumContextMenu(
             album = album,
+            isFavorite = isFavorite,
+            onFavorite = {
+                AlbumLikeState.toggleAlbumLike(album, songs) { result ->
+                    if (result.isFailure) {
+                        AppState.scope.launch {
+                            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+                        }
+                    }
+                }
+            },
             songs = songs,
             expanded = albumMenu.expanded,
             offset = albumMenu.offset,

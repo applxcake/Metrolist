@@ -69,74 +69,49 @@ fun PlaylistHeader(
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     isWide: Boolean,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    playLabel: String,
-    shuffleLabel: String,
+    modifier: Modifier = Modifier,
     songCountLabel: String,
     fallbackIcon: ImageVector? = null,
     isMedium: Boolean = false,
-    isFavorite: Boolean = false,
-    onFavorite: (() -> Unit)? = null,
-    onMoreOptions: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
 ) {
-    when {
-        isWide -> {
-            PlaylistHeaderWide(
-                playlist = playlist,
-                onEdit = onEdit,
-                cover = cover,
-                previewThumbnail = previewThumbnail,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                songCountLabel = songCountLabel,
-                fallbackIcon = fallbackIcon,
-                isFavorite = isFavorite,
-                onFavorite = onFavorite,
-                onMoreOptions = onMoreOptions,
-                onEditCover = onEditCover,
-            )
-        }
+    Box(modifier) {
+        when {
+            isWide -> {
+                PlaylistHeaderWide(
+                    playlist = playlist,
+                    onEdit = onEdit,
+                    cover = cover,
+                    previewThumbnail = previewThumbnail,
+                    songCountLabel = songCountLabel,
+                    fallbackIcon = fallbackIcon,
+                    onEditCover = onEditCover,
+                )
+            }
 
-        isMedium -> {
-            PlaylistHeaderMedium(
-                playlist = playlist,
-                onEdit = onEdit,
-                cover = cover,
-                previewThumbnail = previewThumbnail,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                songCountLabel = songCountLabel,
-                fallbackIcon = fallbackIcon,
-                isFavorite = isFavorite,
-                onFavorite = onFavorite,
-                onMoreOptions = onMoreOptions,
-                onEditCover = onEditCover,
-            )
-        }
+            isMedium -> {
+                PlaylistHeaderMedium(
+                    playlist = playlist,
+                    onEdit = onEdit,
+                    cover = cover,
+                    previewThumbnail = previewThumbnail,
+                    songCountLabel = songCountLabel,
+                    fallbackIcon = fallbackIcon,
+                    onEditCover = onEditCover,
+                )
+            }
 
-        else -> {
-            PlaylistHeaderCompact(
-                playlist = playlist,
-                onEdit = onEdit,
-                cover = cover,
-                previewThumbnail = previewThumbnail,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                songCountLabel = songCountLabel,
-                fallbackIcon = fallbackIcon,
-                isFavorite = isFavorite,
-                onFavorite = onFavorite,
-                onMoreOptions = onMoreOptions,
-                onEditCover = onEditCover,
-            )
+            else -> {
+                PlaylistHeaderCompact(
+                    playlist = playlist,
+                    onEdit = onEdit,
+                    cover = cover,
+                    previewThumbnail = previewThumbnail,
+                    songCountLabel = songCountLabel,
+                    fallbackIcon = fallbackIcon,
+                    onEditCover = onEditCover,
+                )
+            }
         }
     }
 }
@@ -147,16 +122,9 @@ fun PlaylistHeaderMedium(
     onEdit: (() -> Unit)? = null,
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    playLabel: String,
-    shuffleLabel: String,
     songCountLabel: String,
     fallbackIcon: ImageVector?,
-    isFavorite: Boolean,
-    onFavorite: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    onMoreOptions: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
 ) {
     Column(
@@ -241,19 +209,6 @@ fun PlaylistHeaderMedium(
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            buttonHeight = 40.dp,
-            isFavorite = isFavorite,
-            onFavorite = onFavorite,
-            onMoreOptions = onMoreOptions,
-        )
     }
 }
 
@@ -263,15 +218,8 @@ private fun PlaylistHeaderCompact(
     onEdit: (() -> Unit)? = null,
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    playLabel: String,
-    shuffleLabel: String,
     songCountLabel: String,
     fallbackIcon: ImageVector?,
-    isFavorite: Boolean,
-    onFavorite: (() -> Unit)?,
-    onMoreOptions: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
 ) {
     val coverShape = collectionCoverShape()
@@ -337,8 +285,7 @@ private fun PlaylistHeaderCompact(
         Spacer(Modifier.height(if (hasCover) 16.dp else 8.dp))
 
         CollectionInfoCard {
-            // The edit action lives in the action row, so the title block never shows its own edit button.
-            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), null)
+            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
 
             if (songCountLabel.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
@@ -351,20 +298,6 @@ private fun PlaylistHeaderCompact(
                 )
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        MediaHeaderActions(
-            buttonHeight = 40.dp,
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            isFavorite = isFavorite,
-            onFavorite = onFavorite,
-            onMoreOptions = onMoreOptions,
-            onEdit = onEdit,
-        )
     }
 }
 
@@ -374,15 +307,8 @@ private fun PlaylistHeaderWide(
     onEdit: (() -> Unit)? = null,
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    playLabel: String,
-    shuffleLabel: String,
     songCountLabel: String,
     fallbackIcon: ImageVector?,
-    isFavorite: Boolean,
-    onFavorite: (() -> Unit)?,
-    onMoreOptions: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
 ) {
     Column(
@@ -462,18 +388,6 @@ private fun PlaylistHeaderWide(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-        )
-
-        Spacer(Modifier.height(32.dp))
-
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            isFavorite = isFavorite,
-            onFavorite = onFavorite,
-            onMoreOptions = onMoreOptions,
         )
     }
 }

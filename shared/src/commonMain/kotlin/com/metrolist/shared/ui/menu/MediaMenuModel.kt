@@ -311,6 +311,8 @@ fun songMediaMenuModel(
 fun albumMediaMenuModel(
     album: AlbumItem,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     isPinned: Boolean = false,
     downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
     downloadProgress: Int = 0,
@@ -360,6 +362,7 @@ fun albumMediaMenuModel(
         onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
         downloadIsPodcast = false,
+        extraLibraryAction = collectionLibraryAction(isFavorite, onFavorite, onDismiss),
         trailingGroups =
             listOf(
                 listOfNotNull(
@@ -468,6 +471,8 @@ fun artistMediaMenuModel(
 fun playlistMediaMenuModel(
     playlist: PlaylistItem,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
     isPinned: Boolean = false,
     showPinAction: Boolean = true,
@@ -516,6 +521,7 @@ fun playlistMediaMenuModel(
         removeDownloadLabel =
             if (playlist.id == "auto:downloaded") stringResource(Res.string.remove_all_downloads) else null,
         downloadIsPodcast = false,
+        extraLibraryAction = collectionLibraryAction(isFavorite, onFavorite, onDismiss),
         trailingGroups =
             listOf(
                 listOfNotNull(
@@ -536,7 +542,7 @@ fun playlistMediaMenuModel(
                             renameDesc,
                         )
                     },
-                    onDelete?.let {
+                    onDelete?.takeIf { onFavorite == null || playlist.isLocal || playlist.isEditable }?.let {
                         action(
                             MetrolistIcons.Outlined.Delete,
                             if (playlist.isLocal || playlist.isEditable) {
@@ -840,3 +846,20 @@ internal fun action(
             }
         },
 )
+
+@Composable
+private fun collectionLibraryAction(
+    isFavorite: Boolean,
+    onFavorite: (() -> Unit)?,
+    onDismiss: () -> Unit,
+): PlayerMenuAction? {
+    val label = stringResource(if (isFavorite) Res.string.remove_from_library else Res.string.action_like)
+    return onFavorite?.let {
+        action(
+            if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            label,
+            onDismiss,
+            it,
+        )
+    }
+}

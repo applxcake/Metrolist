@@ -312,6 +312,8 @@ fun AlbumContextMenu(
     expanded: Boolean,
     offset: DpOffset = DpOffset.Zero,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     pinnedId: String? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
@@ -327,6 +329,8 @@ fun AlbumContextMenu(
             )
         albumMediaMenuModel(
             album = album,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
             onDismiss = onDismiss,
             isPinned = isPinned,
             onPlay = playbackActions::play,
@@ -403,6 +407,8 @@ fun PlaylistContextMenu(
     expanded: Boolean,
     offset: DpOffset = DpOffset.Zero,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     onSelect: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
@@ -460,6 +466,8 @@ fun PlaylistContextMenu(
             )
         playlistMediaMenuModel(
             playlist = playlist,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
             onDismiss = onDismiss,
             isPinned = isPinned,
             fallbackIcon = fallbackIcon,

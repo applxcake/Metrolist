@@ -37,7 +37,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -553,25 +552,10 @@ fun PlaylistScreen(
         )
     }
 
-    val expandAddSong by remember(listState) {
-        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
-    }
-
     Scaffold(
         modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (isEditablePlaylist) {
-                ExtendedFloatingActionButton(
-                    onClick = { showAddSongSheet = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add_a_song)) },
-                    text = { Text(stringResource(Res.string.add_a_song)) },
-                    expanded = expandAddSong,
-                    modifier = Modifier.padding(bottom = miniPlayerInset),
-                )
-            }
-        },
         topBar = {
             if (selection.active) {
                 selectionBar()
@@ -695,8 +679,7 @@ fun PlaylistScreen(
                             top = paddingValues.calculateTopPadding(),
                             bottom =
                                 paddingValues.calculateBottomPadding() +
-                                    miniPlayerInset +
-                                    if (isEditablePlaylist) 96.dp else 0.dp,
+                                    miniPlayerInset,
                         ),
                     currentSongId = currentSong?.id,
                     isPlaying = isPlaying,
@@ -713,14 +696,8 @@ fun PlaylistScreen(
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                     },
                     onReorderFinished = viewModel::commitPendingReorder,
-                    isFavorite = isFavorite,
                     onMoreOptions = { showMenu = true },
-                    onFavorite =
-                        if (playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED")) {
-                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
-                        } else {
-                            null
-                        },
+                    onAddSong = if (isEditablePlaylist) ({ showAddSongSheet = true }) else null,
                     orderControls = {
                         PlaylistOrderControls(
                             text = playlistOrderControlsText(),
@@ -834,6 +811,15 @@ fun PlaylistScreen(
             if (showMenu) {
                 PlaylistMenu(
                     playlist = playlist,
+                    isFavorite = isFavorite,
+                    onFavorite =
+                        if (!isLocalPlaylist && !isEditablePlaylist &&
+                            playlist.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
+                        ) {
+                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
+                        } else {
+                            null
+                        },
                     onDismiss = { showMenu = false },
                     onPlay = {
                         playerConnection?.playQueue(

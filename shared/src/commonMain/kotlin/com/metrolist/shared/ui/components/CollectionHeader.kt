@@ -13,10 +13,12 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.go_back
+import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
@@ -64,15 +66,26 @@ fun DetailBackButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CollectionHeaderNavigation(
     onBackClick: (() -> Unit)?,
+    onMoreOptions: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(top = if (onBackClick != null) 64.dp else 0.dp)) { content() }
         if (onBackClick != null) {
             DetailBackButton(onBackClick)
+            if (onMoreOptions != null) {
+                IconButton(
+                    onClick = onMoreOptions,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 8.dp),
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                }
+            }
         }
     }
 }

@@ -27,6 +27,8 @@ import org.jetbrains.compose.resources.getString
 fun AlbumMenu(
     album: AlbumItem,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -48,6 +50,8 @@ fun AlbumMenu(
     val model =
         albumMediaMenuModel(
             album = album,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
             onDismiss = { if (!loadingPlaylistSongs && !download.isConfirming()) onDismiss() },
             isPinned = pin.isPinned,
             downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,

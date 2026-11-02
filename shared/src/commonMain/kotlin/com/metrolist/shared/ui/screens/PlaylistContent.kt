@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -55,10 +60,12 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
+import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.utils.isDesktop
@@ -94,8 +101,6 @@ fun PlaylistContent(
     onBackClick: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
     cover: DrawableResource? = null,
-    isFavorite: Boolean = false,
-    onFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     preparedSongKeys: List<String>? = null,
@@ -125,6 +130,7 @@ fun PlaylistContent(
     onMoreOptions: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onEditCover: (() -> Unit)? = null,
+    onAddSong: (() -> Unit)? = null,
 ) {
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
@@ -166,7 +172,6 @@ fun PlaylistContent(
     val displayedSongs = remember(songs, displayedIndices) { displayedIndices?.map(songs::get) ?: songs }
     val songKeys = preparedSongKeys ?: remember(displayedSongs) { displayedSongs.playlistLazyItemKeys() }
     val effectiveSuggestions = suggestions.takeIf { effectiveQuery.isBlank() }.orEmpty()
-    val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
 
     val moveAndCommit: (Int, Int) -> Unit = { from, to ->
         val firstIndex = listState.firstVisibleItemIndex
@@ -183,8 +188,21 @@ fun PlaylistContent(
         }
     }
 
+    val showPlayback = displayedSongs.isNotEmpty()
+    var floatingActionsHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val floatingActionsPadding = if (showPlayback || onAddSong != null) floatingActionsHeight + 32.dp else 0.dp
+    val listPadding =
+        PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            top = contentPadding.calculateTopPadding(),
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            bottom = contentPadding.calculateBottomPadding() + floatingActionsPadding,
+        )
+
     Box(modifier = modifier.fillMaxSize()) {
-        CollectionHeaderNavigation(onBackClick) {
+        CollectionHeaderNavigation(onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
@@ -251,21 +269,15 @@ fun PlaylistContent(
                                     loadingHeader()
                                 } else {
                                     PlaylistHeader(
+                                        modifier = Modifier.onSecondaryClick(onMoreOptions),
                                         playlist = headerPlaylist,
                                         onEdit = onEdit,
                                         cover = cover,
                                         previewThumbnail = previewThumbnail,
                                         isWide = true,
-                                        onPlayAll = onPlayAll,
-                                        onShuffle = onShuffle,
-                                        playLabel = text.play,
-                                        shuffleLabel = text.shuffle,
                                         songCountLabel = songCountLabel,
                                         fallbackIcon = fallbackIcon,
-                                        isFavorite = isFavorite,
-                                        onFavorite = onAddToLibrary,
                                         onEditCover = onEditCover,
-                                        onMoreOptions = onMoreOptions,
                                     )
                                 }
                             }
@@ -315,6 +327,7 @@ fun PlaylistContent(
                                                         listState,
                                                         enabled = reorderableState?.isAnyItemDragging != true,
                                                     ),
+                                            contentPadding = PaddingValues(bottom = floatingActionsPadding),
                                         ) {
                                             itemsIndexed(displayedSongs, key = {
                                                 index,
@@ -400,7 +413,7 @@ fun PlaylistContent(
                                         listState,
                                         enabled = reorderableState?.isAnyItemDragging != true,
                                     ),
-                            contentPadding = contentPadding,
+                            contentPadding = listPadding,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val headerPadding = CollectionHeaderHorizontalPadding
@@ -428,21 +441,15 @@ fun PlaylistContent(
                                         loadingHeader()
                                     } else {
                                         PlaylistHeader(
+                                            modifier = Modifier.onSecondaryClick(onMoreOptions),
                                             playlist = headerPlaylist,
                                             onEdit = onEdit,
                                             cover = cover,
                                             previewThumbnail = previewThumbnail,
                                             isWide = false,
-                                            onPlayAll = onPlayAll,
-                                            onShuffle = onShuffle,
-                                            playLabel = text.play,
-                                            shuffleLabel = text.shuffle,
                                             songCountLabel = songCountLabel,
                                             fallbackIcon = fallbackIcon,
                                             isMedium = isMedium,
-                                            isFavorite = isFavorite,
-                                            onFavorite = onAddToLibrary,
-                                            onMoreOptions = onMoreOptions,
                                             onEditCover = onEditCover,
                                         )
                                     }
@@ -570,6 +577,24 @@ fun PlaylistContent(
                     }
                 }
             }
+        }
+        if (showPlayback || onAddSong != null) {
+            MediaPlaybackButtons(
+                onPlayAllClick = onPlayAll,
+                onShuffleClick = onShuffle,
+                playLabel = text.play,
+                shuffleLabel = text.shuffle,
+                showPlayback = showPlayback,
+                onAddSong = onAddSong,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                            bottom =
+                                contentPadding.calculateBottomPadding() + 16.dp,
+                        ).onSizeChanged { floatingActionsHeight = with(density) { it.height.toDp() } },
+            )
         }
         if (isLoading) {
             ContainedLoadingIndicator(

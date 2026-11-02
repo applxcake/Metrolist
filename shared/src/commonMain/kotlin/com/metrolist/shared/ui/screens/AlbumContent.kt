@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -48,9 +53,11 @@ import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LazyListScrollbar
+import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -63,8 +70,6 @@ private val AlbumSortOptions =
 data class AlbumContentText(
     val play: String,
     val shuffle: String,
-    val addToFavorites: String,
-    val removeFromFavorites: String,
     val songs: String,
     val otherVersions: String,
     val showMore: String,
@@ -77,11 +82,9 @@ fun AlbumContent(
     songs: List<SongItem>,
     text: AlbumContentText,
     paginationContent: (@Composable () -> Unit)? = null,
-    isFavorite: Boolean,
     onPlayAll: (List<SongItem>) -> Unit,
     onShuffle: (List<SongItem>) -> Unit,
     onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
     onArtistClick: (String) -> Unit,
     onTrackClick: (SongItem, List<SongItem>, Int) -> Unit,
     onTrackMenuClick: (SongItem) -> Unit,
@@ -149,8 +152,21 @@ fun AlbumContent(
             base.copy(sortLabels = base.sortLabels.filterKeys { it in AlbumSortOptions })
         }
 
+    val showPlayback = displayedSongs.isNotEmpty()
+    var floatingActionsHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val floatingActionsPadding = if (showPlayback) floatingActionsHeight + 32.dp else 0.dp
+    val listPadding =
+        PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            top = contentPadding.calculateTopPadding(),
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            bottom = contentPadding.calculateBottomPadding() + floatingActionsPadding,
+        )
+
     Box(modifier = modifier.fillMaxSize()) {
-        CollectionHeaderNavigation(onBackClick) {
+        CollectionHeaderNavigation(onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
@@ -187,17 +203,11 @@ fun AlbumContent(
                                 }
 
                                 AlbumHeader(
+                                    modifier = Modifier.onSecondaryClick(onMoreOptions),
                                     album = album,
                                     songs = songs,
                                     isWide = true,
                                     onArtistClick = onArtistClick,
-                                    onPlayAll = { onPlayAll(displayedSongs) },
-                                    onShuffle = { onShuffle(displayedSongs) },
-                                    onMoreOptions = onMoreOptions,
-                                    onFavorite = onFavorite,
-                                    isFavorite = isFavorite,
-                                    playLabel = text.play,
-                                    shuffleLabel = text.shuffle,
                                     description = description,
                                     showMoreLabel = text.showMore,
                                     showLessLabel = text.showLess,
@@ -239,7 +249,7 @@ fun AlbumContent(
                                     DragScrollableColumn(
                                         state = listState,
                                         modifier = Modifier.fillMaxSize().padding(end = 16.dp),
-                                        contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+                                        contentPadding = PaddingValues(bottom = listPadding.calculateBottomPadding()),
                                     ) {
                                         if (displayedSongs.isEmpty() && effectiveQuery.isNotBlank()) {
                                             item(key = "search_no_results") {
@@ -332,7 +342,7 @@ fun AlbumContent(
                         DragScrollableColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = contentPadding,
+                            contentPadding = listPadding,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             val headerPadding = CollectionHeaderHorizontalPadding
@@ -357,17 +367,11 @@ fun AlbumContent(
                             item(key = "header") {
                                 Box(itemModifier) {
                                     AlbumHeader(
+                                        modifier = Modifier.onSecondaryClick(onMoreOptions),
                                         album = album,
                                         songs = songs,
                                         isWide = false,
                                         onArtistClick = onArtistClick,
-                                        onPlayAll = { onPlayAll(displayedSongs) },
-                                        onShuffle = { onShuffle(displayedSongs) },
-                                        onMoreOptions = onMoreOptions,
-                                        onFavorite = onFavorite,
-                                        isFavorite = isFavorite,
-                                        playLabel = text.play,
-                                        shuffleLabel = text.shuffle,
                                         description = description,
                                         showMoreLabel = text.showMore,
                                         showLessLabel = text.showLess,
@@ -503,7 +507,22 @@ fun AlbumContent(
                 }
             }
         }
-        // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
+        if (showPlayback) {
+            MediaPlaybackButtons(
+                onPlayAllClick = { onPlayAll(displayedSongs) },
+                onShuffleClick = { onShuffle(displayedSongs) },
+                playLabel = text.play,
+                shuffleLabel = text.shuffle,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                            bottom =
+                                contentPadding.calculateBottomPadding() + 16.dp,
+                        ).onSizeChanged { floatingActionsHeight = with(density) { it.height.toDp() } },
+            )
+        }
         selectionControls?.let { bar ->
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
         }

@@ -1679,6 +1679,7 @@ fun MobileApp(
             menuItem?.let { (item, removeFromPlaylist) ->
                 MobileItemMenu(
                     item = item,
+                    onError = onSwipeFeedback,
                     removeFromPlaylist = removeFromPlaylist,
                     removeLabel = menuRemoveLabel,
                     onRenamePlaylist = { playlistEditor.show(it, deleting = false) },

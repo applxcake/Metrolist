@@ -338,7 +338,6 @@ fun AlbumScreen(
                             listState = listState,
                             searchAvailable = true,
                             sortAvailable = true,
-                            isFavorite = isFavorite,
                             onPlayAll = { queue ->
                                 if (queue.isNotEmpty()) {
                                     playQueue(queue, 0)
@@ -350,7 +349,6 @@ fun AlbumScreen(
                                 }
                             },
                             onMoreOptions = { showMenu = true },
-                            onFavorite = { viewModel.toggleFavorite(info, songs) },
                             onArtistClick = onArtistClick,
                             onTrackLongClick = { song -> selection.begin(song.id) },
                             trackTrailingContent = { song, _ ->
@@ -415,6 +413,8 @@ fun AlbumScreen(
         if (showMenu) {
             AlbumMenu(
                 album = album,
+                isFavorite = isFavorite,
+                onFavorite = { viewModel.toggleFavorite(album, songs) },
                 loadSongs = viewModel::allSongs,
                 onDismiss = { showMenu = false },
                 onPlay = {

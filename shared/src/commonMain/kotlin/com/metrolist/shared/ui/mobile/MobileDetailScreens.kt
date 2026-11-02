@@ -60,7 +60,6 @@ import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
@@ -111,7 +110,6 @@ internal fun MobileAlbumScreen(
     var isLoading by remember(albumId) { mutableStateOf(true) }
     var loadError by remember(albumId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(albumId) { mutableIntStateOf(0) }
-    val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -165,7 +163,6 @@ internal fun MobileAlbumScreen(
                 album = page.album,
                 songs = page.songs,
                 text = albumContentText(),
-                isFavorite = isFavorite,
                 onPlayAll = { queue ->
                     queue.firstOrNull()?.let { playbackController.play(it, queue) }
                 },
@@ -176,11 +173,6 @@ internal fun MobileAlbumScreen(
                     }
                 },
                 onMoreOptions = { onMoreOptions(page.album) },
-                onFavorite = {
-                    AlbumLikeState.toggleAlbumLike(loaded.album, loaded.songs) { result ->
-                        if (result.isFailure) onSwipeFeedback(errorText)
-                    }
-                },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
                 onTrackClick = { song, queue, index ->

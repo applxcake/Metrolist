@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,72 +54,47 @@ fun AlbumHeader(
     album: AlbumItem,
     songs: List<SongItem>,
     isWide: Boolean,
+    modifier: Modifier = Modifier,
     onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
     isMedium: Boolean = false,
 ) {
-    when {
-        isWide -> {
-            AlbumHeaderWide(
-                album = album,
-                songs = songs,
-                onArtistClick = onArtistClick,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onMoreOptions = onMoreOptions,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                description = description,
-                showMoreLabel = showMoreLabel,
-                showLessLabel = showLessLabel,
-            )
-        }
+    Box(modifier) {
+        when {
+            isWide -> {
+                AlbumHeaderWide(
+                    album = album,
+                    songs = songs,
+                    onArtistClick = onArtistClick,
+                    description = description,
+                    showMoreLabel = showMoreLabel,
+                    showLessLabel = showLessLabel,
+                )
+            }
 
-        isMedium -> {
-            AlbumHeaderMedium(
-                album = album,
-                songs = songs,
-                onArtistClick = onArtistClick,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onMoreOptions = onMoreOptions,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                description = description,
-                showMoreLabel = showMoreLabel,
-                showLessLabel = showLessLabel,
-            )
-        }
+            isMedium -> {
+                AlbumHeaderMedium(
+                    album = album,
+                    songs = songs,
+                    onArtistClick = onArtistClick,
+                    description = description,
+                    showMoreLabel = showMoreLabel,
+                    showLessLabel = showLessLabel,
+                )
+            }
 
-        else -> {
-            AlbumHeaderCompact(
-                album = album,
-                songs = songs,
-                onArtistClick = onArtistClick,
-                onPlayAll = onPlayAll,
-                onShuffle = onShuffle,
-                onMoreOptions = onMoreOptions,
-                onFavorite = onFavorite,
-                isFavorite = isFavorite,
-                playLabel = playLabel,
-                shuffleLabel = shuffleLabel,
-                description = description,
-                showMoreLabel = showMoreLabel,
-                showLessLabel = showLessLabel,
-            )
+            else -> {
+                AlbumHeaderCompact(
+                    album = album,
+                    songs = songs,
+                    onArtistClick = onArtistClick,
+                    description = description,
+                    showMoreLabel = showMoreLabel,
+                    showLessLabel = showLessLabel,
+                )
+            }
         }
     }
 }
@@ -128,13 +104,6 @@ fun AlbumHeaderMedium(
     album: AlbumItem,
     songs: List<SongItem>,
     onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
@@ -161,17 +130,6 @@ fun AlbumHeaderMedium(
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.height(16.dp))
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onMoreOptions = onMoreOptions,
-            onFavorite = onFavorite,
-            isFavorite = isFavorite,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-            buttonHeight = 40.dp,
-        )
     }
 }
 
@@ -180,13 +138,6 @@ private fun AlbumHeaderCompact(
     album: AlbumItem,
     songs: List<SongItem>,
     onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
@@ -250,19 +201,6 @@ private fun AlbumHeaderCompact(
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-
-        MediaHeaderActions(
-            buttonHeight = 40.dp,
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onMoreOptions = onMoreOptions,
-            onFavorite = onFavorite,
-            isFavorite = isFavorite,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
-        )
     }
 }
 
@@ -288,13 +226,6 @@ private fun AlbumHeaderWide(
     album: AlbumItem,
     songs: List<SongItem>,
     onArtistClick: (String) -> Unit,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-    onMoreOptions: (() -> Unit)? = null,
-    onFavorite: () -> Unit,
-    isFavorite: Boolean,
-    playLabel: String,
-    shuffleLabel: String,
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
@@ -318,15 +249,6 @@ private fun AlbumHeaderWide(
             showMoreLabel = showMoreLabel,
             showLessLabel = showLessLabel,
             modifier = Modifier.fillMaxWidth(),
-        )
-        MediaHeaderActions(
-            onPlayAll = onPlayAll,
-            onShuffle = onShuffle,
-            onMoreOptions = onMoreOptions,
-            onFavorite = onFavorite,
-            isFavorite = isFavorite,
-            playLabel = playLabel,
-            shuffleLabel = shuffleLabel,
         )
     }
 }

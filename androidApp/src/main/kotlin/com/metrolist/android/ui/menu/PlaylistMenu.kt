@@ -13,6 +13,8 @@ import com.metrolist.shared.ui.menu.playlistMediaMenuModel
 fun PlaylistMenu(
     playlist: PlaylistItem,
     onDismiss: () -> Unit,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -33,6 +35,8 @@ fun PlaylistMenu(
     val model =
         playlistMediaMenuModel(
             playlist = playlist,
+            isFavorite = isFavorite,
+            onFavorite = onFavorite,
             onDismiss = { if (!download.isConfirming()) onDismiss() },
             fallbackIcon = fallbackIcon,
             isPinned = pin.isPinned,
