@@ -18,13 +18,11 @@ class LastFmPhotoDetailsTest {
     private val pageUrl = "https://www.last.fm/music/Sydney+Rose/+images/f1c2577f5d06374747908506356ddd32"
     private val photoHtml =
         """
-        <div data-image-url="/music/Sydney+Rose/+images/f1c2577f5d06374747908506356ddd32">
-            <h3 class="gallery-image-title">Sydney &amp; Rose &#x1F339;</h3>
-            <p class="gallery-image-description">A &quot;portrait&quot;.<br>Photo by <a href="https://example.com">Caity</a>.</p>
-            <p class="gallery-image-uploaded-by">
-                Uploaded by <a href="/user/emilychau">emilychau</a> on 28 Feb 2025
-            </p>
-        </div>
+        <h3 class="gallery-image-title">Sydney &amp; Rose &#x1F339;</h3>
+        <p class="gallery-image-description">A &quot;portrait&quot;.<br>Photo by <a href="https://example.com">Caity</a>.</p>
+        <p class="gallery-image-uploaded-by">
+            Uploaded by <a href="/user/emilychau">emilychau</a> on 28 Feb 2025
+        </p>
         """.trimIndent()
 
     @BeforeTest
@@ -57,82 +55,47 @@ class LastFmPhotoDetailsTest {
     }
 
     @Test
-    fun decodesEntitiesWithoutTurningEncodedMarkupIntoHtml() {
-        assertEquals(
-            "<portrait> & &#invalid;",
-            parsePhotoDetails("""<h3 class="gallery-image-title">&lt;portrait&gt; &amp; &#invalid;</h3>""")?.title,
-        )
-    }
-
-    @Test
-    fun decodesCommonNamedAndUppercaseHexEntities() {
-        assertEquals(
-            "© Jane — portrait \uD83C\uDF39 &unknown;",
-            parsePhotoDetails("""<h3 class="gallery-image-title">&copy; Jane &mdash; portrait &#X1F339; &unknown;</h3>""")?.title,
-        )
-    }
-
-    @Test
-    fun fetchesUploaderAvatarWithoutLogin() =
-        runTest {
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        when (request.url.host) {
-                            "www.last.fm" -> {
-                                respond(photoHtml)
-                            }
-
-                            else -> {
-                                assertEquals("user.getinfo", request.url.parameters["method"])
-                                assertEquals("emilychau", request.url.parameters["user"])
-                                respond(
-                                    """{"user":{"name":"emilychau","image":[{"#text":"https://lastfm-img.freetls.fastly.net/i/u/64s/avatar.jpg"}]}}""",
-                                )
-                            }
-                        }
-                    },
-                )
-            try {
-                assertEquals(
-                    "https://lastfm-img.freetls.fastly.net/i/u/64s/avatar.jpg",
-                    LastFM.getPhotoDetails(client, pageUrl)?.authorAvatarUrl,
-                )
-            } finally {
-                client.close()
-            }
+    fun entitiesDecodeAsTextAndPreserveUnknownReferences() {
+        for ((encoded, decoded) in listOf(
+            "&lt;portrait&gt; &amp; &#invalid;" to "<portrait> & &#invalid;",
+            "&copy; Jane &mdash; portrait &#X1F339; &unknown;" to "© Jane — portrait 🌹 &unknown;",
+            "&#0; &#xD800; &#x110000;" to "&#0; &#xD800; &#x110000;",
+        )) {
+            assertEquals(decoded, parsePhotoDetails("""<h3 class="gallery-image-title">$encoded</h3>""")?.title)
         }
+    }
 
     @Test
-    fun failedAvatarLookupPreservesTheOtherFields() =
+    fun avatarLookupDoesNotRequireLoginAndFailuresKeepPhotoMetadata() =
         runTest {
-            val client =
+            for (available in listOf(true, false)) {
                 HttpClient(
                     MockEngine { request ->
-                        if (request.url.host ==
-                            "www.last.fm"
-                        ) {
+                        if (request.url.host == "www.last.fm") {
                             respond(photoHtml)
                         } else {
-                            respond("Unavailable", HttpStatusCode.InternalServerError)
+                            assertEquals("user.getinfo", request.url.parameters["method"])
+                            assertEquals("emilychau", request.url.parameters["user"])
+                            if (available) {
+                                respond("""{"user":{"image":[{"#text":"https://example.com/avatar.jpg"}]}}""")
+                            } else {
+                                respond("Unavailable", HttpStatusCode.InternalServerError)
+                            }
                         }
                     },
-                )
-            try {
-                val details = LastFM.getPhotoDetails(client, pageUrl)
-                assertEquals("emilychau", details?.authorName)
-                assertEquals("Sydney & Rose 🌹", details?.title)
-                assertNull(details?.authorAvatarUrl)
-            } finally {
-                client.close()
+                ).use { client ->
+                    val details = LastFM.getPhotoDetails(client, pageUrl)
+                    assertEquals("emilychau", details?.authorName)
+                    assertEquals("Sydney & Rose 🌹", details?.title)
+                    assertEquals(if (available) "https://example.com/avatar.jpg" else null, details?.authorAvatarUrl)
+                }
             }
         }
 
     @Test
     fun challengedPageUsesTheExistingRendererAndPropagatesCancellation() =
         runTest {
-            val client = HttpClient(MockEngine { respond("<title>Client Challenge</title>", HttpStatusCode.Forbidden) })
-            try {
+            HttpClient(MockEngine { respond("<title>Client Challenge</title>", HttpStatusCode.Forbidden) }).use { client ->
                 assertEquals(
                     "Photo",
                     LastFM
@@ -145,58 +108,36 @@ class LastFmPhotoDetailsTest {
                 assertFailsWith<CancellationException> {
                     LastFM.getPhotoDetails(client, pageUrl) { throw CancellationException("Viewer closed") }
                 }
-            } finally {
-                client.close()
             }
         }
 
     @Test
-    fun imagePageRateLimitPreservesRetryAfterWithoutRendering() =
+    fun rateLimitsPreserveRetryAfterAndAnyLoadedPhotoMetadata() =
         runTest {
-            val client =
-                HttpClient(
-                    MockEngine {
-                        respond("Rate limited", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "300"))
-                    },
-                )
-            try {
-                val error =
-                    assertFailsWith<LastFmPhotoBackoff> {
-                        LastFM.getPhotoDetails(client, pageUrl) { error("Must not render a rate limit") }
-                    }
-                assertEquals(300_000L, error.retryAfterMs)
-            } finally {
-                client.close()
-            }
-        }
-
-    @Test
-    fun avatarRateLimitPreservesRetryAfterAndPhotoDetails() =
-        runTest {
-            val client =
+            for (limitedHost in listOf("www.last.fm", "ws.audioscrobbler.com")) {
                 HttpClient(
                     MockEngine { request ->
-                        if (request.url.host == "www.last.fm") {
-                            respond(photoHtml)
-                        } else {
+                        if (request.url.host == limitedHost) {
                             respond("Rate limited", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "300"))
+                        } else {
+                            respond(photoHtml)
                         }
                     },
-                )
-            try {
-                val error = assertFailsWith<LastFmPhotoBackoff> { LastFM.getPhotoDetails(client, pageUrl) }
-                assertEquals(300_000L, error.retryAfterMs)
-                assertEquals("emilychau", error.details?.authorName)
-            } finally {
-                client.close()
+                ).use { client ->
+                    val error =
+                        assertFailsWith<LastFmPhotoBackoff> {
+                            LastFM.getPhotoDetails(client, pageUrl) { error("Must not render a rate limit") }
+                        }
+                    assertEquals(300_000L, error.retryAfterMs)
+                    assertEquals(if (limitedHost == "www.last.fm") null else "emilychau", error.details?.authorName)
+                }
             }
         }
 
     @Test
     fun rejectsNonLastFmImagePagesBeforeFetchingOrRendering() =
         runTest {
-            val client = HttpClient(MockEngine { error("Untrusted URLs must not be fetched") })
-            try {
+            HttpClient(MockEngine { error("Untrusted URLs must not be fetched") }).use { client ->
                 listOf(
                     "https://www.last.fm.evil.test/music/Artist/+images/f1c2577f5d06374747908506356ddd32",
                     "https://www.last.fm@evil.test/music/Artist/+images/f1c2577f5d06374747908506356ddd32",
@@ -205,20 +146,18 @@ class LastFmPhotoDetailsTest {
                 ).forEach { url ->
                     assertNull(LastFM.getPhotoDetails(client, url) { error("Untrusted URLs must not be rendered") })
                 }
-            } finally {
-                client.close()
             }
         }
 
     @Test
-    fun uploadDateParsesLastFmsFormat() {
-        assertEquals(LocalDate(2025, 2, 28), parsePhotoUploadDate("28 Feb 2025"))
-        assertEquals(LocalDate(2019, 3, 1), parsePhotoUploadDate(" 1 Mar 2019 "))
-    }
-
-    @Test
-    fun uploadDateInAnotherFormatIsUnknown() {
-        assertNull(parsePhotoUploadDate("3 hours ago"))
-        assertNull(parsePhotoUploadDate("28. Februar 2025"))
+    fun uploadDatesAcceptOnlyLastFmsCalendarFormat() {
+        for ((text, date) in listOf(
+            "28 Feb 2025" to LocalDate(2025, 2, 28),
+            " 1 Mar 2019 " to LocalDate(2019, 3, 1),
+            "3 hours ago" to null,
+            "28. Februar 2025" to null,
+        )) {
+            assertEquals(date, parsePhotoUploadDate(text))
+        }
     }
 }

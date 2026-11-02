@@ -34,40 +34,31 @@ class LastFmArtistBrowserTest {
     }
 
     @Test
-    fun requestsAreSerializedAndCancellationReleasesTheBrowser() =
+    fun completionCancellationAndTimeoutReleaseTheSerializedBrowser() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             try {
-                val browser = LastFmArtistBrowser()
-                val firstUrl = "https://www.last.fm/music/First"
-                val secondUrl = "https://www.last.fm/music/Second"
-                val first = async { browser.load(firstUrl) }
-                runCurrent()
-                val second = async { browser.load(secondUrl) }
-                runCurrent()
-                assertEquals(firstUrl, browser.request?.url)
-                first.cancelAndJoin()
-                runCurrent()
-                assertEquals(secondUrl, browser.request?.url)
-                browser.request?.result?.complete("rendered HTML")
-                assertEquals("rendered HTML", second.await())
-                assertNull(browser.request)
-            } finally {
-                Dispatchers.resetMain()
-            }
-        }
-
-    @Test
-    fun timeoutDisposesTheRequest() =
-        runTest {
-            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            try {
-                val browser = LastFmArtistBrowser()
-                val result = async { browser.load("https://www.last.fm/music/Artist") }
-                runCurrent()
-                advanceTimeBy(20_000L)
-                assertNull(result.await())
-                assertNull(browser.request)
+                for (finish in listOf("complete", "cancel", "timeout")) {
+                    val browser = LastFmArtistBrowser()
+                    val first = async { browser.load("https://www.last.fm/music/First") }
+                    runCurrent()
+                    // Start the second request later so it does not share the first request's deadline.
+                    advanceTimeBy(1_000L)
+                    val secondUrl = "https://www.last.fm/music/Second"
+                    val second = async { browser.load(secondUrl) }
+                    runCurrent()
+                    assertEquals("https://www.last.fm/music/First", browser.request?.url)
+                    when (finish) {
+                        "complete" -> browser.request?.result?.complete(null)
+                        "cancel" -> first.cancelAndJoin()
+                        else -> advanceTimeBy(19_000L)
+                    }
+                    runCurrent()
+                    assertEquals(secondUrl, browser.request?.url)
+                    browser.request?.result?.complete("rendered HTML")
+                    assertEquals("rendered HTML", second.await())
+                    assertNull(browser.request)
+                }
             } finally {
                 Dispatchers.resetMain()
             }

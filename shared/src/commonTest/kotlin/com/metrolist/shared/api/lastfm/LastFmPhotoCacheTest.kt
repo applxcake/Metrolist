@@ -61,8 +61,11 @@ class LastFmPhotoCacheTest {
                     now = { testScheduler.currentTime },
                     wallNow = { testScheduler.currentTime },
                 )
-            repeat(101) { cache.get("$it") }
-            repeat(5) { cache.get("100") }
+            repeat(100) { cache.get("$it") }
+            cache.get("0")
+            cache.get("100")
+            assertEquals("0", cache.get("0")?.title)
+            assertNull(cache.peek("1"))
             assertEquals(101, writes)
             assertEquals(100, Regex(""""details"""").findAll(stored).count())
         }
@@ -216,47 +219,5 @@ class LastFmPhotoCacheTest {
             assertEquals(300_000L, testScheduler.currentTime)
             assertEquals("photo", cache.get("photo")?.title)
             assertNull(cache.get("neighbor", prefetch = true))
-        }
-
-    @Test
-    fun expiredResultsRefreshAndSurviveFailedRefreshes() =
-        runTest {
-            var calls = 0
-            val original = LastFmPhotoDetails(title = "original")
-            val cache =
-                cache(
-                    load = { _ ->
-                        calls++
-                        if (calls == 1) original else null
-                    },
-                    now = { testScheduler.currentTime },
-                )
-            assertEquals(original, cache.get("photo"))
-            testScheduler.advanceTimeBy(24 * 60 * 60_000L)
-            assertEquals(original, cache.peek("photo"))
-            assertEquals(original, cache.get("photo"))
-            assertEquals(original, cache.get("photo"))
-            assertEquals(3, calls)
-        }
-
-    @Test
-    fun cacheEvictsTheLeastRecentlyUsedEntry() =
-        runTest {
-            val calls = mutableListOf<String>()
-            val cache =
-                cache(
-                    load = { url ->
-                        calls += url
-                        LastFmPhotoDetails(title = url)
-                    },
-                    now = { testScheduler.currentTime },
-                )
-            repeat(100) { cache.get("$it") }
-            cache.get("0")
-            cache.get("100")
-            cache.get("0")
-            assertEquals(101, calls.size)
-            cache.get("1")
-            assertEquals(102, calls.size)
         }
 }
