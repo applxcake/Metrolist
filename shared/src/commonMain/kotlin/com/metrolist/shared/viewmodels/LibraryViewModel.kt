@@ -1,6 +1,7 @@
 package com.metrolist.shared.viewmodels
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
@@ -30,7 +31,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -331,14 +334,7 @@ class LibraryViewModel(
                 val repository = GlobalYouTubeRepository.instance
                 val canReconcile = repository.canManagePlaylists()
                 val musicResult = repository.getCompleteLibraryItemsResult()
-                val podcastsResult =
-                    runCatching {
-                        if (canReconcile) repository.getLibraryPodcastsForSync() else repository.getLibraryPodcasts()
-                    }
-                val episodesResult =
-                    runCatching {
-                        if (canReconcile) repository.getSavedEpisodesForSync() else repository.getSavedEpisodes()
-                    }
+                val (podcastsResult, episodesResult) = loadPodcastLibrary(repository, canReconcile)
                 if (musicResult.items.isEmpty() && podcastsResult.isFailure && episodesResult.isFailure) {
                     throw podcastsResult.exceptionOrNull() ?: episodesResult.exceptionOrNull()
                         ?: IllegalStateException("Library refresh failed")
@@ -717,6 +713,34 @@ class LibraryViewModel(
         val error: String? = null,
     )
 }
+
+internal suspend fun loadPodcastLibrary(
+    repository: YouTubeRepository,
+    canReconcile: Boolean,
+): Pair<Result<List<PodcastItem>>, Result<List<EpisodeItem>>> =
+    coroutineScope {
+        val podcasts =
+            async {
+                try {
+                    Result.success(if (canReconcile) repository.getLibraryPodcastsForSync() else repository.getLibraryPodcasts())
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+        val episodes =
+            async {
+                try {
+                    Result.success(if (canReconcile) repository.getSavedEpisodesForSync() else repository.getSavedEpisodes())
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Result.failure(error)
+                }
+            }
+        podcasts.await() to episodes.await()
+    }
 
 internal fun libraryAccountKey(
     dataSyncId: String,
