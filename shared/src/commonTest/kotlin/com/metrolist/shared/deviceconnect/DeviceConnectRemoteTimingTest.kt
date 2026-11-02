@@ -5,7 +5,6 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -28,7 +27,7 @@ class DeviceConnectRemoteTimingTest {
                     loads++
                     loaded.await()
                 }.apply { state = initial }
-            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true })
+            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("controller")
@@ -54,7 +53,8 @@ class DeviceConnectRemoteTimingTest {
     fun staleReleaseCannotEndANewerControllerSession() =
         runTest {
             val port = DelayedPlaybackPort { error("A controller must not load media") }
-            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true })
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true)
@@ -78,7 +78,7 @@ class DeviceConnectRemoteTimingTest {
         runTest {
             val initial = snapshot().playback
             val port = DelayedPlaybackPort {}.apply { state = initial }
-            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true })
+            val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("controller")
@@ -103,7 +103,11 @@ class DeviceConnectRemoteTimingTest {
         runTest {
             val initial = snapshot().playback
             val port = DelayedPlaybackPort {}.apply { state = initial }
-            val remote = DeviceConnectRemote(this, { "target" }, { _, message -> message.type != DcSyncMessageType.TRANSFER })
+            val remote =
+                DeviceConnectRemote(this, { "target" }, { _, message -> message.type != DcSyncMessageType.TRANSFER }, monotonicClockMs = {
+                    testScheduler.currentTime +
+                        1L
+                })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("controller")
@@ -128,7 +132,8 @@ class DeviceConnectRemoteTimingTest {
         runTest {
             var loads = 0
             val port = DelayedPlaybackPort { loads++ }
-            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true })
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true)
@@ -158,7 +163,11 @@ class DeviceConnectRemoteTimingTest {
         runTest {
             var loads = 0
             val port = DelayedPlaybackPort { loads++ }
-            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, transferTimeoutMs = 3_000)
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, transferTimeoutMs = 3_000, monotonicClockMs = {
+                    testScheduler.currentTime +
+                        1L
+                })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true)
@@ -212,7 +221,7 @@ class DeviceConnectRemoteTimingTest {
                 DeviceConnectRemote(this, { "target" }, { _, message ->
                     sent += message
                     true
-                })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("controller")
@@ -244,7 +253,7 @@ class DeviceConnectRemoteTimingTest {
 
     @Test
     fun targetDoesNotSeekPastTheIntroAfterSlowTransferOrNextTrackPreparation() =
-        runBlocking {
+        runTest {
             var now = 1_000L
             val port = DelayedPlaybackPort { now += 3_000L }
             val remote = DeviceConnectRemote(this, { "target" }, { _, _ -> true }, monotonicClockMs = { now })

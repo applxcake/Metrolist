@@ -23,7 +23,7 @@ class DeviceConnectClockCompatibilityTest {
                 DeviceConnectRemote(this, { "target" }, { _, message ->
                     sent += message
                     true
-                })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("controller", supportsPlaybackClock = true, supportsPlaybackPitch = true)
@@ -51,7 +51,7 @@ class DeviceConnectClockCompatibilityTest {
                 DeviceConnectRemote(this, { "controller" }, { _, message ->
                     sent += message
                     true
-                })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true, supportsPlaybackPitch = true)
@@ -92,7 +92,7 @@ class DeviceConnectClockCompatibilityTest {
                 DeviceConnectRemote(this, { "controller" }, { _, message ->
                     sent += message
                     true
-                })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true)
@@ -129,7 +129,7 @@ class DeviceConnectClockCompatibilityTest {
                 DeviceConnectRemote(this, { "target" }, { peer, message ->
                     sent += peer to message
                     true
-                })
+                }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("legacy")
@@ -364,7 +364,8 @@ class DeviceConnectClockCompatibilityTest {
     fun transferBackLoadsMediaOnlyAfterLeavingControllerMode() =
         runTest {
             val port = ClockPort()
-            val remote = DeviceConnectRemote(this, { "controller" }, { _, _ -> true })
+            val remote =
+                DeviceConnectRemote(this, { "controller" }, { _, _ -> true }, monotonicClockMs = { testScheduler.currentTime + 1L })
             try {
                 remote.attach(port)
                 remote.onPeerConnected("target", supportsPlaybackClock = true)

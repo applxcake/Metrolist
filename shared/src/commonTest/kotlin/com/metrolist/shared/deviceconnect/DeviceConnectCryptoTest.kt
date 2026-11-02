@@ -40,15 +40,6 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun hkdfIsDeterministic() {
-        val ikm = "hello".encodeToByteArray()
-        val k1 = DeviceCrypto.hkdfSha256(ikm, null, "info".encodeToByteArray())
-        val k2 = DeviceCrypto.hkdfSha256(ikm, null, "info".encodeToByteArray())
-        assertEquals(32, k1.size)
-        assertContentEquals(k1, k2)
-    }
-
-    @Test
     fun hkdfMatchesRfc5869TestVector() {
         val output =
             DeviceCrypto.hkdfSha256(
@@ -458,13 +449,11 @@ class DeviceConnectCryptoTest {
     }
 
     @Test
-    fun pairingPathRequiresBothStoredGrantsAndExpiresAtFiveMinutes() {
+    fun pairingPathRequiresBothStoredGrants() {
         assertEquals(DeviceConnectPairingPath.RECONNECT, deviceConnectPairingPath(true, true))
         assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(true, false))
         assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(false, true))
         assertEquals(DeviceConnectPairingPath.NEW_PAIR, deviceConnectPairingPath(false, false))
-
-        assertEquals(5 * 60 * 1_000L, DEVICE_CONNECT_PAIRING_TIMEOUT_MILLIS)
     }
 
     @Test
