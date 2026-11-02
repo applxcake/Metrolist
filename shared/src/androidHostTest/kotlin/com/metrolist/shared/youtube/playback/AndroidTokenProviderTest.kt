@@ -209,12 +209,12 @@ class AndroidTokenProviderTest {
     @Test
     fun attestationExpiryBoundsIdleLifetimeAndCacheLifetime() =
         runTest {
-            val context = ServiceContext().apply { expiresAtMs = System.currentTimeMillis() - 1 }
+            val context = ServiceContext().apply { expiresAtMs = 1L }
             val provider = AndroidTokenProvider(context)
             assertNotNull(mint(provider))
             looper.idle()
             assertEquals(1, context.unbinds)
-            context.expiresAtMs = System.currentTimeMillis() + 600_000
+            context.expiresAtMs = Long.MAX_VALUE
             assertNotNull(mint(provider))
             assertEquals(2, context.binds)
             provider.close()
@@ -242,7 +242,7 @@ class AndroidTokenProviderTest {
         var connectImmediately = true
         var respond = true
         var failMint = false
-        var expiresAtMs = System.currentTimeMillis() + 600_000
+        var expiresAtMs = Long.MAX_VALUE
         val actions = mutableListOf<String?>()
         private val service =
             Messenger(

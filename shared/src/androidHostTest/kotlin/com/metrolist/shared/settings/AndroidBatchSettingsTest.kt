@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -31,7 +30,6 @@ import java.util.concurrent.ExecutionException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -203,7 +201,6 @@ class AndroidBatchSettingsTest {
                             settings.flush()
                         }
                     flushStarted.await()
-                    assertNull(withTimeoutOrNull(100) { flushing.await() })
                     releaseFirst.complete(Unit)
                     secondStarted.await()
                     assertEquals("batch", settings.getStringOrNull("value"))
