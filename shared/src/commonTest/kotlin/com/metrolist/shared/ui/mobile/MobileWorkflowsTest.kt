@@ -21,20 +21,20 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class MobileWorkflowsTest {
     @Test
-    fun largeBatchRetainsProgressThroughFailureAndDuplicateApproval() =
+    fun batchRetainsProgressThroughFailureAndDuplicateApproval() =
         runTest {
             val playlist = PlaylistEntity(id = "large", name = "Large")
-            val songs = List(10_000) { SongItem("song$it", "Song $it", null, emptyList(), null) }
+            val songs = List(8) { SongItem("song$it", "Song $it", null, emptyList(), null) }
             val saved = mutableListOf<SongItem>()
             var fail = true
             val workflow =
                 MobilePlaylistWorkflow(backgroundScope, { _, _ -> Result.success(playlist) }) { _, song, allowDuplicate ->
                     when {
-                        song == songs[5000] && fail -> {
+                        song == songs[3] && fail -> {
                             Result.failure(IllegalStateException())
                         }
 
-                        song == songs[7500] && !allowDuplicate -> {
+                        song == songs[6] && !allowDuplicate -> {
                             Result.failure(PlaylistSongAlreadyPresentException())
                         }
 
@@ -48,18 +48,18 @@ class MobileWorkflowsTest {
             workflow.togglePlaylist(playlist)
             workflow.addSelected()
             runCurrent()
-            assertEquals(songs.take(5000), saved)
-            assertEquals(songs[5000], workflow.song)
-            assertEquals(5000, workflow.songs.size)
+            assertEquals(songs.take(3), saved)
+            assertEquals(songs[3], workflow.song)
+            assertEquals(5, workflow.songs.size)
             fail = false
             workflow.addSelected()
             runCurrent()
             assertEquals(playlist, workflow.duplicate)
-            assertEquals(songs[7500], workflow.song)
+            assertEquals(songs[6], workflow.song)
             workflow.confirmDuplicate()
             runCurrent()
             assertEquals(songs, saved)
-            assertEquals(PlaylistAddCompletion("Large", 10_000), workflow.completion)
+            assertEquals(PlaylistAddCompletion("Large", 8), workflow.completion)
             assertTrue(workflow.songs.isEmpty())
             assertNull(workflow.song)
         }

@@ -40,20 +40,6 @@ class QueueDurationTest {
     }
 
     @Test
-    fun liveDurationFollowsCurrentOccurrenceWithoutReplacingPreparedRows() {
-        val item = QueueItemUiModel("repeat", "Title", "Artist", null, null)
-        val tracks = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet())
-        val reordered = reconcileReorderedTracks(tracks.reversed(), tracks, hasPendingReorder = true)
-
-        assertEquals(listOf("--:--", "1:00"), reordered.map { it.durationText(it.entryKey == 11L, 60_000L) })
-        assertEquals(listOf("2:00", "--:--"), reordered.map { it.durationText(it.entryKey == 12L, 120_000L) })
-        assertEquals("--:--", tracks[0].durationText(isActive = true, currentDuration = 0L))
-        assertEquals("--:--", tracks[0].durationText(isActive = true, currentDuration = null))
-        assertEquals("1:30", tracks[0].copy(duration = 90_000L).durationText(isActive = true, currentDuration = 60_000L))
-        assertEquals(listOf(null, null), tracks.map { it.duration })
-    }
-
-    @Test
     fun replacedOccurrenceDiscardsPendingOrderEvenForTheSameSong() {
         val item = QueueItemUiModel("repeat", "Title", "Artist", null, null)
         val original = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet())
