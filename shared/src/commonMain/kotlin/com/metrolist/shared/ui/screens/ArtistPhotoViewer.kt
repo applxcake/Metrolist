@@ -503,7 +503,6 @@ fun SharedTransitionScope.ArtistPhotoViewer(
                     loading = displayedPhoto.pageUrl != null && details == null && loadedPage != displayedPhoto.pageUrl,
                     artistName = artistName,
                     actions = actions,
-                    modifier = Modifier,
                 )
             }
         }
@@ -634,7 +633,6 @@ private fun PhotoDetailsSheet(
     onSave: () -> Unit,
     artistName: String,
     actions: ArtistPhotoActions,
-    modifier: Modifier,
 ) {
     val uriHandler = LocalUriHandler.current
     val scrollState = remember(photo.url) { ScrollState(0) }
@@ -642,7 +640,7 @@ private fun PhotoDetailsSheet(
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.verticalScroll(scrollState).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

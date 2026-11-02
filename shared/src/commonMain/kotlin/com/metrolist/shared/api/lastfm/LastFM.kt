@@ -717,26 +717,20 @@ object LastFM {
             .body
 
     internal fun extractGalleryPhotos(html: String): List<String> {
-        val photoUrls = mutableListOf<String>()
-        val fullResUrl = Regex("i/u/[a-zA-Z0-9]+/")
-
-        Regex(
-            """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
-            RegexOption.DOT_MATCHES_ALL,
-        ).findAll(html).forEach { match ->
-            photoUrls.add(match.groupValues[1].replace(fullResUrl, "i/u/ar0/"))
-        }
-
-        if (photoUrls.isEmpty()) {
-            Regex("""https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(jpg|png|webp|jpeg)""")
-                .findAll(html)
-                .take(5)
-                .forEach { match ->
-                    photoUrls.add(match.value.replace(fullResUrl, "i/u/ar0/"))
-                }
-        }
-
-        return photoUrls.distinct()
+        val gallery =
+            Regex(
+                """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
+                RegexOption.DOT_MATCHES_ALL,
+            ).findAll(html).map { it.groupValues[1] }.toList()
+        return gallery
+            .ifEmpty {
+                Regex("""https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(jpg|png|webp|jpeg)""")
+                    .findAll(html)
+                    .take(5)
+                    .map { it.value }
+                    .toList()
+            }.map(::toFullResolution)
+            .distinct()
     }
 
     data class ScrapedArtistPage(

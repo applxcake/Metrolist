@@ -122,9 +122,7 @@ fun AboutArtistContent(
     val context = LocalPlatformContext.current
     val imageLoader = SingletonImageLoader.get(context)
     val scope = rememberCoroutineScope()
-    // The viewer opens on viewerStart; whichever photo it shows on close morphs back into its thumbnail.
     var viewerOpen by rememberSaveable { mutableStateOf(false) }
-    var viewerStart by rememberSaveable { mutableIntStateOf(0) }
     var viewerPreview by remember { mutableStateOf<ArtistPhotoPreview?>(null) }
 
     // Gallery input waits until the viewer is fully closed, so nothing moves under a running morph.
@@ -149,7 +147,6 @@ fun AboutArtistContent(
                 // Start the morph from a fully visible thumbnail, not a peeking neighbour.
                 if (galleryPhotos.size > 1 && galleryState.currentItem != index) galleryState.animateScrollToItem(index)
                 viewerPreview = artistPhotoPreview(imageLoader, context, galleryPhotos[index].url)
-                viewerStart = index
                 viewerLastPage = index
                 viewerPhotoUrl = galleryPhotos[index].url
                 viewerOpen = true
@@ -592,7 +589,7 @@ fun AboutArtistContent(
             AnimatedVisibility(visibleState = viewerVisibility, enter = EnterTransition.None, exit = ExitTransition.None) {
                 ArtistPhotoViewer(
                     photos = galleryPhotos,
-                    initialIndex = viewerPage ?: viewerStart,
+                    initialIndex = viewerPage ?: 0,
                     initialPreview = viewerPreview,
                     artistName = artistName,
                     actions = photoActions,

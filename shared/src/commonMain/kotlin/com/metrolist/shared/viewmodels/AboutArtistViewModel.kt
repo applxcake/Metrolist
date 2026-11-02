@@ -27,7 +27,6 @@ data class LastFmArtistData(
     val photos: List<ArtistPhoto> = emptyList(),
     val tags: List<String> = emptyList(),
     val summary: String? = null,
-    val listeners: String? = null,
 )
 
 internal fun mergeLastFmArtistPhotos(vararg sources: List<String>): List<String> =

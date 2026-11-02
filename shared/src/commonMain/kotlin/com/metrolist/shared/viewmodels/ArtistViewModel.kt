@@ -228,7 +228,7 @@ class ArtistViewModel(
             scope.launch(Dispatchers.Default) {
                 cache.artist(cacheId).filterNotNull().collect { data ->
                     _uiState.update {
-                        it.withLastFmData(data)
+                        it.copy(lastFmPhotoUrl = data.photos.firstOrNull()?.url ?: it.lastFmPhotoUrl, lastFmBio = data.summary)
                     }
                 }
             }
@@ -256,8 +256,6 @@ class ArtistViewModel(
         val errorMessage: String? = null,
         val lastFmPhotoUrl: String? = null,
         val lastFmBio: String? = null,
-        val lastFmTags: List<String> = emptyList(),
-        val lastFmListeners: String? = null,
         val appleMusicArtworkUrl: String? = null,
         val appleMusicVideoUrl: String? = null,
         val isAppleMusicImageLookupComplete: Boolean = false,
@@ -272,11 +270,3 @@ class ArtistViewModel(
         const val TAG = "ArtistViewModel"
     }
 }
-
-internal fun ArtistViewModel.ArtistUiState.withLastFmData(data: LastFmArtistData) =
-    copy(
-        lastFmPhotoUrl = data.photos.firstOrNull()?.url ?: lastFmPhotoUrl,
-        lastFmBio = data.summary,
-        lastFmTags = data.tags,
-        lastFmListeners = data.listeners ?: lastFmListeners,
-    )

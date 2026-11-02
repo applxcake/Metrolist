@@ -20,16 +20,15 @@ class ArtistPhotoDownload(
 suspend fun downloadArtistPhoto(
     photo: ArtistPhoto,
     artistName: String,
-): ArtistPhotoDownload {
-    val (bytes, responseMimeType) =
-        GlobalInnerTube.client.prepareGet(photo.url).execute { response ->
-            check(response.status.isSuccess()) { "Photo download failed with HTTP ${response.status.value}" }
-            val bytes = checkNotNull(response.bodyAsBytesLimited(MAX_PHOTO_BYTES)) { "Photo exceeds $MAX_PHOTO_BYTES bytes" }
-            bytes to response.contentType()?.withoutParameters()?.toString()
-        }
-    val mimeType = checkNotNull(responseMimeType?.takeIf { it.startsWith("image/") }) { "Photo response is not an image" }
-    return ArtistPhotoDownload(bytes, mimeType, artistPhotoBaseName(artistName, photo.url), artistPhotoExtension(mimeType))
-}
+): ArtistPhotoDownload =
+    GlobalInnerTube.client.prepareGet(photo.url).execute { response ->
+        check(response.status.isSuccess()) { "Photo download failed with HTTP ${response.status.value}" }
+        val responseMimeType = response.contentType()?.withoutParameters()?.toString()
+        val mimeType = checkNotNull(responseMimeType?.takeIf { it.startsWith("image/") }) { "Photo response is not an image" }
+        val extension = artistPhotoExtension(mimeType)
+        val bytes = checkNotNull(response.bodyAsBytesLimited(MAX_PHOTO_BYTES)) { "Photo exceeds $MAX_PHOTO_BYTES bytes" }
+        ArtistPhotoDownload(bytes, mimeType, artistPhotoBaseName(artistName, photo.url), extension)
+    }
 
 internal fun artistPhotoBaseName(
     artistName: String,

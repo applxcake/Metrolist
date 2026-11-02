@@ -81,7 +81,6 @@ class LastFmArtistCache internal constructor(
                         .ifEmpty { toPhotos(mergeLastFmArtistPhotos(fallbackPhotos)) },
                 tags = audience.genres,
                 summary = LastFM.parseArtistBio(matched.info, matched.page, language),
-                listeners = audience.listeners,
             )
         store(artistId, metadata, cached?.fetchedAtMillis ?: 0, language)
         val gallery = LastFM.getArtistPhotos(client, artistName, renderPage)
