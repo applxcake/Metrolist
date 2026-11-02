@@ -160,7 +160,7 @@ fun PlaylistHeaderMedium(
     onEditCover: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

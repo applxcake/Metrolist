@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -15,16 +14,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
 /** Horizontal screen margin shared by the cover, title block and action row of every collection header. */
-val CollectionHeaderHorizontalPadding = 12.dp
+val CollectionHeaderHorizontalPadding = 16.dp
 
 /** Corner shape of the cover in the compact album, playlist and auto playlist headers. */
 fun collectionCoverShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(8.dp, 28.dp))
@@ -49,21 +47,32 @@ fun CollectionInfoCard(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+fun DetailBackButton(
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onBackClick,
+        modifier = modifier.padding(start = 8.dp, top = 8.dp),
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        Icon(
+            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(Res.string.go_back),
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
 fun CollectionHeaderNavigation(
     onBackClick: (() -> Unit)?,
-    horizontalPadding: Dp = CollectionHeaderHorizontalPadding,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(top = if (onBackClick != null) 64.dp else 0.dp)) { content() }
         if (onBackClick != null) {
-            IconButton(
-                onClick = onBackClick,
-                modifier = Modifier.padding(start = horizontalPadding, top = 16.dp, bottom = 8.dp).size(48.dp),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-            }
+            DetailBackButton(onBackClick)
         }
-        Box { content() }
     }
 }

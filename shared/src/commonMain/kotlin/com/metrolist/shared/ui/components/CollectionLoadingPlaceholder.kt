@@ -59,7 +59,10 @@ fun CollectionLoadingPlaceholder(modifier: Modifier = Modifier) {
             }
 
             maxWidth >= 600.dp -> {
-                Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         CollectionCoverPlaceholder(Modifier.size(160.dp))
                         CollectionDetailsPlaceholder(Modifier.weight(1f))

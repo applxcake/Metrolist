@@ -140,7 +140,7 @@ fun AlbumHeaderMedium(
     showLessLabel: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -305,7 +305,6 @@ private fun AlbumHeaderWide(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(uiEnhanced(8.dp, 20.dp))),
             contentScale = ContentScale.Crop,
@@ -328,7 +327,6 @@ private fun AlbumHeaderWide(
             isFavorite = isFavorite,
             playLabel = playLabel,
             shuffleLabel = shuffleLabel,
-            modifier = Modifier.padding(horizontal = 16.dp),
         )
     }
 }

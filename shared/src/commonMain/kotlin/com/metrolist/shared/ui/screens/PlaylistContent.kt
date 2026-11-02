@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.clear_search
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
@@ -186,8 +184,8 @@ fun PlaylistContent(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        CollectionHeaderNavigation(onBackClick) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
                 LaunchedEffect(isSearchOpen) {
@@ -237,27 +235,14 @@ fun PlaylistContent(
                                     .fillMaxHeight()
                                     .widthIn(max = 1400.dp)
                                     .fillMaxWidth()
-                                    .padding(end = CollectionHeaderHorizontalPadding),
+                                    .padding(end = 24.dp),
                             horizontalArrangement = Arrangement.Start,
                         ) {
                             // Left Panel: Header
                             Column(
-                                modifier = Modifier.width(384.dp).padding(horizontal = CollectionHeaderHorizontalPadding),
+                                modifier = Modifier.width(384.dp).padding(horizontal = 24.dp),
                                 horizontalAlignment = Alignment.Start,
                             ) {
-                                if (onBackClick != null) {
-                                    IconButton(
-                                        onClick = onBackClick,
-                                        modifier = Modifier.padding(bottom = 16.dp),
-                                        shapes = IconButtonDefaults.shapes(),
-                                    ) {
-                                        Icon(
-                                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(Res.string.back),
-                                        )
-                                    }
-                                }
-
                                 if (header != null) {
                                     header()
                                 }
@@ -418,7 +403,7 @@ fun PlaylistContent(
                             contentPadding = contentPadding,
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            val headerPadding = if (isMedium) 24.dp else CollectionHeaderHorizontalPadding
+                            val headerPadding = CollectionHeaderHorizontalPadding
                             val controlsModifier =
                                 Modifier.padding(
                                     start = headerPadding,
@@ -428,13 +413,6 @@ fun PlaylistContent(
                                 Modifier
                                     .widthIn(max = 1400.dp)
                                     .fillMaxWidth()
-                                    .padding(
-                                        horizontal =
-                                            when {
-                                                isMedium -> 16.dp
-                                                else -> 0.dp
-                                            },
-                                    )
 
                             if (header != null) {
                                 item(key = "custom_header") {
@@ -446,29 +424,27 @@ fun PlaylistContent(
 
                             item(key = "header") {
                                 Box(itemModifier) {
-                                    CollectionHeaderNavigation(onBackClick, horizontalPadding = headerPadding) {
-                                        if (loadingHeader != null) {
-                                            loadingHeader()
-                                        } else {
-                                            PlaylistHeader(
-                                                playlist = headerPlaylist,
-                                                onEdit = onEdit,
-                                                cover = cover,
-                                                previewThumbnail = previewThumbnail,
-                                                isWide = false,
-                                                onPlayAll = onPlayAll,
-                                                onShuffle = onShuffle,
-                                                playLabel = text.play,
-                                                shuffleLabel = text.shuffle,
-                                                songCountLabel = songCountLabel,
-                                                fallbackIcon = fallbackIcon,
-                                                isMedium = isMedium,
-                                                isFavorite = isFavorite,
-                                                onFavorite = onAddToLibrary,
-                                                onMoreOptions = onMoreOptions,
-                                                onEditCover = onEditCover,
-                                            )
-                                        }
+                                    if (loadingHeader != null) {
+                                        loadingHeader()
+                                    } else {
+                                        PlaylistHeader(
+                                            playlist = headerPlaylist,
+                                            onEdit = onEdit,
+                                            cover = cover,
+                                            previewThumbnail = previewThumbnail,
+                                            isWide = false,
+                                            onPlayAll = onPlayAll,
+                                            onShuffle = onShuffle,
+                                            playLabel = text.play,
+                                            shuffleLabel = text.shuffle,
+                                            songCountLabel = songCountLabel,
+                                            fallbackIcon = fallbackIcon,
+                                            isMedium = isMedium,
+                                            isFavorite = isFavorite,
+                                            onFavorite = onAddToLibrary,
+                                            onMoreOptions = onMoreOptions,
+                                            onEditCover = onEditCover,
+                                        )
                                     }
                                 }
                             }
@@ -528,7 +504,7 @@ fun PlaylistContent(
                                         count = displayedSongs.size,
                                         sourceIndex = displayedIndices?.get(index) ?: index,
                                         itemKey = songKeys[index],
-                                        modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
+                                        modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
                                         currentSongId = currentSongId,
                                         isPlaying = isPlaying,
                                         isDownloaded = song.id in downloadedSongIds,
@@ -571,7 +547,7 @@ fun PlaylistContent(
                                         index = index,
                                         count = effectiveSuggestions.size,
                                         offset = displayedSongs.size,
-                                        modifier = itemModifier.padding(horizontal = if (isMedium) 0.dp else 16.dp),
+                                        modifier = itemModifier.padding(horizontal = CollectionHeaderHorizontalPadding),
                                         currentSongId = currentSongId,
                                         isPlaying = isPlaying,
                                         isDownloaded = song.id in downloadedSongIds,

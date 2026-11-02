@@ -95,7 +95,6 @@ import com.metrolist.shared.generated.resources.desktop_navigation_together
 import com.metrolist.shared.generated.resources.done
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.filter_library
-import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.menu_history
 import com.metrolist.shared.generated.resources.statistics
@@ -104,6 +103,7 @@ import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.desktopDefaultOpenTab
+import com.metrolist.shared.ui.components.DetailBackButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
@@ -687,17 +687,10 @@ private fun StandardContentSurface(
             if (route != navigator.state.topLevelRoute && route !is Screen.Podcast &&
                 route !is Screen.Playlist && route !is Screen.Album && route !is Screen.AutoPlaylist
             ) {
-                IconButton(
-                    onClick = { navigator.goBack() },
-                    modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.go_back),
-                        tint = colorScheme.onSurface,
-                    )
-                }
+                DetailBackButton(
+                    onBackClick = { navigator.goBack() },
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
             }
             VideoMiniViewer(
                 colorScheme = colorScheme,
