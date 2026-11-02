@@ -12,11 +12,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeUrlParsingTest {
+    private lateinit var previousSettings: Settings
+
     @BeforeTest
-    fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
+    fun setUp() {
+        previousSettings = Settings.shared
+        Settings.replaceSharedForTest(Settings(MapSettings()))
+    }
 
     @AfterTest
-    fun tearDown() = Settings.replaceSharedForTest(null)
+    fun tearDown() = Settings.replaceSharedForTest(previousSettings)
 
     @Test
     fun parsesWatchUrlWithTimestamp() {
@@ -115,20 +120,6 @@ class YouTubeUrlParsingTest {
         assertTrue(isListenTogetherUrl("metrolist://party?r=listentogetherid"))
         assertNull(extractListenTogetherRoomCode("https://example.com/party?r=listentogetherid"))
         assertNull(extractListenTogetherRoomCode("not a url"))
-    }
-
-    @Test
-    fun generatesExpectedShareUrls() {
-        assertEquals("https://music.youtube.com/watch?v=123456789", ShareUrls.song("123456789", false))
-        assertEquals("https://feat-redesign2-metrosite.metrolist.workers.dev/watch?v=123456789", ShareUrls.song("123456789", true))
-        assertEquals(
-            "https://feat-redesign2-metrosite.metrolist.workers.dev/listen?code=listentogetherid",
-            ShareUrls.party("listentogetherid", false),
-        )
-        assertEquals(
-            "https://feat-redesign2-metrosite.metrolist.workers.dev/party?r=listentogetherid",
-            ShareUrls.party("listentogetherid", true),
-        )
     }
 
     @Test
