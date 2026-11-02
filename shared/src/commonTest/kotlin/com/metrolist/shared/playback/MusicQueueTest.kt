@@ -106,6 +106,73 @@ class MusicQueueTest {
     }
 
     @Test
+    fun shuffleKeepsGeneratedRecommendationsAfterExplicitOccurrences() {
+        val duplicate = song("duplicate")
+        val recommendations =
+            listOf(QUEUE_SOURCE_RECOMMENDED, QUEUE_SOURCE_AUTO_MIX, "Recommended").map { source ->
+                duplicate.copy(queueSourceTitle = source)
+            }
+        val explicitSongs =
+            listOf(
+                song("history"),
+                duplicate,
+                duplicate,
+                song("manual").copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY),
+                song("playlist").copy(queueSourceTitle = "playlist"),
+                duplicate,
+            )
+        val songs = explicitSongs + recommendations + recommendations
+        for (startIndex in listOf(-1, 2, explicitSongs.size)) {
+            for (preserveHistory in listOf(true, false)) {
+                val queue = MusicQueue().apply { setQueue(songs, startIndex) }
+                val original = queue.state.value.entries
+                val prefix = if (preserveHistory) original.take(startIndex + 1) else listOfNotNull(original.getOrNull(startIndex))
+                val upcoming = original.filterNot { it in prefix }
+                val explicit = original.take(explicitSongs.size).filterNot { it in prefix }
+                val generated = original.drop(explicitSongs.size).filterNot { it in prefix }
+
+                queue.toggleShuffle(preserveHistory)
+
+                val shuffled = queue.state.value.entries
+                assertTrue(queue.isShuffled)
+                assertEquals(prefix.lastIndex, queue.currentIndex.value)
+                assertEquals(prefix, shuffled.take(prefix.size))
+                assertEquals(explicit.toSet(), shuffled.drop(prefix.size).take(explicit.size).toSet())
+                assertEquals(generated, shuffled.drop(prefix.size + explicit.size))
+                assertEquals(original.map { it.key }.sorted(), shuffled.map { it.key }.sorted())
+                assertEquals(songs, queue.snapshot().originalItems)
+
+                queue.toggleShuffle()
+
+                assertFalse(queue.isShuffled)
+                assertEquals(prefix + upcoming, queue.state.value.entries)
+                assertEquals(prefix.lastIndex, queue.currentIndex.value)
+            }
+        }
+    }
+
+    @Test
+    fun disablingShuffleAfterAdvancingPreservesHistoryAndRestoresUpcomingRecommendations() {
+        val duplicate = song("duplicate")
+        val songs =
+            listOf(song("history"), duplicate, duplicate, song("manual")) +
+                List(10) { song("recommended-$it").copy(queueSourceTitle = QUEUE_SOURCE_RECOMMENDED) }
+        val queue = MusicQueue().apply { setQueue(songs, 1) }
+        val original = queue.state.value.entries
+        queue.toggleShuffle()
+        queue.next()
+        val played =
+            queue.state.value.entries
+                .take(3)
+
+        queue.toggleShuffle()
+
+        assertEquals(2, queue.currentIndex.value)
+        assertEquals(played + original.filterNot { it in played }, queue.state.value.entries)
+        assertEquals(played.last().song, queue.currentItem())
+    }
+
+    @Test
     fun freshShuffleVisitsEveryOccurrenceAndRetainsCanonicalUpcomingOrder() {
         val songs = List(50) { song("song-${it / 2}") }
         for (startIndex in listOf(0, 40, songs.lastIndex)) {

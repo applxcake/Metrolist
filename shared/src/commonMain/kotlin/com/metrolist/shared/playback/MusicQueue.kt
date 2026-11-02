@@ -347,7 +347,14 @@ class MusicQueue {
         val retained = prefix.toSet()
         val upcoming = originalEntries.filterNot { it in retained }
         isShuffled = !isShuffled
-        displayedEntries = prefix + if (isShuffled) upcoming.shuffled() else upcoming
+        displayedEntries =
+            prefix +
+            if (isShuffled) {
+                val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
+                explicit.shuffled() + recommendations
+            } else {
+                upcoming
+            }
         if (!isShuffled) originalEntries = displayedEntries
         publishItems(prefix.lastIndex)
     }
