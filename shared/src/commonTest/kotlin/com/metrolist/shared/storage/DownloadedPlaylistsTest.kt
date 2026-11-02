@@ -19,11 +19,11 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DownloadedPlaylistsTest {
-    private lateinit var previousSettings: Settings
+    private var previousSettings: Settings? = null
 
     @BeforeTest
     fun saveSettings() {
-        previousSettings = Settings.shared
+        previousSettings = Settings.sharedOverrideForTest()
     }
 
     @AfterTest

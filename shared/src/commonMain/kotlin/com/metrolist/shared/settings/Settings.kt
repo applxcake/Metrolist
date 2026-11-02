@@ -1267,6 +1267,9 @@ class Settings(
         fun replaceSharedForTest(settings: Settings?) {
             sharedOverride = settings
         }
+
+        /** Test-only: the current override, read without creating the platform store. */
+        fun sharedOverrideForTest(): Settings? = sharedOverride
     }
 }
 

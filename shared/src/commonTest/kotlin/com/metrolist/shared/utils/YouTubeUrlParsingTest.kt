@@ -12,11 +12,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class YouTubeUrlParsingTest {
-    private lateinit var previousSettings: Settings
+    private var previousSettings: Settings? = null
 
     @BeforeTest
     fun setUp() {
-        previousSettings = Settings.shared
+        previousSettings = Settings.sharedOverrideForTest()
         Settings.replaceSharedForTest(Settings(MapSettings()))
     }
 

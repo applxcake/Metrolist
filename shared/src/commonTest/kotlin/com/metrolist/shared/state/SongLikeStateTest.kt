@@ -253,7 +253,7 @@ class SongLikeStateTest {
         session = GlobalInnerTube.instance.sessionSnapshot(),
     )
 
-    private lateinit var previousSettings: Settings
+    private var previousSettings: Settings? = null
     private lateinit var backing: MapSettings
     private val testSong =
         SongItem(
@@ -267,10 +267,10 @@ class SongLikeStateTest {
     @BeforeTest
     fun setUp() =
         runTest {
-            SongLikeState.awaitPersistence()
-            previousSettings = Settings.shared
+            previousSettings = Settings.sharedOverrideForTest()
             backing = MapSettings()
             Settings.replaceSharedForTest(Settings(backing))
+            SongLikeState.awaitPersistence()
             SongLikeState.refreshFromSettings()
             SongLikeState.replaceLikesFromRemote(emptyList())
             SongLikeState.awaitPersistence()
@@ -283,7 +283,8 @@ class SongLikeStateTest {
                 SongLikeState.awaitPersistence()
             } finally {
                 Settings.replaceSharedForTest(previousSettings)
-                SongLikeState.refreshFromSettings()
+                // Host tests have no platform store to reload when no earlier test installed one.
+                if (previousSettings != null) SongLikeState.refreshFromSettings()
             }
         }
 
