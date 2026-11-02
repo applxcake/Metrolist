@@ -40,7 +40,7 @@ internal class CanvasPreloader<T>(
                     launchCanvasFetch {
                         val result = load(song)
                         if (request == generation) ready.value = ready.value + (song.id to result)
-                    }.join()
+                    }
                 }
             }
     }

@@ -4,6 +4,8 @@ import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -15,6 +17,27 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CanvasPreloaderTest {
     private fun song(id: String) = SongItem(id, id, null, emptyList(), null)
+
+    @Test
+    fun neighborsLoadConcurrentlyAndPublishIndependently() =
+        runTest {
+            val requests = mutableListOf<String>()
+            val preloader =
+                CanvasPreloader(backgroundScope) { song ->
+                    requests += song.id
+                    delay(if (song.id == "next") 200 else 100)
+                    song.id
+                }
+            preloader.update("current", song("next"), song("previous"))
+            runCurrent()
+            assertEquals(listOf("next", "previous"), requests)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(mapOf("previous" to "previous"), preloader.ready.value)
+            advanceTimeBy(100)
+            runCurrent()
+            assertEquals(setOf("next", "previous"), preloader.ready.value.keys)
+        }
 
     @Test
     fun hiddenQueueCancelsDownloadsAndRetainsCompletedNeighborsForReopening() =
@@ -120,7 +143,7 @@ class CanvasPreloaderTest {
         }
 
     @Test
-    fun preparesPreviousAfterNextAndKeepsOnlyThreeSongs() =
+    fun startsNextBeforePreviousAndKeepsOnlyThreeSongs() =
         runTest {
             val requests = mutableListOf<String>()
             val preloader =
@@ -183,14 +206,17 @@ class CanvasPreloaderTest {
         runTest {
             val preloader =
                 CanvasPreloader(this) { song ->
+                    delay(if (song.id == "b") 100 else 200)
                     check(song.id != "b")
                     song.id
                 }
             preloader.update("a", song("b"), song("previous"))
+            advanceTimeBy(200)
             runCurrent()
             assertFalse("b" in preloader.ready.value)
             assertEquals("previous", preloader.ready.value["previous"])
             preloader.update("a", song("c"))
+            advanceTimeBy(200)
             runCurrent()
             assertEquals("c", preloader.ready.value["c"])
         }
