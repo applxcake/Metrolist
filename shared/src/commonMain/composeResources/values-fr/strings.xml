@@ -1164,10 +1164,7 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profils</string>
     <string name="queued_song">%1$s ajouté à la file d\u0027attente</string>
-    <string name="queue_source_added_manually">Ajouté manuellement</string>
-    <string name="queue_source_added_to_mix">Ajouté au mix</string>
     <string name="device_connect_discovered">Trouvé</string>
-    <string name="queue_source_started_from">Débutée par %1$s</string>
     <string name="recognition_microphone_permission_not_granted">L\u0027autorisation d\u0027accéder au microphone n\u0027est pas accordée</string>
     <string name="recognition_no_match_try_clearer_section">Aucune correspondance. Réessayez avec un passage plus fort ou plus clair.</string>
     <string name="recognition_service_temporarily_unavailable">Shazam est temporairement indisponible</string>

@@ -825,9 +825,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profiler</string>
     <string name="queued_song">Köade %1$s</string>
-    <string name="queue_source_added_manually">Tillagd manuellt</string>
-    <string name="queue_source_added_to_mix">Lades till i mix</string>
-    <string name="queue_source_started_from">Började från %1$s</string>
     <string name="recent_from_searches">Från senaste sökningar</string>
     <string name="recent_searches">Senaste sökningar</string>
     <string name="recognition_failed">Identifieringen misslyckades</string>

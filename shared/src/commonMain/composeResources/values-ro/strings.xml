@@ -842,9 +842,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profiluri</string>
     <string name="queued_song">S-a adăugat la coadă %1$s</string>
-    <string name="queue_source_added_manually">Adăugată manual</string>
-    <string name="queue_source_added_to_mix">Adăugată la mix</string>
-    <string name="queue_source_started_from">A început de la %1$s</string>
     <string name="recent_from_searches">Din căutări recente</string>
     <string name="recent_searches">Căutări recente</string>
     <string name="recognition_failed">Recunoaștere eșuată</string>

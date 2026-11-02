@@ -783,9 +783,6 @@
     <string name="profile">Profile</string>
     <string name="profiles">Mga profile</string>
     <string name="queued_song">Queued %1$s</string>
-    <string name="queue_source_added_manually">Idinagdag nang manu-mano</string>
-    <string name="queue_source_added_to_mix">Idinagdag sa mix</string>
-    <string name="queue_source_started_from">Nagsimula sa %1$s</string>
     <string name="recent_from_searches">Mula sa mga kamakailang paghahanap</string>
     <string name="recent_searches">Kamakailang paghahanap</string>
     <string name="recognition_failed">Nabigo ang pagkilala</string>

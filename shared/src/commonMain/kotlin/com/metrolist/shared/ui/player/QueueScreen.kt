@@ -124,7 +124,6 @@ import com.metrolist.shared.generated.resources.queue_current_playing
 import com.metrolist.shared.generated.resources.queue_loading
 import com.metrolist.shared.generated.resources.queue_move_hint
 import com.metrolist.shared.generated.resources.queue_select_hint
-import com.metrolist.shared.generated.resources.queue_source_started_from
 import com.metrolist.shared.generated.resources.queue_track_count_duration
 import com.metrolist.shared.generated.resources.removed_from_queue
 import com.metrolist.shared.generated.resources.repeat_mode_all
@@ -256,7 +255,6 @@ data class QueueTrack(
     val isSuggested: Boolean = false,
     val canRemove: Boolean = true,
     val queueIndex: Int = -1,
-    val sourceTitle: String? = null,
     val entryKey: Long = -1L,
     val uniqueKey: String = id,
     val thumbnailAspectRatio: Float = 1f,
@@ -266,7 +264,6 @@ internal fun prepareQueueTracks(
     items: List<PlayerViewModel.QueueItemUiModel>,
     entryKeys: List<Long>,
     downloadedSongIds: Set<String>,
-    defaultSourceTitle: String?,
 ): List<QueueTrack> =
     items.mapIndexed { index, item ->
         val entryKey = entryKeys[index]
@@ -283,7 +280,6 @@ internal fun prepareQueueTracks(
             isSuggested = item.isSuggested,
             canRemove = entryKey >= 0,
             queueIndex = index,
-            sourceTitle = item.sourceTitle ?: defaultSourceTitle,
             entryKey = entryKey,
             uniqueKey = entryKey.toString(),
             thumbnailAspectRatio = item.thumbnailAspectRatio,
@@ -1435,15 +1431,6 @@ private fun TrackItem(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (!track.sourceTitle.isNullOrBlank()) {
-                    Text(
-                        text = track.sourceTitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
 
             if (showSelectionCheckbox || isSelected) {
@@ -1579,24 +1566,15 @@ fun QueueScreen(
     val addToPlaylist = platform.rememberPlaylistAdder()
     val queueTitleFallback = stringResource(Res.string.queue)
     val snackbarHostState = remember { SnackbarHostState() }
-    val startedFromTitle =
-        uiState.queueItems
-            .firstOrNull()
-            ?.title
-            ?.takeIf { it.isNotBlank() }
-            ?.let { stringResource(Res.string.queue_source_started_from, it) }
     val currentEntryKey = uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)
 
     val tracks =
         remember(
             uiState.queueItems,
             uiState.queueEntryKeys,
-            uiState.queueTitle,
-            startedFromTitle,
             downloadedSongIds,
         ) {
-            val defaultSourceTitle = uiState.queueTitle?.takeIf { it.isNotBlank() } ?: startedFromTitle
-            prepareQueueTracks(uiState.queueItems, uiState.queueEntryKeys, downloadedSongIds, defaultSourceTitle)
+            prepareQueueTracks(uiState.queueItems, uiState.queueEntryKeys, downloadedSongIds)
         }
 
     LaunchedEffect(uiState.queueEntryKeys, tracks) {

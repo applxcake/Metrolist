@@ -833,9 +833,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profiller</string>
     <string name="queued_song">%1$s sıraya alındı</string>
-    <string name="queue_source_added_manually">Manuel eklendi</string>
-    <string name="queue_source_added_to_mix">Karmaya eklendi</string>
-    <string name="queue_source_started_from">%1$s kaynağından başlatıldı</string>
     <string name="recent_from_searches">Son aramalardan</string>
     <string name="recent_searches">Son aramalar</string>
     <string name="recognition_failed">Tanıma başarısız oldu</string>

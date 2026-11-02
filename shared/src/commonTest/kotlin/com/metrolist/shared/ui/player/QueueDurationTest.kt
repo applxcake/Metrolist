@@ -22,13 +22,12 @@ class QueueDurationTest {
     fun duplicateOccurrencesKeepKeysAndRefreshMetadataDuringPendingReorder() {
         val item = QueueItemUiModel("repeat", "Title", "Artist", null, null)
         val keys = listOf(11L, 12L, -1L)
-        val original = prepareQueueTracks(listOf(item, item, item.copy(isSuggested = true)), keys, emptySet(), "Source")
+        val original = prepareQueueTracks(listOf(item, item, item.copy(isSuggested = true)), keys, emptySet())
         val incoming =
             prepareQueueTracks(
                 listOf(item.copy(isLiked = true), item.copy(title = "Edited"), item.copy(isSuggested = true)),
                 keys,
                 setOf(item.id),
-                "Source",
             )
         val reconciled = reconcileReorderedTracks(listOf(original[1], original[0], original[2]), incoming, hasPendingReorder = true)
 
@@ -38,13 +37,12 @@ class QueueDurationTest {
         assertEquals(listOf(false, true, false), reconciled.map { it.isLiked })
         assertEquals(listOf(true, true, true), reconciled.map { it.isDownloaded })
         assertEquals(setOf(11L, 12L), reconciled.filter { !it.isSuggested && it.canRemove }.mapTo(mutableSetOf()) { it.entryKey })
-        assertEquals(listOf("Source", "Source", "Source"), reconciled.map { it.sourceTitle })
     }
 
     @Test
     fun liveDurationFollowsCurrentOccurrenceWithoutReplacingPreparedRows() {
         val item = QueueItemUiModel("repeat", "Title", "Artist", null, null)
-        val tracks = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet(), null)
+        val tracks = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet())
         val reordered = reconcileReorderedTracks(tracks.reversed(), tracks, hasPendingReorder = true)
 
         assertEquals(listOf("--:--", "1:00"), reordered.map { it.durationText(it.entryKey == 11L, 60_000L) })
@@ -58,8 +56,8 @@ class QueueDurationTest {
     @Test
     fun replacedOccurrenceDiscardsPendingOrderEvenForTheSameSong() {
         val item = QueueItemUiModel("repeat", "Title", "Artist", null, null)
-        val original = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet(), null)
-        val incoming = prepareQueueTracks(listOf(item, item), listOf(11L, 13L), emptySet(), null)
+        val original = prepareQueueTracks(listOf(item, item), listOf(11L, 12L), emptySet())
+        val incoming = prepareQueueTracks(listOf(item, item), listOf(11L, 13L), emptySet())
 
         assertSame(incoming, reconcileReorderedTracks(original.reversed(), incoming, hasPendingReorder = true))
         assertSame(incoming, reconcileReorderedTracks(original, incoming, hasPendingReorder = false))

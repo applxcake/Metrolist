@@ -842,9 +842,6 @@
     <string name="profile">Perfil</string>
     <string name="profiles">Perfiles</string>
     <string name="queued_song">En cola %1$s</string>
-    <string name="queue_source_added_manually">Agregado manualmente</string>
-    <string name="queue_source_added_to_mix">Agregado a la lista</string>
-    <string name="queue_source_started_from">Iniciado desde %1$s</string>
     <string name="recent_from_searches">Búsquedas recientes</string>
     <string name="recent_searches">Búsquedas recientes</string>
     <string name="recognition_failed">El reconocimiento falló</string>

@@ -604,9 +604,6 @@
     <string name="profile">Profiel</string>
     <string name="profiles">Profielen</string>
     <string name="queued_song">In de wachtrij: %1$s</string>
-    <string name="queue_source_added_manually">Manueel toegevoegd</string>
-    <string name="queue_source_added_to_mix">Aan mix toegevoegd</string>
-    <string name="queue_source_started_from">Gestart van %1$s</string>
     <string name="recent_from_searches">Van recente zoekopdrachten</string>
     <string name="recent_searches">Recente zoekopdrachten</string>
     <string name="recognition_failed">Herkenning mislukt</string>

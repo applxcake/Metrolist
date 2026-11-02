@@ -840,9 +840,6 @@
     <string name="profile">Perfil</string>
     <string name="profiles">Perfiles</string>
     <string name="queued_song">%1$s en fila</string>
-    <string name="queue_source_added_manually">Añadir manualmente</string>
-    <string name="queue_source_added_to_mix">Añadir al mix</string>
-    <string name="queue_source_started_from">Iniciado desde %1$s</string>
     <string name="recent_from_searches">De tus búsquedas recientes</string>
     <string name="recent_searches">Búsquedas recientes</string>
     <string name="recognition_failed">Error en el reconocimiento</string>

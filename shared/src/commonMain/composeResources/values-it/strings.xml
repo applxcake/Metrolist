@@ -867,8 +867,6 @@
     <string name="playlist_update_failed">Impossibile aggiornare la playlist</string>
     <string name="podcast">Podcast</string>
     <string name="queued_song">%1$s in coda</string>
-    <string name="queue_source_added_manually">Aggiunto manualmente</string>
-    <string name="queue_source_added_to_mix">Aggiunto al mix</string>
     <string name="recent_from_searches">Dalle ricerche recenti</string>
     <string name="recognition_no_match_try_clearer_section">Nessuna corrispondenza. Prova con una parte più nitida o a volume più alto.</string>
     <string name="recognition_too_many_requests">Troppe richieste di riconoscimento</string>
@@ -910,7 +908,6 @@
     <string name="details_desc">Vedi le informazioni relative al brano</string>
     <string name="recent_searches">Ricerche recenti</string>
     <string name="recognition_failed">Brano non riconosciuto</string>
-    <string name="queue_source_started_from">In riproduzione da %1$s</string>
     <string name="more_lyrics_options">Più opzioni dei testi</string>
     <string name="listen_together_servers">Server</string>
     <string name="listen_together_log_joined_room">Entrato nella stanza</string>

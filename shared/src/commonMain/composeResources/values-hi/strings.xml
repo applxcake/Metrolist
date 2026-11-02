@@ -742,9 +742,6 @@
     <string name="playlist_update_failed">प्लेलिस्ट अपडेट विफल हो गया</string>
     <string name="play_playlist">प्लेलिस्ट चलाएं</string>
     <string name="podcast">पॉडकॉस्ट</string>
-    <string name="queue_source_added_manually">मैनुअली डाला गया</string>
-    <string name="queue_source_added_to_mix">मिक्स में डाला गया</string>
-    <string name="queue_source_started_from">%1$s से शुरू</string>
     <string name="recent_from_searches">हालिया सर्च से</string>
     <string name="recent_searches">हालिया सर्च</string>
     <string name="recommended">सुझाव</string>

@@ -517,7 +517,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profili</string>
     <string name="queued_song">Pesma \"%1$s\" je ubačena u red</string>
-    <string name="queue_source_added_manually">Ručno dodato</string>
     <string name="recent_searches">Nedavna pretraživanja</string>
     <string name="recognition_failed">Prepoznavanje neuspešno</string>
     <string name="recommended">Preporučeno</string>

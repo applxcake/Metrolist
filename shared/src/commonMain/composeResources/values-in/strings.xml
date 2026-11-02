@@ -691,8 +691,6 @@
     <string name="podcast">Podcast</string>
     <string name="profile">Profil</string>
     <string name="profiles">Profil</string>
-    <string name="queue_source_added_manually">Ditambahkan secara manual</string>
-    <string name="queue_source_started_from">Dimulai dari %1$s</string>
     <string name="recent_from_searches">Terbaru dari pencarian</string>
     <string name="recent_searches">Pencarian terbaru</string>
     <string name="recognition_failed">Pengenalan gagal</string>

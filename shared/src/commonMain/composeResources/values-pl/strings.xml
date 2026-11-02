@@ -855,9 +855,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profile</string>
     <string name="queued_song">Dodano do kolejki: %1$s</string>
-    <string name="queue_source_added_manually">Dodano ręcznie</string>
-    <string name="queue_source_added_to_mix">Dodano do składanki</string>
-    <string name="queue_source_started_from">Rozpoczęto od %1$s</string>
     <string name="recent_from_searches">Z ostatnich wyszukiwań</string>
     <string name="recent_searches">Ostatnie wyszukiwania</string>
     <string name="recognition_failed">Nie udało się rozpoznać</string>

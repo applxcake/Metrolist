@@ -2343,12 +2343,6 @@
     <string name="profiles">Profiles</string>
     <!-- Translators: Label for queued song in the player menu. %1$s is the song title. -->
     <string name="queued_song">Queued %1$s</string>
-    <!-- Translators: Confirmation message about source added manually in the playback queue. -->
-    <string name="queue_source_added_manually">Added manually</string>
-    <!-- Translators: Confirmation message about source added to mix in the playback queue. -->
-    <string name="queue_source_added_to_mix">Added to mix</string>
-    <!-- Translators: Queue provenance label. %1$s is the title of the song or collection that started playback. -->
-    <string name="queue_source_started_from">Started from %1$s</string>
     <!-- Translators: Label for songs shown from recent searches in the Home and browse screens. -->
     <string name="recent_from_searches">From recent searches</string>
     <!-- Translators: Label for recent searches in the Home and browse screens. -->

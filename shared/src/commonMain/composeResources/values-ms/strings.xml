@@ -790,9 +790,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profil</string>
     <string name="queued_song">Berbaris %1$s</string>
-    <string name="queue_source_added_manually">Ditambah secara manual</string>
-    <string name="queue_source_added_to_mix">Ditambah ke dalam campuran</string>
-    <string name="queue_source_started_from">Bermula dari %1$s</string>
     <string name="recent_from_searches">Terkini daripada carian</string>
     <string name="recent_searches">Carian terkini</string>
     <string name="recognition_failed">Pengecaman gagal</string>

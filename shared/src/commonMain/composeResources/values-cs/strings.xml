@@ -850,9 +850,6 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profily</string>
     <string name="queued_song">Skladba %1$s přidána do fronty</string>
-    <string name="queue_source_added_manually">Přidáno ručně</string>
-    <string name="queue_source_added_to_mix">Přidáno do mixu</string>
-    <string name="queue_source_started_from">Spuštěno z %1$s</string>
     <string name="recent_from_searches">Z nedávných vyhledávání</string>
     <string name="recent_searches">Nedávná vyhledávání</string>
     <string name="recognition_failed">Rozpoznávání selhalo</string>

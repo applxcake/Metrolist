@@ -828,9 +828,6 @@
     <string name="profile">Perfil</string>
     <string name="profiles">Perfils</string>
     <string name="queued_song">En cua %1$s</string>
-    <string name="queue_source_added_manually">Afegit manualment</string>
-    <string name="queue_source_added_to_mix">Afegit a la barreja</string>
-    <string name="queue_source_started_from">Iniciat des de %1$s</string>
     <string name="recent_from_searches">De cerques recents</string>
     <string name="recent_searches">Cerques recents</string>
     <string name="recognition_failed">No s\u0027ha pogut reconèixer</string>

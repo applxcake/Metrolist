@@ -750,7 +750,6 @@ SOURCE_TRANSLATION_CORRECTIONS = {
     ('values-ro', 'error_occurred', 'A apărut o eroare :('): 'A apărut o eroare',
     ('values-ro', 'history_deleting_message', 'Așteaptă până când intrarea din istoric este eliminată.'): 'Se elimină elementul din istoric.',
     ('values-ro', 'listen_together_android_user', 'utilizator Android'): 'Utilizator Android',
-    ('values-ro', 'queue_source_added_to_mix', 'Adaugată la mix'): 'Adăugată la mix',
     ('values-ro', 'remove_from_saved_episodes', 'Eliminat din episoadele salvate'): 'Elimină din episoadele salvate',
     ('values-ro', 'start_typing_to_search_music', 'Începe să cauți pentru a căuta muzica ta'): 'Scrie pentru a căuta muzică',
     ('values-ro', 'cache_size_warning_title', 'Stai puțin!'): 'Atenție',

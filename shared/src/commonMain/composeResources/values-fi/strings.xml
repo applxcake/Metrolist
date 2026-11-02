@@ -822,9 +822,6 @@
     <string name="profile">Käyttäjä</string>
     <string name="profiles">Käyttäjät</string>
     <string name="queued_song">%1$s lisättiin jonoon</string>
-    <string name="queue_source_added_manually">Lisätty manuaalisesti</string>
-    <string name="queue_source_added_to_mix">Lisätty mixiin</string>
-    <string name="queue_source_started_from">Aloituskohta on %1$s</string>
     <string name="recent_from_searches">Viimeisimmistä hauista</string>
     <string name="recent_searches">Viimeisimmät haut</string>
     <string name="recognition_failed">Tunnistus epäonnistui</string>

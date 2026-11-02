@@ -46,7 +46,6 @@ import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.isRecommendedQueueSource
-import com.metrolist.shared.playback.localizedQueueSourceTitle
 import com.metrolist.shared.repository.LOCAL_LYRICS_PROVIDER
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.repository.isLocalLyricsProvider
@@ -2025,7 +2024,6 @@ class PlayerViewModel(
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
-        val sourceTitle: String? = null,
         val isSuggested: Boolean = false,
         val thumbnailAspectRatio: Float = 1f,
         val musicVideoType: String? = null,
@@ -2042,7 +2040,6 @@ class PlayerViewModel(
                 isExplicit = isExplicit,
                 isLiked = false,
                 isSaved = libraryRemoveToken != null,
-                sourceTitle = queueSourceTitle?.localizedQueueSourceTitle(),
                 isSuggested = isSuggested,
                 thumbnailAspectRatio = previewAspectRatio,
                 musicVideoType = musicVideoType,
