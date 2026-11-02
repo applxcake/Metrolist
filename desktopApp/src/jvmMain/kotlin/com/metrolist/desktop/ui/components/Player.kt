@@ -1134,7 +1134,7 @@ fun StandardBottomPlayer(
                             isMedium -> 1.1f
                             else -> 1f
                         }
-                    val actionsWeight = if (isMedium) 1.8f else 1f
+                    val actionsWeight = if (swapControls && isMedium) 1.8f else 1f
 
                     if (swapControls) {
                         controlsSection(Modifier.weight(controlsWeight))
@@ -1142,13 +1142,13 @@ fun StandardBottomPlayer(
                         songInfoSection(Modifier.weight(songInfoWeight), true)
                         Spacer(Modifier.width(sectionGap))
                     } else {
-                        songInfoSection(Modifier.weight(songInfoWeight), false)
+                        // Equal side slots keep transport centered while metadata and actions compact.
+                        songInfoSection(Modifier.weight(1f), false)
                         Spacer(Modifier.width(sectionGap))
-                        controlsSection(Modifier.weight(controlsWeight))
+                        controlsSection(Modifier)
                         Spacer(Modifier.width(sectionGap))
                     }
 
-                    // RIGHT: Actions (balanced weight to center controls)
                     Row(
                         modifier = Modifier.weight(actionsWeight).fillMaxHeight(),
                         verticalAlignment = Alignment.CenterVertically,
