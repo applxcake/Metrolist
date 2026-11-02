@@ -132,7 +132,7 @@ Player-driven keyboard suppression in Android search uses actual expansion; tran
 
 Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belong in `desktopApp/src/desktopMain/resources/`. The iOS Swift host is under `iosApp/`; its shared Compose entry point is `shared/src/iosMain/kotlin/com/metrolist/shared/MainViewController.kt`.
 
-Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Additional pages, including continuation loading and retry, remain reachable through scrolling. Desktop supports Shift+wheel, horizontal touchpad and drag navigation; mobile uses touch paging.
+Artist Top tracks shows the first five songs from the YouTube Music songs shelf in one transparent column on Android, desktop and iOS. The header arrow opens the full list. Desktop retains its wider song-row metadata. Other song shelves keep paging and continuation loading.
 
 The shared artist header shows the subscriber count under the artist name and adapts its action row to the window width. Below 600dp, Subscribe stretches beside icon-only Radio, Shuffle and Play buttons; from 600dp, Subscribe keeps a fixed width and Play shows its label; from 840dp, Radio and Shuffle show labels too. Icon-only buttons keep localized accessibility descriptions. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
 

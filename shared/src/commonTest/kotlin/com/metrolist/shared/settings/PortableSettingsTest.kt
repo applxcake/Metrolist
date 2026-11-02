@@ -1,5 +1,6 @@
 package com.metrolist.shared.settings
 
+import com.metrolist.shared.constants.LastFmArtistCacheJsonKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -384,7 +385,7 @@ class PortableSettingsTest {
 
         val keys = settings.exportBackupSettings().entries.map { it.key }
 
-        assertFalse("lastFmArtistCacheJson" in keys)
+        assertFalse(LastFmArtistCacheJsonKey in keys)
         assertFalse("lastFmPhotoCacheJson" in keys)
     }
 }

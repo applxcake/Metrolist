@@ -162,7 +162,9 @@ fun ArtistScreenHost() {
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: lastFmArtist?.summary,
         aboutImageUrl = lastFmArtist?.photos?.firstOrNull()?.url ?: displayArtist?.banner ?: displayArtist?.thumbnail,
         onAboutClick = {
-            if (artistId != null && displayArtist != null) navigator.navigate(Screen.AboutArtist(artistId, displayArtist.title))
+            if (artistId != null && artist != null) {
+                navigator.navigate(Screen.AboutArtist(artistId, artist.title, artist))
+            }
         },
         listState = listState,
         headerWindowInsets = WindowInsets(0),

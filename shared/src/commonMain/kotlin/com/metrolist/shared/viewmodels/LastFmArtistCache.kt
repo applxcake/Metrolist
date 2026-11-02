@@ -65,12 +65,14 @@ class LastFmArtistCache internal constructor(
         val isRecent = cached != null && cached.fetchedAtMillis > 0 && now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
         if (isRecent && cached.language == language) return@withLock
         val info = LastFM.getArtistInfo(client, artistName, language)
-        val page = if (info == null) LastFM.scrapeArtistPage(client, artistName, language) else null
-        val audience = LastFM.parseArtistAudience(info, page)
+        val audience = LastFM.parseArtistAudience(info)
         val metadata =
             LastFmArtistData(
                 tags = audience.genres,
-                summary = LastFM.parseArtistBio(info, page, language),
+                summary = LastFM.parseArtistBio(info, language = language),
+                listeners = audience.listeners,
+                scrobbles = audience.scrobbles,
+                similarArtists = audience.similarArtists,
             )
         store(artistId, metadata, 0, language)
         val photos = LastFM.getArtistPhotos(client, artistName, language).map(::ArtistPhoto)

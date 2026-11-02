@@ -25,6 +25,9 @@ data class LastFmArtistData(
     val photos: List<ArtistPhoto> = emptyList(),
     val tags: List<String> = emptyList(),
     val summary: String? = null,
+    val listeners: String? = null,
+    val scrobbles: String? = null,
+    val similarArtists: List<String> = emptyList(),
 )
 
 class AboutArtistViewModel(

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LastFMArtistAudienceTest {
@@ -24,6 +25,7 @@ class LastFMArtistAudienceTest {
                 HttpStatusCode.Forbidden,
                 HttpStatusCode.TooManyRequests,
                 HttpStatusCode.ServiceUnavailable,
+                HttpStatusCode(600, "Challenge"),
             )) {
                 var requests = 0
                 HttpClient(
@@ -94,6 +96,22 @@ class LastFMArtistAudienceTest {
     }
 
     @Test
+    fun parsesStatsAndSingletonTagsAndSimilarArtistsWithoutTrustingMalformedFields() {
+        val info =
+            Json
+                .parseToJsonElement(
+                    """{"stats":{"listeners":"123","playcount":"456"},"tags":{"tag":{"name":"pop"}},"similar":{"artist":[{"name":"Related"},{"name":"Related"},{"name":""},null]}}""",
+                ).jsonObject
+        assertEquals(LastFM.ArtistAudience(listOf("pop"), "123", "456", listOf("Related")), LastFM.parseArtistAudience(info))
+        val malformed =
+            Json
+                .parseToJsonElement(
+                    """{"stats":{"listeners":"-1","playcount":"unknown"},"tags":"","similar":null}""",
+                ).jsonObject
+        assertEquals(LastFM.ArtistAudience(), LastFM.parseArtistAudience(malformed))
+    }
+
+    @Test
     fun artistInfoRequestsTheContentLanguage() =
         runTest {
             var language: String? = null
@@ -101,6 +119,9 @@ class LastFMArtistAudienceTest {
                 HttpClient(
                     MockEngine { request ->
                         language = request.url.parameters["lang"]
+                        assertEquals("artist.getInfo", request.url.parameters["method"])
+                        assertEquals("1", request.url.parameters["autocorrect"])
+                        assertEquals("Test Artist", request.url.parameters["artist"])
                         respond("{}")
                     },
                 )
@@ -109,6 +130,19 @@ class LastFMArtistAudienceTest {
 
             assertEquals("de", language)
         }
+
+    @Test
+    fun parsesBiographyWithoutHtmlOrReadMoreAndToleratesMissingFields() {
+        val info =
+            Json
+                .parseToJsonElement(
+                    """{"bio":{"summary":"Biography <a href='https://www.last.fm/music/Artist'>Read more on Last.fm</a>"}}""",
+                ).jsonObject
+        assertEquals("Biography", LastFM.parseArtistBio(info, language = "de"))
+        for (payload in listOf("{}", """{"bio":null}""", """{"bio":""}""", """{"bio":{"summary":null}}""")) {
+            assertNull(LastFM.parseArtistBio(Json.parseToJsonElement(payload).jsonObject, language = "de"))
+        }
+    }
 
     @Test
     fun biographyRequiresTheRequestedLanguageEvenWhenTheApiTranslationIsEmpty() {

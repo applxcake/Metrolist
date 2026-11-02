@@ -510,6 +510,7 @@ object LastFM {
                     headers.append(HttpHeaders.Accept, "application/json")
                     headers.append(HttpHeaders.AcceptLanguage, language)
                     parameter("method", "artist.getInfo")
+                    parameter("autocorrect", 1)
                     parameter("artist", artist)
                     parameter("api_key", apiKey)
                     parameter("lang", language)
@@ -597,31 +598,40 @@ object LastFM {
     data class ArtistAudience(
         val genres: List<String> = emptyList(),
         val listeners: String? = null,
+        val scrobbles: String? = null,
+        val similarArtists: List<String> = emptyList(),
     )
 
     fun parseArtistAudience(
         info: JsonObject?,
         scraped: ScrapedArtistPage? = null,
-    ): ArtistAudience =
-        ArtistAudience(
-            genres =
-                info
-                    ?.get("tags")
-                    ?.jsonObject
-                    ?.get("tag")
-                    ?.jsonArray
-                    ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
-                    .orEmpty()
-                    .ifEmpty { scraped?.tags.orEmpty() },
-            listeners =
-                info
-                    ?.get("stats")
-                    ?.jsonObject
-                    ?.get("listeners")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?: scraped?.listeners,
+    ): ArtistAudience {
+        fun names(
+            group: String,
+            key: String,
+        ): List<String> {
+            val entries = (info?.get(group) as? JsonObject)?.get(key)
+            val objects =
+                when (entries) {
+                    is JsonArray -> entries
+                    is JsonObject -> listOf(entries)
+                    else -> emptyList()
+                }
+            return objects
+                .mapNotNull {
+                    ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+                }.distinct()
+        }
+        val stats = info?.get("stats") as? JsonObject
+
+        fun count(key: String) = (stats?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { (it.toLongOrNull() ?: -1) >= 0 }
+        return ArtistAudience(
+            genres = names("tags", "tag").ifEmpty { scraped?.tags.orEmpty() },
+            listeners = count("listeners") ?: scraped?.listeners,
+            scrobbles = count("playcount") ?: scraped?.scrobbles,
+            similarArtists = names("similar", "artist"),
         )
+    }
 
     fun parseArtistImage(info: JsonObject?): String? =
         info
@@ -636,11 +646,7 @@ object LastFM {
         scraped: ScrapedArtistPage? = null,
         language: String = contentLanguage(),
     ): String? =
-        info
-            ?.get("bio")
-            ?.jsonObject
-            ?.get("summary")
-            ?.jsonPrimitive
+        ((info?.get("bio") as? JsonObject)?.get("summary") as? JsonPrimitive)
             ?.contentOrNull
             ?.replace(Regex("<[^>]+>"), "")
             ?.replace(Regex("\\s*Read more on Last\\.fm\\s*$"), "")

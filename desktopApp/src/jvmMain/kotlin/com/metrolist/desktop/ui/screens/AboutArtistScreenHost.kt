@@ -17,6 +17,7 @@ import com.metrolist.shared.viewmodels.AboutArtistViewModel
 fun AboutArtistScreenHost(
     artistId: String,
     artistName: String,
+    initialInfo: ArtistItem? = null,
 ) {
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
@@ -27,7 +28,7 @@ fun AboutArtistScreenHost(
     }
     AboutArtistContent(
         artistName = artistName,
-        info = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem,
+        info = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem ?: initialInfo,
         uiState = uiState,
         onBackClick = { navigator.goBack() },
     )

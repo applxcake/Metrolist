@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.AboutArtistContent
 import org.koin.androidx.compose.koinViewModel
@@ -18,6 +19,7 @@ fun AboutArtistScreen(
     artistId: String,
     artistName: String,
     onBackClick: () -> Unit,
+    initialInfo: ArtistItem? = null,
     artistViewModel: ArtistViewModel =
         koinViewModel(
             key = "about_artist_yt_$artistId",
@@ -32,7 +34,7 @@ fun AboutArtistScreen(
     BackHandler { onBackClick() }
 
     val artistUiState by artistViewModel.shared.uiState.collectAsState()
-    val info = artistUiState.artistInfo
+    val info = artistUiState.artistInfo ?: initialInfo
     val uiState by aboutViewModel.shared.uiState.collectAsState()
     LaunchedEffect(info, artistUiState.errorMessage, Settings.shared.lastResolvedContentLanguage) {
         if (info != null || artistUiState.errorMessage != null) {

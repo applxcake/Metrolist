@@ -5296,4 +5296,9 @@
     <string name="artist_photo_content_description">Photo of %1$s</string>
     <string name="android_auto_quick_add_playlist">Quick-add playlist</string>
     <string name="android_auto_quick_add_playlist_not_set">Choose a quick-add playlist in Android Auto settings.</string>
+    <string name="artist_lastfm_listeners">Last.fm listeners</string>
+    <string name="artist_lastfm_scrobbles">Last.fm scrobbles</string>
+    <string name="artist_lastfm_biography">Last.fm biography</string>
+    <string name="artist_lastfm_read_more">Read more on Last.fm</string>
+    <string name="artist_similar_artists">Similar artists on Last.fm</string>
 </resources>

@@ -127,7 +127,9 @@ val AppleMusicArtistImagesKey = "enableAppleMusicArtistArtwork"
 val AppleMusicArtistVideosKey = "enableAppleMusicArtistVideos"
 val AppleMusicArtistVideoResolutionKey = "appleMusicArtistVideoResolution"
 val AppleMusicArtistCacheJsonKey = "appleMusicArtistCacheJson"
-val LastFmArtistCacheJsonKey = "lastFmArtistCacheJson"
+
+// v2: entries from the HTML scraper lack API metadata and must not be reused.
+val LastFmArtistCacheJsonKey = "lastFmArtistCacheV2Json"
 val SeekDurationSecondsKey = "seekDurationSeconds"
 val PauseOnMuteKey = "pauseOnMute"
 

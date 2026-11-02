@@ -136,7 +136,6 @@ import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
-import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -1033,56 +1032,58 @@ private fun ArtistSectionContent(
             }
         }
     } else if (items.all { it is SongItem }) {
-        val pages = remember(items, songRows) { items.chunked(songRows) }
-        val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
-        val flingBehavior = PagerDefaults.flingBehavior(pagerState)
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-            // Phones peek the next page as a swipe hint; on wide layouts it reads as a clipped row.
-            pageSpacing = if (isWide) horizontalPadding else 8.dp,
-            flingBehavior = flingBehavior,
-            verticalAlignment = Alignment.Top,
-        ) { page ->
-            if (page == pages.size) {
-                Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
-                    continuationContent?.invoke()
-                }
-            } else {
-                LaunchedEffect(pages[page].map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(pages[page]) }
-                Column {
-                    pages[page].forEachIndexed { index, item ->
-                        val trackContent: @Composable () -> Unit = {
-                            if (isWide) {
-                                val song = item as SongItem
-                                ArtistSongListItem(
-                                    song = song,
-                                    isCurrent = song.id == currentSongId,
-                                    isPlaying = isPlaying,
-                                    isLiked = isSongLiked?.invoke(song.id) == true,
-                                    onClick = { onItemClick(song) },
-                                    onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
-                                    onMenuClick = { onItemLongClick(song) },
-                                )
-                            } else {
-                                YTListItem(
-                                    item = item,
-                                    onClick = { onItemClick(item) },
-                                    onShowMenu = { onItemLongClick(item) },
-                                    clickableMetadata = isSpacious,
-                                    compactSongSubtitle = true,
-                                    isCurrent = item.id == currentSongId,
-                                    isPlaying = isPlaying,
-                                )
-                            }
-                        }
-                        if (isTopTracks) {
-                            GroupedListItem(index = index, count = pages[page].size, content = trackContent)
-                        } else {
-                            trackContent()
-                        }
+        @Composable
+        fun SongRows(songs: List<YTItem>) {
+            LaunchedEffect(songs.map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(songs) }
+            Column {
+                songs.forEach { item ->
+                    if (isWide) {
+                        val song = item as SongItem
+                        ArtistSongListItem(
+                            song = song,
+                            isCurrent = song.id == currentSongId,
+                            isPlaying = isPlaying,
+                            isLiked = isSongLiked?.invoke(song.id) == true,
+                            onClick = { onItemClick(song) },
+                            onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
+                            onMenuClick = { onItemLongClick(song) },
+                        )
+                    } else {
+                        YTListItem(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onShowMenu = { onItemLongClick(item) },
+                            clickableMetadata = isSpacious,
+                            compactSongSubtitle = true,
+                            isCurrent = item.id == currentSongId,
+                            isPlaying = isPlaying,
+                        )
                     }
+                }
+            }
+        }
+        if (isTopTracks) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
+                SongRows(items.take(5))
+            }
+        } else {
+            val pages = remember(items, songRows) { items.chunked(songRows) }
+            val pagerState = rememberPagerState { pages.size + if (continuationContent != null) 1 else 0 }
+            val flingBehavior = PagerDefaults.flingBehavior(pagerState)
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.heightIn(min = 56.dp * songRows).carouselScroll(pagerState, flingBehavior),
+                contentPadding = PaddingValues(horizontal = horizontalPadding),
+                pageSpacing = if (isWide) horizontalPadding else 8.dp,
+                flingBehavior = flingBehavior,
+                verticalAlignment = Alignment.Top,
+            ) { page ->
+                if (page == pages.size) {
+                    Box(Modifier.fillMaxWidth().height(56.dp * songRows), contentAlignment = Alignment.Center) {
+                        continuationContent?.invoke()
+                    }
+                } else {
+                    SongRows(pages[page])
                 }
             }
         }

@@ -2324,8 +2324,8 @@ fun getEntryProvider(
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
-                onNavigateToAboutArtist = { artistId, artistName ->
-                    navigator.navigate(Screen.AboutArtist(artistId, artistName))
+                onNavigateToAboutArtist = { artist ->
+                    navigator.navigate(Screen.AboutArtist(artist.id, artist.title, artist))
                 },
             )
         }
@@ -2334,6 +2334,7 @@ fun getEntryProvider(
             AboutArtistScreen(
                 artistId = aboutArtist.id,
                 artistName = aboutArtist.name,
+                initialInfo = aboutArtist.artist,
                 onBackClick = { navigator.goBack() },
             )
         }

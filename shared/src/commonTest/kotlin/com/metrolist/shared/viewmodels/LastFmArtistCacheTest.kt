@@ -3,6 +3,7 @@ package com.metrolist.shared.viewmodels
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -28,7 +29,8 @@ internal fun TestScope.lastFmArtistClient(
             respond(
                 when {
                     request.url.host == "ws.audioscrobbler.com" -> {
-                        "{}"
+                        val summary = if (request.url.parameters["lang"] == "en") "Biography" else ""
+                        """{"artist":{"bio":{"summary":"$summary"},"stats":{"listeners":"123","playcount":"456"},"tags":{"tag":[{"name":"pop"}]},"similar":{"artist":[{"name":"Related artist"}]}}}"""
                     }
 
                     request.url.encodedPath.endsWith("/+images") -> {
@@ -36,8 +38,7 @@ internal fun TestScope.lastFmArtistClient(
                     }
 
                     else -> {
-                        """<html lang="en"><p class="truncate-4-lines">Biography</p>""" +
-                            """<a href="/music/Artist/_/Song"></a><!--${" ".repeat(10_000)}-->"""
+                        error("Unexpected HTML metadata request")
                     }
                 },
             )
@@ -46,6 +47,34 @@ internal fun TestScope.lastFmArtistClient(
 }
 
 class LastFmArtistCacheTest {
+    @Test
+    fun missingApiArtistAndHttp600PhotosStayEmptyForADayWithoutScrapingMetadata() =
+        runTest {
+            var requests = 0
+            var stored = "{}"
+            HttpClient(
+                MockEngine { request ->
+                    requests++
+                    when (request.url.host) {
+                        "ws.audioscrobbler.com" -> {
+                            respond("""{"error":6,"message":"Artist not found"}""")
+                        }
+
+                        else -> {
+                            assertTrue(request.url.encodedPath.endsWith("/+images"))
+                            respond("Client Challenge", HttpStatusCode(600, "Challenge"))
+                        }
+                    }
+                },
+            ).use { client ->
+                val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
+                cache.refresh("id", "Artist", client)
+                assertEquals(LastFmArtistData(), cache.get("id"))
+                LastFmArtistCache({ stored }, {}, { 1L }, { "en" }).refresh("id", "Artist", client)
+                assertEquals(2, requests)
+            }
+        }
+
     @Test
     fun persistedArtistsRefreshOnExpiryOrLanguageChange() =
         runTest {
@@ -60,6 +89,10 @@ class LastFmArtistCacheTest {
                 val restored = cache()
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
                 assertEquals("Biography", restored.get("id")?.summary)
+                assertEquals("123", restored.get("id")?.listeners)
+                assertEquals("456", restored.get("id")?.scrobbles)
+                assertEquals(listOf("pop"), restored.get("id")?.tags)
+                assertEquals(listOf("Related artist"), restored.get("id")?.similarArtists)
                 val initialRequests = requests
                 restored.refresh("id", "Artist", client)
                 assertEquals(initialRequests, requests)

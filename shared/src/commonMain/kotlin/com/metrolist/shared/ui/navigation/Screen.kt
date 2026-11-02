@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.NavigationId
 import com.metrolist.shared.ui.statistics.StatisticsDateRange
 import kotlinx.serialization.Serializable
@@ -71,6 +72,7 @@ sealed class Screen : NavKey {
     data class AboutArtist(
         val id: String,
         val name: String,
+        val artist: ArtistItem? = null,
     ) : Screen()
 
     @Serializable

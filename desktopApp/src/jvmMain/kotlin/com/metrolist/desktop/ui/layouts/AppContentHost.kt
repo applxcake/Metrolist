@@ -115,7 +115,7 @@ fun AppContentHost(
 
                     is Screen.AboutArtist -> {
                         if (ArtistState.selectedArtistId == destination.id) {
-                            AboutArtistScreenHost(destination.id, destination.name)
+                            AboutArtistScreenHost(destination.id, destination.name, destination.artist)
                         } else {
                             LoadingScreen()
                         }
