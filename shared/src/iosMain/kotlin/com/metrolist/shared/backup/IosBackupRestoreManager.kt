@@ -551,7 +551,7 @@ class IosBackupRestoreManager(
 
     private fun removeDatabaseSidecars(path: String) {
         val fileManager = NSFileManager.defaultManager
-        listOf("$path-wal", "$path-shm").forEach { sidecar ->
+        listOf("$path-wal", "$path-shm", "$path.lck").forEach { sidecar ->
             if (fileManager.fileExistsAtPath(sidecar)) {
                 check(fileManager.removeItemAtPath(sidecar, error = null)) { "Could not remove database sidecar" }
             }

@@ -94,7 +94,7 @@ class IosBackupRestoreManagerTest {
                 } finally {
                     restored.close()
                 }
-                assertFalse(fs.list(directory).any { it.name.startsWith("target.db.restore-staged-") })
+                assertEquals(emptyList(), fs.list(directory).map { it.name }.filter { it.startsWith("target.db.restore-staged-") })
             } finally {
                 fs.deleteRecursively(directory)
             }
