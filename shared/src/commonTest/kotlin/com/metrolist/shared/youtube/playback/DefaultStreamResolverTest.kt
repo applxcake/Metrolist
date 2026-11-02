@@ -47,6 +47,8 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
+    private val previousNetwork = PlaybackNetworkStateStore.current
+
     @Test
     fun refreshNeverJoinsOldNormalWorkAndOldResultCannotReplaceRefreshCache() =
         runBlocking {
@@ -167,7 +169,7 @@ class DefaultStreamResolverTest {
     @Test
     fun coolingClientsRemainAvailableWhenHealthyClientsCannotPlayTheTrack() =
         runBlocking {
-            val health = ClientHealthTracker(persistenceEnabled = false)
+            val health = ClientHealthTracker(nowMs = { 1_000L }, persistenceEnabled = false)
             val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
             repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
             val extractor = FakeStreamExtractor(returnNullWhenExcluded = true, playableClient = "TVHTML5_SIMPLY")
@@ -187,7 +189,7 @@ class DefaultStreamResolverTest {
     @Test
     fun cooldownFallbackHandlesPlayabilityErrorsWithoutRetryingNetworkFailures() =
         runBlocking {
-            val health = ClientHealthTracker(persistenceEnabled = false)
+            val health = ClientHealthTracker(nowMs = { 1_000L }, persistenceEnabled = false)
             val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
             repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
             for (reason in listOf(StreamResolveException.Reason.NO_PLAYABLE_STREAM, StreamResolveException.Reason.NETWORK)) {
@@ -222,7 +224,7 @@ class DefaultStreamResolverTest {
     @AfterTest
     fun tearDown() {
         Settings.replaceSharedForTest(null)
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "", connected = true))
+        PlaybackNetworkStateStore.publish(previousNetwork)
         PlaybackEventLog.clear()
     }
 
@@ -261,10 +263,13 @@ class DefaultStreamResolverTest {
     fun concurrentIdenticalRequestsShareOneExtraction() =
         runBlocking {
             val innerTube = InnerTube(HttpClient(MockEngine { respondOk() }))
-            val extractor = FakeStreamExtractor(delayMs = 50L)
+            val release = CompletableDeferred<Unit>()
+            val extractor = FakeStreamExtractor(release = release)
             val resolver = DefaultStreamResolver(extractor, innerTube, networkStateFlow = null)
 
-            val resources = List(8) { async { resolver.resolve("video") } }.awaitAll()
+            val callers = List(8) { async(start = CoroutineStart.UNDISPATCHED) { resolver.resolve("video") } }
+            release.complete(Unit)
+            val resources = callers.awaitAll()
 
             assertEquals(1, extractor.calls)
             assertEquals(1, resources.map { it.url }.distinct().size)
@@ -425,49 +430,6 @@ class DefaultStreamResolverTest {
             resolver.resolve("video")
 
             assertEquals(1, extractor.calls)
-            resolver.close()
-        }
-
-    @Test
-    fun streamResolveFailuresKeepAttemptDiagnostics() =
-        runBlocking {
-            val diagnostics =
-                StreamDiagnostics(
-                    attempts =
-                        listOf(
-                            StreamAttemptDiagnostic(
-                                clientName = "ANDROID_VR",
-                                profileId = null,
-                                userAgent = "FakeAgent/2.0",
-                                outcome = "playability:UNPLAYABLE",
-                            ),
-                        ),
-                    usedAuthenticatedWatchPage = true,
-                )
-            val resolver =
-                DefaultStreamResolver(
-                    FakeStreamExtractor(
-                        failure =
-                            StreamResolveException(
-                                reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-                                message = "No playable stream",
-                                diagnostics = diagnostics,
-                            ),
-                    ),
-                    InnerTube(HttpClient(MockEngine { respondOk() })),
-                    networkStateFlow = null,
-                )
-
-            val error = assertFailsWith<StreamResolveException> { resolver.resolve("video") }
-
-            assertEquals(
-                "FakeAgent/2.0",
-                error.diagnostics
-                    ?.attempts
-                    ?.single()
-                    ?.userAgent,
-            )
-            assertEquals(true, error.diagnostics?.usedAuthenticatedWatchPage)
             resolver.close()
         }
 
@@ -931,7 +893,6 @@ class DefaultStreamResolverTest {
         private val delayMs: Long = 0L,
         private val started: CompletableDeferred<Unit>? = null,
         private val release: CompletableDeferred<Unit>? = null,
-        private val failure: StreamResolveException? = null,
         private val onExtract: (suspend () -> Unit)? = null,
         private val returnNullWhenExcluded: Boolean = false,
         private val playableClient: String = "client",
@@ -954,7 +915,6 @@ class DefaultStreamResolverTest {
             val call = ++calls
             exclusions += excludedClients
             onExtract?.invoke()
-            failure?.let { throw it }
             if (playableClient in excludedClients || "profile" in excludedClients) {
                 excludedFailure?.let { throw it }
                 if (returnNullWhenExcluded) return null

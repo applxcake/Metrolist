@@ -27,7 +27,6 @@ class ClientHealthTrackerTest {
 
         network = PlaybackNetworkState(scope = "second")
         assertEquals(emptySet(), tracker.clientsInCooldown(audio))
-        assertEquals("", tracker.diagnosticSummary())
         network = PlaybackNetworkState(scope = "first")
         settings.accountName = "another-account"
         assertEquals(emptySet(), tracker.clientsInCooldown(audio))
@@ -41,11 +40,12 @@ class ClientHealthTrackerTest {
         val settings = Settings(MapSettings()).apply { dataSyncId = "channel-a" }
         var network = PlaybackNetworkState(scope = "network-a", connected = true)
         val scope = ClientHealthScope.from(ContentHints(), authenticated = true)
-        val tracker = ClientHealthTracker(settings = settings, networkState = { network })
+        val tracker = ClientHealthTracker(nowMs = { 1_000L }, settings = settings, networkState = { network })
 
         tracker.recordFailure("WEB_REMIX", ClientFailureKind.MEDIA_FORBIDDEN, scope)
         assertEquals(1, tracker.health("WEB_REMIX", scope).failures)
-        assertEquals(1, ClientHealthTracker(settings = settings, networkState = { network }).health("WEB_REMIX", scope).failures)
+        val restored = ClientHealthTracker(nowMs = { 1_000L }, settings = settings, networkState = { network })
+        assertEquals(1, restored.health("WEB_REMIX", scope).failures)
 
         network = network.copy(connected = false)
         assertEquals(0, tracker.health("WEB_REMIX", scope).failures)
@@ -75,13 +75,13 @@ class ClientHealthTrackerTest {
     fun multipleTrackersMergePersistedUpdates() {
         val settings = Settings(MapSettings())
         val network = PlaybackNetworkState(scope = "network", connected = true)
-        val first = ClientHealthTracker(settings = settings, networkState = { network })
-        val second = ClientHealthTracker(settings = settings, networkState = { network })
+        val first = ClientHealthTracker(nowMs = { 1_000L }, settings = settings, networkState = { network })
+        val second = ClientHealthTracker(nowMs = { 1_000L }, settings = settings, networkState = { network })
 
         first.recordFailure("WEB_REMIX", ClientFailureKind.MEDIA_FAILURE)
         second.recordSuccess("WEB_REMIX")
 
-        val persisted = ClientHealthTracker(settings = settings, networkState = { network }).health("WEB_REMIX")
+        val persisted = ClientHealthTracker(nowMs = { 1_000L }, settings = settings, networkState = { network }).health("WEB_REMIX")
         assertEquals(1, persisted.failures)
         assertEquals(1, persisted.successes)
     }

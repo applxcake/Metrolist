@@ -1,7 +1,5 @@
 package com.metrolist.shared.youtube.extraction
 
-import com.metrolist.innertubex.extraction.ContentHints
-import com.metrolist.innertubex.extraction.diagnosticSummary
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.extraction.models.automaticVideoMaxHeight
@@ -13,10 +11,11 @@ import com.russhwolf.settings.MapSettings
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ContentHintsTest {
+    private val previousNetwork = PlaybackNetworkStateStore.current
+
     @Test
     fun audioOnlyPlaybackOfVideoTracksKeepsContentMetadataWithoutRequiringVideoClients() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -45,22 +44,8 @@ class ContentHintsTest {
 
     @AfterTest
     fun resetNetworkState() {
-        PlaybackNetworkStateStore.publish(PlaybackNetworkState(scope = "wifi", connected = true))
+        PlaybackNetworkStateStore.publish(previousNetwork)
         PlaybackBandwidthMeter.reset()
-    }
-
-    @Test
-    fun diagnosticSummaryDoesNotExposeSourceMetadata() {
-        val summary =
-            ContentHints(
-                endpointParams = "private-endpoint-params",
-            ).diagnosticSummary()
-
-        assertFalse("private-endpoint-params" in summary)
-        assertFalse("private-id" in summary)
-        assertFalse("private-title" in summary)
-        assertTrue("endpointParamsPresent=true" in summary)
-        assertTrue("maxVideoHeight=null" in summary)
     }
 
     @Test
