@@ -133,7 +133,7 @@ internal fun DesktopQueueContent(
         keyedSuggestions.map { (key, song) ->
             SongMetadataState.apply(song).toQueueTrack(key, -1, isSuggested = true)
         }
-    val queueSongs = queueState.entries.map { it.song }
+    val queueSongs = queueState.entries.map { SongMetadataState.apply(it.song) }
     val totalDuration = queueSongs.sumOf { it.duration ?: 0L }.takeIf { queueSongs.all { song -> song.duration != null } }
 
     fun songFor(entryKey: Long): SongItem? =

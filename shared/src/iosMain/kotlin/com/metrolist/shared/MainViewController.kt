@@ -62,6 +62,7 @@ import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.storeIosPlaylistCover
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.contentCountryCodes
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.storage.ResizableImageDiskCache
@@ -164,6 +165,9 @@ fun MetrolistIOSApp() {
     val player = remember(koin, databaseGeneration) { koin.get<MusicPlayer>() }
     val appJob = remember(databaseGeneration) { SupervisorJob(scope.coroutineContext[Job]) }
     val appScope = remember(appJob) { CoroutineScope(scope.coroutineContext + appJob) }
+    LaunchedEffect(database, appScope) {
+        SongMetadataState.bind(database, appScope)
+    }
     val downloadManager = remember(database, appScope) { IosAudioDownloadManager(database, appScope) }
     val playbackController =
         remember(player, appScope, database, downloadManager) {

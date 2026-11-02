@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ object SongMetadataState {
     private data class MetadataSnapshot(
         val loaded: Boolean = false,
         val values: Map<String, SongDisplayMetadata> = emptyMap(),
+        val durations: Map<String, Long> = emptyMap(),
     )
 
     private var snapshot by mutableStateOf(MetadataSnapshot())
@@ -56,15 +58,19 @@ object SongMetadataState {
             }
         collectionJob =
             scope.launch {
-                database
-                    .dao()
-                    .allSongsWithCustomMetadata()
-                    .displayMetadataChanges()
-                    .collect { metadata ->
+                combine(
+                    database.dao().allSongsWithCustomMetadata().displayMetadataChanges(),
+                    database
+                        .dao()
+                        .knownSongDurations()
+                        .map { rows -> rows.associate { it.id to it.duration } }
+                        .distinctUntilChanged(),
+                ) { metadata, durations -> metadata to durations }
+                    .collect { (metadata, durations) ->
                         synchronized(snapshotLock) {
                             if (generation != bindingGeneration || this@SongMetadataState.database !== database) return@synchronized
                             val reset = snapshot.values.mapValues { (_, value) -> value.copy(customTitle = null, customArtist = null) }
-                            val updated = MetadataSnapshot(loaded = true, values = reset + metadata)
+                            val updated = MetadataSnapshot(loaded = true, values = reset + metadata, durations = durations)
                             if (snapshot != updated) {
                                 snapshot = updated
                                 _revision.value++
@@ -72,6 +78,15 @@ object SongMetadataState {
                         }
                     }
             }
+        collectionJob?.invokeOnCompletion {
+            synchronized(snapshotLock) {
+                if (generation == bindingGeneration && this.database === database) {
+                    this.database = null
+                    snapshot = MetadataSnapshot()
+                    _revision.value++
+                }
+            }
+        }
     }
 
     fun publish(
@@ -110,7 +125,9 @@ object SongMetadataState {
                     customTitle = song.customTitle.takeUnless { current.loaded },
                     customArtist = song.customArtist.takeUnless { current.loaded },
                 )
-        return song.withStoredMetadata(metadata)
+        return song.withStoredMetadata(metadata).copy(
+            duration = song.duration?.takeIf { it > 0L } ?: current.durations[song.id],
+        )
     }
 }
 

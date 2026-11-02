@@ -35,6 +35,11 @@ data class SongCustomMetadata(
     val customArtist: String?,
 )
 
+data class SongDuration(
+    val id: String,
+    val duration: Long,
+)
+
 private const val SQLITE_MAX_BIND_PARAMETERS = 999
 
 @Dao
@@ -656,6 +661,9 @@ interface SongDao {
     @Transaction
     @Query("SELECT * FROM song WHERE customTitle IS NOT NULL OR customArtist IS NOT NULL")
     fun allSongsWithCustomMetadata(): Flow<List<Song>>
+
+    @Query("SELECT id, duration FROM song WHERE duration > 0")
+    fun knownSongDurations(): Flow<List<SongDuration>>
 
     @Transaction
     suspend fun upsert(song: SongEntity) {
