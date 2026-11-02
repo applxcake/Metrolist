@@ -46,6 +46,7 @@ import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgets
 import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.api.lastfm.LastFmGalleryBrowser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
@@ -220,6 +221,7 @@ class App :
     private fun initializeApp(appStart: Long) {
         checkAndroidDatabaseVersion(this)
         LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
+        LastFM.renderedPageLoader = LastFmGalleryBrowser::load
         playbackNetworkMonitor.start()
         AppLocale.sync(this)
         onboardingManager = OnboardingManager(this)

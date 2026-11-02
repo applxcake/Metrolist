@@ -51,18 +51,23 @@ class ArtworkSizingInterceptor(
             }
         }
         val connected = isNetworkConnected()
-        val result =
-            chain
-                .withRequest(
-                    request
-                        .newBuilder()
-                        .data(sizedUrl)
-                        .apply {
-                            if (!connected) networkCachePolicy(CachePolicy.DISABLED)
-                        }.build(),
-                ).proceed()
+        val sizedRequest =
+            chain.withRequest(
+                request
+                    .newBuilder()
+                    .data(sizedUrl)
+                    .apply {
+                        if (!connected) networkCachePolicy(CachePolicy.DISABLED)
+                    }.build(),
+            )
+        var result = sizedRequest.proceed()
         if (result is SuccessResult || !request.diskCachePolicy.readEnabled || request.diskCacheKey != null) return result
         val loader = imageLoader()
+        // Coil never refetches a cached entry, so one it can't decode (CDNs can answer 200 with an empty body) fails forever.
+        if (connected && withContext(Dispatchers.IO) { loader.diskCache?.remove(sizedUrl) == true }) {
+            result = sizedRequest.proceed()
+            if (result is SuccessResult) return result
+        }
         for (candidate in (listOf(url) + artworkCacheCandidates(url, 1).reversed()).distinct()) {
             val onDisk = withContext(Dispatchers.IO) { loader.diskCache?.openSnapshot(candidate)?.use { true } == true }
             if (!onDisk) continue

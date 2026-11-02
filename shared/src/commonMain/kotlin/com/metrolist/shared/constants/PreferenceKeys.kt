@@ -127,6 +127,8 @@ val AppleMusicArtistImagesKey = "enableAppleMusicArtistArtwork"
 val AppleMusicArtistVideosKey = "enableAppleMusicArtistVideos"
 val AppleMusicArtistVideoResolutionKey = "appleMusicArtistVideoResolution"
 val AppleMusicArtistCacheJsonKey = "appleMusicArtistCacheJson"
+val LastFmArtistCacheJsonKey = "lastFmArtistCacheJson"
+val LastFmPhotoCacheJsonKey = "lastFmPhotoCacheJson"
 val SeekDurationSecondsKey = "seekDurationSeconds"
 val PauseOnMuteKey = "pauseOnMute"
 

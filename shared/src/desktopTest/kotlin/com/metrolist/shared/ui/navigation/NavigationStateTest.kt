@@ -95,6 +95,7 @@ class NavigationStateTest {
             NavBackStack<NavKey>(
                 Screen.Home,
                 Screen.Artist("artist"),
+                Screen.AboutArtist("artist", "Artist"),
                 Screen.Playlist("playlist", thumbnailHint = "thumbnail"),
             )
 

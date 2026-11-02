@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import coil3.PlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
@@ -176,6 +177,18 @@ internal fun BlurredArtworkBackground(
     )
 }
 
+// Coil's memory cache key ignores size, so without the extra this tiny copy would replace the full-size image of the same URL.
+internal fun artworkBackdropRequest(
+    context: PlatformContext,
+    url: String?,
+): ImageRequest =
+    ImageRequest
+        .Builder(context)
+        .data(url)
+        .size(256, 256)
+        .memoryCacheKeyExtra("artwork_backdrop", "256")
+        .build()
+
 @Composable
 internal fun BlurredArtworkBackground(
     url: String?,
@@ -187,14 +200,7 @@ internal fun BlurredArtworkBackground(
     pendingScrimAlpha: Float = scrimAlpha,
 ) {
     val context = LocalPlatformContext.current
-    val request =
-        remember(url, context) {
-            ImageRequest
-                .Builder(context)
-                .data(url)
-                .size(256, 256)
-                .build()
-        }
+    val request = remember(url, context) { artworkBackdropRequest(context, url) }
     val painter = key(url) { rememberAsyncImagePainter(request) }
     val state by painter.state.collectAsState()
     val bitmap = remember(state) { (state as? AsyncImagePainter.State.Success)?.result?.image?.toImageBitmap() }

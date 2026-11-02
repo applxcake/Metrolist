@@ -9,7 +9,9 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.readBuffer
 import kotlinx.io.readByteArray
 
-suspend fun HttpResponse.bodyAsTextLimited(maxBytes: Int): String? {
+suspend fun HttpResponse.bodyAsTextLimited(maxBytes: Int): String? = bodyAsBytesLimited(maxBytes)?.decodeToString()
+
+suspend fun HttpResponse.bodyAsBytesLimited(maxBytes: Int): ByteArray? {
     require(maxBytes > 0)
     val channel = bodyAsChannel()
     try {
@@ -17,7 +19,7 @@ suspend fun HttpResponse.bodyAsTextLimited(maxBytes: Int): String? {
         // Read at most one byte past the limit without preallocating maxBytes (up to 16 MiB per request).
         val bytes = channel.readBuffer(maxBytes + 1L).readByteArray()
         if (bytes.size > maxBytes) return null
-        return bytes.decodeToString()
+        return bytes
     } finally {
         channel.cancel(null)
     }

@@ -47,6 +47,7 @@ import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.ListenTogetherPlaybackRequest
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.ui.screens.AboutArtistScreenHost
 import com.metrolist.desktop.ui.screens.AlbumScreen
 import com.metrolist.desktop.ui.screens.ArtistScreenHost
 import com.metrolist.desktop.ui.screens.BrowseScreen
@@ -110,6 +111,14 @@ fun AppContentHost(
                 when (destination) {
                     is Screen.Artist -> {
                         if (ArtistState.selectedArtistId == destination.id) ArtistScreenHost() else LoadingScreen()
+                    }
+
+                    is Screen.AboutArtist -> {
+                        if (ArtistState.selectedArtistId == destination.id) {
+                            AboutArtistScreenHost(destination.id, destination.name)
+                        } else {
+                            LoadingScreen()
+                        }
                     }
 
                     is Screen.Playlist -> {

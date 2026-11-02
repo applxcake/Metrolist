@@ -119,6 +119,21 @@
     <string name="sentry_reporting">Crash and performance reports</string>
     <!-- Translators: Supporting text beneath the crash and performance reports switch in the Privacy settings. -->
     <string name="sentry_reporting_desc">Sends crashes, errors, performance data and playback details such as track info to Sentry. Credentials are removed.</string>
+    <string name="artist_photo_position">%1$d of %2$d</string>
+    <string name="artist_photo_view_on_lastfm">View on Last.fm</string>
+    <string name="artist_photo_open_original">Open original</string>
+    <string name="artist_photo_content_description">Photo of %1$s</string>
+    <string name="artist_photo_uploaded">Uploaded %1$s</string>
+    <string name="artist_photo_view_author">View uploader’s Last.fm profile</string>
+    <string name="artist_photo_details_unavailable">Image details unavailable</string>
+    <string name="could_not_load_info">Couldn\u0027t load artist info</string>
+    <string name="lastfm_profile_hint">You can help by adding information to their Last.fm profile.</string>
+    <string name="lastfm_link_text">Last.fm profile</string>
+    <string name="artist_monthly_audience">Monthly audience</string>
+    <string name="total_views">Total views</string>
+    <string name="no_bio_title">No bio available</string>
+    <string name="no_bio_hint">This artist doesn\u0027t have a bio yet, but you can help by editing their Last.fm profile.</string>
+    <string name="artist_subscriber_count">%1$s subscribers</string>
     <string name="android_auto_quick_add_playlist">Quick-add playlist</string>
     <string name="android_auto_quick_add_playlist_not_set">Choose a quick-add playlist in Android Auto settings.</string>
 </resources>

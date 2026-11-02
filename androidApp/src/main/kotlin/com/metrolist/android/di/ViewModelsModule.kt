@@ -5,6 +5,7 @@ import com.metrolist.android.R
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.playback.AndroidPlayerPlatformServices
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.viewmodels.AboutArtistViewModel
 import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
@@ -53,6 +54,8 @@ val viewModelsModule =
         viewModel { params ->
             ArtistViewModel(params.getOrNull(), get())
         }
+
+        viewModel { (id: String, name: String) -> AboutArtistViewModel(id, name) }
 
         viewModel {
             PlaybackViewModel(

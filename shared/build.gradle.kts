@@ -414,6 +414,7 @@ kotlin {
         getByName("desktopTest") {
             dependsOn(jvmSharedTest)
             dependencies {
+                implementation(libs.coil.network.okhttp)
                 implementation(libs.junit4)
                 implementation(libs.ktor.client.cio)
                 runtimeOnly(libs.kuromoji.ipadic)

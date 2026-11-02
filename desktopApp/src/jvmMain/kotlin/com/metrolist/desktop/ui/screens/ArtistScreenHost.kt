@@ -6,6 +6,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -44,7 +46,13 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.ArtistScreen
+import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.viewmodels.LastFmArtistCache
+import com.metrolist.shared.viewmodels.artistCatalogTitles
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -89,6 +97,22 @@ fun ArtistScreenHost() {
                 },
         )
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
+    val artistId = ArtistState.selectedArtistId
+    val lastFmCache = LastFmArtistCache.shared
+    val contentLanguage = Settings.shared.lastResolvedContentLanguage
+    val lastFmArtist by remember(artistId, contentLanguage) { artistId?.let(lastFmCache::artist) ?: flowOf(null) }
+        .collectAsState(artistId?.let(lastFmCache::get))
+    LaunchedEffect(artistId, artist?.title, ArtistState.isArtistLoading, contentLanguage) {
+        val artistName = artist?.title
+        if (artistId == null || artistName == null || ArtistState.isArtistLoading) return@LaunchedEffect
+        try {
+            lastFmCache.refresh(artistId, artistName, artistCatalogTitles(ArtistState.artistData))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("ArtistScreenHost", "Last.fm refresh failed", e)
+        }
+    }
     LaunchedEffect(artist?.id) {
         artistMenu.dismiss()
         itemMenu.dismiss()
@@ -149,6 +173,11 @@ fun ArtistScreenHost() {
         showSubscribe = true,
         onSubscribeClick = ArtistState::toggleArtistSubscription,
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
+        description = displayArtist?.description?.takeIf(String::isNotBlank) ?: lastFmArtist?.summary,
+        aboutImageUrl = lastFmArtist?.photos?.firstOrNull()?.url ?: displayArtist?.banner ?: displayArtist?.thumbnail,
+        onAboutClick = {
+            if (artistId != null && displayArtist != null) navigator.navigate(Screen.AboutArtist(artistId, displayArtist.title))
+        },
         listState = listState,
         headerWindowInsets = WindowInsets(0),
         modifier =

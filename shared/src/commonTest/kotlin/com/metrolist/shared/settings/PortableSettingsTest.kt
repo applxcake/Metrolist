@@ -370,6 +370,18 @@ class PortableSettingsTest {
         assertTrue(portable.entries.any { it.key == "innerTubeCookie" && it.value == "secret-cookie" })
         assertTrue(portable.entries.any { it.key == "listenTogetherUsername" && it.value == "private-user" })
     }
+
+    @Test
+    fun lastFmCachesStayOutOfBackups() {
+        val settings = Settings(FakeSettings())
+        settings.lastFmArtistCacheJson = """{"artist":{}}"""
+        settings.lastFmPhotoCacheJson = """{"photo":{}}"""
+
+        val keys = settings.exportBackupSettings().entries.map { it.key }
+
+        assertFalse("lastFmArtistCacheJson" in keys)
+        assertFalse("lastFmPhotoCacheJson" in keys)
+    }
 }
 
 private class FakeSettings(

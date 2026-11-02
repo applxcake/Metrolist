@@ -153,6 +153,12 @@ object LayoutUtils {
                 }
             }
 
+            is Screen.AboutArtist -> {
+                if (ArtistState.selectedArtistId != route.id) {
+                    ArtistState.fetchArtistData(route.id, addToHistory = false)
+                }
+            }
+
             is Screen.Playlist -> {
                 if (PlaylistAlbumState.selectedPlaylistId != route.id) {
                     PlaylistAlbumState.fetchPlaylistData(route.id, route.thumbnailHint, addToHistory = false)

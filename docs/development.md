@@ -132,7 +132,7 @@ Desktop Kotlin is under `desktopApp/src/jvmMain/kotlin/`, but its resources belo
 
 Artist song shelves share a five-row pager across Android, desktop and iOS, so five top songs appear together. Additional pages, including continuation loading and retry, remain reachable through scrolling. Desktop supports Shift+wheel, horizontal touchpad and drag navigation; mobile uses touch paging.
 
-The shared artist header keeps Subscribe at the start and a connected Play all, Shuffle and Radio group at the end of one row. Play all and Radio use icons with localized accessibility descriptions; Shuffle keeps its text only when the measured controls fit. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
+The shared artist header shows the subscriber count under the artist name and adapts its action row to the window width. Below 600dp, Subscribe stretches beside icon-only Radio, Shuffle and Play buttons; from 600dp, Subscribe keeps a fixed width and Play shows its label; from 840dp, Radio and Shuffle show labels too. Icon-only buttons keep localized accessibility descriptions. Verify narrow windows, long translations, large text, RTL, blocked artists and subscription counts on Android, desktop and iOS.
 
 Song edits on Android and desktop keep the editor open until metadata persistence succeeds. While saving, dismissal and repeat submissions are disabled; failures retain the entered title and artist for retry.
 

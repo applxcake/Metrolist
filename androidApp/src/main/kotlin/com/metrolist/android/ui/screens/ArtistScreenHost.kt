@@ -78,6 +78,7 @@ fun ArtistScreenHost(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
+    onNavigateToAboutArtist: (String, String) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val shareArtistText = stringResource(Res.string.share_artist)
@@ -125,6 +126,7 @@ fun ArtistScreenHost(
         Settings.shared.lastResolvedContentLanguage,
     ) {
         viewModel.shared.refreshAppleMusicArtwork()
+        viewModel.shared.refreshLastFmForLanguage()
     }
 
     val playbackErrorText = stringResource(Res.string.error_occurred)
@@ -278,7 +280,9 @@ fun ArtistScreenHost(
             }
         },
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
-        description = displayArtist?.description?.takeIf(String::isNotBlank),
+        description = displayArtist?.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio,
+        aboutImageUrl = uiState.lastFmPhotoUrl ?: displayArtist?.banner ?: displayArtist?.thumbnail,
+        onAboutClick = { displayArtist?.let { onNavigateToAboutArtist(it.id, it.title) } },
         headerVideoLayer =
             uiState.appleMusicVideoUrl
                 ?.takeIf { Settings.shared.enableAppleMusicArtistVideos && artworkAllowedOnNetwork }
@@ -329,7 +333,7 @@ fun ArtistScreenHost(
             }
             if (showArtistMenu && displayArtist != null) {
                 ArtistMenu(
-                    artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank)),
+                    artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
                     onDismiss = { showArtistMenu = false },
                     onShuffle = { playArtistSongs(true) },
                     onShare = {

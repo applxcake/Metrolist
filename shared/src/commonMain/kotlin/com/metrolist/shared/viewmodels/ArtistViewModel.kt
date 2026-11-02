@@ -4,15 +4,12 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
-import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
-import com.metrolist.shared.api.lastfm.LastFM
-import com.metrolist.shared.api.lastfm.toFullResolution
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -26,15 +23,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 internal fun visibleArtistSections(
     sections: Map<String, List<YTItem>>,
@@ -49,6 +43,13 @@ internal fun visibleArtistSections(
     }
 }
 
+/** Song, video and release titles on a YouTube Music artist page, used to confirm Last.fm matches. */
+fun artistCatalogTitles(sections: Map<String, List<YTItem>>): List<String> =
+    sections.values
+        .flatten()
+        .filter { it is SongItem || it is AlbumItem }
+        .map(YTItem::title)
+
 class ArtistViewModel(
     private val artistId: String?,
     private val scope: CoroutineScope,
@@ -58,6 +59,8 @@ class ArtistViewModel(
     private var loadGeneration = 0L
     private val tracksLoader = ArtistTracksLoader(artistId, scope, _uiState)
     private var appleMusicArtworkRequestKey: String? = null
+    private var lastFmCacheJob: Job? = null
+    private var lastFmLanguage: String? = null
     private var appleMusicArtworkJob: Job? = null
     val uiState: StateFlow<ArtistUiState> = _uiState.asStateFlow()
 
@@ -106,7 +109,7 @@ class ArtistViewModel(
                 loadItemMetadata(filteredSections.values.flatten().filter { it.id in metadataToReload })
                 val artistName = artistInfo?.title
                 if (artistName != null) {
-                    fetchLastFmMetadata(artistName)
+                    fetchLastFmMetadata(artistInfo.id, artistName, artistCatalogTitles(artistPage.sections))
                     fetchAppleMusicArtwork(artistName)
                 }
             } catch (e: CancellationException) {
@@ -134,6 +137,15 @@ class ArtistViewModel(
         _uiState.value.artistInfo
             ?.title
             ?.let(::fetchAppleMusicArtwork)
+    }
+
+    /** Hides a biography from another content language and fetches the current one. */
+    fun refreshLastFmForLanguage() {
+        val state = _uiState.value
+        val artist = state.artistInfo ?: return
+        if (lastFmLanguage != LastFmArtistCache.shared.currentLanguage()) {
+            fetchLastFmMetadata(artist.id, artist.title, artistCatalogTitles(state.unfilteredSections))
+        }
     }
 
     private fun applyBlockedContentFilter() {
@@ -204,40 +216,26 @@ class ArtistViewModel(
             }
     }
 
-    private fun fetchLastFmMetadata(artistName: String) {
+    private fun fetchLastFmMetadata(
+        cacheId: String,
+        artistName: String,
+        catalogTitles: List<String>,
+    ) {
+        val cache = LastFmArtistCache.shared
+        lastFmLanguage = cache.currentLanguage()
+        lastFmCacheJob?.cancel()
+        lastFmCacheJob =
+            scope.launch(Dispatchers.Default) {
+                cache.artist(cacheId).filterNotNull().collect { data ->
+                    _uiState.update {
+                        it.withLastFmData(data)
+                    }
+                }
+            }
         scope.launch(Dispatchers.Default) {
             Logger.d(TAG, "metadata load start artistId=$artistId")
             try {
-                val info = LastFM.getArtistInfo(GlobalInnerTube.client, artistName)
-                val rawUrls =
-                    info
-                        ?.get("image")
-                        ?.jsonArray
-                        ?.mapNotNull { it.jsonObject["#text"]?.jsonPrimitive?.contentOrNull }
-                        .orEmpty()
-                val largeImage =
-                    rawUrls
-                        .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
-                        .lastOrNull()
-                        ?.let(::toFullResolution)
-                val scraped =
-                    if (largeImage == null) {
-                        runCatching { LastFM.scrapeArtistPage(GlobalInnerTube.client, artistName) }.getOrNull()
-                    } else {
-                        null
-                    }
-                val audience = LastFM.parseArtistAudience(info, scraped)
-                _uiState.update {
-                    it.copy(
-                        lastFmPhotoUrl = largeImage ?: scraped?.avatarUrl ?: it.lastFmPhotoUrl,
-                        lastFmTags = audience.genres,
-                        lastFmListeners = audience.listeners ?: it.lastFmListeners,
-                    )
-                }
-                Logger.d(
-                    TAG,
-                    "metadata load complete artistId=$artistId genres=${audience.genres.size}",
-                )
+                cache.refresh(cacheId, artistName, catalogTitles)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -257,6 +255,7 @@ class ArtistViewModel(
         val isLoading: Boolean = false,
         val errorMessage: String? = null,
         val lastFmPhotoUrl: String? = null,
+        val lastFmBio: String? = null,
         val lastFmTags: List<String> = emptyList(),
         val lastFmListeners: String? = null,
         val appleMusicArtworkUrl: String? = null,
@@ -273,3 +272,11 @@ class ArtistViewModel(
         const val TAG = "ArtistViewModel"
     }
 }
+
+internal fun ArtistViewModel.ArtistUiState.withLastFmData(data: LastFmArtistData) =
+    copy(
+        lastFmPhotoUrl = data.photos.firstOrNull()?.url ?: lastFmPhotoUrl,
+        lastFmBio = data.summary,
+        lastFmTags = data.tags,
+        lastFmListeners = data.listeners ?: lastFmListeners,
+    )
