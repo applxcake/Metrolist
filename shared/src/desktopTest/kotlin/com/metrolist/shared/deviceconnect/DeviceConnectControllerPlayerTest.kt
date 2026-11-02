@@ -5,7 +5,6 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +31,6 @@ class DeviceConnectControllerPlayerTest {
                 )
             try {
                 player.setControllerPlayback(state)
-                delay(100)
                 assertEquals(1.25f, player.playbackSpeed.value)
                 assertEquals(0.8f, player.playbackPitch.value)
                 assertEquals(song, player.currentSong.value)
@@ -43,7 +41,6 @@ class DeviceConnectControllerPlayerTest {
                 assertNull(player.currentPlaybackResource.value)
                 assertFalse(player.playbackReady)
                 player.setControllerPlayback(state.copy(ready = false, positionMs = 2_000, pitch = null))
-                delay(50)
                 assertEquals(2_000L, player.currentPlaybackPositionMs())
                 assertFalse(player.isPlaying.value)
                 assertTrue(player.wantsPlayback)

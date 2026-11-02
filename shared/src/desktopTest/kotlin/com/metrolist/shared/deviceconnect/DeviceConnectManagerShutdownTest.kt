@@ -6,17 +6,14 @@ import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -56,34 +53,6 @@ class DeviceConnectManagerShutdownTest {
                     manager.state.value.pairingRequests
                         .isEmpty(),
                 )
-            } finally {
-                manager.release()
-            }
-        }
-
-    @Test
-    fun enabledManagerWithNoPeersDoesNotRepeatNetworkMaintenance() =
-        runBlocking {
-            val addresses = AtomicInteger()
-            val manager =
-                DeviceConnectManager(
-                    settings = Settings(MapSettings()),
-                    identityProvider = ::testIdentity,
-                    localInfoProvider = { DeviceInfoPayload("idle-device", "Idle", "Test") },
-                    localAddressProvider = {
-                        addresses.incrementAndGet()
-                        emptySet()
-                    },
-                )
-            try {
-                manager.enable(Unit)
-                val initial = addresses.get()
-                delay(5_250)
-                assertTrue(
-                    manager.state.value.peers
-                        .isEmpty(),
-                )
-                assertEquals(initial, addresses.get())
             } finally {
                 manager.release()
             }

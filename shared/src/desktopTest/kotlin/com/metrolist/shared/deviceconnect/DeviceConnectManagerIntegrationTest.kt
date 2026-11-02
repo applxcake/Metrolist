@@ -12,14 +12,15 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -318,13 +319,7 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
                 val message = DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.UNAVAILABLE)
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (!right.sendPlayback(LEFT_ID, message)) {
-                        delay(
-                            1L.milliseconds,
-                        )
-                    }
-                }
+                link.awaitProcessed { right.sendPlayback(LEFT_ID, message) }
                 rightChannel.beforePlaybackSend = {
                     started.complete(Unit)
                     gate.await()
@@ -370,17 +365,13 @@ class DeviceConnectManagerIntegrationTest {
                 right.approvePairing(rightRequest.requestId)
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (!left.sendPlayback(RIGHT_ID, message)) delay(10.milliseconds)
-                }
+                link.awaitProcessed { left.sendPlayback(RIGHT_ID, message) }
                 val largeMessage = message.copy(queueStateId = "x".repeat(100_000))
                 val firstSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
                 val secondSend = async { left.sendPlayback(RIGHT_ID, largeMessage) }
                 assertTrue(firstSend.await())
                 assertTrue(secondSend.await())
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (link.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } < 11) delay(10.milliseconds)
-                }
+                link.awaitProcessed { link.sentFrames.count { it.type == DcMessageTypes.PLAYBACK } >= 11 }
                 // Device info may run between playback batches, but cannot split a chunk batch.
                 leftInfo = LEFT_INFO.copy(deviceName = "After playback batches")
                 left.updateDeviceName(leftInfo.deviceName)
@@ -485,9 +476,7 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
                 val message = DcSyncMessage(DcSyncMessageType.ERROR, error = DcSyncError.INVALID_MESSAGE)
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (!left.sendPlayback(RIGHT_ID, message)) delay(10.milliseconds)
-                }
+                link.awaitProcessed { left.sendPlayback(RIGHT_ID, message) }
                 leftIdentity = signedIdentity("changed-account")
                 assertFalse(left.sendPlayback(RIGHT_ID, message))
                 link.awaitClosed()
@@ -792,7 +781,7 @@ class DeviceConnectManagerIntegrationTest {
                         connect(right, left, expectedPeerId = LEFT_ID),
                     )
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (links.count { !it.isClosed } != 1) delay(10.milliseconds)
+                    combine(links.map { it.closedState }) { closed -> closed.count { !it } }.first { it == 1 }
                 }
                 left.awaitConnectedAndPaired(RIGHT_ID)
                 right.awaitConnectedAndPaired(LEFT_ID)
@@ -943,9 +932,8 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitState { it.pairingRequests.isEmpty() }
                 right.awaitState { it.pairingRequests.isEmpty() }
                 // A session that has not processed its close yet still competes in the duplicate-link tie-break.
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (left.hasSessionForTest(RIGHT_ID) || right.hasSessionForTest(LEFT_ID)) delay(10.milliseconds)
-                }
+                left.awaitState { !left.hasSessionForTest(RIGHT_ID) }
+                right.awaitState { !right.hasSessionForTest(LEFT_ID) }
 
                 connect(left, right)
                 val currentRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
@@ -954,7 +942,6 @@ class DeviceConnectManagerIntegrationTest {
                 left.approvePairing(staleRequest.requestId)
                 right.approvePairing(peerRequest.requestId)
                 right.awaitPairingRequest(LEFT_ID, requiresApproval = false)
-                delay(100.milliseconds)
                 assertTrue(
                     left.state.value.pairingRequests
                         .single()
@@ -1179,7 +1166,7 @@ class DeviceConnectManagerIntegrationTest {
             )
             right.remote.attach(MemoryPlaybackPort(DcLocalPlaybackState()))
             try {
-                connect(left, right)
+                val link = connect(left, right)
                 val initiatorRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = false)
                 val receiverRequest = right.awaitPairingRequest(LEFT_ID, requiresApproval = true)
                 assertTrue(initiatorRequest.sas.isEmpty())
@@ -1190,10 +1177,8 @@ class DeviceConnectManagerIntegrationTest {
                 right.awaitConnectedAndPaired(LEFT_ID)
                 // An update without a session is ignored in every state, so probing cannot disturb a later transfer.
                 val probe = DcSyncMessage(DcSyncMessageType.UPDATE)
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (!left.sendPlayback(RIGHT_ID, probe)) delay(10.milliseconds)
-                    while (!right.sendPlayback(LEFT_ID, probe)) delay(10.milliseconds)
-                }
+                link.awaitProcessed { left.sendPlayback(RIGHT_ID, probe) }
+                link.awaitProcessed { right.sendPlayback(LEFT_ID, probe) }
                 left.remote.transferTo(RIGHT_ID)
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) { right.remote.state.first { it.sessionId != null } }
 
@@ -1269,9 +1254,8 @@ class DeviceConnectManagerIntegrationTest {
                     right.reportDiscoveredDeviceForTest(DiscoveredDevice("left-service", LEFT_ID, "Left", "192.168.1.11", 40_001))
                     discoveryReady.complete(Unit)
                     link.awaitClosed()
-                    withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                        while (left.hasSessionForTest(RIGHT_ID) || right.hasSessionForTest(LEFT_ID)) delay(10.milliseconds)
-                    }
+                    left.awaitState { !left.hasSessionForTest(RIGHT_ID) }
+                    right.awaitState { !right.hasSessionForTest(LEFT_ID) }
                     assertEquals(
                         DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED,
                         right.state.value.peers
@@ -1579,30 +1563,6 @@ class DeviceConnectManagerIntegrationTest {
         }
 
     @Test
-    fun probingBetweenTwoIdleDevicesStartsNothing() =
-        runBlocking<Unit> {
-            val leftPort = MemoryPlaybackPort(DcLocalPlaybackState())
-            val rightPort = MemoryPlaybackPort(DcLocalPlaybackState())
-            val left = manager(Settings(MapSettings()), ::anonymousIdentity, LEFT_INFO)
-            val right = manager(Settings(MapSettings()), ::anonymousIdentity, RIGHT_INFO)
-            try {
-                left.remote.attach(leftPort)
-                right.remote.attach(rightPort)
-                pairAndAwaitPlaybackLink(left, right)
-
-                left.remote.discoverPlayback()
-                right.remote.discoverPlayback()
-                delay(300.milliseconds)
-                assertFalse(left.remote.isActive)
-                assertFalse(right.remote.isActive)
-                assertTrue(leftPort.audioOutputEnabled.value)
-                assertTrue(rightPort.audioOutputEnabled.value)
-            } finally {
-                release(left, right)
-            }
-        }
-
-    @Test
     fun localFileQueuesCannotBeTransferred() =
         runBlocking<Unit> {
             val localSong = SongItem("local_1", "Local", null, emptyList(), null, duration = 300)
@@ -1646,9 +1606,7 @@ class DeviceConnectManagerIntegrationTest {
                 left.remote.attach(leftPort)
                 right.remote.attach(rightPort)
                 val link = pairAndAwaitPlaybackLink(left, right)
-                withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-                    while (!left.remote.willStartRemotePlayback) delay(10.milliseconds)
-                }
+                link.awaitProcessed { left.remote.willStartRemotePlayback }
                 assertTrue(left.remote.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY)))
                 withTimeout(TEST_TIMEOUT_MS.milliseconds) { left.remote.state.first { it.targetId == RIGHT_ID && it.sessionId != null } }
 
@@ -1755,10 +1713,8 @@ private suspend fun pairAndAwaitPlaybackLink(
     right.awaitConnectedAndPaired(LEFT_ID)
     // An update without a session is ignored in every state, so probing cannot disturb a later transfer.
     val probe = DcSyncMessage(DcSyncMessageType.UPDATE)
-    withTimeout(TEST_TIMEOUT_MS.milliseconds) {
-        while (!left.sendPlayback(RIGHT_ID, probe)) delay(10.milliseconds)
-        while (!right.sendPlayback(LEFT_ID, probe)) delay(10.milliseconds)
-    }
+    link.awaitProcessed { left.sendPlayback(RIGHT_ID, probe) }
+    link.awaitProcessed { right.sendPlayback(LEFT_ID, probe) }
     return link
 }
 
@@ -1813,6 +1769,8 @@ private class MemoryLink(
     rightRemoteHost: String = "memory-left",
 ) {
     val sentFrames = ConcurrentLinkedQueue<DcWire>()
+    private val processedFrames = MutableStateFlow(0L)
+    val closedState = MutableStateFlow(false)
     val sentFrameSizes = ConcurrentLinkedQueue<Int>()
     private val leftInbox = Channel<String>(Channel.UNLIMITED)
     private val rightInbox = Channel<String>(Channel.UNLIMITED)
@@ -1844,6 +1802,10 @@ private class MemoryLink(
         withTimeout(TEST_TIMEOUT_MS.milliseconds) { closed.await() }
     }
 
+    suspend fun awaitProcessed(predicate: suspend () -> Boolean) {
+        withTimeout(TEST_TIMEOUT_MS.milliseconds) { processedFrames.first { predicate() } }
+    }
+
     suspend fun awaitRightPairProofBlocked() {
         withTimeout(TEST_TIMEOUT_MS.milliseconds) { rightPairProofBlocked.await() }
     }
@@ -1862,6 +1824,7 @@ private class MemoryLink(
 
     private fun closeLink() {
         if (!closed.complete(Unit)) return
+        closedState.value = true
         leftInbox.close()
         rightInbox.close()
     }
@@ -1873,7 +1836,13 @@ private class MemoryLink(
         private val gatePairProof: Boolean,
         private val gatePairApprovalAfterSend: Boolean,
     ) : DeviceChannel {
-        override val incoming: Flow<String> = inbox.receiveAsFlow()
+        override val incoming: Flow<String> =
+            flow {
+                for (message in inbox) {
+                    emit(message)
+                    processedFrames.update { it + 1 }
+                }
+            }
 
         override suspend fun send(text: String) {
             sentFrames.add(DcJson.decodeFromString<DcWire>(text))

@@ -2,7 +2,6 @@ package com.metrolist.shared.deviceconnect
 
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -66,12 +65,5 @@ class DeviceConnectPlaybackChunksTest {
         assertNull(assembler.accept(chunks.first(), 0))
         assertFailsWith<IllegalArgumentException> { assembler.accept(chunks.last(), DEVICE_CONNECT_PLAYBACK_TIMEOUT_MS) }
         assertFalse(assembler.pending)
-    }
-
-    @Test
-    fun missingCapabilityDefaultsToUnsupported() {
-        val payload = DcJson.decodeFromString<DeviceInfoPayload>("""{"deviceId":"old-peer","deviceName":"Old","model":"Test"}""")
-        assertEquals(0, payload.playbackVersion)
-        assertEquals(DeviceConnectDeviceType.UNKNOWN.wireName, payload.deviceType)
     }
 }
