@@ -220,6 +220,7 @@ class AudioRendererTest {
     fun audioBoostLimitsNearFullScaleDeviceOutput() {
         val audioLine = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
         val renderer = AudioRenderer(48_000, 1, audioLine.line)
+        AudioSpectrumMeter.addConsumer()
         try {
             Settings.shared.audioBoostDb = 6f
             renderer.writePcmData(byteArrayOf(0x30, 0x75))
@@ -228,6 +229,7 @@ class AudioRendererTest {
             assertTrue(AudioSpectrumMeter.gainReductionDb > 5f)
         } finally {
             renderer.close()
+            AudioSpectrumMeter.removeConsumer()
         }
     }
 

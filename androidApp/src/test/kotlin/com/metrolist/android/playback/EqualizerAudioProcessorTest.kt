@@ -50,13 +50,18 @@ class EqualizerAudioProcessorTest {
 
     @Test
     fun outputBoostLimitsNearFullScalePeaks() {
-        val processor = EqualizerAudioProcessor(activeProfile = { null }, outputBoostDb = { 6f })
-        processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
-        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
-        processor.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(0, 30_000))
+        AudioSpectrumMeter.addConsumer()
+        try {
+            val processor = EqualizerAudioProcessor(activeProfile = { null }, outputBoostDb = { 6f })
+            processor.configure(AudioProcessor.AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            processor.queueInput(ByteBuffer.allocateDirect(2).order(ByteOrder.nativeOrder()).putShort(0, 30_000))
 
-        assertEquals(32_113.toShort(), processor.output.getShort(0))
-        assertTrue(AudioSpectrumMeter.gainReductionDb > 5f)
+            assertEquals(32_113.toShort(), processor.output.getShort(0))
+            assertTrue(AudioSpectrumMeter.gainReductionDb > 5f)
+        } finally {
+            AudioSpectrumMeter.removeConsumer()
+        }
     }
 
     @Test
