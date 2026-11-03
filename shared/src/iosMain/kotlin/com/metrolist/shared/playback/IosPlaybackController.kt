@@ -898,16 +898,16 @@ internal class IosPlaybackController(
                         if (song.isVideoSong || song.isPodcast) {
                             MusicVideoResult.Found(song.id)
                         } else {
-                            withContext(Dispatchers.IO) { musicVideoResolver.resolveMusicVideo(song) }
+                            withContext(Dispatchers.Default) { musicVideoResolver.resolveMusicVideo(song) }
                         } as? MusicVideoResult.Found ?: return@launch
                     val videoSong =
                         if (resolvedVideo.videoId == song.id) {
                             song
                         } else {
-                            withContext(Dispatchers.IO) { repository().getSongMetadata(resolvedVideo.videoId) }
+                            withContext(Dispatchers.Default) { repository().getSongMetadata(resolvedVideo.videoId) }
                         } ?: return@launch
                     val resource =
-                        withContext(Dispatchers.IO) {
+                        withContext(Dispatchers.Default) {
                             resolver.resolve(
                                 videoSong.id,
                                 videoSong.toContentHints(wantVideo = true).withIosAudioCapabilities(allowHls = true),
