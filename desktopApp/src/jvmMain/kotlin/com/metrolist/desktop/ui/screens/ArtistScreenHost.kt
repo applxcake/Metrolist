@@ -48,7 +48,10 @@ import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.ArtistScreen
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.LastFmArtistCache
+import com.metrolist.shared.viewmodels.artistCatalogTitles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,6 +102,17 @@ fun ArtistScreenHost() {
     val contentLanguage = Settings.shared.lastResolvedContentLanguage
     val lastFmArtist by remember(artistId, contentLanguage) { artistId?.let(lastFmCache::artist) ?: flowOf(null) }
         .collectAsState(artistId?.let(lastFmCache::get))
+    LaunchedEffect(artistId, artist?.title, ArtistState.isArtistLoading, contentLanguage) {
+        val artistName = artist?.title
+        if (artistId == null || artistName == null || ArtistState.isArtistLoading) return@LaunchedEffect
+        try {
+            lastFmCache.refresh(artistId, artistName, artistCatalogTitles(ArtistState.artistData))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w("ArtistScreenHost", "Last.fm refresh failed", e)
+        }
+    }
     LaunchedEffect(artist?.id) {
         artistMenu.dismiss()
         itemMenu.dismiss()

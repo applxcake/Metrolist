@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class AboutArtistViewModelTest {
     @Test
-    fun reopeningBacksOffOfflineLoadsAndClearsABiographyInAnotherLanguage() =
+    fun reopeningRetriesOfflineLoadsAndClearsABiographyInAnotherLanguage() =
         runTest {
             var now = 1L
             var online = false

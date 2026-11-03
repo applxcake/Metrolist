@@ -16,6 +16,7 @@ class LastFmArtistResponseTest {
     @Test
     fun oversizedPagesAreRejectedWithoutWaitingForTheirBodies() =
         runBlocking {
+            LastFM.initialize("api-key", "secret")
             val channels = mutableListOf<ByteChannel>()
             HttpClient(
                 MockEngine {
@@ -27,6 +28,7 @@ class LastFmArtistResponseTest {
                 try {
                     withTimeout(5_000) {
                         assertNull(LastFM.getArtistInfo(client, "Artist"))
+                        assertNull(LastFM.getArtistTopTitles(client, "Artist"))
                         assertTrue(LastFM.getArtistPhotos(client, "Artist").isEmpty())
                         assertTrue(LastFM.scrapeArtistPage(client, "Artist").topTitles.isEmpty())
                     }

@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lastfm
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -19,7 +20,7 @@ import kotlin.test.assertTrue
 
 class LastFMArtistAudienceTest {
     @Test
-    fun blockedGalleriesSkipPhotosWithoutFallbackOrPagination() =
+    fun blockedGalleriesTryTheOverviewWithoutPagination() =
         runTest {
             for (status in listOf(
                 HttpStatusCode.OK,
@@ -28,19 +29,20 @@ class LastFMArtistAudienceTest {
                 HttpStatusCode.ServiceUnavailable,
                 HttpStatusCode(600, "Challenge"),
             )) {
-                var requests = 0
+                val requests = mutableListOf<HttpRequestData>()
                 HttpClient(
                     MockEngine { request ->
-                        requests++
-                        assertEquals("/music/Artist/+images", request.url.encodedPath)
-                        assertEquals("de", request.headers[HttpHeaders.AcceptLanguage])
-                        assertTrue(request.headers[HttpHeaders.UserAgent].orEmpty().startsWith("Mozilla/5.0"))
-                        assertTrue(request.headers[HttpHeaders.Accept].orEmpty().contains("text/html"))
+                        requests += request
                         respond("<title>Client Challenge</title>", status)
                     },
                 ).use { client ->
-                    assertTrue(LastFM.getArtistPhotos(client, "Artist", "de").isEmpty())
-                    assertEquals(1, requests)
+                    assertTrue(LastFM.getArtistPhotos(client, "Artist", "de", renderPage = null).isEmpty())
+                    assertEquals(listOf("/music/Artist/+images", "/music/Artist"), requests.map { it.url.encodedPath })
+                    requests.forEach { request ->
+                        assertEquals("de", request.headers[HttpHeaders.AcceptLanguage])
+                        assertTrue(request.headers[HttpHeaders.UserAgent].orEmpty().startsWith("Mozilla/5.0"))
+                        assertTrue(request.headers[HttpHeaders.Accept].orEmpty().contains("text/html"))
+                    }
                 }
             }
         }

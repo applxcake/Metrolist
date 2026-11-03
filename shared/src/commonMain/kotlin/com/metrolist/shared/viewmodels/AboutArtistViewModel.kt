@@ -52,6 +52,7 @@ class AboutArtistViewModel(
 
     private var loadJob: Job? = null
     private var loadLanguage: String? = null
+    private var loadCatalogTitles: List<String>? = null
 
     init {
         scope.launch {
@@ -64,9 +65,10 @@ class AboutArtistViewModel(
     /** Refreshes the cached artist when [catalogTitles] from the YouTube Music artist page are known. */
     fun load(catalogTitles: List<String>) {
         val language = cache.currentLanguage()
-        if (loadJob?.isActive == true && loadLanguage == language) return
+        if (loadJob?.isActive == true && loadLanguage == language && loadCatalogTitles == catalogTitles) return
         loadJob?.cancel()
         loadLanguage = language
+        loadCatalogTitles = catalogTitles
         _uiState.update { AboutArtistUiState(lastFmData = cache.get(artistId), isLoading = true) }
         loadJob =
             scope.launch {

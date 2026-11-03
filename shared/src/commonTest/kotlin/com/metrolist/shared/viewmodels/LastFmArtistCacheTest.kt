@@ -1,12 +1,20 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.ui.screens.artistGalleryPhotos
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,9 +54,33 @@ internal fun TestScope.lastFmArtistClient(
     }
 }
 
+internal fun TestScope.lastFmScrapingClient(
+    info: String = "{}",
+    gallery: String = LastFmArtistFixtures.gallery,
+    requests: MutableList<HttpRequestData> = mutableListOf(),
+    beforeRequest: suspend () -> Unit = {},
+) = HttpClient(MockEngine) {
+    engine {
+        dispatcher = StandardTestDispatcher(testScheduler)
+        addHandler { request ->
+            requests += request
+            beforeRequest()
+            if (request.url.host == "ws.audioscrobbler.com") {
+                respond(info, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+            } else {
+                respond(
+                    if (request.url.encodedPath.endsWith("/+images")) gallery else LastFmArtistFixtures.overview,
+                    headers = headersOf(HttpHeaders.ContentType, "text/html"),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class LastFmArtistCacheTest {
     @Test
-    fun missingApiArtistAndHttp600PhotosStayEmptyForADayWithoutScrapingMetadata() =
+    fun unverifiedPagesKeepTheCacheEmptyAndCanRetry() =
         runTest {
             var requests = 0
             var stored = "{}"
@@ -69,9 +101,9 @@ class LastFmArtistCacheTest {
             ).use { client ->
                 val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
                 cache.refresh("id", "Artist", listOf("Song"), client)
-                assertEquals(LastFmArtistData(), cache.get("id"))
+                assertNull(cache.get("id"))
                 LastFmArtistCache({ stored }, {}, { 1L }, { "en" }).refresh("id", "Artist", listOf("Song"), client)
-                assertEquals(2, requests)
+                assertEquals(4, requests)
             }
         }
 
@@ -111,7 +143,7 @@ class LastFmArtistCacheTest {
         }
 
     @Test
-    fun blockedAndEmptyGalleriesArePersistedUntilDailyExpiry() =
+    fun blockedAndEmptyGalleriesKeepStoredPhotosAndRetry() =
         runTest {
             var stored = "{}"
             var now = 1L
@@ -128,8 +160,8 @@ class LastFmArtistCacheTest {
                     val before = requests
                     val restored = cache()
                     restored.refresh("id", "Artist", listOf("Song"), client)
-                    assertEquals(before, requests)
-                    assertEquals(emptyList(), restored.get("id")?.photos)
+                    assertTrue(requests > before)
+                    assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
                     assertEquals("Biography", restored.get("id")?.summary)
                 }
                 now += DAY_MILLIS
@@ -141,12 +173,12 @@ class LastFmArtistCacheTest {
         }
 
     @Test
-    fun mismatchedArtistsBackOffAndOldArtistsAreEvicted() =
+    fun mismatchedArtistsStayUncachedAndOldArtistsAreEvicted() =
         runTest {
             val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
             lastFmArtistClient().use { client ->
                 cache.refresh("unrelated", "Artist", listOf("Other"), client)
-                assertEquals(LastFmArtistData(), cache.get("unrelated"))
+                assertNull(cache.get("unrelated"))
                 repeat(51) { cache.refresh("$it", "Artist", listOf("Song"), client) }
                 assertNull(cache.get("0"))
                 assertEquals("Biography", cache.get("50")?.summary)
@@ -199,6 +231,180 @@ class LastFmArtistCacheTest {
                 assertEquals("https://www.last.fm/music/Artist", urls[1])
                 assertEquals("https://www.last.fm/music/Artist/+images", urls[2])
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), cache.get("id")?.photos)
+            }
+        }
+
+    @Test
+    fun publicScrapingFillsTheGalleryWithoutLastFmLoginOrApiMetadata() =
+        runTest {
+            val previousSession = LastFM.sessionKey
+            LastFM.sessionKey = null
+            try {
+                val requests = mutableListOf<HttpRequestData>()
+                var stored = """{"artist":{"data":{},"fetchedAtMillis":1,"language":"en"}}"""
+                val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
+                lastFmScrapingClient(requests = requests).use { client ->
+                    cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
+                    val data = cache.get("artist")!!
+                    val photos = artistGalleryPhotos("Artist", "youtube-thumbnail", data.photos)
+                    assertEquals(
+                        listOf(LastFmArtistFixtures.FIRST_PHOTO, LastFmArtistFixtures.SECOND_PHOTO),
+                        photos.take(2).map(ArtistPhoto::url),
+                    )
+                    assertEquals(3, photos.size)
+                    assertEquals("https://www.last.fm/music/Artist/+images/11111111111111111111111111111111", photos.first().pageUrl)
+                    assertEquals("Public artist biography", data.summary)
+                    assertEquals(listOf("indie pop"), data.tags)
+                    assertEquals("123", data.listeners)
+                    assertEquals("456", data.scrobbles)
+                    assertEquals(data, LastFmArtistCache({ stored }, {}, contentLanguage = { "en" }).get("artist"))
+                    assertEquals(3, requests.size)
+                    requests.forEach { request ->
+                        assertNull(request.headers[HttpHeaders.Authorization])
+                        assertNull(request.headers[HttpHeaders.Cookie])
+                        assertNull(request.url.parameters["sk"])
+                        assertNull(request.url.parameters["token"])
+                    }
+                    assertNull(LastFM.sessionKey)
+                }
+            } finally {
+                LastFM.sessionKey = previousSession
+            }
+        }
+
+    @Test
+    fun similarArtistsReachTheAboutStateWithScrapedPhotos() =
+        runTest {
+            for (similar in listOf("""[{"name":"Related artist"}]""", """{"name":"Related artist"}""")) {
+                lastFmScrapingClient(info = LastFmArtistFixtures.metadata(similar)).use { client ->
+                    val viewModel =
+                        AboutArtistViewModel(
+                            "artist",
+                            "Artist",
+                            backgroundScope,
+                            client,
+                            LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }),
+                        )
+                    viewModel.load(listOf("Song", "Album"))
+                    runCurrent()
+                    val data = viewModel.uiState.value.lastFmData!!
+                    assertEquals(listOf("Related artist"), data.similarArtists)
+                    assertEquals("API biography", data.summary)
+                    assertEquals("789", data.listeners)
+                    assertEquals("987", data.scrobbles)
+                    assertEquals(LastFmArtistFixtures.FIRST_PHOTO, data.photos.first().url)
+                    assertTrue(!viewModel.uiState.value.isLoading)
+                }
+            }
+        }
+
+    @Test
+    fun challengedGalleryUsesTheRegisteredRendererAndOverviewImagesRemainAvailable() =
+        runTest {
+            val previous = LastFM.renderedPageLoader
+            val rendered = mutableListOf<String>()
+            try {
+                LastFM.renderedPageLoader = { url ->
+                    rendered += url
+                    LastFmArtistFixtures.gallery
+                }
+                lastFmScrapingClient(gallery = "<title>Client Challenge</title>").use { client ->
+                    val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+                    cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
+                    assertEquals(
+                        LastFmArtistFixtures.FIRST_PHOTO,
+                        cache
+                            .get("artist")
+                            ?.photos
+                            ?.first()
+                            ?.url,
+                    )
+                    assertEquals(listOf("https://www.last.fm/music/Artist/+images"), rendered)
+                }
+                LastFM.renderedPageLoader = null
+                lastFmScrapingClient(gallery = "<html></html>").use { client ->
+                    val photos = LastFM.getArtistPhotos(client, "Artist", "en")
+                    assertEquals(listOf(LastFmArtistFixtures.AVATAR.replace("avatar170s", "ar0")), photos)
+                }
+            } finally {
+                LastFM.renderedPageLoader = previous
+            }
+        }
+
+    @Test
+    fun arrivingCatalogTitlesReplaceAnUnvalidatedInFlightLoad() =
+        runTest {
+            var waitingForCatalog = true
+            lastFmScrapingClient(beforeRequest = { if (waitingForCatalog) awaitCancellation() }).use { client ->
+                val viewModel =
+                    AboutArtistViewModel(
+                        "artist",
+                        "Artist",
+                        backgroundScope,
+                        client,
+                        LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }),
+                    )
+                viewModel.load(emptyList())
+                runCurrent()
+                waitingForCatalog = false
+                viewModel.load(listOf("Song", "Album"))
+                runCurrent()
+                assertEquals(
+                    LastFmArtistFixtures.FIRST_PHOTO,
+                    viewModel.uiState.value.lastFmData
+                        ?.photos
+                        ?.firstOrNull()
+                        ?.url,
+                )
+                assertTrue(!viewModel.uiState.value.isLoading)
+            }
+        }
+
+    @Test
+    fun publicApiCatalogMatchesKeepPhotosAndSimilarArtistsAvailableWhenTheOverviewIsBlocked() =
+        runTest {
+            LastFM.initialize("api-key", "secret")
+            val requests = mutableListOf<HttpRequestData>()
+            HttpClient(
+                MockEngine { request ->
+                    requests += request
+                    when (request.url.parameters["method"]) {
+                        "artist.getInfo" -> {
+                            respond(LastFmArtistFixtures.metadata("""[{"name":"Related artist"}]"""))
+                        }
+
+                        "artist.getTopTracks" -> {
+                            respond("""{"toptracks":{"track":[{"name":"Song"}]}}""")
+                        }
+
+                        "artist.getTopAlbums" -> {
+                            respond("""{"topalbums":{"album":[{"name":"Album"}]}}""")
+                        }
+
+                        else -> {
+                            if (request.url.encodedPath.endsWith("/+images")) {
+                                respond(LastFmArtistFixtures.gallery, headers = headersOf(HttpHeaders.ContentType, "text/html"))
+                            } else {
+                                respond("Client Challenge", HttpStatusCode(600, "Challenge"))
+                            }
+                        }
+                    }
+                },
+            ).use { client ->
+                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+                cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
+                assertEquals(
+                    LastFmArtistFixtures.FIRST_PHOTO,
+                    cache
+                        .get("artist")
+                        ?.photos
+                        ?.firstOrNull()
+                        ?.url,
+                )
+                assertEquals(listOf("Related artist"), cache.get("artist")?.similarArtists)
+                assertEquals("API biography", cache.get("artist")?.summary)
+                assertEquals(4, requests.size)
+                assertTrue(requests.none { it.url.encodedPath == "/music/Artist" || it.url.parameters["sk"] != null })
             }
         }
 }

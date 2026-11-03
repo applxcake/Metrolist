@@ -152,6 +152,7 @@ fun toFullResolution(url: String): String = url.replace(Regex("i/u/[a-zA-Z0-9]+/
 
 object LastFM {
     private const val MAX_SCRAPED_HTML_BYTES = 2 * 1_024 * 1_024
+    private const val TOP_TITLES_LIMIT = 50
     private const val MIN_SHARED_TITLES = 2
     private const val MAX_SCRAPED_MATCHES = 100
     private const val TAG = "LastFM"
@@ -537,6 +538,47 @@ object LastFM {
 
     fun artistPageUrl(artist: String): String = "https://www.last.fm/music/${artist.trim().encodeURLParameter(spaceToPlus = true)}"
 
+    /** Track and album titles from the artist's Last.fm charts, or null when the API is unavailable. */
+    suspend fun getArtistTopTitles(
+        httpClient: HttpClient,
+        artist: String,
+        language: String = contentLanguage(),
+    ): List<String>? {
+        if (apiKey.isBlank()) return null
+        val titles =
+            listOf(
+                Triple("artist.getTopTracks", "toptracks", "track"),
+                Triple("artist.getTopAlbums", "topalbums", "album"),
+            ).map { (method, root, item) ->
+                try {
+                    val response =
+                        httpClient.prepareGet("https://ws.audioscrobbler.com/2.0/") {
+                            headers.append(HttpHeaders.Accept, "application/json")
+                            headers.append(HttpHeaders.AcceptLanguage, language)
+                            parameter("method", method)
+                            parameter("artist", artist)
+                            parameter("limit", TOP_TITLES_LIMIT)
+                            parameter("api_key", apiKey)
+                            parameter("format", "json")
+                        }
+                    val limited = response.readTextLimited(MAX_SCRAPED_HTML_BYTES)
+                    val body = limited.body?.takeIf { limited.status.value in 200..299 } ?: return@map null
+                    json
+                        .parseToJsonElement(body)
+                        .jsonObject[root]
+                        ?.jsonObject
+                        ?.get(item)
+                        ?.jsonArray
+                        ?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        return if (titles.all { it == null }) null else titles.flatMap { it.orEmpty() }
+    }
+
     internal fun extractCatalogTitles(
         html: String,
         artist: String,
@@ -595,8 +637,9 @@ object LastFM {
         language: String = contentLanguage(),
     ): MatchedArtist? {
         val info = getArtistInfo(httpClient, artist, language)
-        val page = scrapeArtistPage(httpClient, artist, language)
-        val lastFmTitles = page.topTitles
+        val apiTitles = if (info != null) getArtistTopTitles(httpClient, artist, language) else null
+        val page = if (apiTitles == null) scrapeArtistPage(httpClient, artist, language) else null
+        val lastFmTitles = apiTitles ?: page?.topTitles.orEmpty()
         return MatchedArtist(info, page).takeIf { catalogsMatch(youTubeTitles, lastFmTitles) }
     }
 
@@ -604,10 +647,13 @@ object LastFM {
         httpClient: HttpClient,
         artist: String,
         language: String = contentLanguage(),
+        renderPage: (suspend (String) -> String?)? = renderedPageLoader,
     ): List<String> =
         try {
-            val html = fetchArtistHtml(httpClient, "${artistPageUrl(artist)}/+images", language)
-            html?.let(::extractGalleryPhotos).orEmpty()
+            val html = fetchArtistHtml(httpClient, "${artistPageUrl(artist)}/+images", language, renderPage).orEmpty()
+            extractGalleryPhotos(html).ifEmpty {
+                extractGalleryPhotos(fetchArtistHtml(httpClient, artistPageUrl(artist), language, renderPage).orEmpty())
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -674,6 +720,7 @@ object LastFM {
         httpClient: HttpClient,
         url: String,
         language: String,
+        renderPage: (suspend (String) -> String?)? = null,
     ): String? {
         val response =
             httpClient
@@ -682,18 +729,36 @@ object LastFM {
                     headers.append(HttpHeaders.Accept, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
                     headers.append(HttpHeaders.AcceptLanguage, language)
                 }.readTextLimited(MAX_SCRAPED_HTML_BYTES)
-        if (response.status.value !in 200..299) return null
         val type = response.headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim()
         if (type != null && type != "text/html" && type != "application/xhtml+xml") return null
-        return response.body?.takeUnless(::isClientChallenge)
+        val html = response.body ?: return null
+        if (isClientChallenge(html)) {
+            return renderPage
+                ?.invoke(
+                    url,
+                )?.takeIf { it.encodeToByteArray().size <= MAX_SCRAPED_HTML_BYTES }
+                ?.takeUnless(::isClientChallenge)
+        }
+        if (response.status.value !in 200..299) return null
+        return html
     }
 
-    internal fun extractGalleryPhotos(html: String): List<String> =
-        Regex(
-            """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]+)"[^>]*>""",
-            RegexOption.DOT_MATCHES_ALL,
-        ).findAll(html)
-            .map { it.groupValues[1] }
+    internal fun extractGalleryPhotos(html: String): List<String> {
+        val gallery =
+            Regex(
+                """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]+)"[^>]*>""",
+                RegexOption.DOT_MATCHES_ALL,
+            ).findAll(html)
+                .map { it.groupValues[1] }
+                .toList()
+        return gallery
+            .ifEmpty {
+                Regex("""https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+\.(?:jpg|png|webp|jpeg)""")
+                    .findAll(html)
+                    .take(5)
+                    .map { it.value }
+                    .toList()
+            }.asSequence()
             .filter { url ->
                 Regex(
                     """https://lastfm(?:-img)?\.freetls\.fastly\.net/i/u/[a-zA-Z0-9]+/[a-zA-Z0-9]+(?:\.(?:jpg|png|webp|jpeg))?""",
@@ -703,6 +768,7 @@ object LastFM {
             .distinct()
             .take(20)
             .toList()
+    }
 
     data class ScrapedArtistPage(
         val bio: String? = null,
@@ -781,7 +847,7 @@ object LastFM {
     ): ScrapedArtistPage =
         try {
             val url = artistPageUrl(artist)
-            val html = fetchArtistHtml(httpClient, url, language) ?: return ScrapedArtistPage()
+            val html = fetchArtistHtml(httpClient, url, language, renderedPageLoader) ?: return ScrapedArtistPage()
 
             val bio =
                 html
