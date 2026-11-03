@@ -139,6 +139,7 @@ suspend fun removeSongsFromStoredPlaylist(
                 }
             }
         }
+        PlaylistChanges.notifyChanged(remoteId ?: localId)
     }
 
 suspend fun moveSongInLocalPlaylist(
@@ -224,6 +225,7 @@ suspend fun renameStoredPlaylist(
         val normalizedName = name.trim()
         if (remoteId != null) repository.renamePlaylist(remoteId, normalizedName).getOrThrow()
         updateLocalPlaylist(database, entity, normalizedName, entity?.description)
+        PlaylistChanges.notifyChanged(remoteId ?: entity?.id ?: id)
     }
 
 suspend fun updateStoredPlaylist(
@@ -249,11 +251,15 @@ suspend fun updateStoredPlaylist(
             if (normalizedDescription != currentDescription.orEmpty()) {
                 val result = repository.setPlaylistDescription(remoteId, normalizedDescription)
                 val error = result.exceptionOrNull()
-                if (error != null && normalizedName != currentName) throw PlaylistPartiallyUpdatedException(normalizedName, error)
+                if (error != null && normalizedName != currentName) {
+                    PlaylistChanges.notifyChanged(remoteId)
+                    throw PlaylistPartiallyUpdatedException(normalizedName, error)
+                }
                 result.getOrThrow()
             }
         }
         updateLocalPlaylist(database, entity, normalizedName, normalizedDescription.ifEmpty { null })
+        PlaylistChanges.notifyChanged(remoteId ?: entity?.id ?: id)
     }
 
 suspend fun setStoredPlaylistCover(
@@ -266,15 +272,18 @@ suspend fun setStoredPlaylistCover(
     playlistMutation {
         val normalized = coverUrl.trim()
         require(normalized.isNotEmpty()) { "Playlist cover must not be empty" }
-        database.withDatabaseTransaction {
-            val entity = database.dao().findPlaylistEntity(id) ?: unsavedRemotePlaylistEntity(id, playlist)
-            database.dao().upsert(
-                entity.copy(
-                    customThumbnailUrl = normalized,
-                    lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                ),
-            )
-        }
+        val entity =
+            database.withDatabaseTransaction {
+                val current =
+                    database.dao().findPlaylistEntity(id)
+                        ?: unsavedRemotePlaylistEntity(id, playlist)
+                current
+                    .copy(
+                        customThumbnailUrl = normalized,
+                        lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                    ).also { database.dao().upsert(it) }
+            }
+        PlaylistChanges.notifyChanged(remotePlaylistId(entity, id) ?: entity.id)
     }
 
 suspend fun uploadStoredPlaylistCover(
@@ -304,6 +313,7 @@ suspend fun uploadStoredPlaylistCover(
                 ),
             )
         }
+        PlaylistChanges.notifyChanged(remoteId)
         effective
     }
 
@@ -348,6 +358,7 @@ suspend fun removeStoredPlaylistCover(
                 ),
             )
         }
+        PlaylistChanges.notifyChanged(remoteId ?: entity.id)
         fallback
     }
 

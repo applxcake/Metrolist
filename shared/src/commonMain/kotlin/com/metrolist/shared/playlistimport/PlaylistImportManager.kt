@@ -648,7 +648,7 @@ class PlaylistImportManager(
                     normalized(song.title) == title &&
                         (
                             artist.isEmpty() || normalized(song.artists.joinToString { it.name }) == artist ||
-                                track.artist.split(',').all { sourceArtist ->
+                                track.artist.split(',').any { sourceArtist ->
                                     song.artists.any { normalized(it.name) == normalized(sourceArtist) }
                                 }
                         ) &&
