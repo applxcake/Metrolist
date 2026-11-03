@@ -98,8 +98,8 @@ internal class IosPlaybackController(
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val audioStorage: IosAudioDownloadManager? = null,
     private val persistenceDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
     private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
+    private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
 ) : PlaybackController {
     override val supportsVideoPlayback = true
     override val supportsCasting = false
@@ -375,6 +375,18 @@ internal class IosPlaybackController(
         scope.launch {
             snapshotFlow { Settings.shared.musicVideoPlaybackEnabled }.distinctUntilChanged().collect { enabled ->
                 if (!enabled) {
+                    videoModeRequestId++
+                    videoModeJob?.cancel()
+                    clearVideoMode()
+                }
+            }
+        }
+        scope.launch {
+            var observedSongId = player.currentSong.value?.id
+            player.currentSong.collect { song ->
+                val songId = song?.id
+                if (songId != observedSongId) {
+                    observedSongId = songId
                     videoModeRequestId++
                     videoModeJob?.cancel()
                     clearVideoMode()

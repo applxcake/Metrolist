@@ -83,9 +83,17 @@ internal actual fun MobileMusicVideoSurface(
             video.close()
         }
     }
-    LaunchedEffect(video, state.positionMs, state.isPlaying, state.isVideoModeActive, state.videoPositionMap, foreground) {
+    LaunchedEffect(
+        video,
+        state.positionMs,
+        state.isPlaying,
+        state.playbackSpeed,
+        state.isVideoModeActive,
+        state.videoPositionMap,
+        foreground,
+    ) {
         val targetPosition = state.videoPositionMap?.mapPosition(state.positionMs) ?: state.positionMs
-        video.synchronize(targetPosition, state.isPlaying && state.isVideoModeActive && foreground)
+        video.synchronize(targetPosition, state.isPlaying && state.isVideoModeActive && foreground, state.playbackSpeed)
     }
     LaunchedEffect(video) {
         while (isActive) {
@@ -148,6 +156,7 @@ private class IosMusicVideoSurfacePlayer(
     fun synchronize(
         positionMs: Long,
         playing: Boolean,
+        playbackSpeed: Float,
     ) {
         if (closed) return
         val currentMs = (CMTimeGetSeconds(player.currentTime()) * 1000.0).toLong()
@@ -156,8 +165,8 @@ private class IosMusicVideoSurfacePlayer(
             val zero = CMTimeMakeWithSeconds(0.0, 600)
             player.seekToTime(target, toleranceBefore = zero, toleranceAfter = zero)
         }
-        if (playing && player.rate == 0f) {
-            player.play()
+        if (playing && player.rate != playbackSpeed) {
+            player.rate = playbackSpeed
         } else if (!playing && player.rate != 0f) {
             player.pause()
         }
