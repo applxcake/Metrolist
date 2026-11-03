@@ -82,6 +82,7 @@ class DesktopCrossfadeProgressTest {
                     },
                     onSongChanged = { _, _ -> },
                     onUnconsumedEof = {},
+                    episodeResumePosition = { _, _ -> 0L },
                     allowed = { allowed },
                 )
             try {
@@ -158,6 +159,7 @@ class DesktopCrossfadeProgressTest {
                     },
                     onSongChanged = { _, _ -> },
                     onUnconsumedEof = {},
+                    episodeResumePosition = { _, _ -> 0L },
                 )
             try {
                 transitions.nearEnd(incoming, gapless = false)

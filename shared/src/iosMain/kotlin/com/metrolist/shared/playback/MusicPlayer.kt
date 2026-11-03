@@ -644,10 +644,11 @@ class MusicPlayer internal constructor(
         resource: PlaybackResource?,
         preservePlaybackInstance: Boolean = false,
         startPlaying: Boolean = true,
+        startPositionMs: Long = 0L,
     ): Boolean {
         pauseOnMute.cancelResume()
         val wasPlaying = wantsPlayback
-        val positionMs = currentPositionMs()
+        val positionMs = if (preservePlaybackInstance) currentPositionMs() else startPositionMs.coerceAtLeast(0L)
         if (!preservePlaybackInstance) _loadError.value = null
 
         val nsUrl =
@@ -685,7 +686,7 @@ class MusicPlayer internal constructor(
             cleanupItemObservers()
             playbackInstanceId = ++nextPlaybackInstanceId
             playbackInstanceFlow.value = playbackInstanceId to song
-            _currentPosition.value = 0L
+            _currentPosition.value = positionMs
         } else {
             if (resourceReloadFallback == null) {
                 player.currentItem?.let { previousItem ->
@@ -782,7 +783,11 @@ class MusicPlayer internal constructor(
         }
         if (!preservePlaybackInstance) isQueueTransitionPending = false
         applyPlaybackVolume()
-        if (preservePlaybackInstance) {
+        if (!preservePlaybackInstance) {
+            wantsPlayback = startPlaying
+            _isPlaying.value = startPlaying
+        }
+        if (preservePlaybackInstance || positionMs > 0L) {
             val generation = ++resourceReloadGeneration
             val instanceId = playbackInstanceId
             if (positionMs > 0L) {
@@ -839,9 +844,10 @@ class MusicPlayer internal constructor(
         song: SongItem,
         resource: PlaybackResource,
         startPlaying: Boolean = true,
+        startPositionMs: Long = 0L,
     ) {
         require(!resource.isSabr && !resource.requireBoundedRange) { "Unsupported iOS playback transport" }
-        play(song, resource.url, resource.headers, resource, startPlaying = startPlaying)
+        play(song, resource.url, resource.headers, resource, startPlaying = startPlaying, startPositionMs = startPositionMs)
     }
 
     fun pause() {

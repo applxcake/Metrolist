@@ -129,6 +129,7 @@ class AndroidDeviceConnectPlaybackTest {
                         { _, _ -> null },
                         { _, _, _, _ -> },
                         {},
+                        episodeResumePosition = { _, _ -> 0L },
                     )
                 queue.transitions = transitions
                 val requested = CompletableDeferred<Unit>()

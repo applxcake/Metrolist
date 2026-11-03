@@ -36,10 +36,12 @@ class EpisodeListeningProgressTest {
     }
 
     @Test
-    fun completionMatchesDesktopResumeThresholds() {
+    fun completionRequiresLessThanThirtySecondsRemaining() {
         val episode = EpisodeListeningProgress("episode", 3600, 3_419_999, true)
         assertFalse(episode.isComplete())
-        assertTrue(episode.copy(playbackPosition = 3_420_000).isComplete())
+        assertFalse(episode.copy(playbackPosition = 3_420_000).isComplete())
+        assertFalse(episode.copy(playbackPosition = 3_570_000).isComplete())
+        assertTrue(episode.copy(playbackPosition = 3_570_001).isComplete())
         assertTrue(episode.copy(playbackPosition = 3_600_000).isComplete())
         assertTrue(episode.copy(playbackPosition = 3_700_000).isComplete())
         val shortEpisode = episode.copy(duration = 300, playbackPosition = 270_000)
@@ -48,6 +50,7 @@ class EpisodeListeningProgressTest {
         assertFalse(episode.copy(duration = -1).isComplete())
         assertFalse(episode.copy(playbackPosition = 0).isComplete())
         assertFalse(episode.copy(playbackPosition = -1).isComplete())
-        assertTrue(episode.copy(duration = -1).isComplete(3500))
+        assertFalse(episode.copy(duration = -1).isComplete(3500))
+        assertTrue(episode.copy(duration = -1).isComplete(3430))
     }
 }

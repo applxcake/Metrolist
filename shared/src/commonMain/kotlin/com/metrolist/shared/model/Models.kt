@@ -49,6 +49,8 @@ data class SongItem(
     override val libraryAddedAt: Long? = null,
     override val libraryUpdatedAt: Long? = null,
     val playlistLocalMappingId: Int? = null,
+    val playbackPositionMs: Long? = null,
+    val playbackProgressPercent: Int? = null,
 ) : YTItem()
 
 val SongItem.artworkExplicitness: Boolean?
@@ -179,6 +181,7 @@ data class EpisodeItem(
     val durationText: String? = null,
     /** Account-wide progress reported by YouTube Music, 0-100. */
     val playbackProgressPercent: Int? = null,
+    val playbackPositionMs: Long? = null,
 ) : YTItem()
 
 fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
@@ -201,6 +204,8 @@ fun EpisodeItem.toSongItem(podcastTitle: String? = null): SongItem =
         podcastId = podcastId,
         libraryAddedAt = libraryAddedAt,
         libraryUpdatedAt = libraryUpdatedAt,
+        playbackPositionMs = playbackPositionMs,
+        playbackProgressPercent = playbackProgressPercent,
     )
 
 @Serializable

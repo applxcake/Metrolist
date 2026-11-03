@@ -159,6 +159,7 @@ class AndroidRadioRepeatTest {
                             { _, _ -> null },
                             { _, _, _, _ -> },
                             {},
+                            episodeResumePosition = { _, _ -> 0L },
                         )
                     if (startRadio) {
                         coordinator.playMix(seed)

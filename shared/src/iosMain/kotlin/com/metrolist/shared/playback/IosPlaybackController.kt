@@ -15,11 +15,14 @@ import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.selectRadioQueueChip
 import com.metrolist.shared.playback.QUEUE_SOURCE_AUTO_MIX
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.storage.IosAudioDownloadManager
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.PlaybackError
@@ -125,6 +128,15 @@ internal class IosPlaybackController(
     }
 
     private val scrobbleManager = ScrobbleManager(scope)
+    private val podcastProgress =
+        PodcastPlaybackProgress(
+            CoroutineScope(scope.coroutineContext + persistenceDispatcher),
+            save = { song, position, duration, metadata ->
+                PodcastLibrary.updatePlaybackPosition(database, song, position, duration, metadata)
+            },
+            onError = { Logger.e("IosPlaybackController", "Failed to persist podcast progress", it) },
+        )
+
     private val persistenceJson =
         Json {
             ignoreUnknownKeys = true
@@ -370,9 +382,11 @@ internal class IosPlaybackController(
                     }
                     task = UIApplication.sharedApplication.beginBackgroundTaskWithName("MetrolistPlaybackCheckpoint") { finish() }
                     val checkpoint = savePlaybackState()
+                    val podcastWrite = podcastProgress.flush()
                     scope.launch {
                         try {
                             checkpoint.await()
+                            podcastWrite?.join()
                         } catch (error: CancellationException) {
                             throw error
                         } catch (_: Exception) {
@@ -385,8 +399,10 @@ internal class IosPlaybackController(
             val terminationObserver =
                 center.addObserverForName(UIApplicationWillTerminateNotification, null, NSOperationQueue.mainQueue) {
                     val checkpoint = savePlaybackState()
+                    val podcastWrite = podcastProgress.flush()
                     runBlocking {
                         runCatching { checkpoint.await() }
+                        podcastWrite?.join()
                     }
                 }
             try {
@@ -481,6 +497,10 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            combine(player.currentSong, player.currentPosition, player.isPlaying) { _, _, _ -> Unit }
+                .collect { updatePodcastProgress() }
+        }
+        scope.launch {
             observePlaybackCheckpoints(player.isPlaying, snapshotFlow { Settings.shared.persistentQueue }) {
                 try {
                     savePlaybackState().await()
@@ -519,7 +539,7 @@ internal class IosPlaybackController(
                     ) {
                         player.currentPositionMs()
                     } else {
-                        0L
+                        null
                     }
                 requestPlayback(request.song, queue, index.coerceAtLeast(0), resumePositionMs)
             }
@@ -635,6 +655,15 @@ internal class IosPlaybackController(
                                     val resource = resolveAudioResource(nextSong)
                                     currentCoroutineContext().ensureActive()
                                     if (nextQueuedSong == null) return@launch
+                                    // Resumed episodes use requestPlayback instead of preload promotion.
+                                    if (nextSong.isPodcast && PodcastLibrary.resumePosition(
+                                            database,
+                                            nextSong,
+                                            durationMs = resource.durationSeconds?.times(1000L) ?: 0L,
+                                        ) > 0L
+                                    ) {
+                                        return@launch
+                                    }
                                     val wrapsQueue = preparedQueueIndex == 0 && expectedIndex == player.songQueue.value.lastIndex
                                     if (player.playbackInstance.value?.first == playbackInstanceId &&
                                         player.currentSong.value?.id == expectedCurrentSongId &&
@@ -1004,7 +1033,7 @@ internal class IosPlaybackController(
         title: String?,
     ) {
         val song = songs.getOrNull(startIndex) ?: return
-        requestPlayback(song, songs, startIndex, startPlaying = false, preserveShuffle = false)
+        requestPlayback(song, songs, startIndex, startPositionMs = 0L, startPlaying = false, preserveShuffle = false)
         val job = resolveJob
         job?.invokeOnCompletion { error ->
             if (error == null && resolveJob === job) {
@@ -1381,7 +1410,7 @@ internal class IosPlaybackController(
         song: SongItem,
         queue: List<SongItem>,
         index: Int,
-        startPositionMs: Long = 0L,
+        startPositionMs: Long? = null,
         startPlaying: Boolean = true,
         preserveShuffle: Boolean = true,
     ) {
@@ -1390,6 +1419,8 @@ internal class IosPlaybackController(
         preResolveJob?.cancel()
         preResolveKey = null
         val generation = ++requestGeneration
+        val initialPosition = startPositionMs ?: 0L
+        val podcastWrite = flushPodcastProgress()
         val previousSong = player.currentSong.value
         val failedResource = player.currentPlaybackResource.value.takeIf { player.loadError.value != null }
         player.suspendForQueueTransition()
@@ -1402,7 +1433,8 @@ internal class IosPlaybackController(
                     setQueue(queue, index)
                 }
             }
-        pendingPlayback.value = PendingPlayback(generation, song, pendingQueue.snapshot(), startPositionMs, startPlaying = startPlaying)
+        pendingPlayback.value =
+            PendingPlayback(generation, song, pendingQueue.snapshot(), initialPosition, startPlaying = startPlaying)
         isShuffled.value = pendingQueue.isShuffled
         playbackError.value = null
         resolveJob =
@@ -1414,6 +1446,18 @@ internal class IosPlaybackController(
                             if (bgTaskId != UIBackgroundTaskInvalid) {
                                 UIApplication.sharedApplication.endBackgroundTask(bgTaskId)
                                 bgTaskId = UIBackgroundTaskInvalid
+                            }
+                        }
+                    podcastWrite?.join()
+                    val resumePosition = PodcastLibrary.resumePosition(database, song, startPositionMs ?: 0L.takeIf { guestLocked })
+                    currentCoroutineContext().ensureActive()
+                    if (generation != requestGeneration) return@launch
+                    pendingPlayback.value =
+                        pendingPlayback.value?.let { pending ->
+                            if (pending.startPositionMs == initialPosition) {
+                                pending.copy(startPositionMs = resumePosition)
+                            } else {
+                                pending
                             }
                         }
                     val failedCachedVideoId = failedResource?.takeIf { it.clientName == "local" }?.videoId
@@ -1445,11 +1489,24 @@ internal class IosPlaybackController(
                     val resource = resolveAudioResource(song, skipCachedAudio = failedCachedVideoId == song.id)
                     currentCoroutineContext().ensureActive()
                     if (generation != requestGeneration) return@launch
+                    if (song.isPodcast && song.duration == null && pendingPlayback.value?.startPositionMs == resumePosition &&
+                        startPositionMs == null && !guestLocked
+                    ) {
+                        val position =
+                            PodcastLibrary.resumePosition(
+                                database,
+                                song,
+                                durationMs =
+                                    resource.durationSeconds?.times(1000L) ?: 0L,
+                            )
+                        currentCoroutineContext().ensureActive()
+                        if (generation != requestGeneration) return@launch
+                        pendingPlayback.value = pendingPlayback.value?.copy(startPositionMs = position)
+                    }
                     val pending = pendingPlayback.value?.takeIf { it.generation == generation } ?: return@launch
-                    player.play(song, resource, startPlaying = pending.startPlaying)
+                    player.play(song, resource, startPlaying = pending.startPlaying, startPositionMs = pending.startPositionMs)
                     check(player.loadError.value == null) { "iOS player rejected playback resource" }
                     player.editQueue { restore(pending.queueSnapshot) }
-                    if (pending.startPositionMs > 0L) player.seekTo(pending.startPositionMs)
                     pendingPlayback.value = null
                     if (previousSong?.id == song.id) scrobbleManager.onPlaybackInstanceStart(song)
                 } catch (error: CancellationException) {
@@ -1518,7 +1575,18 @@ internal class IosPlaybackController(
         }
     }
 
+    private fun updatePodcastProgress() {
+        if (pendingPlayback.value != null || player.playbackInstance.value == null) return
+        podcastProgress.update(player.currentSong.value, player.currentPositionMs(), player.duration.value, player.isPlaying.value)
+    }
+
+    private fun flushPodcastProgress(): Job? {
+        updatePodcastProgress()
+        return podcastProgress.flush()
+    }
+
     private fun savePlaybackState(): CompletableDeferred<Unit> {
+        flushPodcastProgress()
         if (!Settings.shared.persistentQueue) {
             return submitCheckpoint(null)
         }

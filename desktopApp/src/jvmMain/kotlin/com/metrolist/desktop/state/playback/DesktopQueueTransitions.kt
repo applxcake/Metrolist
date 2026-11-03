@@ -1,6 +1,7 @@
 package com.metrolist.desktop.state.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.playbackFadeThroughGains
@@ -27,6 +28,7 @@ internal class DesktopQueueTransitions(
     private val fetch: suspend (SongItem) -> PlaybackResource?,
     private val onSongChanged: (SongItem, PlaybackResource) -> Unit,
     private val onUnconsumedEof: () -> Unit,
+    private val episodeResumePosition: suspend (SongItem, Long) -> Long,
     private val allowed: () -> Boolean = { true },
 ) {
     private var crossfadeJob: Job? = null
@@ -148,6 +150,8 @@ internal class DesktopQueueTransitions(
             scope.launch {
                 val resource = withContext(Dispatchers.IO) { fetch(next) } ?: return@launch
                 if (!allowed() || !hasCurrentTarget() || player.currentPlaybackInstanceId != instanceId) return@launch
+                // Resume through the normal request so preload promotion cannot start the episode at zero.
+                if (next.isPodcast && episodeResumePosition(next, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) return@launch
                 val context = currentCoroutineContext()
                 val token =
                     withContext(Dispatchers.IO) {

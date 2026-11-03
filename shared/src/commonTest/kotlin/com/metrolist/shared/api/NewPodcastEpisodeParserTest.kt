@@ -1,6 +1,7 @@
 package com.metrolist.shared.api
 
 import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.toSongItem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -196,7 +197,27 @@ class NewPodcastEpisodeParserTest {
                     ).jsonObject
             val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
             assertEquals(expected, episode.playbackProgressPercent)
+            assertEquals(expected, episode.toSongItem().playbackProgressPercent)
             assertEquals(960L, episode.duration)
+        }
+    }
+
+    @Test
+    fun parsesWatchResumePointWithoutChangingEpisodeId() {
+        val renderer = """{
+            "onTap": {"watchEndpoint": {"videoId": "episode-id", "startTimeSeconds": 2813,
+                "watchEndpointMusicSupportedConfigs": {"watchEndpointMusicConfig": {"musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+            "title": {"runs": [{"text": "Episode"}]},
+            "playbackProgress": {"musicPlaybackProgressRenderer": {"playbackProgressPercentage": 39,
+                "durationText": {"runs": [{"text": "2 hr"}]}}}
+        }"""
+        for (wrapper in listOf("musicMultiRowListItemRenderer", "musicTwoRowItemRenderer")) {
+            val item = Json.parseToJsonElement("{\"$wrapper\":$renderer}").jsonObject
+            val episode = YouTubeResponseParser.parseItem(item) as EpisodeItem
+            val song = episode.toSongItem()
+            assertEquals("episode-id", song.id)
+            assertEquals(2_813_000L, song.playbackPositionMs)
+            assertEquals(39, song.playbackProgressPercent)
         }
     }
 }

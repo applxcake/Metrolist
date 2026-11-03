@@ -25,4 +25,4 @@ fun isEpisodeComplete(
     durationMs: Long,
 ): Boolean =
     positionMs != null && positionMs > 0L && durationMs > 0L &&
-        (durationMs - positionMs < 30_000L || positionMs >= durationMs * 95L / 100L)
+        durationMs - positionMs < 30_000L
