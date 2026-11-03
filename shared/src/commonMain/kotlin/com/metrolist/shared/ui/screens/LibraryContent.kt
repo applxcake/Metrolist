@@ -3,6 +3,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -29,7 +31,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
@@ -100,13 +101,14 @@ import com.metrolist.shared.settings.LibrarySorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.settings.moveLibraryItems
 import com.metrolist.shared.settings.orderLibraryItems
-import com.metrolist.shared.settings.swapLibraryItems
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
+import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
@@ -125,6 +127,9 @@ import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ScrollMoveMode
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 enum class LibraryFilter {
     TRACKS,
@@ -156,8 +161,6 @@ data class LibraryContentText(
     val list: String,
     val artist: String,
     val loading: String,
-    val moveUp: String,
-    val moveDown: String,
     val search: String,
     val searchPlaceholder: String,
     val searchNoResults: String,
@@ -235,6 +238,8 @@ fun LibraryContent(
                 emptyList()
             }
         }
+    var reorderOrder by remember(manualOrder) { mutableStateOf(manualOrder) }
+    val reorderEnabled = effectiveSortType == LibrarySortType.MANUAL && searchQuery.isBlank()
     val presentationInput =
         LibraryPresentationInput(
             items,
@@ -296,13 +301,45 @@ fun LibraryContent(
     }
     Box(modifier.fillMaxSize()) {
         // A header-only first measure would clamp the restored scroll position before items arrive.
-        val searchedItems = preparedItems
-        if (searchedItems == null) {
+        val prepared = preparedItems
+        if (prepared == null) {
             ContainedLoadingIndicator(Modifier.align(Alignment.Center))
             return@Box
         }
+        // Presentation prepares off-thread; drag moves must update the layout immediately.
+        val searchedItems =
+            remember(prepared, reorderEnabled, reorderOrder) {
+                if (reorderEnabled) orderLibraryItems(prepared, reorderOrder) else prepared
+            }
+
+        fun moveItem(
+            from: YTItem,
+            to: YTItem,
+        ) {
+            reorderOrder =
+                moveLibraryItems(
+                    orderableItems,
+                    searchedItems,
+                    reorderOrder,
+                    HiddenLibraryItem.from(from).key,
+                    HiddenLibraryItem.from(to).key,
+                )
+            onManualOrderChange(reorderOrder)
+        }
         // Dispose the previous layout and its animations before measuring the new column widths.
         key(isGridView) {
+            val reorderState =
+                rememberReorderableLazyGridState(
+                    scrollState,
+                    scrollThresholdPadding = PaddingValues(top = topPadding, bottom = bottomPadding + extraBottomPadding),
+                    scrollMoveMode = ScrollMoveMode.INSERT,
+                ) { from, to ->
+                    if (reorderEnabled) {
+                        val fromItem = searchedItems.firstOrNull { it.libraryReorderKey == from.key }
+                        val toItem = searchedItems.firstOrNull { it.libraryReorderKey == to.key }
+                        if (fromItem != null && toItem != null) moveItem(fromItem, toItem)
+                    }
+                }
             DragScrollableGrid(
                 columns =
                     if (!isGridView) {
@@ -408,12 +445,19 @@ fun LibraryContent(
                 } else {
                     items(
                         count = searchedItems.size,
-                        key = { index -> "${searchedItems[index]::class.simpleName}_${searchedItems[index].id}" },
+                        key = { index -> searchedItems[index].libraryReorderKey },
                         contentType = { index -> searchedItems[index]::class },
                         span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                     ) { index ->
                         val item = searchedItems[index]
-                        Box(Modifier.animateItem()) {
+
+                        fun moveTo(targetIndex: Int): (() -> Unit)? =
+                            searchedItems
+                                .getOrNull(targetIndex)
+                                ?.takeIf { targetIndex != index }
+                                ?.let { { moveItem(item, it) } }
+                        ReorderableItem(reorderState, key = item.libraryReorderKey, enabled = reorderEnabled) {
+                            val dragHandleModifier = Modifier.longPressDraggableHandle(enabled = reorderEnabled)
                             itemContainer(
                                 HiddenLibraryItem.from(item),
                                 item,
@@ -426,34 +470,20 @@ fun LibraryContent(
                                     isCurrent = item is SongItem && item.id == currentSongId,
                                     isPlaying = isPlaying,
                                     onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
-                                    onMoveUp =
-                                        if (sortType == LibrarySortType.MANUAL && searchQuery.isBlank() && index > 0) {
-                                            {
-                                                onManualOrderChange(
-                                                    swapLibraryItems(
-                                                        orderableItems,
-                                                        manualOrder,
-                                                        HiddenLibraryItem.from(item).key,
-                                                        HiddenLibraryItem.from(searchedItems[index - 1]).key,
-                                                    ),
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    onMoveDown =
-                                        if (sortType == LibrarySortType.MANUAL &&
-                                            searchQuery.isBlank() &&
-                                            index < searchedItems.lastIndex
-                                        ) {
-                                            {
-                                                onManualOrderChange(
-                                                    swapLibraryItems(
-                                                        orderableItems,
-                                                        manualOrder,
-                                                        HiddenLibraryItem.from(item).key,
-                                                        HiddenLibraryItem.from(searchedItems[index + 1]).key,
-                                                    ),
+                                    reorderHandle =
+                                        if (reorderEnabled && searchedItems.size > 1) {
+                                            { modifier ->
+                                                ReorderMenu(
+                                                    onMoveUp = moveTo(index - 1),
+                                                    onMoveDown = moveTo(index + 1),
+                                                    onMoveToTop = moveTo(0),
+                                                    onMoveToBottom = moveTo(searchedItems.lastIndex),
+                                                    modifier =
+                                                        modifier.background(
+                                                            MaterialTheme.colorScheme.surfaceContainer,
+                                                            CircleShape,
+                                                        ),
+                                                    dragHandleModifier = dragHandleModifier,
                                                 )
                                             }
                                         } else {
@@ -761,8 +791,7 @@ private fun LibraryItem(
     text: LibraryContentText,
     item: YTItem,
     isGridView: Boolean,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
+    reorderHandle: (@Composable (Modifier) -> Unit)? = null,
     onAlbumPlay: (() -> Unit)? = null,
     isCurrent: Boolean,
     isPlaying: Boolean,
@@ -796,22 +825,20 @@ private fun LibraryItem(
             ?.takeIf { it.isLocal && it.customThumbnail.isNullOrBlank() }
             ?.artworkThumbnails
     if (isGridView) {
-        Column {
-            Box {
-                GridCard(
-                    title = item.displayTitle,
-                    subtitle = subtitle,
-                    thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
-                    localArtwork = localArtwork,
-                    isPlaylistArtwork = item is PlaylistItem,
-                    icon = null,
-                    artistId = artistId,
-                    artworkOverlay = artworkOverlay,
-                    artworkAspectRatio = item.thumbnailAspectRatio,
-                )
-                if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
-            }
-            ManualOrderControls(text, onMoveUp, onMoveDown, isGridView = true)
+        Box {
+            GridCard(
+                title = item.displayTitle,
+                subtitle = subtitle,
+                thumbnail = (item as? PlaylistItem)?.customThumbnail ?: item.displayThumbnailUrl,
+                localArtwork = localArtwork,
+                isPlaylistArtwork = item is PlaylistItem,
+                icon = null,
+                artistId = artistId,
+                artworkOverlay = artworkOverlay,
+                artworkAspectRatio = item.thumbnailAspectRatio,
+            )
+            if (isDownloaded) DownloadedCollectionIcon(Modifier.align(Alignment.TopEnd).padding(8.dp))
+            reorderHandle?.invoke(Modifier.align(Alignment.TopStart))
         }
     } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -829,34 +856,13 @@ private fun LibraryItem(
                 )
             }
             if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
-            ManualOrderControls(text, onMoveUp, onMoveDown, isGridView = false)
+            reorderHandle?.invoke(Modifier)
         }
     }
 }
 
-@Composable
-private fun ManualOrderControls(
-    text: LibraryContentText,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-    isGridView: Boolean,
-) {
-    if (onMoveUp == null && onMoveDown == null) return
-    Row(horizontalArrangement = Arrangement.End) {
-        IconButton(onClick = onMoveUp ?: {}, enabled = onMoveUp != null, shapes = IconButtonDefaults.shapes()) {
-            Icon(
-                if (isGridView) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft else MetrolistIcons.Outlined.KeyboardArrowUp,
-                contentDescription = text.moveUp,
-            )
-        }
-        IconButton(onClick = onMoveDown ?: {}, enabled = onMoveDown != null, shapes = IconButtonDefaults.shapes()) {
-            Icon(
-                if (isGridView) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight else MetrolistIcons.Outlined.KeyboardArrowDown,
-                contentDescription = text.moveDown,
-            )
-        }
-    }
-}
+private val YTItem.libraryReorderKey: String
+    get() = "${this::class.simpleName}_$id"
 
 internal fun List<YTItem>.filterForLibrary(
     filter: LibraryFilter?,

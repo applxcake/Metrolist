@@ -108,7 +108,7 @@ import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
-/** Square list/card thumbnail size, or 16:9 for video songs. */
+/** Use the shared artwork footprint for player and list thumbnails. */
 fun Modifier.songThumbSize(
     song: SongItem?,
     squareSize: Dp,

@@ -40,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
 import com.metrolist.innertubex.models.response.AccountsListResponse
+import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.accountDiscoveryAction
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
@@ -49,6 +51,7 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_youtube_channel
 import com.metrolist.shared.generated.resources.choose_youtube_channel_description
+import com.metrolist.shared.generated.resources.complete_sign_in
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.login_failed_with_error
@@ -99,6 +102,7 @@ private enum class IosLoginStage {
     AUTHENTICATING,
     CHECKING_ACCOUNTS,
     SELECTING_ACCOUNT,
+    BROWSING_ACCOUNTS,
     SWITCHING_ACCOUNT,
     COMPLETING,
 }
@@ -204,12 +208,20 @@ internal fun IosLoginScreen(
                     Logger.w("IosLogin", "Account discovery failed type=${error::class.simpleName}")
                     emptyList()
                 }
-            if (availableAccounts.size > 1) {
-                accounts = availableAccounts
-                selectedAccount = availableAccounts.firstOrNull { it.isSelected } ?: availableAccounts.first()
-                stage = IosLoginStage.SELECTING_ACCOUNT
-            } else {
-                finalizeLogin(authData)
+            when (accountDiscoveryAction(availableAccounts.size, isSwitchingChannel)) {
+                AccountDiscoveryAction.SELECT_ACCOUNT -> {
+                    accounts = availableAccounts
+                    selectedAccount = availableAccounts.firstOrNull { it.isSelected } ?: availableAccounts.first()
+                    stage = IosLoginStage.SELECTING_ACCOUNT
+                }
+
+                AccountDiscoveryAction.BROWSE_ACCOUNTS -> {
+                    stage = IosLoginStage.BROWSING_ACCOUNTS
+                }
+
+                AccountDiscoveryAction.COMPLETE_LOGIN -> {
+                    finalizeLogin(authData)
+                }
             }
         }
     }
@@ -254,6 +266,18 @@ internal fun IosLoginScreen(
                     }
                 },
                 actions = {
+                    if (stage == IosLoginStage.BROWSING_ACCOUNTS) {
+                        TextButton(
+                            onClick = {
+                                val url = webView?.URL
+                                if (url?.scheme == "https" && url.host == "music.youtube.com") {
+                                    extractAndContinue(switchingAccount = true)
+                                }
+                            },
+                            enabled = !isLoading,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.complete_sign_in)) }
+                    }
                     TextButton(
                         onClick = {
                             scope.cancel()

@@ -328,7 +328,7 @@ class Settings(
     var playerType by preference(PlayerType.MODERN)
     var miniPlayerType by preference(MiniPlayerType.MODERN)
     var useRoundedRectPlayButton by preference(false)
-    var cropAlbumArt by preference(false)
+    var cropAlbumArt by preference(true)
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)

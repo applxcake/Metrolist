@@ -1159,7 +1159,7 @@ private fun SearchResultsList(
                                         onMixClick = onMixClick,
                                         itemContainer = itemContainer,
                                         onAlbumPlay = onAlbumPlay,
-                                        isTopResults = index == 0,
+                                        isTopResults = summary.isTopResult,
                                         isWide = isWide,
                                     )
                                 }
@@ -1502,7 +1502,7 @@ private fun TopResultCard(
                                     ) {
                                         if (mainItem.thumbnail != null) {
                                             AsyncImage(
-                                                url = mainItem.thumbnail,
+                                                url = mainItem.displayThumbnailUrl,
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop,
                                             )
@@ -1882,7 +1882,7 @@ private fun SearchResultGroup(
             SectionHeader(title = title, isWide = isWide)
         }
 
-        if (title != null && items.isVideoShelf()) {
+        if (!isTopResults && title != null && items.isVideoShelf()) {
             VideoShelf(
                 items = items,
                 onItemClick = onItemClick,

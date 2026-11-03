@@ -10,3 +10,22 @@ fun AccountsListResponse.Account.selectionDataSyncId(currentDataSyncId: String):
         ?.takeIf(String::isNotBlank)
         ?: dataSyncId?.let(::sanitizeDataSyncId)?.takeIf(String::isNotBlank)
         ?: pageId?.takeIf(String::isNotBlank)
+
+enum class AccountDiscoveryAction {
+    SELECT_ACCOUNT,
+    BROWSE_ACCOUNTS,
+    COMPLETE_LOGIN,
+}
+
+fun accountDiscoveryAction(
+    accountCount: Int,
+    isSwitchingChannel: Boolean,
+): AccountDiscoveryAction =
+    when {
+        accountCount > 1 -> AccountDiscoveryAction.SELECT_ACCOUNT
+
+        // Keep switching interactive when discovery finds no alternative or fails.
+        isSwitchingChannel -> AccountDiscoveryAction.BROWSE_ACCOUNTS
+
+        else -> AccountDiscoveryAction.COMPLETE_LOGIN
+    }

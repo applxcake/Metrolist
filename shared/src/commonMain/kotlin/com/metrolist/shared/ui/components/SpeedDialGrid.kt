@@ -95,7 +95,6 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.displayThumbnailUrl
-import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -350,28 +349,12 @@ fun SpeedDialGridItem(
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
     ) {
         if (item.thumbnail != null) {
-            val aspectRatio = item.thumbnailAspectRatio
-            if (aspectRatio == 1f) {
-                AsyncImage(
-                    url = item.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(artworkShape),
-                )
-            } else {
-                // Videos keep their 16:9 frame inside the square tile so they stay recognizable.
-                Box(
-                    modifier = Modifier.fillMaxSize().clip(artworkShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        url = item.displayThumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(aspectRatio),
-                    )
-                }
-            }
+            AsyncImage(
+                url = item.displayThumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(artworkShape),
+            )
         }
 
         Box(

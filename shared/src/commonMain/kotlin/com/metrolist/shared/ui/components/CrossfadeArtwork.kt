@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -32,6 +33,7 @@ import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.player.LocalPlayerTrackArtwork
 
 /** Artwork that fades between the playing and the upcoming track while a crossfade is in progress. */
 @Composable
@@ -73,6 +75,28 @@ private fun LoadingArtwork(
     modifier: Modifier,
     animate: Boolean = true,
 ) {
+    val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == url }
+    if (prepared != null) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            val bitmap = prepared.bitmap
+            if (bitmap != null) {
+                Image(
+                    painter = remember(bitmap) { BitmapPainter(bitmap) },
+                    contentDescription = contentDescription,
+                    contentScale = contentScale,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.MusicNote,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        return
+    }
     val context = LocalPlatformContext.current
     val sizeResolver = rememberConstraintsSizeResolver()
     val decodeScale = if (contentScale == ContentScale.Fit || contentScale == ContentScale.Inside) Scale.FIT else Scale.FILL

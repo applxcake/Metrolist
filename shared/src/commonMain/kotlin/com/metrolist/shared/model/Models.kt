@@ -430,8 +430,8 @@ val SongItem.canSwitchToAudioTrack: Boolean
             !isPodcast
 
 /**
- * Video preview thumbnail for video songs, else the standard square artwork. hqdefault is letterboxed 4:3 and only
- * looks right cropped to 16:9; the square style (UI enhancements) crops the bar-free mqdefault frame instead.
+ * Use the bar-free video frame for cropping artwork and for dedicated video shelves.
+ * The hqdefault source includes letterboxing in its pixels.
  */
 val SongItem.previewThumbnailUrl: String?
     get() =
@@ -441,12 +441,11 @@ val SongItem.previewThumbnailUrl: String?
             thumbnail
         }
 
-/** Aspect ratio for preview cards/lists: 16:9 for video songs and 1:1 for other items. */
+/** Artwork stays square regardless of media type; dedicated video surfaces set their own ratio. */
 val SongItem.previewAspectRatio: Float
-    get() =
-        if (isVideoSong) 16f / 9f else 1f
+    get() = 1f
 
-/** Aspect ratio of an item's artwork in cards and lists: 16:9 for videos, 1:1 for everything else. */
+/** Square artwork footprint for cards and lists. */
 val YTItem.thumbnailAspectRatio: Float
     get() = (this as? SongItem)?.previewAspectRatio ?: 1f
 

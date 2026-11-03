@@ -492,7 +492,7 @@ private fun EpisodeRow(
                         url = episode.thumbnail,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.width(64.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)),
+                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(6.dp)),
                     )
                     SongThumbnailPlayingIndicator(
                         isActive = isActive && !Settings.shared.uiEnhancements,

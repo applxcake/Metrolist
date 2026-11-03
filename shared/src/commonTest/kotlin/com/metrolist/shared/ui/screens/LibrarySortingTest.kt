@@ -4,7 +4,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.HiddenLibraryItem
-import com.metrolist.shared.settings.swapLibraryItems
+import com.metrolist.shared.settings.moveLibraryItems
 import com.metrolist.shared.viewmodels.libraryAccountKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,8 +18,15 @@ class LibrarySortingTest {
         val playlists = listOf(playlist("a", "Alpha"), playlist("b", "Beta"))
         val items = playlists + listOf(first, second)
         val collectionOrder =
-            swapLibraryItems(items, "", HiddenLibraryItem.from(playlists[0]).key, HiddenLibraryItem.from(playlists[1]).key)
-        val trackOrder = swapLibraryItems(items, collectionOrder, HiddenLibraryItem.from(first).key, HiddenLibraryItem.from(second).key)
+            moveLibraryItems(items, playlists, "", HiddenLibraryItem.from(playlists[0]).key, HiddenLibraryItem.from(playlists[1]).key)
+        val trackOrder =
+            moveLibraryItems(
+                items,
+                listOf(first, second),
+                collectionOrder,
+                HiddenLibraryItem.from(first).key,
+                HiddenLibraryItem.from(second).key,
+            )
 
         fun prepare(filter: LibraryFilter?) =
             prepareLibraryItems(items, filter, emptySet(), LibrarySortType.MANUAL, trackOrder, SortDirection.ASCENDING, "", emptyList())

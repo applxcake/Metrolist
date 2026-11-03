@@ -44,7 +44,9 @@ import com.metrolist.desktop.ui.components.WebViewUnavailableContent
 import com.metrolist.desktop.ui.components.rememberLinuxWebKitAvailable
 import com.metrolist.desktop.utils.prepareDesktopWebViewDataDirectory
 import com.metrolist.innertubex.models.response.AccountsListResponse
+import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.accountDiscoveryAction
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account_picker_subtitle
@@ -110,6 +112,7 @@ private enum class LoginStage {
     Authenticating,
     CheckingAccounts,
     SelectingAccount,
+    BrowsingAccounts,
     SwitchingAccount,
     Completing,
 }
@@ -582,13 +585,21 @@ private fun WebViewContent(
                 emptyList()
             }
 
-        if (accounts.size > 1) {
-            pendingAuthData = authData
-            pendingAccounts = accounts
-            selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
-            loginStage = LoginStage.SelectingAccount
-        } else {
-            finalizeLogin(authData)
+        when (accountDiscoveryAction(accounts.size, isSwitchingChannel)) {
+            AccountDiscoveryAction.SELECT_ACCOUNT -> {
+                pendingAuthData = authData
+                pendingAccounts = accounts
+                selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
+                loginStage = LoginStage.SelectingAccount
+            }
+
+            AccountDiscoveryAction.BROWSE_ACCOUNTS -> {
+                loginStage = LoginStage.BrowsingAccounts
+            }
+
+            AccountDiscoveryAction.COMPLETE_LOGIN -> {
+                finalizeLogin(authData)
+            }
         }
     }
 
@@ -645,7 +656,10 @@ private fun WebViewContent(
                 ContainedLoadingIndicator()
             } else {
                 Button(
-                    onClick = { completionAttempt++ },
+                    onClick = {
+                        if (loginStage == LoginStage.BrowsingAccounts) loginStage = LoginStage.SwitchingAccount
+                        completionAttempt++
+                    },
                     enabled = loginStage != LoginStage.SelectingAccount,
                     shapes = ButtonDefaults.shapes(),
                 ) {

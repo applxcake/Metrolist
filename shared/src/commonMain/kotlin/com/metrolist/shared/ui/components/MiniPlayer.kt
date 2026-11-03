@@ -93,6 +93,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -224,7 +225,7 @@ fun MiniPlayer(
         Box(modifier = Modifier.fillMaxSize()) {
             if (useBlur) {
                 AsyncImage(
-                    url = song.thumbnail,
+                    url = song.previewThumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().blur(24.dp),
                     contentScale = ContentScale.Crop,
@@ -257,8 +258,7 @@ fun MiniPlayer(
                         contentAlignment = Alignment.Center,
                         modifier =
                             Modifier
-                                .width(if (isVideoSong) 70.dp else 48.dp)
-                                .height(48.dp)
+                                .size(48.dp)
                                 .drawWithCache {
                                     val strokeWidthPx = 3.dp.toPx()
                                     val inset = strokeWidthPx / 2
@@ -307,11 +307,11 @@ fun MiniPlayer(
                                 .clickable(enabled = playbackEnabled, role = Role.Button, onClick = onTogglePlay),
                     ) {
                         AsyncImage(
-                            url = song.thumbnail,
+                            url = song.previewThumbnailUrl,
                             contentDescription = null,
                             modifier =
                                 if (isVideoSong) {
-                                    Modifier.width(64.dp).height(36.dp).clip(RoundedCornerShape(6.dp))
+                                    Modifier.size(38.dp).clip(RoundedCornerShape(6.dp))
                                 } else {
                                     Modifier.size(38.dp).clip(CircleShape)
                                 },
@@ -329,11 +329,7 @@ fun MiniPlayer(
                                 modifier =
                                     (
                                         if (isVideoSong) {
-                                            Modifier
-                                                .width(
-                                                    64.dp,
-                                                ).height(36.dp)
-                                                .clip(RoundedCornerShape(6.dp))
+                                            Modifier.size(38.dp).clip(RoundedCornerShape(6.dp))
                                         } else {
                                             Modifier.size(38.dp).clip(CircleShape)
                                         }
@@ -401,14 +397,9 @@ fun MiniPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AsyncImage(
-                        url = song.thumbnail,
+                        url = song.previewThumbnailUrl,
                         contentDescription = null,
-                        modifier =
-                            if (isVideoSong) {
-                                Modifier.width(78.dp).height(44.dp).clip(RoundedCornerShape(4.dp))
-                            } else {
-                                Modifier.size(44.dp).clip(RoundedCornerShape(4.dp))
-                            },
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)),
                         contentScale = ContentScale.Crop,
                     )
 

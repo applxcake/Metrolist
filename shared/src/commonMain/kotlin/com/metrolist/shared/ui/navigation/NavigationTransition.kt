@@ -6,6 +6,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -44,14 +45,18 @@ val LocalNavOverlayCoordinates = staticCompositionLocalOf<NavOverlayCoordinates?
 /** The enter/exit scope of the destination being composed. */
 val LocalNavVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 
-/** The one screen transition used for every push, pop and predictive back, driven by the theme's Expressive [MotionScheme]. */
+/** Fade through between destinations, with scale driven by the theme's Expressive [MotionScheme]. */
 @Immutable
 class NavigationMotion internal constructor(
     private val scheme: MotionScheme,
 ) {
+    internal val fadeOutSpec = tween<Float>(durationMillis = 90)
+    internal val fadeInSpec = tween<Float>(durationMillis = 220, delayMillis = fadeOutSpec.durationMillis)
+
     fun transition(): ContentTransform =
-        (scaleIn(scheme.fastSpatialSpec(), initialScale = 0.96f) + fadeIn(scheme.fastEffectsSpec()))
-            .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(scheme.fastEffectsSpec()))
+        // Keep the outgoing title and grid invisible before the incoming page starts to appear.
+        (scaleIn(scheme.fastSpatialSpec(), initialScale = 0.96f) + fadeIn(fadeInSpec))
+            .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(fadeOutSpec))
 }
 
 @Composable

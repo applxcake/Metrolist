@@ -1,0 +1,109 @@
+package com.metrolist.shared.ui.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import coil3.Image
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.size.Scale
+import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
+import com.metrolist.shared.ui.utils.toImageBitmap
+import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.withContext
+
+internal data class PlayerTrackArtwork(
+    val url: String?,
+    val image: Image? = null,
+    val bitmap: ImageBitmap? = null,
+)
+
+internal data class PlayerTrackPresentation(
+    val song: SongUiModel? = null,
+    val artwork: PlayerTrackArtwork = PlayerTrackArtwork(null),
+)
+
+internal val LocalPlayerTrackArtwork = compositionLocalOf<PlayerTrackArtwork?> { null }
+
+// Publish metadata and decoded artwork together; a cancelled skip must never publish its result.
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(load: suspend (String) -> PlayerTrackArtwork): Flow<PlayerTrackPresentation> {
+    val artwork =
+        map { it?.displayThumbnail }.distinctUntilChanged().mapLatest { url ->
+            if (url.isNullOrBlank()) {
+                PlayerTrackArtwork(url)
+            } else {
+                try {
+                    load(url)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    PlayerTrackArtwork(url)
+                }
+            }
+        }
+    return combine(this, artwork) { song, loaded ->
+        if (song?.displayThumbnail == loaded.url) PlayerTrackPresentation(song, loaded) else null
+    }.filterNotNull()
+}
+
+@Composable
+internal fun rememberPlayerTrackPresentation(
+    songs: Flow<SongUiModel?>,
+    size: IntSize,
+    adjacentArtworkUrls: List<String>,
+    isScreenVisible: Boolean,
+): PlayerTrackPresentation {
+    val context = LocalPlatformContext.current
+    val presentations =
+        remember(songs, context, size) {
+            songs.withPlayerTrackArtwork { url ->
+                withContext(Dispatchers.IO) {
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
+                            .scale(Scale.FILL)
+                            .build()
+                    val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
+                    PlayerTrackArtwork(url, image, image?.toImageBitmap())
+                }
+            }
+        }
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val active = isScreenVisible && lifecycleState == Lifecycle.State.RESUMED
+    val presentation by produceState(PlayerTrackPresentation(), presentations, active) {
+        if (active) presentations.collect { value = it }
+    }
+    val request =
+        remember(context, presentation.artwork.url, size) {
+            ImageRequest
+                .Builder(context)
+                .data(presentation.artwork.url)
+                .size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1))
+                .scale(Scale.FILL)
+                .build()
+        }
+    PrefetchPlayerArtwork(request, size, adjacentArtworkUrls.takeIf { active }.orEmpty())
+    return presentation
+}

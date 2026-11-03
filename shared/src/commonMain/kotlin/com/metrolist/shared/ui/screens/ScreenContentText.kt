@@ -53,8 +53,6 @@ import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.mood_and_genres
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.most_viewed_videos
-import com.metrolist.shared.generated.resources.move_down
-import com.metrolist.shared.generated.resources.move_up
 import com.metrolist.shared.generated.resources.my_top_100
 import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.new_label
@@ -185,8 +183,6 @@ fun libraryContentText() =
         list = stringResource(Res.string.list_view),
         artist = stringResource(Res.string.artist),
         loading = stringResource(Res.string.loading),
-        moveUp = stringResource(Res.string.move_up),
-        moveDown = stringResource(Res.string.move_down),
         search = stringResource(Res.string.search),
         searchPlaceholder = stringResource(Res.string.search_library),
         searchNoResults = stringResource(Res.string.search_no_results),

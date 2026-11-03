@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,10 @@ internal fun PlayerBackgroundArtwork(
     artworkCrossfade: PlayerArtworkCrossfade,
     content: @Composable (String) -> Unit,
 ) {
+    if (LocalPlayerTrackArtwork.current?.url == thumbnailUrl && artworkCrossfade.nextArtworkUrl == null) {
+        content(thumbnailUrl)
+        return
+    }
     val transitionState = remember { SeekableTransitionState(thumbnailUrl) }
     val transition = rememberTransition(transitionState)
     LaunchedEffect(thumbnailUrl, artworkCrossfade.nextArtworkUrl, artworkCrossfade.progress) {
@@ -272,9 +277,11 @@ internal fun FullscreenThumbnailBackground(
         return
     }
 
-    var coverReady by remember(animatedCoverUrl) { mutableStateOf(false) }
+    var coverReady by remember(thumbnailUrl, animatedCoverUrl) { mutableStateOf(false) }
     var canvasFrame by remember(thumbnailUrl, animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
-    val videoVisible by animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
+    val videoVisible by key(thumbnailUrl, canvasKey, animatedCoverUrl) {
+        animateFloatAsState(if (canvasReady || coverReady) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
+    }
     val hasVideo = animatedCoverUrl != null || canvasContent != null
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
     val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
@@ -605,6 +612,7 @@ private fun rememberFullscreenArtworkBitmap(
     thumbnailUrl: String,
     targetSize: IntSize,
 ): ImageBitmap? {
+    LocalPlayerTrackArtwork.current?.takeIf { it.url == thumbnailUrl }?.let { return it.bitmap }
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
 

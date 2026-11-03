@@ -14,29 +14,38 @@ fun orderLibraryItems(
     return items.withIndex().sortedBy { positions[HiddenLibraryItem.from(it.value).key] ?: Int.MAX_VALUE }.map { it.value }
 }
 
-fun swapLibraryItems(
+fun moveLibraryItems(
     items: List<YTItem>,
+    visibleItems: List<YTItem>,
     storedOrder: String,
-    first: HiddenLibraryItemKey,
-    second: HiddenLibraryItemKey,
-): String = swapLibraryOrder(items.map { HiddenLibraryItem.from(it).key }, storedOrder, first, second)
-
-internal fun swapLibraryOrder(
-    available: List<HiddenLibraryItemKey>,
-    storedOrder: String,
-    first: HiddenLibraryItemKey,
-    second: HiddenLibraryItemKey,
+    from: HiddenLibraryItemKey,
+    to: HiddenLibraryItemKey,
 ): String =
-    encodeLibraryOrder(
-        normalizedLibraryOrder(available, storedOrder).toMutableList().apply {
-            val firstIndex = indexOf(first)
-            val secondIndex = indexOf(second)
-            if (firstIndex >= 0 && secondIndex >= 0) {
-                this[firstIndex] = second
-                this[secondIndex] = first
-            }
-        },
+    moveLibraryOrder(
+        items.map { HiddenLibraryItem.from(it).key },
+        visibleItems.map { HiddenLibraryItem.from(it).key }.toSet(),
+        storedOrder,
+        from,
+        to,
     )
+
+internal fun moveLibraryOrder(
+    available: List<HiddenLibraryItemKey>,
+    visible: Set<HiddenLibraryItemKey>,
+    storedOrder: String,
+    from: HiddenLibraryItemKey,
+    to: HiddenLibraryItemKey,
+): String {
+    val order = normalizedLibraryOrder(available, storedOrder)
+    val moved = order.filter { it in visible }.toMutableList()
+    val fromIndex = moved.indexOf(from)
+    val toIndex = moved.indexOf(to)
+    if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return storedOrder
+    moved.add(toIndex, moved.removeAt(fromIndex))
+    val reordered = moved.iterator()
+    // Keep hidden items and other categories in their existing slots.
+    return encodeLibraryOrder(order.map { if (it in visible) reordered.next() else it })
+}
 
 internal fun normalizedLibraryOrder(
     available: List<HiddenLibraryItemKey>,

@@ -48,6 +48,22 @@ class ContentFiltersTest {
     }
 
     @Test
+    fun squareArtworkDoesNotChangeVideoShelfClassificationOrThumbnailSources() {
+        val video = musicVideo.copy(thumbnail = "https://i.ytimg.com/vi/omv/hqdefault.jpg")
+        val portrait = cleanSong.copy(thumbnail = "https://example.com/portrait.jpg")
+        val items = listOf(video, portrait, artistVideo, podcastEpisode, podcast, episode, explicitAlbum)
+
+        for (item in items) {
+            assertEquals(1f, item.thumbnailAspectRatio, item.id)
+            if (item is SongItem) assertEquals(1f, item.previewAspectRatio, item.id)
+        }
+        assertEquals("https://i.ytimg.com/vi/omv/mqdefault.jpg", video.displayThumbnailUrl)
+        assertEquals(portrait.thumbnail, portrait.displayThumbnailUrl)
+        assertTrue(listOf(video).isVideoShelf())
+        assertFalse(items.isVideoShelf())
+    }
+
+    @Test
     fun musicVideoSwitchAllowsArtistTracksAndSongsButNotVideosOrPodcasts() {
         val lowerCaseArtistTrack =
             SongItem("lower-atv", "Lower ATV", null, artists = emptyList(), album = null, musicVideoType = "music_video_type_atv")

@@ -940,7 +940,7 @@ fun GridCard(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        // Square slot: a 16:9 video thumbnail is centered in it so titles line up across the grid.
+        // Keep artwork slots square so titles line up across the grid.
         Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             Artwork(
                 thumbnail,

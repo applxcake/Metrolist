@@ -47,8 +47,8 @@ internal fun artworkPrefetchRequests(
 internal fun PrefetchPlayerArtwork(
     request: ImageRequest,
     size: IntSize,
+    urls: List<String> = LocalPlayerArtworkPrefetchUrls.current,
 ) {
-    val urls = LocalPlayerArtworkPrefetchUrls.current
     if (urls.isEmpty()) return
     val context = LocalPlatformContext.current
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()

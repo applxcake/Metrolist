@@ -16,6 +16,19 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun artworkCroppingDefaultsOnAndPreservesSavedOptOuts() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(true, settings.cropAlbumArt)
+
+        settings.cropAlbumArt = false
+        assertEquals(false, Settings(backing).cropAlbumArt)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(false, restored.cropAlbumArt)
+    }
+
+    @Test
     fun collectionCoversPersistIndependentlyAndRemovalRestoresDefaults() {
         val backing = MapSettings()
         val settings = Settings(backing)

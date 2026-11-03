@@ -29,6 +29,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import com.metrolist.shared.ui.player.LocalPlayerTrackArtwork
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlin.math.PI
@@ -199,6 +200,21 @@ internal fun BlurredArtworkBackground(
     verticalBias: Float = 0f,
     pendingScrimAlpha: Float = scrimAlpha,
 ) {
+    val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == url }
+    if (prepared != null) {
+        prepared.bitmap?.let {
+            BlurredArtworkBackground(
+                it,
+                modifier,
+                blurRadiusPx,
+                scrimAlpha,
+                lyricsGradient,
+                verticalBias,
+                pendingScrimAlpha = pendingScrimAlpha,
+            )
+        }
+        return
+    }
     val context = LocalPlatformContext.current
     val request = remember(url, context) { artworkBackdropRequest(context, url) }
     val painter = key(url) { rememberAsyncImagePainter(request) }

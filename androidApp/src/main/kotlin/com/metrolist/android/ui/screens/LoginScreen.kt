@@ -66,7 +66,9 @@ import com.metrolist.android.ui.isTrustedLoginUrl
 import com.metrolist.android.ui.openExternalLoginUrl
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.innertubex.models.response.AccountsListResponse
+import com.metrolist.shared.auth.AccountDiscoveryAction
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.auth.accountDiscoveryAction
 import com.metrolist.shared.auth.selectionDataSyncId
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.authentication_data_extraction_failed
@@ -74,6 +76,7 @@ import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.choose_youtube_channel
 import com.metrolist.shared.generated.resources.choose_youtube_channel_description
+import com.metrolist.shared.generated.resources.complete_sign_in
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.login_failed_with_error
@@ -111,6 +114,7 @@ private enum class LoginStage {
     Authenticating,
     CheckingAccounts,
     SelectingAccount,
+    BrowsingAccounts,
     SwitchingAccount,
     Completing,
 }
@@ -328,12 +332,20 @@ fun LoginScreen(
                 emptyList()
             }
 
-        if (accounts.size > 1) {
-            pendingAccounts = accounts
-            selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
-            loginStage = LoginStage.SelectingAccount
-        } else {
-            finalizeLogin(authData)
+        when (accountDiscoveryAction(accounts.size, isSwitchingChannel)) {
+            AccountDiscoveryAction.SELECT_ACCOUNT -> {
+                pendingAccounts = accounts
+                selectedAccount = accounts.firstOrNull { it.isSelected } ?: accounts.firstOrNull()
+                loginStage = LoginStage.SelectingAccount
+            }
+
+            AccountDiscoveryAction.BROWSE_ACCOUNTS -> {
+                loginStage = LoginStage.BrowsingAccounts
+            }
+
+            AccountDiscoveryAction.COMPLETE_LOGIN -> {
+                finalizeLogin(authData)
+            }
         }
     }
 
@@ -383,12 +395,16 @@ fun LoginScreen(
         }
     }
 
-    fun onPageFinishedForLogin(url: String?) {
+    fun onPageFinishedForLogin(
+        url: String?,
+        completeSignIn: Boolean = false,
+    ) {
         val pageUri = url?.toUri() ?: return
         if (pageUri.scheme != "https" || pageUri.host != "music.youtube.com") return
 
         when (loginStage) {
             LoginStage.Authenticating -> {
+                loginStage = LoginStage.CheckingAccounts
                 coroutineScope.launch {
                     val authData =
                         extractAuthData(webViewRef) ?: run {
@@ -400,7 +416,9 @@ fun LoginScreen(
                 }
             }
 
-            LoginStage.SwitchingAccount -> {
+            LoginStage.SwitchingAccount, LoginStage.BrowsingAccounts -> {
+                if (loginStage == LoginStage.BrowsingAccounts && !completeSignIn) return
+                loginStage = LoginStage.Completing
                 coroutineScope.launch {
                     val authData =
                         extractAuthData(webViewRef) ?: run {
@@ -429,6 +447,15 @@ fun LoginScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                    }
+                },
+                actions = {
+                    if (loginStage == LoginStage.BrowsingAccounts) {
+                        TextButton(
+                            onClick = { onPageFinishedForLogin(webViewRef?.url, completeSignIn = true) },
+                            enabled = !isLoading,
+                            shapes = ButtonDefaults.shapes(),
+                        ) { Text(stringResource(Res.string.complete_sign_in)) }
                     }
                 },
                 colors =

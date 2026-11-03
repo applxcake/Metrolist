@@ -18,6 +18,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.BitmapImage
 import coil3.Image
@@ -26,6 +27,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Precision
+import com.metrolist.shared.ui.player.LocalPlayerTrackArtwork
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -69,6 +71,7 @@ fun LiquidBackground(
     isPlaying: Boolean = true,
     visible: Boolean = true,
 ) {
+    val prepared = LocalPlayerTrackArtwork.current?.takeIf { it.url == artworkUrl }
     val context = LocalPlatformContext.current
     val request =
         remember(artworkUrl, context) {
@@ -80,8 +83,14 @@ fun LiquidBackground(
                 .precision(Precision.INEXACT)
                 .build()
         }
-    val painter = key(artworkUrl) { rememberAsyncImagePainter(model = request) }
-    val painterState by painter.state.collectAsState()
+    val painterState =
+        if (prepared == null) {
+            val painter = key(artworkUrl) { rememberAsyncImagePainter(model = request) }
+            val state by painter.state.collectAsState()
+            state
+        } else {
+            null
+        }
 
     var activeArt by remember(artworkUrl) {
         mutableStateOf(artworkUrl?.let { liquidArtCache[it] })
@@ -151,23 +160,29 @@ fun LiquidBackground(
                 .fillMaxSize()
                 .clipToBounds(),
     ) {
+        val preparedArt =
+            remember(prepared) {
+                prepared?.bitmap?.let { LayerArt(BitmapPainter(it), it.width.toFloat(), it.height.toFloat(), prepared.image) }
+            }
         val hasActive = activeArt != null
         val currentActive =
-            if (artworkUrl.isNullOrBlank() ||
+            if (prepared != null) {
+                preparedArt
+            } else if (artworkUrl.isNullOrBlank() ||
                 painterState is AsyncImagePainter.State.Error
             ) {
                 null
             } else {
                 activeArt ?: previousArt
             }
-        val currentPrev = if (hasActive) previousArt else null
+        val currentPrev = if (hasActive && prepared == null) previousArt else null
 
         if (currentActive != null) {
             PlatformLiquidBackgroundCanvas(
                 modifier = Modifier.fillMaxSize(),
                 activeArt = currentActive,
                 previousArt = currentPrev,
-                crossfadeAlpha = { if (hasActive) crossfadeAlpha.value else 1f },
+                crossfadeAlpha = { if (hasActive && prepared == null) crossfadeAlpha.value else 1f },
                 rotationTimeMs = readRotation,
             )
         } else {
