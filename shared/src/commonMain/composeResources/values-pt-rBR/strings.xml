@@ -1335,7 +1335,7 @@
     <string name="detail_explicit">Explícito</string>
     <string name="detail_title">Título</string>
     <string name="dislike_this_song_on_youtube_music">Marca essa música como \u0027Não gostei\u0027</string>
-    <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
+    <string name="listen_together_how_it_works_body">Escute música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="discord_disconnected">Desconectado</string>
     <string name="radio">Rádio</string>
@@ -1577,7 +1577,7 @@
     <string name="device_connect_sync_too_large">Esta fila é grande demais para sincronizar.</string>
     <string name="device_connect_sync_stale_queue">A fila mudou. Tente novamente.</string>
     <string name="device_connect_sync_conflict">Pare a reprodução remota antes de transmitir.</string>
-    <string name="video_stats_position_vol">Posição / Vol</string>
+    <string name="video_stats_position_vol">Posição / volume</string>
     <string name="video_stats_media_stream">Stream de mídia</string>
     <string name="video_stats_stream_source">Fonte de stream</string>
     <string name="video_stats_color_space">Espaço de cor</string>
@@ -1664,8 +1664,8 @@
     <string name="no_device_connected">Nenhum dispositivo conectado</string>
     <string name="no_device_found">Nenhum dispositivo encontrado</string>
     <string name="no_compatible_devices">Nenhum dispositivo compatível com Google Cast, FCast, DLNA ou Metrolist foi encontrado.</string>
-    <string name="show_player_cast_button">Mostrar botão de transmissão</string>
-    <string name="show_player_video_button">Mostrar seletor de áudio/vídeo</string>
+    <string name="show_player_cast_button">Botão de transmissão</string>
+    <string name="show_player_video_button">Seletor de áudio/vídeo</string>
     <string name="onboarding_language_lyrics_description">Escolha o idioma do aplicativo e como as letras são exibidas.</string>
     <string name="onboarding_playback_description">Escolha se quer reproduzir música em TVs e caixas de som.</string>
     <string name="app_language_description">O idioma em que o aplicativo é exibido</string>
@@ -1727,9 +1727,9 @@
     <string name="tray_show_window">Mostrar janela</string>
     <string name="tray_show_miniplayer">Mostrar o miniplayer</string>
     <string name="tray_quit_metrolist">Sair do Metrolist</string>
-    <string name="sign_in_discord">Entrar - Discord</string>
+    <string name="sign_in_discord">Entrar no Discord</string>
     <string name="discord_sign_in_unavailable">Login do Discord indisponível</string>
-    <string name="sign_in_youtube_music">Entrar - YouTube Music</string>
+    <string name="sign_in_youtube_music">Entrar no YouTube Music</string>
     <string name="webview_cleanup_failed">O perfil de login WebView não pode ser removido.</string>
     <string name="clearing_signin_session">Limpando a sessão de entrada incompleta…</string>
     <string name="signin_cleanup_failed">Limpeza da sessão de login falhou.</string>
@@ -1832,7 +1832,7 @@
     <string name="equalizer_invalid_profile">Este arquivo não é um perfil de EQ paramétrico</string>
     <string name="equalizer_autoeq_unavailable">Não foi possível carregar os perfis de AutoEQ</string>
     <string name="skip_silence_instant">Pulo de silêncio instantâneo</string>
-    <string name="keyboard_shortcuts_sheet">Folha de atalhos do teclado</string>
+    <string name="keyboard_shortcuts_sheet">Atalhos do teclado</string>
     <string name="keyboard_shortcuts">Atalhos do teclado</string>
     <string name="press_x_or_esc_to_dismiss">Pressione %1$s ` ou Esc para fechar</string>
     <string name="search_shortcuts">Pesquisar atalhos…</string>
@@ -1870,7 +1870,7 @@
     <string name="romanize_track">Romanizar faixa</string>
     <string name="save_podcast">Salvar podcast</string>
     <string name="select_to_cancel">Selecionar para cancelar</string>
-    <string name="show_interval_indicator">Mostrar indicador de intervalo</string>
+    <string name="show_interval_indicator">Indicador de intervalo</string>
     <string name="show_lyrics">Mostrar letras</string>
     <string name="show_queue">Mostrar fila</string>
     <string name="stopping_after_current_song">Parar depois da música atual</string>
@@ -2044,7 +2044,7 @@
     <string name="playlist_add_stopped">%1$d faixas adicionadas ou já presentes; a adição de %2$d faixas ainda não foi confirmada. As faixas adicionadas foram mantidas.</string>
     <string name="playlist_add_uncertain">A última solicitação pode ter sido concluída. Confira a playlist antes de tentar novamente.</string>
     <string name="upload_sign_in_required">Entre no YouTube Music antes de enviar músicas.</string>
-    <string name="upload_unsupported_type">Tipo de arquivo não compatível. Use mp3, m4a, wma, flac ou ogg.</string>
+    <string name="upload_unsupported_type">YouTube Music não suporta esse formato de arquivo. Converta-o para mp3, m4a, wma, flac ou ogg antes de mandar. Arquivos Ogg Opus (.opus) também são suportados.</string>
     <string name="upload_empty_file">O arquivo selecionado está vazio ou o tamanho dele não está disponível.</string>
     <string name="upload_too_large">Os arquivos enviados para o YouTube Music devem ter menos de 300 MB.</string>
     <string name="upload_http_error">Falha ao enviar (%1$d).</string>
@@ -2093,10 +2093,10 @@
         <item quantity="other">%1$d min</item>
     </plurals>
     <string name="database_newer_version">Sua biblioteca foi criada por uma versão nova do Metrolist (Base de dados %1$d; esse aplicativo suporta %2$d). Instale o novo aplicativo para o abrir. Sua biblioteca não foi mudada.</string>
-    <string name="varispeed">Ativar o varispeed</string>
+    <string name="varispeed">Varispeed</string>
     <string name="varispeed_description">Vincula o tom à velocidade de reprodução para acelerar ou desacelerar o áudio como uma fita</string>
-    <string name="audio_track_playback_params">Usar o processamento de áudio do hardware</string>
-    <string name="audio_track_playback_params_description">Usa o AudioTrack do Android para mudanças de velocidade e tom em vez do processamento por software. Mais confiável para valores extremos de tom</string>
+    <string name="audio_track_playback_params">Processamento de áudio do hardware</string>
+    <string name="audio_track_playback_params_description">Usa o AudioTrack do Android para mudanças na velocidade da reprodução. O tom muda automaticamente para o processamento do software. Requer uma reinicialização do app.</string>
     <string name="no_other_devices_nearby">Não há nenhum dispositivo próximo</string>
     <string name="recognition_match_found">Correspondência encontrada</string>
     <string name="recognition_listening_hint">Segure seu celular perto da música</string>
@@ -2279,4 +2279,14 @@
     <string name="crash_share_title">Compartilhar registro de falhas</string>
     <string name="crash_report_subject">Relatório de falhas do Metrolist</string>
     <string name="crash_no_log">Nenhum registro de falhas está disponível</string>
+    <string name="settings_cast_title">Cast</string>
+    <string name="about_play_favorite_song">Você quer tocar a música favorita deles?</string>
+    <string name="lyrics_offset_earlier">%1$d ms atrasado</string>
+    <string name="lyrics_offset_later">%1$d ms adiantado</string>
+    <string name="lyrics_offset_in_sync">Em sincronização</string>
+    <plurals name="import_review_playlists">
+        <item quantity="one">Analisar %1$s playlist</item>
+        <item quantity="many">Analisar %1$s playlists</item>
+        <item quantity="other">Analisar %1$s playlists</item>
+    </plurals>
 </resources>
