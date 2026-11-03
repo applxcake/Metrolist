@@ -390,7 +390,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     }
 
     val paddingInset = remember { MutableWindowInsets() }
-    val captionHitTest = remember { WindowsCaptionHitTest() }
+    val captionHitTest = remember { WindowsCaptionHitTester() }
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
 

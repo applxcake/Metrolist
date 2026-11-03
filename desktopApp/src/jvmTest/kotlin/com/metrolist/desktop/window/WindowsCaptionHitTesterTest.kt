@@ -9,10 +9,10 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class WindowsCaptionHitTestTest {
+class WindowsCaptionHitTesterTest {
     @Test
     fun blankCaptionRemainsNativeAfterRestoreAndScaling() {
-        val frame = WindowsCaptionHitTest()
+        val frame = WindowsCaptionHitTester()
         for ((scale, top) in listOf(1f to 8f, 1f to 0f, 1.5f to 12f, 1.5f to 0f, 1f to 0f)) {
             frame.captionBar = Rect(0f, top, 1000f * scale, top + 32f * scale)
             assertEquals(
@@ -52,7 +52,7 @@ class WindowsCaptionHitTestTest {
 
     @Test
     fun captionBoundsExcludeTheContentAndHiddenCaption() {
-        val frame = WindowsCaptionHitTest()
+        val frame = WindowsCaptionHitTester()
         assertEquals(HTCLIENT, frame.hitTest(0f, 0f, false) { _, _ -> error("Empty caption reached content") })
         frame.captionBar = Rect(0f, 8f, 1000f, 40f)
         for ((x, y) in listOf(-1f to 16f, 1000f to 16f, 200f to 7f, 200f to 40f)) {
@@ -64,7 +64,7 @@ class WindowsCaptionHitTestTest {
     }
 
     private fun frame() =
-        WindowsCaptionHitTest().apply {
+        WindowsCaptionHitTester().apply {
             captionBar = Rect(0f, 0f, 1000f, 32f)
             minimizeButton = Rect(862f, 0f, 908f, 32f)
             maximizeButton = Rect(908f, 0f, 954f, 32f)

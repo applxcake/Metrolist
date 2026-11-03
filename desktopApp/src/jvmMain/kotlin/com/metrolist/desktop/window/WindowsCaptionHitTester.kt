@@ -10,7 +10,7 @@ import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
 
-internal class WindowsCaptionHitTest {
+internal class WindowsCaptionHitTester {
     var captionBar by mutableStateOf(Rect.Zero)
     var maximizeButton by mutableStateOf(Rect.Zero)
     var minimizeButton by mutableStateOf(Rect.Zero)
