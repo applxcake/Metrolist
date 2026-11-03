@@ -52,11 +52,16 @@ class NavigationMotion internal constructor(
 ) {
     internal val fadeOutSpec = tween<Float>(durationMillis = 90)
     internal val fadeInSpec = tween<Float>(durationMillis = 220, delayMillis = fadeOutSpec.durationMillis)
+    internal val predictiveFadeSpec = scheme.fastEffectsSpec<Float>()
 
     fun transition(): ContentTransform =
         // Keep the outgoing title and grid invisible before the incoming page starts to appear.
         (scaleIn(scheme.fastSpatialSpec(), initialScale = 0.96f) + fadeIn(fadeInSpec))
             .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(fadeOutSpec))
+
+    fun predictiveBackTransition(): ContentTransform =
+        (scaleIn(scheme.fastSpatialSpec(), initialScale = 0.96f) + fadeIn(predictiveFadeSpec))
+            .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(predictiveFadeSpec))
 }
 
 @Composable
