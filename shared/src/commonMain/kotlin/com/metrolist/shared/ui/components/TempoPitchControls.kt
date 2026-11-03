@@ -141,6 +141,7 @@ fun TempoPitchControls(
         TempoPitchSlider(
             label = speedLabel,
             value = speed,
+            defaultValue = 1f,
             valueText = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(speed)),
             range = 0.5f..2f,
             steps = 29,
@@ -152,6 +153,7 @@ fun TempoPitchControls(
             TempoPitchSlider(
                 label = pitchLabel,
                 value = semitones,
+                defaultValue = 0f,
                 valueText = formatPlaybackPitch(semitones),
                 range = -12f..12f,
                 steps = 479,
@@ -197,6 +199,7 @@ fun TempoPitchControls(
 private fun TempoPitchSlider(
     label: String,
     value: Float,
+    defaultValue: Float,
     valueText: String,
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
@@ -205,7 +208,13 @@ private fun TempoPitchSlider(
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     Text(label)
-    TextButton(onClick = { editing = true }, enabled = enabled) { Text(valueText) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { editing = true }, enabled = enabled) { Text(valueText) }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { onValueChange(defaultValue) }, enabled = enabled && value != defaultValue) {
+            Text(stringResource(Res.string.reset))
+        }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(
             onClick = { onValueChange(stepTempoPitchValue(value, -0.05f, range)) },

@@ -169,16 +169,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
             }
             if (host.platform == SettingsPlatform.DESKTOP) {
                 val playbackSpeed = host.playbackSpeedOverride ?: settings.playbackSpeed
-                slider(
+                inlineSlider(
                     id = "playbackSpeed",
                     title = stringResource(Res.string.playback_speed),
                     description = host.playbackSpeedDescription,
                     valueLabel = stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(playbackSpeed)),
                     value = playbackSpeed.coerceIn(0.5f, 2f),
+                    defaultValue = settings.defaultValue(settings::playbackSpeed),
                     range = 0.5f..2f,
                     steps = 29,
                     enabled = host.playbackSpeedEnabled,
-                    valueFormatter = { stringResource(Res.string.playback_speed_value, formatPlaybackSpeed(it)) },
                 ) { value ->
                     val rounded = (value * 20).roundToInt() / 20f
                     settings.playbackSpeed = rounded
@@ -190,14 +190,14 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
                 if (!settings.varispeed) {
                     val playbackPitchSemitones = playbackPitchToSemitones(settings.playbackPitch)
-                    slider(
+                    inlineSlider(
                         id = "playbackPitch",
                         title = stringResource(Res.string.playback_pitch),
                         valueLabel = formatPlaybackPitch(playbackPitchSemitones),
                         value = playbackPitchSemitones,
+                        defaultValue = playbackPitchToSemitones(settings.defaultValue(settings::playbackPitch)),
                         range = -12f..12f,
                         steps = 479,
-                        valueFormatter = { formatPlaybackPitch(it) },
                     ) { value ->
                         val semitones = (value * 20).roundToInt() / 20f
                         settings.playbackPitch = semitonesToPlaybackPitch(semitones)
