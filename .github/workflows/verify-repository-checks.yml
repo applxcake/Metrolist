@@ -15,6 +15,7 @@ on:
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
       - '.github/tests/**'
+      - '.github/scripts/**'
       - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
@@ -44,6 +45,7 @@ on:
       - '.github/workflows/**'
       - '.github/actions/upload-desktop-sentry/**'
       - '.github/tests/**'
+      - '.github/scripts/**'
       - 'scripts/test_tester_release_version.py'
       - 'desktopApp/packaging-launchers.gradle.kts'
       - 'scripts/check_compose_resource_escapes.py'
@@ -77,6 +79,7 @@ jobs:
           persist-credentials: false
       - name: Check scripts and hooks
         run: |
+          node --test .github/scripts/*.test.cjs
           bash -n scripts/build_ios.sh
           python3 scripts/check_compose_resource_escapes.py
           python3 scripts/test_compose_resource_escapes.py

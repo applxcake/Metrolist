@@ -48,6 +48,8 @@ For Android TV player controls, open the mini-player with D-pad OK and confirm P
 Run the relevant tests when changing scripts, translations, hooks or packaging:
 
 ```bash
+node --test .github/scripts/*.test.cjs
+actionlint
 python3 scripts/check_compose_resource_escapes.py
 python3 scripts/test_compose_resource_escapes.py
 python3 scripts/check_translation_mechanics.py
@@ -114,3 +116,11 @@ Preserve these rules when changing workflows:
 - Release Android skips `lintVitalRelease` with `-x` because debug verification already runs lint. Do not replace this with `checkReleaseBuilds = false`, which unregisters the task.
 
 Measure cache changes on hosted runners with cold and repeated warm runs. Local timings do not establish CI speedups.
+
+## Automated issue and PR triage
+
+[LLM triage](../.github/workflows/llm-triage.yml) runs when an issue or PR opens or reopens. It skips bots and PRs from owners, members and collaborators. It reads only the default branch's script and AGENTS.md, never PR code. The repository secret `OPENROUTER_API_KEY` enables the OpenRouter request; missing credentials, failed reads or requests, and invalid responses leave the item unchanged.
+
+The request sends the title, up to 12,000 body characters, author association, repository label descriptions, policy sections, and up to ten same-repository duplicate candidates to `deepseek/deepseek-v4.1-flash`. The script adds only existing allowlisted labels and never removes labels. At confidence 0.85 or higher it can close an issue for an exact rejected-feature rule or a supplied duplicate candidate; PRs can close only for a rejected feature. Maintainers can reopen mistakes. A bot comment marker prevents the same verdict from commenting or closing again after reopening. Comments neutralize mentions and include the relevant rule or duplicate link.
+
+The script records its comment before adding labels or closing. If a later write fails, the job fails and a maintainer must apply any missing action; reruns preserve the marker instead of repeating it. Run the Node tests above and `python3 -m unittest discover -s .github/tests` when changing triage.
