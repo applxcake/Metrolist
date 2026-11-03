@@ -1417,7 +1417,7 @@
     <string name="account_downloading_update">Baixando a versão %1$s</string>
     <string name="account_update_available">A versão %1$s está disponível</string>
     <string name="cd_playback_position">Posição do reprodutor</string>
-    <string name="spotify_login_title">Entrar - Spotify</string>
+    <string name="spotify_login_title">Entrar - Spotify</string>
     <string name="spotify_login_unavailable">Login do Spotify indisponível</string>
     <string name="spotify_webview_not_writable">Login do Spotify não pode começar porque o perfil WebView não é gravável.</string>
     <string name="spotify_login_sign_in">Login do Spotify</string>
@@ -1577,7 +1577,7 @@
     <string name="device_connect_sync_too_large">Esta fila é grande demais para sincronizar.</string>
     <string name="device_connect_sync_stale_queue">A fila mudou. Tente novamente.</string>
     <string name="device_connect_sync_conflict">Pare a reprodução remota antes de transmitir.</string>
-    <string name="video_stats_position_vol">Posição / Vol</string>
+    <string name="video_stats_position_vol">Posição / Vol</string>
     <string name="video_stats_media_stream">Stream de mídia</string>
     <string name="video_stats_stream_source">Fonte de stream</string>
     <string name="video_stats_color_space">Espaço de cor</string>
@@ -1728,9 +1728,9 @@
     <string name="tray_show_window">Mostrar janela</string>
     <string name="tray_show_miniplayer">Mostrar o miniplayer</string>
     <string name="tray_quit_metrolist">Sair do Metrolist</string>
-    <string name="sign_in_discord">Entrar - Discord</string>
+    <string name="sign_in_discord">Entrar - Discord</string>
     <string name="discord_sign_in_unavailable">Login do Discord indisponível</string>
-    <string name="sign_in_youtube_music">Entrar - YouTube Music</string>
+    <string name="sign_in_youtube_music">Entrar - YouTube Music</string>
     <string name="webview_cleanup_failed">O perfil de login WebView não pode ser removido.</string>
     <string name="clearing_signin_session">Limpando a sessão de entrada incompleta…</string>
     <string name="signin_cleanup_failed">Limpeza da sessão de login falhou.</string>
@@ -1840,14 +1840,14 @@
     <string name="no_shortcuts_matching">Não há nenhum atalho correspondente á %1$s</string>
     <string name="no_lyrics_for_this_track">Não há letras para essa faixa</string>
     <string name="shortcuts_navigation_interface">Navegação e interface</string>
-    <string name="shortcut_play_pause">Continuar / Pausar</string>
+    <string name="shortcut_play_pause">Continuar / Pausar</string>
     <string name="shortcut_seek_backward_forward">Avançar pra trás / pra frente 5s</string>
     <string name="shortcut_jump_percent" formatted="false">Pular para 0% - 90%</string>
     <string name="shortcut_next_track">Próxima faixa</string>
     <string name="shortcut_previous_track">Faixa prévia</string>
     <string name="shortcut_cycle_repeat">Modo de repetição em ciclo</string>
     <string name="shortcut_volume_up_down">Volume pra cima / pra baixo 10%</string>
-    <string name="shortcut_mute_unmute">Mutar / Desmutar</string>
+    <string name="shortcut_mute_unmute">Mutar / Desmutar</string>
     <string name="shortcut_toggle_video">Ativar o modo de vídeo / visualizador</string>
     <string name="shortcut_toggle_fullscreen_video">Ativar o modo de tela cheia de vídeo</string>
     <string name="shortcut_toggle_captions">Ativar as legendas / subtítulos</string>
@@ -1921,7 +1921,7 @@
     <string name="import_error_invalid_youtube_url">URL de playlist do YouTube inválida</string>
     <string name="import_error_no_tracks_recognized">Nenhuma faixa pôde ser reconhecida a partir do texto ou link fornecido</string>
     <string name="import_default_imported_playlist_title">Playlist importada</string>
-    <string name="import_source_text_file">Texto / Arquivo</string>
+    <string name="import_source_text_file">Texto / Arquivo</string>
     <string name="import_error_no_tracks_to_import">Nenhuma faixa para importar</string>
     <string name="import_error_no_library_matches">Não foi possível corresponder nenhuma faixa à biblioteca de música</string>
     <string name="import_error_generic">Importação falhou</string>

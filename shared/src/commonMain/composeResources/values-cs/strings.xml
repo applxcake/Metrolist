@@ -291,10 +291,10 @@
     <string name="discord_error_invalid_scope">Neplatný rozsah oprávnění. Přihlas se znovu.</string>
     <string name="discord_error_timeout">Autorizace vypršela. Zkus to znovu.</string>
     <string name="discord_error_missing_code">Chybí autorizační kód v odpovědi z Discordu.</string>
-    <string name="discord_button1_label">Tlačítko 1 - Název</string>
-    <string name="discord_button1_url">Tlačítko 1 - URL</string>
-    <string name="discord_button2_label">Tlačítko 2 - Název</string>
-    <string name="discord_button2_url">Tlačítko 2 - URL</string>
+    <string name="discord_button1_label">Tlačítko 1 - Název</string>
+    <string name="discord_button1_url">Tlačítko 1 - URL</string>
+    <string name="discord_button2_label">Tlačítko 2 - Název</string>
+    <string name="discord_button2_url">Tlačítko 2 - URL</string>
     <string name="discord_refresh_rpc">Obnovit Rich Presence (RPC)</string>
     <string name="discord_refresh_rpc_description">Znovu poslat současný Rich Presence na Discord</string>
     <string name="discord_refresh_success">Rich Presence obnovena</string>
@@ -1317,7 +1317,7 @@
     <string name="cd_playback_position">Poloha přehrávaní</string>
     <string name="cd_account_menu">Menu účtu</string>
     <string name="playback_error">Chyba přehrávání</string>
-    <string name="spotify_login_title">Přihlášení - Spotify</string>
+    <string name="spotify_login_title">Přihlášení - Spotify</string>
     <string name="spotify_login_unavailable">Spotify přihlášení je nedostupné</string>
     <string name="spotify_webview_not_writable">Přihlášení do Spotify nemohlo začít, jelikož do Webview profilu nelze zapisovat.</string>
     <string name="spotify_session_read_failed">Nepodařilo se načíst Spotify relaci.</string>
@@ -1501,7 +1501,7 @@
     <string name="or">nebo</string>
     <string name="no_lyrics_for_this_track">Žádné texty pro tuto skladbu</string>
     <string name="shortcuts_volume">Hlasitost</string>
-    <string name="shortcut_play_pause">Přehrát / Pozastavit</string>
+    <string name="shortcut_play_pause">Přehrát / Pozastavit</string>
     <string name="shortcut_next_track">Další skladba</string>
     <string name="shortcut_previous_track">Předchozí skladba</string>
     <string name="remove_from_playlist">Odstranit z playlistu</string>
@@ -1551,7 +1551,7 @@
     <string name="import_destination_favorites">Oblíbené</string>
     <string name="import_error_invalid_youtube_url">Neplatný URL YouTube playlistu</string>
     <string name="import_default_imported_playlist_title">Importovaný playlist</string>
-    <string name="import_source_text_file">Text / Soubor</string>
+    <string name="import_source_text_file">Text / Soubor</string>
     <string name="import_error_generic">Import selhal</string>
     <string name="import_source_youtube_music">YouTube Music</string>
     <string name="subtitles">Titulky</string>
@@ -1685,7 +1685,7 @@
     <string name="shortcut_cycle_repeat">Procházet režim opakování</string>
     <string name="shortcut_volume_up_down">Zvýšení / snížení hlasitosti o 10 \u0025</string>
     <string name="shortcut_volume_step">Zvýšení / Snížení hlasitosti o krok</string>
-    <string name="shortcut_mute_unmute">Ztlumit / Zrušit ztlumení</string>
+    <string name="shortcut_mute_unmute">Ztlumit / Zrušit ztlumení</string>
     <string name="shortcut_toggle_captions">Přepnout titulky</string>
     <string name="show_queue">Zobrazit frontu</string>
     <string name="sleep_label">Časovač vypnutí</string>
@@ -1757,9 +1757,9 @@
     <string name="tray_show_miniplayer">Zobrazit mini přehrávač</string>
     <string name="tray_settings">Nastavení</string>
     <string name="tray_quit_metrolist">Ukončit Metrolist</string>
-    <string name="sign_in_discord">Přihlásit se - Discord</string>
+    <string name="sign_in_discord">Přihlásit se - Discord</string>
     <string name="discord_sign_in_unavailable">Přihlášení přes Discord není dostupné</string>
-    <string name="sign_in_youtube_music">Přihlásit se - YouTube Music</string>
+    <string name="sign_in_youtube_music">Přihlásit se - YouTube Music</string>
     <string name="youtube_signin_unavailable">Přihlášení přes YouTube není dostupné</string>
     <string name="privacy_policy">Přečtěte si naše zásady ochrany osobních údajů</string>
     <string name="log_in">Přihlásit se</string>
@@ -1824,7 +1824,7 @@
     <string name="video_stats_container_format">Formát kontejneru</string>
     <string name="video_stats_resolution">Rozlišení</string>
     <string name="video_stats_current_fps">Aktuální FPS</string>
-    <string name="video_stats_position_vol">Pozice / Hlasitost</string>
+    <string name="video_stats_position_vol">Pozice / Hlasitost</string>
     <string name="device_connect_sync_conflict">Zastavit přehrávání na dálku před synchronizací.</string>
     <string name="device_connect_sync_stale_queue">Fronta se změnila. Zkus to znovu.</string>
     <string name="device_connect_sync_too_large">Fronta je příliš velká na synchronizaci.</string>

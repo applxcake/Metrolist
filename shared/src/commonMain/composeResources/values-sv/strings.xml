@@ -1244,7 +1244,7 @@
     <string name="cd_playback_position">Uppspelningsposition</string>
     <string name="cd_account_menu">Kontomeny</string>
     <string name="playback_error">Uppspelningsfel</string>
-    <string name="spotify_login_title">Logga in - Spotify</string>
+    <string name="spotify_login_title">Logga in - Spotify</string>
     <string name="spotify_login_unavailable">Spotify-inloggning ej tillgänglig</string>
     <string name="spotify_webview_not_writable">Spotify-inloggning kan inte startas eftersom dess WebView-profil inte är skrivbar.</string>
     <string name="spotify_session_read_failed">Kunde inte läsa Spotify-sessionen.</string>
@@ -1392,7 +1392,7 @@
     <string name="or">eller</string>
     <string name="shortcuts_volume">Volym</string>
     <string name="shortcuts_music_video">Musikvideo</string>
-    <string name="shortcut_play_pause">Spela / Pausa</string>
+    <string name="shortcut_play_pause">Spela / Pausa</string>
     <string name="shortcut_seek_backward_forward">Hoppa 5 s bakåt / framåt</string>
     <string name="shortcut_next_track">Nästa låt</string>
     <string name="shortcut_previous_track">Föregående låt</string>

@@ -1479,7 +1479,7 @@
     <string name="shortcuts_playback">Playback</string>
     <string name="shortcuts_volume">Volume</string>
     <string name="shortcuts_navigation_interface">Nabigasyon at interface</string>
-    <string name="shortcut_play_pause">Play / Pause</string>
+    <string name="shortcut_play_pause">Play / Pause</string>
     <string name="shortcut_seek_backward_forward">Umatras / umabante nang 5s</string>
     <string name="shortcut_jump_percent" formatted="false">Tumalon sa 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Susunod na track</string>
@@ -1488,7 +1488,7 @@
     <string name="shortcut_cycle_repeat">Palit-palitin ang repeat mode</string>
     <string name="shortcut_volume_up_down">Lakasan / hinaan ang volume ng 10\u0025</string>
     <string name="shortcut_volume_step">Lakasan / hinaan ang volume</string>
-    <string name="shortcut_mute_unmute">I-mute / I-unmute</string>
+    <string name="shortcut_mute_unmute">I-mute / I-unmute</string>
     <string name="shortcut_toggle_video">I-toggle ang video mode / viewer</string>
     <string name="shortcut_toggle_fullscreen_video">I-toggle ang fullscreen video</string>
     <string name="shortcut_toggle_captions">I-toggle ang mga caption / subtitle</string>
@@ -1753,7 +1753,7 @@
     <string name="video_stats_color_space">Color Space</string>
     <string name="video_stats_stream_source">Stream Source</string>
     <string name="video_stats_media_stream">Media Stream</string>
-    <string name="video_stats_position_vol">Posisyon / Vol</string>
+    <string name="video_stats_position_vol">Posisyon / Vol</string>
     <string name="video_stats_date">Petsa</string>
     <string name="album_type">Album</string>
     <string name="device_connect_sync_conflict">Itigil ang remote playback bago mag-cast.</string>

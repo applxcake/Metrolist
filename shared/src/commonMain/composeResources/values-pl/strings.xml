@@ -1256,7 +1256,7 @@
     <string name="discord_button_1">Przycisk 1</string>
     <string name="discord_button_2">Przycisk 2</string>
     <string name="discord_activity_type">Typ aktywności</string>
-    <string name="discord_activity_playing">Odtwarzanie</string>
+    <string name="discord_activity_playing">Granie</string>
     <string name="discord_activity_listening">Słuchanie</string>
     <string name="discord_activity_watching">Oglądanie</string>
     <string name="discord_activity_competing">Rywalizacja</string>
@@ -1566,7 +1566,7 @@
     <string name="shortcuts_volume">Głośność</string>
     <string name="shortcuts_music_video">Teledysk</string>
     <string name="shortcuts_navigation_interface">Nawigacja i interfejs</string>
-    <string name="shortcut_play_pause">Odtwarzaj / Pauza</string>
+    <string name="shortcut_play_pause">Odtwarzaj / Pauza</string>
     <string name="shortcut_seek_backward_forward">Przewijaj wstecz / do przodu o 5s</string>
     <string name="shortcut_jump_percent" formatted="false">Przeskocz do 0\u0025 – 90\u0025</string>
     <string name="shortcut_next_track">Następny utwór</string>
@@ -1575,7 +1575,7 @@
     <string name="shortcut_cycle_repeat">Zmień tryb powtarzania</string>
     <string name="shortcut_volume_up_down">Zwiększ / zmniejsz głośność o 10\u0025</string>
     <string name="shortcut_volume_step">Zwiększ / zmniejsz głośność o jeden poziom</string>
-    <string name="shortcut_mute_unmute">Wycisz / Włącz dźwięk</string>
+    <string name="shortcut_mute_unmute">Wycisz / Włącz dźwięk</string>
     <string name="shortcut_toggle_video">Przełącz tryb wideo</string>
     <string name="shortcut_toggle_fullscreen_video">Przełącz tryb pełnoekranowy</string>
     <string name="shortcut_toggle_captions">Przełącz napisy</string>
@@ -1705,9 +1705,9 @@
     <string name="tray_show_miniplayer">Pokaż miniodtwarzacz</string>
     <string name="tray_settings">Ustawienia</string>
     <string name="tray_quit_metrolist">Wyjdź z Metrolist</string>
-    <string name="sign_in_discord">Zaloguj się - Discord</string>
+    <string name="sign_in_discord">Zaloguj się - Discord</string>
     <string name="discord_sign_in_unavailable">Logowanie przez Discorda niedostępne</string>
-    <string name="sign_in_youtube_music">Zaloguj się - YouTube Music</string>
+    <string name="sign_in_youtube_music">Zaloguj się - YouTube Music</string>
     <string name="webview_cleanup_failed">Profil logowania WebView nie mógł zostać usunięty.</string>
     <string name="clearing_signin_session">Czyszczenie nieukończonej sesji logowania…</string>
     <string name="signin_cleanup_failed">Czyszczenie sesji logowania nie powiodło się.</string>
@@ -1826,7 +1826,7 @@
     <string name="import_error_invalid_youtube_url">Nieprawidłowy adres URL playlisty YouTube</string>
     <string name="import_error_no_tracks_recognized">Nie udało się rozpoznać żadnych utworów z podanego tekstu lub linku</string>
     <string name="import_default_imported_playlist_title">Importowana playlista</string>
-    <string name="import_source_text_file">Tekst / plik</string>
+    <string name="import_source_text_file">Tekst / plik</string>
     <string name="import_error_no_tracks_to_import">Brak utworów do importowania</string>
     <string name="import_error_no_library_matches">Nie udało się dopasować żadnych utworów do biblioteki muzycznej</string>
     <string name="import_error_generic">Import nie powiódł się</string>
@@ -1850,7 +1850,7 @@
     <string name="video_stats_color_space">Przestrzeń kolorów</string>
     <string name="video_stats_stream_source">Źródło strumienia</string>
     <string name="video_stats_media_stream">Strumień multimediów</string>
-    <string name="video_stats_position_vol">Pozycja / Głośność</string>
+    <string name="video_stats_position_vol">Pozycja / Głośność</string>
     <string name="video_stats_date">Data</string>
     <string name="album_type">Album</string>
     <string name="music_video_type">Teledysk</string>

@@ -1285,7 +1285,7 @@
     <string name="cd_playback_position">Posición del reproductor</string>
     <string name="cd_account_menu">Menú de cuenta</string>
     <string name="playback_error">Error de reproducción</string>
-    <string name="spotify_login_title">Iniciar sesión - Spotify</string>
+    <string name="spotify_login_title">Iniciar sesión - Spotify</string>
     <string name="spotify_login_unavailable">El inicio de sesión de Spotify no está disponible</string>
     <string name="spotify_webview_not_writable">No se puede iniciar sesión en Spotify porque el perfil de WebView no permite escritura.</string>
     <string name="spotify_session_read_failed">No se pudo leer la sesión de Spotify.</string>
@@ -1664,9 +1664,9 @@
     <string name="tray_show_miniplayer">Mostrar minireproductor</string>
     <string name="tray_settings">Ajustes</string>
     <string name="tray_quit_metrolist">Salir de Metrolist</string>
-    <string name="sign_in_discord">Iniciar sesión - Discord</string>
+    <string name="sign_in_discord">Iniciar sesión - Discord</string>
     <string name="discord_sign_in_unavailable">Inicio de sesión en Discord no disponible</string>
-    <string name="sign_in_youtube_music">Iniciar sesión - YouTube Music</string>
+    <string name="sign_in_youtube_music">Iniciar sesión - YouTube Music</string>
     <string name="webview_cleanup_failed">No se pudo eliminar el perfil de inicio de sesión de WebView.</string>
     <string name="clearing_signin_session">Eliminando la sesión de inicio de sesión incompleta…</string>
     <string name="signin_cleanup_failed">La limpieza de la sesión de inicio de sesión falló.</string>
@@ -1785,7 +1785,7 @@
     <string name="import_error_invalid_youtube_url">URL de lista de reproducción de YouTube no válida</string>
     <string name="import_error_no_tracks_recognized">No se pudieron reconocer canciones del texto o enlace proporcionado</string>
     <string name="import_default_imported_playlist_title">Lista de reproducción importada</string>
-    <string name="import_source_text_file">Texto / Archivo</string>
+    <string name="import_source_text_file">Texto / Archivo</string>
     <string name="import_error_no_tracks_to_import">No hay canciones para importar</string>
     <string name="import_error_no_library_matches">No se pudo encontrar ninguna coincidencia en la biblioteca de música</string>
     <string name="import_error_generic">Error en la importación</string>
@@ -1809,7 +1809,7 @@
     <string name="video_stats_color_space">Espacio de color</string>
     <string name="video_stats_stream_source">Fuente de la transmisión</string>
     <string name="video_stats_media_stream">Transmisión multimedia</string>
-    <string name="video_stats_position_vol">Posición / Vol</string>
+    <string name="video_stats_position_vol">Posición / Vol</string>
     <string name="video_stats_date">Fecha</string>
     <string name="album_type">Álbum</string>
     <string name="music_video_type">Vídeo musical</string>
