@@ -44,6 +44,7 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
     val lyricsAnimationChoices =
         listOf(
             SettingsChoice("Apple", stringResource(Res.string.apple_music_style)),
+            SettingsChoice("Braccato", stringResource(Res.string.braccato_style)),
             SettingsChoice("Expressive", stringResource(Res.string.expressive_style)),
             SettingsChoice("Simple", stringResource(Res.string.simple_style)),
             SettingsChoice("None", stringResource(Res.string.none)),

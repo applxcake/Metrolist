@@ -18,6 +18,7 @@ enum class LyricsAnimationStyle(
     val label: String,
 ) {
     APPLE("Apple", "Apple"),
+    BRACCATO("Braccato", "Braccato"),
     EXPRESSIVE("Expressive", "Expressive"),
     SIMPLE("Simple", "Simple"),
     NONE("None", "None"),
@@ -28,6 +29,7 @@ enum class LyricsAnimationStyle(
             if (value == null) return APPLE
             return when (value.uppercase()) {
                 "APPLE" -> APPLE
+                "BRACCATO" -> BRACCATO
                 "EXPRESSIVE", "GLOW", "SLIDE" -> EXPRESSIVE
                 "SIMPLE", "FADE", "KARAOKE" -> SIMPLE
                 "NONE" -> NONE
@@ -64,6 +66,28 @@ fun WordLevelLyrics(
     when (animationStyle) {
         LyricsAnimationStyle.APPLE -> {
             AppleWordAnimation(
+                mainText = mainText,
+                words = words,
+                isActiveLine = isActiveLine,
+                positionProvider = positionProvider,
+                adjustedEndTimeMs = adjustedEndTimeMs,
+                lyricStyle = lyricStyle,
+                lineColor = lineColor,
+                expressiveAccent = expressiveAccent,
+                isBackground = isBackground,
+                focusedAlpha = focusedAlpha,
+                alignment = alignment,
+                textMeasurer = textMeasurer,
+                isPlaying = isPlaying,
+                romanizedWords = romanizedWords,
+                romanizedText = romanizedText,
+                showSyllableRomanization = showSyllableRomanization,
+                prewarmMasks = prewarmMasks,
+            )
+        }
+
+        LyricsAnimationStyle.BRACCATO -> {
+            BraccatoWordAnimation(
                 mainText = mainText,
                 words = words,
                 isActiveLine = isActiveLine,

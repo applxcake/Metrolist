@@ -2996,6 +2996,8 @@
     <string name="none">None</string>
     <!-- Translators: Label for style in the Apple Music playlist import. -->
     <string name="apple_music_style" translatable="false">Apple Music</string>
+    <!-- Translators: Option label for the Braccato lyrics animation style in settings. -->
+    <string name="braccato_style" translatable="false">Braccato</string>
     <!-- Translators: Option or section label for expressive style in the settings. -->
     <string name="expressive_style">Expressive</string>
     <!-- Translators: Option or section label for simple style in the settings. -->
