@@ -252,6 +252,15 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out changelog
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/parse_changelog.sh
+            docs/changelog.md
+          sparse-checkout-cone-mode: false
+
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -321,10 +330,17 @@ jobs:
               exit 0
             fi
           else
+            # Hand-written changelog entries win; GitHub's generated notes cover versions without one.
+            if bash .github/scripts/parse_changelog.sh "$APP_VERSION" docs/changelog.md > "$RUNNER_TEMP/release-notes.md"; then
+              notes=(--notes-file "$RUNNER_TEMP/release-notes.md")
+            else
+              echo "::warning::v$APP_VERSION is not in docs/changelog.md; using generated notes"
+              notes=(--generate-notes)
+            fi
             gh release create "$GITHUB_REF_NAME" \
               --repo "$GITHUB_REPOSITORY" \
               --title "Metrolist $APP_VERSION" \
-              --generate-notes \
+              "${notes[@]}" \
               --verify-tag \
               --draft
           fi

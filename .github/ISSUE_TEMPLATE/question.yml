@@ -1,0 +1,27 @@
+name: Ask a question
+description: Ask about Metrolist
+labels: [question]
+body:
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - Android
+        - Android Auto
+        - Android TV
+        - Windows
+        - macOS
+        - Linux
+  - type: input
+    id: version
+    attributes:
+      label: Version
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Ask your question. You can drag and drop files, screenshots, or videos here.
+    validations:
+      required: true

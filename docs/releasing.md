@@ -30,7 +30,8 @@ After publication, the workflow downloads the published assets and generates che
 
 ## Release notes and store metadata
 
-- [`changelog.md`](changelog.md) holds the hand-written notes for stable releases.
+- [`changelog.md`](changelog.md) holds the hand-written notes for stable releases. `release.yml` publishes the `---vX.Y.Z` entry matching the tag through `.github/scripts/parse_changelog.sh` and falls back to GitHub's generated notes when the version has no entry.
+- Translated store listings for F-Droid/IzzyOnDroid come from the original Metrolist repository; only `en-US` describes the current feature set.
 - F-Droid/IzzyOnDroid metadata lives in `fastlane/metadata/android/en-US/`, with per-version changelogs under `changelogs/<versionCode>.txt`.
 - Before releasing KMP to stores, add phone screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/` as `screenshot_<n>.png`, and add `images/featureGraphic.png`.
 
