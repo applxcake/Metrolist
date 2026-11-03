@@ -64,6 +64,7 @@ object SongLikeState {
         val localSnapshot: List<SongItem>,
         val completion: CompletableDeferred<Boolean> = CompletableDeferred(),
         val removedIds: MutableSet<String> = mutableSetOf(),
+        val likedIds: MutableSet<String> = mutableSetOf(),
     )
 
     private var activeRefresh: RemoteRefresh? = null
@@ -295,6 +296,7 @@ object SongLikeState {
         val savedOrder =
             if (Settings.shared.likedSongsOrderCustomized) savedCustomOrder(Settings.shared.likedSongsOrderAccount) else null
         val pending = pendingVotes().toMutableMap()
+        val locallyLikedIds = pending.filterValues { it == SongVote.LIKE }.keys + activeRefresh?.likedIds.orEmpty()
         val remoteIds = songs.mapTo(mutableSetOf(), SongItem::id)
         pending.entries.removeAll { (id, vote) ->
             (vote == SongVote.LIKE && id in remoteIds) || (vote == SongVote.INDIFFERENT && id !in remoteIds)
@@ -304,8 +306,12 @@ object SongLikeState {
         val pendingLikes = _likedSongsFlow.value.filter { pending[it.id] == SongVote.LIKE }
         val reconciledRemote = (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id)
         val snapshotIds = localSnapshot.mapTo(hashSetOf(), SongItem::id)
-        val concurrentLikes = likedSongRecency.filterNot { it in snapshotIds }.takeUnless { accountChanged }.orEmpty()
-        updateLikedSongRecency(
+        val concurrentLikes =
+            likedSongRecency
+                .filter { it !in snapshotIds || it in locallyLikedIds }
+                .takeUnless { accountChanged }
+                .orEmpty()
+        likedSongRecency =
             if (accountChanged) {
                 reconciledRemote
             } else {
@@ -314,8 +320,7 @@ object SongLikeState {
                     _likedSongsFlow.value,
                     reconciledRemote,
                 )
-            },
-        )
+            }.map(SongItem::id)
         val concurrentIds = concurrentLikes.toHashSet()
         likedSongRecency = concurrentLikes + likedSongRecency.filterNot { it in concurrentIds }
         if (reconciledRemote.isEmpty()) Settings.shared.likedSongsOrderCustomized = false
@@ -652,7 +657,13 @@ object SongLikeState {
             voteRevision.incrementAndGet()
             activeRefresh?.let { refresh ->
                 votes.forEach { (id, vote) ->
-                    if (vote == SongVote.LIKE) refresh.removedIds.remove(id) else refresh.removedIds.add(id)
+                    if (vote == SongVote.LIKE) {
+                        refresh.removedIds.remove(id)
+                        refresh.likedIds.add(id)
+                    } else {
+                        refresh.removedIds.add(id)
+                        refresh.likedIds.remove(id)
+                    }
                 }
             }
             remotePreview = remotePreview?.filterKeys { votes[it].let { vote -> vote == null || vote == SongVote.LIKE } }

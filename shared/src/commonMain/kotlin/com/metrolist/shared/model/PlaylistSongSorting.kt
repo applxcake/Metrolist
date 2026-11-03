@@ -56,7 +56,7 @@ private fun <T : Comparable<T>> List<SongItem>.sortedForPlaylistBy(
                 ?: left.first.compareTo(right.first)
         }.map { it.second }
 
-// Recency is independent of refreshed server order and manual playlist reordering.
+// Manual playlist reordering must not change like recency.
 fun List<SongItem>.sortedForLikedPlaylist(
     sort: PlaylistSongSort,
     direction: SortDirection,
