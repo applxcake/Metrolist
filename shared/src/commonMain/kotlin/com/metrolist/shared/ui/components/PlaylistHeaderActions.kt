@@ -74,7 +74,7 @@ fun PlaylistHeaderActions(
 }
 
 @Composable
-private fun HeaderPlaybackButtons(
+internal fun HeaderPlaybackButtons(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     playLabel: String,
@@ -82,9 +82,9 @@ private fun HeaderPlaybackButtons(
     buttonHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val labels = listOf(playLabel, shuffleLabel)
-    val icons = listOf(MetrolistIcons.Default.PlayArrow, MetrolistIcons.Default.Shuffle)
-    val callbacks = listOf(onPlayAll, onShuffle)
+    val labels = listOf(shuffleLabel, playLabel)
+    val icons = listOf(MetrolistIcons.Default.Shuffle, MetrolistIcons.Default.PlayArrow)
+    val callbacks = listOf(onShuffle, onPlayAll)
     ButtonGroup(
         overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
         modifier = modifier,

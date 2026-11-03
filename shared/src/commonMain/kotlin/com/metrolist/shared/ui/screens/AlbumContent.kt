@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -48,9 +46,9 @@ import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.GroupedListItem
+import com.metrolist.shared.ui.components.HeaderPlaybackButtons
 import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
-import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.OtherVersionItem
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
@@ -153,13 +151,27 @@ fun AlbumContent(
         }
 
     val showPlayback = displayedSongs.isNotEmpty()
-    val layoutDirection = LocalLayoutDirection.current
 
     Box(modifier = modifier.fillMaxSize()) {
         CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
                 val isMedium = maxWidth >= 600.dp && !isWide
+                val playbackActions: @Composable (() -> Unit)? =
+                    if (showPlayback) {
+                        {
+                            HeaderPlaybackButtons(
+                                onPlayAll = { onPlayAll(displayedSongs) },
+                                onShuffle = { onShuffle(displayedSongs) },
+                                playLabel = text.play,
+                                shuffleLabel = text.shuffle,
+                                buttonHeight = if (isWide) 48.dp else 40.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        null
+                    }
 
                 if (isWide) {
                     // Desktop Wide Layout: Centered 1400dp content
@@ -201,6 +213,7 @@ fun AlbumContent(
                                     description = description,
                                     showMoreLabel = text.showMore,
                                     showLessLabel = text.showLess,
+                                    actions = playbackActions,
                                 )
                                 Spacer(Modifier.height(contentPadding.calculateBottomPadding()))
                             }
@@ -367,6 +380,7 @@ fun AlbumContent(
                                         showMoreLabel = text.showMore,
                                         showLessLabel = text.showLess,
                                         isMedium = isMedium,
+                                        actions = playbackActions,
                                     )
                                 }
                             }
@@ -493,24 +507,6 @@ fun AlbumContent(
                     }
                 }
             }
-        }
-        if (showPlayback) {
-            MediaPlaybackButtons(
-                listState = listState,
-                hidden = isSearchOpen,
-                onPlayAllClick = { onPlayAll(displayedSongs) },
-                onShuffleClick = { onShuffle(displayedSongs) },
-                playLabel = text.play,
-                shuffleLabel = text.shuffle,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            end = contentPadding.calculateEndPadding(layoutDirection) + 16.dp,
-                            bottom =
-                                contentPadding.calculateBottomPadding() + 16.dp,
-                        ),
-            )
         }
         selectionControls?.let { bar ->
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
