@@ -248,6 +248,16 @@ actual fun PlayerConnectedButtonGroup(
         )
     val sliderState = rememberSliderState(value = volume)
     sliderState.value = volume
+    val volumeScrollModifier =
+        Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+            val delta =
+                event.changes
+                    .firstOrNull()
+                    ?.scrollDelta
+                    ?.y ?: 0f
+            onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
+            event.changes.forEach { it.consume() }
+        }
 
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val groups =
@@ -363,15 +373,7 @@ actual fun PlayerConnectedButtonGroup(
                                                             }
                                                         }.hoverable(
                                                             volumeHover,
-                                                        ).onPointerEvent(PointerEventType.Scroll) { event ->
-                                                            val delta =
-                                                                event.changes
-                                                                    .firstOrNull()
-                                                                    ?.scrollDelta
-                                                                    ?.y ?: 0f
-                                                            onVolumeChange((volume - delta * 0.05f).coerceIn(0f, 1f))
-                                                            event.changes.forEach { it.consume() }
-                                                        }
+                                                        ).then(volumeScrollModifier)
                                                 } else {
                                                     Modifier
                                                 },
@@ -405,7 +407,7 @@ actual fun PlayerConnectedButtonGroup(
                                         Surface(
                                             shape = RoundedCornerShape(20.dp),
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            modifier = Modifier.hoverable(popupHover),
+                                            modifier = Modifier.hoverable(popupHover).then(volumeScrollModifier),
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(12.dp),
