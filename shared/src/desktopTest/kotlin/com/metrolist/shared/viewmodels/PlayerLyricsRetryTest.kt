@@ -60,6 +60,23 @@ import kotlin.test.assertTrue
 
 class PlayerLyricsRetryTest {
     @Test
+    fun cacheOnlyPlayerLineKeepsSavedLyricsUntilTheLyricsViewRequestsProviders() =
+        withLyricsPlayer(audioResponse = { LyricsWithProvider("[00:02]Fetched lyrics", "LRCLIB") }) { vm, controller, database, requests ->
+            val song = requireNotNull(controller.state.value.currentSong)
+            database.dao().saveLyrics(LyricsEntity(song.id, "[00:01]Cached lyrics", "LYRICSPLUS", offsetMs = 350))
+            vm.loadLyrics(song.id, song.title, cacheOnly = true)
+            val cached = vm.uiState.first { it.rawLyricsProvider == "LYRICSPLUS" }
+            assertEquals("Cached lyrics", cached.lyrics.single().text)
+            assertEquals(350, cached.lyricsOffsetMs)
+            assertTrue(requests.isEmpty())
+
+            vm.loadLyrics(song.id, song.title)
+            val fetched = vm.uiState.first { it.rawLyricsProvider == "LRCLIB" }
+            assertEquals("Fetched lyrics", fetched.lyrics.single().text)
+            assertEquals(listOf("song:LRCLIB"), requests.toList())
+        }
+
+    @Test
     fun lyricsPublishBeforeDictionaryPreparationAndKeepTheirTimelineAfterEnrichment() {
         val preparing = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()

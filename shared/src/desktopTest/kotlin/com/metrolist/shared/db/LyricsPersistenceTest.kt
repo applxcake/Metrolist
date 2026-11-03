@@ -40,6 +40,65 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class LyricsPersistenceTest {
     @Test
+    fun cacheOnlyLookupValidatesSavedLyricsWithoutFetchingOrChangingTheCache() =
+        runBlocking {
+            val path = Files.createTempFile("lyrics-cache-only", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            val client = HttpClient(MockEngine { error("Unexpected translation request") })
+            var providerCalls = 0
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        providerCalls++
+                        error("Cache-only lookup must not request providers")
+                    }
+                }
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao())
+                val providers = listOf(LyricsProvider.LYPRIO, LyricsProvider.LYRICSPLUS)
+                assertNull(repository.getCachedLyrics("missing", providers))
+                val saved = LyricsEntity("song", "[00:01]Saved lyrics", "LYRICSPLUS")
+                val cases =
+                    listOf(
+                        saved to LyricsWithProvider(saved.lyrics, saved.provider),
+                        saved.copy(lyrics = "") to null,
+                        saved.copy(provider = LyricsEntity.LYRICS_NOT_FOUND) to null,
+                        saved.copy(lyrics = "[ar:Metadata without lyrics]") to null,
+                        saved.copy(provider = "LRCLIB") to null,
+                        saved.copy(provider = "SIMPMUSIC") to null,
+                        saved.copy(provider = "LRCLIB", isUserSelected = true) to
+                            LyricsWithProvider(saved.lyrics, "LRCLIB", isUserSelected = true),
+                        saved.copy(provider = LOCAL_LYRICS_PROVIDER) to LyricsWithProvider(saved.lyrics, LOCAL_LYRICS_PROVIDER),
+                    )
+                for ((entity, expected) in cases) {
+                    database.dao().saveLyrics(entity)
+                    val stored = database.dao().cachedLyrics(entity.id)
+                    assertEquals(expected, repository.getCachedLyrics(entity.id, providers))
+                    assertEquals(stored, database.dao().cachedLyrics(entity.id))
+                }
+                database.dao().saveLyrics(saved.copy(provider = "SIMPMUSIC"))
+                assertEquals(
+                    LyricsWithProvider(saved.lyrics, "SIMPMUSIC"),
+                    repository.getCachedLyrics(saved.id, providers, isVideoContext = true),
+                )
+                assertEquals(0, providerCalls)
+            } finally {
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun vocalTranslationCacheTracksBothSourcesAndForcedRequests() =
         runBlocking {
             val path = Files.createTempFile("vocal-translations", ".db")

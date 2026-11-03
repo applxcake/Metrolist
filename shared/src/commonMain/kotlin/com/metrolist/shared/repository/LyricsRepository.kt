@@ -298,6 +298,30 @@ class LyricsRepository(
         }
     }
 
+    suspend fun getCachedLyrics(
+        videoId: String,
+        preferredProviders: List<LyricsProvider> = configuredLyricsProviders(),
+        isVideoContext: Boolean = false,
+    ): LyricsWithProviderModel? =
+        cachedLyricsResult(
+            databaseDao?.cachedLyrics(videoId),
+            preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList(),
+        )
+
+    private fun cachedLyricsResult(
+        entity: LyricsEntity?,
+        providers: List<LyricsProvider>,
+    ): LyricsWithProviderModel? =
+        entity
+            ?.takeIf {
+                it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
+                    (
+                        it.isUserSelected || isLocalLyricsProvider(it.provider) ||
+                            providerPriority(it.provider, providers) != Int.MAX_VALUE
+                    ) &&
+                    (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
+            }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+
     suspend fun getLyrics(
         videoId: String,
         title: String,
@@ -341,16 +365,7 @@ class LyricsRepository(
                 }
             }
         if (!skipCache && cachedMissExpiry(cachedLyrics, lookupKey) != null) return null
-        val cachedResult =
-            cachedLyrics
-                ?.takeIf { entity ->
-                    entity.provider != LyricsEntity.LYRICS_NOT_FOUND && entity.lyrics.isNotBlank() &&
-                        (
-                            entity.isUserSelected || isLocalLyricsProvider(entity.provider) ||
-                                providerPriority(entity.provider, providers) != Int.MAX_VALUE
-                        ) &&
-                        (isLocalLyricsProvider(entity.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(entity.lyrics)))
-                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+        val cachedResult = cachedLyricsResult(cachedLyrics, providers)
         if (!skipCache && cachedResult != null &&
             (
                 cachedResult.isUserSelected || isLocalLyricsProvider(cachedResult.provider) ||
@@ -459,16 +474,7 @@ class LyricsRepository(
                 }
                 expected = stored
             } while (true)
-            return stored
-                ?.takeUnless { it.provider == LyricsEntity.LYRICS_NOT_FOUND }
-                ?.takeIf {
-                    it.lyrics.isNotBlank() &&
-                        (
-                            it.isUserSelected || isLocalLyricsProvider(it.provider) ||
-                                providerPriority(it.provider, providers) != Int.MAX_VALUE
-                        ) &&
-                        (isLocalLyricsProvider(it.provider) || usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics)))
-                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected) }
+            return cachedLyricsResult(stored, providers)
         }
 
         return selectedResult
