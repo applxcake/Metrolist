@@ -6,6 +6,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.AfterTest
@@ -13,16 +14,123 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EqualizerTest {
+    private var spectrumConsumers = 0
+
+    private fun startSpectrumConsumer() {
+        AudioSpectrumMeter.addConsumer()
+        spectrumConsumers++
+    }
+
+    private fun stopSpectrumConsumer() {
+        AudioSpectrumMeter.removeConsumer()
+        spectrumConsumers--
+    }
+
+    private fun <T> withSpectrumConsumer(block: () -> T): T {
+        startSpectrumConsumer()
+        return try {
+            block()
+        } finally {
+            stopSpectrumConsumer()
+        }
+    }
+
     @BeforeTest
     fun setUp() = Settings.replaceSharedForTest(Settings(MapSettings()))
 
     @AfterTest
-    fun tearDown() = Settings.replaceSharedForTest(null)
+    fun tearDown() {
+        while (spectrumConsumers > 0) stopSpectrumConsumer()
+        Settings.replaceSharedForTest(null)
+    }
+
+    @Test
+    fun importingSameCatalogEntryKeepsItsPreviouslySavedEdits() {
+        val catalogProfile = EqualizerProfile("catalog-entry", "Catalog", createEqualizerBands())
+        EqualizerProfiles.importProfile(catalogProfile)
+        val importedId = requireNotNull(EqualizerProfiles.activeProfileId)
+        val current = requireNotNull(EqualizerProfiles.activeProfile)
+        EqualizerProfiles.editCurrent(
+            current.copy(bands = current.bands.mapIndexed { index, band -> if (index == 0) band.copy(gain = 8.0) else band }),
+        )
+        EqualizerProfiles.saveCurrent("Saved catalog profile")
+
+        EqualizerProfiles.importProfile(catalogProfile)
+
+        assertTrue(EqualizerProfiles.activeProfileId != importedId)
+        assertEquals(
+            8.0,
+            EqualizerProfiles.profiles
+                .first { it.id == importedId }
+                .bands
+                .first()
+                .gain,
+        )
+    }
+
+    @Test
+    fun gainEditsKeepImportedPrecisionUntilGainChangesAndAllowTheFullRange() {
+        val imported = ParametricEqBand(1000.0, 18.3)
+        assertEquals(imported, imported.withAdjustedGain(imported.gain))
+        assertEquals(29.5, imported.withAdjustedGain(29.3).gain)
+        assertEquals(30.0, imported.withAdjustedGain(40.0).gain)
+        assertEquals(-30.0, imported.withAdjustedGain(-40.0).gain)
+        for (type in listOf(FilterType.LPQ, FilterType.HPQ)) {
+            val passFilter = imported.copy(filterType = type)
+            assertEquals(passFilter, passFilter.withAdjustedGain(6.0))
+        }
+    }
+
+    @Test
+    fun importedBandGainsKeepTheirFullRangeWhenSavedAndReloaded() {
+        val imported =
+            EqualizerProfiles.importText(
+                "Imported.txt",
+                "Filter 1: ON PK Fc 100 Hz Gain 24 dB Q 1\nFilter 2: ON PK Fc 1000 Hz Gain -24 dB Q 1",
+            )
+        EqualizerProfiles.saveCurrent("Saved")
+        EqualizerProfiles.setActive(null)
+        EqualizerProfiles.setActive(imported.id)
+        assertEquals(listOf(24.0, -24.0), EqualizerProfiles.activeProfile?.bands?.map { it.gain })
+    }
+
+    @Test
+    fun factoryPresetsAreCleanUntilBandsOrPreampChange() {
+        for (preset in EqualizerPreset.entries) {
+            EqualizerProfiles.activatePreset(preset, "Localized name")
+            assertFalse(EqualizerProfiles.hasUnsavedChanges)
+            EqualizerProfiles.setPreamp(-2.0)
+            assertTrue(EqualizerProfiles.hasUnsavedChanges)
+            EqualizerProfiles.setPreamp(0.0)
+            assertFalse(EqualizerProfiles.hasUnsavedChanges)
+            val profile = checkNotNull(EqualizerProfiles.activeProfile)
+            EqualizerProfiles.editCurrent(profile.copy(bands = profile.bands.map { it.copy(gain = it.gain + 1) }))
+            assertTrue(EqualizerProfiles.hasUnsavedChanges)
+        }
+    }
+
+    @Test
+    fun resetBandRestoresSavedGainFrequencyAndQ() {
+        val original = ParametricEqBand(1000.0, 5.0, q = 1.7)
+        EqualizerProfiles.add(EqualizerProfile("saved", "Saved", listOf(original)))
+        EqualizerProfiles.editCurrent(
+            requireNotNull(EqualizerProfiles.activeProfile).copy(
+                bands = listOf(original.copy(frequency = 1800.0, gain = 9.0, q = 2.2)),
+            ),
+        )
+
+        assertTrue(EqualizerProfiles.bandHasChanges(0))
+        EqualizerProfiles.resetBand(0)
+
+        assertEquals(original, EqualizerProfiles.activeProfile?.bands?.single())
+        assertFalse(EqualizerProfiles.bandHasChanges(0))
+    }
 
     @Test
     fun defaultFlatPresetStartsDisabledAndCanBeEnabledWithoutLosingSelection() {
@@ -57,46 +165,91 @@ class EqualizerTest {
     }
 
     @Test
-    fun importedBandGainsKeepTheirFullRangeWhenSavedAndReloaded() {
-        val imported =
-            EqualizerProfiles.importText(
-                "Imported.txt",
-                "Filter 1: ON PK Fc 100 Hz Gain 24 dB Q 1\nFilter 2: ON PK Fc 1000 Hz Gain -24 dB Q 1",
-            )
-        EqualizerProfiles.saveCurrent("Saved")
-        EqualizerProfiles.setActive(null)
-        EqualizerProfiles.setActive(imported.id)
-        assertEquals(listOf(24.0, -24.0), EqualizerProfiles.activeProfile?.bands?.map { it.gain })
-        assertTrue(EqualizerProfiles.activeProfile!!.bands.all { it.gain in MIN_EQUALIZER_BAND_GAIN_DB..MAX_EQUALIZER_BAND_GAIN_DB })
-    }
-
-    @Test
-    fun repeatedImportPreservesSavedCustomization() {
-        val imported = EqualizerProfile("autoeq:path", "Headphones", listOf(ParametricEqBand(100.0, 3.0)))
-        EqualizerProfiles.add(imported)
-        val current = checkNotNull(EqualizerProfiles.activeProfile)
-        EqualizerProfiles.editCurrent(current.copy(bands = listOf(ParametricEqBand(100.0, 5.0))))
-        val saved = EqualizerProfiles.saveCurrent("Customized")
-        EqualizerProfiles.add(imported)
-        assertEquals(2, EqualizerProfiles.profiles.size)
-        assertEquals(saved, EqualizerProfiles.profiles.first { it.id == saved.id })
-        assertTrue(EqualizerProfiles.activeProfileId != saved.id)
-        assertEquals(imported.bands, EqualizerProfiles.activeProfile?.bands)
-    }
-
-    @Test
-    fun factoryPresetsAreCleanUntilBandsOrPreampChange() {
-        for (preset in EqualizerPreset.entries) {
-            EqualizerProfiles.activatePreset(preset, "Localized name")
-            assertFalse(EqualizerProfiles.hasUnsavedChanges)
-            EqualizerProfiles.setPreamp(-2.0)
-            assertTrue(EqualizerProfiles.hasUnsavedChanges)
-            EqualizerProfiles.setPreamp(0.0)
-            assertFalse(EqualizerProfiles.hasUnsavedChanges)
-            val profile = checkNotNull(EqualizerProfiles.activeProfile)
-            EqualizerProfiles.editCurrent(profile.copy(bands = profile.bands.map { it.copy(gain = it.gain + 1) }))
-            assertTrue(EqualizerProfiles.hasUnsavedChanges)
+    fun bandLayoutUsesRequestedCountAndLogarithmicBandwidth() {
+        for (count in listOf(1, 5, 10, 20)) {
+            val bands = createEqualizerBands(count, 40.0, 16_000.0)
+            val ratio = (16_000.0 / 40.0).pow(1.0 / count)
+            assertEquals(count, bands.size)
+            bands.forEach { band ->
+                assertTrue(band.frequency in 40.0..16_000.0)
+                assertEquals(sqrt(ratio) / (ratio - 1.0), band.q, 1e-10)
+            }
+            bands.zipWithNext().forEach { (before, after) ->
+                assertEquals(ratio, after.frequency / before.frequency, 1e-10)
+            }
         }
+    }
+
+    @Test
+    fun invalidBandLayoutsAreRejected() {
+        assertFailsWith<IllegalArgumentException> { createEqualizerBands(0) }
+        assertFailsWith<IllegalArgumentException> { createEqualizerBands(MAX_EQUALIZER_BANDS + 1) }
+        assertFailsWith<IllegalArgumentException> { createEqualizerBands(minFrequency = 0.0) }
+        assertFailsWith<IllegalArgumentException> { createEqualizerBands(maxFrequency = Double.NaN) }
+    }
+
+    @Test
+    fun invalidFiltersCannotPoisonAudioState() {
+        val profile =
+            EqualizerProfile(
+                "invalid",
+                "invalid",
+                listOf(
+                    ParametricEqBand(0.0, 6.0),
+                    ParametricEqBand(1000.0, Double.NaN),
+                    ParametricEqBand(1000.0, 6.0, q = 0.0),
+                    ParametricEqBand(1000.0, 6.0, q = Double.POSITIVE_INFINITY),
+                ),
+            )
+        val eq = ParametricEqualizer(48_000, 1).apply { update(profile) }
+        assertEquals(0.1, eq.process(0.1, 0))
+        assertEquals(0.0, eq.responseDb(1000.0))
+    }
+
+    @Test
+    fun editedFrequenciesAndBandCountSurviveSavingAndReloading() {
+        val profile = EqualizerProfiles.createCustom("Custom")
+        val bands =
+            createEqualizerBands(5).mapIndexed { index, band ->
+                band.copy(frequency = band.frequency + index, q = band.q + index * 0.1, gain = index.toDouble())
+            }
+        EqualizerProfiles.editCurrent(profile.copy(bands = bands))
+        val saved = EqualizerProfiles.saveCurrent("Edited")
+        EqualizerProfiles.setActive(null)
+        EqualizerProfiles.setActive(saved.id)
+        assertEquals(bands, EqualizerProfiles.activeProfile?.bands)
+    }
+
+    @Test
+    fun addingAndRemovingBandsPreservesExistingFiltersAndLimitsCount() {
+        val profile = EqualizerProfiles.createCustom("Custom")
+        EqualizerProfiles.addBand(20.0, 20_000.0)
+        assertEquals(profile.bands, EqualizerProfiles.activeProfile?.bands?.dropLast(1))
+        val added = checkNotNull(EqualizerProfiles.activeProfile).bands.last()
+        assertTrue(added.frequency in 20.0..20_000.0 && added.q.isFinite() && added.q > 0.0)
+        EqualizerProfiles.removeBand(profile.bands.size)
+        assertEquals(profile.bands, EqualizerProfiles.activeProfile?.bands)
+        repeat(MAX_EQUALIZER_BANDS) { EqualizerProfiles.addBand(20.0, 20_000.0) }
+        assertEquals(MAX_EQUALIZER_BANDS, EqualizerProfiles.activeProfile?.bands?.size)
+        repeat(MAX_EQUALIZER_BANDS) { EqualizerProfiles.removeBand(0) }
+        assertTrue(checkNotNull(EqualizerProfiles.activeProfile).bands.isEmpty())
+        EqualizerProfiles.addBand(20.0, 20_000.0)
+        assertEquals(
+            sqrt(20.0 * 20_000.0),
+            EqualizerProfiles.activeProfile
+                ?.bands
+                ?.single()
+                ?.frequency,
+        )
+    }
+
+    @Test
+    fun frequencyEditsPreserveFilterHistory() {
+        val profile = EqualizerProfile("history", "history", listOf(ParametricEqBand(1000.0, 6.0)))
+        val eq = ParametricEqualizer(48_000, 1).apply { update(profile) }
+        eq.process(0.1, 0)
+        eq.update(profile.copy(bands = listOf(profile.bands.single().copy(frequency = 1100.0))))
+        assertTrue(abs(eq.process(0.0, 0)) > 1e-6)
     }
 
     @Test
@@ -162,6 +315,29 @@ class EqualizerTest {
 
         assertNull(EqualizerProfiles.activeProfile)
         assertTrue(EqualizerProfiles.profiles.isEmpty())
+    }
+
+    @Test
+    fun createsEditableTenBandProfileAndActivatesIt() {
+        val profile = EqualizerProfiles.createCustom("Custom EQ")
+
+        assertEquals(10, profile.bands.size)
+        assertTrue(profile.bands.all { it.gain == 0.0 && it.enabled })
+        assertEquals(profile.id, EqualizerProfiles.activeProfileId)
+        assertEquals(profile, EqualizerProfiles.activeProfile)
+    }
+
+    @Test
+    fun profileCacheUsesSerializedContentInsteadOfStringIdentity() {
+        EqualizerProfiles.importText("Bass ParametricEQ.txt", "Filter 1: ON PK Fc 100 Hz Gain 3 dB Q 1")
+        val first = EqualizerProfiles.profiles
+        val serialized = Settings.shared.equalizerProfilesJson
+        val equivalentCopy = serialized.toCharArray().concatToString()
+        assertFalse(serialized === equivalentCopy)
+
+        Settings.shared.equalizerProfilesJson = equivalentCopy
+
+        assertTrue(first === EqualizerProfiles.profiles)
     }
 
     @Test
@@ -326,6 +502,37 @@ class EqualizerTest {
     }
 
     @Test
+    fun disablingEqualizerBypassesAudioButKeepsSelectedProfileForEditing() {
+        val profile = EqualizerProfiles.createCustom("Custom")
+        EqualizerProfiles.setPreamp(3.0)
+
+        EqualizerProfiles.setEnabled(false)
+
+        assertFalse(EqualizerProfiles.isEnabled)
+        assertEquals(profile.id, EqualizerProfiles.activeProfile?.id)
+        assertEquals(EqualizerConfiguration(null, 0.0), EqualizerProfiles.configuration)
+        assertEquals(3.0, EqualizerProfiles.selectedConfiguration.preampDb)
+
+        EqualizerProfiles.setEnabled(true)
+
+        assertEquals(profile.id, EqualizerProfiles.configuration.profile?.id)
+        assertEquals(3.0, EqualizerProfiles.configuration.preampDb)
+    }
+
+    @Test
+    fun defaultFlatProfileIsInitializedWithoutChangingTheEnableSetting() {
+        EqualizerProfiles.setEnabled(false)
+
+        EqualizerProfiles.ensureDefaultProfile()
+
+        assertEquals(EqualizerPreset.FLAT.profileId, EqualizerProfiles.activeProfile?.id)
+        assertEquals(EqualizerPreset.FLAT.gains, EqualizerProfiles.activeProfile?.bands?.map { it.gain })
+        assertFalse(EqualizerProfiles.isEnabled)
+        assertNull(EqualizerProfiles.configuration.profile)
+        assertFalse(EqualizerProfiles.hasUnsavedChanges)
+    }
+
+    @Test
     fun presetsRemainImmutableAndEveryPresetUsesTheSharedPeakProtection() {
         for (preset in EqualizerPreset.entries) {
             EqualizerProfiles.activatePreset(preset, preset.name)
@@ -477,8 +684,8 @@ class EqualizerTest {
                 EqualizerProfile(
                     preset.profileId,
                     preset.name,
-                    listOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
-                        .zip(preset.gains) { frequency, gain -> ParametricEqBand(frequency, gain, 1.41) },
+                    createEqualizerBands(preset.gains.size)
+                        .zip(preset.gains) { band, gain -> band.copy(gain = gain) },
                 ),
             )
             val input =
@@ -556,6 +763,122 @@ class EqualizerTest {
         val floats = FloatArray(input.size) { input[it] / 32768f }
         ParametricEqualizer(48000, 2).processPcmFloat(floats, outputGainDb = 6.0)
         for (i in whole.indices) assertEquals(whole[i] / 32768f, floats[i], 1f / 32768f)
+    }
+
+    @Test
+    fun spectrumMeterIdentifiesDominantToneBand() =
+        withSpectrumConsumer {
+            AudioSpectrumMeter.reset()
+            val samples =
+                ShortArray(2048) { index ->
+                    (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
+                }
+
+            AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+
+            val levels = AudioSpectrumMeter.levels()
+            assertEquals(18, levels.size)
+            assertTrue(levels[9] > levels[7])
+            assertTrue(levels[9] > levels[12])
+        }
+
+    @Test
+    fun spectrumMeterSeparatesLowBassBands() {
+        fun measure(frequency: Int): FloatArray =
+            withSpectrumConsumer {
+                AudioSpectrumMeter.reset()
+                val samples =
+                    ShortArray(2048) { index ->
+                        (8_000 * sin(2 * PI * frequency * index / 48_000)).toInt().toShort()
+                    }
+                AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+                val levels = AudioSpectrumMeter.levels()
+                levels
+            }
+
+        val fortyFiveHertz = measure(45)
+        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[1])
+        assertTrue(fortyFiveHertz[0] > fortyFiveHertz[2])
+
+        val sixtyThreeHertz = measure(63)
+        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[0])
+        assertTrue(sixtyThreeHertz[1] > sixtyThreeHertz[2])
+    }
+
+    @Test
+    fun spectrumMeterPreservesAntiphaseStereoContent() =
+        withSpectrumConsumer {
+            AudioSpectrumMeter.reset()
+            val samples =
+                ShortArray(2048 * 2) { index ->
+                    val frame = index / 2
+                    val left = (8_000 * sin(2 * PI * 1_000 * frame / 48_000)).toInt().toShort()
+                    if (index % 2 == 0) left else (-left.toInt()).toShort()
+                }
+
+            AudioSpectrumMeter.accept(samples, samples.size, channels = 2, rate = 48_000)
+
+            val levels = AudioSpectrumMeter.levels()
+            assertTrue(levels[9] > 0.2f)
+            assertTrue(levels[9] > levels[7])
+            assertTrue(levels[9] > levels[12])
+        }
+
+    @Test
+    fun spectrumMeterFallsWhenAudioFramesStopArriving() =
+        withSpectrumConsumer {
+            AudioSpectrumMeter.reset()
+            val samples =
+                ShortArray(2048) { index ->
+                    (8_000 * sin(2 * PI * 1_000 * index / 48_000)).toInt().toShort()
+                }
+            AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+            val activeLevel = AudioSpectrumMeter.levels()[9]
+
+            repeat(30) { AudioSpectrumMeter.levels() }
+
+            assertTrue(AudioSpectrumMeter.levels()[9] < activeLevel)
+        }
+
+    @Test
+    fun spectrumMeterDoesNotCapturePcmWhenNotVisible() {
+        val samples = ShortArray(2048) { Short.MAX_VALUE }
+        AudioSpectrumMeter.accept(samples, samples.size, channels = 1, rate = 48_000)
+        assertTrue(AudioSpectrumMeter.snapshotLevels().all { it == 0f })
+    }
+
+    @Test
+    fun meterTracksActiveConsumersUntilTheLastOneLeaves() {
+        assertFalse(AudioSpectrumMeter.hasConsumers.value)
+        AudioSpectrumMeter.addConsumer()
+        AudioSpectrumMeter.addConsumer()
+        try {
+            assertTrue(AudioSpectrumMeter.hasConsumers.value)
+            AudioSpectrumMeter.removeConsumer()
+            assertTrue(AudioSpectrumMeter.hasConsumers.value)
+        } finally {
+            AudioSpectrumMeter.removeConsumer()
+        }
+        assertFalse(AudioSpectrumMeter.hasConsumers.value)
+    }
+
+    @Test
+    fun disabledEqualizerPassesAudioThrough() {
+        val eq = ParametricEqualizer(48_000, 2)
+        assertFalse(eq.update(null))
+        assertEquals(0.25, eq.process(0.25, 1))
+    }
+
+    @Test
+    fun unityPcmBypassPreservesSamplesWithoutPeakReduction() {
+        val samples = shortArrayOf(12_345, -12_345, 30_000, -30_000)
+        val original = samples.copyOf()
+        val eq = ParametricEqualizer(48_000, 2).apply { update(null) }
+
+        eq.processPcm16(samples)
+
+        assertContentEquals(original, samples)
+        assertEquals(0.0, eq.gainReductionDb, 1e-9)
     }
 
     @Test

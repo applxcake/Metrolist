@@ -32,6 +32,10 @@ class ParametricEqualizer(
     private var coefficients = emptyArray<DoubleArray>()
     private var appliedBands = emptyList<ParametricEqBand>()
 
+    init {
+        require(sampleRate > 0 && channelCount > 0)
+    }
+
     // Filters that change the signal; 0 dB peaking and shelf bands are exact identities and are skipped.
     private var activeFilters = IntArray(0)
 
@@ -50,14 +54,19 @@ class ParametricEqualizer(
     fun update(profile: EqualizerProfile?): Boolean {
         if (profile !== this.profile) {
             this.profile = profile
-            val bands = profile?.bands.orEmpty().filter { it.enabled && it.frequency < sampleRate / 2.0 }
-            coefficients = bands.map(::coefficientsFor).toTypedArray()
+            val bands =
+                profile?.bands.orEmpty().filter {
+                    it.enabled && it.frequency > 0.0 && it.frequency < sampleRate / 2.0 &&
+                        it.gain.isFinite() && it.q.isFinite() && it.q > 0.0
+                }
+            val previousBands = appliedBands
+            val previousCoefficients = coefficients
             val sameTopology =
                 bands.size == appliedBands.size &&
                     bands.indices.all { index ->
                         val before = appliedBands[index]
                         val after = bands[index]
-                        before.frequency == after.frequency && before.q == after.q && before.filterType == after.filterType
+                        before.filterType == after.filterType
                     }
             val active = bands.indices.filter { !bands[it].isIdentity() }.toIntArray()
             if (!sameTopology) {
@@ -67,6 +76,11 @@ class ParametricEqualizer(
                 for (index in active) if (index !in activeFilters) state[index].fill(0.0)
             }
             activeFilters = active
+            coefficients =
+                bands
+                    .mapIndexed { index, band ->
+                        if (previousBands.getOrNull(index) == band) previousCoefficients[index] else coefficientsFor(band)
+                    }.toTypedArray()
             appliedBands = bands
             preampGain = 10.0.pow((profile?.preamp ?: 0.0) / 20.0)
         }
@@ -117,7 +131,8 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
-        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
+        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGain == 1.0) {
             var frameStart = 0
             var lastGain = 1.0
             while (frameStart < count) {
@@ -136,7 +151,6 @@ class ParametricEqualizer(
             return
         }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
-        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
         for (i in 0 until count) processingBuffer[i] = samples[i] / 32768.0
         filterBuffer(count)
         limitFrames(count, outputGain)
@@ -152,7 +166,8 @@ class ParametricEqualizer(
         count: Int = samples.size,
         outputGainDb: Double = 0.0,
     ) {
-        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGainDb == 0.0) {
+        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
+        if (activeFilters.isEmpty() && preampGain == 1.0 && outputGain == 1.0) {
             var frameStart = 0
             var lastGain = 1.0
             while (frameStart < count) {
@@ -171,7 +186,6 @@ class ParametricEqualizer(
             return
         }
         if (processingBuffer.size < count) processingBuffer = DoubleArray(count)
-        val outputGain = 10.0.pow(outputGainDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB) / 20.0)
         for (i in 0 until count) processingBuffer[i] = samples[i].toDouble()
         filterBuffer(count)
         limitFrames(count, outputGain)
@@ -248,7 +262,6 @@ class ParametricEqualizer(
             peakEnvelope = peak + (peakEnvelope - peak) * releaseDecay
         }
         // Hold the detected peak across waveform cycles instead of reshaping each sample.
-        if (outputGain == 1.0 && peakEnvelope <= LIMITER_CEILING) return 1.0
         return if (peakEnvelope > 0.0) minOf(outputGain, LIMITER_CEILING / peakEnvelope) else outputGain
     }
 

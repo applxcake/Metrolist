@@ -53,6 +53,8 @@ object AudioSpectrumMeter {
 
     @Volatile private var currentLevels = FloatArray(centers.size)
 
+    @Volatile private var collecting = false
+
     @Volatile
     var gainReductionDb = 0f
         private set
@@ -62,6 +64,7 @@ object AudioSpectrumMeter {
     fun addConsumer() =
         synchronized(lock) {
             consumerCount++
+            collecting = true
             _hasConsumers.value = true
         }
 
@@ -70,6 +73,8 @@ object AudioSpectrumMeter {
             check(consumerCount > 0)
             consumerCount--
             _hasConsumers.value = consumerCount > 0
+            collecting = consumerCount > 0
+            if (!collecting) reset()
         }
 
     /** Consumes interleaved signed PCM16 samples after app audio processing. */
@@ -80,7 +85,9 @@ object AudioSpectrumMeter {
         rate: Int,
         gainReductionDb: Float = 0f,
     ) {
+        if (!collecting) return
         synchronized(lock) {
+            if (!collecting) return@synchronized
             if (channels <= 0 || rate <= 0) return@synchronized
             this.gainReductionDb = gainReductionDb
             val capturedChannels = if (channels > MAX_CHANNELS) 1 else channels
@@ -116,7 +123,9 @@ object AudioSpectrumMeter {
         rate: Int,
         gainReductionDb: Float = 0f,
     ) {
+        if (!collecting) return
         synchronized(lock) {
+            if (!collecting) return@synchronized
             if (channels <= 0 || rate <= 0) return@synchronized
             this.gainReductionDb = gainReductionDb
             val capturedChannels = if (channels > MAX_CHANNELS) 1 else channels
