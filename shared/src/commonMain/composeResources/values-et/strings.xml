@@ -57,8 +57,8 @@
     <string name="completed_downloads">Lõpetatud allalaadimised</string>
     <string name="download_completion_summary">%1$d allalaetud, %2$d nurjus</string>
     <plurals name="download_notification_progress">
-        <item quantity="one">Allalaetud %1$d %2$d\'st laulust, %3$d ebaõnnestus</item>
-        <item quantity="other">Allalaetud %1$d %2$d\'st laulust, %3$d ebaõnnestusid</item>
+        <item quantity="one">Allalaetud %1$d %2$d'st laulust, %3$d ebaõnnestus</item>
+        <item quantity="other">Allalaetud %1$d %2$d'st laulust, %3$d ebaõnnestusid</item>
     </plurals>
     <string name="download_pause_all">Peata kõik</string>
     <string name="download_resume_all">Jätka kõik</string>
@@ -256,7 +256,7 @@
     <string name="credits_license_name">Litsents</string>
     <string name="credits_license_desc">Metrolist on litsentsitud GPL-3.0 litsentsi all.</string>
     <string name="devmode_already_active" translatable="true">Arendajarežiim on juba aktiivne</string>
-    <string name="discord_enable_rich_presence">Luba Discord\'i Rich Presence</string>
+    <string name="discord_enable_rich_presence">Luba Discord'i Rich Presence</string>
     <string name="discord_listen_to_metrolist">Kuula Metrolist\u0027i</string>
     <string name="discord_login_description">Ühenda oma Discord\u0027i konto</string>
     <string name="discord_rich_presence">Rich presence</string>
