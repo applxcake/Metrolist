@@ -29,22 +29,35 @@ class MusicAudioSinkTest {
     @Test(timeout = 10_000)
     fun hardwareSpeedFallsBackToSoftwareForPitchAndReset() = verifyPitchChanges(true)
 
-    private fun verifyPitchChanges(hardware: Boolean) {
+    @Test(timeout = 10_000)
+    fun rapidExtremePitchChangesDoNotReconfigureOutputRepeatedlyOrReachHardware() = verifyPitchChanges(true, rapid = true)
+
+    private fun verifyPitchChanges(
+        hardware: Boolean,
+        rapid: Boolean = false,
+    ) {
         val context = RuntimeEnvironment.getApplication()
         var samplesWritten = 0L
         var audibleSamples = 0L
         var hardwareParameters = PlaybackParameters.DEFAULT
         val outputModes = mutableListOf<Boolean>()
+        var providerCreations = 0
+        var blockedWrites = 0
         val output =
             Proxy.newProxyInstance(AudioOutput::class.java.classLoader, arrayOf(AudioOutput::class.java)) { _, method, args ->
                 when (method.name) {
                     "write" -> {
                         val buffer = args!![0] as ByteBuffer
-                        repeat(minOf(buffer.remaining() / 2, 256)) {
-                            if (buffer.short.toInt() != 0) audibleSamples++
-                            samplesWritten++
+                        if (blockedWrites > 0) {
+                            blockedWrites--
+                            false
+                        } else {
+                            repeat(minOf(buffer.remaining() / 2, 256)) {
+                                if (buffer.short.toInt() != 0) audibleSamples++
+                                samplesWritten++
+                            }
+                            !buffer.hasRemaining()
                         }
-                        !buffer.hasRemaining()
                     }
 
                     "getPositionUs" -> {
@@ -69,7 +82,7 @@ class MusicAudioSinkTest {
 
                     "setPlaybackParameters" -> {
                         hardwareParameters = args!![0] as PlaybackParameters
-                        assertEquals("Pitch must use software processing", 1f, hardwareParameters.pitch, 0f)
+                        require(hardwareParameters.pitch == 1f) { "Simulated AudioTrack rejects hardware pitch" }
                         null
                     }
 
@@ -92,6 +105,7 @@ class MusicAudioSinkTest {
                     SilenceDetectorAudioProcessor(),
                 ),
                 outputProvider = {
+                    providerCreations++
                     object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
                         override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
                             outputModes += config.usePlaybackParameters
@@ -123,7 +137,15 @@ class MusicAudioSinkTest {
                         sink.flush()
                         frame = 0L
                     }
-                    sink.setPlaybackParameters(PlaybackParameters(if (seekBeforeChange) 1f else 0.95f, pitch))
+                    val speed = if (seekBeforeChange) 1f else 0.95f
+                    val rapidChanges = rapid && outputModes.isNotEmpty()
+                    if (rapidChanges) {
+                        repeat(100) { change ->
+                            sink.setPlaybackParameters(PlaybackParameters(speed, if (change % 2 == 0) 2f else 0.5f))
+                        }
+                        blockedWrites = 5
+                    }
+                    sink.setPlaybackParameters(PlaybackParameters(speed, pitch))
                     val before = audibleSamples
                     repeat(20) {
                         val input =
@@ -132,8 +154,15 @@ class MusicAudioSinkTest {
                                 flip()
                             }
                         var handled = false
-                        repeat(100) {
-                            if (!handled) handled = sink.handleBuffer(input, frame * 1_000_000L / 48_000L, 1)
+                        repeat(100) { attempt ->
+                            if (!handled) {
+                                if (rapidChanges && attempt < 10) {
+                                    sink.setPlaybackParameters(PlaybackParameters(speed, if (attempt % 2 == 0) 0.5f else 2f))
+                                } else if (rapidChanges && attempt == 10) {
+                                    sink.setPlaybackParameters(PlaybackParameters(speed, pitch))
+                                }
+                                handled = sink.handleBuffer(input, frame * 1_000_000L / 48_000L, 1)
+                            }
                         }
                         assertTrue("Sink stuck at pitch $pitch", handled)
                         frame += 1_024
@@ -144,6 +173,7 @@ class MusicAudioSinkTest {
             repeat(100) { sink.playToEndOfStream() }
             assertTrue("Sink did not drain at end of stream", sink.isEnded)
             assertEquals(hardware, outputModes.first())
+            assertEquals("Only the first pitch change may replace the provider", if (hardware) 2 else 1, providerCreations)
             assertTrue("Pitch fallback must survive Reset and seeks", outputModes.drop(1).none { it })
         } finally {
             sink.reset()
