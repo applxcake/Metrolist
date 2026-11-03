@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
@@ -45,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarArrangement
+import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -660,7 +663,13 @@ private fun <T> SlimNavigationBarContent(
     isCompact: Boolean,
 ) {
     ShortNavigationBar(
+        modifier =
+            Modifier
+                .background(containerColor)
+                .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
+                .height(56.dp),
         containerColor = containerColor,
+        windowInsets = WindowInsets(0),
         arrangement =
             if (isCompact) {
                 ShortNavigationBarArrangement.EqualWeight
@@ -676,15 +685,10 @@ private fun <T> SlimNavigationBarContent(
                 icon = {
                     Icon(
                         imageVector = if (selected) item.selectedIcon else item.icon,
-                        contentDescription = if (selected) null else item.label,
+                        contentDescription = item.label,
                     )
                 },
-                label =
-                    if (selected) {
-                        { Text(item.label) }
-                    } else {
-                        null
-                    },
+                label = null,
                 iconPosition =
                     if (isCompact) {
                         NavigationItemIconPosition.Top
