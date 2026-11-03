@@ -41,6 +41,7 @@ class DeviceConnectRemote(
             readClock
         },
     private val defaultDeviceId: () -> String? = { null },
+    private val useLegacyShuffle: () -> Boolean = { false },
 ) {
     private val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[Job]))
     private val events = Channel<suspend () -> Unit>(128)
@@ -358,7 +359,7 @@ class DeviceConnectRemote(
         if (command.isQueueIndexed() && expectedQueue != null && !sameDcQueue(expectedQueue, local.queue)) {
             return fail(DcSyncError.STALE_QUEUE)
         }
-        val next = reduceDcPlayback(local, command)?.playback ?: return fail(DcSyncError.INVALID_MESSAGE)
+        val next = reduceDcPlayback(local, command, useLegacyShuffle())?.playback ?: return fail(DcSyncError.INVALID_MESSAGE)
         if (!validDcPlayback(next)) return fail(DcSyncError.INVALID_MESSAGE)
         val target = availableDefaultDevice()
         val snapshot = DcPlaybackSnapshot(newId(), 1L, 1L, 1L, next, monotonicClockMs(), newId())
@@ -717,7 +718,7 @@ class DeviceConnectRemote(
         }
         val base = current.playback.copy(positionMs = targetPosition(current))
         val change =
-            reduceDcPlayback(base, command) ?: run {
+            reduceDcPlayback(base, command, useLegacyShuffle()) ?: run {
                 commandError(sender, DcSyncError.INVALID_MESSAGE)
                 return
             }

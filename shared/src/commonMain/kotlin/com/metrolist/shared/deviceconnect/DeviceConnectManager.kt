@@ -214,6 +214,7 @@ class DeviceConnectManager
                 parentScope = scope,
                 localDeviceId = { localInfo?.deviceId ?: localInfoProvider().deviceId },
                 send = ::sendPlayback,
+                useLegacyShuffle = { settings.useLegacyShuffle },
                 defaultDeviceId = {
                     settings.deviceConnectDefaultDeviceId.takeIf { id ->
                         state.value.pairedDevices.any { it.deviceId == id }

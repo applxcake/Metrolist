@@ -950,7 +950,7 @@ internal class IosPlaybackController(
         player.cancelCrossfadeTransition()
         clearRadioState()
         recommendationsSongsOnly = false
-        editQueue { syncQueue(listOf(current), 0, Settings.shared.persistentShuffleAcrossQueues) }
+        editQueue { syncQueue(listOf(current), 0, Settings.shared.persistentShuffleAcrossQueues, Settings.shared.useLegacyShuffle) }
         bootstrapRecommendations(song.id)
     }
 
@@ -1113,7 +1113,7 @@ internal class IosPlaybackController(
     }
 
     override fun toggleShuffle() {
-        if (!guestLocked) editQueue { toggleShuffle() }
+        if (!guestLocked) editQueue { toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle) }
     }
 
     override fun toggleRepeat() {
@@ -1428,7 +1428,7 @@ internal class IosPlaybackController(
             MusicQueue().apply {
                 restore(pendingPlayback.value?.queueSnapshot ?: player.queueSnapshot())
                 if (preserveShuffle) {
-                    syncQueue(queue, index, Settings.shared.persistentShuffleAcrossQueues)
+                    syncQueue(queue, index, Settings.shared.persistentShuffleAcrossQueues, Settings.shared.useLegacyShuffle)
                 } else {
                     setQueue(queue, index)
                 }

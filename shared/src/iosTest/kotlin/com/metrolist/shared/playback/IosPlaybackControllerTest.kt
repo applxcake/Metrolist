@@ -1489,23 +1489,35 @@ class IosPlaybackControllerTest {
             val player = MusicPlayer()
             val replacement = listOf(song("first"), song("second"), song("third"), song("fourth"))
             try {
-                for (persistentShuffle in listOf(false, true)) {
-                    Settings.shared.persistentShuffleAcrossQueues = persistentShuffle
-                    player.setQueue(listOf(song("old-first"), song("old-last")), 0, startPlaying = false)
-                    player.toggleShuffle()
-                    player.syncQueue(replacement, 2)
-                    val snapshot = player.queueSnapshot()
-                    assertEquals(persistentShuffle, snapshot.isShuffled)
-                    assertEquals(2, snapshot.currentIndex)
-                    assertSame(snapshot.displayedItems[snapshot.currentIndex], replacement[2])
-                    assertEquals(replacement, snapshot.originalItems)
-                    assertEquals(replacement.toSet(), snapshot.displayedItems.toSet())
-                    Settings.shared.persistentShuffleAcrossQueues = false
-                    player.syncQueue(snapshot.displayedItems, snapshot.currentIndex)
-                    assertEquals(snapshot, player.queueSnapshot())
-                    if (persistentShuffle) player.toggleShuffle()
-                    assertEquals(replacement, player.songQueue.value)
-                    assertEquals(2, player.currentMediaItemIndex.value)
+                for (legacy in listOf(false, true)) {
+                    Settings.shared.useLegacyShuffle = legacy
+                    for (persistentShuffle in listOf(false, true)) {
+                        Settings.shared.persistentShuffleAcrossQueues = persistentShuffle
+                        player.setQueue(listOf(song("old-first"), song("old-last")), 0, startPlaying = false)
+                        player.toggleShuffle()
+                        player.syncQueue(replacement, 2)
+                        val snapshot = player.queueSnapshot()
+                        val expectedIndex = if (legacy && persistentShuffle) 0 else 2
+                        assertEquals(persistentShuffle, snapshot.isShuffled)
+                        assertEquals(expectedIndex, snapshot.currentIndex)
+                        assertSame(snapshot.displayedItems[snapshot.currentIndex], replacement[2])
+                        assertEquals(replacement, snapshot.originalItems)
+                        assertEquals(replacement.toSet(), snapshot.displayedItems.toSet())
+                        Settings.shared.persistentShuffleAcrossQueues = false
+                        player.syncQueue(snapshot.displayedItems, snapshot.currentIndex)
+                        assertEquals(snapshot, player.queueSnapshot())
+                        if (persistentShuffle) player.toggleShuffle()
+                        val expectedOrder =
+                            if (legacy &&
+                                persistentShuffle
+                            ) {
+                                listOf(replacement[2]) + replacement.filterIndexed { i, _ -> i != 2 }
+                            } else {
+                                replacement
+                            }
+                        assertEquals(expectedOrder, player.songQueue.value)
+                        assertEquals(expectedIndex, player.currentMediaItemIndex.value)
+                    }
                 }
             } finally {
                 player.release()

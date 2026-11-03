@@ -87,6 +87,7 @@ internal fun DcPlaybackCommand.isQueueIndexed(): Boolean =
 internal fun reduceDcPlayback(
     state: DcLocalPlaybackState,
     command: DcPlaybackCommand,
+    legacyShuffle: Boolean = false,
 ): DcPlaybackChange? {
     val scalar =
         when (command.action) {
@@ -194,7 +195,7 @@ internal fun reduceDcPlayback(
             val preserveCurrent =
                 command.preserveCurrentTrack && state.ready && queue.currentItem()?.id == command.songs[command.index].id
             queue.setQueue(command.songs, command.index)
-            if (command.enabled == true) queue.toggleShuffle(command.preserveHistory)
+            if (command.enabled == true) queue.toggleShuffle(command.preserveHistory, legacyShuffle)
             if (!preserveCurrent) {
                 select(queue.currentIndex.value, if (command.preserveCurrentTrack) 0L else command.positionMs)
             }
@@ -270,7 +271,7 @@ internal fun reduceDcPlayback(
 
         DcPlaybackAction.SHUFFLE -> {
             val enabled = command.enabled ?: !queue.isShuffled
-            if (enabled != queue.isShuffled) queue.toggleShuffle()
+            if (enabled != queue.isShuffled) queue.toggleShuffle(legacyShuffle = legacyShuffle)
         }
 
         DcPlaybackAction.RESTORE_QUEUE -> {
