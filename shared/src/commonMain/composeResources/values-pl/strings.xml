@@ -1933,8 +1933,8 @@
     <string name="no_device_connected">Brak połączonych urządzeń</string>
     <string name="no_device_found">Nie znaleziono urządzeń</string>
     <string name="no_compatible_devices">Nie znaleziono urządzenia zgodnego z Google Cast, FCast, DLNA ani Metrolist.</string>
-    <string name="show_player_cast_button">Pokaż przycisk przesyłania</string>
-    <string name="show_player_video_button">Pokaż przełącznik dźwięku i wideo</string>
+    <string name="show_player_cast_button">Przycisk przesyłania</string>
+    <string name="show_player_video_button">Przełącznik dźwięku i wideo</string>
     <string name="onboarding_language_lyrics_description">Wybierz język aplikacji i sposób wyświetlania tekstów piosenek.</string>
     <string name="onboarding_playback_description">Wybierz, czy odtwarzać muzykę na telewizorach i głośnikach.</string>
     <string name="app_language_description">Język, w którym wyświetla się aplikacja</string>
@@ -2146,7 +2146,7 @@
     <string name="varispeed">Varispeed</string>
     <string name="varispeed_description">Powiąż wysokość dźwięku z prędkością odtwarzania, co daje efekt przyspieszenia i zwolnienia w stylu magnetofonu</string>
     <string name="audio_track_playback_params">Sprzętowe przetwarzanie dźwięku</string>
-    <string name="audio_track_playback_params_description">Używaj komponentu AudioTrack systemu Android do zmiany prędkości i wysokości dźwięku zamiast przetwarzania programowego. Jest to bardziej niezawodne przy ekstremalnych wartościach wysokości dźwięku</string>
+    <string name="audio_track_playback_params_description">Używaj komponentu AudioTrack systemu Android do regulacji prędkości odtwarzania. Zmiany wysokości dźwięku automatycznie przełączają na przetwarzanie programowe. Wymaga ponownego uruchomienia aplikacji.</string>
     <string name="no_other_devices_nearby">Brak urządzeń w pobliżu</string>
     <string name="recognition_listening_hint">Przybliż urządzenie do źródła muzyki</string>
     <string name="recognition_match_found">Rozpoznano utwór</string>
@@ -2330,4 +2330,5 @@
     <string name="crash_share_title">Udostępnij raport o awarii</string>
     <string name="crash_report_subject">Raport o awarii Metrolist</string>
     <string name="crash_no_log">Brak dostępnych dzienników awarii</string>
+    <string name="settings_cast_title">Przesyłanie</string>
 </resources>
