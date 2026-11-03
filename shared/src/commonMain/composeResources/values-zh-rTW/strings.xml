@@ -599,9 +599,6 @@
     <string name="sponsorblock_skipped">已略過推廣片段</string>
     <string name="episode_played">已播放</string>
     <string name="lastfm_service_error">暫時無法登入 Last.fm。請稍後再試。</string>
-    <string name="crash_logs">當機記錄</string>
-    <string name="crash_restart">重新啟動應用程式</string>
-    <string name="database_downgrade">資料庫降級會導致資料遺失，因此絕不支援。請重新安裝較新版本的 Metrolist。</string>
     <string name="device_connect_confirm_pairing">確認配對</string>
     <string name="device_connect_pairing_code">驗證碼：%1$s</string>
     <string name="device_connect_confirm">驗證碼相符</string>

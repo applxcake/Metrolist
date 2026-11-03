@@ -534,9 +534,6 @@
     <string name="sponsorblock_skipped">بخش تبلیغاتی رد شد</string>
     <string name="episode_played">پخش‌شده</string>
     <string name="lastfm_service_error">ورود به Last.fm در دسترس نیست. لطفاً بعداً دوباره تلاش کنید.</string>
-    <string name="crash_logs">گزارش‌های خرابی</string>
-    <string name="crash_restart">راه‌اندازی دوبارهٔ برنامه</string>
-    <string name="database_downgrade">کاهش نسخهٔ پایگاه داده هرگز پشتیبانی نمی‌شود، زیرا باعث از دست رفتن داده‌ها می‌شود. نسخهٔ جدیدتر Metrolist را دوباره نصب کنید.</string>
     <string name="song_cache_location_custom">پوشه سفارشی</string>
     <string name="song_cache_location_custom_desc">پوشه سفارشی انتخاب‌شده از طریق Storage Access Framework</string>
     <string name="device_connect_confirm_pairing">تأیید جفت‌سازی</string>

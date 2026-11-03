@@ -434,9 +434,6 @@
     <string name="sponsorblock_skipped">Παραλείφθηκε προωθητικό τμήμα</string>
     <string name="episode_played">Έχει αναπαραχθεί</string>
     <string name="lastfm_service_error">Η σύνδεση στο Last.fm δεν είναι διαθέσιμη. Δοκιμάστε ξανά αργότερα.</string>
-    <string name="crash_logs">Αρχεία καταγραφής σφαλμάτων</string>
-    <string name="crash_restart">Επανεκκίνηση εφαρμογής</string>
-    <string name="database_downgrade">Η υποβάθμιση της βάσης δεδομένων δεν υποστηρίζεται ποτέ, επειδή θα προκαλούσε απώλεια δεδομένων. Εγκαταστήστε ξανά τη νεότερη έκδοση του Metrolist.</string>
     <string name="song_cache_location_custom">Προσαρμοσμένος φάκελος</string>
     <string name="song_cache_location_custom_desc">Προσαρμοσμένος φάκελος που επιλέχθηκε μέσω του Storage Access Framework</string>
     <string name="device_connect_confirm_pairing">Επιβεβαίωση σύζευξης</string>

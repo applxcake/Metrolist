@@ -9,20 +9,20 @@ import com.metrolist.shared.crash.FatalCrashHandler
 import com.metrolist.shared.crash.FileCrashStore
 import com.metrolist.shared.crash.redactCrashReport
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_close
+import com.metrolist.shared.generated.resources.crash_copy_logs
 import com.metrolist.shared.generated.resources.crash_imminent_message
 import com.metrolist.shared.generated.resources.crash_imminent_title
 import com.metrolist.shared.generated.resources.crash_let_it_crash
+import com.metrolist.shared.generated.resources.crash_menu_reload
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_restart
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.generated.resources.crash_title
-import com.metrolist.shared.generated.resources.menu_reload
-import com.metrolist.shared.generated.resources.updates_action
-import com.metrolist.shared.generated.resources.updates_checking
-import com.metrolist.shared.generated.resources.updates_error
-import com.metrolist.shared.generated.resources.updates_no_updates
+import com.metrolist.shared.generated.resources.crash_updates_action
+import com.metrolist.shared.generated.resources.crash_updates_checking
+import com.metrolist.shared.generated.resources.crash_updates_error
+import com.metrolist.shared.generated.resources.crash_updates_no_updates
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.utils.openUrl
 import kotlinx.coroutines.runBlocking
@@ -83,7 +83,7 @@ object DesktopCrashRecovery {
             isDispatchThread = EventQueue.isDispatchThread(),
             dispatch = EventQueue::invokeLater,
         ) { onVisible ->
-            val reload = label(Res.string.menu_reload)
+            val reload = label(Res.string.crash_menu_reload)
             val letItCrash = label(Res.string.crash_let_it_crash)
             val pane =
                 JOptionPane(
@@ -135,14 +135,14 @@ object DesktopCrashRecovery {
                     it.addActionListener { block() }
                     actions.add(it)
                 }
-            action(Res.string.copy_logs) { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(report), null) }
+            action(Res.string.crash_copy_logs) { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(report), null) }
             action(Res.string.crash_share_logs) { share(report) }
             action(Res.string.crash_restart) {
                 ProcessBuilder(desktopRestartCommand()).prepareDesktopRelaunch().inheritIO().start()
                 exitProcess(0)
             }
-            action(Res.string.close) { exitProcess(0) }
-            val update = action(Res.string.updates_checking) {}
+            action(Res.string.crash_close) { exitProcess(0) }
+            val update = action(Res.string.crash_updates_checking) {}
             update.isEnabled = false
             frame.add(actions, BorderLayout.SOUTH)
             frame.setSize(900, 650)
@@ -154,9 +154,9 @@ object DesktopCrashRecovery {
                     val release = result.getOrNull()
                     update.text =
                         when {
-                            result.isFailure -> label(Res.string.updates_error)
-                            release == null -> label(Res.string.updates_no_updates)
-                            else -> "${label(Res.string.updates_action)} ·\u00a0${release.version}"
+                            result.isFailure -> label(Res.string.crash_updates_error)
+                            release == null -> label(Res.string.crash_updates_no_updates)
+                            else -> "${label(Res.string.crash_updates_action)} ·\u00a0${release.version}"
                         }
                     update.isEnabled = release != null
                     if (release != null) {

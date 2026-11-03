@@ -23,12 +23,13 @@ import org.jetbrains.compose.resources.stringResource
 fun UpdateInfo(
     version: String,
     details: List<Pair<String, String>>,
+    versionLabel: String = stringResource(Res.string.updates_version),
 ) {
     val outer = 24.dp
     val inner = 4.dp
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         InfoTile(
-            label = stringResource(Res.string.updates_version),
+            label = versionLabel,
             value = version,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

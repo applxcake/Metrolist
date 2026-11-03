@@ -130,6 +130,12 @@ def catalog_errors(catalog, base, directory):
         if reference is None:
             yield f"{name}: resource is absent from the base catalog"
             continue
+        if name.startswith("crash_") or name == "database_downgrade":
+            if reference.get("translatable") != "false":
+                yield f"{name}: crash recovery resources must set translatable=\"false\" in the base catalog"
+            if locale is not None:
+                yield f"{name}: crash recovery resources must not appear in locale catalogs"
+                continue
         if element.tag != reference.tag:
             yield f"{name}: expected {reference.tag}, found {element.tag}"
             continue

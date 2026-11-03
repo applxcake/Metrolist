@@ -426,9 +426,6 @@
     <string name="sponsorblock_skipped">விளம்பரப் பகுதி தவிர்க்கப்பட்டது</string>
     <string name="episode_played">இயக்கப்பட்டது</string>
     <string name="lastfm_service_error">Last.fm இல் உள்நுழைய முடியவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.</string>
-    <string name="crash_logs">செயலிழப்புப் பதிவுகள்</string>
-    <string name="crash_restart">செயலியை மீண்டும் தொடங்கு</string>
-    <string name="database_downgrade">தரவுத்தளத்தின் பதிப்பைக் குறைப்பது தரவு இழப்பை ஏற்படுத்தும் என்பதால் அது ஒருபோதும் ஆதரிக்கப்படாது. Metrolist இன் புதிய பதிப்பை மீண்டும் நிறுவவும்.</string>
     <string name="song_cache_location_custom">தனிப்பயன் கோப்புறை</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework மூலம் தேர்ந்தெடுக்கப்பட்ட தனிப்பயன் கோப்புறை</string>
     <string name="device_connect_confirm_pairing">இணைத்தலை உறுதிப்படுத்தவும்</string>

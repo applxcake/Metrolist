@@ -83,8 +83,8 @@ import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
 import com.metrolist.android.utils.redactCrashLog
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_close
+import com.metrolist.shared.generated.resources.crash_copy_logs
 import com.metrolist.shared.generated.resources.crash_description
 import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
@@ -92,20 +92,20 @@ import com.metrolist.shared.generated.resources.crash_paste_id
 import com.metrolist.shared.generated.resources.crash_paste_url
 import com.metrolist.shared.generated.resources.crash_report_subject
 import com.metrolist.shared.generated.resources.crash_restart
+import com.metrolist.shared.generated.resources.crash_retry
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.generated.resources.crash_share_title
 import com.metrolist.shared.generated.resources.crash_title
+import com.metrolist.shared.generated.resources.crash_updates_action
+import com.metrolist.shared.generated.resources.crash_updates_check
+import com.metrolist.shared.generated.resources.crash_updates_checking
+import com.metrolist.shared.generated.resources.crash_updates_error
+import com.metrolist.shared.generated.resources.crash_updates_no_updates
+import com.metrolist.shared.generated.resources.crash_upload
 import com.metrolist.shared.generated.resources.crash_upload_disclosure
 import com.metrolist.shared.generated.resources.crash_upload_failed
 import com.metrolist.shared.generated.resources.crash_uploaded
 import com.metrolist.shared.generated.resources.crash_uploading
-import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.updates_action
-import com.metrolist.shared.generated.resources.updates_check
-import com.metrolist.shared.generated.resources.updates_checking
-import com.metrolist.shared.generated.resources.updates_error
-import com.metrolist.shared.generated.resources.updates_no_updates
-import com.metrolist.shared.generated.resources.upload
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.crash.CrashLogsScreen
@@ -279,7 +279,7 @@ private fun CrashScreen(
                     IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Outlined.Close,
-                            contentDescription = stringResource(Res.string.close),
+                            contentDescription = stringResource(Res.string.crash_close),
                         )
                     }
                 },
@@ -323,7 +323,7 @@ private fun CrashScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             TextButton(onClick = onRestart) { Text(stringResource(Res.string.crash_restart)) }
-            TextButton(onClick = onCopy) { Text(stringResource(Res.string.copy_logs)) }
+            TextButton(onClick = onCopy) { Text(stringResource(Res.string.crash_copy_logs)) }
             TextButton(onClick = onLogs) { Text(stringResource(Res.string.crash_logs)) }
             CrashUpdateButton(onUpdate)
             CrashUploadStatus(
@@ -381,7 +381,7 @@ private fun CrashUploadStatus(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.upload))
+                        Text(stringResource(Res.string.crash_upload))
                     }
                 }
             }
@@ -409,7 +409,7 @@ private fun CrashUploadStatus(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.retry))
+                        Text(stringResource(Res.string.crash_retry))
                     }
                 }
             }
@@ -517,11 +517,11 @@ private fun CrashUpdateButton(onUpdate: () -> Unit) {
     TextButton(onClick = onUpdate) {
         Text(
             when {
-                release != null -> "${stringResource(Res.string.updates_action)} ·\u00a0${release.version}"
-                state is AppUpdateState.Checking -> stringResource(Res.string.updates_checking)
-                state is AppUpdateState.Error -> stringResource(Res.string.updates_error)
-                state is AppUpdateState.UpToDate -> stringResource(Res.string.updates_no_updates)
-                else -> stringResource(Res.string.updates_check)
+                release != null -> "${stringResource(Res.string.crash_updates_action)} ·\u00a0${release.version}"
+                state is AppUpdateState.Checking -> stringResource(Res.string.crash_updates_checking)
+                state is AppUpdateState.Error -> stringResource(Res.string.crash_updates_error)
+                state is AppUpdateState.UpToDate -> stringResource(Res.string.crash_updates_no_updates)
+                else -> stringResource(Res.string.crash_updates_check)
             },
         )
     }

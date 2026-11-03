@@ -2224,9 +2224,6 @@
     <string name="sponsorblock_skipped">Segmento promocional pulado</string>
     <string name="episode_played">Reproduzido</string>
     <string name="lastfm_service_error">O login no Last.fm está indisponível. Tente novamente mais tarde.</string>
-    <string name="crash_logs">Registros de falhas</string>
-    <string name="crash_restart">Reiniciar aplicativo</string>
-    <string name="database_downgrade">A mudança para uma versão anterior do banco de dados nunca é permitida, pois causaria perda de dados. Instale novamente a versão mais recente do Metrolist.</string>
     <string name="device_connect_confirm_pairing">Confirmar pareamento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Os códigos coincidem</string>

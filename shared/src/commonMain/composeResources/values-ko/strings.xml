@@ -430,9 +430,6 @@
     <string name="sponsorblock_skipped">홍보 구간을 건너뛰었습니다</string>
     <string name="episode_played">재생됨</string>
     <string name="lastfm_service_error">Last.fm에 로그인할 수 없습니다. 나중에 다시 시도해 주세요.</string>
-    <string name="crash_logs">충돌 로그</string>
-    <string name="crash_restart">앱 다시 시작</string>
-    <string name="database_downgrade">데이터베이스 다운그레이드는 데이터 손실을 초래하므로 절대 지원되지 않습니다. 더 최신 버전의 Metrolist를 다시 설치하세요.</string>
     <string name="song_cache_location_custom">맞춤 폴더</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework를 통해 선택한 맞춤 폴더</string>
     <string name="device_connect_confirm_pairing">페어링 확인</string>

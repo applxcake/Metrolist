@@ -2318,9 +2318,6 @@
     <string name="sponsorblock_skipped">Segmento promozionale saltato</string>
     <string name="episode_played">Riprodotto</string>
     <string name="lastfm_service_error">L’accesso a Last.fm non è disponibile. Riprova più tardi.</string>
-    <string name="crash_logs">Registri degli arresti anomali</string>
-    <string name="crash_restart">Riavvia app</string>
-    <string name="database_downgrade">Il passaggio a una versione precedente del database non è mai supportato perché causerebbe la perdita dei dati. Installa nuovamente la versione più recente di Metrolist.</string>
     <string name="settings_reset_to_default">Reimposta a default</string>
     <string name="remove_all_downloads">Rimuovi tutti i download</string>
 </resources>

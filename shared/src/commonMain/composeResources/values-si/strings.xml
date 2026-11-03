@@ -261,9 +261,6 @@
     <string name="sponsorblock_skipped">ප්‍රචාරක කොටස මඟ හැරිණි</string>
     <string name="episode_played">වාදනය කර ඇත</string>
     <string name="lastfm_service_error">Last.fm වෙත පිවිසීම ලබා ගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න.</string>
-    <string name="crash_logs">බිඳවැටීම් සටහන්</string>
-    <string name="crash_restart">යෙදුම නැවත අරඹන්න</string>
-    <string name="database_downgrade">දත්ත අහිමි වන බැවින් දත්ත සමුදායේ අනුවාදය පහත හෙළීම කිසි විටෙකත් සහාය නොදක්වයි. Metrolist හි නව අනුවාදය නැවත ස්ථාපනය කරන්න.</string>
     <string name="lyrics_timing_unsynced">සමමුහුර්ත නොකළ ගී පද</string>
     <string name="lyrics_timing_line_synced">පේළිය අනුව සමමුහුර්ත කළ ගී පද</string>
     <string name="lyrics_timing_word_synced">වචනය අනුව සමමුහුර්ත කළ ගී පද</string>

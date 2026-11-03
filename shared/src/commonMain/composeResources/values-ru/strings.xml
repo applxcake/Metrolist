@@ -2101,9 +2101,6 @@
     <string name="sponsorblock_skipped">Рекламный сегмент пропущен</string>
     <string name="episode_played">Прослушано</string>
     <string name="lastfm_service_error">Вход в Last.fm недоступен. Повторите попытку позже.</string>
-    <string name="crash_logs">Журналы сбоев</string>
-    <string name="crash_restart">Перезапустить приложение</string>
-    <string name="database_downgrade">Понижение версии базы данных никогда не поддерживается, поскольку приведёт к потере данных. Снова установите более новую версию Metrolist.</string>
     <string name="device_connect_confirm_pairing">Подтвердить сопряжение</string>
     <string name="device_connect_pairing_code">Код: %1$s</string>
     <string name="device_connect_confirm">Коды совпадают</string>

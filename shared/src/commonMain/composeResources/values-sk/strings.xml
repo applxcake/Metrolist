@@ -934,9 +934,6 @@
     <string name="sponsorblock_skipped">Propagačný úsek preskočený</string>
     <string name="episode_played">Prehrané</string>
     <string name="lastfm_service_error">Prihlásenie do Last.fm nie je dostupné. Skúste to znova neskôr.</string>
-    <string name="crash_logs">Záznamy pádov</string>
-    <string name="crash_restart">Reštartovať aplikáciu</string>
-    <string name="database_downgrade">Prechod na staršiu verziu databázy nie je nikdy podporovaný, pretože by spôsobil stratu údajov. Znova nainštalujte novšiu verziu Metrolist.</string>
     <plurals name="download_notification_progress">
         <item quantity="one">Stiahnutá %1$d z %2$d skladby, %3$d zlyhalo</item>
         <item quantity="few">Stiahnuté %1$d z %2$d skladieb, %3$d zlyhali</item>
