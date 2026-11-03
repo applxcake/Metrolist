@@ -1172,7 +1172,7 @@ class LyricsPersistenceTest {
                 database = getDesktopDatabaseBuilder(path.toFile()).build()
                 repository = LyricsRepository(fetcher, LyricsTranslationClient(client), database.dao(), nowMs = { nowMs })
                 assertEquals(
-                    5 * 60_000L,
+                    7 * 24 * 60 * 60_000L,
                     repository.getCachedLyricsMissExpiry(
                         "video",
                         "Song",
@@ -1181,7 +1181,10 @@ class LyricsPersistenceTest {
                         preferredProviders = listOf(LyricsProvider.YOUTUBE),
                     ),
                 )
-                nowMs = 5 * 60_000L - 1
+                nowMs = 5 * 60_000L
+                assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
+                assertEquals(1, calls)
+                nowMs = 7 * 24 * 60 * 60_000L - 1
                 assertNull(repository.getLyrics("video", "Song", "Artist", null, preferredProviders = listOf(LyricsProvider.YOUTUBE)))
                 assertEquals(1, calls)
                 nowMs++
@@ -1309,6 +1312,22 @@ class LyricsPersistenceTest {
                     listOf(LyricsProvider.YOUTUBE) + List(metadata.size + 1) { providers }.flatten() + LyricsProvider.SIMPMUSIC,
                     calls,
                 )
+                calls.clear()
+                val reordered = providers.reversed()
+                repeat(2) {
+                    assertNull(
+                        restarted.getLyrics(
+                            "video",
+                            "Corrected title",
+                            "Corrected artist",
+                            180_000L,
+                            "Album",
+                            reordered,
+                            isVideoContext = true,
+                        ),
+                    )
+                }
+                assertEquals(reordered + LyricsProvider.SIMPMUSIC, calls)
             } finally {
                 client.close()
                 database.close()

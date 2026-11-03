@@ -1408,7 +1408,7 @@ class LyricsRepository(
         const val PROVIDER_TIMEOUT_MS = 10_000L
         const val PROVIDER_RESULTS_CONCURRENCY = 12
         const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L
-        const val NEGATIVE_CACHE_TTL_MS = 5 * 60_000L
+        const val NEGATIVE_CACHE_TTL_MS = 7 * 24 * 60 * 60_000L
     }
 }
 
