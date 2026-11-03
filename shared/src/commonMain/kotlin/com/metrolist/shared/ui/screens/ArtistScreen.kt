@@ -1356,7 +1356,7 @@ private fun ArtistSongListItem(
                 imageVector = SongStatusIcons.Downloaded,
                 contentDescription = stringResource(Res.string.downloaded),
                 tint = Color.Unspecified,
-                modifier = Modifier.size(11.dp).padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = 8.dp).size(11.dp),
             )
         }
         Text(
