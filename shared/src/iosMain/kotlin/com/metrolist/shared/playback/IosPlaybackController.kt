@@ -102,6 +102,7 @@ internal class IosPlaybackController(
     private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
     private val videoSongLookup: (suspend (String) -> SongItem?)? = null,
     private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
+    private val videoPlaybackDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : PlaybackController {
     override val supportsVideoPlayback = true
     override val supportsCasting = false
@@ -914,19 +915,19 @@ internal class IosPlaybackController(
                         if (song.isVideoSong || song.isPodcast) {
                             MusicVideoResult.Found(song.id)
                         } else {
-                            withContext(Dispatchers.Default) { musicVideoResolver.resolveMusicVideo(song) }
+                            withContext(videoPlaybackDispatcher) { musicVideoResolver.resolveMusicVideo(song) }
                         } as? MusicVideoResult.Found ?: return@launch
                     val videoSong =
                         if (resolvedVideo.videoId == song.id) {
                             song
                         } else {
-                            withContext(Dispatchers.Default) {
+                            withContext(videoPlaybackDispatcher) {
                                 videoSongLookup?.invoke(resolvedVideo.videoId)
                                     ?: repository().getSongMetadata(resolvedVideo.videoId)
                             }
                         } ?: return@launch
                     val resource =
-                        withContext(Dispatchers.Default) {
+                        withContext(videoPlaybackDispatcher) {
                             resolver.resolve(
                                 videoSong.id,
                                 videoSong.toContentHints(wantVideo = true).withIosAudioCapabilities(allowHls = true),

@@ -1764,12 +1764,13 @@ class IosPlaybackControllerTest {
                                 },
                             ),
                         videoSongLookup = { id -> videoSong.takeIf { it.id == id } },
+                        videoPlaybackDispatcher = StandardTestDispatcher(testScheduler),
                     )
                 runCurrent()
 
                 controller.setVideoMode(true)
                 runCurrent()
-                withTimeout(5_000L) { controller.state.first { it.isVideoModeActive } }
+                assertTrue(controller.state.value.isVideoModeActive)
 
                 assertTrue(requestedVideo)
                 assertEquals(1, resolvedVideoRequests)
@@ -1790,8 +1791,8 @@ class IosPlaybackControllerTest {
                 runCurrent()
                 provideVideo = false
                 controller.setVideoMode(true)
-                withTimeout(5_000L) { failedResolution.await() }
-                withTimeout(5_000L) { controller.state.first { !it.isVideoResolving } }
+                runCurrent()
+                assertTrue(failedResolution.isCompleted)
                 assertFalse(controller.state.value.isVideoModeActive)
                 assertEquals(2, resolvedVideoRequests)
                 assertFalse(controller.state.value.isVideoResolving)
