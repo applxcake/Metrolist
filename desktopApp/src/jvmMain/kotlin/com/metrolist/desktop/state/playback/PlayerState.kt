@@ -727,6 +727,7 @@ object PlayerState {
                 if (!resource.hasVideo) attachBackgroundVideoResource(song, playbackTransitionGeneration)
             },
             onUnconsumedEof = { skipNext(fromEOF = true) },
+            episodeResumePosition = { song, duration -> podcastResumePosition(song, duration) ?: 0L },
             allowed = { !sleepTimerStopAfterCurrentSong && repeatMode != RepeatMode.ONE && !deviceConnect.isActive },
         )
     }
@@ -1721,21 +1722,6 @@ object PlayerState {
                                 LyricsState.fetchLyrics(song)
                             }
                         }
-                        if (song.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" &&
-                            player.playbackReady && pendingResumePosition == null
-                        ) {
-                            val generation = playbackTransitionGeneration
-                            val playbackInstance = player.currentPlaybackInstanceId
-                            launch {
-                                val position = PodcastLibrary.episodePosition(database, song.id)
-                                if (position != null && isCurrentPlaybackTransition(generation) &&
-                                    player.currentPlaybackInstanceId == playbackInstance && player.playbackReady &&
-                                    currentTrack?.id == song.id && player.currentPlaybackPositionMs() < 1_000L
-                                ) {
-                                    player.seekTo(position)
-                                }
-                            }
-                        }
                         // If the song has no album (common for homepage/artist page carousels),
                         // fetch it in the background via /next and patch currentTrack.
                         if (song.album == null) {
@@ -1975,7 +1961,7 @@ object PlayerState {
     }
 
     private fun updatePodcastProgress() {
-        if (pendingResumePosition != null) return
+        if (pendingResumePosition != null || !player.playbackReady) return
         podcastProgress.update(
             player.currentSong.value,
             video.originalSongPosition(player.currentPlaybackPositionMs()),
@@ -2655,11 +2641,7 @@ object PlayerState {
 
                 val resumePosition =
                     pendingResumePosition?.takeIf { it.first == playableTrack.id }?.second
-                        ?: if (playableTrack.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
-                            withContext(Dispatchers.IO) { PodcastLibrary.episodePosition(database, playableTrack.id) }
-                        } else {
-                            null
-                        }
+                        ?: podcastResumePosition(playableTrack)
                 if (!isCurrentPlaybackTransition(generation)) return@launch
                 pendingResumePosition = resumePosition?.let { playableTrack.id to it }
                 val preparePaused = startPaused || resumePosition != null
@@ -2738,6 +2720,13 @@ object PlayerState {
                     } else if (isCurrentPlaybackTransition(generation)) {
                         video.setResolving(false)
                     }
+                }
+                if (resumePosition != null && playableTrack.duration == null && restorePosition == null &&
+                    pendingResumePosition?.second == resumePosition
+                ) {
+                    val position = podcastResumePosition(playableTrack, player.duration.value)
+                    if (!isCurrentPlaybackTransition(generation)) return@launch
+                    pendingResumePosition = position?.let { playableTrack.id to it }
                 }
                 if (completeDesktopPlaybackResume(
                         positionMs = pendingResumePosition?.second ?: resumePosition,
@@ -2914,6 +2903,40 @@ object PlayerState {
         }
     }
 
+    private suspend fun podcastResumePosition(
+        song: SongItem,
+        durationMs: Long = song.duration?.times(1000L) ?: 0L,
+    ): Long? {
+        if (!song.isPodcast || isListenTogetherGuest() || deviceConnect.isActive) return null
+        podcastProgress.flush()?.join()
+        return withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = durationMs) }
+    }
+
+    private suspend fun playQueueTrack(
+        song: SongItem,
+        resource: PlaybackResource,
+        generation: Long,
+        startPlaying: Boolean,
+    ) {
+        val position = podcastResumePosition(song, (song.duration ?: resource.durationSeconds)?.times(1000L) ?: 0L)
+        if (!isCurrentPlaybackTransition(generation)) return
+        pendingResumePosition = position?.let { song.id to it }
+        withContext(Dispatchers.IO) { player.play(song, resource, startPaused = !startPlaying || position != null) }
+        if (!isCurrentPlaybackTransition(generation)) return
+        if (completeDesktopPlaybackResume(
+                positionMs = pendingResumePosition?.second,
+                prepared = player.playbackReady,
+                currentTransition = true,
+                startPaused = !startPlaying,
+                seek = player::seekTo,
+                setPlaying = player::setPlaying,
+            )
+        ) {
+            pendingResumePosition = null
+        }
+        onTrackPlaybackStarted(song, resource, generation)
+    }
+
     private fun attachBackgroundVideoResource(
         song: SongItem,
         generation: Long,
@@ -2990,10 +3013,7 @@ object PlayerState {
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(decision.song) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
                         queue.getNext()
-                        withContext(
-                            Dispatchers.IO,
-                        ) { player.play(decision.song, resource, startPaused = !startPlaying) }
-                        onTrackPlaybackStarted(decision.song, resource, generation)
+                        playQueueTrack(decision.song, resource, generation, startPlaying)
                     }
                 } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
                     val first = queue.skipTo(0)
@@ -3001,8 +3021,7 @@ object PlayerState {
                     if (first != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(first) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(first, resource, startPaused = !startPlaying) }
-                            onTrackPlaybackStarted(first, resource, generation)
+                            playQueueTrack(first, resource, generation, startPlaying)
                         }
                     }
                 } else if (decision.action == PlaybackQueueAction.AUTOPLAY) {
@@ -3037,8 +3056,7 @@ object PlayerState {
         if (!canPlay()) return
         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: return
         if (!canPlay()) return
-        withContext(Dispatchers.IO) { player.play(next, resource, startPaused = !startPlaying) }
-        onTrackPlaybackStarted(next, resource, generation)
+        playQueueTrack(next, resource, generation, startPlaying)
     }
 
     fun skipPrevious(
@@ -3068,8 +3086,7 @@ object PlayerState {
                     if (prev != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !startPlaying) }
-                            onTrackPlaybackStarted(prev, resource, generation)
+                            playQueueTrack(prev, resource, generation, startPlaying)
                         }
                     }
                     return@launch
@@ -3082,8 +3099,7 @@ object PlayerState {
                     if (prev != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !startPlaying) }
-                            onTrackPlaybackStarted(prev, resource, generation)
+                            playQueueTrack(prev, resource, generation, startPlaying)
                         }
                     } else {
                         seekToPositionInternal(0)

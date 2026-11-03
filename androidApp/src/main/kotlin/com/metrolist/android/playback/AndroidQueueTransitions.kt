@@ -49,6 +49,7 @@ internal class AndroidQueueTransitions(
     private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
     private val onPreloadFailure: suspend (PlaybackResource, SongItem, Boolean, Throwable) -> Unit,
     private val onAdvance: suspend () -> Unit,
+    private val episodeResumePosition: suspend (SongItem, Long) -> Long,
 ) {
     companion object {
         private const val TAG = "MusicService"
@@ -275,6 +276,10 @@ internal class AndroidQueueTransitions(
                     resource = cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo)
                 }
                 if (resource == null || !isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) {
+                    return@launch
+                }
+                // Resume through the normal request so preload promotion cannot start the episode at zero.
+                if (playbackSong.isPodcast && episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) {
                     return@launch
                 }
                 var token =

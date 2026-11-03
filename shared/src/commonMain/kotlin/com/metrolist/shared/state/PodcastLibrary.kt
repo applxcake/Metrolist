@@ -8,11 +8,12 @@ import com.metrolist.shared.db.entities.SetVideoIdEntity
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
-import com.metrolist.shared.db.entities.isEpisodeComplete
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.model.toSongItem
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -26,12 +27,19 @@ object PodcastLibrary {
     private val _libraryChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val libraryChanges: SharedFlow<Unit> = _libraryChanges.asSharedFlow()
 
-    suspend fun episodePosition(
+    suspend fun resumePosition(
         database: MusicDatabase,
-        episodeId: String,
-    ): Long? {
-        val song = database.dao().getSongById(episodeId)?.song ?: return null
-        return song.playbackPosition?.takeUnless { isEpisodeComplete(it, song.duration.toLong() * 1000L) }
+        song: SongItem,
+        requestedPositionMs: Long? = null,
+        durationMs: Long = song.duration?.times(1000L) ?: 0L,
+    ): Long {
+        if (requestedPositionMs != null || !song.isPodcast) return requestedPositionMs?.coerceAtLeast(0L) ?: 0L
+        val stored = database.dao().getSongById(song.id)?.song
+        return podcastResumePosition(
+            song,
+            savedPositionMs = stored?.playbackPosition,
+            durationMs = durationMs.takeIf { it > 0L } ?: (stored?.duration?.toLong() ?: 0L) * 1000L,
+        )
     }
 
     suspend fun synchronize(
@@ -185,6 +193,13 @@ object PodcastLibrary {
         authors: MutableMap<String, ArtistEntity> = mutableMapOf(),
     ) {
         val existing = existingSong?.song
+        val duration = episode.duration?.takeIf { it > 0L } ?: existing?.duration?.takeIf { it > 0 }?.toLong()
+        val accountPosition =
+            if (episode.playbackPositionMs != null || (episode.playbackProgressPercent != null && duration != null)) {
+                podcastResumePosition(episode.toSongItem(), null, durationMs = (duration ?: 0L) * 1000L)
+            } else {
+                null
+            }
         val song =
             existing?.copy(
                 title = episode.title,
@@ -194,6 +209,7 @@ object PodcastLibrary {
                 albumName = episode.author?.name ?: existing.albumName,
                 inLibrary = inLibrary?.let { existing.inLibrary ?: it },
                 isEpisode = true,
+                playbackPosition = existing.playbackPosition ?: accountPosition,
             ) ?: SongEntity(
                 id = episode.id,
                 title = episode.title,
@@ -203,6 +219,7 @@ object PodcastLibrary {
                 albumName = episode.author?.name,
                 inLibrary = inLibrary,
                 isEpisode = true,
+                playbackPosition = accountPosition,
             )
         if (song != existing) database.dao().upsert(song)
 

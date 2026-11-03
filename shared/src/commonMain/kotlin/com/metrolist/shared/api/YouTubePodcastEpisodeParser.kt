@@ -11,9 +11,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 internal object YouTubePodcastEpisodeParser {
     internal fun parseNewPodcastEpisodes(response: JsonObject): List<SongItem> {
@@ -165,6 +167,20 @@ internal object YouTubePodcastEpisodeParser {
                     endpoint?.get("playlistSetVideoId")?.let(::stringValue)
                         ?: playlistItemData?.get("playlistSetVideoId")?.let(::stringValue),
                 musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+                playbackPositionMs =
+                    endpoint
+                        ?.get("startTimeSeconds")
+                        ?.jsonPrimitive
+                        ?.longOrNull
+                        ?.times(1000L),
+                playbackProgressPercent =
+                    renderer["playbackProgress"]
+                        ?.jsonObject
+                        ?.get("musicPlaybackProgressRenderer")
+                        ?.jsonObject
+                        ?.get("playbackProgressPercentage")
+                        ?.jsonPrimitive
+                        ?.intOrNull,
             )
         }
 

@@ -412,6 +412,9 @@ class MusicService :
                 musicVideoResolver = musicVideoResolver,
                 queue = queueCoordinator,
                 fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
+                episodeResumePosition = { song, duration ->
+                    withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = duration) }
+                },
                 onPreloadFailure = { resource, song, wantVideo, error ->
                     streamResolver.reportPlaybackFailure(
                         videoId = resource.videoId,
@@ -1305,6 +1308,19 @@ class MusicService :
         val remoteState = castManager.state.value.takeIf { it.isConnected }
         videoMode.clearVideoMode(resetViewerPreference = false)
         val sessionId = queueCoordinator.queueSessionId
+        podcastProgress.flush()?.join()
+        val requestedPosition = queueCoordinator.takeRestorePosition(request.song, request.positionMs)
+        val targetPosition =
+            withContext(Dispatchers.IO) {
+                PodcastLibrary.resumePosition(
+                    database,
+                    request.song,
+                    requestedPosition.takeIf {
+                        it > 0L || AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isActive
+                    },
+                )
+            }
+        if (!isCurrentQueueRequest(sessionId, request)) return
         if (remoteState != null) {
             val resource = withQueueLoading(isPlaybackLoading = true) { resolveCastResource(request.song, remoteState.device?.protocol) }
             if (!isCurrentQueueRequest(sessionId, request)) return
@@ -1325,7 +1341,7 @@ class MusicService :
                                         resource,
                                         player.duration.value,
                                     ),
-                                positionMs = request.positionMs,
+                                positionMs = targetPosition,
                                 autoplay = remoteAutoplay,
                                 volume = remoteState.volume,
                             )
@@ -1372,7 +1388,6 @@ class MusicService :
                 isPodcast = request.song.isPodcast,
             )
         val sourceSong = SongMetadataState.apply(request.song)
-        val targetPosition = queueCoordinator.takeRestorePosition(request.song, request.positionMs)
         val sync = AndroidDeviceConnect.manager.remote
         val syncSessionId = sync.state.value.sessionId
         val syncQueueRevision = sync.queueRevision
@@ -1508,6 +1523,17 @@ class MusicService :
                 errorReason = result.errorReason
                 playbackFailure = result.failure
                 var resource = result.resource ?: return@withQueueLoading false
+                if (playbackSong.isPodcast && playbackSong.duration == null) {
+                    playbackPosition =
+                        withContext(Dispatchers.IO) {
+                            PodcastLibrary.resumePosition(
+                                database,
+                                playbackSong,
+                                requestedPosition.takeIf { it > 0L || AndroidListenTogetherManager.isGuestPlaybackLocked || sync.isActive },
+                                durationMs = resource.durationSeconds?.times(1000L) ?: 0L,
+                            )
+                        }
+                }
                 var budget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
                 while (budget.canStart(SystemClock.elapsedRealtime())) {
                     if (!canCommitSelection()) return@withQueueLoading false
@@ -1906,6 +1932,7 @@ class MusicService :
     }
 
     private fun updatePodcastProgress() {
+        if (player.currentPlaybackInstanceId == 0L) return
         podcastProgress.update(
             player.currentSong.value,
             player.getRealtimePositionMs(),

@@ -10,6 +10,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.toSongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -54,7 +55,9 @@ class PodcastLibraryTest {
                         .first()
                         .single()
                 assertEquals(false, partial.isComplete())
-                assertEquals(2_813_000L, PodcastLibrary.episodePosition(database, song.id))
+                assertEquals(2_813_000L, PodcastLibrary.resumePosition(database, song))
+                val accountProgress = song.copy(playbackProgressPercent = 95)
+                assertEquals(2_813_000L, PodcastLibrary.resumePosition(database, accountProgress))
                 assertEquals(2813f / 8636f, partial.fraction())
                 PodcastLibrary.updatePlaybackPosition(database, song, 8_636_000, 8_636_000)
                 assertEquals(
@@ -66,7 +69,9 @@ class PodcastLibraryTest {
                         .single()
                         .isComplete(),
                 )
-                assertNull(PodcastLibrary.episodePosition(database, song.id))
+                assertEquals(0L, PodcastLibrary.resumePosition(database, song))
+                assertEquals(0L, PodcastLibrary.resumePosition(database, accountProgress))
+                assertEquals(45_000L, PodcastLibrary.resumePosition(database, accountProgress, 45_000L))
                 val stored = database.dao().getSongById(song.id)!!.song
                 assertEquals(true, stored.liked)
                 assertEquals(60_000L, stored.totalPlayTime)
@@ -81,7 +86,37 @@ class PodcastLibraryTest {
                         .single()
                         .isComplete(),
                 )
-                assertEquals(10_000L, PodcastLibrary.episodePosition(database, song.id))
+                assertEquals(10_000L, PodcastLibrary.resumePosition(database, song))
+                PodcastLibrary.updatePlaybackPosition(database, song, 0L, 8_636_000)
+                assertEquals(0L, PodcastLibrary.resumePosition(database, accountProgress))
+                assertEquals(
+                    8_636_000L * 95L / 100L,
+                    PodcastLibrary.resumePosition(database, accountProgress.copy(id = "unplayed", duration = 8636)),
+                )
+            } finally {
+                database.close()
+                path.parent.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun librarySyncImportsAccountProgressWithoutOverwritingLocalCheckpoints() =
+        runBlocking {
+            val path = Files.createTempDirectory("podcast-account-progress").resolve("music.db")
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val episode = EpisodeItem("episode", "Episode", null, duration = 7200, playbackProgressPercent = 95)
+                val exact = episode.copy(id = "exact", playbackPositionMs = 2_813_000L)
+                val complete = episode.copy(id = "complete", playbackProgressPercent = 100)
+                PodcastLibrary.synchronize(database, emptyList(), listOf(episode, exact, complete))
+                assertEquals(6_840_000L, PodcastLibrary.resumePosition(database, episode.toSongItem()))
+                assertEquals(2_813_000L, PodcastLibrary.resumePosition(database, exact.toSongItem()))
+                assertEquals(0L, PodcastLibrary.resumePosition(database, complete.toSongItem()))
+                PodcastLibrary.updatePlaybackPosition(database, episode.toSongItem(), 120_000L)
+                PodcastLibrary.updatePlaybackPosition(database, exact.toSongItem(), 0L)
+                PodcastLibrary.synchronize(database, emptyList(), listOf(episode, exact))
+                assertEquals(120_000L, PodcastLibrary.resumePosition(database, episode.toSongItem()))
+                assertEquals(0L, PodcastLibrary.resumePosition(database, exact.toSongItem()))
             } finally {
                 database.close()
                 path.parent.toFile().deleteRecursively()
@@ -113,7 +148,7 @@ class PodcastLibraryTest {
                     connection.usePrepared("DELETE FROM song WHERE id = 'episode'") { it.step() }
                 }
                 PodcastLibrary.updatePlaybackPosition(database, song, 60_000, 100_000, updateMetadata = false)
-                assertEquals(60_000L, PodcastLibrary.episodePosition(database, song.id))
+                assertEquals(60_000L, PodcastLibrary.resumePosition(database, song))
                 PodcastLibrary.updatePlaybackPosition(database, song.copy(title = "Updated"), 70_000, 200_000)
                 val updated = database.dao().getSongById(song.id)!!.song
                 assertEquals("Updated", updated.title)

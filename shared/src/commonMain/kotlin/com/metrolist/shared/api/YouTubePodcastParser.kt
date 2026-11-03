@@ -267,4 +267,6 @@ internal fun SongItem.toEpisodeItem(
         duration = duration,
         podcastId = podcastId,
         playlistSetVideoId = playlistSetVideoId,
+        playbackPositionMs = playbackPositionMs,
+        playbackProgressPercent = playbackProgressPercent,
     )

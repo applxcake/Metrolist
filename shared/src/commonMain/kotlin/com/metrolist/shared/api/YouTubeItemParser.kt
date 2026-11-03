@@ -25,6 +25,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 internal object YouTubeItemParser {
     private val whitespaceRegex = Regex("\\s+")
@@ -185,6 +186,7 @@ internal object YouTubeItemParser {
                 subtitle = item["subtitle"].textContent()?.trim()?.takeIf(String::isNotBlank),
                 durationText = durationDisplayText,
                 playbackProgressPercent = playbackProgress?.get("playbackProgressPercentage")?.jsonPrimitive?.intOrNull,
+                playbackPositionMs = watchEndpoint["startTimeSeconds"]?.jsonPrimitive?.longOrNull?.times(1000L),
             )
         } else {
             val isExplicit = flags.explicit
@@ -359,6 +361,21 @@ internal object YouTubeItemParser {
                 artists.firstOrNull(),
                 duration = duration,
                 playlistSetVideoId = playlistSetVideoId,
+                playbackPositionMs =
+                    (renderer["onTap"]?.jsonObject ?: renderer["navigationEndpoint"]?.jsonObject)
+                        .watchEndpoint()
+                        ?.get("startTimeSeconds")
+                        ?.jsonPrimitive
+                        ?.longOrNull
+                        ?.times(1000L),
+                playbackProgressPercent =
+                    renderer["playbackProgress"]
+                        ?.jsonObject
+                        ?.get("musicPlaybackProgressRenderer")
+                        ?.jsonObject
+                        ?.get("playbackProgressPercentage")
+                        ?.jsonPrimitive
+                        ?.intOrNull,
             )
         }
         val isExplicit = flags.explicit
