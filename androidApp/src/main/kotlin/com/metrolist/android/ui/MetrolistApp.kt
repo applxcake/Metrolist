@@ -2320,12 +2320,14 @@ fun getEntryProvider(
         }
 
         entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->
-            AboutArtistScreen(
-                artistId = aboutArtist.id,
-                artistName = aboutArtist.name,
-                initialInfo = aboutArtist.artist,
-                onBackClick = { navigator.goBack() },
-            )
+            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
+                AboutArtistScreen(
+                    artistId = aboutArtist.id,
+                    artistName = aboutArtist.name,
+                    initialInfo = aboutArtist.artist,
+                    onBackClick = { navigator.goBack() },
+                )
+            }
         }
 
         entry<Screen.Integrations>(metadata = navTabMetadata) {

@@ -17,6 +17,7 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
+import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
@@ -494,9 +495,9 @@ object LastFM {
             }
         }
 
-    /** The content language as Last.fm's ISO 639 alpha-2 code. */
     var renderedPageLoader: (suspend (String) -> String?)? = null
 
+    /** The content language as Last.fm's ISO 639 alpha-2 code. */
     fun contentLanguage(): String = primaryLanguage(GlobalInnerTube.instance.locale.hl)
 
     internal fun primaryLanguage(tag: String): String = tag.substringBefore('-').substringBefore('_').lowercase()

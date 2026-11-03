@@ -587,7 +587,7 @@ private fun ViewerPhoto(
     }
     LaunchedEffect(isCurrent) { if (!isCurrent) applyScale(1f) }
 
-    // ponytail: pan is unbounded while zoomed; clamp to the image bounds if users lose the photo off-screen.
+    // shortcut: zoomed panning is unbounded, clamp offsets if photos can be moved out of view.
     val transformState =
         rememberTransformableState { zoomChange, panChange, _ ->
             applyScale((scale * zoomChange).coerceIn(1f, MAX_ZOOM))

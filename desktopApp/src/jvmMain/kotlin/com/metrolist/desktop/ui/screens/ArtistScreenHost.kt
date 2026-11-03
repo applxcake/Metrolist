@@ -162,7 +162,7 @@ fun ArtistScreenHost() {
         onSubscribeClick = ArtistState::toggleArtistSubscription,
         onUnblockClick = { displayArtist?.let { BlockedContent.unblockArtist(it.id) } },
         description = displayArtist?.description?.takeIf(String::isNotBlank) ?: lastFmArtist?.summary,
-        aboutImageUrl = lastFmArtist?.photos?.firstOrNull()?.url ?: displayArtist?.banner ?: displayArtist?.thumbnail,
+        aboutImageUrl = lastFmArtist?.photos?.firstOrNull()?.url ?: artist?.thumbnail ?: artist?.banner,
         onAboutClick = {
             if (artistId != null && artist != null) {
                 navigator.navigate(Screen.AboutArtist(artistId, artist.title, artist))

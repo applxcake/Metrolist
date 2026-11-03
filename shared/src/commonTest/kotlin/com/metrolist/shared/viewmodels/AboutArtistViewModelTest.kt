@@ -145,6 +145,7 @@ class AboutArtistViewModelTest {
                 )
             }
         }
+
     @Test
     fun artistPhotosMergeGalleryAndFallbackSources() {
         assertEquals(

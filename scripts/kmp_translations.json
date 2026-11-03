@@ -1,458 +1,468 @@
 {
-  "ar": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "b+hi+Latn": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "be": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "bg": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "bn": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "bn-rIN": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "bs": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ca": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "cs": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "da": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "de": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "el": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "en": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "en-rCA": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "es": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "es-rUS": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "et": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "fa": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "fi": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "fil": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "fr": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "hi": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "hr": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "hu": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "in": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "it": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "iw": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ja": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ko": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "lt": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "lv": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ml": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ms": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "nb-rNO": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ne": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "nl": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "nn": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "pa": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "pl": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "pt": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "pt-rBR": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ro": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ru": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "si": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "sk": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "sl": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "sr": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "sv": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ta": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "te": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "th": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "tr": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "uk": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "ur": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "vi": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "zh-rCN": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
-  },
-  "zh-rTW": {
-    "artist_photo_details_unavailable": null,
-    "artist_photo_open_original": null,
-    "artist_photo_position": null,
-    "artist_photo_uploaded": null,
-    "artist_photo_view_author": null,
-    "artist_photo_view_on_lastfm": null
+  "resources": [
+    "artist_photo_position",
+    "artist_photo_view_on_lastfm",
+    "artist_photo_open_original",
+    "artist_photo_uploaded",
+    "artist_photo_view_author",
+    "artist_photo_details_unavailable"
+  ],
+  "translations": {
+    "values-ar": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-b+hi+Latn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-be": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bg": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bn-rIN": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ca": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-cs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-da": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-de": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-el": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-en": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-en-rCA": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-es": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-es-rUS": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-et": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fa": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fil": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hu": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-in": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-it": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-iw": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ja": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ko": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-lt": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-lv": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ml": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ms": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nb-rNO": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ne": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pa": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pt": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pt-rBR": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ro": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ru": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-si": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sk": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sv": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ta": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-te": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-th": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-tr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-uk": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ur": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-vi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-zh-rCN": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-zh-rTW": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
   }
 }

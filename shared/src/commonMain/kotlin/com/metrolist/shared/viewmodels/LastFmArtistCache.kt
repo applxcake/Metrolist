@@ -75,7 +75,10 @@ class LastFmArtistCache internal constructor(
                 similarArtists = audience.similarArtists,
             )
         store(artistId, metadata, 0, language)
-        val photos = mergeLastFmArtistPhotos(LastFM.getArtistPhotos(client, artistName, language)).map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
+        val photos =
+            mergeLastFmArtistPhotos(LastFM.getArtistPhotos(client, artistName, language)).map {
+                ArtistPhoto(it, LastFM.photoPageUrl(artistName, it))
+            }
         // Empty and blocked galleries also back off for a day.
         store(artistId, metadata.copy(photos = photos), now(), language)
     }

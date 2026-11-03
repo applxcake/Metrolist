@@ -1421,6 +1421,12 @@ private fun ArtistAboutCard(
     descriptionLines: Int,
     onClick: () -> Unit,
 ) {
+    val navigating = isNavTransitionRunning()
+    var displayedUrl by remember(artist.id) { mutableStateOf(imageUrl) }
+    LaunchedEffect(imageUrl, navigating) {
+        if (!navigating) displayedUrl = imageUrl
+    }
+    val photoUrl = displayedUrl
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(top = 15.dp)) {
             SectionTitle(
@@ -1434,15 +1440,15 @@ private fun ArtistAboutCard(
                 modifier = artistCardModifier(isWide),
                 shape = RoundedCornerShape(28.dp),
                 // With a photo the container lives inside the shared element, so nothing stays behind during the morph.
-                color = if (imageUrl.isNullOrBlank()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+                color = if (photoUrl.isNullOrBlank()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
             ) {
                 Box(contentAlignment = Alignment.BottomStart) {
-                    if (!imageUrl.isNullOrBlank()) {
+                    if (!photoUrl.isNullOrBlank()) {
                         val gradient by navGradientStrength(settled = 1f)
                         ArtistAboutPhoto(
-                            url = imageUrl,
+                            url = photoUrl,
                             gradient = { gradient },
-                            modifier = Modifier.artistPhotoNavTransition(imageUrl, RoundedCornerShape(28.dp)).fillMaxWidth().height(420.dp),
+                            modifier = Modifier.artistPhotoNavTransition(photoUrl, RoundedCornerShape(28.dp)).fillMaxWidth().height(420.dp),
                             alignment = BiasAlignment(0f, -0.44f),
                         )
                     }

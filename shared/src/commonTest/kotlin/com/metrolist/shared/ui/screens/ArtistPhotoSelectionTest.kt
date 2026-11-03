@@ -7,6 +7,21 @@ import kotlin.test.assertNull
 
 class ArtistPhotoSelectionTest {
     @Test
+    fun cachedPhotosRegainTheirDetailLinksAndKeepTheirOrder() {
+        val first = ArtistPhoto("https://lastfm-img.freetls.fastly.net/i/u/ar0/f1c2577f5d06374747908506356ddd32.jpg")
+        val second = ArtistPhoto("https://example.com/photo.jpg", "https://www.last.fm/existing")
+        assertEquals(
+            listOf(
+                first.copy(pageUrl = "https://www.last.fm/music/Test+Artist/+images/f1c2577f5d06374747908506356ddd32"),
+                second,
+            ),
+            artistGalleryPhotos("Test Artist", "youtube-thumbnail", listOf(first, second)),
+        )
+        assertEquals(listOf(ArtistPhoto("youtube-thumbnail")), artistGalleryPhotos("Test Artist", "youtube-thumbnail", emptyList()))
+        assertEquals(emptyList(), artistGalleryPhotos("Test Artist", "", emptyList()))
+    }
+
+    @Test
     fun shrinkingAndReorderingKeepsTheSelectedPhotoOrTheNearestRemainingPage() {
         val original = List(20) { ArtistPhoto("photo-$it") }
         val selected = original[15].url
