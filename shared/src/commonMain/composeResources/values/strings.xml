@@ -4834,7 +4834,7 @@
     <!-- Translators: Option label for using Android AudioTrack hardware processing in the settings. -->
     <string name="audio_track_playback_params">Hardware audio processing</string>
     <!-- Translators: Supporting text beneath the hardware audio processing option in the settings. -->
-    <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for speed/pitch changes instead of software processing. More reliable for extreme pitch values. Requires an app restart.</string>
+    <string name="audio_track_playback_params_description">Use Android\u0027s AudioTrack for playback speed. Pitch changes automatically switch to software processing. Requires an app restart.</string>
     <string name="share_lyrics">Share lyrics</string>
     <string name="share_as_text">Share as text</string>
     <string name="customize_colors">Customize colors</string>

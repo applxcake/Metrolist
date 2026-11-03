@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.content.Context
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
@@ -10,8 +11,12 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import com.metrolist.shared.playback.InstantSilenceDetector
 import com.metrolist.shared.playback.instantSilenceSeekTarget
@@ -47,13 +52,11 @@ internal class SilenceSkippingSupport(
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
             ): AudioSink =
-                DefaultAudioSink
-                    .Builder(context)
-                    // PCM16 keeps the equalizer and silence processors active, including with libopus.
-                    .setEnableFloatOutput(false)
-                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                    .setAudioProcessorChain(musicAudioProcessorChain(EqualizerAudioProcessor(), *extraProcessors, detector))
-                    .build()
+                pitchSafeAudioSink(
+                    context,
+                    enableAudioOutputPlaybackParams,
+                    musicAudioProcessorChain(EqualizerAudioProcessor(), *extraProcessors, detector),
+                )
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 
     fun attach(player: ExoPlayer) {
@@ -108,6 +111,40 @@ internal class SilenceSkippingSupport(
     }
 
     fun close() = scope.cancel()
+}
+
+internal fun pitchSafeAudioSink(
+    context: Context,
+    hardwarePlaybackParameters: Boolean,
+    processors: DefaultAudioSink.AudioProcessorChain,
+    outputProvider: () -> AudioOutputProvider = { AudioTrackAudioOutputProvider.Builder(context).build() },
+): AudioSink {
+    val sink =
+        DefaultAudioSink
+            .Builder(context)
+            // PCM16 keeps the equalizer and silence processors active, including with libopus.
+            .setEnableFloatOutput(false)
+            .setEnableAudioOutputPlaybackParameters(hardwarePlaybackParameters)
+            .setAudioOutputProvider(outputProvider())
+            .setAudioProcessorChain(processors)
+            .build()
+    return object : ForwardingAudioSink(sink) {
+        private var softwarePitch = !hardwarePlaybackParameters
+
+        override fun setPlaybackParameters(playbackParameters: PlaybackParameters) {
+            if (!softwarePitch && playbackParameters.pitch != 1f) {
+                // Recreate AudioTrack before changing pitch; some routes go silent with hardware pitch.
+                softwarePitch = true
+                sink.setAudioOutputProvider(
+                    object : ForwardingAudioOutputProvider(outputProvider()) {
+                        override fun getOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig =
+                            super.getOutputConfig(formatConfig.buildUpon().setEnablePlaybackParameters(false).build())
+                    },
+                )
+            }
+            super.setPlaybackParameters(playbackParameters)
+        }
+    }
 }
 
 internal fun musicAudioProcessorChain(vararg processors: AudioProcessor): DefaultAudioSink.DefaultAudioProcessorChain =

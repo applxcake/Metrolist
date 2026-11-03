@@ -46,6 +46,7 @@ class AudioOffloadEligibilityTest {
                 eligible.copy(normalizationGain = Float.NaN),
                 eligible.copy(skipSilence = true),
                 eligible.copy(speed = 1.25f),
+                eligible.copy(speed = 0.95f),
                 eligible.copy(pitch = 0.9f),
                 eligible.copy(crossfade = true),
                 eligible.copy(meterActive = true),

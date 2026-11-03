@@ -8,8 +8,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,10 +24,17 @@ import java.nio.ByteOrder
 @Config(manifest = Config.NONE, application = Application::class, sdk = [33])
 class MusicAudioSinkTest {
     @Test(timeout = 10_000)
-    fun pitchChangesAndBackwardFlushKeepWritingAudiblePcm() {
+    fun pitchChangesAndBackwardFlushKeepWritingAudiblePcm() = verifyPitchChanges(false)
+
+    @Test(timeout = 10_000)
+    fun hardwareSpeedFallsBackToSoftwareForPitchAndReset() = verifyPitchChanges(true)
+
+    private fun verifyPitchChanges(hardware: Boolean) {
         val context = RuntimeEnvironment.getApplication()
         var samplesWritten = 0L
         var audibleSamples = 0L
+        var hardwareParameters = PlaybackParameters.DEFAULT
+        val outputModes = mutableListOf<Boolean>()
         val output =
             Proxy.newProxyInstance(AudioOutput::class.java.classLoader, arrayOf(AudioOutput::class.java)) { _, method, args ->
                 when (method.name) {
@@ -57,7 +64,13 @@ class MusicAudioSinkTest {
                     }
 
                     "getPlaybackParameters" -> {
-                        PlaybackParameters.DEFAULT
+                        hardwareParameters
+                    }
+
+                    "setPlaybackParameters" -> {
+                        hardwareParameters = args!![0] as PlaybackParameters
+                        assertEquals("Pitch must use software processing", 1f, hardwareParameters.pitch, 0f)
+                        null
                     }
 
                     "isOffloadedPlayback", "isStalled" -> {
@@ -69,21 +82,25 @@ class MusicAudioSinkTest {
                     }
                 }
             } as AudioOutput
-        val provider =
-            object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
-                override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput = output
-            }
         val sink =
-            DefaultAudioSink
-                .Builder(context)
-                .setAudioOutputProvider(provider)
-                .setAudioProcessorChain(
-                    musicAudioProcessorChain(
-                        EqualizerAudioProcessor({ 0f }, { null }),
-                        NormalizationAudioProcessor { 1f },
-                        SilenceDetectorAudioProcessor(),
-                    ),
-                ).build()
+            pitchSafeAudioSink(
+                context,
+                hardware,
+                musicAudioProcessorChain(
+                    EqualizerAudioProcessor({ 0f }, { null }),
+                    NormalizationAudioProcessor { 1f },
+                    SilenceDetectorAudioProcessor(),
+                ),
+                outputProvider = {
+                    object : ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+                        override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
+                            outputModes += config.usePlaybackParameters
+                            hardwareParameters = PlaybackParameters.DEFAULT
+                            return output
+                        }
+                    }
+                },
+            )
         try {
             sink.configure(
                 Format
@@ -106,7 +123,7 @@ class MusicAudioSinkTest {
                         sink.flush()
                         frame = 0L
                     }
-                    sink.setPlaybackParameters(PlaybackParameters(1f, pitch))
+                    sink.setPlaybackParameters(PlaybackParameters(if (seekBeforeChange) 1f else 0.95f, pitch))
                     val before = audibleSamples
                     repeat(20) {
                         val input =
@@ -126,6 +143,8 @@ class MusicAudioSinkTest {
             }
             repeat(100) { sink.playToEndOfStream() }
             assertTrue("Sink did not drain at end of stream", sink.isEnded)
+            assertEquals(hardware, outputModes.first())
+            assertTrue("Pitch fallback must survive Reset and seeks", outputModes.drop(1).none { it })
         } finally {
             sink.reset()
             sink.release()
