@@ -112,6 +112,8 @@ The shared mobile Vintage player uses the a16 five-control row (shuffle, previou
 
 Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.
 
+Forgotten favorites uses the same single-row artwork cards as other Home carousels, including its Archive Mix playlist. Quick picks keeps its compact song grid. Check mixed song and playlist shelves, narrow and wide windows, and horizontal scrolling on Android, desktop and iOS.
+
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
 Start radio for the current song keeps its audio, position and paused or playing state while replacing the queue with recommendations. A different seed starts from the beginning.

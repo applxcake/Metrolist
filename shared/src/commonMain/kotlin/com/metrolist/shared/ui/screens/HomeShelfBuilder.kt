@@ -122,9 +122,8 @@ object HomeShelfBuilder {
                             key = "forgotten_favorites",
                             title = text.forgottenFavorites,
                             items = uniqueForgottenFavorites,
-                            style = HomeShelfStyle.SONG_GRID,
+                            style = HomeShelfStyle.CAROUSEL,
                             headerAction = HomeShelfHeaderAction.SHUFFLE,
-                            rows = 4,
                             browseId = "FEmusic_forgotten_favorites",
                         ),
                     )
@@ -314,9 +313,15 @@ object HomeShelfBuilder {
                                     items = uniqueItems,
                                     style =
                                         when {
+                                            section.browseId?.startsWith("FEmusic_forgotten_favorites") == true ||
+                                                section.title.equals(text.forgottenFavorites, true) -> HomeShelfStyle.CAROUSEL
+
                                             isShuffleShelf || section.isMultiRow -> HomeShelfStyle.SONG_GRID
+
                                             isSimilar -> HomeShelfStyle.SIMILAR_TO
+
                                             section.isListStyle -> HomeShelfStyle.SONG_LIST
+
                                             else -> HomeShelfStyle.CAROUSEL
                                         },
                                     headerAction =
