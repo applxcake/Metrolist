@@ -1085,7 +1085,7 @@
     <string name="token_login_show_token">Mostrar token</string>
     <string name="token_login_sensitive_warning_title">Esse token contém dados sensíveis.</string>
     <string name="token_adv_login_description">Este é um método de login avançado. Como alternativa ao portal web, você pode inserir ou atualizar seu token de login diretamente aqui.\nPor exemplo, isso pode acelerar o login em múltiplos dispositivos.\nObserve que qualquer formato de token inválido que o aplicativo não conseguir analisar não será aceito.\n\nNão compartilhe o token.</string>
-    <string name="token_login_error_missing_auth_cookie">O cookie está faltando os campos de autorização SAPISID/APISID. Certifique-se de que copiou o cookie completo.</string>
+    <string name="token_login_error_missing_auth_cookie">Inclua um cookie SAPISID, __Secure-1PAPISID ou __Secure-3PAPISID não vazio.</string>
     <string name="account_picker_title">Escolha um canal do YouTube</string>
     <string name="account_picker_subtitle">Essa conta do Google possui múltiplos canais. Escolha o que você queira usar.</string>
     <string name="statistics">Estatísticas</string>
