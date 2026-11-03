@@ -112,7 +112,13 @@ The storage summary reports total app usage without a combined disk capacity, be
 
 Storage usage rows show a delete button that opens the same confirmation as clicking the row. Desktop, Android and iOS share this control. Check each button with a pointer, keyboard and screen reader, then cancel and confirm to verify that only the selected category is cleared.
 
-Desktop has no persistent animated-artwork media cache to list in storage settings. Finite MP4/WebM covers use `metrolist-loop-*.media` files in the JVM temporary directory, capped at 32 MiB per player and deleted when that player closes. HLS covers stream directly. The separate music-video cache control clears resolved video URLs, not video files.
+## Animated artwork
+
+Desktop stores animated artwork media in `animated_artwork_cache` under its data directory: `$XDG_DATA_HOME/metrolist` on Linux, `%LOCALAPPDATA%/Metrolist` on Windows and `~/Library/Application Support/Metrolist` on macOS. Linux defaults to `~/.local/share/metrolist`. It reuses the shared disk-cache wrapper for least-recently-used eviction and the same `animatedArtworkCacheSize` preference as Android, initially 2048 MiB. Storage settings show the current size, a clear button and a size slider. Zero disables retention.
+
+Finite MP4/WebM covers and unencrypted finite HLS media playlists can be retained, with a 32 MiB per-file limit and a 15-second transfer deadline. HLS initialization data and segments, including byte ranges, become one loop file. Live, encrypted, discontinuous and cross-origin playlists keep native URL playback. Failed, partial and oversized transfers never publish a cache entry. Desktop artwork selection continues to use Spotify and Apple Music. The separate music-video cache control still clears resolved video URLs, not video files.
+
+Players hold disk snapshots until their readers close. Clear removes entries from future lookup and prevents downloads already in progress from republishing them. Active files remain readable and counted until the last player releases them. A changed size limit takes effect after active snapshots close; temporary playback files remain available when retention is disabled or publication is invalidated. Those session files keep the existing JVM temporary-directory location and are deleted when the player closes.
 
 ## Filter downloads by playlist
 

@@ -384,7 +384,8 @@ actual class VideoPlayer actual constructor(
                     },
                 ).also { rangeInput = it }
             } else if (looping && url.toHttpUrlOrNull()?.encodedPath?.let {
-                    it.endsWith(".mp4", ignoreCase = true) || it.endsWith(".webm", ignoreCase = true)
+                    it.endsWith(".mp4", ignoreCase = true) || it.endsWith(".webm", ignoreCase = true) ||
+                        it.endsWith(".m3u8", ignoreCase = true)
                 } == true
             ) {
                 LoopingVideoInput(url, headers)

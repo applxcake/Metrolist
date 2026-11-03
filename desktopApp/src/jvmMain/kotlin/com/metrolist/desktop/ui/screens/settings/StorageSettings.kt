@@ -25,6 +25,7 @@ import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.utils.DesktopImageLoader
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
 import com.metrolist.shared.generated.resources.cache_size_warning_title
 import com.metrolist.shared.generated.resources.cached_resolutions
@@ -33,6 +34,8 @@ import com.metrolist.shared.generated.resources.change_folder
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_all_downloads
 import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
+import com.metrolist.shared.generated.resources.clear_animated_artwork_cache
+import com.metrolist.shared.generated.resources.clear_animated_artwork_cache_dialog
 import com.metrolist.shared.generated.resources.clear_image_cache
 import com.metrolist.shared.generated.resources.clear_image_cache_dialog
 import com.metrolist.shared.generated.resources.clear_music_video_cache
@@ -50,6 +53,7 @@ import com.metrolist.shared.generated.resources.enable_song_cache_desc
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.image_cache
+import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
 import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.max_song_cache_size
 import com.metrolist.shared.generated.resources.music_video_cache
@@ -59,6 +63,7 @@ import com.metrolist.shared.generated.resources.select_download_directory
 import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.unlimited
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.DesktopAnimatedArtworkCache
 import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
@@ -90,10 +95,13 @@ private data class StorageUsage(
     val downloads: Long,
     val songs: Long,
     val images: Long,
+    val animatedArtwork: Long,
     val capacity: Long,
     val directory: String,
     val videoEntries: Int,
 )
+
+private enum class CacheType { SONG, IMAGE, ANIMATED_ARTWORK }
 
 private data class StorageConfirmation(
     val title: String,
@@ -115,6 +123,14 @@ fun StorageSettingsScreen(
     var usage by remember { mutableStateOf<StorageUsage?>(null) }
     var maxSongMb by remember { mutableStateOf<Long?>(null) }
     var maxImageMb by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
+    var maxAnimatedMb by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
+    val animatedLimits =
+        remember(maxAnimatedMb) {
+            (
+                listOf(0L, 128L, 256L, 512L, 1024L, 2048L, 4096L, 8192L, 16384L) +
+                    maxAnimatedMb.toLong()
+            ).distinct().sorted()
+        }
     var confirmation by remember { mutableStateOf<StorageConfirmation?>(null) }
     var failureMessage by remember { mutableStateOf<StringResource?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -139,6 +155,7 @@ fun StorageSettingsScreen(
                         },
                     songs = SongCacheManager.getCacheSizeBytes(),
                     images = imageCache.size,
+                    animatedArtwork = DesktopAnimatedArtworkCache.get().sizeBytes(),
                     capacity = directory.totalSpace,
                     directory = directory.absolutePath,
                     videoEntries = resolver.getCacheEntryCount(),
@@ -199,6 +216,7 @@ fun StorageSettingsScreen(
     val downloadsTitle = stringResource(Res.string.downloads)
     val songTitle = stringResource(Res.string.song_cache)
     val imageTitle = stringResource(Res.string.image_cache)
+    val animatedTitle = stringResource(Res.string.animated_artwork_cache)
 
     fun limitLabel(value: Long) =
         when (value) {
@@ -211,27 +229,53 @@ fun StorageSettingsScreen(
 
     fun requestLimit(
         value: Long,
-        image: Boolean,
+        type: CacheType,
     ) {
         perform {
-            val actual = withContext(Dispatchers.IO) { if (image) imageCache.size else SongCacheManager.getCacheSizeBytes() }
-            val apply: suspend () -> Unit = {
+            val actual =
                 withContext(Dispatchers.IO) {
-                    if (image) {
-                        imageCache.resize(value * 1024 * 1024)
-                        Settings.shared.maxImageCacheSize = value.toInt()
-                    } else {
-                        SongCacheManager.setMaxCacheSizeMB(value)
+                    when (type) {
+                        CacheType.IMAGE -> imageCache.size
+                        CacheType.SONG -> SongCacheManager.getCacheSizeBytes()
+                        CacheType.ANIMATED_ARTWORK -> DesktopAnimatedArtworkCache.get().sizeBytes()
                     }
                 }
-                if (image) maxImageMb = value.toInt() else maxSongMb = value
+            val title =
+                when (type) {
+                    CacheType.IMAGE -> imageTitle
+                    CacheType.SONG -> songTitle
+                    CacheType.ANIMATED_ARTWORK -> animatedTitle
+                }
+            val apply: suspend () -> Unit = {
+                withContext(Dispatchers.IO) {
+                    when (type) {
+                        CacheType.IMAGE -> {
+                            imageCache.resize(value * 1024 * 1024)
+                            Settings.shared.maxImageCacheSize = value.toInt()
+                        }
+
+                        CacheType.SONG -> {
+                            SongCacheManager.setMaxCacheSizeMB(value)
+                        }
+
+                        CacheType.ANIMATED_ARTWORK -> {
+                            DesktopAnimatedArtworkCache.get().resize(value * 1024 * 1024)
+                            Settings.shared.animatedArtworkCacheSize = value.toInt()
+                        }
+                    }
+                }
+                when (type) {
+                    CacheType.IMAGE -> maxImageMb = value.toInt()
+                    CacheType.SONG -> maxSongMb = value
+                    CacheType.ANIMATED_ARTWORK -> maxAnimatedMb = value.toInt()
+                }
             }
             if (value >= 0 && actual > value * 1024 * 1024) {
                 sliderRevision++
                 confirmation =
                     StorageConfirmation(
                         getString(Res.string.cache_size_warning_title),
-                        getString(Res.string.cache_size_warning_message, formatFileSize(actual), if (image) imageTitle else songTitle),
+                        getString(Res.string.cache_size_warning_message, formatFileSize(actual), title),
                         getString(Res.string.continue_action),
                         apply,
                     )
@@ -247,6 +291,8 @@ fun StorageSettingsScreen(
     val clearSongsMessage = stringResource(Res.string.clear_song_cache_dialog)
     val clearImages = stringResource(Res.string.clear_image_cache)
     val clearImagesMessage = stringResource(Res.string.clear_image_cache_dialog)
+    val clearAnimated = stringResource(Res.string.clear_animated_artwork_cache)
+    val clearAnimatedMessage = stringResource(Res.string.clear_animated_artwork_cache_dialog)
 
     MaterialTheme(colorScheme = colorScheme) {
         Column(
@@ -258,8 +304,8 @@ fun StorageSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             StorageSummary(
-                usedBytes = usage?.let { it.songs + it.images } ?: 0L,
-                totalBytes = maxSongMb?.let { cacheAllocationBytes(it.toInt(), maxImageMb) },
+                usedBytes = usage?.let { it.songs + it.images + it.animatedArtwork } ?: 0L,
+                totalBytes = maxSongMb?.let { cacheAllocationBytes(it.toInt(), maxImageMb, maxAnimatedMb) },
                 loading = usage == null,
             )
             StorageSection {
@@ -299,7 +345,6 @@ fun StorageSettingsScreen(
                     imageTitle,
                     sizeLabel(usage?.images),
                     storageUsageFraction(usage?.images ?: 0L, maxImageMb * 1024L * 1024),
-                    isLast = true,
                     onClick = {
                         if (!busy) {
                             confirmation =
@@ -309,6 +354,22 @@ fun StorageSettingsScreen(
                         }
                     },
                     onClickLabel = clearImages,
+                )
+                StorageUsageRow(
+                    MetrolistIcons.Outlined.Equalizer,
+                    animatedTitle,
+                    sizeLabel(usage?.animatedArtwork),
+                    storageUsageFraction(usage?.animatedArtwork ?: 0L, maxAnimatedMb * 1024L * 1024),
+                    isLast = true,
+                    onClick = {
+                        if (!busy) {
+                            confirmation =
+                                StorageConfirmation(clearAnimated, clearAnimatedMessage) {
+                                    withContext(Dispatchers.IO) { DesktopAnimatedArtworkCache.get().clear() }
+                                }
+                        }
+                    },
+                    onClickLabel = clearAnimated,
                 )
             }
             DesktopStorageSection(downloadsTitle, listOf("download", "storage", "directory", "folder", "path")) {
@@ -361,7 +422,7 @@ fun StorageSettingsScreen(
                     stringResource(Res.string.max_song_cache_size),
                     "${sizeLabel(usage?.songs)}/${maxSongMb?.let(::limitLabel) ?: calculating}",
                     songCacheLimitIndex(maxSongMb?.toInt() ?: 0).toFloat(),
-                    { requestLimit(songLimits[it.roundToInt()], image = false) },
+                    { requestLimit(songLimits[it.roundToInt()], type = CacheType.SONG) },
                     songLimits.lastIndex,
                     revision = sliderRevision,
                     enabled = !busy && maxSongMb != null,
@@ -374,8 +435,20 @@ fun StorageSettingsScreen(
                     stringResource(Res.string.max_image_cache_size),
                     "${sizeLabel(usage?.images)}/${limitLabel(maxImageMb.toLong())}",
                     imageLimits.indexOf(maxImageMb.toLong()).coerceAtLeast(0).toFloat(),
-                    { requestLimit(imageLimits[it.roundToInt()], image = true) },
+                    { requestLimit(imageLimits[it.roundToInt()], type = CacheType.IMAGE) },
                     imageLimits.lastIndex,
+                    revision = sliderRevision,
+                    enabled = !busy && usage != null,
+                    isLast = true,
+                )
+            }
+            DesktopStorageSection(animatedTitle, listOf("animated", "artwork", "canvas", "cache")) {
+                StorageSliderRow(
+                    stringResource(Res.string.max_animated_artwork_cache_size),
+                    "${sizeLabel(usage?.animatedArtwork)}/${limitLabel(maxAnimatedMb.toLong())}",
+                    animatedLimits.indexOf(maxAnimatedMb.toLong()).coerceAtLeast(0).toFloat(),
+                    { requestLimit(animatedLimits[it.roundToInt()], CacheType.ANIMATED_ARTWORK) },
+                    animatedLimits.lastIndex,
                     revision = sliderRevision,
                     enabled = !busy && usage != null,
                     isLast = true,
