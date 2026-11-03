@@ -209,10 +209,17 @@ data class LibraryItemsResult(
     val unresolvedPlaylistEditabilityIds: Set<String> = emptySet(),
 )
 
-fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> =
-    playlistSongOccurrences().distinctBy {
-        listOf(it.id, it.playlistSetVideoId, it.playlistLocalMappingId, it.playlistAddedOrder)
+fun Map<String, List<YTItem>>.playlistSongs(): List<SongItem> {
+    val seen = mutableSetOf<List<Any?>>()
+    return playlistSongOccurrences().filter {
+        // Rows without occurrence IDs can be separate copies of the same video.
+        if (it.playlistSetVideoId == null && it.playlistLocalMappingId == null && it.playlistAddedOrder == null) {
+            true
+        } else {
+            seen.add(listOf(it.id, it.playlistSetVideoId, it.playlistLocalMappingId, it.playlistAddedOrder))
+        }
     }
+}
 
 internal fun Map<String, List<YTItem>>.playlistSongOccurrences(): List<SongItem> {
     fun List<YTItem>.asSongs(): List<SongItem> =
