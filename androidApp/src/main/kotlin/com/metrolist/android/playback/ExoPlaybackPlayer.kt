@@ -2113,10 +2113,6 @@ class ExoPlaybackPlayer(
                     onPrepareFailure(IOException("Media3 replacement lost position convergence"))
                     return@withContext false
                 }
-                if (prepareInBackground && sourceRenewal) {
-                    // Readiness is enough for renewal; a second renderer need not chase the live audio clock.
-                    candidate.seekTo(targetPosition)
-                }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
                     if (prepareInBackground && !sourceRenewal) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
@@ -2124,9 +2120,11 @@ class ExoPlaybackPlayer(
                 if (prepareInBackground) {
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
-                    candidate.playWhenReady = continuePlaying
                     nextAudioSource?.updatePlaybackPosition(committedPosition)
                     nextVideoSource?.updatePlaybackPosition(committedPosition)
+                    // Publish the seek target before Media3 can reopen an uncached SABR range.
+                    if (sourceRenewal) candidate.seekTo(committedPosition)
+                    candidate.playWhenReady = continuePlaying
                     val surface = activeVideoSurface
                     removeVideoSurface(previousPlayer, surface)
                     detachPlayerListeners(previousPlayer)

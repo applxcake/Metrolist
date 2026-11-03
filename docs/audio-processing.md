@@ -26,6 +26,10 @@ Apple's current `AVPlayerItemSampleBufferOutput` API can provide decoded PCM for
 
 ## Verification
 
+On Android, test pitch changes and Reset with streamed and downloaded songs, while playing and paused. Repeat with silence skipping and crossfade enabled, then with flat MetroEQ, unity gain and both features disabled to permit offload on supported formats and routes. Test Hardware audio processing both ways, restarting the app after changing it. Confirm audible output and continued progress after each change.
+
+Seek backward within the buffered range and into an uncached range. For tokenless SABR streams, repeat around the 45-second renewal boundary and after renewal, including rapid seeks while paused. Confirm playback resumes at the requested position and the play button leaves Loading. Backend tests cover processor draining, partial output writes, seek flushes and interrupted SABR cache reads; they do not verify device AudioTrack behavior.
+
 iOS playback activates the audio session before resuming, but sets its category only when it differs from playback. This avoids requesting an audio-route reconfiguration on each resume. Verify repeated pause/resume on a device with streamed, downloaded and uploaded tracks, MetroEQ on and off, and speaker and headphone output. Also check resuming after an audio interruption.
 
 ```bash

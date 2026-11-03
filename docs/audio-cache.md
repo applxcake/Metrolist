@@ -32,6 +32,8 @@ The next player preload attaches to the same capture. `HttpRangeInputStream` ser
 
 At natural EOF, Android starts an already prepared successor in the player callback before the service advances queue metadata. Repeat, crossfade, remote playback and stop-after-current-song still follow their own completion paths.
 
+SABR playback spools use serialized random-access file reads and writes. Cancelling a Media3 load must not close the spool used by a backward seek or a replacement player. Replacement players publish the new source position before asking Media3 to seek, so an uncached range restarts SABR at the requested time.
+
 SABR direct captures are also written during playback, but SABR caching waits until the source is released. SABR does not use the 1 MiB pre-cache.
 
 Desktop SABR cache waits observe playback completion, resource/preload ownership and cache-setting changes instead of polling. The initial eligibility wait runs outside the download mutex so a playing or paused source cannot block unrelated cache work. Eligibility is checked again before transfer and retains cancellation when caching is disabled.

@@ -30,6 +30,38 @@ import kotlin.test.assertTrue
 
 class SabrInputStreamTest {
     @Test
+    fun cancelledCacheReadDoesNotCloseBackingForRewindOrReplacement() {
+        val original = SabrInputStream(6L, { _, _ -> flowOf(chunk("abcdef", 0)) })
+        val replacement = SabrInputStream(6L, { _, _ -> error("Fully cached") }, startImmediately = false)
+        try {
+            assertContentEquals("abcdef".encodeToByteArray(), original.readNBytes(6))
+            replacement.shareCachedDataFrom(original)
+            val reader = Executors.newSingleThreadExecutor()
+            try {
+                reader
+                    .submit {
+                        Thread.currentThread().interrupt()
+                        try {
+                            original.readAtMediaPosition(0, ByteArray(3), 0, 3)
+                        } catch (_: IOException) {
+                            // A cancelled loader may abort its own read, but must preserve shared bytes.
+                        } finally {
+                            Thread.interrupted()
+                        }
+                    }.get(2, TimeUnit.SECONDS)
+            } finally {
+                reader.shutdownNow()
+            }
+            original.seekToMediaPosition(0)
+            assertContentEquals("abcdef".encodeToByteArray(), original.readNBytes(6))
+            assertContentEquals("abcdef".encodeToByteArray(), replacement.readNBytes(6))
+        } finally {
+            original.close()
+            replacement.close()
+        }
+    }
+
+    @Test
     fun supersededFailureCannotCompleteReplacementProducer() {
         val input = SabrInputStream(mediaSize = null, streamFactory = { _, _ -> flow { awaitCancellation() } })
         try {

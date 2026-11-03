@@ -16,13 +16,9 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.io.RandomAccessFile
 import java.net.SocketTimeoutException
-import java.nio.ByteBuffer
-import java.nio.channels.ClosedChannelException
 import java.nio.channels.FileChannel
-import java.nio.file.StandardOpenOption.DELETE_ON_CLOSE
-import java.nio.file.StandardOpenOption.READ
-import java.nio.file.StandardOpenOption.WRITE
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -54,7 +50,7 @@ class SabrInputStream(
     private val playbackPositionLock = Object()
     private var backing = CacheBacking(tempDirectory, mediaSize)
     private val cacheLock get() = backing
-    private val cacheChannel get() = backing.channel
+    private val cacheFile get() = backing.data
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var playbackPositionMs = 0L
@@ -274,20 +270,11 @@ class SabrInputStream(
         }
 
         synchronized(cacheLock) {
-            if (closed || !cacheChannel.isOpen) return -1
-            val target = ByteBuffer.wrap(buffer, offset, count)
-            var filePosition = position
-            while (target.hasRemaining()) {
-                if (closed || !cacheChannel.isOpen) return -1
-                val bytesRead =
-                    try {
-                        cacheChannel.read(target, filePosition)
-                    } catch (_: ClosedChannelException) {
-                        return -1
-                    }
-                if (bytesRead < 0) throw IOException("SABR cache ended before its available byte range")
-                filePosition += bytesRead
-            }
+            if (closed) return -1
+            if (Thread.currentThread().isInterrupted) throw InterruptedIOException("SABR read interrupted")
+            // Media3 interrupts cancelled loads. FileChannel would close the shared cache on interruption.
+            cacheFile.seek(position)
+            cacheFile.readFully(buffer, offset, count)
         }
         return count
     }
@@ -377,7 +364,7 @@ class SabrInputStream(
 
     internal fun cacheFileForTest(): File = synchronized(cacheLock) { backing.file }
 
-    internal fun cacheChannelForTest(): FileChannel = synchronized(cacheLock) { cacheChannel }
+    internal fun cacheChannelForTest(): FileChannel = synchronized(cacheLock) { cacheFile.channel }
 
     private data class CacheSnapshot(
         val backing: CacheBacking,
@@ -391,12 +378,12 @@ class SabrInputStream(
         private val size: Long?,
     ) {
         private val references = AtomicInteger(1)
-        private var cache: Pair<File, FileChannel>? = null
-        val channel: FileChannel get() = open().second
+        private var cache: Pair<File, RandomAccessFile>? = null
+        val data: RandomAccessFile get() = open().second
         val file: File get() = open().first
 
         // Called only by a reader/producer (or tests), never by source construction.
-        private fun open(): Pair<File, FileChannel> {
+        private fun open(): Pair<File, RandomAccessFile> {
             cache?.let { return it }
             check(references.get() > 0)
             return createCache(directory, size).also { cache = it }
@@ -411,8 +398,8 @@ class SabrInputStream(
             check(remaining >= 0)
             if (remaining != 0) return
             synchronized(this) {
-                cache?.let { (file, channel) ->
-                    runCatching { channel.close() }
+                cache?.let { (file, data) ->
+                    runCatching { data.close() }
                     runCatching { file.delete() }
                 }
                 cache = null
@@ -430,21 +417,9 @@ class SabrInputStream(
             throw IOException("SABR stream exceeded its declared media size")
         }
         synchronized(cacheLock) {
-            if (closed || !cacheChannel.isOpen) return
-            val source = ByteBuffer.wrap(chunk.data)
-            var filePosition = chunk.startRange
-            while (source.hasRemaining()) {
-                if (closed || !cacheChannel.isOpen || producerGeneration != generation) {
-                    throw CancellationException("SABR stream generation changed")
-                }
-                val written =
-                    try {
-                        cacheChannel.write(source, filePosition)
-                    } catch (_: ClosedChannelException) {
-                        return
-                    }
-                filePosition += written
-            }
+            if (closed || producerGeneration != generation) return
+            cacheFile.seek(chunk.startRange)
+            cacheFile.write(chunk.data)
         }
         synchronized(stateLock) {
             if (closed || producerGeneration != generation) return
@@ -522,11 +497,14 @@ class SabrInputStream(
         fun createCache(
             tempDirectory: File,
             mediaSize: Long?,
-        ): Pair<File, FileChannel> {
+        ): Pair<File, RandomAccessFile> {
             require(mediaSize == null || mediaSize >= 0L) { "SABR media size must not be negative" }
             val file = File.createTempFile("metrolist-sabr-", ".media", tempDirectory)
             return try {
-                file to FileChannel.open(file.toPath(), READ, WRITE, DELETE_ON_CLOSE)
+                val data = RandomAccessFile(file, "rw")
+                // Unlink the spool where supported; release deletes it on other platforms.
+                runCatching { file.delete() }
+                file to data
             } catch (error: Throwable) {
                 runCatching { file.delete() }
                 throw error
