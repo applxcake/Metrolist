@@ -76,6 +76,8 @@ Changing the default clears the saved library filter so the selected category op
 
 ## Linux login and window integration
 
+Startup account lookups revalidate a 401 or 403 once after one second before expiring the active YouTube session. Failed revalidation caused by network or server errors preserves the session. Account changes cancel the old lookup, and confirmed expiry leaves saved credentials intact.
+
 Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
 
 Embedded login requires GTK3, WebKitGTK 4.1 and JavaScriptCore. The app checks whether these libraries load on an I/O dispatcher before creating a WebView, showing a loading indicator while discovery runs. The `ldconfig` probe has a two-second process timeout. Keep successful probe handles alive for the process lifetime. Unloading them can leave native background threads executing unmapped code.
