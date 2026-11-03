@@ -28,6 +28,22 @@ class PlaylistImportCommonTest {
     }
 
     @Test
+    fun matchingAllowsDestinationMetadataToListOnlyOneOfSeveralSourceArtists() {
+        val track = PlaylistImportManager.CsvTrack("Collaboration", "Artist one, Artist two", null, durationSeconds = 180)
+        val destinationSong =
+            SongItem("match", "Collaboration", null, listOf(ArtistTiny(null, "Artist one")), null, 180)
+
+        assertEquals(destinationSong, PlaylistImportManager.bestTrackMatch(track, listOf(destinationSong)))
+        assertEquals(
+            null,
+            PlaylistImportManager.bestTrackMatch(
+                track,
+                listOf(destinationSong.copy(artists = listOf(ArtistTiny(null, "Different artist")))),
+            ),
+        )
+    }
+
+    @Test
     fun parsesPortablePlaylistTextAndRejectsMalformedFiles() {
         val content = "Artist - Song"
         val utf16 =

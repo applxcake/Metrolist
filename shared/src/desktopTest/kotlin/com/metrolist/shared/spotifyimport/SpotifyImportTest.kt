@@ -58,7 +58,7 @@ class SpotifyImportTest {
     }
 
     @Test
-    fun `spotify tracks become metadata import tracks`() {
+    fun `spotify tracks become metadata import tracks even when unavailable on spotify`() {
         val tracks =
             SpotifyImportManager.tracksForImport(
                 listOf(
@@ -77,7 +77,10 @@ class SpotifyImportTest {
             )
 
         assertEquals(
-            listOf(SpotifyImportManager.ImportTrack("Track title", "Artist one, Artist two", "Source album", 180)),
+            listOf(
+                SpotifyImportManager.ImportTrack("Track title", "Artist one, Artist two", "Source album", 180),
+                SpotifyImportManager.ImportTrack("Blocked song", "", "", null),
+            ),
             tracks,
         )
     }

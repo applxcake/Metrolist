@@ -256,7 +256,7 @@ class SpotifyImportManager(
         internal fun tracksForImport(tracks: List<TrackItem>): List<ImportTrack> =
             tracks
                 .filter { track ->
-                    track.type.equals("Track", ignoreCase = true) && !track.isLocal && track.isPlayable != false
+                    track.type.equals("Track", ignoreCase = true) && !track.isLocal
                 }.mapNotNull { track ->
                     track.name.trim().takeIf(String::isNotBlank)?.let { title ->
                         ImportTrack(title, track.artists.joinToString(", ").trim(), track.album.orEmpty(), track.durationMs?.div(1000))
