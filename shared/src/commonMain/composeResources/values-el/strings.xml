@@ -220,7 +220,6 @@
     <string name="openrouter_auth_code">Κωδικός εξουσιοδότησης</string>
     <string name="tempo_and_pitch">Τέμπο και ύψος τόνου</string>
     <string name="playback_pitch">Ύψος τόνου (ημιτόνια)</string>
-    <string name="language_hinglish">Χίνγκλις (λατινική γραφή)</string>
     <string name="connected_devices">Συνδεδεμένες συσκευές</string>
     <string name="available_devices">Διαθέσιμες συσκευές</string>
     <string name="no_device_connected">Καμία συνδεδεμένη συσκευή</string>

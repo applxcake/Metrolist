@@ -217,7 +217,6 @@
     <string name="widget_recognizer_channel_name">楽曲認識</string>
     <string name="widget_recognizer_channel_desc">ウィジェットから曲を認識している間、通知を表示します</string>
     <string name="widget_recognizer_notification_text">曲を特定するために録音中…</string>
-    <string name="language_hinglish">ヒングリッシュ（ラテン文字）</string>
     <string name="connected_devices">接続済みのデバイス</string>
     <string name="available_devices">利用可能なデバイス</string>
     <string name="no_device_connected">デバイスが接続されていません</string>

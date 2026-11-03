@@ -4878,7 +4878,6 @@
     <string name="lyrics_share_content_scale">Content scale: %1$d%</string>
     <string name="lyrics_share_auto_fit">Reset to auto-fit</string>
     <string name="lyrics_share_scroll_options">Scroll below the preview to customize your image.</string>
-    <string name="language_hinglish">Hinglish (Latin script)</string>
     <string name="connected_devices">Connected devices</string>
     <string name="available_devices">Available devices</string>
     <string name="no_device_connected">No device connected</string>

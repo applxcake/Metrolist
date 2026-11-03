@@ -200,7 +200,6 @@
     <string name="openrouter_auth_code">Код аўтарызацыі</string>
     <string name="tempo_and_pitch">Тэмп і вышыня тону</string>
     <string name="playback_pitch">Вышыня тону (паўтоны)</string>
-    <string name="language_hinglish">Хінгліш (лацінка)</string>
     <string name="connected_devices">Падключаныя прылады</string>
     <string name="available_devices">Даступныя прылады</string>
     <string name="no_device_connected">Няма падключаных прылад</string>

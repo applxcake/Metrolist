@@ -1928,7 +1928,6 @@
     <string name="widget_recognizer_channel_name">Rozpoznawanie utworów</string>
     <string name="widget_recognizer_channel_desc">Wyświetla powiadomienie podczas identyfikowania utworu z widżetu</string>
     <string name="widget_recognizer_notification_text">Nagrywanie dźwięku w celu identyfikacji utworu…</string>
-    <string name="language_hinglish">Hinglish (alfabet łaciński)</string>
     <string name="connected_devices">Połączone urządzenia</string>
     <string name="available_devices">Dostępne urządzenia</string>
     <string name="no_device_connected">Brak połączonych urządzeń</string>

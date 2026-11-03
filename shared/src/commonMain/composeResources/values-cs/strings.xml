@@ -1930,7 +1930,6 @@
     <string name="settings_history_playlists_desc">Vytvořit týdenní a měsíční playlisty podle tvé historie poslechu. Aktualizují se automaticky a ukazují se v tvé knihovně.</string>
     <string name="history_playlist_monthly">Měsíční top skladby</string>
     <string name="history_playlist_weekly">Týdenní top skladby</string>
-    <string name="language_hinglish">Hinglish (latinka)</string>
     <string name="connected_devices">Připojená zařízení</string>
     <string name="available_devices">Dostupná zařízení</string>
     <string name="no_device_connected">Žádné připojené zařízení</string>

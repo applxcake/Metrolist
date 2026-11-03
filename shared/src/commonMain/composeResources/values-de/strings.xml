@@ -1848,7 +1848,6 @@
     <string name="settings_history_playlists_desc">Erstelle wöchentliche und monatliche Playlists aus deinem Hörverlauf. Sie aktualisieren sich automatisch und erscheinen in deiner Bibliothek.</string>
     <string name="history_playlist_weekly">Wöchentliche Top-Songs</string>
     <string name="history_playlist_monthly">Monatliche Top-Songs</string>
-    <string name="language_hinglish">Hinglish (lateinische Schrift)</string>
     <string name="connected_devices">Verbundene Geräte</string>
     <string name="available_devices">Verfügbare Geräte</string>
     <string name="no_device_connected">Kein Gerät verbunden</string>

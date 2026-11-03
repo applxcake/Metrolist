@@ -10,6 +10,8 @@ Every user-facing string lives in `shared/src/commonMain/composeResources/values
 
 Hinglish uses `values-b+hi+Latn` with the tag `hi-Latn`, so Compose selects Hindi plural rules and Latin-script translations. The former `hin` app-language selection is read as `hi-Latn`, including restored settings; Android also migrates its cached locale tag before wrapping a context. The original import mapped upstream `values-hin` to this script-qualified catalog.
 
+Android and desktop app-language choices use each locale's own display name, including script and regional variants. The system-default choice uses the current UI language. Hinglish uses the locale name for `hi-Latn`, without a translated label override.
+
 `:shared:prepareComposeResourceAliases` copies the catalog for Compose. It generates Indonesian `values-id` from `values-in` and Hebrew `values-he` from `values-iw`. Compose matches locale qualifiers literally. Desktop, iOS and newer Android versions use the modern codes, while older Android versions use the legacy codes. Both aliases use the same source translations. Weblate updates only the original catalog directories.
 
 Onboarding notification copy describes playback and downloads. The Android and desktop Playback step describes the TV and speaker playback switch. Global search's empty-state copy names YouTube Music; it is separate from library search. Search section headings use plural category labels, including the localized episode filter label; individual episode labels remain singular.

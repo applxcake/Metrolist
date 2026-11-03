@@ -215,7 +215,6 @@
     <string name="openrouter_auth_code">Autorisasjonskode</string>
     <string name="tempo_and_pitch">Snøggleik og tonehøgd</string>
     <string name="playback_pitch">Tonehøgd (halvtonar)</string>
-    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
     <string name="connected_devices">Tilkopla einingar</string>
     <string name="available_devices">Tilgjengelege einingar</string>
     <string name="no_device_connected">Inga eining er tilkopla</string>

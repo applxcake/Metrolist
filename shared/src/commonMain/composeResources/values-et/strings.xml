@@ -357,7 +357,6 @@
     <string name="openrouter_auth_code">Autoriseerimiskood</string>
     <string name="tempo_and_pitch">Tempo ja helikõrgus</string>
     <string name="playback_pitch">Helikõrgus (pooltoonid)</string>
-    <string name="language_hinglish">Hinglish (ladina kiri)</string>
     <string name="connected_devices">Ühendatud seadmed</string>
     <string name="available_devices">Saadaolevad seadmed</string>
     <string name="no_device_connected">Ühtegi seadet pole ühendatud</string>

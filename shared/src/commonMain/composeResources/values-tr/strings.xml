@@ -1828,7 +1828,6 @@
     <string name="widget_recognizer_channel_name">Müzik tanıma</string>
     <string name="widget_recognizer_channel_desc">Widget’tan şarkı tanımlanırken bir bildirim gösterir</string>
     <string name="widget_recognizer_notification_text">Şarkıyı tanımlamak için ses kaydediliyor…</string>
-    <string name="language_hinglish">Hinglish (Latin alfabesi)</string>
     <string name="connected_devices">Bağlı cihazlar</string>
     <string name="available_devices">Kullanılabilir cihazlar</string>
     <string name="no_device_connected">Bağlı cihaz yok</string>

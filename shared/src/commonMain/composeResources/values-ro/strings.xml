@@ -1905,7 +1905,6 @@
     <string name="history_playlist_monthly">Melodii lunare de top</string>
     <string name="settings_history_playlists">Playlist-uri din istoricul de ascultare</string>
     <string name="settings_history_playlists_desc">Creează playlist-uri săptămânale și lunare din istoricul tău de ascultare. Se actualizează automat și apar în biblioteca ta.</string>
-    <string name="language_hinglish">Hinglish (alfabet latin)</string>
     <string name="connected_devices">Dispozitive conectate</string>
     <string name="available_devices">Dispozitive disponibile</string>
     <string name="no_device_connected">Niciun dispozitiv conectat</string>
