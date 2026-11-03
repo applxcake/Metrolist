@@ -33,9 +33,12 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -354,6 +357,8 @@ private fun WindowScope.AppContent(
             Box(
                 Modifier
                     .fillMaxSize()
+                    // A pointer handler in the native caption would prevent Windows from dragging it.
+                    .windowInsetsPadding(LocalCaptionBarInsets.current.only(WindowInsetsSides.Top))
                     .focusRequester(rootFocusRequester)
                     .onFocusChanged { isRootFocused = it.isFocused }
                     .focusable()

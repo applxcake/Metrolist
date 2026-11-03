@@ -68,11 +68,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.window.jna.ComposeWindowProcedure
 import com.metrolist.desktop.window.jna.User32Extend
-import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCAPTION
 import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLIENT
-import com.metrolist.desktop.window.jna.structure.WinUserConst.HTCLOSE
-import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMAXBUTTON
-import com.metrolist.desktop.window.jna.structure.WinUserConst.HTMINBUTTON
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.close
@@ -394,11 +390,7 @@ fun FrameWindowScope.WindowsWindowFrame(
     }
 
     val paddingInset = remember { MutableWindowInsets() }
-    val maxButtonRect = remember { mutableStateOf(Rect.Zero) }
-    val minButtonRect = remember { mutableStateOf(Rect.Zero) }
-    val closeButtonRect = remember { mutableStateOf(Rect.Zero) }
-    val backButtonRect = remember { mutableStateOf(Rect.Zero) }
-    val captionBarRect = remember { mutableStateOf(Rect.Zero) }
+    val captionHitTest = remember { WindowsCaptionHitTest() }
     val layoutHitTestOwner = rememberLayoutHitTestOwner()
     val contentPaddingInset = remember { MutableWindowInsets() }
 
@@ -407,15 +399,7 @@ fun FrameWindowScope.WindowsWindowFrame(
             ComposeWindowProcedure(
                 window = window,
                 hitTest = { x, y ->
-                    when {
-                        maxButtonRect.value.contains(x, y) -> HTMAXBUTTON
-                        minButtonRect.value.contains(x, y) -> HTMINBUTTON
-                        closeButtonRect.value.contains(x, y) -> HTCLOSE
-                        PlayerState.isExpanded && backButtonRect.value.contains(x, y) -> HTCLIENT
-                        PlayerState.isExpanded && captionBarRect.value.contains(x, y) -> HTCAPTION
-                        captionBarRect.value.contains(x, y) && !layoutHitTestOwner.hitTest(x, y) -> HTCAPTION
-                        else -> HTCLIENT
-                    }
+                    captionHitTest.hitTest(x, y, PlayerState.isExpanded, layoutHitTestOwner::hitTest)
                 },
                 onWindowInsetUpdate = { paddingInset.insets = it },
             )
@@ -618,7 +602,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                 },
                 slightlyBigger = true,
                 modifier =
-                    Modifier.onGloballyPositioned { backButtonRect.value = it.boundsInWindow() }.pointerInput(Unit) {
+                    Modifier.onGloballyPositioned { captionHitTest.backButton = it.boundsInWindow() }.pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -658,7 +642,7 @@ fun FrameWindowScope.WindowsWindowFrame(
                     .height(captionBarHeight)
                     .offset(x = 0.dp, y = offset.value)
                     .zIndex(99999f)
-                    .onGloballyPositioned { captionBarRect.value = it.boundsInWindow() },
+                    .onGloballyPositioned { captionHitTest.captionBar = it.boundsInWindow() },
         ) {
             Spacer(modifier = Modifier.weight(1f))
             CaptionButtonRow(
@@ -693,13 +677,13 @@ fun FrameWindowScope.WindowsWindowFrame(
                         },
                 toggleFullscreen = { windowsToggleFullscreen() },
                 onMaximizeButtonRectUpdate = {
-                    maxButtonRect.value = it
+                    captionHitTest.maximizeButton = it
                 },
                 onMinimizeButtonRectUpdate = {
-                    minButtonRect.value = it
+                    captionHitTest.minimizeButton = it
                 },
             ) {
-                closeButtonRect.value = it
+                captionHitTest.closeButton = it
             }
         }
         if (PlayerState.isFullscreen) {
@@ -973,11 +957,6 @@ enum class CaptionButtonIcon(
         imageVector = ExitFullscreenIcon,
     ),
 }
-
-fun Rect.contains(
-    x: Float,
-    y: Float,
-): Boolean = x in left..<right && y >= top && y < bottom
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

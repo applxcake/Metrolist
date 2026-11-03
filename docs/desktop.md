@@ -112,6 +112,8 @@ Timed sleep timers wait until fade start or expiry when their countdown is not v
 
 ## Fullscreen player and window placement
 
+On Windows, empty space in the custom title bar uses native caption hit-testing for dragging, double-click maximize/restore and Aero Snap. The background focus handler starts below the caption inset so it cannot turn that space into client input. Search, account, refresh and other title-bar controls retain their input. Verify both desktop layouts, floating and maximized windows, dragging after restore and player fullscreen, double-click, Snap, display scaling and open overlays on a Windows host. Linux and macOS keep their existing title-bar handling.
+
 Desktop omits the mobile immersive-player setting because expanding the player does not hide system bars. Use the player's fullscreen button to enter fullscreen.
 
 Lyrics and Up Next can stay open together when the desktop layout has room. The regular layout reserves the primary content width and divides the remaining space between the drawers, with at least 280 dp each. The expanded player keeps its wide artwork/lyrics layout beside the queue; video fullscreen reserves at least 480 dp for video beside both drawers. Narrowing the window keeps the most recently opened panel. Check opening in either order, resizing and switching between regular, expanded and video fullscreen players.
