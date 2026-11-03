@@ -3,6 +3,7 @@ package com.metrolist.android.ui.menu
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -16,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.blocked_artists_count
@@ -24,6 +26,7 @@ import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.refetch_desc
 import com.metrolist.shared.generated.resources.removed_dislike
+import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.song_updated
 import com.metrolist.shared.generated.resources.suggested_to_host
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
@@ -78,6 +81,7 @@ fun SongMenu(
     val dislikedText = stringResource(Res.string.disliked_song)
     val removedDislikeText = stringResource(Res.string.removed_dislike)
     val context = LocalContext.current
+    val shareSongText = stringResource(Res.string.share_song)
     val database: MusicDatabase = koinInject()
     val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
@@ -125,7 +129,17 @@ fun SongMenu(
                     onDismiss()
                 }
             },
-            onShare = onShare,
+            onShare =
+                onShare ?: {
+                    val intent =
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
+                        }
+                    val chooser = Intent.createChooser(intent, shareSongText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    context.startActivitySafely(chooser)
+                    Unit
+                },
             onAltShare =
                 onAltShare ?: {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

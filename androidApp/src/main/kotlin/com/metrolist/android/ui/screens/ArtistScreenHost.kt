@@ -46,7 +46,6 @@ import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.share_album
 import com.metrolist.shared.generated.resources.share_artist
 import com.metrolist.shared.generated.resources.share_playlist
-import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
@@ -85,7 +84,6 @@ fun ArtistScreenHost(
     val shareArtistText = stringResource(Res.string.share_artist)
     val sharePlaylistText = stringResource(Res.string.share_playlist)
     val shareAlbumText = stringResource(Res.string.share_album)
-    val shareSongText = stringResource(Res.string.share_song)
     val subscriptionError = stringResource(Res.string.error_occurred)
 
     val playerConnection = LocalPlayerConnection.current
@@ -372,18 +370,6 @@ fun ArtistScreenHost(
                     onPlayNext = { playerConnection?.addToQueue(song, true) },
                     onAddToQueue = { playerConnection?.addToQueue(song) },
                     onLike = { SongLikeState.toggleLike(song) },
-                    onShare = {
-                        val chooser =
-                            Intent
-                                .createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                                    },
-                                    shareSongText,
-                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                        context.startActivitySafely(chooser)
-                    },
                     onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList(), null) } },
                     onGoToArtist = onNavigateToArtist,
                 )

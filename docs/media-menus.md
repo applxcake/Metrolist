@@ -10,6 +10,8 @@ Android queue actions and group order live in `QueueMediaMenuModel.kt`. `QueueMe
 
 ## Preserved platform differences
 
+Android's reusable `SongMenu` host supplies the native Share action when a screen does not override it. Album, playlist and artist song menus use this handler and build the track link through `ShareUrls.song`. Desktop uses the same song menu model with its clipboard handler, including Shift-sharing.
+
 | Surface | Difference and reason |
 | --- | --- |
 | Item menus | Android chooses a sheet or cursor menu from the input source. Desktop uses cursor menus. iOS uses sheets. All use shared item models and renderers. |
