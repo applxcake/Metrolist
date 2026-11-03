@@ -66,6 +66,7 @@ import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -158,6 +159,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.repeat
@@ -488,6 +490,8 @@ fun PlayerScreen(
 
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
+    val isReconnecting by playerConnection?.isReconnecting?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+        ?: remember { mutableStateOf(false) }
     val isPlaybackLoading by playerConnection?.isPlaybackLoading?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(false) }
     val volume by playerConnection?.volume?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -2256,12 +2260,20 @@ fun PlayerScreen(
                         }
                     }
 
+                    if (isReconnecting) {
+                        Text(
+                            text = stringResource(Res.string.playback_reconnecting),
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(8.dp),
+                        )
+                    }
+
                     // The play button already shows its own loading indicator while the controls are on screen.
                     val hasVisibleControlsLoadingIndicator = controlsVisible && !canvasMinimalUi && !isListenTogetherGuest
                     if (
                         contentActive &&
                         shouldShowPlayerLoadingScreen(
-                            isPlaybackLoading,
+                            isPlaybackLoading && !isReconnecting,
                             hasVisibleVideoTransitionIndicator || hasVisibleControlsLoadingIndicator,
                         )
                     ) {

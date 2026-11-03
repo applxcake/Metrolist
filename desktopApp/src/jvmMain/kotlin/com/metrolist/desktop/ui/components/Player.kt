@@ -144,6 +144,7 @@ import com.metrolist.shared.generated.resources.not_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_pause
+import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.sample_rate
@@ -652,6 +653,14 @@ fun StandardBottomPlayer(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             StandardPlayerProgress(colorScheme)
+            if (PlayerState.isReconnecting) {
+                Text(
+                    stringResource(Res.string.playback_reconnecting),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
 
             // Build artists list
             val artists = PlayerState.currentTrack?.artists ?: emptyList()

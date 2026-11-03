@@ -51,6 +51,8 @@ class DesktopPlaybackController(
             )
         }.combine(snapshotFlow { PlayerState.isPlaybackLoading }) { state, isLoading ->
             state.copy(isLoading = isLoading)
+        }.combine(snapshotFlow { PlayerState.isReconnecting }) { state, reconnecting ->
+            state.copy(isReconnecting = reconnecting)
         }.combine(PlayerState.player.currentPosition) { state, position ->
             state.copy(positionMs = position)
         }.stateIn(scope, SharingStarted.Eagerly, PlaybackUiState())

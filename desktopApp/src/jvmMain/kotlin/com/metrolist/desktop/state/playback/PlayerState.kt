@@ -79,6 +79,7 @@ import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
@@ -122,6 +123,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -420,7 +422,16 @@ object PlayerState {
             localAddresses = castNetworkAddresses,
             appVersion = BuildConfig.APP_VERSION,
         )
-    private val playbackNetworkMonitor = JvmPlaybackNetworkMonitor(scope) { player.invalidateActiveStreamForNetworkChange() }
+    private val playbackNetworkMonitor =
+        JvmPlaybackNetworkMonitor(
+            scope,
+            playbackUrl = { player.currentPlaybackResource.value?.url },
+        ) { if (!networkRecoveryActive) player.invalidateActiveStreamForNetworkChange() }
+
+    @Volatile private var networkRecoveryActive = false
+    private var interruptedNetworkPlaybackInstanceId: Long? = null
+    var isReconnecting by mutableStateOf(false)
+        private set
     private var lastBlockedAutoSkipSongId: String? = null
     private val streamRecoveryBudgets = mutableMapOf<String, PlaybackRecoveryBudget>()
     private val attestationRecovery = DesktopAttestationRecoveryTracker()
@@ -1251,7 +1262,7 @@ object PlayerState {
                 isActive = {
                     player.wantsPlayback && !isPlaybackResolving && !transitions.isCrossfading &&
                         !castManager.state.value.isConnected &&
-                        !deviceConnect.isFollowing
+                        !deviceConnect.isFollowing && !networkRecoveryActive
                 },
             ) { resource ->
                 val song = player.currentSong.value ?: return@observe false
@@ -1297,7 +1308,11 @@ object PlayerState {
             player.streamFailure.collect { failure ->
                 val failedVideoId = failure.videoId
                 val failedPlaybackInstanceId = failure.playbackInstanceId ?: return@collect
-                if (failedPlaybackInstanceId != player.currentPlaybackInstanceId) return@collect
+                if (failedPlaybackInstanceId != player.currentPlaybackInstanceId ||
+                    interruptedNetworkPlaybackInstanceId == failedPlaybackInstanceId
+                ) {
+                    return@collect
+                }
                 val track =
                     transitions.failedOutgoingTrack(failedVideoId, failedPlaybackInstanceId)
                         ?: if (failedVideoId != null) {
@@ -1325,6 +1340,7 @@ object PlayerState {
                 var attempts = 0
 
                 while (
+                    !(failure.isMediaSourceFailure && category == PlaybackFailureCategory.NETWORK) &&
                     budget.canStart(System.nanoTime() / 1_000_000L) &&
                     isCurrentPlaybackTransition(generation) &&
                     player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
@@ -1428,8 +1444,9 @@ object PlayerState {
                             player.playRecovered(
                                 song = track,
                                 resource = nextResource,
-                                positionMs = failure.playbackPositionMs,
-                                resumePlayback = failure.resumePlayback,
+                                positionMs = player.currentPlaybackPositionMs(),
+                                resumePlayback = player.wantsPlayback,
+                                handoffPosition = { it },
                                 shouldCommit = {
                                     isCurrentPlaybackTransition(generation) &&
                                         player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
@@ -1446,6 +1463,65 @@ object PlayerState {
                     resource = nextResource
                     recoveryError = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
                     category = PlaybackFailureClassifier.fromThrowable(recoveryError)
+                }
+
+                val networkFailure = failure.isMediaSourceFailure && PlaybackNetworkRecovery.handles(category)
+                if (networkFailure) {
+                    networkRecoveryActive = true
+                    try {
+                        val recovered =
+                            PlaybackNetworkRecovery.recover(
+                                isCurrent = {
+                                    isCurrentPlaybackTransition(generation) &&
+                                        player.currentPlaybackInstanceId == failedPlaybackInstanceId && currentTrack?.id == videoId
+                                },
+                                connected = { PlaybackNetworkStateStore.current.connected },
+                                wantsPlayback = { player.wantsPlayback },
+                                positionMs = { pendingResumePosition?.second ?: player.currentPlaybackPositionMs() },
+                                onReconnecting = { isReconnecting = it },
+                            ) {
+                                val recoveryContext = currentCoroutineContext()
+                                attempts++
+                                try {
+                                    resolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+                                    val fresh =
+                                        withContext(Dispatchers.IO) {
+                                            resolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = track)
+                                        }
+                                    withContext(Dispatchers.IO) {
+                                        player.playRecovered(
+                                            song = track,
+                                            resource = fresh,
+                                            positionMs = pendingResumePosition?.second ?: player.currentPlaybackPositionMs(),
+                                            resumePlayback = player.wantsPlayback,
+                                            handoffPosition = { pendingResumePosition?.second ?: it },
+                                            shouldCommit = {
+                                                recoveryContext.isActive && isCurrentPlaybackTransition(generation) &&
+                                                    player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                                    currentTrack?.id == videoId
+                                            },
+                                            onPrepareFailure = { it?.let { error -> recoveryError = error } },
+                                            recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                                        )
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    recoveryError = error
+                                    false
+                                }
+                            }
+                        if (recovered) {
+                            if (!isCurrentPlaybackTransition(generation) || currentTrack?.id != videoId) return@collect
+                            streamRecoveryBudgets.remove(videoId)
+                            interruptedNetworkPlaybackInstanceId = null
+                            pendingResumePosition = null
+                            showPlayerError = false
+                            return@collect
+                        }
+                    } finally {
+                        networkRecoveryActive = false
+                    }
                 }
 
                 if (
@@ -1468,7 +1544,11 @@ object PlayerState {
                     )
                     streamRecoveryBudgets.remove(videoId)
                     reportPlayerError(failure.message, recoveryError, failure)
-                    player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
+                    if (networkFailure) interruptedNetworkPlaybackInstanceId = failedPlaybackInstanceId
+                    val position = player.currentPlaybackPositionMs()
+                    pendingResumePosition = videoId to position
+                    player.pause()
+                    player.finishInterruptedPlayback(failedPlaybackInstanceId, position)
                 }
             }
         }
@@ -3459,7 +3539,7 @@ object PlayerState {
             if (castManager.state.value.isConnected) {
                 castManager.state.value.isPlaying
             } else {
-                isPlaying
+                player.wantsPlayback
             }
         setPlaybackPlaying(!playing)
     }
@@ -3472,6 +3552,13 @@ object PlayerState {
         invalidatePersistedRestore()
         desiredPlayback.value = true
         video.resetSeek()
+        if (interruptedNetworkPlaybackInstanceId == player.currentPlaybackInstanceId) {
+            interruptedNetworkPlaybackInstanceId = null
+            showPlayerError = false
+            player.resume()
+            player.invalidateActiveStreamForNetworkChange()
+            return
+        }
         if (retryPendingTrack()) return
         player.setPlaying(true)
         if (isVideoActive) {
@@ -3497,7 +3584,8 @@ object PlayerState {
 
     private fun retryPendingTrack(): Boolean {
         val track = currentTrack ?: return false
-        if (player.playbackReady && player.loadFailure.value == null) return false
+        if (networkRecoveryActive) return false
+        if (player.playbackReady && player.loadFailure.value == null && !showPlayerError) return false
         playTrackInternal(track, emptyList())
         return true
     }

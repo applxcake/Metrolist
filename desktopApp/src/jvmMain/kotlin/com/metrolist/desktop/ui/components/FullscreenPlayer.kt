@@ -86,6 +86,7 @@ import com.metrolist.shared.generated.resources.close_queue
 import com.metrolist.shared.generated.resources.exit_expanded_mode
 import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.n_song
+import com.metrolist.shared.generated.resources.playback_reconnecting
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.recommended
 import com.metrolist.shared.generated.resources.removed_from_queue
@@ -356,6 +357,13 @@ fun FullscreenPlayerView(
                     )
                 }
             }
+        }
+        if (PlayerState.isReconnecting) {
+            Text(
+                stringResource(Res.string.playback_reconnecting),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
+            )
         }
     }
 }

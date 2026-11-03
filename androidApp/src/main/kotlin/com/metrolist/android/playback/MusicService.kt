@@ -93,6 +93,7 @@ import com.metrolist.shared.playback.PlaybackErrorContext
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
@@ -130,6 +131,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -306,6 +308,7 @@ class MusicService :
     val shuffleModeEnabled: StateFlow<Boolean> = _shuffleModeEnabled.asStateFlow()
 
     val isQueueLoading: StateFlow<Boolean> get() = queueCoordinator.isQueueLoading
+    val isReconnecting = MutableStateFlow(false)
     val isPlaybackLoading: StateFlow<Boolean> get() = queueCoordinator.isPlaybackLoading
     val queueTitle: StateFlow<String?> get() = queueCoordinator.queueTitle
 
@@ -944,6 +947,7 @@ class MusicService :
         serviceScope.launch {
             player.streamFailure.collectLatest { request ->
                 try {
+                    (media3Player as? MediaSessionPlayer)?.setTerminalError(null)
                     handleStreamFailure(request.failure)
                 } finally {
                     player.finishPlaybackRecovery(request.transitionId)
@@ -1058,12 +1062,6 @@ class MusicService :
             return
         }
 
-        if (failure.isMediaSourceFailure && !PlaybackNetworkStateStore.current.connected) {
-            combine(PlaybackNetworkStateStore.state, player.wantsPlaybackState) { network, playing ->
-                network.connected && playing
-            }.first { it }
-            streamRecoveryBudget = null
-        }
         if (streamRecoveryVideoId != videoId) {
             streamRecoveryVideoId = videoId
             streamRecoveryBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
@@ -1091,6 +1089,7 @@ class MusicService :
             error = failure.cause,
         )
         while (
+            !(failure.isMediaSourceFailure && failureCategory == PlaybackFailureCategory.NETWORK) &&
             budget.canStart(SystemClock.elapsedRealtime()) &&
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
             player.latestQueuePlaybackRequestId == queueRequestId &&
@@ -1155,6 +1154,7 @@ class MusicService :
             val freshResource = recoveryResource.resource
             if (freshResource == null) {
                 lastFailure = recoveryResource.failure ?: lastFailure
+                failureCategory = lastFailure.media3PlaybackFailureCategory()
                 break
             }
 
@@ -1200,6 +1200,53 @@ class MusicService :
                     ?: lastFailure.media3PlaybackFailureCategory()
         }
 
+        val networkFailure = failure.isMediaSourceFailure && PlaybackNetworkRecovery.handles(failureCategory)
+        if (networkFailure) {
+            val recovered =
+                PlaybackNetworkRecovery.recover(
+                    isCurrent = {
+                        player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                            player.latestQueuePlaybackRequestId == queueRequestId && player.currentSong.value?.id == videoId
+                    },
+                    connected = { PlaybackNetworkStateStore.current.connected },
+                    wantsPlayback = { player.wantsPlayback },
+                    positionMs = player::getRealtimePositionMs,
+                    onReconnecting = { isReconnecting.value = it },
+                ) {
+                    val recoveryContext = currentCoroutineContext()
+                    try {
+                        streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+                        val fresh =
+                            withContext(Dispatchers.IO) {
+                                streamResolver.resolveRemote(videoId, hints, playbackAudioQuality(), sourceSong = song, refresh = true)
+                            }
+                        player.prepareAndPlay(
+                            song = song,
+                            resource = fresh,
+                            positionMs = player.getRealtimePositionMs(),
+                            resumePlayback = player.wantsPlayback,
+                            positionMsProvider = player::getRealtimePositionMs,
+                            playWhenReadyProvider = { player.wantsPlayback },
+                            shouldCommit = {
+                                recoveryContext.isActive && player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                    player.latestQueuePlaybackRequestId == queueRequestId && player.currentSong.value?.id == videoId
+                            },
+                            onPrepareFailure = { it?.let { error -> lastFailure = error } },
+                            recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        lastFailure = error
+                        false
+                    }
+                }
+            if (recovered) {
+                streamRecoveryBudget = null
+                return
+            }
+        }
+
         if (
             player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
             player.latestQueuePlaybackRequestId == queueRequestId &&
@@ -1233,7 +1280,8 @@ class MusicService :
                     ),
                 error = lastFailure,
             )
-            player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
+            if (networkFailure) player.pause()
+            player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,

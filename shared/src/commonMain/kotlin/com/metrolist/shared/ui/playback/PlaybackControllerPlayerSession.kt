@@ -69,6 +69,7 @@ class PlaybackControllerPlayerSession(
     override val isConnected: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
     override val currentSong = derive { it.currentSong }
     override val isPlaying = derive { it.isPlaying }
+    override val isReconnecting = derive { it.isReconnecting }
     override val isPlaybackLoading = derive { it.isLoading }
     override val volume: StateFlow<Float> = MutableStateFlow(1f).asStateFlow()
     override val playbackSpeedFlow = derive { it.playbackSpeed }

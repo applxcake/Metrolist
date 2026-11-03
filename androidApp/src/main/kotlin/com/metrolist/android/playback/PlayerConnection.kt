@@ -273,6 +273,8 @@ class PlayerConnection(
     private val _isQueueLoading = MutableStateFlow(false)
     override val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
 
+    private val _isReconnecting = MutableStateFlow(false)
+    override val isReconnecting: StateFlow<Boolean> = _isReconnecting.asStateFlow()
     private val _isPlaybackLoading = MutableStateFlow(false)
     override val isPlaybackLoading: StateFlow<Boolean> = _isPlaybackLoading.asStateFlow()
 
@@ -579,6 +581,9 @@ class PlayerConnection(
                         else -> PlaybackState.IDLE
                     }
             }
+        }
+        scope.launch {
+            service.isReconnecting.collect { _isReconnecting.value = it }
         }
         scope.launch {
             service.isQueueLoading.collect { _isQueueLoading.value = it }

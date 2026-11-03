@@ -41,6 +41,19 @@ class PlaybackLoadErrorHandlingPolicyTest {
         }
     }
 
+    @Test
+    fun audioNetworkRecoveryRetainsTheBufferPastTheNormalRetryBudget() {
+        val recoveryPolicy = PlaybackLoadErrorHandlingPolicy(keepBufferDuringNetworkRecovery = true)
+        assertEquals(Int.MAX_VALUE, recoveryPolicy.getMinimumLoadableRetryCount(C.DATA_TYPE_MEDIA))
+        for (status in listOf(408, 425, 500, 502, 503)) {
+            for (error in errors(status)) {
+                assertEquals(4_000L, retryDelay(IOException("wrapped", error), 4, recoveryPolicy))
+                assertEquals(10_000L, retryDelay(error, 100, recoveryPolicy))
+            }
+        }
+        assertEquals(C.TIME_UNSET, retryDelay(errors(403).first(), 1, recoveryPolicy))
+    }
+
     private fun errors(status: Int): List<IOException> =
         listOf(
             object : IOException(), PlaybackHttpStatusCarrier {
@@ -52,6 +65,7 @@ class PlaybackLoadErrorHandlingPolicyTest {
     private fun retryDelay(
         error: IOException,
         count: Int,
+        policy: PlaybackLoadErrorHandlingPolicy = this.policy,
     ): Long =
         policy.getRetryDelayMsFor(
             LoadErrorHandlingPolicy.LoadErrorInfo(

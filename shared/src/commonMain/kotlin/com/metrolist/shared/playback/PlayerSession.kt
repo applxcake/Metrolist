@@ -17,6 +17,7 @@ interface PlayerSession {
     val isConnected: StateFlow<Boolean>
     val currentSong: StateFlow<SongItem?>
     val isPlaying: StateFlow<Boolean>
+    val isReconnecting: StateFlow<Boolean>
     val isPlaybackLoading: StateFlow<Boolean>
     val volume: StateFlow<Float>
     val playbackSpeedFlow: StateFlow<Float>

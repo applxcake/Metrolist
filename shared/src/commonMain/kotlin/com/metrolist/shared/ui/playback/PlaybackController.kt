@@ -26,6 +26,7 @@ data class PlaybackUiState(
     val isShuffled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val isLoading: Boolean = false,
+    val isReconnecting: Boolean = false,
     val error: PlaybackError? = null,
     val queueTitle: String? = null,
     val queueChips: List<RadioQueueChip> = emptyList(),

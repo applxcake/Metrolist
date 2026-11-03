@@ -59,6 +59,7 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.PlaybackNetworkRecovery
 import com.metrolist.shared.playback.PlaybackProgressTimeoutException
 import com.metrolist.shared.playback.PlaybackProgressWatchdog
 import com.metrolist.shared.playback.QueuePlaybackRequest
@@ -153,6 +154,7 @@ internal class PlaybackTransitionState {
     private val recoveryIds = mutableSetOf<Long>()
 
     val pending: StateFlow<Boolean> = _pending.asStateFlow()
+    val recovering: Boolean get() = recoveryIds.isNotEmpty()
 
     fun beginQueue() {
         queuePending = true
@@ -392,6 +394,7 @@ class ExoPlaybackPlayer(
     private var nextGeneration = 0L
     private var requestCounter = 0L
     private var playbackRecoveryCounter = 0L
+    private var pendingNetworkRecovery: PlaybackFailure? = null
     private var queueTrackChangePending = false
     private var speculativeQueueReplacementPreparation = false
     private var controllerClock: DeviceConnectControllerClock? = null
@@ -583,6 +586,21 @@ class ExoPlaybackPlayer(
                 }
                 playbackReporter.onPlaybackInterrupted(currentInstance, exo.currentPosition.coerceAtLeast(0L))
                 reportPlaybackFailure(error)
+            }
+        }
+
+    private val networkLoadListener =
+        object : AnalyticsListener {
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: IOException,
+                wasCanceled: Boolean,
+            ) {
+                if (!wasCanceled && PlaybackNetworkRecovery.handles(error.media3PlaybackFailureCategory())) {
+                    reportPlaybackFailure(error)
+                }
             }
         }
 
@@ -1186,12 +1204,14 @@ class ExoPlaybackPlayer(
     private fun attachPlayerListeners(player: ExoPlayer) {
         _playbackState.value = player.playbackState
         player.addListener(playbackListener)
+        player.addAnalyticsListener(networkLoadListener)
         forwardedPlayerListeners.forEach(player::addListener)
         if (BuildConfig.DEBUG) player.addAnalyticsListener(eventLogger)
     }
 
     private fun detachPlayerListeners(player: ExoPlayer) {
         player.removeListener(playbackListener)
+        player.removeAnalyticsListener(networkLoadListener)
         forwardedPlayerListeners.forEach(player::removeListener)
         if (BuildConfig.DEBUG) player.removeAnalyticsListener(eventLogger)
     }
@@ -1200,6 +1220,16 @@ class ExoPlaybackPlayer(
         positionMs: Long,
         resumePlayback: Boolean,
     ): Boolean {
+        if (playbackTransitions.recovering) return false
+        pendingNetworkRecovery
+            ?.takeIf {
+                it.playbackInstanceId == currentInstance && it.videoId == queue.currentSong()?.id
+            }?.let { failure ->
+                exo.seekTo(positionMs)
+                exo.playWhenReady = resumePlayback
+                emitPlaybackFailure(failure.copy(playbackPositionMs = positionMs, resumePlayback = resumePlayback))
+                return true
+            }
         val song =
             queuePlaybackSongToRetry(
                 selectedSong = queue.currentSong(),
@@ -1232,6 +1262,7 @@ class ExoPlaybackPlayer(
     ) {
         if (currentInstance == playbackInstanceId) {
             playbackReporter.onPlaybackStopped(playbackInstanceId, positionMs)
+            exo.stop()
         }
     }
 
@@ -2551,7 +2582,7 @@ class ExoPlaybackPlayer(
                 player = exo,
                 playbackInstanceId = currentInstance,
             )
-        _loadError.value = "Media3 playback failed"
+        if (!PlaybackNetworkRecovery.handles(failure.category)) _loadError.value = "Media3 playback failed"
         Timber.tag(MUSIC_VIDEO_TAG).e(
             "failure classified instance=%d videoId=%s category=%s mediaSourceFailure=%s hasVideo=%s type=%s",
             currentInstance,
@@ -2571,7 +2602,8 @@ class ExoPlaybackPlayer(
     }
 
     private fun emitPlaybackFailure(failure: PlaybackFailure) {
-        if (streamFailureState.subscriptionCount.value == 0) return
+        if (streamFailureState.subscriptionCount.value == 0 || playbackTransitions.recovering) return
+        if (PlaybackNetworkRecovery.handles(failure.category)) pendingNetworkRecovery = failure
         val transitionId = ++playbackRecoveryCounter
         playbackTransitions.beginRecovery(transitionId)
         if (!streamFailureState.tryEmit(AndroidPlaybackRecoveryRequest(transitionId, failure))) {
@@ -2860,6 +2892,7 @@ private fun buildAudioMediaSource(
         factory,
         if (resource.isSabr) "metrolist://sabr/${resource.videoId}" else resource.url,
         resource.mimeType,
+        keepBufferDuringNetworkRecovery = true,
     )
 }
 
@@ -2936,9 +2969,17 @@ internal fun shouldRetryPlaybackLoad(
         (error.findPlaybackHttpStatusCode() ?: error.findMedia3HttpStatusCode()) !in setOf(401, 403, 404, 410) &&
         errorCount <= 3
 
-internal class PlaybackLoadErrorHandlingPolicy : DefaultLoadErrorHandlingPolicy() {
+internal class PlaybackLoadErrorHandlingPolicy(
+    private val keepBufferDuringNetworkRecovery: Boolean = false,
+) : DefaultLoadErrorHandlingPolicy() {
+    override fun getMinimumLoadableRetryCount(dataType: Int): Int =
+        if (keepBufferDuringNetworkRecovery) Int.MAX_VALUE else super.getMinimumLoadableRetryCount(dataType)
+
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        if (shouldRetryPlaybackLoad(loadErrorInfo.exception, loadErrorInfo.errorCount)) {
+        if (keepBufferDuringNetworkRecovery && PlaybackNetworkRecovery.handles(loadErrorInfo.exception.media3PlaybackFailureCategory())) {
+            // Active playback owns the bounded reconnect wait; keep Media3's buffered samples meanwhile.
+            (loadErrorInfo.errorCount * 1_000L).coerceAtMost(10_000L)
+        } else if (shouldRetryPlaybackLoad(loadErrorInfo.exception, loadErrorInfo.errorCount)) {
             super.getRetryDelayMsFor(loadErrorInfo)
         } else {
             C.TIME_UNSET
@@ -2949,6 +2990,7 @@ internal fun buildStreamingMediaSource(
     dataSourceFactory: DataSource.Factory,
     uri: String,
     mimeType: String?,
+    keepBufferDuringNetworkRecovery: Boolean = false,
 ): MediaSource {
     val item =
         MediaItem
@@ -2963,9 +3005,11 @@ internal fun buildStreamingMediaSource(
             ProgressiveMediaSource
                 .Factory(dataSourceFactory)
                 .setContinueLoadingCheckIntervalBytes(65_536)
-                .setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy())
+                .setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy(keepBufferDuringNetworkRecovery))
         } else {
-            DefaultMediaSourceFactory(dataSourceFactory).setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy())
+            DefaultMediaSourceFactory(
+                dataSourceFactory,
+            ).setLoadErrorHandlingPolicy(PlaybackLoadErrorHandlingPolicy(keepBufferDuringNetworkRecovery))
         }
     return factory.createMediaSource(item)
 }

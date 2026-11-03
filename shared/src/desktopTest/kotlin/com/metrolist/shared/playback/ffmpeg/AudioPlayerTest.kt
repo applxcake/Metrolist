@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.playback.PlaybackProgressTimeoutException
 import com.metrolist.shared.playback.TestPlaybackLine
 import com.metrolist.shared.playback.testAudioRenderer
 import com.metrolist.shared.settings.Settings
@@ -124,6 +125,42 @@ class AudioPlayerTest {
 
             player.closeAsync()
             assertFalse(renderer.isPlaying(), "Retired audio must stop before a replacement becomes audible")
+        } finally {
+            player.close()
+            Files.deleteIfExists(file)
+        }
+    }
+
+    @Test
+    fun streamFailureRetainsBufferedAudioPositionAndPauseIntent() {
+        val file = Files.createTempFile("metrolist-buffered-recovery", ".wav")
+        val line = TestPlaybackLine()
+        val failures = AtomicInteger()
+        val player =
+            AudioPlayer(
+                onPlaybackFailed = { _, _ -> failures.incrementAndGet() },
+                rendererFactory = { rate, channels -> AudioRenderer(rate, channels, line.line) },
+            )
+        try {
+            Files.write(file, silentWav(sampleRate = 8_000, samples = 80_000))
+            assertTrue(player.loadFile(file.toString()))
+            line.awaitBuffered()
+            player.reportPlaybackStall(PlaybackProgressTimeoutException())
+            assertEquals(1, failures.get())
+            assertTrue(player.wantsPlayback)
+            assertTrue(player.isPlaying())
+            line.advanceUntil(800L)
+            assertTrue(player.getCurrentPosition() >= 100L)
+            player.pause()
+            assertFalse(player.wantsPlayback)
+            assertFalse(player.isPlaying())
+            val pausedPosition = player.getCurrentPosition()
+            player.resume()
+            assertTrue(player.wantsPlayback)
+            assertTrue(player.isPlaying())
+            assertEquals(pausedPosition, player.getCurrentPosition())
+            player.reportPlaybackStall(PlaybackProgressTimeoutException())
+            assertEquals(1, failures.get())
         } finally {
             player.close()
             Files.deleteIfExists(file)

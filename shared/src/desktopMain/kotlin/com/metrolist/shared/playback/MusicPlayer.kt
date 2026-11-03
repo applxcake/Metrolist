@@ -1629,7 +1629,7 @@ class MusicPlayer(
                                 }
                             }
                         }
-                    failedPlayer.closeAsync()
+                    if (failedNextPlayer) failedPlayer.closeAsync()
                     failedReporter?.let { reporter ->
                         if (failedNextPlayer) {
                             reporter.onPlaybackStopped(failedPlaybackInstanceId, failedPositionMs)

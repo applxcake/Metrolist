@@ -461,6 +461,12 @@ class AudioPlayer(
 
     fun resume() {
         playbackWasRequested = true
+        if (hasFailed) {
+            isPaused = false
+            renderer?.resume()
+            signalStateChanged()
+            return
+        }
         if (decodeThread?.isAlive != true && renderThread?.isAlive != true) {
             play()
         } else {
@@ -796,8 +802,11 @@ class AudioPlayer(
     ) {
         if (playbackFailed.compareAndSet(false, true)) {
             failureSource = source
-            isRunning = false
-            renderer?.pause()
+            // A failed producer must leave decoded audio available until recovery replaces it.
+            if (source != AudioPlayerFailureSource.STREAM) {
+                isRunning = false
+                renderer?.pause()
+            }
             signalStateChanged()
             onPlaybackFailed(this, error)
         }

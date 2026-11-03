@@ -61,8 +61,10 @@ class QueuePlaybackRequestFlowTest {
         val transitions = PlaybackTransitionState()
 
         transitions.beginRecovery(1)
+        assertTrue(transitions.recovering)
         transitions.beginQueue()
         transitions.finishRecovery(1)
+        assertFalse(transitions.recovering)
         assertTrue(transitions.pending.value)
 
         transitions.beginRecovery(2)
@@ -71,6 +73,7 @@ class QueuePlaybackRequestFlowTest {
         assertTrue(transitions.pending.value)
 
         transitions.finishRecovery(2)
+        assertFalse(transitions.recovering)
         assertFalse(transitions.pending.value)
     }
 

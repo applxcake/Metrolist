@@ -51,7 +51,10 @@ class AndroidPlaybackController(
             isLoading,
             ->
             state.copy(castState = castState, castDevices = castDevices, isLoading = isLoading)
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(0), PlaybackUiState())
+        }.combine(connection.isReconnecting) { state, reconnecting ->
+            state.copy(isReconnecting = reconnecting)
+        }.flowOn(Dispatchers.Default)
+            .stateIn(scope, SharingStarted.WhileSubscribed(0), PlaybackUiState())
 
     override fun play(
         song: SongItem,

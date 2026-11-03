@@ -15,13 +15,15 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.URI
 import java.security.MessageDigest
 import kotlin.time.Duration.Companion.milliseconds
 
 class JvmPlaybackNetworkMonitor(
     private val scope: CoroutineScope,
     private val pollIntervalMs: Long = 2_000L,
-    private val snapshot: () -> PlaybackNetworkState = ::snapshotNetworkState,
+    private val snapshot: (() -> PlaybackNetworkState)? = null,
+    private val playbackUrl: () -> String? = { null },
     private val onNetworkChanged: () -> Unit = {},
 ) {
     private val playbackActive = MutableStateFlow(true)
@@ -50,7 +52,7 @@ class JvmPlaybackNetworkMonitor(
                     while (isActive) {
                         val state =
                             try {
-                                snapshot().also { failureLogged = false }
+                                (snapshot?.invoke() ?: snapshotNetworkState(playbackUrl())).also { failureLogged = false }
                             } catch (error: Exception) {
                                 if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
                                 failureLogged = true
@@ -74,43 +76,37 @@ class JvmPlaybackNetworkMonitor(
     }
 }
 
-private fun snapshotNetworkState(): PlaybackNetworkState {
+private fun snapshotNetworkState(playbackUrl: String?): PlaybackNetworkState {
     val interfaces =
-        generateSequence(NetworkInterface.getNetworkInterfaces()?.takeIf { it.hasMoreElements() }) { enumeration ->
-            enumeration.takeIf { it.hasMoreElements() }
-        }.map { it.nextElement() }
-            .filter { network -> runCatching { network.isUp && !network.isLoopback }.getOrDefault(false) }
-            .sortedBy(NetworkInterface::getName)
-            .toList()
-    if (interfaces.isEmpty()) return PlaybackNetworkState(scope = "offline", connected = false)
-
-    val routeHosts =
-        listOf("https", "http", "socks")
-            .mapNotNull { System.getProperty("$it.proxyHost")?.takeIf(String::isNotBlank) }
-            .distinct()
-            .ifEmpty { listOf("music.youtube.com") }
-    val activeAddresses = interfaces.flatMap { it.inetAddresses.toList() }.toSet()
-    if (!hasPlaybackRoute(routeHosts, activeAddresses)) return PlaybackNetworkState(scope = "offline", connected = false)
-
-    val fingerprint =
-        buildString {
-            interfaces.forEach { network ->
-                append(network.name)
-                append(':')
-                network.inetAddresses
-                    .toList()
-                    .mapNotNull { it.hostAddress }
-                    .sorted()
-                    .forEach { address -> append(address).append(',') }
-                append(';')
-            }
-            listOf("http", "https", "socks").forEach { scheme ->
-                append(System.getProperty("$scheme.proxyHost").orEmpty())
-                append(':')
-                append(System.getProperty("$scheme.proxyPort").orEmpty())
-                append(';')
+        NetworkInterface
+            .getNetworkInterfaces()
+            ?.toList()
+            .orEmpty()
+            .filter { network -> runCatching { network.isUp }.getOrDefault(false) }
+    val proxies =
+        listOf("https", "http", "socks").mapNotNull { scheme ->
+            System.getProperty("$scheme.proxyHost")?.takeIf(String::isNotBlank)?.let { host ->
+                host to System.getProperty("$scheme.proxyPort").orEmpty()
             }
         }
+    val hosts =
+        proxies.map { it.first }.ifEmpty {
+            listOf(runCatching { playbackUrl?.let(::URI)?.host }.getOrNull() ?: "music.youtube.com")
+        }
+    val addresses = interfaces.flatMap { network -> network.inetAddresses.toList().map { it to network.name } }.toMap()
+    return playbackRouteState(hosts, addresses, proxies.joinToString())
+}
+
+internal fun playbackRouteState(
+    hosts: List<String>,
+    interfacesByAddress: Map<InetAddress, String>,
+    proxyConfiguration: String = "",
+    resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+    routeAddress: (InetAddress) -> InetAddress = ::playbackRouteAddress,
+): PlaybackNetworkState {
+    val routes = playbackRouteAddresses(hosts, interfacesByAddress.keys, resolve, routeAddress)
+    if (routes.isEmpty()) return PlaybackNetworkState(scope = "offline", connected = false)
+    val fingerprint = routes.map { "${interfacesByAddress[it]}:${it.hostAddress}" }.sorted().joinToString(";") + proxyConfiguration
     val digest =
         MessageDigest
             .getInstance("SHA-256")
@@ -121,22 +117,32 @@ private fun snapshotNetworkState(): PlaybackNetworkState {
 }
 
 /** UDP connect asks the OS to select a route without sending a packet. */
+private fun playbackRouteAddress(destination: InetAddress): InetAddress =
+    DatagramSocket().use { socket ->
+        socket.connect(InetSocketAddress(destination, 443))
+        socket.localAddress
+    }
+
 internal fun hasPlaybackRoute(
     hosts: List<String>,
     activeAddresses: Set<InetAddress>,
     resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
-    routeAddress: (InetAddress) -> InetAddress = { destination ->
-        DatagramSocket().use { socket ->
-            socket.connect(InetSocketAddress(destination, 443))
-            socket.localAddress
-        }
-    },
-): Boolean =
-    hosts.any { host ->
-        runCatching { resolve(host) }.getOrDefault(emptyList()).any { destination ->
-            runCatching {
-                val local = routeAddress(destination)
-                !local.isAnyLocalAddress && (local in activeAddresses || (destination.isLoopbackAddress && local.isLoopbackAddress))
-            }.getOrDefault(false)
-        }
-    }
+    routeAddress: (InetAddress) -> InetAddress = ::playbackRouteAddress,
+): Boolean = playbackRouteAddresses(hosts, activeAddresses, resolve, routeAddress).isNotEmpty()
+
+private fun playbackRouteAddresses(
+    hosts: List<String>,
+    activeAddresses: Set<InetAddress>,
+    resolve: (String) -> List<InetAddress>,
+    routeAddress: (InetAddress) -> InetAddress,
+): Set<InetAddress> =
+    hosts
+        .flatMap { host ->
+            runCatching { resolve(host) }.getOrDefault(emptyList()).mapNotNull { destination ->
+                runCatching {
+                    routeAddress(destination).takeIf { local ->
+                        !local.isAnyLocalAddress && (local in activeAddresses || (destination.isLoopbackAddress && local.isLoopbackAddress))
+                    }
+                }.getOrNull()
+            }
+        }.toSet()
