@@ -101,8 +101,8 @@ internal class IosPlaybackController(
     private val persistenceDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
     private val videoSongLookup: (suspend (String) -> SongItem?)? = null,
-    private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
     private val videoPlaybackDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
 ) : PlaybackController {
     override val supportsVideoPlayback = true
     override val supportsCasting = false
