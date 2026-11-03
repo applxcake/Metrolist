@@ -57,9 +57,9 @@ internal class AuthHttp(
         if (response.status.value >= 400) {
             val message = "/api/token failed: HTTP ${response.status.value}"
             if (response.status.value == 401 || response.status.value == 403) {
-                throw SpotifySessionExpiredException(message)
+                throw SpotifySessionExpiredException(message, httpFailureLogged = true)
             }
-            throw SpotifyAuthException(message)
+            throw SpotifyAuthException(message, httpFailureLogged = true)
         }
         val body =
             json
@@ -109,7 +109,7 @@ internal class AuthHttp(
                 setBody(json.encodeToString(JsonObject.serializer(), payload))
             }
         if (response.status.value >= 400) {
-            throw SpotifyAuthException("clienttoken failed: HTTP ${response.status.value}")
+            throw SpotifyAuthException("clienttoken failed: HTTP ${response.status.value}", httpFailureLogged = true)
         }
         val body =
             json

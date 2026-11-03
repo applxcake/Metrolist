@@ -1,5 +1,7 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,9 +31,11 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.atomic.AtomicInteger
@@ -91,6 +95,13 @@ internal fun decodeCastWireMessage(bytes: ByteArray): CastWireMessage {
         }
     }
     return CastWireMessage(sourceId, destinationId, namespace, payload)
+}
+
+internal fun readGoogleCastFrameSize(input: InputStream): Int? {
+    val sizeBytes = input.readUpTo(Int.SIZE_BYTES)
+    if (sizeBytes.isEmpty()) return null
+    if (sizeBytes.size != Int.SIZE_BYTES) throw EOFException("Receiver closed during message header")
+    return ByteBuffer.wrap(sizeBytes).int
 }
 
 private fun writeVarintField(
@@ -403,7 +414,7 @@ internal class GoogleCastSession(
     private fun readLoop() {
         try {
             while (!closed) {
-                val size = input.readInt()
+                val size = readGoogleCastFrameSize(input) ?: break
                 require(size in 1..MAX_CAST_MESSAGE_SIZE)
                 val message = decodeCastWireMessage(input.readUpTo(size).also { require(it.size == size) })
                 if (message.namespace == HEARTBEAT_NAMESPACE && message.payloadObject()?.type() == "PING") {
@@ -417,7 +428,10 @@ internal class GoogleCastSession(
                 }
                 messages.tryEmit(message)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (!closed) {
+                PlaybackEventLog.error(PlaybackEventKind.NETWORK, "GoogleCast", "Receiver connection failed", error)
+            }
         } finally {
             if (!closed) close()
         }

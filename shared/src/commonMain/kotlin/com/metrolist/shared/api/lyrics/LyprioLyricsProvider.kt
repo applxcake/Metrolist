@@ -8,8 +8,13 @@ package com.metrolist.shared.api.lyrics
 import com.metrolist.shared.api.parseRetryAfter
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.network.TextResponse
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
 import com.metrolist.shared.network.readTextLimited
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
@@ -139,6 +144,16 @@ class LyprioLyricsProvider internal constructor(
                 return result.also(request::complete)
             } catch (error: Throwable) {
                 request.completeExceptionally(error)
+                if (error !is CancellationException && error is Exception &&
+                    (!sharedHttpTransportHandlesFailures || !error.hasHttpTransportFailureInCauseChain())
+                ) {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "Lyprio",
+                        "Lyrics request or response handling failed",
+                        error,
+                    )
+                }
                 throw error
             } finally {
                 synchronized(requestsLock) { if (inFlight[body] === request) inFlight.remove(body) }
@@ -237,7 +252,9 @@ class LyprioLyricsProvider internal constructor(
             } ?: break
             totalWaitMs += waitMs
         }
-        check(results.isNotEmpty()) { "Lyprio polling budget exhausted without usable lyrics" }
+        if (results.isEmpty()) {
+            error("Lyprio polling budget exhausted after HTTP ${response.status.value}")
+        }
         return accumulated(complete = false)
     }
 
@@ -300,6 +317,7 @@ class LyprioLyricsProvider internal constructor(
                 header("X-Lyprio-Timestamp", timestamp)
                 header("X-Lyprio-Signature", lyprioRequestSignature(signingKey, timestamp, body))
                 if (useClientRomanization) header(ROMANIZATION_HEADER, CLIENT_ROMANIZATION)
+                attributes.put(ExpectedHttpFailureStatusCodes, (400..599).toSet())
                 setBody(TextContent(body, ContentType.Application.Json))
             }.readTextLimited(MAX_RESPONSE_BYTES)
     }

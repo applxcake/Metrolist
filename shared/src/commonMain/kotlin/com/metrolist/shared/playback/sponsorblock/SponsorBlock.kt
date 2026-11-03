@@ -4,6 +4,7 @@ import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.MusicVideoType
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.parseMusicVideoType
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.network.createHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -112,6 +113,7 @@ class SponsorBlockClient internal constructor(
                         }
                     val response =
                         httpClient.get("https://sponsor.ajay.app/api/skipSegments/$prefix") {
+                            attributes.put(ExpectedHttpFailureStatusCodes, setOf(HttpStatusCode.NotFound.value))
                             sponsorBlockCategories.forEach { parameter("category", it) }
                             parameter("actionType", "skip")
                             timeout { requestTimeoutMillis = 5_000 }

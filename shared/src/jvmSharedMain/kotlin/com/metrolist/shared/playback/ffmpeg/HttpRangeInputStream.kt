@@ -4,6 +4,8 @@ import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackBandwidthMeter
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -472,7 +474,7 @@ class HttpRangeInputStream(
                                                 .header("Content-Range")
                                                 ?.let { Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+|\\*)").matchEntire(it.trim()) }
                                                 ?.groupValues
-                                                ?: throw IOException("Direct media response has no valid Content-Range")
+                                                ?: throw HttpRangeProtocolException("Direct media response has no valid Content-Range")
                                         val first = range[1].toLongOrNull()
                                         val last = range[2].toLongOrNull()
                                         total = range[3].toLongOrNull()
@@ -481,12 +483,12 @@ class HttpRangeInputStream(
                                             (range[3] != "*" && (total == null || total <= last)) ||
                                             last != (total?.let { minOf(end, it - 1L) } ?: end)
                                         ) {
-                                            throw IOException("Direct media response does not match the requested range")
+                                            throw HttpRangeProtocolException("Direct media response does not match the requested range")
                                         }
                                         responseSize = last - start + 1L
                                     } else {
                                         if (start != 0L || mediaSize > expected) {
-                                            throw IOException("Direct media server ignored the requested range")
+                                            throw HttpRangeProtocolException("Direct media server ignored the requested range")
                                         }
                                         total = null
                                         responseSize = mediaSize.takeIf { it > 0L } ?: -1L
@@ -494,12 +496,12 @@ class HttpRangeInputStream(
                                     val source = response.body.source()
                                     val bodyStart = System.nanoTime()
                                     if (source.request(expected.toLong() + 1L)) {
-                                        throw IOException("Direct media response exceeds the requested range")
+                                        throw HttpRangeProtocolException("Direct media response exceeds the requested range")
                                     }
                                     val bytes = source.buffer.readByteArray()
                                     bodyDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - bodyStart)
                                     if (bytes.isEmpty() || (responseSize >= 0L && bytes.size.toLong() != responseSize)) {
-                                        throw IOException("Direct media response is truncated")
+                                        throw HttpRangeProtocolException("Direct media response is truncated")
                                     }
                                     val verifiedTotal = total ?: bytes.size.toLong().takeIf { response.code == 200 }
                                     verifiedTotal?.let { mediaSize = it }
@@ -585,6 +587,14 @@ class HttpRangeInputStream(
                 null -> IOException("Direct media range request closed or failed")
                 else -> IOException("Direct media range request failed", lastError)
             }
+        if (!closed && lastError is HttpRangeProtocolException) {
+            PlaybackEventLog.error(
+                PlaybackEventKind.NETWORK,
+                "HttpRange",
+                "Media server returned an invalid byte-range response",
+                lastError,
+            )
+        }
         failure = finalError
         throw finalError
     }
@@ -626,3 +636,7 @@ internal class HttpMediaStatusException(
     val retryAfter: String? = null,
 ) : IOException("Direct media range returned HTTP $playbackHttpStatusCode"),
     PlaybackHttpStatusCarrier
+
+private class HttpRangeProtocolException(
+    message: String,
+) : IOException(message)

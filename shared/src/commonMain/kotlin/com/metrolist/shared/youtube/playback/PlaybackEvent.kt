@@ -20,6 +20,10 @@ enum class PlaybackEventKind {
     TOKEN,
     CIPHER,
     TRACE,
+    NETWORK,
+    IMPORT,
+    SYNC,
+    OTHER,
 }
 
 data class PlaybackEvent(

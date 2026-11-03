@@ -107,6 +107,19 @@ object PlaybackEventLog {
         }
     }
 
+    /** Records a non-UI failure in the diagnostics log alongside playback events. */
+    fun error(
+        kind: PlaybackEventKind,
+        tag: String,
+        message: String,
+        error: Throwable,
+    ) = record(
+        level = PlaybackEventLevel.ERROR,
+        kind = kind,
+        message = "[$tag] $message (${error::class.simpleName ?: "failure"})",
+        details = throwableDiagnostics(error),
+    )
+
     fun captureYtLogger(
         level: PlaybackEventLevel,
         tag: String,

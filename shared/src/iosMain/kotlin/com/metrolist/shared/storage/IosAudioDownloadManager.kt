@@ -14,6 +14,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.hasSameStoredAudio
 import com.metrolist.shared.playback.iosPlaybackAudioQuality
@@ -23,6 +24,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
 import com.metrolist.shared.youtube.playback.withCachedFormat
@@ -104,6 +107,7 @@ class IosAudioDownloadManager(
         }
     private val httpClient =
         HttpClient(Darwin) {
+            install(HttpFailureLog)
             expectSuccess = false
             followRedirects = false
             install(HttpTimeout) {
@@ -158,6 +162,12 @@ class IosAudioDownloadManager(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
+                            PlaybackEventLog.error(
+                                PlaybackEventKind.OTHER,
+                                "IosAudioDownloadManager",
+                                "Could not refresh audio storage usage",
+                                error,
+                            )
                             Logger.w("IosAudioDownloadManager", "Could not refresh audio storage usage", error)
                         }
                     }
@@ -176,7 +186,16 @@ class IosAudioDownloadManager(
                     enqueueAll(songs, preserveBlockedRequests = true, trackedPlaylistId = id)
                 }
                 syncTrackedPlaylists()
+            } catch (error: CancellationException) {
+                ready.completeExceptionally(error)
+                throw error
             } catch (error: Exception) {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.OTHER,
+                    "IosAudioDownloadManager",
+                    "Audio download manager initialization failed",
+                    error,
+                )
                 ready.completeExceptionally(error)
                 throw error
             }
@@ -565,6 +584,12 @@ class IosAudioDownloadManager(
                         }
                     }
                 } catch (error: Exception) {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.OTHER,
+                        "IosAudioDownloadManager",
+                        "Download queue item failed for ${next.first.song.id}",
+                        error,
+                    )
                     queueMutex.withLock {
                         updateRequestLocked(next.first.song.id, persistImmediately = false) {
                             if (it.state == IosDownloadQueueState.RUNNING) {

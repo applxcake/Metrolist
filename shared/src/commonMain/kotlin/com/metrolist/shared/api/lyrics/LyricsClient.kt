@@ -7,8 +7,11 @@ package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.LyricsWithProvider
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
 import com.metrolist.shared.repository.usableProviderLyrics
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 
@@ -158,5 +161,20 @@ class LyricsClient(
     private suspend fun result(
         provider: String,
         fetch: suspend () -> String?,
-    ): LyricsWithProvider? = fetch()?.let { LyricsWithProvider(it, provider) }
+    ): LyricsWithProvider? =
+        try {
+            fetch()?.let { LyricsWithProvider(it, provider) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (error !is LyricsHttpStatusException && !error.hasHttpTransportFailureInCauseChain()) {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.NETWORK,
+                    "LyricsClient",
+                    "$provider lyrics request or response handling failed",
+                    error,
+                )
+            }
+            throw error
+        }
 }

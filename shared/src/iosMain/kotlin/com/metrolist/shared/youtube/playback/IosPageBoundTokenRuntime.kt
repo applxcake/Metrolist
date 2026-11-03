@@ -153,6 +153,7 @@ internal class IosPageBoundNavigationDelegate(
     var onReady: () -> Unit = {}
     private var closed = false
     private val retries = IosTokenNavigationRetry(scope)
+    private var latestNavigationError: NSError? = null
 
     fun close() {
         closed = true
@@ -163,9 +164,24 @@ internal class IosPageBoundNavigationDelegate(
     private fun retry(view: WKWebView) {
         if (closed) return
         IosPageBoundTokenRuntime.detach(view)
-        retries.failed {
-            view.loadRequest(NSURLRequest.requestWithURL(requireNotNull(NSURL.URLWithString(PAGE_BOUND_TOKEN_ORIGIN_URL))))
-        }
+        retries.failed(
+            onExhausted = { latestNavigationError?.let(::logNavigationFailure) },
+            reload = {
+                view.loadRequest(NSURLRequest.requestWithURL(requireNotNull(NSURL.URLWithString(PAGE_BOUND_TOKEN_ORIGIN_URL))))
+            },
+        )
+    }
+
+    private fun logNavigationFailure(error: NSError) {
+        PlaybackEventLog.error(
+            kind = PlaybackEventKind.TOKEN,
+            message = "Page-bound token navigation failed after retries",
+            details =
+                buildMap {
+                    error.domain?.let { put("errorDomain", it) }
+                    put("errorCode", error.code.toString())
+                },
+        )
     }
 
     @ObjCSignatureOverride
@@ -175,6 +191,7 @@ internal class IosPageBoundNavigationDelegate(
     ) {
         if (closed) return
         retries.ready()
+        latestNavigationError = null
         onReady()
     }
 
@@ -183,36 +200,61 @@ internal class IosPageBoundNavigationDelegate(
         webView: WKWebView,
         didFailNavigation: WKNavigation?,
         withError: NSError,
-    ) = retry(webView)
+    ) {
+        if (!closed) {
+            latestNavigationError = withError
+        }
+        retry(webView)
+    }
 
     @ObjCSignatureOverride
     override fun webView(
         webView: WKWebView,
         didFailProvisionalNavigation: WKNavigation?,
         withError: NSError,
-    ) = retry(webView)
+    ) {
+        if (!closed) {
+            latestNavigationError = withError
+        }
+        retry(webView)
+    }
 }
 
 internal class IosTokenNavigationRetry(
     private val scope: CoroutineScope,
+    private val maxAttempts: Int = 7,
+    private val initialDelayMs: Long = 1_000L,
+    private val maxDelayMs: Long = 30_000L,
 ) {
     private var job: Job? = null
-    private var delayMs = 1_000L
+    private var delayMs = initialDelayMs
     private var closed = false
+    private var attempts = 0
+    private var exhaustionReported = false
 
-    fun failed(reload: () -> Unit) {
+    fun failed(
+        onExhausted: () -> Unit,
+        reload: () -> Unit,
+    ) {
         if (closed || job?.isActive == true) return
+        attempts++
+        if (attempts >= maxAttempts && !exhaustionReported) {
+            exhaustionReported = true
+            onExhausted()
+        }
         job =
             scope.launch {
                 delay(delayMs)
-                delayMs = (delayMs * 2).coerceAtMost(30_000L)
+                delayMs = (delayMs * 2).coerceAtMost(maxDelayMs)
                 reload()
             }
     }
 
     fun ready() {
         job?.cancel()
-        delayMs = 1_000L
+        attempts = 0
+        delayMs = initialDelayMs
+        exhaustionReported = false
     }
 
     fun close() {

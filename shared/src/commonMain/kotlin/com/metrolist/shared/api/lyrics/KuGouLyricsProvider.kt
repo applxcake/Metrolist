@@ -61,6 +61,7 @@ class KuGouLyricsProvider(
         val response: String =
             httpClient
                 .prepareGet("https://lyrics.kugou.com/search") {
+                    expectMissingLyrics()
                     parameter("ver", 1)
                     parameter("man", "yes")
                     parameter("client", "pc")
@@ -104,6 +105,7 @@ class KuGouLyricsProvider(
         val response: String =
             httpClient
                 .prepareGet("https://lyrics.kugou.com/download") {
+                    expectMissingLyrics()
                     parameter("fmt", "lrc")
                     parameter("charset", "utf8")
                     parameter("client", "pc")

@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
+import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.systemCountryCode
@@ -51,7 +53,7 @@ data class AiLyricsProbeResult(
 )
 
 class LyricsTranslationClient(
-    private val httpClient: HttpClient = HttpClient(),
+    private val httpClient: HttpClient = createHttpClient(),
 ) {
     private fun HttpRequestBuilder.aiTimeout() {
         timeout {
@@ -602,6 +604,14 @@ class LyricsTranslationClient(
             repeat(3) { attempt ->
                 val response =
                     httpClient.post(url) {
+                        val expectedStatusCodes =
+                            buildSet {
+                                if (bodyIndex == 0) addAll(setOf(400, 422))
+                                if (attempt < 2) addAll(500..599)
+                            }
+                        if (expectedStatusCodes.isNotEmpty()) {
+                            attributes.put(ExpectedHttpFailureStatusCodes, expectedStatusCodes)
+                        }
                         contentType(ContentType.Application.Json)
                         aiTimeout()
                         applyHeaders()

@@ -1,8 +1,12 @@
 package com.metrolist.shared.cast
 
 import com.metrolist.shared.network.PublicArtworkDns
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import okhttp3.Call
 import okhttp3.Request
 import okio.BufferedSink
@@ -59,10 +63,23 @@ internal fun runCastProxyWorker(
         block()
     } catch (error: Exception) {
         val kind = error.javaClass.simpleName
-        if (isClosed() || error is SocketException || error is SocketTimeoutException || error is InterruptedException) {
+        val transportFailureLogged = sharedHttpTransportHandlesFailures && error.hasHttpTransportFailureInCauseChain()
+        if (
+            isClosed() ||
+            error is SocketException ||
+            error is SocketTimeoutException ||
+            error is InterruptedException ||
+            transportFailureLogged
+        ) {
             Logger.d("CastProxy", "Client worker stopped ($kind)")
         } else {
             // Exception messages can contain signed upstream URLs or the proxy token.
+            PlaybackEventLog.error(
+                PlaybackEventKind.NETWORK,
+                "CastProxy",
+                "Client worker failed ($kind)",
+                error,
+            )
             Logger.w("CastProxy", "Client worker failed ($kind)")
         }
     }
@@ -215,6 +232,12 @@ internal class CastProxyServer(
             call.execute().use { response ->
                 val body = response.body
                 if (response.code != 206 && !(response.code == 200 && range.start == 0L)) {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "CastProxy",
+                        "Upstream rejected range request",
+                        IllegalStateException("HTTP ${response.code}"),
+                    )
                     Logger.w("CastProxy", "Upstream rejected range request (HTTP ${response.code})")
                     writeError(socket, 502, "Bad Gateway")
                     return

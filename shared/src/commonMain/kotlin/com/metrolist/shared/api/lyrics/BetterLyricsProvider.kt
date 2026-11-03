@@ -54,6 +54,7 @@ class BetterLyricsProvider(
     ): String? {
         val response =
             httpClient.prepareGet("https://lyrics-api.boidu.dev/getLyrics") {
+                expectMissingLyrics()
                 parameter("s", title)
                 parameter("a", artist)
                 if (duration != null && duration > 0) parameter("d", duration / 1000)
@@ -712,6 +713,7 @@ class UnisonProvider(
     ): String? {
         val response =
             httpClient.prepareGet("https://unison.boidu.dev/lyrics") {
+                expectMissingLyrics()
                 builder()
                 header("Accept", "application/json")
             }

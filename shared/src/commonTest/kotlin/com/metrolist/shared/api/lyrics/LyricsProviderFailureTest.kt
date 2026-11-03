@@ -1,5 +1,7 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -150,9 +152,14 @@ class LyricsProviderFailureTest {
     fun confirmedNotFoundRemainsAMiss() =
         runBlocking {
             for (fetch in fetches) {
-                val client = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) })
+                PlaybackEventLog.clear()
+                val client =
+                    HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) {
+                        install(HttpFailureLog)
+                    }
                 try {
                     assertNull(fetch(client))
+                    assertEquals(0, PlaybackEventLog.events.value.size)
                 } finally {
                     client.close()
                 }

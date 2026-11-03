@@ -5,6 +5,8 @@
 
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -35,6 +37,10 @@ class ZemerLyricsProvider(
 ) {
     private val httpClient =
         HttpClient(httpClient.engine) {
+            install(HttpFailureLog) {
+                transportHandledByEngine = sharedHttpTransportHandlesFailures
+                expectedStatusCodes = setOf(HttpStatusCode.NotFound.value)
+            }
             expectSuccess = false
             followRedirects = false
         }
@@ -96,6 +102,7 @@ class ZemerLyricsProvider(
     private suspend fun resolve(videoId: String): ZemerResolved? {
         val response =
             httpClient.prepareGet("$baseUrl/lyrics/resolve") {
+                expectMissingLyrics()
                 parameter("videoId", videoId)
                 header(HttpHeaders.Accept, "application/json")
             }
@@ -147,13 +154,18 @@ class ZemerLyricsProvider(
         url: String,
     ): String? {
         if (!isAllowedZemerSourceUrl(sourceType, url)) return null
-        val response = httpClient.prepareGet(url) { header(HttpHeaders.Accept, "text/html,application/json") }
+        val response =
+            httpClient.prepareGet(url) {
+                expectMissingLyrics()
+                header(HttpHeaders.Accept, "text/html,application/json")
+            }
         return response.readLyricsText(MAX_SOURCE_BYTES)
     }
 
     private suspend fun zingLyricsHtml(trackId: Long): String? {
         val response =
             httpClient.preparePost("https://jewishmusic.fm:8443/graphql") {
+                expectMissingLyrics()
                 header(HttpHeaders.ContentType, "application/json")
                 setBody("""{"query":"{ track(where:{id:$trackId}){ heLyrics enLyrics } }"}""")
             }

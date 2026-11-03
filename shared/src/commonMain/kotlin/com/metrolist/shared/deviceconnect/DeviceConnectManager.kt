@@ -14,6 +14,8 @@ package com.metrolist.shared.deviceconnect
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.ClientWebSocketSession
@@ -522,7 +524,7 @@ class DeviceConnectManager
                     throw finalDeleteFailure
                 }
                 if (firstDeleteFailure != null) {
-                    logWarn("Initial local grant deletion failed but the post-close retry succeeded.", firstDeleteFailure)
+                    logWarn("Initial local grant deletion failed but the post-close retry succeeded.")
                 }
                 if (settings.deviceConnectDefaultDeviceId == deviceId) settings.deviceConnectDefaultDeviceId = ""
                 refreshPairedDevices()
@@ -2658,6 +2660,14 @@ class DeviceConnectManager
             msg: String,
             throwable: Throwable?,
         ) {
+            if (throwable != null && (level == LogLevel.WARN || level == LogLevel.ERROR)) {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.SYNC,
+                    "DeviceConnect",
+                    msg,
+                    throwable,
+                )
+            }
             val safeMessage = msg.take(MAX_LOG_MESSAGE_CHARS)
             when (level) {
                 LogLevel.DEBUG -> Logger.d(loggerTag, safeMessage)

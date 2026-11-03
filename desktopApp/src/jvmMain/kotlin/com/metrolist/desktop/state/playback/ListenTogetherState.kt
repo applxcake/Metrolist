@@ -42,6 +42,7 @@ import com.metrolist.shared.listentogether.ListenTogetherTrackResolver
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.listentogether.toSongItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
@@ -92,6 +93,7 @@ object ListenTogetherState {
 
     private val httpClient =
         HttpClient(CIO) {
+            install(HttpFailureLog)
             install(WebSockets) {
                 maxFrameSize = MAX_FRAME_SIZE_BYTES
             }
@@ -118,10 +120,21 @@ object ListenTogetherState {
             logger =
                 ListenTogetherLogger { level, message ->
                     when (level) {
-                        ListenTogetherLogLevel.INFO -> AppLogger.info("ListenTogether", message)
-                        ListenTogetherLogLevel.WARNING -> AppLogger.warning("ListenTogether", message)
-                        ListenTogetherLogLevel.ERROR -> AppLogger.error("ListenTogether", message)
-                        ListenTogetherLogLevel.DEBUG -> AppLogger.debug("ListenTogether", message)
+                        ListenTogetherLogLevel.INFO -> {
+                            AppLogger.info("ListenTogether", message)
+                        }
+
+                        ListenTogetherLogLevel.WARNING -> {
+                            AppLogger.warning("ListenTogether", message)
+                        }
+
+                        ListenTogetherLogLevel.ERROR -> {
+                            AppLogger.error("ListenTogether", message)
+                        }
+
+                        ListenTogetherLogLevel.DEBUG -> {
+                            AppLogger.debug("ListenTogether", message)
+                        }
                     }
                 },
         )

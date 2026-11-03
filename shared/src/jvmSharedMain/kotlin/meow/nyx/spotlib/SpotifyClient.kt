@@ -1,5 +1,6 @@
 package meow.nyx.spotlib
 
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.network.TextResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.headers
@@ -90,7 +91,7 @@ class SpotifyClient internal constructor(
         variables: JsonObject,
     ): JsonObject =
         try {
-            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0)
+            query(operation, hash, variables, 256 * 1024, rateLimitRetries = 0, suppressSessionExpired = true)
         } catch (error: SpotifySessionExpiredException) {
             if (!currentSession.hasLoginCookie && !config.allowAnonymous) throw error
             attachSession(currentSession.copy(accessToken = null, clientToken = null))
@@ -103,6 +104,7 @@ class SpotifyClient internal constructor(
         variables: JsonObject,
         maxResponseBytes: Int = 2 * 1024 * 1024,
         rateLimitRetries: Int = 2,
+        suppressSessionExpired: Boolean = false,
     ): JsonObject {
         val body =
             buildJsonObject {
@@ -122,11 +124,20 @@ class SpotifyClient internal constructor(
                 )
             }
 
-        suspend fun postQuery(): TextResponse {
+        suspend fun postQuery(
+            suppressRateLimit: Boolean,
+            suppressSessionExpired: Boolean,
+        ): TextResponse {
             ensureAuth()
             val accessToken = currentSession.accessToken ?: throw SpotifyAuthException("not logged in (no access token)")
             val clientToken = currentSession.clientToken ?: throw SpotifyAuthException("not logged in (no client token)")
             return api.post(Queries.PATHFINDER_URL, maxResponseBytes) {
+                val expectedStatusCodes =
+                    buildSet {
+                        if (suppressRateLimit) add(429)
+                        if (suppressSessionExpired) add(401)
+                    }
+                if (expectedStatusCodes.isNotEmpty()) attributes.put(ExpectedHttpFailureStatusCodes, expectedStatusCodes)
                 headers {
                     append(HttpHeaders.Accept, "application/json")
                     append(HttpHeaders.ContentType, "application/json;charset=UTF-8")
@@ -142,15 +153,24 @@ class SpotifyClient internal constructor(
             }
         }
         var retries = 0
-        var response = postQuery()
+        var response = postQuery(suppressRateLimit = rateLimitRetries > 0, suppressSessionExpired = suppressSessionExpired)
         while (response.status.value == 429 && retries++ < rateLimitRetries) {
             val retryAfterSeconds = response.headers["Retry-After"]?.toLongOrNull()?.takeIf { it >= 0 } ?: 2L
             delay(retryAfterSeconds.seconds)
-            response = postQuery()
+            response = postQuery(suppressRateLimit = retries < rateLimitRetries, suppressSessionExpired = suppressSessionExpired)
         }
-        if (response.status.value == 429) throw SpotifyException("$operation: Spotify rate limited")
-        if (response.status.value == 401) throw SpotifySessionExpiredException("$operation: Spotify session expired")
-        if (response.status.value >= 400) throw SpotifyException("$operation: HTTP ${response.status.value}")
+        if (response.status.value == 429) {
+            throw SpotifyException("$operation: Spotify rate limited", httpFailureLogged = true)
+        }
+        if (response.status.value == 401) {
+            throw SpotifySessionExpiredException(
+                "$operation: Spotify session expired",
+                httpFailureLogged = !suppressSessionExpired,
+            )
+        }
+        if (response.status.value >= 400) {
+            throw SpotifyException("$operation: HTTP ${response.status.value}", httpFailureLogged = true)
+        }
         val data =
             json
                 .parseToJsonElement(

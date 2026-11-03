@@ -9,9 +9,14 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
+actual val sharedHttpTransportHandlesFailures = false
+
+actual fun Throwable.isHttpTransportException(): Boolean = false
+
 actual fun createHttpClient(): HttpClient =
     HttpClient(Darwin) {
         install(ExtractionHttpCooldown)
+        install(HttpFailureLog)
         install(ContentNegotiation) {
             json(
                 Json {

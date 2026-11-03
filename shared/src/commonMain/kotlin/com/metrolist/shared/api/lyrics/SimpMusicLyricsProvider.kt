@@ -33,6 +33,7 @@ class SimpMusicLyricsProvider(
         val responseText =
             httpClient
                 .prepareGet("$baseUrl/$videoId") {
+                    expectMissingLyrics()
                     header("User-Agent", "SimpMusicLyrics/1.0")
                     header("Accept", "application/json")
                 }.readLyricsText() ?: return null

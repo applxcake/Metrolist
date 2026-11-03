@@ -6,6 +6,8 @@ import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
 import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
@@ -89,12 +91,27 @@ internal fun installIosAudioProcessingTap(
     asset.loadTracksWithMediaType(AVMediaTypeAudio) { tracks, error ->
         val track = tracks?.firstOrNull() as? AVAssetTrack
         if (error != null || track == null) {
+            PlaybackEventLog.error(
+                kind = PlaybackEventKind.PLAYER,
+                message = "AVFoundation could not load an audio track for normalization",
+                details =
+                    buildMap {
+                        error?.let {
+                            it.domain?.let { domain -> put("errorDomain", domain) }
+                            put("errorCode", it.code.toString())
+                        }
+                    },
+            )
             pitchAvailable.value = false
             onReady(false)
             return@loadTracksWithMediaType
         }
         val tap =
             createIosAudioProcessingTap(normalizationGain, pitch, pitchAvailable) ?: run {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.PLAYER,
+                    "AVFoundation could not create an audio processing tap",
+                )
                 pitchAvailable.value = false
                 onReady(false)
                 return@loadTracksWithMediaType

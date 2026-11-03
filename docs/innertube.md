@@ -141,6 +141,8 @@ Desktop advertises `WEBPAGE_ATTESTATION` when its app-owned page runtime is avai
 
 Desktop and iOS failed token minters back off for 30 seconds, doubling to at most two minutes on repeated failures. Desktop tracks page-bound and sidecar failures separately so one can still serve tokens when the other fails. Successful minting, visitor/account changes and network changes reset the corresponding backoff. Attestation invalidation discards tokens without bypassing a failed minter's cooldown. The minter's own JavaScript deadline counts as a failure; caller cancellation does not. Android retains its existing 30-second minter cooldown.
 
+iOS page-bound WebKit navigation retries use exponential backoff capped at 30 seconds. If navigation remains unavailable after the initial retry limit, the runtime logs the exhaustion once and continues retrying at the capped interval until navigation succeeds or the host is disposed.
+
 Token callbacks must retain request-local results. Cancelling Kotlin polling does not cancel the WebView promise, so late callbacks must not overwrite another request. Check this without a WebView or network using `node --test scripts/test_page_bound_po_token.mjs`.
 
 ## SABR and Android playback constraints

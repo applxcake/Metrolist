@@ -137,6 +137,7 @@ class LrcredLyricsProvider(
 
         val response =
             httpClient.prepareGet(LRCRED_BASE_URL) {
+                expectMissingLyrics()
                 parameter("q", query)
             }
         val body = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
@@ -156,7 +157,7 @@ class LrcredLyricsProvider(
         val lyricsUrl = match.lyricsUrl?.takeIf { it.isNotBlank() } ?: return null
         val fullLyricsUrl = if (lyricsUrl.startsWith("/")) "https://lrc.red$lyricsUrl" else lyricsUrl
 
-        val lyricsResponse = httpClient.prepareGet(fullLyricsUrl)
+        val lyricsResponse = httpClient.prepareGet(fullLyricsUrl) { expectMissingLyrics() }
         val ttmlText = lyricsResponse.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
         if (ttmlText.isBlank()) return null
 

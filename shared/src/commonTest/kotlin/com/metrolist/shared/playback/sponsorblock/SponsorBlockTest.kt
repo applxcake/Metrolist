@@ -1,6 +1,8 @@
 package com.metrolist.shared.playback.sponsorblock
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -23,6 +25,25 @@ import kotlin.test.assertTrue
 class SponsorBlockTest {
     private val episode = SongItem("abcdefghijk", "Episode", null, emptyList(), null, musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")
     private val response = """[{"videoID":"abcdefghijk","segments":[{"segment":[1,5],"category":"sponsor","actionType":"skip"}]}]"""
+
+    @Test
+    fun handledNotFoundDoesNotBecomeADiagnosticFailure() =
+        runTest {
+            PlaybackEventLog.clear()
+            val http =
+                HttpClient(
+                    MockEngine { respond("", HttpStatusCode.NotFound) },
+                ) {
+                    install(HttpFailureLog)
+                }
+            try {
+                assertTrue(SponsorBlockClient(http).segments(episode, true).isEmpty())
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            } finally {
+                http.close()
+                PlaybackEventLog.clear()
+            }
+        }
 
     @Test
     fun filtersVideoCategoryActionAndInvalidRangesAndMergesOverlaps() {

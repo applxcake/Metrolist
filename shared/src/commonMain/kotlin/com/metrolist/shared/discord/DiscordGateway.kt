@@ -1,7 +1,10 @@
 package com.metrolist.shared.discord
 
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.MetrolistClock
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
@@ -133,6 +136,7 @@ class DiscordGateway(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Throwable) {
+                            logDiscordFailure("WebSocket incoming loop failed", e)
                             Logger.e(TAG, "WebSocket incoming loop error", e)
                         } finally {
                             val reason = closeReason.await()
@@ -148,6 +152,7 @@ class DiscordGateway(
                     }
                     throw e
                 } catch (e: Throwable) {
+                    logDiscordFailure("WebSocket connection failed", e)
                     Logger.e(TAG, "WebSocket connection failed", e)
                     if (!connectedDeferred.isCompleted) {
                         connectedDeferred.completeExceptionally(e)
@@ -163,6 +168,7 @@ class DiscordGateway(
         return try {
             val connected = withTimeoutOrNull(15000.milliseconds) { connectedDeferred.await() } != null
             if (!connected) {
+                logDiscordFailure("WebSocket connection timed out", IllegalStateException("Handshake timed out"))
                 connectionJob.cancelAndJoin()
                 externalScope.launch { handleClose(4000, generation = generation, force = true) }
             }
@@ -237,6 +243,7 @@ class DiscordGateway(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Throwable) {
+                    logDiscordFailure("Failed to send final frame", error)
                     Logger.e(TAG, "Failed to send final frame", error)
                 }
             }
@@ -245,6 +252,7 @@ class DiscordGateway(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                logDiscordFailure("Failed to close WebSocket", error)
                 Logger.e(TAG, "Failed to close WebSocket", error)
                 handleClose(code, generation = generation)
             } finally {
@@ -276,6 +284,7 @@ class DiscordGateway(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                logDiscordFailure("Failed to send WebSocket frame", error)
                 Logger.e(TAG, "Failed to send frame", error)
                 false
             }
@@ -327,6 +336,7 @@ class DiscordGateway(
             try {
                 Json.parseToJsonElement(text).jsonObject
             } catch (e: Throwable) {
+                logDiscordFailure("WebSocket frame contained invalid JSON", e)
                 Logger.e(TAG, "handleFrame: invalid JSON", e)
                 return
             }
@@ -490,6 +500,14 @@ class DiscordGateway(
         private const val OP_HELLO = 10
         private const val OP_HEARTBEAT_ACK = 11
     }
+}
+
+private fun logDiscordFailure(
+    message: String,
+    error: Throwable,
+) {
+    if (error.hasHttpTransportFailureInCauseChain()) return
+    PlaybackEventLog.error(PlaybackEventKind.SYNC, "DiscordGateway", message, error)
 }
 
 internal class DiscordConnectionGeneration {

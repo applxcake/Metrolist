@@ -3,6 +3,8 @@ package com.metrolist.shared.cast
 import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,10 +104,31 @@ class JvmCastManager(
                         { addDevice(it, generation) },
                         { removeDevice(it, generation) },
                     ) { error ->
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.NETWORK,
+                            "CastDiscovery",
+                            "mDNS discovery failed: ${error.name}",
+                            IllegalStateException("mDNS discovery failed: ${error.name}"),
+                        )
                         if (discovering.get()) showError(error)
                     }
+                    var dlnaFailureLogged = false
                     while (discovering.get() && settings.castEnabled) {
-                        runCatching { discoverDlna(localAddresses(), generation) }
+                        val result = runCatching { discoverDlna(localAddresses(), generation) }
+                        if (result.isSuccess) {
+                            dlnaFailureLogged = false
+                        } else {
+                            val error = result.exceptionOrNull()
+                            if (error != null && error !is CancellationException && !dlnaFailureLogged) {
+                                dlnaFailureLogged = true
+                                PlaybackEventLog.error(
+                                    PlaybackEventKind.NETWORK,
+                                    "CastDiscovery",
+                                    "DLNA discovery failed",
+                                    error,
+                                )
+                            }
+                        }
                         delay(DISCOVERY_INTERVAL_MS.milliseconds)
                     }
                 } finally {
@@ -205,6 +228,12 @@ class JvmCastManager(
                 disconnectLocked(stopRemote = false)
                 throw e
             } catch (error: Exception) {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.NETWORK,
+                    "Cast",
+                    "Connection failed during $stage (${device.protocol})",
+                    error,
+                )
                 Logger.w(
                     TAG,
                     "connection failed protocol=${device.protocol} stage=$stage type=${error::class.simpleName ?: "unknown"}",
@@ -278,6 +307,12 @@ class JvmCastManager(
                 withContext(NonCancellable + Dispatchers.IO) { runCatching { nextProxy?.close() } }
                 throw e
             } catch (error: Exception) {
+                PlaybackEventLog.error(
+                    PlaybackEventKind.NETWORK,
+                    "Cast",
+                    "Media replacement failed (${device.protocol})",
+                    error,
+                )
                 Logger.w(
                     TAG,
                     "media replacement failed protocol=${device.protocol} type=${error::class.simpleName ?: "unknown"}",
@@ -397,7 +432,10 @@ class JvmCastManager(
         val activeSession = session ?: return
         try {
             block(activeSession)
-        } catch (_: Exception) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            PlaybackEventLog.error(PlaybackEventKind.NETWORK, "Cast", "Receiver control request failed", error)
             val lastState = _state.value
             disconnectLocked(
                 stopRemote = false,
@@ -450,13 +488,14 @@ class JvmCastManager(
     }
 
     private fun localAddressFor(receiverAddress: InetAddress): InetAddress {
+        var routeProbeFailure: Throwable? = null
         val connectedAddress =
             runCatching {
                 DatagramSocket().use { socket ->
                     socket.connect(receiverAddress, 9)
                     socket.localAddress.takeUnless { it.isAnyLocalAddress || it.isLoopbackAddress }
                 }
-            }.getOrNull()
+            }.onFailure { routeProbeFailure = it }.getOrNull()
         if (connectedAddress != null) return connectedAddress
 
         val candidates = localAddresses()
@@ -472,9 +511,17 @@ class JvmCastManager(
             }
         if (subnetMatch != null) return subnetMatch
 
-        return sameFamily.firstOrNull()
-            ?: candidates.firstOrNull { isLocalNetworkAddress(it) && !it.isLoopbackAddress }
-            ?: error("No route to Cast receiver ($receiverAddress)")
+        sameFamily.firstOrNull()?.let { return it }
+        candidates.firstOrNull { isLocalNetworkAddress(it) && !it.isLoopbackAddress }?.let { return it }
+
+        val failure = IllegalStateException("No route to Cast receiver ($receiverAddress)", routeProbeFailure)
+        PlaybackEventLog.error(
+            PlaybackEventKind.NETWORK,
+            "CastDiscovery",
+            "Could not determine the local route to the receiver",
+            failure,
+        )
+        throw failure
     }
 
     private fun addDevice(

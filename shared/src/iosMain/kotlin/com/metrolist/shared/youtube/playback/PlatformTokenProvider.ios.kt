@@ -4,6 +4,7 @@ import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
@@ -12,7 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class IosTokenProvider : TokenProvider {
-    private val client = HttpClient(Darwin)
+    private val client = HttpClient(Darwin) { install(HttpFailureLog) }
     private val mutex = Mutex()
     private val failureCooldown = TokenFailureCooldown()
     private var minter: PageBoundPoTokenMinter? = null

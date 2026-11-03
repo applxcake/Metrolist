@@ -1,5 +1,7 @@
 package com.metrolist.shared.cast
 
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.EOFException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -120,7 +123,10 @@ internal class FcastSession(
                 scope.launch(Dispatchers.IO) {
                     while (isActive && !closed) {
                         delay(HEARTBEAT_INTERVAL_MS.milliseconds)
-                        runCatching { send(OPCODE_PING) }.onFailure { close() }
+                        runCatching { send(OPCODE_PING) }.onFailure { error ->
+                            PlaybackEventLog.error(PlaybackEventKind.NETWORK, "Fcast", "Receiver heartbeat failed", error)
+                            close()
+                        }
                     }
                 }
         }
@@ -166,17 +172,21 @@ internal class FcastSession(
         try {
             while (!closed) {
                 val sizeBytes = input.readUpTo(4)
-                if (sizeBytes.size != 4) break
+                if (sizeBytes.isEmpty()) break
+                if (sizeBytes.size != 4) throw EOFException("Receiver closed during packet header")
                 val size = ByteBuffer.wrap(sizeBytes).order(ByteOrder.LITTLE_ENDIAN).int
                 require(size in 1..MAX_PACKET_SIZE)
                 val opcode = input.read()
-                if (opcode < 0) break
+                if (opcode < 0) throw EOFException("Receiver closed before packet opcode")
                 val bodyBytes = input.readUpTo(size - 1)
-                if (bodyBytes.size != size - 1) break
+                if (bodyBytes.size != size - 1) throw EOFException("Receiver closed during packet body")
                 val body = if (bodyBytes.isNotEmpty()) bodyBytes.toString(Charsets.UTF_8) else null
                 handle(opcode, body)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (!closed) {
+                PlaybackEventLog.error(PlaybackEventKind.NETWORK, "Fcast", "Receiver connection failed", error)
+            }
         } finally {
             if (!closed) close()
         }

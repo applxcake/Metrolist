@@ -6,6 +6,7 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.AgentType
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.state.GlobalYouTube
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
@@ -13,6 +14,7 @@ import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -78,11 +80,11 @@ class PaxsenixLyricsProvider(
 
     private suspend fun search(query: String): List<PaxsenixSearchResult> =
         try {
-            searchWithToken(tokenManager.getToken(), query)
+            searchWithToken(tokenManager.getToken(), query, allowUnauthorized = true)
         } catch (e: ClientRequestException) {
             if (e.response.status.value == 401) {
                 tokenManager.clearToken()
-                searchWithToken(tokenManager.getToken(), query)
+                searchWithToken(tokenManager.getToken(), query, allowUnauthorized = false)
             } else {
                 throw e
             }
@@ -93,9 +95,18 @@ class PaxsenixLyricsProvider(
     private suspend fun searchWithToken(
         token: String,
         query: String,
+        allowUnauthorized: Boolean,
     ): List<PaxsenixSearchResult> {
         val response =
             httpClient.prepareGet("$APPLE_MUSIC_API_BASE/${GlobalYouTube.innerTube.locale.gl.lowercase()}/search") {
+                expectMissingLyrics()
+                if (allowUnauthorized) {
+                    val expectedStatusCodes = attributes.getOrNull(ExpectedHttpFailureStatusCodes).orEmpty()
+                    attributes.put(
+                        ExpectedHttpFailureStatusCodes,
+                        expectedStatusCodes + HttpStatusCode.Unauthorized.value,
+                    )
+                }
                 expectSuccess = true
                 parameter("term", query)
                 parameter("types", "songs")
@@ -136,6 +147,7 @@ class PaxsenixLyricsProvider(
         val responseJson =
             httpClient
                 .prepareGet("https://lyrics.paxsenix.org/apple-music/lyrics") {
+                    expectMissingLyrics()
                     parameter("id", id)
                     header("User-Agent", "Metrolist")
                 }.readLyricsText(MAX_LYRICS_RESPONSE_BYTES)
@@ -334,13 +346,17 @@ class PaxsenixLyricsProvider(
             mutex.withLock {
                 cachedToken?.let { return it }
                 val mainPage =
-                    httpClient.prepareGet("https://beta.music.apple.com").readLyricsText(MAX_LYRICS_RESPONSE_BYTES)
+                    httpClient
+                        .prepareGet("https://beta.music.apple.com") { expectMissingLyrics() }
+                        .readLyricsText(MAX_LYRICS_RESPONSE_BYTES)
                         ?: error("Apple Music page is too large")
                 val indexJs =
                     Regex("""/assets/index~[^/]+\.js""").find(mainPage)?.value
                         ?: error("Could not find Apple Music index JS")
                 val js =
-                    httpClient.prepareGet("https://beta.music.apple.com$indexJs").readLyricsText(MAX_APPLE_SCRIPT_BYTES)
+                    httpClient
+                        .prepareGet("https://beta.music.apple.com$indexJs") { expectMissingLyrics() }
+                        .readLyricsText(MAX_APPLE_SCRIPT_BYTES)
                         ?: error("Apple Music script is too large")
                 val token =
                     Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""").find(js)?.value

@@ -1,6 +1,8 @@
 package com.metrolist.shared.deviceconnect
 
 import com.metrolist.shared.playback.MusicQueueSnapshot
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -92,9 +94,17 @@ class DeviceConnectRemote(
             for (event in events) {
                 try {
                     event()
-                } catch (_: Exception) {
+                } catch (error: Exception) {
                     // A closed transport may throw cancellation without cancelling this processor.
                     currentCoroutineContext().ensureActive()
+                    if (error !is CancellationException) {
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.SYNC,
+                            "DeviceConnect",
+                            "Playback event handling failed",
+                            error,
+                        )
+                    }
                     _state.value = _state.value.copy(error = DcSyncError.UNAVAILABLE)
                 }
             }

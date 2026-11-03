@@ -97,14 +97,17 @@ data class SpotifySession(
 open class SpotifyException(
     message: String,
     cause: Throwable? = null,
+    internal val httpFailureLogged: Boolean = false,
 ) : Exception(message, cause)
 
 open class SpotifyAuthException(
     message: String,
     cause: Throwable? = null,
-) : SpotifyException(message, cause)
+    httpFailureLogged: Boolean = false,
+) : SpotifyException(message, cause, httpFailureLogged)
 
 class SpotifySessionExpiredException(
     message: String,
     cause: Throwable? = null,
-) : SpotifyAuthException(message, cause)
+    httpFailureLogged: Boolean = false,
+) : SpotifyAuthException(message, cause, httpFailureLogged)

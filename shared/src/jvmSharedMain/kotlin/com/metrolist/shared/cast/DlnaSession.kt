@@ -1,6 +1,8 @@
 package com.metrolist.shared.cast
 
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -113,6 +115,7 @@ internal class DlnaSession(
                     "<InstanceID>0</InstanceID><CurrentURI>${xmlEscape(
                         mediaUrl,
                     )}</CurrentURI><CurrentURIMetaData>${xmlEscape(didl)}</CurrentURIMetaData>",
+                    logFailure = false,
                 )
             }
         if (setUriResult.isFailure) {
@@ -123,6 +126,7 @@ internal class DlnaSession(
                 "<InstanceID>0</InstanceID><CurrentURI>${xmlEscape(
                     mediaUrl,
                 )}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>",
+                logFailure = false,
             )
         }
         if (positionMs > 0L) {
@@ -136,7 +140,7 @@ internal class DlnaSession(
                 isPlaying = autoplay,
                 positionMs = positionMs,
                 durationMs = media.durationMs,
-                volume = readVolume() ?: _state.value.volume,
+                volume = readVolume(logFailure = false) ?: _state.value.volume,
                 mediaGeneration = mediaGeneration,
             )
         if (pollingJob == null) {
@@ -166,13 +170,14 @@ internal class DlnaSession(
                 descriptor.avTransportType,
                 "Play",
                 "<InstanceID>0</InstanceID><Speed>1</Speed>",
+                logFailure = false,
             )
             Unit
         }
 
     override suspend fun pause() =
         withContext(Dispatchers.IO) {
-            soap(descriptor.avTransportUrl, descriptor.avTransportType, "Pause", "<InstanceID>0</InstanceID>")
+            soap(descriptor.avTransportUrl, descriptor.avTransportType, "Pause", "<InstanceID>0</InstanceID>", logFailure = false)
             Unit
         }
 
@@ -183,6 +188,7 @@ internal class DlnaSession(
                 descriptor.avTransportType,
                 "Seek",
                 "<InstanceID>0</InstanceID><Unit>REL_TIME</Unit><Target>${formatDlnaTime(positionMs)}</Target>",
+                logFailure = false,
             )
             Unit
         }
@@ -209,7 +215,7 @@ internal class DlnaSession(
 
     override suspend fun stop() =
         withContext(Dispatchers.IO) {
-            soap(descriptor.avTransportUrl, descriptor.avTransportType, "Stop", "<InstanceID>0</InstanceID>")
+            soap(descriptor.avTransportUrl, descriptor.avTransportType, "Stop", "<InstanceID>0</InstanceID>", logFailure = false)
             Unit
         }
 
@@ -234,7 +240,7 @@ internal class DlnaSession(
         val positionMs = position.text("RelTime")?.let(::parseDlnaTime) ?: current.positionMs
         val durationMs = position.text("TrackDuration")?.let(::parseDlnaTime)?.takeIf { it > 0L } ?: current.durationMs
         val transportState = transport.text("CurrentTransportState")
-        val volume = readVolume() ?: current.volume
+        val volume = readVolume(logFailure = false) ?: current.volume
         val isPlaying = transportState == "PLAYING" || transportState == "TRANSITIONING"
         _state.value =
             CastSessionState(
@@ -254,11 +260,11 @@ internal class DlnaSession(
             )
     }
 
-    private fun readVolume(): Float? {
+    private fun readVolume(logFailure: Boolean = true): Float? {
         val url = descriptor.renderingControlUrl ?: return null
         val type = descriptor.renderingControlType ?: return null
         return runCatching {
-            soap(url, type, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>")
+            soap(url, type, "GetVolume", "<InstanceID>0</InstanceID><Channel>Master</Channel>", logFailure = logFailure)
                 .text("CurrentVolume")
                 ?.toFloatOrNull()
                 ?.div(100f)
@@ -271,6 +277,7 @@ internal class DlnaSession(
         serviceType: String,
         action: String,
         arguments: String,
+        logFailure: Boolean = true,
     ): Document {
         val endpoint = validatedLocalHttpUri(url)
         val envelope =
@@ -278,18 +285,38 @@ internal class DlnaSession(
                 serviceType,
             )}">$arguments</u:$action></s:Body></s:Envelope>"""
         val response =
-            localHttpRequest(
-                uri = endpoint,
-                method = "POST",
-                headers =
-                    mapOf(
-                        "Content-Type" to "text/xml; charset=utf-8",
-                        "SOAPACTION" to "\"$serviceType#$action\"",
-                    ),
-                body = envelope.toByteArray(Charsets.UTF_8),
-            )
-        check(response.status in 200..299) { "SOAP $action failed with HTTP ${response.status}" }
-        return parseXml(response.body)
+            try {
+                localHttpRequest(
+                    uri = endpoint,
+                    method = "POST",
+                    headers =
+                        mapOf(
+                            "Content-Type" to "text/xml; charset=utf-8",
+                            "SOAPACTION" to "\"$serviceType#$action\"",
+                        ),
+                    body = envelope.toByteArray(Charsets.UTF_8),
+                )
+            } catch (error: Exception) {
+                if (logFailure) {
+                    PlaybackEventLog.error(PlaybackEventKind.NETWORK, "DlnaSession", "SOAP $action request failed", error)
+                }
+                throw error
+            }
+        if (response.status !in 200..299) {
+            val error = IllegalStateException("SOAP $action failed with HTTP ${response.status}")
+            if (logFailure) {
+                PlaybackEventLog.error(PlaybackEventKind.NETWORK, "DlnaSession", "SOAP $action request failed", error)
+            }
+            throw error
+        }
+        return try {
+            parseXml(response.body)
+        } catch (error: Exception) {
+            if (logFailure) {
+                PlaybackEventLog.error(PlaybackEventKind.NETWORK, "DlnaSession", "SOAP $action response could not be parsed", error)
+            }
+            throw error
+        }
     }
 
     override fun close() {

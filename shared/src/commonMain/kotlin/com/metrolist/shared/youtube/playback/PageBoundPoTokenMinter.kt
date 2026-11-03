@@ -9,6 +9,8 @@ import com.metrolist.innertubex.extraction.potoken.parseWebPageAttestationContex
 import com.metrolist.innertubex.extraction.potoken.requireTrustedAttestationInterpreterUrl
 import com.metrolist.innertubex.extraction.potoken.stringToU8
 import com.metrolist.innertubex.extraction.potoken.u8ToBase64
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -73,6 +75,7 @@ internal class PageBoundPoTokenMinter private constructor(
             check(runtime.available) { "Page-bound JavaScript runtime is unavailable" }
             val directClient =
                 HttpClient(client.engine) {
+                    install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
                     install(ExtractionHttpCooldown)
                     expectSuccess = false
                     followRedirects = false
