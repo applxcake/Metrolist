@@ -90,6 +90,7 @@ class MusicQueue {
         songs: List<SongItem>,
         index: Int,
         persistentShuffle: Boolean,
+        legacyShuffle: Boolean = false,
     ) {
         val current = _items.value
         if (songs.take(current.size) == current) {
@@ -98,7 +99,7 @@ class MusicQueue {
         } else {
             val wasShuffled = isShuffled && persistentShuffle
             setQueue(songs, index)
-            if (wasShuffled && songs.isNotEmpty()) toggleShuffle()
+            if (wasShuffled && songs.isNotEmpty()) toggleShuffle(legacyShuffle = legacyShuffle)
         }
     }
 
@@ -340,10 +341,13 @@ class MusicQueue {
         publishSnapshot()
     }
 
-    fun toggleShuffle(preserveHistory: Boolean = true) {
+    fun toggleShuffle(
+        preserveHistory: Boolean = true,
+        legacyShuffle: Boolean = false,
+    ) {
         if (displayedEntries.isEmpty()) return
         val prefix =
-            if (preserveHistory || isShuffled) {
+            if ((preserveHistory && !legacyShuffle) || isShuffled) {
                 displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
             } else {
                 listOfNotNull(displayedEntries.getOrNull(_currentIndex.value))
@@ -353,7 +357,9 @@ class MusicQueue {
         isShuffled = !isShuffled
         displayedEntries =
             prefix +
-            if (isShuffled) {
+            if (isShuffled && legacyShuffle) {
+                upcoming.shuffled()
+            } else if (isShuffled) {
                 val (recommendations, explicit) = upcoming.partition { it.song.queueSourceTitle.isRecommendationGeneratedQueueSource() }
                 explicit.shuffled() + recommendations
             } else {

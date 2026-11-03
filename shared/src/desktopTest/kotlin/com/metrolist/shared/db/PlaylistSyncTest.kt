@@ -5,6 +5,8 @@ import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.shared.api.LibraryItemsResult
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -131,6 +133,23 @@ class PlaylistSyncTest {
                 )
                 assertEquals(2, database.dao().findPlaylistEntity("PLsaved")?.remoteSongCount)
                 assertEquals(listOf("playlist:PLsaved"), database.dao().downloadedCollectionKeys(listOf("song")).first())
+                assertFalse(database.dao().isPlaylistDownloaded("PLsaved").first())
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        songId = "song",
+                        title = "Song",
+                        artist = "Artist",
+                        filePath = "/song",
+                        fileSize = 10,
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "internal",
+                        kind = KIND_DOWNLOAD,
+                    ),
+                )
+                assertTrue(database.dao().isPlaylistDownloaded("PLsaved").first())
+                assertEquals(listOf("playlist:PLsaved"), database.dao().downloadedCollectionKeys().first())
+                assertEquals(listOf("song"), database.dao().playlistDownloadIds("PLsaved"))
                 assertEquals(listOf(null, "next", null, "next"), requests)
             } finally {
                 client.close()

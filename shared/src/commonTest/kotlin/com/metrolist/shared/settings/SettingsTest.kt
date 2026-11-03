@@ -16,6 +16,18 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsTest {
     @Test
+    fun legacyShuffleDefaultsOnAndPreservesTheKmpChoiceAcrossRestore() {
+        val backing = MapSettings()
+        val settings = Settings(backing)
+        assertEquals(true, settings.useLegacyShuffle)
+        settings.useLegacyShuffle = false
+        assertEquals(false, Settings(backing).useLegacyShuffle)
+        val restored = Settings(MapSettings())
+        restored.importBackupSettings(settings.exportBackupSettings())
+        assertEquals(false, restored.useLegacyShuffle)
+    }
+
+    @Test
     fun artworkCroppingDefaultsOnAndPreservesSavedOptOuts() {
         val backing = MapSettings()
         val settings = Settings(backing)

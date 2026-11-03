@@ -11,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +20,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_to_bottom
@@ -37,6 +41,7 @@ internal fun ReorderMenu(
     dragHandleModifier: Modifier = Modifier,
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
+    invertIconColors: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
@@ -45,7 +50,12 @@ internal fun ReorderMenu(
             modifier = Modifier.tvFocusHighlight(CircleShape).then(dragHandleModifier),
             shapes = IconButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Outlined.DragIndicator, stringResource(Res.string.playlist_reorder))
+            Icon(
+                MetrolistIcons.Outlined.DragIndicator,
+                stringResource(Res.string.playlist_reorder),
+                tint = if (invertIconColors) Color.White else LocalContentColor.current,
+                modifier = if (invertIconColors) Modifier.graphicsLayer { blendMode = BlendMode.Difference } else Modifier,
+            )
         }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {

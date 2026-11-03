@@ -147,6 +147,7 @@ import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
 import com.metrolist.shared.constants.TempoPitchPresetsJsonKey
 import com.metrolist.shared.constants.TokenLoginWarningDismissedKey
+import com.metrolist.shared.constants.UseLegacyShuffleKey
 import com.metrolist.shared.constants.VarispeedKey
 import com.metrolist.shared.constants.VideoViewerVisibleKey
 import com.metrolist.shared.constants.VoiceSearchEnabledKey
@@ -356,6 +357,7 @@ class Settings(
     var promptContinuePlayback by preference(PromptContinuePlaybackKey, false)
     var pendingContinuePlayback by preference(PendingContinuePlaybackKey, false)
     var persistentShuffleAcrossQueues by preference(false)
+    var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")

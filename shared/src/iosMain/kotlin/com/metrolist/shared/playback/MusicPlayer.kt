@@ -1590,7 +1590,7 @@ class MusicPlayer internal constructor(
         songs: List<SongItem>,
         index: Int,
     ) {
-        editQueue { syncQueue(songs, index, Settings.shared.persistentShuffleAcrossQueues) }
+        editQueue { syncQueue(songs, index, Settings.shared.persistentShuffleAcrossQueues, Settings.shared.useLegacyShuffle) }
     }
 
     fun skipToNext() {
@@ -1608,7 +1608,7 @@ class MusicPlayer internal constructor(
     }
 
     fun toggleShuffle(): Boolean {
-        queue.toggleShuffle()
+        queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
         updateNowPlayingInfo()
         return queue.isShuffled
     }

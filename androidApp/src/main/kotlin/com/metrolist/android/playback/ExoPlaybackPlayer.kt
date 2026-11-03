@@ -1046,7 +1046,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun toggleShuffle(preserveHistory: Boolean): Boolean {
-        queue.toggleShuffle(preserveHistory)
+        queue.toggleShuffle(preserveHistory, legacyShuffle = Settings.shared.useLegacyShuffle)
         cancelNextIfQueueTargetChanged()
         return queue.isShuffled
     }

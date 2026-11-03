@@ -3,7 +3,6 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -481,12 +479,9 @@ fun LibraryContent(
                                                     onMoveDown = moveTo(index + 1),
                                                     onMoveToTop = moveTo(0),
                                                     onMoveToBottom = moveTo(searchedItems.lastIndex),
-                                                    modifier =
-                                                        modifier.background(
-                                                            MaterialTheme.colorScheme.surfaceContainer,
-                                                            CircleShape,
-                                                        ),
+                                                    modifier = modifier,
                                                     dragHandleModifier = dragHandleModifier,
+                                                    invertIconColors = true,
                                                 )
                                             }
                                         } else {

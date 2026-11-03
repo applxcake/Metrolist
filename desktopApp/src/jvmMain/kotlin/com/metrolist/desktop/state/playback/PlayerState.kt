@@ -2081,7 +2081,7 @@ object PlayerState {
         syncSession.resetQueueMetadata()
         queue.setQueue(filteredSongs, adjustedStartIndex, recommendationsSongsOnly = songsOnly)
         shuffleEnabled = retainShuffle
-        if (retainShuffle) queue.toggleShuffle()
+        if (retainShuffle) queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
         queueChanged()
     }
 
@@ -2250,7 +2250,7 @@ object PlayerState {
         if (isListenTogetherGuest()) return
         invalidatePersistedRestore()
         shuffleEnabled = !shuffleEnabled
-        queue.toggleShuffle()
+        queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
         persistPlaybackState()
     }
 

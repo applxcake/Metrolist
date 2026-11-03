@@ -85,6 +85,8 @@ Shared player canvas backdrops loop independently of audio playback, including w
 
 ## Library resizing
 
+Library reorder handles have no background. Their white icons use difference blending against the card or row behind them on desktop and Android 10 or newer. Compose does not support this blend mode on Android 7–9, where the icon draws white without inversion. The button size, drag gesture, focus highlight, accessibility label and move menu remain unchanged. Check grid artwork and list rows with light and dark content on Android and desktop, including keyboard focus and the move menu.
+
 Library cards follow the grid constraints directly while side panels animate. The grid retains item placement animations for sorting and column changes. Avoid adding per-card bounds springs or a library-local lookahead scope: an animated drawer changes their target bounds every frame. Verify queue, lyrics and device panels with a dense library grid, rapid toggles, window resizing, sorting and list/grid switching.
 
 ## Playback progress

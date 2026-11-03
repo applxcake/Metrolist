@@ -101,6 +101,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "promptContinuePlayback",
                         "rememberShuffleRepeat",
                         "persistentShuffle",
+                        "legacyShuffle",
                         "preventDuplicates",
                     )
                 }

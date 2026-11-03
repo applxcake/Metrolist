@@ -409,7 +409,11 @@ internal class AndroidQueueCoordinator(
         if (preserveCurrent) {
             replaceQueueSession(listOf(requireNotNull(current)), 0, title, finite = false) {
                 val queue = MusicQueue().apply { setQueue(listOf(current)) }
-                if (Settings.shared.persistentShuffleAcrossQueues && player.isShuffleEnabled) queue.toggleShuffle()
+                if (Settings.shared.persistentShuffleAcrossQueues &&
+                    player.isShuffleEnabled
+                ) {
+                    queue.toggleShuffle(legacyShuffle = Settings.shared.useLegacyShuffle)
+                }
                 player.restoreQueue(queue.snapshot())
                 _shuffleModeEnabled.value = player.isShuffleEnabled
             }

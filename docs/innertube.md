@@ -51,6 +51,8 @@ Playlist renames, reorders and song removals require `STATUS_SUCCEEDED` as well 
 
 Open playlist views reload after successful song removal, metadata edits and cover changes. If a remote rename succeeds but the description update fails, views still reload the saved name.
 
+Playlist loading preserves repeated videos when YouTube omits occurrence IDs. Only rows with the same known occurrence identity are deduplicated, including across continuation pages and stored playlist reloads.
+
 `addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
 
 Content language and country follow user settings or the system locale. For System content language, send the system locale's primary language code as `hl`, including when iOS supplies a full tag such as `en-ID`; keep `gl` independent and preserve explicitly selected language codes. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.
