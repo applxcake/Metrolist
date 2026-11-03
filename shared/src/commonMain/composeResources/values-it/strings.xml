@@ -168,7 +168,7 @@
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Bassa</string>
     <string name="queue">Coda</string>
-    <string name="persistent_queue">Ripristina coda all'avvio</string>
+    <string name="persistent_queue">Ripristina coda all\'avvio</string>
     <string name="persistent_queue_desc">Ripristina l\u0027ultima coda all\u0027apertura dell\u0027app</string>
     <string name="auto_load_more">Carica brani simili in automatico</string>
     <string name="auto_load_more_desc">Aggiungi automaticamente brani simili quando le code di radio e mix stanno per terminare</string>
@@ -308,7 +308,7 @@
     <string name="settings_backup_restore_description">Salva la tua libreria o importala da altre app</string>
     <string name="settings_application_about">App e informazioni</string>
     <string name="settings_open_supported_links_title">Apri link supportati</string>
-    <string name="settings_open_supported_links_description">Consenti all'applicazione di aprire i link supportati</string>
+    <string name="settings_open_supported_links_description">Consenti all\'applicazione di aprire i link supportati</string>
     <string name="settings_updates_title">Aggiornamenti</string>
     <string name="settings_updates_available_description">È disponibile un nuovo aggiornamento di Metrolist</string>
     <string name="settings_about_title">Info su Metrolist</string>
@@ -379,7 +379,7 @@
     <string name="appearance_show_search_tab">Mostra la scheda Cerca</string>
     <string name="appearance_show_library_tab">Mostra la scheda Libreria</string>
     <string name="mysterious_fourth_tab">Nessuna scheda visibile</string>
-    <string name="mysterious_fourth_tab_description">Le altre schede sono nascoste. Apri il menu dell'account per accedere a Impostazioni e riattivarle.</string>
+    <string name="mysterious_fourth_tab_description">Le altre schede sono nascoste. Apri il menu dell\'account per accedere a Impostazioni e riattivarle.</string>
     <string name="appearance_slim_bottom_nav">Barra di navigazione sottile</string>
     <string name="appearance_slim_bottom_nav_description">Rimuovi le etichette dalla barra di navigazione</string>
     <string name="appearance_swipe_song_gesture">Gesti di scorrimento per i brani</string>
@@ -409,7 +409,7 @@
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Destra</string>
     <string name="lyrics_respect_agent_positioning">Rispetta il posizionamento degli agenti</string>
-    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell'agente (es. voce di sottofondo)</string>
+    <string name="lyrics_respect_agent_positioning_desc">Allinea i testi in base al ruolo dell\'agente (es. voce di sottofondo)</string>
     <string name="lyrics_alignment">Allineamento testi</string>
     <string name="lyrics_behavior">Comportamento testi</string>
     <string name="lyrics_hide_status_bar_fullscreen">Nascondi i controlli in modalità schermo intero</string>
@@ -589,7 +589,7 @@
     <string name="updates_error">Impossibile controllare gli aggiornamenti</string>
     <string name="updates_status_current">Aggiornato a Metrolist %1$s</string>
     <string name="updates_auto_check">Controlla in automatico gli aggiornamenti</string>
-    <string name="updates_notifications">Attiva le notifiche d'aggiornamento</string>
+    <string name="updates_notifications">Attiva le notifiche d\'aggiornamento</string>
     <string name="updates_changelogs">Changelog</string>
     <string name="updates_last_check">Ultimo controllo</string>
     <string name="updates_pending_title">Aggiornamento in attesa</string>
@@ -1222,7 +1222,7 @@
     <string name="download_desc">Rendilo disponibile per la riproduzione offline</string>
     <string name="refetch_desc">Scarica i metadati più recenti da YouTube Music</string>
     <string name="cache_size_warning_title">Attenzione</string>
-    <string name="cache_size_warning_message">Hai scelto un limite inferiore a quello che l'app sta usando ad ora (%1$s). Andando avanti, l'app rimuoverà %2$s nella cache per rientrare nel nuovo limite. Vuoi procedere?</string>
+    <string name="cache_size_warning_message">Hai scelto un limite inferiore a quello che l\'app sta usando ad ora (%1$s). Andando avanti, l\'app rimuoverà %2$s nella cache per rientrare nel nuovo limite. Vuoi procedere?</string>
     <string name="lyrics_animation_style">Animazione testo per parola</string>
     <string name="none">Nessuno</string>
     <string name="expressive_style">Espressivo</string>
@@ -1257,7 +1257,7 @@
     <string name="listen_together_auto_approval_suggestions_desc">Approva e inserisce in coda automaticamente le richieste dei brani dagli ospiti</string>
     <string name="listen_together_sync_volume">Sincronizza il volume dell\u0027host</string>
     <string name="listen_together_sync_volume_desc">Gli ospiti seguiranno il livello di volume dell\u0027host</string>
-    <string name="listen_together_not_configured">Listen Together non è configurato. Impostare l'URL del server in Impostazioni → Integrazioni → Listen Together.</string>
+    <string name="listen_together_not_configured">Listen Together non è configurato. Impostare l\'URL del server in Impostazioni → Integrazioni → Listen Together.</string>
     <string name="listen_together_room_created">Stanza creata: %1$s</string>
     <string name="invalid_room_code">Codice stanza non valido</string>
     <string name="connect">Connettiti</string>
@@ -1458,7 +1458,7 @@
     <string name="menu_zoom">Zoom</string>
     <string name="menu_miniplayer">Mini lettore</string>
     <string name="menu_keyboard_shortcuts">Scorciatoie da tastiera</string>
-    <string name="menu_application_logs">Log dell'applicazione</string>
+    <string name="menu_application_logs">Log dell\'applicazione</string>
     <string name="menu_report_issue">Segnala un problema…</string>
     <string name="menu_about_metrolist">A proposito di Metrolist</string>
     <string name="menu_song">Brani</string>
@@ -1494,7 +1494,7 @@
     <string name="offset_ms">%1$d ms</string>
     <string name="loading_provider_results">Caricando i risultati del provider…</string>
     <string name="retry_cleanup">Riprova pulizia</string>
-    <string name="windows_login_helper">Assistente d'accesso Windows</string>
+    <string name="windows_login_helper">Assistente d\'accesso Windows</string>
     <string name="start_login_process">Avvia processo di accesso</string>
     <string name="complete_sign_in">Completa l\u0027accesso</string>
     <string name="youtube_login_webview_unwritable">Impossibile accedere a YouTube perché il percorso dati della WebView non è sovrascrivibile.</string>
@@ -1515,7 +1515,7 @@
     <string name="username_to_block">Username da bloccare</string>
     <string name="enable_song_cache">Abilita la cache dei brani</string>
     <string name="enable_song_cache_desc">Crea automaticamente una cache dei brani durante la riproduzione</string>
-    <string name="app_logs">Logs dell'applicazione</string>
+    <string name="app_logs">Logs dell\'applicazione</string>
     <string name="no_logs_available">Nessun log disponibile</string>
     <string name="export_logs">Esporta logs</string>
     <string name="create_backup">Crea backup</string>
@@ -1641,7 +1641,7 @@
     <string name="backup_failed">Errore nel backup: %1$s</string>
     <string name="could_not_open_file_picker">Impossibile aprire il selettore file: %1$s</string>
     <string name="listen_together_how_it_works">Come funziona</string>
-    <string name="listen_together_how_it_works_body">Con Listen Together puoi ascoltare la musica in contemporanea con i tuoi amici. L'host controlla la riproduzione e gli ospiti la seguono automaticamente.</string>
+    <string name="listen_together_how_it_works_body">Con Listen Together puoi ascoltare la musica in contemporanea con i tuoi amici. L\'host controlla la riproduzione e gli ospiti la seguono automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crea una stanza per diventare l\u0027host\n• Condividi il codice stanza con i tuoi amici\n• Gli ospiti possono unirsi con il codice stanza\n• Solo l\u0027host può controllare la riproduzione</string>
     <string name="remove_server">Rimuovi server</string>
     <string name="discord_disconnected">Disconnesso</string>
@@ -1667,7 +1667,7 @@
     <string name="tidal_login_failed">Accesso a Tidal non riuscito</string>
     <string name="amazon_music_login_failed">Accesso ad Amazon Music non riuscito</string>
     <string name="import_status_failed">Importazione non riuscita</string>
-    <string name="import_notification_failed">Errore nell'importare \"%1$s\": %2$s</string>
+    <string name="import_notification_failed">Errore nell\'importare \"%1$s\": %2$s</string>
     <string name="import_error_load_failed">Errore caricamento playlist: %1$s</string>
     <string name="import_error_generic">Importazione non riuscita</string>
     <string name="update_available">Aggiornamento disponibile</string>
@@ -1796,7 +1796,7 @@
     <string name="import_notification_success">Importati %1$d brani in \u0022%2$s\u0022</string>
     <string name="import_notification_partial">%1$d brani importati in \"%2$s\" (%3$d non sono stati trovati)</string>
     <string name="import_error_empty_playlist">La playlist non ha brani importabili.</string>
-    <string name="import_error_details_title">Dettagli e errori nell'importazione</string>
+    <string name="import_error_details_title">Dettagli e errori nell\'importazione</string>
     <string name="import_error_details_summary">Impossibile caricare o abbinare %1$d tracce:</string>
     <string name="import_duplicate_playlist_title">La playlist esiste già</string>
     <string name="import_duplicate_playlist_message">Una playlist nominata \"%1$s\" con %2$d brani esiste già. Importare comunque?</string>
@@ -1933,7 +1933,7 @@
     <string name="text_color">Colore testo</string>
     <string name="secondary_text_color">Colore testo secondario</string>
     <string name="lyrics_share_artwork_failed">Impossibile caricare la copertina. Puoi comunque condividere con un colore di sfondo.</string>
-    <string name="lyrics_share_failed">Impossibile creare o esportare l'immagine. Riprova.</string>
+    <string name="lyrics_share_failed">Impossibile creare o esportare l\'immagine. Riprova.</string>
     <string name="lyrics_share_color">%1$s: #%2$s</string>
     <string name="lyrics_share_save_image">Salva PNG</string>
     <string name="lyrics_share_text">\"%1$s\"\n\n%2$s - %3$s\n%4$s</string>
@@ -2058,14 +2058,14 @@
     <string name="downloads_empty_hint">I brani salvati per la riproduzione offline appariranno qui durante il download.</string>
     <string name="edit_playlist_cover">Modifica copertina playlist</string>
     <string name="edit_playlist_cover_note">Il tuo account dev\u0027essere collegato ad un numero di telefono e verificato su YouTube Music per cambiare la cover della playlist</string>
-    <string name="edit_playlist_cover_note_wait">Dopo aver selezionato un'immagine, attendi un momento per far mostrare la nuova copertina nella tua playlist</string>
+    <string name="edit_playlist_cover_note_wait">Dopo aver selezionato un\'immagine, attendi un momento per far mostrare la nuova copertina nella tua playlist</string>
     <string name="choose_from_library">Scegli dalla libreria</string>
     <string name="remove_custom_image">Rimuovi immagine personalizzata</string>
     <string name="playlist_cover_update_failed">Impossibile caricare la copertina per la playlist</string>
     <string name="bottom_sheet_pane_title">Riquadro inferiore</string>
     <string name="lyrics_provider_lrcred_description">Database di testi con sincronizzazione per riga e per parola, con supporto a testi temporizzati e sincronizzati automaticamente.</string>
     <string name="foreign_import_title">Importa da un\u0027altra app</string>
-    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d'ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La libreria corrente viene mantenuta.</string>
+    <string name="foreign_import_desc">Aggiungi Mi Piace, playlist e cronologia d\'ascolto da un backup di InnerTune, OuterTune, ViMusic, RiMusic, Kreate o SimpMusic. La libreria corrente viene mantenuta.</string>
     <string name="foreign_import_success">Importati %1$d brani, %2$d Mi Piace, %3$d playlist e %4$d riproduzioni</string>
     <string name="foreign_import_unsupported">Il file non è un backup proveniente da un servizio musicale supportato</string>
     <string name="foreign_import_failed">Importazione non riuscita: %1$s</string>
@@ -2097,7 +2097,7 @@
     <string name="varispeed">Abilita varispeed</string>
     <string name="varispeed_description">Collega la tonalità alla velocità, con un effetto di accelerazione e rallentamento in stile nastro</string>
     <string name="audio_track_playback_params">Usa elaborazione audio hardware</string>
-    <string name="audio_track_playback_params_description">Usa l'AudioTrack di Android per i cambiamenti in velocità/tonalità invece dell'elaborazione software. Più affidabile per valori di tonalità estremi</string>
+    <string name="audio_track_playback_params_description">Usa l\'AudioTrack di Android per i cambiamenti in velocità/tonalità invece dell\'elaborazione software. Più affidabile per valori di tonalità estremi</string>
     <string name="no_other_devices_nearby">Nessun dispositivo nelle vicinanze</string>
     <string name="recognition_match_found">Corrispondenza trovata</string>
     <string name="recognition_listening_hint">Mantieni il telefono vicino alla musica</string>

@@ -782,7 +782,10 @@
     <string name="profile">Profil</string>
     <string name="profiles">Profil</string>
     <string name="queued_song">Berbaris %1$s</string>
-    <string name="recent_from_searches">Terkini daripada carian</string>
+    <string name="queue_source_added_manually">Ditambah secara manual</string>
+    <string name="queue_source_added_to_mix">Ditambah ke dalam campuran</string>
+    <string name="queue_source_started_from">Bermula dari %1$s</string>
+    <string name="recent_from_searches">Daripada carian terkini</string>
     <string name="recent_searches">Carian terkini</string>
     <string name="recognition_failed">Pengecaman gagal</string>
     <string name="recognition_microphone_permission_not_granted">Kebenaran mikrofon tidak diberikan</string>
@@ -1146,9 +1149,6 @@
     <string name="bottom_sheet_pane_title">Helaian bawah</string>
     <string name="discord_refresh_success">Kehadiran disegarkan semula</string>
     <string name="discord_refresh_error">Gagal menyegarkan kehadiran</string>
-    <string name="device_connect_confirm_pairing">Sahkan pemasangan</string>
-    <string name="device_connect_pairing_code">Kod: %1$s</string>
-    <string name="device_connect_confirm">Kod sepadan</string>
     <string name="ai_test_connection_description">Hantar permintaan lirik sampel menggunakan tetapan semasa anda</string>
     <string name="ai_test_connection_success">Sambungan berjaya.</string>
     <string name="ai_test_connection_failed">Sambungan gagal. Semak kelayakan dan model anda.</string>
