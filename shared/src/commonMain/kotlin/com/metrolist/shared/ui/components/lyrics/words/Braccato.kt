@@ -109,8 +109,7 @@ private const val KIND_NONE = 0
 private const val KIND_LETTER = 1
 private const val KIND_WORD = 2
 
-private fun isMixedDirection(text: String): Boolean =
-    isRtlText(text) && text.any { it.isLetterOrDigit() && !isRtlText(it.toString()) }
+private fun isMixedDirection(text: String): Boolean = isRtlText(text) && text.any { it.isLetterOrDigit() && !isRtlText(it.toString()) }
 
 private class BraccatoStatics(
     n: Int,
@@ -250,6 +249,7 @@ private fun buildBraccatoStatics(
     }
 
     val extent = HashMap<Long, FloatArray>()
+
     fun keyOf(
         g: Int,
         line: Int,
@@ -669,7 +669,9 @@ internal fun BraccatoWordAnimation(
                     if (kind == KIND_NONE) continue
                     val vc = clusters[i]
                     val w = vc.width
-                    val h = vc.subLayout.size.height.toFloat()
+                    val h =
+                        vc.subLayout.size.height
+                            .toFloat()
                     val rtl = statics.isRtlLine[i]
                     val letters = bst.letterCount[i]
                     val edgeLen = SWIPE_EDGE * letters
@@ -729,7 +731,10 @@ internal fun BraccatoWordAnimation(
                                         if (p < WOBBLE_PEAK_OFFSET) {
                                             WOBBLE_LIFT_PEAK_EM * (p / WOBBLE_PEAK_OFFSET)
                                         } else if (p < WOBBLE_SETTLE_OFFSET) {
-                                            val v = BraccatoEaseInOut.transform((p - WOBBLE_PEAK_OFFSET) / (WOBBLE_SETTLE_OFFSET - WOBBLE_PEAK_OFFSET))
+                                            val v =
+                                                BraccatoEaseInOut.transform(
+                                                    (p - WOBBLE_PEAK_OFFSET) / (WOBBLE_SETTLE_OFFSET - WOBBLE_PEAK_OFFSET),
+                                                )
                                             WOBBLE_LIFT_PEAK_EM + (WOBBLE_LIFT_SETTLE_EM - WOBBLE_LIFT_PEAK_EM) * v
                                         } else {
                                             val u = (p - WOBBLE_SETTLE_OFFSET) / (1f - WOBBLE_SETTLE_OFFSET)
@@ -742,7 +747,10 @@ internal fun BraccatoWordAnimation(
                                         wobbleTx = WOBBLE_TRANSLATE_EM * fontSizePx * u
                                         wobbleSx = 1f + (WOBBLE_SCALE_X - 1f) * u
                                     } else if (p < WOBBLE_SETTLE_OFFSET) {
-                                        val v = BraccatoEaseInOut.transform((p - WOBBLE_PEAK_OFFSET) / (WOBBLE_SETTLE_OFFSET - WOBBLE_PEAK_OFFSET))
+                                        val v =
+                                            BraccatoEaseInOut.transform(
+                                                (p - WOBBLE_PEAK_OFFSET) / (WOBBLE_SETTLE_OFFSET - WOBBLE_PEAK_OFFSET),
+                                            )
                                         wobbleTx = WOBBLE_TRANSLATE_EM * fontSizePx * (1f - v)
                                         wobbleSx = WOBBLE_SCALE_X + (1f - WOBBLE_SCALE_X) * v
                                     }
@@ -766,7 +774,12 @@ internal fun BraccatoWordAnimation(
                         if (!glowLayerOpen) {
                             glowLayerPaint.alpha = (GLOW_COLOR_ALPHA * litOpacity).coerceIn(0f, 1f)
                             drawContext.canvas.saveLayer(
-                                Rect(-glowRadiusPx * 3f, -glowRadiusPx * 3f, size.width + glowRadiusPx * 3f, size.height + glowRadiusPx * 3f),
+                                Rect(
+                                    -glowRadiusPx * 3f,
+                                    -glowRadiusPx * 3f,
+                                    size.width + glowRadiusPx * 3f,
+                                    size.height + glowRadiusPx * 3f,
+                                ),
                                 glowLayerPaint,
                             )
                             glowLayerOpen = true
