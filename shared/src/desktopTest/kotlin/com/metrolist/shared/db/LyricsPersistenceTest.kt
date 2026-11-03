@@ -743,7 +743,7 @@ class LyricsPersistenceTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun firstFetchAndRefetchWaitForLyprioBeforeCachingFallback() =
+    fun firstFetchAndRefetchWaitForLyprioWithoutRequestingFallbacks() =
         runTest {
             val path = Files.createTempFile("metrolist-lyrics-pending-quality", ".db")
             Files.deleteIfExists(path)
@@ -779,9 +779,9 @@ class LyricsPersistenceTest {
                     assertEquals(word, database.dao().cachedLyrics("video")?.lyrics)
                     assertEquals(425, repository.getLyricsOffset("video"))
                 }
-                assertEquals(providers + providers, calls)
+                assertEquals(listOf(LyricsProvider.LYPRIO, LyricsProvider.LYPRIO), calls)
                 assertEquals(word, repository.getLyrics("video", "Song", "Artist", null, preferredProviders = providers)?.lyrics)
-                assertEquals(providers + providers, calls)
+                assertEquals(listOf(LyricsProvider.LYPRIO, LyricsProvider.LYPRIO), calls)
             } finally {
                 client.close()
                 database.close()
@@ -821,12 +821,12 @@ class LyricsPersistenceTest {
                                     when (provider) {
                                         LyricsProvider.LYPRIO -> {
                                             delay(4_000.milliseconds)
+                                            if (writeDuringFetch) database.dao().saveLyrics(cached)
                                             lyprioCompleted = true
                                             LyricsWithProvider(line, "Lyprio")
                                         }
 
                                         LyricsProvider.LRCLIB -> {
-                                            if (writeDuringFetch) database.dao().saveLyrics(cached)
                                             LyricsWithProvider(word, "LrcLib")
                                         }
 

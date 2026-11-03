@@ -28,10 +28,7 @@ import com.metrolist.shared.utils.getSystemLanguage
 import com.metrolist.shared.utils.systemCountryCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -406,44 +403,16 @@ class LyricsRepository(
             }
         }
 
-        coroutineScope {
-            var pendingLyprio: Deferred<ProviderLyricsFetch>? = null
-            try {
-                for ((fetchIndex, provider) in fetchOrder.withIndex()) {
-                    val index = providers.indexOf(provider).takeIf { it >= 0 } ?: Int.MAX_VALUE
-                    currentCoroutineContext().ensureActive()
-                    if (finalResult != null && index >= bestProviderIndex) continue
-                    val fetch =
-                        if (provider == LyricsProvider.LYPRIO && fetchIndex < fetchOrder.lastIndex) {
-                            // The grace timeout starts fallbacks without discarding a pending higher-priority result.
-                            val deferred =
-                                async {
-                                    fetchProviderLyrics(
-                                        lookupVideoId,
-                                        title,
-                                        artist,
-                                        duration,
-                                        album,
-                                        provider,
-                                        isVideoContext = isVideoContext,
-                                    )
-                                }
-                            pendingLyprio = deferred
-                            withTimeoutOrNull(AUTOMATIC_LYPRIO_GRACE_MS.milliseconds) { deferred.await() }
-                                ?.also { pendingLyprio = null } ?: ProviderLyricsFetch()
-                        } else {
-                            fetchProviderLyrics(lookupVideoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
-                        }
-                    acceptFetch(fetch, index)
-                    if (finalResult != null &&
-                        fetchOrder.drop(fetchIndex + 1).none { providerPriority(it.name, providers) < bestProviderIndex }
-                    ) {
-                        break
-                    }
-                }
-                pendingLyprio?.await()?.let { acceptFetch(it, providers.indexOf(LyricsProvider.LYPRIO)) }
-            } finally {
-                pendingLyprio?.cancel()
+        for ((fetchIndex, provider) in fetchOrder.withIndex()) {
+            val index = providers.indexOf(provider).takeIf { it >= 0 } ?: Int.MAX_VALUE
+            currentCoroutineContext().ensureActive()
+            if (finalResult != null && index >= bestProviderIndex) continue
+            val fetch = fetchProviderLyrics(lookupVideoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+            acceptFetch(fetch, index)
+            if (finalResult != null &&
+                fetchOrder.drop(fetchIndex + 1).none { providerPriority(it.name, providers) < bestProviderIndex }
+            ) {
+                break
             }
         }
 
@@ -1407,7 +1376,6 @@ class LyricsRepository(
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
         const val PROVIDER_RESULTS_CONCURRENCY = 12
-        const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L
         const val NEGATIVE_CACHE_TTL_MS = 7 * 24 * 60 * 60_000L
     }
 }
