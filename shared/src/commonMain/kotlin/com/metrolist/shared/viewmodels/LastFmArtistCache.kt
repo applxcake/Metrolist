@@ -54,30 +54,44 @@ class LastFmArtistCache internal constructor(
     // A bio stored under another content language stays hidden until a refresh replaces it.
     private fun CachedLastFmArtist.current() = if (language == contentLanguage()) data else data.copy(summary = null)
 
-    /** Fetches metadata and the first photo page at most daily, including empty or blocked results. */
+    /** Refreshes a matched artist daily; a failed scrape keeps the previous photos available for retry. */
     suspend fun refresh(
         artistId: String,
         artistName: String,
+        catalogTitles: List<String>,
         client: HttpClient = GlobalInnerTube.client,
     ) = refreshLock.withLock {
         val cached = entries.value[artistId]
         val language = contentLanguage()
-        val isRecent = cached != null && cached.fetchedAtMillis > 0 && now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
+        val isRecent =
+            cached != null && cached.data.photos.isNotEmpty() && cached.fetchedAtMillis > 0 &&
+                now() - cached.fetchedAtMillis < REFRESH_INTERVAL.inWholeMilliseconds
         if (isRecent && cached.language == language) return@withLock
-        val info = LastFM.getArtistInfo(client, artistName, language)
-        val audience = LastFM.parseArtistAudience(info)
+        val matched = LastFM.getMatchedArtist(client, artistName, catalogTitles, language) ?: return@withLock
+        val audience = LastFM.parseArtistAudience(matched.info, matched.page)
+        val fallbackPhotos = listOfNotNull(LastFM.parseArtistImage(matched.info), matched.page?.avatarUrl)
+
+        fun toPhotos(vararg sources: List<String>) =
+            mergeLastFmArtistPhotos(*sources).map { ArtistPhoto(it, LastFM.photoPageUrl(artistName, it)) }
         val metadata =
             LastFmArtistData(
+                photos =
+                    cached
+                        ?.data
+                        ?.photos
+                        .orEmpty()
+                        .ifEmpty { toPhotos(fallbackPhotos) },
                 tags = audience.genres,
-                summary = LastFM.parseArtistBio(info, language = language),
+                summary = LastFM.parseArtistBio(matched.info, matched.page, language),
                 listeners = audience.listeners,
                 scrobbles = audience.scrobbles,
                 similarArtists = audience.similarArtists,
             )
         store(artistId, metadata, 0, language)
-        val photos = LastFM.getArtistPhotos(client, artistName, language).map(::ArtistPhoto)
-        // Empty and blocked galleries also back off for a day.
-        store(artistId, metadata.copy(photos = photos), now(), language)
+        val photos = LastFM.getArtistPhotos(client, artistName, language)
+        if (photos.isNotEmpty()) {
+            store(artistId, metadata.copy(photos = toPhotos(photos, fallbackPhotos)), now(), language)
+        }
     }
 
     private fun store(

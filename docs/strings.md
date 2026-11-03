@@ -40,7 +40,7 @@ Use `--missing-report /tmp/missing-translations.json` to list missing keys per l
 
 ## Translation provenance
 
-Part of the locale data was originally imported from the official Metrolist Android app at the revision recorded in [translation-attribution.md](translation-attribution.md). These translations and KMP contributions now live directly in the shared catalogs and are maintained in Weblate. There is no import or locale-generation step, and no separate translation table.
+Part of the locale data was originally imported from the official Metrolist Android app at the revision recorded in [translation-attribution.md](translation-attribution.md). These translations and KMP contributions now live directly in the shared catalogs and are maintained in Weblate. Builds read the shared catalogs directly, without an import or locale-generation step. The restored photo viewer also lists its six KMP-only keys in `scripts/kmp_only_base_strings.xml`; `scripts/kmp_translations.json` records explicit null entries for every locale and contains no translations.
 
 Keep the source-revision headers in imported locale files and the attribution notice when updating or redistributing translations. They record the original contributors and license.
 

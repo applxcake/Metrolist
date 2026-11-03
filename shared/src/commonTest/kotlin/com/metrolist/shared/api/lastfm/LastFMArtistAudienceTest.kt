@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lastfm
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -13,12 +14,13 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LastFMArtistAudienceTest {
     @Test
-    fun blockedGalleriesSkipPhotosWithoutFallbackOrPagination() =
+    fun blockedGalleriesTryTheOverviewWithoutPagination() =
         runTest {
             for (status in listOf(
                 HttpStatusCode.OK,
@@ -27,19 +29,20 @@ class LastFMArtistAudienceTest {
                 HttpStatusCode.ServiceUnavailable,
                 HttpStatusCode(600, "Challenge"),
             )) {
-                var requests = 0
+                val requests = mutableListOf<HttpRequestData>()
                 HttpClient(
                     MockEngine { request ->
-                        requests++
-                        assertEquals("/music/Artist/+images", request.url.encodedPath)
-                        assertEquals("de", request.headers[HttpHeaders.AcceptLanguage])
-                        assertTrue(request.headers[HttpHeaders.UserAgent].orEmpty().startsWith("Mozilla/5.0"))
-                        assertTrue(request.headers[HttpHeaders.Accept].orEmpty().contains("text/html"))
+                        requests += request
                         respond("<title>Client Challenge</title>", status)
                     },
                 ).use { client ->
-                    assertTrue(LastFM.getArtistPhotos(client, "Artist", "de").isEmpty())
-                    assertEquals(1, requests)
+                    assertTrue(LastFM.getArtistPhotos(client, "Artist", "de", renderPage = null).isEmpty())
+                    assertEquals(listOf("/music/Artist/+images", "/music/Artist"), requests.map { it.url.encodedPath })
+                    requests.forEach { request ->
+                        assertEquals("de", request.headers[HttpHeaders.AcceptLanguage])
+                        assertTrue(request.headers[HttpHeaders.UserAgent].orEmpty().startsWith("Mozilla/5.0"))
+                        assertTrue(request.headers[HttpHeaders.Accept].orEmpty().contains("text/html"))
+                    }
                 }
             }
         }
@@ -75,6 +78,31 @@ class LastFMArtistAudienceTest {
         assertEquals(toFullResolution(valid), photos.first())
         assertEquals(photos.size, photos.distinct().size)
         assertTrue(photos.all { it.startsWith("https://lastfm-img.freetls.fastly.net/i/u/ar0/photo") })
+    }
+
+    @Test
+    fun catalogMatchRequiresSharedTitles() {
+        val youTube = listOf("Smells Like Teen Spirit (Remastered)", "Come As You Are", "Nevermind")
+
+        assertTrue(LastFM.catalogsMatch(youTube, listOf("smells like teen spirit", "Come as You Are - 2021 Remaster")))
+        assertFalse(LastFM.catalogsMatch(youTube, listOf("Smells Like Teen Spirit", "Unrelated Song")))
+        assertTrue(LastFM.catalogsMatch(listOf("Only Single [feat. Someone]"), listOf("Only Single", "Other")))
+        assertFalse(LastFM.catalogsMatch(youTube, emptyList()))
+        assertFalse(LastFM.catalogsMatch(emptyList(), youTube))
+    }
+
+    @Test
+    fun scrapedCatalogTitlesOnlyIncludeTheArtistsOwnTracksAndAlbums() {
+        val html =
+            """
+            <a href="/music/Some+Artist/_/First+Song">
+            <a href="/music/Some+Artist/Debut%3A+Album">
+            <a href="/music/Some+Artist/+wiki">
+            <a href="/music/Other+Artist/_/Not+Theirs">
+            <a href="/music/Some+Artist">
+            """.trimIndent()
+
+        assertEquals(listOf("First Song", "Debut: Album"), LastFM.extractCatalogTitles(html, "Some Artist"))
     }
 
     @Test

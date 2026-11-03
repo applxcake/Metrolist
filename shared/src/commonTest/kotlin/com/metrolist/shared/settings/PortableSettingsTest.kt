@@ -374,19 +374,16 @@ class PortableSettingsTest {
 
     @Test
     fun lastFmCachesStayOutOfBackups() {
-        val backing =
-            FakeSettings().apply {
-                putInt("settingsMigrationVersion", 13)
-                putString("lastFmPhotoCacheJson", """{"photo":{}}""")
-            }
+        val backing = FakeSettings()
         val settings = Settings(backing)
         settings.lastFmArtistCacheJson = """{"artist":{}}"""
-        assertFalse(backing.hasKey("lastFmPhotoCacheJson"))
+        settings.lastFmPhotoCacheJson = """{"photo":{}}"""
 
         val keys = settings.exportBackupSettings().entries.map { it.key }
 
         assertFalse(LastFmArtistCacheJsonKey in keys)
         assertFalse("lastFmPhotoCacheJson" in keys)
+        assertEquals(settings.lastFmPhotoCacheJson, Settings(backing).lastFmPhotoCacheJson)
     }
 }
 

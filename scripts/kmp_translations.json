@@ -1,0 +1,468 @@
+{
+  "resources": [
+    "artist_photo_position",
+    "artist_photo_view_on_lastfm",
+    "artist_photo_open_original",
+    "artist_photo_uploaded",
+    "artist_photo_view_author",
+    "artist_photo_details_unavailable"
+  ],
+  "translations": {
+    "values-ar": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-b+hi+Latn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-be": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bg": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bn-rIN": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-bs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ca": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-cs": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-da": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-de": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-el": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-en": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-en-rCA": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-es": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-es-rUS": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-et": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fa": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fil": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-fr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-hu": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-in": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-it": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-iw": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ja": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ko": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-lt": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-lv": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ml": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ms": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nb-rNO": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ne": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-nn": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pa": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pt": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-pt-rBR": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ro": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ru": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-si": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sk": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sl": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-sv": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ta": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-te": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-th": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-tr": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-uk": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-ur": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-vi": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-zh-rCN": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "values-zh-rTW": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

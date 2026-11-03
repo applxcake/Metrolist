@@ -9,7 +9,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 
 class SettingsBatchTest {
     @Test
-    fun migratedStartupDoesNotWriteAndObsoleteKeysAreRemovedInOneBatch() {
+    fun migratedStartupPreservesPhotoCacheAndBatchesObsoleteKeyRemoval() {
         val backing = MapSettings()
         Settings(backing)
         var batches = 0
@@ -40,7 +40,7 @@ class SettingsBatchTest {
         assertEquals(KeepScreenOnMode.PLAYER_AND_LYRICS, migrated.keepScreenOnMode)
         assertEquals(1, batches)
         assertEquals(0, removals)
-        assertFalse(backing.hasKey("lastFmPhotoCacheJson"))
+        assertEquals("{}", backing.getStringOrNull("lastFmPhotoCacheJson"))
         assertFalse(backing.hasKey("keepScreenOn"))
         assertFalse(backing.hasKey("listenTogetherPairedRoomCode"))
         assertFalse(backing.hasKey("deviceConnectRequireApproval"))

@@ -4,11 +4,14 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +42,13 @@ internal fun visibleArtistSections(
         artistInfo?.let { put("header", listOf(it)) }
     }
 }
+
+/** Song, video and release titles on a YouTube Music artist page, used to confirm Last.fm matches. */
+fun artistCatalogTitles(sections: Map<String, List<YTItem>>): List<String> =
+    sections.values
+        .flatten()
+        .filter { it is SongItem || it is AlbumItem }
+        .map(YTItem::title)
 
 class ArtistViewModel(
     private val artistId: String?,
@@ -102,7 +112,7 @@ class ArtistViewModel(
                 loadItemMetadata(filteredSections.values.flatten().filter { it.id in metadataToReload })
                 val artistName = artistInfo?.title
                 if (artistName != null) {
-                    observeLastFmMetadata(artistInfo.id)
+                    fetchLastFmMetadata(artistInfo.id, artistName, artistCatalogTitles(artistPage.sections))
                     fetchAppleMusicArtwork(artistName)
                 }
             } catch (e: CancellationException) {
@@ -137,7 +147,7 @@ class ArtistViewModel(
         val state = _uiState.value
         val artist = state.artistInfo ?: return
         if (lastFmLanguage != LastFmArtistCache.shared.currentLanguage()) {
-            observeLastFmMetadata(artist.id)
+            fetchLastFmMetadata(artist.id, artist.title, artistCatalogTitles(state.unfilteredSections))
         }
     }
 
@@ -209,7 +219,11 @@ class ArtistViewModel(
             }
     }
 
-    private fun observeLastFmMetadata(cacheId: String) {
+    private fun fetchLastFmMetadata(
+        cacheId: String,
+        artistName: String,
+        catalogTitles: List<String>,
+    ) {
         val cache = LastFmArtistCache.shared
         lastFmLanguage = cache.currentLanguage()
         lastFmCacheJob?.cancel()
@@ -217,10 +231,20 @@ class ArtistViewModel(
             scope.launch(Dispatchers.Default) {
                 cache.artist(cacheId).filterNotNull().collect { data ->
                     _uiState.update {
-                        it.copy(lastFmPhotoUrl = data.photos.firstOrNull()?.url, lastFmBio = data.summary)
+                        it.copy(lastFmPhotoUrl = data.photos.firstOrNull()?.url ?: it.lastFmPhotoUrl, lastFmBio = data.summary)
                     }
                 }
             }
+        scope.launch(Dispatchers.Default) {
+            Logger.d(TAG, "metadata load start artistId=$artistId")
+            try {
+                cache.refresh(cacheId, artistName, catalogTitles)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(TAG, "metadata load failed artistId=$artistId type=${e::class.simpleName ?: "unknown"}", e)
+            }
+        }
     }
 
     data class ArtistUiState(
@@ -243,5 +267,9 @@ class ArtistViewModel(
             sectionBrowseIds.keys.filterTo(mutableSetOf()) { title ->
                 sectionBrowseIds[title]?.first != null && (title !in sectionContinuations || sectionContinuations[title] != null)
             }
+    }
+
+    private companion object {
+        const val TAG = "ArtistViewModel"
     }
 }

@@ -10,6 +10,7 @@ import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -69,6 +70,7 @@ import androidx.compose.runtime.HostDefaultKey
 import androidx.compose.runtime.HostDefaultProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LocalHostDefaultProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -351,7 +353,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun MetrolistApp(
     navigationSaveKey: String,
@@ -717,6 +719,7 @@ fun MetrolistApp(
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         val shouldShowMiniPlayer = hasMedia
+        val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
@@ -1257,6 +1260,7 @@ fun MetrolistApp(
                             LocalContentObscured provides (isInPipMode || contentObscured),
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
+                            LocalImmersiveContent provides immersiveContent,
                         ) {
                             MetrolistNavigationScaffold(
                                 navigator = navigator,
@@ -1577,7 +1581,7 @@ fun MetrolistApp(
                                             Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
                                         },
                                     ).zIndex(
-                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer) {
+                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer || immersiveContent.value) {
                                             -1f
                                         } else {
                                             1f
@@ -2316,12 +2320,14 @@ fun getEntryProvider(
         }
 
         entry<Screen.AboutArtist>(metadata = navTabMetadata) { aboutArtist ->
-            AboutArtistScreen(
-                artistId = aboutArtist.id,
-                artistName = aboutArtist.name,
-                initialInfo = aboutArtist.artist,
-                onBackClick = { navigator.goBack() },
-            )
+            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
+                AboutArtistScreen(
+                    artistId = aboutArtist.id,
+                    artistName = aboutArtist.name,
+                    initialInfo = aboutArtist.artist,
+                    onBackClick = { navigator.goBack() },
+                )
+            }
         }
 
         entry<Screen.Integrations>(metadata = navTabMetadata) {
@@ -2512,3 +2518,6 @@ private fun NavigationContentProvider(
 ) {
     CompositionLocalProvider(LocalMiniPlayerBottomInset provides miniPlayerInset(), *values, content = content)
 }
+
+/** Set while a screen shows full-screen media; the player sheet then drops behind the content so it is covered. */
+val LocalImmersiveContent = staticCompositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }

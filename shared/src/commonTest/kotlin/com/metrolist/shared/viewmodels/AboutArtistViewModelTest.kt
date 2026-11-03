@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
@@ -17,7 +18,7 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class AboutArtistViewModelTest {
     @Test
-    fun reopeningBacksOffOfflineLoadsAndClearsABiographyInAnotherLanguage() =
+    fun reopeningRetriesOfflineLoadsAndClearsABiographyInAnotherLanguage() =
         runTest {
             var now = 1L
             var online = false
@@ -31,7 +32,7 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, { now }, { language }),
                     )
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
                 assertNull(
                     viewModel.uiState.value.lastFmData
@@ -40,7 +41,7 @@ class AboutArtistViewModelTest {
                 assertFalse(viewModel.uiState.value.isLoading)
                 online = true
                 now += 24 * 60 * 60 * 1_000L
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
                 assertEquals(
                     "Biography",
@@ -48,7 +49,7 @@ class AboutArtistViewModelTest {
                         ?.summary,
                 )
                 language = "de"
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 assertNull(
                     viewModel.uiState.value.lastFmData
                         ?.summary,
@@ -89,13 +90,13 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, contentLanguage = { language }),
                     )
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
                 assertEquals(1, requests)
                 language = "de"
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
                 assertEquals(1, cancellations)
                 assertEquals(2, requests)
@@ -122,7 +123,7 @@ class AboutArtistViewModelTest {
                         client,
                         LastFmArtistCache({ "{}" }, {}, contentLanguage = { "en" }),
                     )
-                viewModel.load()
+                viewModel.load(listOf("Song"))
                 runCurrent()
                 assertFalse(viewModel.uiState.value.isLoading)
                 assertEquals(
@@ -144,4 +145,15 @@ class AboutArtistViewModelTest {
                 )
             }
         }
+
+    @Test
+    fun artistPhotosMergeGalleryAndFallbackSources() {
+        assertEquals(
+            listOf("gallery", "fallback"),
+            mergeLastFmArtistPhotos(
+                listOf("gallery", "", "https://example.com/$LASTFM_PLACEHOLDER_HASH.jpg"),
+                listOf("gallery", "fallback"),
+            ),
+        )
+    }
 }

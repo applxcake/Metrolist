@@ -84,6 +84,7 @@ import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KeepPausedOnSongChangeKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastFmArtistCacheJsonKey
+import com.metrolist.shared.constants.LastFmPhotoCacheJsonKey
 import com.metrolist.shared.constants.LastLibraryRefreshAccountKey
 import com.metrolist.shared.constants.LastLibraryRefreshEpochKey
 import com.metrolist.shared.constants.LastRemoteLibraryItemKeysJsonKey
@@ -203,7 +204,6 @@ class Settings(
             settings.putInt("keepScreenOnMode", KeepScreenOnMode.PLAYER_AND_LYRICS.ordinal)
         }
         settings.removeExisting(
-            "lastFmPhotoCacheJson",
             "keepScreenOn",
             "listenTogetherPairedRoomCode",
             "listenTogetherAutoJoinPairedRoom",
@@ -566,6 +566,7 @@ class Settings(
     var artistIconSource by preference("YOUTUBE")
     var artistCustomBannersJson by preference("{}")
     var lastFmArtistCacheJson by preference(LastFmArtistCacheJsonKey, "{}")
+    var lastFmPhotoCacheJson by preference(LastFmPhotoCacheJsonKey, "{}")
 
     var listenBrainzToken by preference("")
     var listenBrainzUsername by preference("")
@@ -1258,7 +1259,7 @@ class Settings(
                     "playbackClientHealthJson",
                     "appleMusicArtistCacheJson",
                     LastFmArtistCacheJsonKey,
-                    "lastFmPhotoCacheJson",
+                    LastFmPhotoCacheJsonKey,
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1

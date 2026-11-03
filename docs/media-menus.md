@@ -25,7 +25,7 @@ The Swift iOS host does not define separate media context menus. It mounts `Mobi
 
 Desktop menu hosts capture presses with the shared `contextMenuAnchor` modifier, which converts local pointer positions to window coordinates before child click handlers run. Every menu state opened by a host must use that capture, including separate header and item states. Artist shelves share one item state for songs, videos, albums, playlists, related artists, podcasts and episodes.
 
-About Artist photos are display-only carousel items. They do not open a viewer or expose share, download or photo-details menus on Android, desktop or iOS.
+On Android and desktop, About Artist photos open a full-screen viewer with Share and Download actions and a link to the photo's Last.fm page when available. These actions belong to the viewer. The shared iOS host retains gallery-only behavior.
 
 ## Collection headers
 
