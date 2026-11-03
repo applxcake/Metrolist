@@ -42,6 +42,8 @@ data class PlaybackUiState(
     val isAudioProcessingAvailable: Boolean = true,
     val playbackSpeed: Float = 1f,
     val playbackResource: PlaybackResource? = null,
+    val playbackPitch: Float = 1f,
+    val isPitchProcessingAvailable: Boolean = true,
 ) {
     val currentPlaybackResource: PlaybackResource?
         get() = playbackResource?.takeIf { it.videoId == currentSong?.id }

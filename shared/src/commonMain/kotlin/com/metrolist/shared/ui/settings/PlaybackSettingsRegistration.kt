@@ -145,18 +145,16 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                     checked = settings.seekExtraSeconds,
                 ) { settings.seekExtraSeconds = it }
             }
-            if (host.platform != SettingsPlatform.IOS) {
-                switch(
-                    id = "varispeed",
-                    title = stringResource(Res.string.varispeed),
-                    description = stringResource(Res.string.varispeed_description),
-                    checked = settings.varispeed,
-                ) { enabled ->
-                    settings.varispeed = enabled
-                    if (enabled) {
-                        settings.playbackPitch = settings.playbackSpeed
-                        host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
-                    }
+            switch(
+                id = "varispeed",
+                title = stringResource(Res.string.varispeed),
+                description = stringResource(Res.string.varispeed_description),
+                checked = settings.varispeed,
+            ) { enabled ->
+                settings.varispeed = enabled
+                if (enabled) {
+                    settings.playbackPitch = settings.playbackSpeed
+                    host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
                 }
             }
             if (host.platform == SettingsPlatform.ANDROID) {

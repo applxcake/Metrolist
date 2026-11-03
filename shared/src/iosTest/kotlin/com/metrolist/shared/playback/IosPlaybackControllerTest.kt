@@ -102,6 +102,37 @@ class IosPlaybackControllerTest {
     private val originalDecodeDispatcher = responseDecodeDispatcher
 
     @Test
+    fun tempoAndPitchPersistIndependentlyAndVarispeedLinksUpdates() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
+            val player = MusicPlayer()
+            val controllerScope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+            val controller = IosPlaybackController(player, fileResolver, database, controllerScope)
+            try {
+                controller.setPlaybackSpeed(1.25f)
+                controller.setPlaybackPitch(0.75f)
+                assertEquals(1.25f, Settings.shared.playbackSpeed)
+                assertEquals(0.75f, Settings.shared.playbackPitch)
+                assertEquals(1.25f, player.playbackSpeed.value)
+                assertEquals(0.75f, player.playbackPitch.value)
+                controller.setPlaybackSpeed(Float.NaN)
+                controller.setPlaybackPitch(Float.NEGATIVE_INFINITY)
+                assertEquals(1.25f, Settings.shared.playbackSpeed)
+                assertEquals(0.75f, Settings.shared.playbackPitch)
+                Settings.shared.varispeed = true
+                controller.setPlaybackSpeed(1.5f)
+                assertEquals(1.5f, Settings.shared.playbackSpeed)
+                assertEquals(1.5f, Settings.shared.playbackPitch)
+                assertEquals(1.5f, player.playbackPitch.value)
+            } finally {
+                controllerScope.cancel()
+                player.release()
+                database.close()
+            }
+        }
+
+    @Test
     fun idleQueueInsertionsSelectTheFirstSongWithoutStartingPlayback() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

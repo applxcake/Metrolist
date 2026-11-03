@@ -26,6 +26,7 @@ import com.metrolist.shared.ui.playback.PlaybackError
 import com.metrolist.shared.ui.playback.PlaybackUiState
 import com.metrolist.shared.ui.playback.isQualifiedLocalPlay
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -205,6 +206,10 @@ internal class IosPlaybackController(
             )
         }.combine(player.playbackSpeed) { state, speed ->
             state.copy(playbackSpeed = speed)
+        }.combine(player.playbackPitch) { state, pitch ->
+            state.copy(playbackPitch = pitch)
+        }.combine(player.isPitchProcessingAvailable) { state, available ->
+            state.copy(isPitchProcessingAvailable = available)
         }.combine(player.isWaitingToPlay) { state, waiting ->
             state.copy(isLoading = waiting && state.isPlaying)
         }
@@ -877,7 +882,17 @@ internal class IosPlaybackController(
     }
 
     override fun setPlaybackSpeed(speed: Float) {
-        if (!inListenTogether) player.setPlaybackSpeed(speed)
+        if (inListenTogether) return
+        val normalized = normalizePlaybackTempo(speed) ?: return
+        Settings.shared.playbackSpeed = normalized
+        player.setPlaybackSpeed(normalized)
+        if (Settings.shared.varispeed) setPlaybackPitch(normalized)
+    }
+
+    override fun setPlaybackPitch(pitch: Float) {
+        val normalized = normalizePlaybackTempo(pitch) ?: return
+        Settings.shared.playbackPitch = normalized
+        player.setPlaybackPitch(normalized)
     }
 
     override fun startRadio(song: SongItem) {

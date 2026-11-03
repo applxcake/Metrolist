@@ -5,6 +5,7 @@ import com.metrolist.shared.equalizer.EqualizerProfiles
 import com.metrolist.shared.equalizer.MAX_AUDIO_BOOST_DB
 import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
+import com.metrolist.shared.utils.Logger
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.COpaquePointerVar
 import kotlinx.cinterop.CPointer
@@ -21,6 +22,7 @@ import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.set
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.value
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVAssetTrack
@@ -46,10 +48,13 @@ import platform.MediaToolbox.MTAudioProcessingTapRef
 import platform.MediaToolbox.MTAudioProcessingTapRefVar
 import platform.MediaToolbox.kMTAudioProcessingTapCallbacksVersion_0
 import platform.MediaToolbox.kMTAudioProcessingTapCreationFlag_PreEffects
+import platform.MediaToolbox.kMTAudioProcessingTapFlag_StartOfStream
 import platform.darwin.OSStatus
 
 internal class IosAudioTapState(
     val normalizationGain: StateFlow<Float>,
+    val pitch: StateFlow<Float>,
+    val pitchAvailable: MutableStateFlow<Boolean>,
 ) {
     var sampleRate = 0
     var channelCount = 0
@@ -57,6 +62,7 @@ internal class IosAudioTapState(
     var supportsFloat32 = false
     var samples = FloatArray(0)
     var equalizer: ParametricEqualizer? = null
+    var pitchUnit: IosPitchAudioUnit? = null
 
     fun process(sampleCount: Int) {
         val eq = equalizer ?: return
@@ -76,16 +82,20 @@ internal fun installIosAudioProcessingTap(
     asset: AVAsset,
     item: AVPlayerItem,
     normalizationGain: StateFlow<Float>,
+    pitch: StateFlow<Float>,
+    pitchAvailable: MutableStateFlow<Boolean>,
     onReady: (Boolean) -> Unit,
 ) {
     asset.loadTracksWithMediaType(AVMediaTypeAudio) { tracks, error ->
         val track = tracks?.firstOrNull() as? AVAssetTrack
         if (error != null || track == null) {
+            pitchAvailable.value = false
             onReady(false)
             return@loadTracksWithMediaType
         }
         val tap =
-            createIosAudioProcessingTap(normalizationGain) ?: run {
+            createIosAudioProcessingTap(normalizationGain, pitch, pitchAvailable) ?: run {
+                pitchAvailable.value = false
                 onReady(false)
                 return@loadTracksWithMediaType
             }
@@ -100,8 +110,12 @@ internal fun installIosAudioProcessingTap(
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun createIosAudioProcessingTap(normalizationGain: StateFlow<Float>): MTAudioProcessingTapRef? {
-    val state = IosAudioTapState(normalizationGain)
+private fun createIosAudioProcessingTap(
+    normalizationGain: StateFlow<Float>,
+    pitch: StateFlow<Float>,
+    pitchAvailable: MutableStateFlow<Boolean>,
+): MTAudioProcessingTapRef? {
+    val state = IosAudioTapState(normalizationGain, pitch, pitchAvailable)
     val stableState = StableRef.create(state)
     return memScoped {
         val callbacks = alloc<MTAudioProcessingTapCallbacks>()
@@ -140,7 +154,9 @@ private fun initializeIosAudioTap(
 
 @OptIn(ExperimentalForeignApi::class)
 private fun finalizeIosAudioTap(tap: MTAudioProcessingTapRef?) {
-    MTAudioProcessingTapGetStorage(tap)?.asStableRef<IosAudioTapState>()?.dispose()
+    val reference = MTAudioProcessingTapGetStorage(tap)?.asStableRef<IosAudioTapState>() ?: return
+    reference.get().pitchUnit?.close()
+    reference.dispose()
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -160,11 +176,25 @@ private fun prepareIosAudioTap(
     state.supportsFloat32 = format.mBitsPerChannel == 32u && format.mFormatFlags and kAudioFormatFlagIsFloat != 0u
     state.samples = FloatArray(frames * channels)
     state.equalizer = ParametricEqualizer(state.sampleRate, channels)
+    state.pitchUnit?.close()
+    state.pitchUnit = null
+    state.pitchAvailable.value = false
+    if (state.supportsFloat32) {
+        state.pitchUnit =
+            IosPitchAudioUnit.create(processingFormat, frames) { count, buffers, framesOut, flagsOut ->
+                MTAudioProcessingTapGetSourceAudio(tap, count.toLong(), buffers, flagsOut, null, framesOut)
+            }
+        state.pitchAvailable.value = state.pitchUnit != null
+        if (state.pitchUnit == null) Logger.e("MusicPlayer", "Unable to initialize iOS pitch audio unit")
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 private fun unprepareIosAudioTap(tap: MTAudioProcessingTapRef?) {
     val state = audioTapState(tap) ?: return
+    state.pitchUnit?.close()
+    state.pitchUnit = null
+    state.pitchAvailable.value = false
     state.sampleRate = 0
     state.channelCount = 0
     state.maxFrames = 0
@@ -184,20 +214,28 @@ private fun processIosAudioTap(
     val buffers = bufferListInOut ?: return
     val framesOut = numberFramesOut ?: return
     val sourceFlags = flagsOut ?: return
+    val state = audioTapState(tap) ?: return
+    val pitchUnit = state.pitchUnit
     val status: OSStatus =
-        MTAudioProcessingTapGetSourceAudio(
-            tap = tap,
-            numberFrames = numberFrames,
-            bufferListInOut = buffers,
-            flagsOut = sourceFlags,
-            timeRangeOut = null,
-            numberFramesOut = framesOut,
-        )
+        if (pitchUnit != null) {
+            val resetStatus = if (processingFlags and kMTAudioProcessingTapFlag_StartOfStream != 0u) pitchUnit.reset() else 0
+            if (resetStatus !=
+                0
+            ) {
+                resetStatus
+            } else {
+                pitchUnit.render(numberFrames.toInt(), buffers, state.pitch.value, framesOut, sourceFlags)
+            }
+        } else {
+            MTAudioProcessingTapGetSourceAudio(tap, numberFrames, buffers, sourceFlags, null, framesOut)
+        }
     if (status != 0) {
-        framesOut.pointed.value = 0
+        state.pitchAvailable.value = false
+        state.pitchUnit?.close()
+        state.pitchUnit = null
+        framesOut.pointed.value = 0L
         return
     }
-    val state = audioTapState(tap) ?: return
     val frames = framesOut.pointed.value.toInt()
     if (!state.supportsFloat32 || frames <= 0 || frames > state.maxFrames) return
     if (state.equalizer == null) return

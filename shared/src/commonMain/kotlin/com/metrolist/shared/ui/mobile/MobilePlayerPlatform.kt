@@ -28,8 +28,11 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
+import com.metrolist.shared.generated.resources.playback_pitch
 import com.metrolist.shared.generated.resources.playback_speed
 import com.metrolist.shared.generated.resources.sleep_timer
+import com.metrolist.shared.generated.resources.tempo_and_pitch
+import com.metrolist.shared.generated.resources.unavailable
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
@@ -164,7 +167,7 @@ internal class MobilePlayerPlatform(
         val playbackState by controller.state.collectAsState()
         val inRoom by listenTogether.isInRoom.collectAsState()
         var showEqualizer by remember { mutableStateOf(false) }
-        var showPlaybackSpeed by remember { mutableStateOf(false) }
+        var showTempoPitch by remember { mutableStateOf(false) }
         if (showEqualizer) {
             MetroEqDialog(
                 onDismiss = onDismiss,
@@ -172,22 +175,26 @@ internal class MobilePlayerPlatform(
             )
             return
         }
-        if (showPlaybackSpeed) {
+        if (showTempoPitch) {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(stringResource(Res.string.playback_speed)) },
+                title = { Text(stringResource(if (Settings.shared.varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch)) },
                 text = {
-                    TempoPitchControls(
-                        speed = playbackState.playbackSpeed,
-                        pitch = 1f,
-                        onSpeedChange = {
-                            Settings.shared.playbackSpeed = it
-                            controller.setPlaybackSpeed(it)
-                        },
-                        onPitchChange = null,
-                        speedEnabled = !inRoom,
-                        onDone = onDismiss,
-                    )
+                    Column {
+                        if (!playbackState.isPitchProcessingAvailable) {
+                            Text(stringResource(Res.string.playback_pitch))
+                            Text(stringResource(Res.string.unavailable))
+                        }
+                        TempoPitchControls(
+                            speed = playbackState.playbackSpeed,
+                            pitch = playbackState.playbackPitch,
+                            onSpeedChange = controller::setPlaybackSpeed,
+                            onPitchChange = if (playbackState.isPitchProcessingAvailable) controller::setPlaybackPitch else null,
+                            speedEnabled = !inRoom,
+                            varispeed = Settings.shared.varispeed,
+                            onDone = onDismiss,
+                        )
+                    }
                 },
                 confirmButton = {},
             )
@@ -231,7 +238,7 @@ internal class MobilePlayerPlatform(
                     additionalActions =
                         listOfNotNull(
                             equalizerMenuAction(onOpen = { showEqualizer = true }, showDescription = false),
-                            tempoPitchMenuAction(varispeed = true) { showPlaybackSpeed = true },
+                            tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
                             PlayerMenuAction(
                                 icon = MetrolistIcons.Outlined.Info,
                                 title = stringResource(Res.string.details),

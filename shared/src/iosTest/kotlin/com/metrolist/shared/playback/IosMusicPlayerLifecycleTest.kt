@@ -40,7 +40,7 @@ class IosMusicPlayerLifecycleTest {
         Settings.shared.audioBoostDb = 0f
         val gain = MutableStateFlow(playbackNormalizationGain(null, true, LoudnessLevel.BALANCED, -30.0))
         val tap =
-            IosAudioTapState(gain).apply {
+            IosAudioTapState(gain, MutableStateFlow(1f), MutableStateFlow(false)).apply {
                 sampleRate = 48_000
                 channelCount = 2
                 equalizer = ParametricEqualizer(sampleRate, channelCount)
@@ -58,6 +58,33 @@ class IosMusicPlayerLifecycleTest {
         tap.process(2)
         assertEquals(0.1f, tap.samples[0])
     }
+
+    @Test
+    fun tempoAndPitchRestoreIndependentlyAndRejectNonFiniteUpdates() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.playbackSpeed = 1.25f
+            Settings.shared.playbackPitch = 0.75f
+            val player = MusicPlayer { 1f }
+            try {
+                assertEquals(1.25f, player.playbackSpeed.value)
+                assertEquals(0.75f, player.playbackPitch.value)
+                player.setPlaybackSpeed(2f)
+                assertEquals(0.75f, player.playbackPitch.value)
+                player.setPlaybackPitch(0.5f)
+                assertEquals(2f, player.playbackSpeed.value)
+                player.setPlaybackSpeed(Float.NaN)
+                player.setPlaybackPitch(Float.POSITIVE_INFINITY)
+                assertEquals(2f, player.playbackSpeed.value)
+                assertEquals(0.5f, player.playbackPitch.value)
+                player.setPlaybackSpeed(1f)
+                player.setPlaybackPitch(1f)
+                assertEquals(1f, player.playbackSpeed.value)
+                assertEquals(1f, player.playbackPitch.value)
+            } finally {
+                player.release()
+            }
+        }
 
     @BeforeTest
     fun setUp() {

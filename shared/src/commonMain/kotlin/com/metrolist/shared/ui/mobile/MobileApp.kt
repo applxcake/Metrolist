@@ -1436,7 +1436,11 @@ fun MobileApp(
                                         },
                                         onFloatSettingChanged = { effect, value ->
                                             appRevision++
-                                            if (effect == SettingsChangeEffect.PLAYBACK_SPEED) playbackController.setPlaybackSpeed(value)
+                                            when (effect) {
+                                                SettingsChangeEffect.PLAYBACK_SPEED -> playbackController.setPlaybackSpeed(value)
+                                                SettingsChangeEffect.PLAYBACK_PITCH -> playbackController.setPlaybackPitch(value)
+                                                else -> Unit
+                                            }
                                         },
                                     ),
                                     Modifier

@@ -17,6 +17,7 @@ import com.metrolist.shared.storage.IosPlaybackCache
 import com.metrolist.shared.storage.IosPlaybackCapture
 import com.metrolist.shared.ui.playback.preferredPlaybackDurationMs
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.withFreshClientPlaybackNonce
 import kotlinx.cinterop.BetaInteropApi
@@ -27,6 +28,7 @@ import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
@@ -36,12 +38,15 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
@@ -60,6 +65,7 @@ import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFAudio.outputVolume
 import platform.AVFAudio.setActive
 import platform.AVFoundation.AVAsset
+import platform.AVFoundation.AVAudioTimePitchAlgorithmSpectral
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
@@ -75,6 +81,7 @@ import platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRa
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.CMTimeRangeValue
 import platform.AVFoundation.addPeriodicTimeObserverForInterval
+import platform.AVFoundation.audioTimePitchAlgorithm
 import platform.AVFoundation.automaticallyWaitsToMinimizeStalling
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
@@ -244,6 +251,14 @@ class MusicPlayer internal constructor(
     private var audioProcessingReady = true
     private var audioTapInstalled = false
     private var audioTapGain = MutableStateFlow(1f)
+    private val activePitchAvailability = MutableStateFlow(MutableStateFlow(false))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val isPitchProcessingAvailable: StateFlow<Boolean> =
+        activePitchAvailability
+            .flatMapLatest {
+                it
+            }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private data class PreparedPlayback(
         val song: SongItem,
@@ -256,6 +271,7 @@ class MusicPlayer internal constructor(
         var audioProcessingReady: Boolean = true,
         var audioTapInstalled: Boolean = false,
         val audioTapGain: MutableStateFlow<Float> = MutableStateFlow(1f),
+        val pitchAvailability: MutableStateFlow<Boolean> = MutableStateFlow(canUseIosAudioProcessingTap(resource, resource.url)),
         var observations: List<IosKeyValueObservation> = emptyList(),
         var positionObserver: Any? = null,
     ) {
@@ -274,6 +290,7 @@ class MusicPlayer internal constructor(
         val durationMs: Long,
         val audioTapInstalled: Boolean,
         val audioTapGain: MutableStateFlow<Float>,
+        val pitchAvailability: MutableStateFlow<Boolean>,
         val capture: IosPlaybackCapture?,
     )
 
@@ -302,8 +319,10 @@ class MusicPlayer internal constructor(
         applyPlaybackVolume()
     }
 
-    private val _playbackSpeed = MutableStateFlow(1f)
+    private val _playbackSpeed = MutableStateFlow(normalizePlaybackTempo(Settings.shared.playbackSpeed) ?: 1f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    private val _playbackPitch = MutableStateFlow(normalizePlaybackTempo(Settings.shared.playbackPitch) ?: 1f)
+    val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
 
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition: StateFlow<Long> = _currentPosition.asStateFlow()
@@ -676,6 +695,7 @@ class MusicPlayer internal constructor(
                             durationMs = _duration.value,
                             audioTapInstalled = audioTapInstalled,
                             audioTapGain = audioTapGain,
+                            pitchAvailability = activePitchAvailability.value,
                             capture = playbackCapture?.also { it.users++ },
                         )
                 }
@@ -704,6 +724,7 @@ class MusicPlayer internal constructor(
                 options = headers.takeIf { it.isNotEmpty() }?.let { mapOf("AVURLAssetHTTPHeaderFieldsKey" to it) },
             )
         val playerItem = reusablePrepared?.item ?: AVPlayerItem(asset = asset)
+        playerItem.audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmSpectral
         if (reusablePrepared != null) {
             val previousPlayer = player
             previousPlayer.pause()
@@ -729,9 +750,10 @@ class MusicPlayer internal constructor(
         if (playbackCapture === capture) playbackCache?.release(capture) else playbackCapture = capture
         audioTapInstalled = reusablePrepared?.audioTapInstalled ?: false
         audioTapGain = reusablePrepared?.audioTapGain ?: MutableStateFlow(1f)
+        activePitchAvailability.value = reusablePrepared?.pitchAvailability ?: MutableStateFlow(canUseIosAudioProcessingTap(resource, url))
         audioProcessingReady = reusablePrepared?.audioProcessingReady ?: !canUseIosAudioProcessingTap(resource, url)
         if (reusablePrepared == null && !audioProcessingReady) {
-            installIosAudioProcessingTap(asset, playerItem, audioTapGain) { installed ->
+            installIosAudioProcessingTap(asset, playerItem, audioTapGain, playbackPitch, activePitchAvailability.value) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     // currentItem may return a different Kotlin wrapper, so compare the native items.
                     if (player.currentItem != playerItem) return@launch
@@ -1037,6 +1059,7 @@ class MusicPlayer internal constructor(
                     },
             )
         val item = AVPlayerItem(asset = asset)
+        item.audioTimePitchAlgorithm = AVAudioTimePitchAlgorithmSpectral
         val nextPlayer =
             newPlayer().apply {
                 replaceCurrentItemWithPlayerItem(item)
@@ -1066,7 +1089,7 @@ class MusicPlayer internal constructor(
             }
         sampleChanges.trySend(Unit)
         if (!prepared.audioProcessingReady) {
-            installIosAudioProcessingTap(asset, item, prepared.audioTapGain) { installed ->
+            installIosAudioProcessingTap(asset, item, prepared.audioTapGain, playbackPitch, prepared.pitchAvailability) { installed ->
                 scope.launch(Dispatchers.Main.immediate) {
                     prepared.audioTapInstalled = installed
                     prepared.audioProcessingReady = true
@@ -1363,6 +1386,7 @@ class MusicPlayer internal constructor(
         audioProcessingReady = prepared.audioProcessingReady
         audioTapInstalled = prepared.audioTapInstalled
         audioTapGain = prepared.audioTapGain
+        activePitchAvailability.value = prepared.pitchAvailability
         preparedPlayback = null
         crossfadeStartMs = null
         crossfadeEndMs = null
@@ -1479,11 +1503,15 @@ class MusicPlayer internal constructor(
     fun playbackSpeed(): Float = _playbackSpeed.value
 
     fun setPlaybackSpeed(speed: Float) {
-        val clamped = speed.coerceIn(0.5f, 2f)
+        val clamped = normalizePlaybackTempo(speed) ?: return
         _playbackSpeed.value = clamped
         if (_isPlaying.value && !isResourceReloadSeekPending) player.rate = clamped
         if (crossfadeStartMs != null) preparedPlayback?.player?.rate = clamped
         updateNowPlayingInfo()
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        _playbackPitch.value = normalizePlaybackTempo(pitch) ?: return
     }
 
     fun setQueue(
@@ -1617,6 +1645,7 @@ class MusicPlayer internal constructor(
         observePlayerItem(fallback.item)
         audioTapInstalled = fallback.audioTapInstalled
         audioTapGain = fallback.audioTapGain
+        activePitchAvailability.value = fallback.pitchAvailability
         _currentPlaybackResource.value = fallback.resource
         metadataDurationSeconds = fallback.metadataDurationSeconds
         _duration.value = fallback.durationMs
