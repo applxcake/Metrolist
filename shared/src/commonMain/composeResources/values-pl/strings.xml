@@ -563,7 +563,7 @@
     <string name="listen_together_create_room_title">Utwórz pokój</string>
     <string name="listen_together_username_required">Nazwa użytkownika jest wymagana</string>
     <string name="listen_together_lobby_code">Kod pokoju</string>
-    <string name="listen_together_settings_description">Skonfiguruj serwer, nazwę użytkownika i inne ustawienia</string>
+    <string name="listen_together_settings_description">Skonfiguruj swój serwer i nazwę użytkownika</string>
     <string name="listen_together_copy_link">Skopiuj link</string>
     <string name="listen_together_copy_code">Skopiuj kod</string>
     <string name="listen_together_connected_users">Połączeni użytkownicy</string>
@@ -811,7 +811,7 @@
     <string name="lyrics_romanization_detect_cyrillic_per_line">Wykrywaj cyrylicę w każdym wersie</string>
     <string name="lyrics_romanization_detect_cyrillic_per_line_description">Przydatne w utworach łączących kilka języków pisanych cyrylicą</string>
     <string name="lyrics_romanization_display">Wyświetlanie</string>
-    <string name="lyrics_romanization_enable">Wyświetlaj teksty w alfabecie łacińskim</string>
+    <string name="lyrics_romanization_enable">Teksty w alfabecie łacińskim</string>
     <string name="lyrics_romanization_enable_description">Pokazuj literami łacińskimi, jak wymawiać teksty w językach takich jak japoński, koreański czy rosyjski</string>
     <string name="lyrics_romanization_languages_description">Wersy zawierające wyłącznie znaki hanzi wymagają trybu romanizacji AI, aby uzyskać dokładny pinyin</string>
     <string name="manual">Ręcznie</string>
@@ -1123,11 +1123,11 @@
     <string name="prevent_duplicate_tracks_in_queue">Zapobiegaj powielaniu utworów w kolejce</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Po dodaniu utworu do kolejki usuń go z poprzedniej pozycji, jeśli już się w niej znajduje</string>
     <string name="skip_silence_desc">Pomija wykrytą ciszę w utworach</string>
-    <string name="token_login_title">Zaawansowane opcje logowania</string>
+    <string name="token_login_title">Token logowania</string>
     <string name="token_login_show_token">Pokaż token</string>
-    <string name="token_login_sensitive_warning_title">Poufne dane</string>
-    <string name="token_adv_login_description">Używaj tego tylko wtedy, gdy standardowe logowanie do YouTube nie działa. Wklej kompletny token InnerTube, aby zalogować się lub zastąpić token zapisany na tym urządzeniu.</string>
-    <string name="token_login_error_missing_auth_cookie">W pliku cookie brakuje pól uwierzytelniania SAPISID/APISID. Upewnij się, że skopiowano cały plik cookie.</string>
+    <string name="token_login_sensitive_warning_title">Ten token zawiera poufne dane.</string>
+    <string name="token_adv_login_description">Jest to zaawansowana metoda logowania. Jako alternatywę dla portalu internetowego możesz bezpośrednio wprowadzić lub zaktualizować swój token logowania tutaj.\n\nMoże to na przykład przyspieszyć logowanie na wielu urządzeniach.\n\nPamiętaj, że wszelkie nieprawidłowe formaty tokenów, których aplikacja nie zdoła przetworzyć, nie zostaną zaakceptowane.\n\nNIE UDOSTĘPNIAJ TOKENA.</string>
+    <string name="token_login_error_missing_auth_cookie">Dołącz niepusty plik cookie SAPISID, __Secure-1PAPISID lub __Secure-3PAPISID.</string>
     <string name="account_picker_title">Wybierz kanał YouTube</string>
     <string name="account_picker_subtitle">To konto Google ma wiele kanałów. Wybierz ten, którego chcesz używać.</string>
     <string name="statistics">Statystyki</string>
@@ -1140,9 +1140,9 @@
     <string name="export_playlist">Eksportuj playlistę</string>
     <string name="export_failed">Wystąpił błąd eksportu playlisty</string>
     <string name="auto_download_on_like">Automatycznie pobieraj polubione</string>
-    <string name="clear_song_cache_dialog">Czy na pewno chcesz usunąć wszystkie utwory z pamięci podręcznej?</string>
-    <string name="clear_image_cache_dialog">Czy na pewno chcesz wyczyścić wszystkie obrazy z pamięci podręcznej?</string>
-    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Czy na pewno chcesz wyczyścić wszystkie zapisane rozdzielczości teledysków z pamięci podręcznej?</string>
+    <string name="clear_song_cache_dialog">Usunąć wszystkie utwory z pamięci podręcznej?</string>
+    <string name="clear_image_cache_dialog">Wyczyścić wszystkie obrazy z pamięci podręcznej?</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Wyczyścić wszystkie zapisane rozdzielczości teledysków z pamięci podręcznej?</string>
     <string name="disable">Wyłącz</string>
     <string name="history_duration">Zakres czasu historii</string>
     <string name="information">Informacje</string>
@@ -1172,7 +1172,7 @@
     <string name="cast_unsupported_stream">Ten utwór nie ma strumienia zgodnego z przesyłaniem na inne urządzenie.</string>
     <string name="cast_connection_failed">Nie udało się połączyć z urządzeniem do przesyłania muzyki.</string>
     <string name="cast_playback_failed">Urządzenie do przesyłania muzyki nie mogło wykonać tej czynności odtwarzania.</string>
-    <string name="lyrics_romanize_as_main">Pokaż romanizowane teksty jako główne</string>
+    <string name="lyrics_romanize_as_main">Romanizowane teksty jako główne</string>
     <string name="lyrics_romanization_syllable_title">Romanizacja sylab pod słowami</string>
     <string name="lyrics_romanization_syllable_description">Pokaż romanizację bezpośrednio pod każdym słowem w tekstach synchronizowanych ze słowami (styl Apple Music)</string>
     <string name="username">Nazwa użytkownika</string>
@@ -1182,8 +1182,8 @@
     <string name="add_to_queue_desc">Dodaj na koniec swojej kolejki</string>
     <string name="download_desc">Dostępne do odtwarzania offline</string>
     <string name="refetch_desc">Pobierz najnowsze metadane z YouTube Music</string>
-    <string name="cache_size_warning_title">Poczekaj!</string>
-    <string name="cache_size_warning_message">Wybrano limit rozmiaru pamięci podręcznej mniejszy niż ten, który jest obecnie używany przez aplikację (%1$s). Jeśli kontynuujesz, aplikacja może usunąć część zapisanych elementów (%2$s), aby dostosować się do nowego limitu. Kontynuować mimo to?</string>
+    <string name="cache_size_warning_title">Zmniejszyć limit pamięci podręcznej?</string>
+    <string name="cache_size_warning_message">Nowy limit pamięci podręcznej jest mniejszy niż bieżące użycie (%1$s). Aplikacja może usunąć część plików z sekcji %2$s, aby dopasować się do nowego limitu. Kontynuować?</string>
     <string name="lyrics_animation_style">Styl animacji słowo-po-słowie</string>
     <string name="none">Brak</string>
     <string name="expressive_style">Ekspresyjny</string>
@@ -1194,7 +1194,7 @@
     <string name="error_title">Błąd</string>
     <string name="album_art">Okładka albumu</string>
     <string name="previous">Poprzedni</string>
-    <string name="play_pause">Odtwarzaj/Pauza</string>
+    <string name="play_pause">Odtwórz/Pauza</string>
     <string name="next">Następny</string>
     <string name="not_playing">Brak odtwarzanych utworów</string>
     <string name="tap_to_play">Stuknij, aby otworzyć Metrolist</string>
@@ -1219,7 +1219,7 @@
     <string name="listen_together_auto_approval_suggestions_desc">Automatycznie zatwierdzaj i dodawaj do kolejki propozycje utworów od gości</string>
     <string name="listen_together_sync_volume">Synchronizuj głośność hosta</string>
     <string name="listen_together_sync_volume_desc">Goście podążają za poziomem głośności hosta</string>
-    <string name="listen_together_not_configured">Słuchaj Razem nie jest skonfigurowane. Skonfiguruj adres URL serwera w Ustawieniach → Integracje → Słuchaj Razem.</string>
+    <string name="listen_together_not_configured">Funkcja Słuchaj Razem nie jest skonfigurowana. Ustaw adres URL serwera w sekcji Ustawienia → Integracje → Słuchaj Razem.</string>
     <string name="listen_together_room_created">Utworzono pokój: %1$s</string>
     <string name="invalid_room_code">Błędny kod pokoju</string>
     <string name="connect">Połącz</string>
@@ -1273,11 +1273,11 @@
     <string name="upload_failed">Błąd przesyłania</string>
     <string name="onboarding_welcome_description">Dostosuj ustawienia prywatności oraz uprawnienia systemowe przed pierwszym odtworzeniem muzyki.</string>
     <string name="onboarding_migration_title">Twoja biblioteka v13 jest tutaj</string>
-    <string name="onboarding_migration_description">Znaleziono niezależną bazę danych Metrolist. Przenieś playlisty, historię, polubienia oraz dane biblioteki w tym samym miejscu. Oryginał będzie można odzyskać w przypadku niepowodzenia migracji.</string>
+    <string name="onboarding_migration_description">Znaleziono niezależną bazę danych Metrolist. Zmigruj playlisty, historię, polubienia oraz dane biblioteki na miejscu. W razie niepowodzenia migracji możesz odzyskać oryginalną bazę danych.</string>
     <string name="onboarding_migration_complete_title">Twoje konto zostało przeniesione</string>
     <string name="onboarding_migration_complete_description">Twoje konto, playlisty, historia, polubienia i dane biblioteki są gotowe w tej wersji Metrolist.</string>
     <string name="onboarding_crash_reports_title">Pomóż ulepszyć Metrolist</string>
-    <string name="onboarding_crash_reports_description">Udostępnij opcjonalne dane diagnostyczne przez Sentry, aby pomóc nam szybciej znaleźć i naprawić problemy. Możesz to zmienić w dowolnym momencie w Ustawieniach.</string>
+    <string name="onboarding_crash_reports_description">Udostępnij opcjonalne dane diagnostyczne przez Sentry, aby pomóc nam znaleźć i naprawić problemy. Możesz to zmienić w dowolnym momencie w Ustawieniach.</string>
     <string name="onboarding_notifications_title">Zezwól na powiadomienia</string>
     <string name="onboarding_notifications_description">Włącz powiadomienia o odtwarzaniu i pobieraniu.</string>
     <string name="onboarding_begin_setup">Rozpocznij konfigurację</string>
@@ -1293,7 +1293,7 @@
     <string name="onboarding_finish_description">Konfiguracja zakończona. Zacznij słuchać lub najpierw przenieś swoje konto i dane.</string>
     <string name="finish">Zakończ</string>
     <string name="onboarding_restore_backup">Przywróć z kopii zapasowej</string>
-    <string name="onboarding_settings_hint">Sprawdź Ustawienia w menu w prawym górnym rogu, aby dopasować Metrolist do siebie.</string>
+    <string name="onboarding_settings_hint">Otwórz Ustawienia z poziomu menu w prawym górnym rogu, aby dostosować Metrolist.</string>
     <string name="onboarding_no_saved_accounts">Nie znaleziono powiązanych kont.</string>
     <string name="onboarding_account_picture">Zdjęcie profilowe: %1$s</string>
     <string name="migrated">Przeniesiono</string>
@@ -1311,7 +1311,7 @@
     <string name="search_placeholder">Wyszukaj utwory…</string>
     <string name="action_import">Importuj</string>
     <string name="account_user_icon">Użytkownik</string>
-    <string name="account_logout_confirm">Czy na pewno chcesz się wylogować?</string>
+    <string name="account_logout_confirm">Wylogować?</string>
     <string name="account_sign_in">Zaloguj się</string>
     <string name="account_logout_webview_failed">Wylogowano, ale nie udało się usunąć profilu logowania WebView.</string>
     <string name="account_webview_remove_failed">Nie udało się usunąć profilu logowania WebView.</string>
@@ -1433,8 +1433,8 @@
     <string name="menu_switch_account">Zmień konto…</string>
     <string name="menu_sign_out">Wyloguj</string>
     <string name="menu_sign_in">Zaloguj się…</string>
-    <string name="menu_show_lyrics">Pokaż tekst</string>
-    <string name="menu_hide_lyrics">Ukryj tekst</string>
+    <string name="menu_show_lyrics">Pokaż tekst utworu</string>
+    <string name="menu_hide_lyrics">Ukryj tekst utworu</string>
     <string name="menu_show_playing_next">Pokaż kolejne utwory</string>
     <string name="menu_hide_playing_next">Ukryj kolejne utwory</string>
     <string name="menu_fullscreen_player">Odtwarzacz pełnoekranowy</string>
@@ -1868,14 +1868,14 @@
     <string name="lastfm_scrobble_percentage">Procent: %1$d%2$s</string>
     <string name="lyrics_offset">Przesunięcie tekstu</string>
     <string name="device_connect_paired">Sparowano</string>
-    <string name="device_connect_signed_out_pairing">Wylogowano: przed zatwierdzeniem porównaj kod parowania na obu urządzeniach.</string>
+    <string name="device_connect_signed_out_pairing">Nie jesteś zalogowany. Przed zatwierdzeniem porównaj kod parowania na obu urządzeniach.</string>
     <string name="device_connect_pair">Sparuj</string>
     <string name="device_connect_waiting_approval">Oczekiwanie na zatwierdzenie…</string>
     <string name="device_connect_pairing">Parowanie…</string>
     <string name="device_connect_pair_title">Sparować z %1$s?</string>
     <string name="device_connect_offline">Offline</string>
     <string name="settings_disable_wayland_fix_description">Wyłącz automatyczne wykrywanie skalowania dla sesji Wayland. Wymaga ponownego uruchomienia.</string>
-    <string name="lyrics_show_translations">Pokaż tłumaczenia</string>
+    <string name="lyrics_show_translations">Tłumaczenia</string>
     <string name="settings_disable_wayland_fix">Wyłącz korektę skali Wayland</string>
     <string name="shortcut_toggle_device_connect">Przełącz panel Device Connect</string>
     <string name="device_connect_this_device_label">To urządzenie</string>
@@ -1920,7 +1920,7 @@
     <string name="tempo_and_pitch">Tempo i wysokość</string>
     <string name="playback_pitch">Wysokość dźwięku (półtony)</string>
     <string name="widget_recognizer_name">Rozpoznawanie utworów</string>
-    <string name="widget_recognizer_description">Identyfikuj utwory odtwarzane dookoła ciebie bezpośrednio z ekranu głównego</string>
+    <string name="widget_recognizer_description">Rozpoznawaj utwory odtwarzane w Twoim otoczeniu z poziomu ekranu głównego</string>
     <string name="widget_recognizer_tap_to_search">Stuknij, aby zidentyfikować utwór</string>
     <string name="widget_recognizer_processing">Identyfikowanie…</string>
     <string name="widget_recognizer_no_match">Brak pasujących wyników. Spróbuj ponownie</string>
@@ -2306,4 +2306,28 @@
     <string name="scrobble_create_account">Utwórz konto</string>
     <string name="player_type_classic">Klasyczny</string>
     <string name="slider_standard">Standardowy</string>
+    <string name="device_connect_account_unresolved">Tożsamość konta jest niedostępna. Zaloguj się ponownie na obu urządzeniach i wybierz ten sam kanał YouTube.</string>
+    <string name="crash_upload_disclosure">Dzienniki awarii mogą zawierać poufne dane urządzenia i konta. Przejrzyj dziennik przed przesłaniem go do publicznego serwisu wklejania tekstu.</string>
+    <string name="crash_uploading">Przesyłanie dziennika awarii…</string>
+    <string name="crash_uploaded">Przesłano dziennik awarii</string>
+    <string name="crash_upload_failed">Nie udało się przesłać dziennika awarii. Nadal możesz udostępnić go ręcznie.</string>
+    <string name="crash_paste_id">Identyfikator wklejki: %1$s</string>
+    <string name="crash_paste_url">Adres URL wklejki: %1$s</string>
+    <string name="move_to_bottom">Przenieś na dół</string>
+    <string name="move_to_top">Przenieś na górę</string>
+    <string name="crash_report_android_version">Wersja Androida: %1$s (SDK %2$d)</string>
+    <string name="crash_report_app_version">Wersja aplikacji: %1$s (%2$d)</string>
+    <string name="crash_report_device">Urządzenie: %1$s</string>
+    <string name="crash_report_manufacturer">Producent: %1$s</string>
+    <string name="crash_report_stacktrace">Ślad stosu:</string>
+    <string name="playback_error_message">Błąd odtwarzania: %1$s</string>
+    <string name="playback_unable_to_play_queued_track">Nie można odtworzyć tego utworu z kolejki.</string>
+    <string name="token_login_sensitive_warning_generic">NIE udostępniaj tokena.</string>
+    <string name="artist_subscriber_count">%1$s subskrybentów</string>
+    <string name="crash_title">Awaria aplikacji</string>
+    <string name="crash_description">Wystąpił nieoczekiwany błąd. Udostępnij raport o awarii, aby pomóc nam go naprawić.</string>
+    <string name="crash_share_logs">Udostępnij dzienniki</string>
+    <string name="crash_share_title">Udostępnij raport o awarii</string>
+    <string name="crash_report_subject">Raport o awarii Metrolist</string>
+    <string name="crash_no_log">Brak dostępnych dzienników awarii</string>
 </resources>
