@@ -24,18 +24,23 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skiko.SkiaLayer
-import org.jetbrains.skiko.toBufferedImage
 import java.awt.Graphics
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.image.BufferedImage
+import java.awt.image.DataBufferInt
 import java.beans.PropertyChangeListener
 import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.channels.Channels
 import java.nio.channels.ClosedByInterruptException
 import java.nio.channels.SelectionKey
@@ -79,7 +84,7 @@ internal fun ObserveHyprlandRenderVisibility(
                                 retainedFrame = null
                             } else if (layer.isShowing) {
                                 // Keep the last frame mapped for workspace animations without another GL swap.
-                                val image = layer.screenshot()?.use { it.toBufferedImage() }
+                                val image = layer.screenshot()?.use(::copyHyprlandFrame)
                                 if (image != null) retainedFrame = HyprlandRetainedFrame(window, layer, image)
                                 layer.isVisible = false
                             }
@@ -129,6 +134,19 @@ internal suspend fun collectHyprlandVisibility(
 ) {
     events.collect {
         setVisible(queryVisibility())
+    }
+}
+
+internal fun copyHyprlandFrame(bitmap: Bitmap): BufferedImage? {
+    // Skiko's toBufferedImage shares native pixels, which closing the screenshot frees.
+    val info = ImageInfo(bitmap.width, bitmap.height, ColorType.BGRA_8888, ColorAlphaType.PREMUL)
+    val pixels = bitmap.readPixels(info, info.minRowBytes, 0, 0) ?: return null
+    return BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB_PRE).also { image ->
+        ByteBuffer
+            .wrap(pixels)
+            .order(ByteOrder.LITTLE_ENDIAN)
+            .asIntBuffer()
+            .get((image.raster.dataBuffer as DataBufferInt).data)
     }
 }
 
