@@ -880,8 +880,6 @@ private fun SettingsPageList(
                             ) {
                                 Text(
                                     text = mainSwitch.description.orEmpty(),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(16.dp),
