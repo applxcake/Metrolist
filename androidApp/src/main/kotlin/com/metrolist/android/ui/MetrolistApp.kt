@@ -272,6 +272,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -1302,7 +1303,8 @@ fun MetrolistApp(
                                             },
                                         ),
                             ) {
-                                Box(Modifier.fillMaxSize()) {
+                                Column(Modifier.fillMaxSize()) {
+                                    PlaylistImportProgressCard()
                                     Scaffold(
                                         containerColor = Color.Transparent,
                                         contentWindowInsets = WindowInsets(0),

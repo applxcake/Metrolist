@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -139,6 +140,51 @@ fun PlaylistImportProgressCard(
             color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = if (importInfo.state is ImportProgressState.Cancelled) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+@Suppress("FunctionName")
+fun PlaylistImportProgressIndicator(modifier: Modifier = Modifier) {
+    val current by PlaylistImportStatusManager.activeImport.collectAsState()
+    val importInfo = current ?: return
+    val terminal = !importInfo.isRunning
+    val failed = importInfo.state is ImportProgressState.Failed
+
+    LaunchedEffect(importInfo.id, importInfo.state) {
+        if (importInfo.state is ImportProgressState.Completed) {
+            delay(6000.milliseconds)
+            PlaylistImportStatusManager.dismiss(importInfo.id)
+        }
+    }
+
+    Column(modifier.width(180.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = importInfo.playlistTitle,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = {
+                    if (terminal) PlaylistImportStatusManager.dismiss(importInfo.id) else PlaylistImportStatusManager.cancel(importInfo.id)
+                },
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    MetrolistIcons.Filled.Close,
+                    contentDescription = stringResource(if (terminal) Res.string.dismiss else Res.string.cancel),
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        ImportProgressLine(
+            progress = importInfo.state.progressFraction(),
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

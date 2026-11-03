@@ -156,6 +156,7 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlist.deleteStoredPlaylist
 import com.metrolist.shared.playlist.renameStoredPlaylist
+import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -724,7 +725,12 @@ fun MobileApp(
                 containerColor = MaterialTheme.colorScheme.surface,
             ) {
                 Scaffold(
-                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    snackbarHost = {
+                        Column(Modifier.fillMaxWidth()) {
+                            PlaylistImportProgressCard()
+                            SnackbarHost(snackbarHostState)
+                        }
+                    },
                     modifier = Modifier,
                     containerColor = MaterialTheme.colorScheme.surface,
                     topBar = {

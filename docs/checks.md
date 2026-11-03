@@ -47,6 +47,8 @@ For Android TV player controls, open the mini-player with D-pad OK and confirm P
 
 For lyrics settings on Android and desktop, open the preview before opening the player’s lyrics. Check a song with lyrics, pause/resume, seek, a saved timing offset, track changes, a song without lyrics and a dismissed player. Drag provider handles with touch and mouse, including the first and last rows and disabled providers. Reopen settings to check persistence, and check the handle’s move menu with keyboard or TV D-pad.
 
+For playlist import progress, start an import and leave Backup & import settings. Check both desktop title bars, Android phone and large-window layouts, and the shared iOS shell. The card must reserve space above Android content. Cancel during matching and saving, dismiss failures and partial results, and confirm completed imports disappear after six seconds. Repeat with long titles and large text.
+
 ## Repository scripts
 
 Run the relevant tests when changing scripts, translations, hooks or packaging:

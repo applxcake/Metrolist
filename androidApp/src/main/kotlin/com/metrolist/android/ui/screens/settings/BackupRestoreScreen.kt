@@ -188,7 +188,6 @@ import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
-import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -1770,7 +1769,6 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     SettingsSubScreen(
         title = stringResource(Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
-        persistentHeader = { PlaylistImportProgressCard() },
     ) {
         SettingsSubScreenGroup(
             title = stringResource(Res.string.backup_restore_title),
