@@ -172,6 +172,7 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.stop_downloading
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.playlistimport.PlaylistImportProgressIndicator
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -269,6 +270,7 @@ fun WindowScope.CustomTitleBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
+                PlaylistImportProgressIndicator()
                 ExpressiveDownloadIndicatorPill(colorScheme)
             }
         }
@@ -698,6 +700,7 @@ fun WindowScope.TopBarWithPlayer(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                PlaylistImportProgressIndicator()
                 ExpressiveDownloadIndicatorPill(colorScheme)
             }
         }

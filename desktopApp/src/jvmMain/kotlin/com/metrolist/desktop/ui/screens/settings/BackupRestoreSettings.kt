@@ -171,7 +171,6 @@ import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportManager
-import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.playlistimport.UniversalPlaylistParser
@@ -593,7 +592,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        PlaylistImportProgressCard()
         Column(
             modifier =
                 Modifier

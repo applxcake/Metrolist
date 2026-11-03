@@ -83,6 +83,7 @@ import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.ImportedPlaylistData
 import com.metrolist.shared.playlistimport.PlaylistImportFallbackTitles
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.decodePlaylistText
@@ -233,14 +234,17 @@ fun IosPlaylistImportSettings(
         skipDuplicateCheck: Boolean = false,
     ) {
         duplicate = null
+        val statusId = PlaylistImportStatusManager.startImport(title, provider?.name ?: title)
         operation =
             scope.launch {
-                val currentJob = currentCoroutineContext()[Job]
+                val currentJob = checkNotNull(currentCoroutineContext()[Job])
+                PlaylistImportStatusManager.attachJob(statusId, currentJob)
                 try {
                     if (!skipDuplicateCheck) {
                         val existing = UnifiedPlaylistImporter.checkForDuplicate(database, title, target)
                         if (existing != null) {
                             duplicate = existing
+                            PlaylistImportStatusManager.clear(statusId)
                             return@launch
                         }
                     }
@@ -253,20 +257,28 @@ fun IosPlaylistImportSettings(
                             provider,
                             sourceYouTubePlaylistId,
                             coverUrl,
-                        ) { progress = it }
-                        .getOrThrow()
+                        ) {
+                            progress = it
+                            PlaylistImportStatusManager.updateProgress(statusId, it)
+                        }.getOrThrow()
                 } catch (error: CancellationException) {
                     if (operation === currentJob && progress !is ImportProgressState.Cancelled) progress = ImportProgressState.Idle
+                    if (progress !is ImportProgressState.Cancelled) PlaylistImportStatusManager.clear(statusId)
                 } catch (error: Exception) {
                     if (operation ===
                         currentJob
                     ) {
-                        progress =
+                        val failed =
                             ImportProgressState.Failed(
                                 error.message.orEmpty(),
                                 error,
                                 (error as? ImportException)?.errorKey ?: ImportErrorKey.Generic,
                             )
+                        progress = failed
+                        PlaylistImportStatusManager.fail(
+                            statusId,
+                            failed,
+                        )
                     }
                 } finally {
                     if (operation === currentJob) operation = null
