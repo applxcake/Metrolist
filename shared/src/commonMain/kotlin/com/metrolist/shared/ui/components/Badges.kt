@@ -1,5 +1,11 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -83,36 +90,46 @@ fun ItemStatusBadges(
 @Composable
 fun LiveBadge(
     modifier: Modifier = Modifier,
-    containerColor: Color = Color(0xFFE53935),
-    contentColor: Color = Color.White,
+    compact: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.error,
 ) {
-    Surface(
-        color = containerColor,
-        shape = RoundedCornerShape(4.dp),
-        modifier = modifier.height(18.dp),
+    val infiniteTransition = rememberInfiniteTransition(label = "LiveBadgePulse")
+    val dotAlpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 800, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "LiveDotAlpha",
+    )
+
+    val dotSize = if (compact) 4.5.dp else 6.dp
+    val spacing = if (compact) 3.dp else 4.dp
+    val fontSize = if (compact) 9.sp else 11.sp
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(5.dp)
-                        .background(contentColor, CircleShape),
-            )
-            Text(
-                stringResource(Res.string.live),
-                style =
-                    MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor,
-                        letterSpacing = 0.5.sp,
-                    ),
-            )
-        }
+        Box(
+            modifier =
+                Modifier
+                    .size(dotSize)
+                    .background(color.copy(alpha = dotAlpha), CircleShape),
+        )
+        Text(
+            text = stringResource(Res.string.live),
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Bold,
+                    color = color,
+                    letterSpacing = if (compact) 0.3.sp else 0.5.sp,
+                ),
+        )
     }
 }
 
@@ -155,7 +172,7 @@ fun SongStatusBadges(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (song.isLive) LiveBadge()
+        if (song.isLive) LiveBadge(compact = true)
         if (song.isNew) NewBadge()
         if (isLiked) {
             Icon(

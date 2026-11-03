@@ -539,6 +539,7 @@ private fun FullscreenControlsOverlay(
                         isCasting = isCasting,
                         songId = currentSong?.id,
                         showTimers = false,
+                        isLive = viewModel.uiState.value.isLive,
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))

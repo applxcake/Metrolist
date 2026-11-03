@@ -884,6 +884,7 @@ class MusicPlayer(
     }
 
     fun seekTo(position: Long) {
+        if (_currentSong.value?.isLive == true) return
         PlaybackEventLog.info(
             PlaybackEventKind.PLAYER,
             "Seek requested to ${position}ms.",

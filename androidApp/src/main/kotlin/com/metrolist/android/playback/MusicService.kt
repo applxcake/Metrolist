@@ -80,9 +80,11 @@ import com.metrolist.shared.discord.resolveDiscordButtonLabel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.generated.resources.search_no_results
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToAudioTrack
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -710,6 +712,7 @@ class MusicService :
     }
 
     fun seekTo(positionMs: Long) {
+        if (player.currentSong.value?.isLive == true) return
         transitions.cancelAndroidCrossfade()
         player.seekTo(positionMs)
     }
@@ -1465,7 +1468,13 @@ class MusicService :
                             .getOrNull(player.currentMediaItemIndex.value)
                             ?.let(SongMetadataState::apply)
                             ?: return@withQueueLoading false
-                    playbackSong = mergeSelectedQueueSong(playbackSong, sourceSong, currentQueueSong)
+                    val mergedSong = mergeSelectedQueueSong(playbackSong, sourceSong, currentQueueSong)
+                    playbackSong =
+                        if (resource.isLive && !mergedSong.isLive) {
+                            mergedSong.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+                        } else {
+                            mergedSong
+                        }
                     var prepareFailure: Throwable? = null
                     if (wantVideo && resource.hasVideo) {
                         videoMode.markQueueTarget(playbackSong.id)

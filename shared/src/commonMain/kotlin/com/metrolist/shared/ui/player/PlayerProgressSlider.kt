@@ -8,6 +8,7 @@ package com.metrolist.shared.ui.player
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -29,10 +31,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
+import com.metrolist.shared.generated.resources.live
 import com.metrolist.shared.generated.resources.playback_position_time
 import com.metrolist.shared.playback.interpolatePlaybackPosition
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
@@ -55,6 +60,7 @@ internal fun PlayerProgressSlider(
     showTimers: Boolean = true,
     progressColor: Color? = null,
     timerTextStyle: TextStyle = MaterialTheme.typography.labelMedium,
+    isLive: Boolean = false,
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
@@ -64,7 +70,7 @@ internal fun PlayerProgressSlider(
     val playbackSpeed by viewModel.playbackSpeed.collectWhilePlayerActive(positionActive)
     val interpolationSpeed = if (isCasting) 1f else playbackSpeed
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive(positionActive)
-    val isProgressAnimating = active && isPlaying && !isPlaybackLoading
+    val isProgressAnimating = active && isPlaying && !isPlaybackLoading && !isLive
     val latestPosition by rememberUpdatedState(currentPosition)
     val latestSpeed by rememberUpdatedState(interpolationSpeed)
     val latestDuration by rememberUpdatedState(duration)
@@ -100,7 +106,9 @@ internal fun PlayerProgressSlider(
             }
         }
     val progress =
-        if (duration > 0L) {
+        if (isLive) {
+            1f
+        } else if (duration > 0L) {
             progressAtPixel(displayedPosition.toFloat() / duration, progressWidthPx)
         } else {
             0f
@@ -118,9 +126,15 @@ internal fun PlayerProgressSlider(
     val elapsedText = remember(displayedSecond) { formatDuration(displayedSecond * 1_000L) }
     val durationText = remember(duration) { formatDuration(duration) }
     val positionLabel = stringResource(Res.string.cd_playback_position)
-    val timeDescription = stringResource(Res.string.playback_position_time, elapsedText, durationText)
+    val liveLabel = stringResource(Res.string.live)
+    val timeDescription =
+        if (isLive) {
+            stringResource(Res.string.playback_position_time, elapsedText, liveLabel)
+        } else {
+            stringResource(Res.string.playback_position_time, elapsedText, durationText)
+        }
 
-    key(songId) {
+    key(songId, isLive) {
         PlaybackProgressSlider(
             modifier =
                 Modifier
@@ -130,56 +144,88 @@ internal fun PlayerProgressSlider(
                         stateDescription = timeDescription
                     },
             // Only seed in composition; subsequent samples update SliderState through the provider.
-            value = remember { progress },
-            valueProvider = { if (isDraggingSlider) sliderValue else progress },
+            value = if (isLive) 1f else remember { progress },
+            valueProvider = {
+                if (isLive) {
+                    1f
+                } else if (isDraggingSlider) {
+                    sliderValue
+                } else {
+                    progress
+                }
+            },
             onValueChange = { newValue ->
-                if (canSeek) {
+                if (canSeek && !isLive) {
                     isDraggingSlider = true
                     sliderValue = newValue
                 }
             },
             onValueChangeFinished = {
-                if (canSeek) {
+                if (canSeek && !isLive) {
                     Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
                     hapticManager.performHapticFeedback(HapticType.SELECTION)
                     viewModel.seekTo(sliderValue)
                     isDraggingSlider = false
                 }
             },
-            enabled = canSeek,
+            enabled = canSeek && !isLive,
+            showThumb = true,
             isPlaying = isPlaying && !isPlaybackLoading,
-            bufferedFraction = bufferedProgress,
+            bufferedFraction = if (isLive) 1f else bufferedProgress,
             animate = active,
             colors =
-                progressColor?.let { color ->
-                    val inactive = color.copy(alpha = color.alpha * (77f / 255f))
+                if (isLive) {
+                    val activeColor = progressColor ?: MaterialTheme.colorScheme.primary
+                    val inactiveColor = activeColor.copy(alpha = 0.24f)
                     SliderDefaults.colors(
-                        thumbColor = color,
-                        activeTrackColor = color,
-                        inactiveTrackColor = inactive,
-                        disabledThumbColor = color,
-                        disabledActiveTrackColor = color,
-                        disabledInactiveTrackColor = inactive,
+                        thumbColor = activeColor,
+                        activeTrackColor = activeColor,
+                        inactiveTrackColor = inactiveColor,
+                        disabledThumbColor = activeColor,
+                        disabledActiveTrackColor = activeColor,
+                        disabledInactiveTrackColor = inactiveColor,
                     )
-                } ?: SliderDefaults.colors(),
+                } else {
+                    progressColor?.let { color ->
+                        val inactive = color.copy(alpha = color.alpha * (77f / 255f))
+                        SliderDefaults.colors(
+                            thumbColor = color,
+                            activeTrackColor = color,
+                            inactiveTrackColor = inactive,
+                            disabledThumbColor = color,
+                            disabledActiveTrackColor = color,
+                            disabledInactiveTrackColor = inactive,
+                        )
+                    } ?: SliderDefaults.colors()
+                },
         )
     }
 
     if (showTimers) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = elapsedText,
-                style = timerTextStyle,
-                color = textBackgroundColor,
-            )
-            Text(
-                text = durationText,
-                style = timerTextStyle,
-                color = textBackgroundColor,
-            )
+            if (isLive) {
+                LiveBadge()
+                Text(
+                    text = elapsedText,
+                    style = timerTextStyle,
+                    color = textBackgroundColor.copy(alpha = 0.75f),
+                )
+            } else {
+                Text(
+                    text = elapsedText,
+                    style = timerTextStyle,
+                    color = textBackgroundColor.copy(alpha = 0.75f),
+                )
+                Text(
+                    text = durationText,
+                    style = timerTextStyle,
+                    color = textBackgroundColor.copy(alpha = 0.75f),
+                )
+            }
         }
     }
 }

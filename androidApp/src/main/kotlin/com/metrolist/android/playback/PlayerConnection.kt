@@ -25,6 +25,7 @@ import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.playlist_unavailable
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.MusicQueueState
@@ -80,6 +81,22 @@ internal fun canSkipToNext(
     (isServiceConnected || isDeviceConnectActive) && !isPlaybackLocked &&
         queue.currentIndex in queue.displayedItems.indices &&
         (queue.currentIndex < queue.displayedItems.lastIndex || repeatMode == Player.REPEAT_MODE_ALL)
+
+internal fun canSkipToPrevious(
+    isServiceConnected: Boolean,
+    isDeviceConnectActive: Boolean,
+    queue: MusicQueueSnapshot,
+    repeatMode: Int,
+    isPlaybackLocked: Boolean,
+    isLive: Boolean,
+): Boolean {
+    if ((!isServiceConnected && !isDeviceConnectActive) || isPlaybackLocked) return false
+    if (isLive) {
+        return queue.currentIndex in queue.displayedItems.indices &&
+            (queue.currentIndex > 0 || (repeatMode == Player.REPEAT_MODE_ALL && queue.displayedItems.size > 1))
+    }
+    return true
+}
 
 internal fun preparePlayerDismissal(
     currentRequestId: () -> Long?,
@@ -298,7 +315,28 @@ class PlayerConnection(
     val audioSessionId: Int
         get() = musicService?.player?.getAudioSessionId() ?: 0
 
-    val canSkipPrevious = MutableStateFlow(true)
+    val canSkipPrevious: StateFlow<Boolean> =
+        combine(
+            combine(
+                _isConnected,
+                AndroidDeviceConnect.manager.remote.state,
+                _queueSnapshot,
+            ) { isConnected, deviceConnectState, queue ->
+                Triple(isConnected, deviceConnectState, queue)
+            },
+            _repeatMode,
+            AndroidListenTogetherManager.isGuestPlaybackLockedFlow,
+            _currentSong,
+        ) { (isConnected, deviceConnectState, queue), repeatMode, isPlaybackLocked, song ->
+            canSkipToPrevious(
+                isConnected || queue.displayedItems.isNotEmpty(),
+                deviceConnectState.sessionId != null,
+                queue,
+                repeatMode,
+                isPlaybackLocked,
+                song?.isLive == true || _currentPlaybackResource.value?.isLive == true,
+            )
+        }.stateIn(scope, SharingStarted.Eagerly, true)
     val canSkipNext: StateFlow<Boolean> =
         combine(
             _isConnected,
@@ -558,7 +596,10 @@ class PlayerConnection(
             service.queueChips.collect { _queueChips.value = it }
         }
         scope.launch {
-            player.currentPlaybackResource.collect { _currentPlaybackResource.value = it }
+            player.currentPlaybackResource.collect {
+                _currentPlaybackResource.value = it
+                updateProgress()
+            }
         }
         scope.launch {
             player.loadError.collect { _loadError.value = it }
@@ -589,6 +630,12 @@ class PlayerConnection(
     }
 
     private fun updateProgress() {
+        val isLive = _currentSong.value?.isLive == true || _currentPlaybackResource.value?.isLive == true
+        if (isLive) {
+            _progress.value = 1f
+            _bufferedProgress.value = 1f
+            return
+        }
         val dur = _duration.value
         if (dur > 0) {
             _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
@@ -871,6 +918,7 @@ class PlayerConnection(
     }
 
     override fun seekTo(position: Long) {
+        if (_currentSong.value?.isLive == true || _currentPlaybackResource.value?.isLive == true) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = position))) return
         seekToInternal(position)

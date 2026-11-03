@@ -1916,6 +1916,7 @@ fun PlayerScreen(
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
                                     progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
+                                    isLive = uiState.isLive || playbackResource?.isLive == true,
                                 )
 
                                 lyricsFullscreenTransition.AnimatedVisibility(

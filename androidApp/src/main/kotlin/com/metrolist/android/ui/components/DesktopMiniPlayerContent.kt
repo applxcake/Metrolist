@@ -48,9 +48,11 @@ import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -84,6 +86,8 @@ internal fun DesktopMiniPlayerContent(
     val repeatMode by player.repeatMode.collectAsState()
     val volume by player.volume.collectAsState()
     val volumeLabel = stringResource(Res.string.volume)
+    val playbackResource by player.currentPlaybackResource.collectAsState()
+    val isLive = song.isLive || playbackResource?.isLive == true
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         DesktopMiniPlayerProgress(player, song.id, isPlaying, active, enabled = !isGuest, contentColor)
         Row(
@@ -98,7 +102,15 @@ internal fun DesktopMiniPlayerContent(
             ) {
                 artwork()
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, modifier = marqueeModifier, color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (isLive) {
+                            LiveBadge(compact = true)
+                        }
+                        Text(song.title, modifier = marqueeModifier, color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(
                         song.artists.joinToString { it.displayName },
                         modifier = marqueeModifier,
@@ -167,6 +179,9 @@ private fun DesktopMiniPlayerProgress(
     enabled: Boolean,
     contentColor: Color,
 ) {
+    val currentSong by player.currentSong.collectAsState()
+    val playbackResource by player.currentPlaybackResource.collectAsState()
+    val isLive = currentSong?.isLive == true || playbackResource?.isLive == true
     val position = if (active) player.currentPosition.collectAsState() else remember { mutableStateOf(player.currentPosition.value) }
     val duration by player.duration.collectAsState()
     val buffered by player.bufferedProgress.collectAsState()
@@ -175,21 +190,28 @@ private fun DesktopMiniPlayerProgress(
         Text(formatDuration(position.value), color = contentColor, style = MaterialTheme.typography.labelSmall)
         PlaybackProgressSlider(
             value = 0f,
-            valueProvider = { draggedFraction ?: if (duration > 0) position.value.toFloat() / duration else 0f },
-            onValueChange = { draggedFraction = it },
+            valueProvider = { if (isLive) 1f else draggedFraction ?: if (duration > 0) position.value.toFloat() / duration else 0f },
+            onValueChange = { if (!isLive) draggedFraction = it },
             onValueChangeFinished = {
-                draggedFraction?.let { player.seekTo((it * duration).toLong()) }
-                draggedFraction = null
+                if (!isLive) {
+                    draggedFraction?.let { player.seekTo((it * duration).toLong()) }
+                    draggedFraction = null
+                }
             },
             isPlaying = isPlaying,
-            enabled = enabled && duration > 0,
+            enabled = enabled && !isLive && duration > 0,
+            showThumb = !isLive,
             animate = active,
-            bufferedFraction = buffered,
+            bufferedFraction = if (isLive) 1f else buffered,
             modifier =
                 Modifier.weight(1f).then(
                     if (Settings.shared.sliderStyle == SliderStyle.DEFAULT) Modifier else Modifier.height(40.dp),
                 ),
         )
-        Text(formatDuration(duration), color = contentColor, style = MaterialTheme.typography.labelSmall)
+        if (isLive) {
+            LiveBadge()
+        } else {
+            Text(formatDuration(duration), color = contentColor, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

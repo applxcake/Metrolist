@@ -131,6 +131,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -144,6 +145,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.CrossfadeArtwork
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
@@ -233,13 +235,21 @@ fun MiniPlayer(
                 }
             }
         }
-    val rawProgress = if (duration > 0L) (displayedPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
+    val isLive = currentSong?.isLive == true || playbackResource?.isLive == true
+    val rawProgress =
+        if (isLive) {
+            1f
+        } else if (duration > 0L) {
+            (displayedPosition.toFloat() / duration).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
     val rawBufferedProgress = playerConnection.bufferedProgress.collectAsState(initial = 0f)
-    val progress = remember(rawProgress) { derivedStateOf { rawProgress } }
-    val bufferedProgress = remember(rawBufferedProgress) { derivedStateOf { rawBufferedProgress.value } }
+    val progress = remember(isLive, rawProgress) { derivedStateOf { if (isLive) 1f else rawProgress } }
+    val bufferedProgress = remember(isLive, rawBufferedProgress.value) { derivedStateOf { if (isLive) 1f else rawBufferedProgress.value } }
     val canSkipNext by playerConnection.canSkipNext.collectAsState(initial = false)
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
-    val playbackResource by playerConnection.currentPlaybackResource.collectAsState(initial = null)
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
     val crossfadeState = if (miniPlayerActive) playerConnection.crossfadeState.collectAsState() else remember { mutableStateOf(null) }
@@ -340,6 +350,7 @@ fun MiniPlayer(
     ) {
         MiniPlayerCard(
             currentSong = song,
+            isLive = isLive,
             marqueeModifier = marqueeModifier,
             nextArtworkUrl = nextArtworkUrl,
             active = miniPlayerActive,
@@ -475,6 +486,7 @@ private fun onHorizontalDragEnd(
 @Composable
 internal fun MiniPlayerCard(
     currentSong: SongItem,
+    isLive: Boolean = false,
     modifier: Modifier = Modifier,
     marqueeModifier: Modifier,
     nextArtworkUrl: String? = null,
@@ -687,6 +699,7 @@ internal fun MiniPlayerCard(
 
             MiniPlayerContent(
                 active = active,
+                isLive = isLive,
                 metadataModifier =
                     if (isTv) {
                         Modifier
@@ -775,6 +788,7 @@ internal fun MiniPlayerCard(
 @Composable
 private fun MiniPlayerContent(
     active: Boolean,
+    isLive: Boolean = false,
     modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
@@ -853,6 +867,7 @@ private fun MiniPlayerContent(
             modifier = modifier,
             metadataModifier = metadataModifier,
             currentSong = currentSong,
+            isLive = isLive,
             marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
             nextArtworkUrl = nextArtworkUrl,
@@ -880,6 +895,7 @@ private fun MiniPlayerContent(
             modifier = modifier,
             metadataModifier = metadataModifier,
             currentSong = currentSong,
+            isLive = isLive,
             marqueeModifier = marqueeModifier,
             artworkUrl = artworkUrl,
             nextArtworkUrl = nextArtworkUrl,
@@ -904,6 +920,7 @@ private fun ModernMiniPlayerContent(
     modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
+    isLive: Boolean = false,
     marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
@@ -958,18 +975,26 @@ private fun ModernMiniPlayerContent(
 
         Column(
             modifier = Modifier.weight(1f).then(metadataModifier),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Text(
-                text = currentSong.title,
-                color = contentColor,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = marqueeModifier,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (isLive || currentSong.isLive) {
+                    LiveBadge(compact = true)
+                }
+                Text(
+                    text = currentSong.title,
+                    color = contentColor,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = marqueeModifier,
+                )
+            }
 
             Text(
                 text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(Res.string.unknown),
@@ -1002,6 +1027,7 @@ private fun VintageMiniPlayerContent(
     modifier: Modifier = Modifier,
     metadataModifier: Modifier,
     currentSong: SongItem,
+    isLive: Boolean = false,
     marqueeModifier: Modifier,
     artworkUrl: String?,
     nextArtworkUrl: String?,
@@ -1056,16 +1082,24 @@ private fun VintageMiniPlayerContent(
 
         Column(
             modifier = Modifier.weight(1f).then(metadataModifier),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Text(
-                text = currentSong.title,
-                color = contentColor,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = marqueeModifier,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (isLive || currentSong.isLive) {
+                    LiveBadge(compact = true)
+                }
+                Text(
+                    text = currentSong.title,
+                    color = contentColor,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = marqueeModifier,
+                )
+            }
 
             Text(
                 text = currentSong.artists.joinToString { it.displayName }.takeIf { it.isNotBlank() } ?: stringResource(Res.string.unknown),

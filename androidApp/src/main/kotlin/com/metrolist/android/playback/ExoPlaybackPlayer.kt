@@ -51,7 +51,9 @@ import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackFailure
@@ -396,6 +398,8 @@ class ExoPlaybackPlayer(
     private var progressJob: Job? = null
     private var lastReportingSampleAtMs = Long.MIN_VALUE
     private var lastReportedInstance = 0L
+    private var liveSessionStartElapsedRealtimeMs = 0L
+    private var liveSessionAccumulatedMs = 0L
 
     private var sleepTimerGain = 1f
     private var transitionGain = 1f
@@ -470,6 +474,16 @@ class ExoPlaybackPlayer(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (controllerClock != null) return
                 _isPlaying.value = isPlaying
+                val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
+                if (isLive) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (isPlaying) {
+                        liveSessionStartElapsedRealtimeMs = now
+                    } else if (liveSessionStartElapsedRealtimeMs > 0L) {
+                        liveSessionAccumulatedMs += (now - liveSessionStartElapsedRealtimeMs).coerceAtLeast(0L)
+                        liveSessionStartElapsedRealtimeMs = 0L
+                    }
+                }
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "playing changed player=%s instance=%d videoId=%s hasVideo=%s playing=%s positionMs=%d",
                     playerId(),
@@ -684,6 +698,9 @@ class ExoPlaybackPlayer(
         cancelScreenOffFocusRecovery()
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
+        if (currentSong.value?.isLive == true) {
+            exo.seekToDefaultPosition()
+        }
         exo.play()
         exo.playerError?.let(::reportPlaybackFailure)
         if (nextStarted && !nextHeldAtStart) nextPlayer?.play()
@@ -717,6 +734,8 @@ class ExoPlaybackPlayer(
         currentSongValue = null
         queueTrackChangePending = false
         currentInstance = 0L
+        liveSessionStartElapsedRealtimeMs = 0L
+        liveSessionAccumulatedMs = 0L
         recoveryReportingFloor = null
         eofInstance = 0L
         _currentSong.value = null
@@ -730,6 +749,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun seekTo(position: Long) {
+        if (currentSong.value?.isLive == true) return
         if (nextStarted) cancelNextInternal()
         val target = position.coerceAtLeast(0L)
         if (queueTrackChangePending && currentResource == null) {
@@ -970,7 +990,8 @@ class ExoPlaybackPlayer(
     }
 
     override fun skipToPrevious() {
-        if (shouldRestartCurrentItem(exo.currentPosition, queue.currentIndex.value)) {
+        val isLive = currentSong.value?.isLive == true
+        if (!isLive && shouldRestartCurrentItem(exo.currentPosition, queue.currentIndex.value)) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
                 "previous restarts current item instance=%d videoId=%s positionMs=%d queueIndex=%d",
                 currentInstance,
@@ -1023,9 +1044,28 @@ class ExoPlaybackPlayer(
 
     override fun getAudioSessionId() = exo.audioSessionId
 
+    private fun getLiveSessionPositionMs(): Long {
+        val now = SystemClock.elapsedRealtime()
+        val start = liveSessionStartElapsedRealtimeMs
+        return if (exo.isPlaying && start > 0L) {
+            liveSessionAccumulatedMs + (now - start).coerceAtLeast(0L)
+        } else {
+            liveSessionAccumulatedMs
+        }
+    }
+
     override fun getRealtimePositionMs(): Long =
         controllerClock?.positionMs()
-            ?: if (currentInstance == 0L) _currentPosition.value else exo.currentPosition.coerceAtLeast(0L)
+            ?: run {
+                val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
+                if (isLive) {
+                    getLiveSessionPositionMs()
+                } else if (currentInstance == 0L) {
+                    _currentPosition.value
+                } else {
+                    exo.currentPosition.coerceAtLeast(0L)
+                }
+            }
 
     override fun release() {
         cancelScreenOffFocusRecovery()
@@ -1044,6 +1084,8 @@ class ExoPlaybackPlayer(
             surfaceName(activeVideoSurface),
         )
         currentInstance = 0L
+        liveSessionStartElapsedRealtimeMs = 0L
+        liveSessionAccumulatedMs = 0L
         recoveryReportingFloor = null
         activeAudioSource?.closePlaybackSource()
         activeAudioSource = null
@@ -1702,7 +1744,19 @@ class ExoPlaybackPlayer(
         lastEofInstance = 0L
         _currentPosition.value = candidate.currentPosition.coerceAtLeast(0L)
         _bufferedPosition.value = candidate.bufferedPosition.coerceAtLeast(0L)
-        _duration.value = candidate.duration.takeIf { it >= 0L } ?: 0L
+        val effectiveSong =
+            if (resource.isLive && !song.isLive) {
+                song.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+            } else {
+                song
+            }
+        _duration.value =
+            playbackDurationMs(
+                backendDurationMs = candidate.duration,
+                selectedSong = effectiveSong,
+                playbackPrepared = true,
+                isLive = resource.isLive || effectiveSong.isLive || candidate.isCurrentMediaItemLive,
+            )
         attachPlayerListeners(candidate)
         setVideoTrackEnabled(candidate, activeVideoSurface != null)
         applyVideoSurface(candidate, activeVideoSurface)
@@ -1721,9 +1775,9 @@ class ExoPlaybackPlayer(
         )
         _isPlaying.value = candidate.isPlaying
         queue.next()
-        if (song.id != queueSong.id) queue.replaceCurrent(song)
-        currentSongValue = song
-        _currentSong.value = song
+        if (effectiveSong.id != queueSong.id || (effectiveSong.isLive && !queueSong.isLive)) queue.replaceCurrent(effectiveSong)
+        currentSongValue = effectiveSong
+        _currentSong.value = effectiveSong
         _loadError.value = null
         if (previousInstance > 0L) previousReporter.onPlaybackStopped(previousInstance, previousPosition)
         retirePlaybackReporter(previousReporter)
@@ -2219,11 +2273,17 @@ class ExoPlaybackPlayer(
                     sourceCommitted = true
                 }
                 val currentQueueSong = queue.currentSong()?.let(SongMetadataState::apply)
-                val committedSong =
+                val baseSong =
                     if (replaceCurrentQueueItem && queueSongAtPreparation != null && currentQueueSong?.id == queueSongAtPreparation.id) {
                         mergeSelectedQueueSong(song, queueSongAtPreparation, currentQueueSong)
                     } else {
                         song
+                    }
+                val committedSong =
+                    if (preparedResource.isLive && !baseSong.isLive) {
+                        baseSong.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+                    } else {
+                        baseSong
                     }
                 previousAudioSource?.closePlaybackSource()
                 previousVideoSource?.closePlaybackSource()
@@ -2237,6 +2297,13 @@ class ExoPlaybackPlayer(
                 _currentPlaybackResource.value = preparedResource
                 _loadError.value = null
                 currentInstance = instanceCounter.incrementAndGet()
+                liveSessionStartElapsedRealtimeMs =
+                    if (preparedResource.isLive && candidate.playWhenReady) {
+                        SystemClock.elapsedRealtime()
+                    } else {
+                        0L
+                    }
+                liveSessionAccumulatedMs = 0L
                 queueTrackChangePending = false
                 if (prepareInBackground) {
                     _isPlaying.value = candidate.isPlaying
@@ -2256,7 +2323,9 @@ class ExoPlaybackPlayer(
                 }
                 eofInstance = currentInstance
                 lastEofInstance = 0L
-                if (replaceCurrentQueueItem) queue.replaceCurrent(committedSong)
+                if (replaceCurrentQueueItem || (preparedResource.isLive && currentQueueSong?.isLive != true)) {
+                    queue.replaceCurrent(committedSong)
+                }
                 Timber.tag(MUSIC_VIDEO_TAG).d(
                     "prepare committed player=%s instance=%d videoId=%s positionMs=%d resume=%s background=%s audioSource=%s videoSource=%s",
                     playerId(),
@@ -2333,6 +2402,8 @@ class ExoPlaybackPlayer(
         currentResource = null
         updateOffloadPreferences(exo)
         currentInstance = 0L
+        liveSessionStartElapsedRealtimeMs = 0L
+        liveSessionAccumulatedMs = 0L
         recoveryReportingFloor = null
         currentSongValue = song
         _currentSong.value = song
@@ -2354,10 +2425,17 @@ class ExoPlaybackPlayer(
 
     private fun updateProgressState(reportSample: Boolean) {
         if (controllerClock != null) return
-        val position = getRealtimePositionMs()
+        val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
+        val position = if (isLive) getLiveSessionPositionMs() else getRealtimePositionMs()
         _currentPosition.value = position
-        _bufferedPosition.value = exo.bufferedPosition.coerceAtLeast(0L)
-        _duration.value = playbackDurationMs(exo.duration, currentSongValue, currentInstance > 0L)
+        _bufferedPosition.value = if (isLive) position else exo.bufferedPosition.coerceAtLeast(0L)
+        _duration.value =
+            playbackDurationMs(
+                backendDurationMs = exo.duration,
+                selectedSong = currentSongValue,
+                playbackPrepared = currentInstance > 0L,
+                isLive = isLive,
+            )
         val now = SystemClock.elapsedRealtime()
         if (reportSample &&
             (

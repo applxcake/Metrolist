@@ -87,6 +87,9 @@ fun PlaybackProgressSlider(
             sliderState.value = position.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
         }
     }
+    LaunchedEffect(value) {
+        sliderState.value = value.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    }
 
     val focused by interactionSource.collectIsFocusedAsState()
     val isTv = LocalIsTv.current

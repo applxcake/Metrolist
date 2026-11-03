@@ -38,6 +38,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.canSwitchToMusicVideo
+import com.metrolist.shared.model.isLiveType
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
@@ -247,6 +248,7 @@ class PlayerViewModel(
                     .takeUnless { isNewSong } ?: CanvasArtworkState.NOT_REQUESTED
             _uiState.value =
                 _uiState.value.copy(
+                    isResourceLive = if (isNewSong) false else _uiState.value.isResourceLive,
                     isLiked = isSongLiked,
                     currentSong =
                         song?.let {
@@ -383,6 +385,14 @@ class PlayerViewModel(
         playerConnection.duration
             .onEach { duration ->
                 _uiState.value = _uiState.value.copy(duration = duration)
+            }.launchIn(viewModelScope)
+
+        playerConnection.currentPlaybackResource
+            .onEach { resource ->
+                val isLive = resource?.isLive == true
+                if (_uiState.value.isResourceLive != isLive) {
+                    _uiState.value = _uiState.value.copy(isResourceLive = isLive)
+                }
             }.launchIn(viewModelScope)
 
         val queueItems =
@@ -1918,6 +1928,7 @@ class PlayerViewModel(
         val previousCanvasSongId: String? = null,
         val preloadedCanvases: Map<String, SongUiModel> = emptyMap(),
         val currentSong: SongUiModel? = null,
+        val isResourceLive: Boolean = false,
         val isPlaying: Boolean = false,
         val duration: Long = 0L,
         val error: String? = null,
@@ -1973,7 +1984,9 @@ class PlayerViewModel(
         val counterpartTrackId: String? = null,
         /** True when the currently displayed lyrics have been retimed to the music-video timeline. */
         val mvLyricsRetimed: Boolean = false,
-    )
+    ) {
+        val isLive: Boolean get() = isResourceLive || currentSong?.isLive == true
+    }
 
     data class SongUiModel(
         val id: String,
@@ -1999,6 +2012,8 @@ class PlayerViewModel(
         val displayThumbnail: String? get() = thumbnail
         val isOfficialMusicVideo: Boolean
             get() = isOfficialVideoType(musicVideoType)
+        val isLive: Boolean
+            get() = isLiveType(musicVideoType)
 
         fun toSongItem(): SongItem =
             SongItem(

@@ -473,6 +473,7 @@ internal fun TabletPlayerContent(
                                     songId = currentSong?.id,
                                     progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
                                     timerTextStyle = MaterialTheme.typography.labelLarge,
+                                    isLive = uiState.isLive,
                                 )
                             }
 
@@ -1244,6 +1245,7 @@ internal fun LandscapePlayerContent(
                         songId = currentSong?.id,
                         progressColor = textBackgroundColor.takeIf { isClassic },
                         timerTextStyle = MaterialTheme.typography.labelLarge,
+                        isLive = uiState.isLive,
                     )
                 }
                 AnimatedVisibility(
