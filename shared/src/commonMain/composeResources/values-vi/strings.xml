@@ -217,7 +217,6 @@
     <string name="widget_recognizer_channel_name">Nhận dạng âm nhạc</string>
     <string name="widget_recognizer_channel_desc">Hiển thị thông báo khi đang nhận dạng bài hát từ widget</string>
     <string name="widget_recognizer_notification_text">Đang ghi âm để nhận dạng bài hát…</string>
-    <string name="language_hinglish">Hinglish (chữ Latinh)</string>
     <string name="connected_devices">Thiết bị đã kết nối</string>
     <string name="available_devices">Thiết bị khả dụng</string>
     <string name="no_device_connected">Chưa kết nối thiết bị nào</string>

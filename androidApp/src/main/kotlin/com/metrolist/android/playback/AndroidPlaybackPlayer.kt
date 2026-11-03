@@ -56,11 +56,13 @@ interface AndroidPlaybackPlayer {
     fun play(
         song: SongItem,
         url: String,
+        startPlaying: Boolean = true,
     )
 
     fun play(
         song: SongItem,
         resource: PlaybackResource,
+        startPlaying: Boolean = true,
     )
 
     fun setControllerPlayback(playback: DcLocalPlaybackState?)
@@ -175,9 +177,9 @@ interface AndroidPlaybackPlayer {
     var consumePreloadedNext: (() -> Boolean)?
     var startPreloadedNextAtEof: ((Long) -> Unit)?
 
-    fun skipToNext()
+    fun skipToNext(resumePlayback: Boolean = wantsPlayback)
 
-    fun skipToPrevious()
+    fun skipToPrevious(resumePlayback: Boolean = wantsPlayback)
 
     fun skipToQueueItem(
         index: Int,

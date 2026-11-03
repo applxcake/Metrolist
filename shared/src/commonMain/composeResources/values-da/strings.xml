@@ -49,7 +49,6 @@
     <string name="openrouter_auth_code">Godkendelseskode</string>
     <string name="tempo_and_pitch">Tempo og tonehøjde</string>
     <string name="playback_pitch">Tonehøjde (halvtoner)</string>
-    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
     <string name="connected_devices">Tilsluttede enheder</string>
     <string name="available_devices">Tilgængelige enheder</string>
     <string name="no_device_connected">Ingen enhed tilsluttet</string>

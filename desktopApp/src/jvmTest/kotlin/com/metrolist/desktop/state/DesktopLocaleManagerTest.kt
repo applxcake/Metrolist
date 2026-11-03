@@ -38,6 +38,28 @@ class DesktopLocaleManagerTest {
     }
 
     @Test
+    fun bundledNamesStayNativeWhenTheUiLanguageChangesIncludingHinglish() {
+        val original = Locale.getDefault()
+        val languages = DesktopLocaleManager.languages().filterNot(DesktopLanguage::isSystem)
+        try {
+            for (displayLanguage in languages.take(3)) {
+                Locale.setDefault(Locale.forLanguageTag(displayLanguage.tag))
+                val actual = DesktopLocaleManager.languages().filterNot(DesktopLanguage::isSystem)
+                assertEquals(languages, actual)
+                actual.forEach { language ->
+                    val locale = Locale.forLanguageTag(language.tag)
+                    assertEquals(locale.getDisplayName(locale), language.displayName)
+                }
+                val hinglish = actual.single { it.tag == DesktopLocaleManager.selectionTag("hin") }
+                val locale = Locale.forLanguageTag(hinglish.tag)
+                assertEquals(locale.getDisplayName(locale), hinglish.displayName)
+            }
+        } finally {
+            Locale.setDefault(original)
+        }
+    }
+
+    @Test
     fun applyingAppLanguageDoesNotReplaceSystemLocaleUsedForContent() {
         val previousDefault = Locale.getDefault()
         val previousSystemLocale = SystemLocale.current

@@ -692,7 +692,6 @@
     <string name="device_connect_device_type_desktop">Počítač</string>
     <string name="tempo_and_pitch">Tempo a výška tónu</string>
     <string name="playback_pitch">Výška tónu (poltóny)</string>
-    <string name="language_hinglish">Hinglish (latinka)</string>
     <string name="connected_devices">Pripojené zariadenia</string>
     <string name="available_devices">Dostupné zariadenia</string>
     <string name="no_device_connected">Žiadne pripojené zariadenie</string>

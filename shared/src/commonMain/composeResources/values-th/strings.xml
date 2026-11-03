@@ -217,7 +217,6 @@
     <string name="widget_recognizer_channel_name">การค้นหาเพลง</string>
     <string name="widget_recognizer_channel_desc">แสดงการแจ้งเตือนขณะกำลังค้นหาเพลงจากวิดเจ็ต</string>
     <string name="widget_recognizer_notification_text">กำลังบันทึกเสียงเพื่อระบุเพลง…</string>
-    <string name="language_hinglish">ฮิงลิช (อักษรละติน)</string>
     <string name="connected_devices">อุปกรณ์ที่เชื่อมต่อ</string>
     <string name="available_devices">อุปกรณ์ที่พร้อมใช้งาน</string>
     <string name="no_device_connected">ไม่มีอุปกรณ์ที่เชื่อมต่อ</string>

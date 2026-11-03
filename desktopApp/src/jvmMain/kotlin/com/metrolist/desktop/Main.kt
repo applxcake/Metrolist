@@ -172,9 +172,11 @@ import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
+import com.metrolist.shared.settings.defaultOpenTabScreen
 import com.metrolist.shared.settings.desktopDefaultOpenTab
 import com.metrolist.shared.settings.flushDesktopSettings
 import com.metrolist.shared.settings.recoverDesktopCredentials
@@ -1060,9 +1062,18 @@ private fun runDesktopApp(args: Array<String>) {
         val startRoute =
             remember {
                 when (defaultOpenTabRoot(Settings.shared.desktopDefaultOpenTab())) {
-                    "SEARCH" -> Screen.Search
-                    "LIBRARY" -> Screen.Library
-                    else -> Screen.Home
+                    "SEARCH" -> {
+                        Screen.Search
+                    }
+
+                    "LIBRARY" -> {
+                        Settings.shared.libraryFilter = LibraryFilterType.DEFAULT
+                        Screen.Library
+                    }
+
+                    else -> {
+                        Screen.Home
+                    }
                 }
             }
         // All nav-rail destinations are top-level; none of them should show the global back arrow.
@@ -1077,7 +1088,12 @@ private fun runDesktopApp(args: Array<String>) {
                     Screen.ListenTogether,
                 )
             }
-        val navigationState = rememberNavigationState(startRoute, topLevelRoutes)
+        val navigationState =
+            rememberNavigationState(
+                startRoute,
+                topLevelRoutes,
+                initialDestination = remember { defaultOpenTabScreen(Settings.shared.desktopDefaultOpenTab()) },
+            )
         val navigator = remember(navigationState) { Navigator(navigationState) }
         DisposableEffect(navigator) {
             DesktopNavigation.bind(navigator)

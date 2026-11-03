@@ -653,11 +653,13 @@ class ExoPlaybackPlayer(
     override fun play(
         song: SongItem,
         url: String,
-    ) = play(song, resourceFor(song, url))
+        startPlaying: Boolean,
+    ) = play(song, resourceFor(song, url), startPlaying)
 
     override fun play(
         song: SongItem,
         resource: PlaybackResource,
+        startPlaying: Boolean,
     ) {
         cancelScreenOffFocusRecovery()
         requestCounter++
@@ -668,6 +670,7 @@ class ExoPlaybackPlayer(
             prepareAndPlay(
                 song = song,
                 resource = resource,
+                resumePlayback = startPlaying,
                 shouldCommit = { requestCounter == token },
                 onPrepareFailure = { error -> reportPlaybackFailure(error ?: IOException("Media3 audio preparation failed")) },
             )
@@ -999,15 +1002,15 @@ class ExoPlaybackPlayer(
     override var consumePreloadedNext: (() -> Boolean)? = null
     override var startPreloadedNextAtEof: ((Long) -> Unit)? = null
 
-    override fun skipToNext() {
+    override fun skipToNext(resumePlayback: Boolean) {
         advanceWithPreloadedNext(
-            ready = wantsPlayback && !nextStarted && nextPlayer?.playbackState == Player.STATE_READY,
+            ready = resumePlayback && wantsPlayback && !nextStarted && nextPlayer?.playbackState == Player.STATE_READY,
             consume = { consumePreloadedNext?.invoke() == true },
-            advance = { request(queue.next(), resumePlayback = wantsPlayback) },
+            advance = { request(queue.next(), resumePlayback = resumePlayback) },
         )
     }
 
-    override fun skipToPrevious() {
+    override fun skipToPrevious(resumePlayback: Boolean) {
         val isLive = currentSong.value?.isLive == true
         if (!isLive && shouldRestartCurrentItem(exo.currentPosition, queue.currentIndex.value)) {
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1026,7 +1029,7 @@ class ExoPlaybackPlayer(
                 exo.currentPosition,
                 queue.currentIndex.value,
             )
-            request(queue.previous(), resumePlayback = wantsPlayback)
+            request(queue.previous(), resumePlayback = resumePlayback)
         }
     }
 

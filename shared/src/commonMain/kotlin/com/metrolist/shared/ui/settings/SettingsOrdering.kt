@@ -86,6 +86,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "skipSilence",
                         "skipSilenceInstant",
                         "autoSkipOnError",
+                        "keepPausedOnSongChange",
                         "playbackPitch",
                         "varispeed",
                         "audioTrackPlaybackParams",

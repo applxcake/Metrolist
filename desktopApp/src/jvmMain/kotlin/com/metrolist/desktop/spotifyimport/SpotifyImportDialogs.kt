@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.action_import
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.clear_selection
+import com.metrolist.shared.generated.resources.favorites
 import com.metrolist.shared.generated.resources.import_playlists
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.import_review_playlists
@@ -68,6 +69,7 @@ import com.metrolist.shared.generated.resources.spotify_import_selected_count
 import com.metrolist.shared.generated.resources.spotify_playlist_count
 import com.metrolist.shared.generated.resources.spotify_playlist_track_count
 import com.metrolist.shared.generated.resources.spotify_preview_summary
+import com.metrolist.shared.playlistimport.PlaylistImportManager.Destination
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -413,9 +415,10 @@ internal fun SpotifyPlaylistPreviewDialog(
 internal fun SpotifyDestinationDialog(
     playlistName: String,
     existingPlaylists: List<PlaylistEntity>,
-    selectedPlaylist: PlaylistEntity?,
+    selectedDestination: Destination,
+    includeFavorites: Boolean = false,
     onNameChange: (String) -> Unit,
-    onPlaylistSelected: (PlaylistEntity?) -> Unit,
+    onDestinationSelected: (Destination) -> Unit,
     onImport: () -> Unit,
     onBack: () -> Unit,
     onDismissRequest: () -> Unit,
@@ -447,16 +450,16 @@ internal fun SpotifyDestinationDialog(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .selectable(
-                                    selected = selectedPlaylist == null,
+                                    selected = selectedDestination == Destination.NewSynced,
                                     role = Role.RadioButton,
-                                    onClick = { onPlaylistSelected(null) },
+                                    onClick = { onDestinationSelected(Destination.NewSynced) },
                                 ).padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = selectedPlaylist == null, onClick = null)
+                        RadioButton(selected = selectedDestination == Destination.NewSynced, onClick = null)
                         Text(stringResource(Res.string.spotify_import_create_new_playlist), modifier = Modifier.padding(start = 10.dp))
                     }
-                    if (selectedPlaylist == null) {
+                    if (selectedDestination == Destination.NewSynced) {
                         OutlinedTextField(
                             value = playlistName,
                             onValueChange = onNameChange,
@@ -464,6 +467,23 @@ internal fun SpotifyDestinationDialog(
                             singleLine = true,
                             label = { Text(stringResource(Res.string.playlist_name)) },
                         )
+                    }
+                    if (includeFavorites) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .selectable(
+                                        selected = selectedDestination == Destination.Favorites,
+                                        role = Role.RadioButton,
+                                        onClick = { onDestinationSelected(Destination.Favorites) },
+                                    ).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selectedDestination == Destination.Favorites, onClick = null)
+                            Text(stringResource(Res.string.favorites), modifier = Modifier.padding(start = 10.dp))
+                        }
                     }
                     if (existingPlaylists.isNotEmpty()) {
                         Text(
@@ -479,7 +499,7 @@ internal fun SpotifyDestinationDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(existingPlaylists, key = PlaylistEntity::id) { playlist ->
-                        val selected = selectedPlaylist?.id == playlist.id
+                        val selected = (selectedDestination as? Destination.EXISTING)?.playlist?.id == playlist.id
                         Row(
                             modifier =
                                 Modifier
@@ -488,7 +508,7 @@ internal fun SpotifyDestinationDialog(
                                     .selectable(
                                         selected = selected,
                                         role = Role.RadioButton,
-                                        onClick = { onPlaylistSelected(playlist) },
+                                        onClick = { onDestinationSelected(Destination.EXISTING(playlist)) },
                                     ).padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -505,7 +525,7 @@ internal fun SpotifyDestinationDialog(
                     OutlinedButton(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.back)) }
                     Spacer(Modifier.width(12.dp))
                     Button(
-                        enabled = selectedPlaylist != null || playlistName.isNotBlank(),
+                        enabled = selectedDestination != Destination.NewSynced || playlistName.isNotBlank(),
                         onClick = onImport,
                         shapes = ButtonDefaults.shapes(),
                     ) {

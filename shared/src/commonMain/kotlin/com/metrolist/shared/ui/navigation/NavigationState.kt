@@ -94,6 +94,7 @@ internal val navigationSavedStateConfiguration =
 fun rememberNavigationState(
     startRoute: Screen,
     topLevelRoutes: Set<Screen>,
+    initialDestination: Screen = startRoute,
 ): NavigationState {
     val topLevelRoute =
         rememberSerializable(
@@ -105,7 +106,10 @@ fun rememberNavigationState(
         }
     val backStacks =
         topLevelRoutes.associateWith { key ->
-            rememberNavBackStack(navigationSavedStateConfiguration, key)
+            rememberNavBackStack(
+                navigationSavedStateConfiguration,
+                *if (key == startRoute && initialDestination != key) arrayOf(key, initialDestination) else arrayOf(key),
+            )
         }
 
     return remember(startRoute, topLevelRoutes) {

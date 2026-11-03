@@ -238,7 +238,6 @@
     <string name="widget_recognizer_channel_name">Розпізнавання музики</string>
     <string name="widget_recognizer_channel_desc">Показує сповіщення під час пошуку пісні через віджет</string>
     <string name="widget_recognizer_notification_text">Запис аудіо для розпізнавання пісні…</string>
-    <string name="language_hinglish">Хінгліш (латиниця)</string>
     <string name="connected_devices">Підключені пристрої</string>
     <string name="available_devices">Доступні пристрої</string>
     <string name="no_device_connected">Немає підключених пристроїв</string>

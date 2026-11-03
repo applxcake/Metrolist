@@ -1927,7 +1927,6 @@
     <string name="widget_recognizer_channel_name">Распознавание музыки</string>
     <string name="widget_recognizer_channel_desc">Показывает уведомление при распознавании трека через виджет</string>
     <string name="widget_recognizer_notification_text">Запись звука для распознавания трека…</string>
-    <string name="language_hinglish">Хинглиш (латиница)</string>
     <string name="connected_devices">Подключённые устройства</string>
     <string name="available_devices">Доступные устройства</string>
     <string name="no_device_connected">Нет подключённых устройств</string>

@@ -45,7 +45,6 @@
     <string name="openrouter_auth_code">Autorizācijas kods</string>
     <string name="tempo_and_pitch">Temps un skaņas augstums</string>
     <string name="playback_pitch">Skaņas augstums (pustoņi)</string>
-    <string name="language_hinglish">Hinglišs (latīņu raksts)</string>
     <string name="connected_devices">Pievienotās ierīces</string>
     <string name="available_devices">Pieejamās ierīces</string>
     <string name="no_device_connected">Nav pievienotu ierīču</string>

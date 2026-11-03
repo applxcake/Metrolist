@@ -915,7 +915,6 @@
     <string name="openrouter_auth_code">प्राधिकरण कोड</string>
     <string name="tempo_and_pitch">गति व स्वरमान</string>
     <string name="playback_pitch">स्वरमान (अर्धस्वर)</string>
-    <string name="language_hinglish">हिंग्लिश (लैटिन लिपि)</string>
     <string name="connected_devices">जुड़े हुए डिवाइस</string>
     <string name="available_devices">उपलब्ध डिवाइस</string>
     <string name="no_device_connected">कोई डिवाइस जुड़ा नहीं है</string>

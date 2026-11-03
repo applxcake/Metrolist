@@ -294,6 +294,7 @@ internal class AndroidQueueCoordinator(
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
+        startPlaying: Boolean = true,
     ) {
         val (playableSongs, adjustedStartIndex) =
             filteredQueueSelection(songs, startIndex, BlockedContent.snapshot()::isBlocked) ?: return
@@ -323,7 +324,7 @@ internal class AndroidQueueCoordinator(
             player.setQueue(
                 songs = playableSongs,
                 startIndex = adjustedStartIndex,
-                startPlaying = true,
+                startPlaying = startPlaying,
                 startPositionMs = startPositionMs,
                 recommendationsSongsOnly = songsOnly,
             )
@@ -332,13 +333,15 @@ internal class AndroidQueueCoordinator(
         }
     }
 
-    fun extendPlaylistBeforeSkip(): Boolean {
+    fun extendPlaylistBeforeSkip(resumePlayback: Boolean? = null): Boolean {
         if (playlistPage?.hasMore != true || player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) return false
         val sessionId = queueSessionId
         schedulePlaylistPage()
         scope.launch {
             playlistPageJob?.join()
-            if (sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) player.skipToNext()
+            if (sessionId == queueSessionId && player.currentMediaItemIndex.value < player.songQueue.value.lastIndex) {
+                player.skipToNext(resumePlayback ?: player.wantsPlayback)
+            }
         }
         return true
     }

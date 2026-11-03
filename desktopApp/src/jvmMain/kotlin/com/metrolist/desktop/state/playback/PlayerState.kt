@@ -93,6 +93,7 @@ import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
+import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
@@ -1555,7 +1556,7 @@ object PlayerState {
 
         scope.launch {
             player.isPlaying.collect {
-                if (!deviceConnect.isActive) desiredPlayback.value = player.wantsPlayback
+                if (!deviceConnect.isActive && !isPlaybackResolving) desiredPlayback.value = player.wantsPlayback
             }
         }
 
@@ -2450,6 +2451,14 @@ object PlayerState {
         playTrack(entry.song, queue.items.value)
     }
 
+    private fun localSongChangeStartsPlayback(): Boolean =
+        castManager.state.value.isConnected ||
+            shouldPlayAfterSongChange(
+                keepPaused = Settings.shared.keepPausedOnSongChange,
+                hasCurrentSong = currentTrack != null,
+                playbackRequested = if (isPlaybackResolving) desiredPlayback.value else player.wantsPlayback,
+            )
+
     fun playTrack(
         track: SongItem,
         list: List<SongItem>? = null,
@@ -2478,7 +2487,12 @@ object PlayerState {
             return
         }
 
-        playTrackInternal(track, list, songsOnly = songsOnly || (list === queue.items.value && queue.recommendationsSongsOnly))
+        playTrackInternal(
+            track,
+            list,
+            startPaused = !localSongChangeStartsPlayback(),
+            songsOnly = songsOnly || (list === queue.items.value && queue.recommendationsSongsOnly),
+        )
     }
 
     internal suspend fun fetchPlaybackResource(
@@ -2611,6 +2625,7 @@ object PlayerState {
         cancelCrossfadeForManualAction()
         val restorePosition = pendingResumePosition?.takeIf { list?.isEmpty() == true && it.first == track.id }
         val generation = beginPlaybackTransition(resumePosition = restorePosition)
+        desiredPlayback.value = !startPaused
         playbackTransitionJob =
             scope.launch {
                 val playableTrack: SongItem
@@ -2907,6 +2922,7 @@ object PlayerState {
     fun skipNext(
         fromEOF: Boolean = false,
         fromListenTogether: Boolean = false,
+        fromRemoteControl: Boolean = false,
     ) {
         if (fromEOF && deviceConnect.isActive) {
             deviceConnect.playbackEnded()
@@ -2926,7 +2942,14 @@ object PlayerState {
         // Cancel active crossfade so EOF can proceed normally
         if (!fromEOF) transitions.cancel()
 
+        val startPlaying =
+            if (fromEOF || fromListenTogether || fromRemoteControl || castManager.state.value.isConnected) {
+                fromEOF || player.wantsPlayback
+            } else {
+                localSongChangeStartsPlayback()
+            }
         val generation = beginPlaybackTransition()
+        desiredPlayback.value = startPlaying
         playbackTransitionJob =
             scope.launch {
                 stopVideo()
@@ -2944,7 +2967,7 @@ object PlayerState {
                     val replaySong = decision.song ?: return@launch
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(replaySong, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
-                        withContext(Dispatchers.IO) { player.play(replaySong, resource, startPaused = !fromEOF && !player.wantsPlayback) }
+                        withContext(Dispatchers.IO) { player.play(replaySong, resource, startPaused = !startPlaying) }
                         onTrackPlaybackStarted(replaySong, resource, generation)
                         val completedListen = history.restart(replaySong, player.isPlaying.value)
                         completedListen?.let { (completedSong, elapsed) -> recordPreviousSong(completedSong, elapsed) }
@@ -2969,7 +2992,7 @@ object PlayerState {
                         queue.getNext()
                         withContext(
                             Dispatchers.IO,
-                        ) { player.play(decision.song, resource, startPaused = !fromEOF && !player.wantsPlayback) }
+                        ) { player.play(decision.song, resource, startPaused = !startPlaying) }
                         onTrackPlaybackStarted(decision.song, resource, generation)
                     }
                 } else if (decision.action == PlaybackQueueAction.RESTART_QUEUE) {
@@ -2978,12 +3001,12 @@ object PlayerState {
                     if (first != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(first) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(first, resource, startPaused = !fromEOF && !player.wantsPlayback) }
+                            withContext(Dispatchers.IO) { player.play(first, resource, startPaused = !startPlaying) }
                             onTrackPlaybackStarted(first, resource, generation)
                         }
                     }
                 } else if (decision.action == PlaybackQueueAction.AUTOPLAY) {
-                    tryLoadAndQueueRecommendations(fromEOF)
+                    tryLoadAndQueueRecommendations(startPlaying)
                 }
             }
     }
@@ -2992,14 +3015,14 @@ object PlayerState {
         skipNext(fromListenTogether = true)
     }
 
-    private suspend fun tryLoadAndQueueRecommendations(fromEOF: Boolean) {
-        loadRecommendations(candidateLimit = 4, playImmediately = true, fromEOF = fromEOF)
+    private suspend fun tryLoadAndQueueRecommendations(startPlaying: Boolean) {
+        loadRecommendations(candidateLimit = 4, playImmediately = true, startPlaying = startPlaying)
     }
 
     private suspend fun loadRecommendations(
         candidateLimit: Int,
         playImmediately: Boolean,
-        fromEOF: Boolean = false,
+        startPlaying: Boolean = player.wantsPlayback,
         shouldCommit: () -> Boolean = { true },
     ) {
         val seed = currentTrack ?: return
@@ -3014,17 +3037,29 @@ object PlayerState {
         if (!canPlay()) return
         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(next) } ?: return
         if (!canPlay()) return
-        withContext(Dispatchers.IO) { player.play(next, resource, startPaused = !fromEOF && !player.wantsPlayback) }
+        withContext(Dispatchers.IO) { player.play(next, resource, startPaused = !startPlaying) }
         onTrackPlaybackStarted(next, resource, generation)
     }
 
-    fun skipPrevious(fromListenTogether: Boolean = false) {
+    fun skipPrevious(
+        fromListenTogether: Boolean = false,
+        fromRemoteControl: Boolean = false,
+    ) {
         if (!fromListenTogether && deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PREVIOUS))) return
         // Guests in Listen Together cannot control playback
         if (!fromListenTogether && isListenTogetherGuest()) return
 
+        val startPlaying =
+            if (fromListenTogether || fromRemoteControl ||
+                castManager.state.value.isConnected
+            ) {
+                player.wantsPlayback
+            } else {
+                localSongChangeStartsPlayback()
+            }
         cancelCrossfadeForManualAction()
         val generation = beginPlaybackTransition()
+        desiredPlayback.value = startPlaying
         playbackTransitionJob =
             scope.launch {
                 val isLive = isLiveStream
@@ -3033,7 +3068,7 @@ object PlayerState {
                     if (prev != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !player.wantsPlayback) }
+                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !startPlaying) }
                             onTrackPlaybackStarted(prev, resource, generation)
                         }
                     }
@@ -3047,7 +3082,7 @@ object PlayerState {
                     if (prev != null) {
                         val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
                         if (resource != null && isCurrentPlaybackTransition(generation)) {
-                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !player.wantsPlayback) }
+                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !startPlaying) }
                             onTrackPlaybackStarted(prev, resource, generation)
                         }
                     } else {

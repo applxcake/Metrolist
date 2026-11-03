@@ -86,7 +86,6 @@ import com.metrolist.shared.generated.resources.app_font_reset_description
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.calculating
 import com.metrolist.shared.generated.resources.device_language
-import com.metrolist.shared.generated.resources.language_hinglish
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_updates_available_description
 import com.metrolist.shared.generated.resources.size_used
@@ -148,7 +147,6 @@ fun SettingsScreen(
     val configuration = LocalConfiguration.current
     val systemLocale = remember(configuration) { AppLocale.systemLocale(context) }
     val systemDefaultLabel = stringResource(Res.string.app_language_system)
-    val hinglishLabel = stringResource(Res.string.language_hinglish)
     val contentLanguageChoices = rememberAppLanguageChoices()
     val contentCountryChoices =
         remember(systemLocale, systemDefaultLabel) {

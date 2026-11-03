@@ -1459,7 +1459,6 @@
     <string name="openrouter_auth_code">Auktoriseringskod</string>
     <string name="tempo_and_pitch">Tempo och tonhöjd</string>
     <string name="playback_pitch">Tonhöjd (halvtoner)</string>
-    <string name="language_hinglish">Hinglish (latinsk skrift)</string>
     <string name="connected_devices">Anslutna enheter</string>
     <string name="available_devices">Tillgängliga enheter</string>
     <string name="no_device_connected">Ingen enhet ansluten</string>

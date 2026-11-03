@@ -922,7 +922,6 @@
     <string name="widget_recognizer_channel_name">Pengecaman muzik</string>
     <string name="widget_recognizer_channel_desc">Tunjukkan pemberitahuan semasa mengenal pasti lagu daripada widget</string>
     <string name="widget_recognizer_notification_text">Merakam audio untuk mengenal pasti lagu…</string>
-    <string name="language_hinglish">Hinglish (tulisan Latin)</string>
     <string name="connected_devices">Peranti disambungkan</string>
     <string name="available_devices">Peranti tersedia</string>
     <string name="no_device_connected">Tiada peranti disambungkan</string>

@@ -1,12 +1,33 @@
 package com.metrolist.shared.settings
 
-private val libraryStartupTabs = setOf("SONGS", "ARTISTS", "ALBUMS", "PLAYLISTS")
+import com.metrolist.shared.ui.navigation.Screen
+
+private val libraryStartupTabs = setOf("LIBRARY", "SONGS", "TRACKS", "FAVORITES", "ARTISTS", "ALBUMS", "PLAYLISTS")
 
 fun defaultOpenTabRoot(current: String): String =
     when (current) {
         "SEARCH" -> "SEARCH"
-        "LIBRARY", in libraryStartupTabs -> "LIBRARY"
+        in libraryStartupTabs -> "LIBRARY"
         else -> "HOME"
+    }
+
+fun defaultOpenTabScreen(current: String): Screen =
+    when (current) {
+        "FAVORITES" -> {
+            Screen.AutoPlaylist("liked")
+        }
+
+        "MYSTERIOUS" -> {
+            Screen.EasterEgg
+        }
+
+        else -> {
+            when (defaultOpenTabRoot(current)) {
+                "SEARCH" -> Screen.Search
+                "LIBRARY" -> Screen.Library
+                else -> Screen.Home
+            }
+        }
     }
 
 fun normalizeDefaultOpenTab(
@@ -15,15 +36,16 @@ fun normalizeDefaultOpenTab(
     showSearch: Boolean,
     showLibrary: Boolean,
 ): String {
+    val tab = current.takeUnless { it == "SONGS" } ?: "LIBRARY"
     val currentCategory =
-        when (current) {
+        when (tab) {
             "HOME" -> 0
             "SEARCH" -> 1
             in libraryStartupTabs -> 2
             else -> -1
         }
     val visible = listOf(showHome, showSearch, showLibrary)
-    if (currentCategory in visible.indices && visible[currentCategory]) return current
+    if (currentCategory in visible.indices && visible[currentCategory]) return tab
 
     repeat(visible.size) { offset ->
         val index = (currentCategory + offset + 1).mod(visible.size)
@@ -31,7 +53,7 @@ fun normalizeDefaultOpenTab(
             return when (index) {
                 0 -> "HOME"
                 1 -> "SEARCH"
-                else -> "SONGS"
+                else -> "LIBRARY"
             }
         }
     }
@@ -67,13 +89,13 @@ fun Settings.desktopDefaultOpenTabs(): List<String> {
         if (NavigationId.HOME in visibleIds) add("HOME")
         // Desktop search is available independently of sidebar visibility.
         add("SEARCH")
-        if (NavigationId.LIBRARY in visibleIds) addAll(libraryStartupTabs)
+        if (NavigationId.LIBRARY in visibleIds) addAll(libraryStartupTabs - "SONGS")
     }
 }
 
 fun Settings.desktopDefaultOpenTab(): String {
     val tabs = desktopDefaultOpenTabs()
-    val current = defaultOpenTab.takeUnless { it == "LIBRARY" } ?: "SONGS"
+    val current = defaultOpenTab.takeUnless { it == "SONGS" } ?: "LIBRARY"
     return current.takeIf { it in tabs } ?: tabs.first()
 }
 
@@ -81,6 +103,7 @@ fun Settings.initialLibraryFilter(): LibraryFilterType =
     when (libraryFilter) {
         LibraryFilterType.DEFAULT -> {
             when (defaultOpenTab) {
+                "TRACKS" -> LibraryFilterType.TRACKS
                 "ARTISTS" -> LibraryFilterType.ARTISTS
                 "ALBUMS" -> LibraryFilterType.ALBUMS
                 "PLAYLISTS" -> LibraryFilterType.PLAYLISTS

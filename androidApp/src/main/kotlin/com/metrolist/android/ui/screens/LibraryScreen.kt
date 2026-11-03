@@ -135,6 +135,7 @@ import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.UploadNotificationState
@@ -213,17 +214,8 @@ fun LibraryScreen(
     var selectedFilter by
         remember {
             mutableStateOf(
-                when (Settings.shared.libraryFilter) {
-                    LibraryFilterType.DEFAULT -> {
-                        when (Settings.shared.defaultOpenTab) {
-                            "ARTISTS" -> LibraryFilter.ARTISTS
-                            "ALBUMS" -> LibraryFilter.ALBUMS
-                            "PLAYLISTS" -> LibraryFilter.PLAYLISTS
-                            else -> null
-                        }
-                    }
-
-                    LibraryFilterType.ALL -> {
+                when (Settings.shared.initialLibraryFilter()) {
+                    LibraryFilterType.DEFAULT, LibraryFilterType.ALL -> {
                         null
                     }
 

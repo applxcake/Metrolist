@@ -445,7 +445,6 @@
     <string name="openrouter_auth_code">అనుమతి కోడ్</string>
     <string name="tempo_and_pitch">టెంపో మరియు పిచ్</string>
     <string name="playback_pitch">శ్రుతి (అర్ధ స్వరాలు)</string>
-    <string name="language_hinglish">హింగ్లిష్ (లాటిన్ లిపి)</string>
     <string name="connected_devices">కనెక్ట్ చేసిన పరికరాలు</string>
     <string name="available_devices">అందుబాటులో ఉన్న పరికరాలు</string>
     <string name="no_device_connected">ఏ పరికరం కనెక్ట్ కాలేదు</string>

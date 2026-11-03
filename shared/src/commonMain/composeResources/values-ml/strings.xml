@@ -215,7 +215,6 @@
     <string name="openrouter_auth_code">അംഗീകാര കോഡ്</string>
     <string name="tempo_and_pitch">ടെമ്പോയും പിച്ചും</string>
     <string name="playback_pitch">ശ്രുതി (അർദ്ധസ്വരങ്ങൾ)</string>
-    <string name="language_hinglish">ഹിംഗ്ലീഷ് (ലാറ്റിൻ ലിപി)</string>
     <string name="connected_devices">കണക്റ്റ് ചെയ്ത ഉപകരണങ്ങൾ</string>
     <string name="available_devices">ലഭ്യമായ ഉപകരണങ്ങൾ</string>
     <string name="no_device_connected">ഉപകരണമൊന്നും കണക്റ്റ് ചെയ്തിട്ടില്ല</string>

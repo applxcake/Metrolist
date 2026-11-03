@@ -46,9 +46,13 @@ class AndroidRadioRepeatTest {
     @Test
     fun differentSongRadioStartsFromZero() = checkRepeatModes(startRadio = true, currentSongId = "other")
 
+    @Test
+    fun queuePlaybackCanPreparePaused() = checkRepeatModes(startRadio = false, startPlaying = false)
+
     private fun checkRepeatModes(
         startRadio: Boolean,
         currentSongId: String? = null,
+        startPlaying: Boolean = true,
     ) {
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -127,7 +131,8 @@ class AndroidRadioRepeatTest {
 
                                 "setQueue" -> {
                                     playbackRequests++
-                                    assertEquals(0L, args!![3])
+                                    assertEquals(startPlaying, args!![2])
+                                    assertEquals(0L, args[3])
                                     assertEquals(if (startRadio) Player.REPEAT_MODE_OFF else mode, repeat.value)
                                     @Suppress("UNCHECKED_CAST")
                                     queue.setQueue(args!![0] as List<SongItem>)
@@ -190,7 +195,7 @@ class AndroidRadioRepeatTest {
                                 .queueSourceTitle,
                         )
                     } else {
-                        coordinator.playQueue(listOf(seed))
+                        coordinator.playQueue(listOf(seed), startPlaying = startPlaying)
                         assertEquals(mode, repeat.value)
                         assertEquals(listOf(seed), queue.items.value)
                     }

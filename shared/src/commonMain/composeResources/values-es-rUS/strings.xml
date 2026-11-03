@@ -1907,7 +1907,6 @@
         <item quantity="many">%1$d descargas fallidas</item>
         <item quantity="other">%1$d descargas fallidas</item>
     </plurals>
-    <string name="language_hinglish">Hinglish (alfabeto latino)</string>
     <string name="connected_devices">Dispositivos conectados</string>
     <string name="available_devices">Dispositivos disponibles</string>
     <string name="no_device_connected">Ningún dispositivo conectado</string>

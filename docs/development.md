@@ -82,6 +82,8 @@ Queue song rows on Android, desktop and iOS show the title, artist and duration 
 
 Album Play all, Shuffle, selection controls and album menus use the same queue initialization as tapping an album track. On iOS, this retains a radio seed so playback can continue into recommendations after the album. Auto-load more and repeat settings control continuation.
 
+Player and audio settings offer **Keep paused when changing songs**, off by default. When enabled, local skips and song selections keep an existing pause. A first song still starts playing. End-of-track transitions, Cast and received remote commands retain their existing behavior.
+
 Queue rows fill missing durations from the song database and refresh when stored durations become available. This includes Cache and Downloaded items and incomplete restored or transferred queues. Known durations on incoming items are preserved; songs without a positive duration in either source remain unknown.
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
@@ -259,6 +261,10 @@ Lyrics editors on Android, desktop and iOS include generated translations alongs
 Automatic AI lyric language detection batches up to 40 unique vocals per request and restores their original order before translation. The song-level detector used for romanization and connection checks inspects all lyric text in sequential batches of at most 8,000 characters, stopping when a batch contains a foreign passage. A negative decision requires every batch to succeed. Long lyrics can require multiple detector requests.
 
 On Android and desktop, the lyrics settings preview uses the current song’s lyrics and playback position, including its timing offset. Pausing freezes the preview; with no current song or no lyrics, it uses the existing Rick Astley sample. Lyrics source rows have a left drag handle that starts on press. Clicking the handle opens the existing move menu for keyboard and accessibility use. The order is saved in the existing provider-order preference.
+
+Appearance settings offer Home, Search, Library, Tracks, Favorites, Artists, Albums and Playlists as launch destinations on Android and desktop. Favorites opens the liked-song collection above Library in the navigation stack. Launching a library filter starts with that filter; navigation restoration within a running session keeps its current destination.
+
+The desktop connected Spotify import can send a single playlist to Favorites, a new synced playlist or an editable synced playlist. Favorites uses the shared liked-song importer, which skips existing likes and deduplicates imported songs. Batch imports still create separate playlists.
 
 ## Troubleshooting
 

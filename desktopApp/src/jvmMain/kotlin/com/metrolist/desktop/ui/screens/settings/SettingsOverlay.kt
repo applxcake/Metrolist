@@ -75,7 +75,6 @@ import com.metrolist.shared.generated.resources.app_font_system
 import com.metrolist.shared.generated.resources.app_language_system
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_language
-import com.metrolist.shared.generated.resources.language_hinglish
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.settings_artist_source_custom
 import com.metrolist.shared.generated.resources.settings_artist_source_itunes

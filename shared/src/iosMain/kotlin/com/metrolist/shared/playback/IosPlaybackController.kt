@@ -682,10 +682,10 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
-            player.nextTrackRequests.collect { skipToNext() }
+            player.nextTrackRequests.collect { if (!guestLocked) skipToNextFromListenTogether() }
         }
         scope.launch {
-            player.previousTrackRequests.collect { skipToPrevious() }
+            player.previousTrackRequests.collect { if (!guestLocked) skipToPreviousFromListenTogether() }
         }
         scope.launch {
             player.seekRequests.collect { (position, relative) ->
@@ -704,7 +704,7 @@ internal class IosPlaybackController(
                 }
                 if (pendingPlayback.value != null) return@collect
                 if (repeatMode.value == RepeatMode.ONE) {
-                    playQueueIndex(activeIndex)
+                    activeSong?.let { requestPlayback(it, activeQueue, activeIndex, startPlaying = true) }
                 } else {
                     if (activeIndex == activeQueue.lastIndex && repeatMode.value != RepeatMode.ALL && canAutoLoadMore &&
                         suggestedTracks.value.isEmpty()
@@ -772,6 +772,13 @@ internal class IosPlaybackController(
         return true
     }
 
+    private fun localSongChangeStartsPlayback(): Boolean =
+        shouldPlayAfterSongChange(
+            keepPaused = Settings.shared.keepPausedOnSongChange,
+            hasCurrentSong = activeSong != null,
+            playbackRequested = pendingPlayback.value?.startPlaying ?: player.wantsPlayback,
+        )
+
     override fun play(
         song: SongItem,
         queue: List<SongItem>,
@@ -783,7 +790,7 @@ internal class IosPlaybackController(
         clearRadioState()
         recommendationsSongsOnly = songsOnly
         isFiniteQueue = queue.isNotEmpty()
-        requestPlayback(song, songs, index)
+        requestPlayback(song, songs, index, startPlaying = localSongChangeStartsPlayback())
         if (queue.size <= 1) bootstrapRecommendations(song.id)
     }
 
@@ -842,7 +849,7 @@ internal class IosPlaybackController(
 
     override fun skipToNext() {
         if (guestLocked) return
-        skipToNextFromListenTogether()
+        skipToNextFromListenTogether(startPlaying = localSongChangeStartsPlayback())
     }
 
     internal fun skipToNextFromListenTogether(startPlaying: Boolean = pendingPlayback.value?.startPlaying ?: player.isPlaying.value) {
@@ -865,11 +872,11 @@ internal class IosPlaybackController(
         if ((pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()) > 3000L) {
             seekTo(0L)
         } else {
-            skipToPreviousFromListenTogether()
+            skipToPreviousFromListenTogether(startPlaying = localSongChangeStartsPlayback())
         }
     }
 
-    internal fun skipToPreviousFromListenTogether() {
+    internal fun skipToPreviousFromListenTogether(startPlaying: Boolean = pendingPlayback.value?.startPlaying ?: player.isPlaying.value) {
         if (!canApplyListenTogetherPlayback) return
         if ((pendingPlayback.value?.startPositionMs ?: player.currentPositionMs()) > 3000L) {
             seekFromListenTogether(0L)
@@ -882,7 +889,7 @@ internal class IosPlaybackController(
                 ?: if (repeatMode.value == RepeatMode.ALL) queue.lastOrNull() else null
         val prevIndex = if (index >= 0) index else queue.lastIndex
         prevSong?.let {
-            requestPlayback(it, queue, prevIndex, startPlaying = pendingPlayback.value?.startPlaying ?: player.isPlaying.value)
+            requestPlayback(it, queue, prevIndex, startPlaying = startPlaying)
         }
     }
 
@@ -1036,10 +1043,10 @@ internal class IosPlaybackController(
     override fun playQueueIndex(index: Int) {
         if (guestLocked) return
         val queue = activeQueue
-        queue.getOrNull(index)?.let { requestPlayback(it, queue, index) }
+        queue.getOrNull(index)?.let { requestPlayback(it, queue, index, startPlaying = localSongChangeStartsPlayback()) }
     }
 
-    override fun playSuggestedTrack(song: SongItem) = playSuggestedTrack(song, startPlaying = true)
+    override fun playSuggestedTrack(song: SongItem) = playSuggestedTrack(song, startPlaying = localSongChangeStartsPlayback())
 
     private fun playSuggestedTrack(
         song: SongItem,

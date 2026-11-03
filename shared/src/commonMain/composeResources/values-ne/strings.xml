@@ -902,7 +902,6 @@
     <string name="openrouter_auth_code">अनुमति कोड</string>
     <string name="tempo_and_pitch">गति र स्वरको उचाइ</string>
     <string name="playback_pitch">स्वरको उचाइ (अर्धस्वर)</string>
-    <string name="language_hinglish">हिङ्ग्लिस (ल्याटिन लिपि)</string>
     <string name="connected_devices">जडान भएका उपकरणहरू</string>
     <string name="available_devices">उपलब्ध उपकरणहरू</string>
     <string name="no_device_connected">कुनै उपकरण जडान भएको छैन</string>

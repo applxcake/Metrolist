@@ -224,7 +224,6 @@
     <string name="widget_recognizer_channel_name">Разпознаване на песен</string>
     <string name="widget_recognizer_notification_text">Запис на аудио за разпознаване на песен…</string>
     <string name="widget_recognizer_channel_desc">Показва известие при идентифициране на песен от уиджета</string>
-    <string name="language_hinglish">Хинглиш (латиница)</string>
     <string name="connected_devices">Свързани устройства</string>
     <string name="available_devices">Налични устройства</string>
     <string name="no_device_connected">Няма свързано устройство</string>

@@ -1099,7 +1099,6 @@
     <string name="openrouter_auth_code">Autorisatiecode</string>
     <string name="tempo_and_pitch">Tempo en toonhoogte</string>
     <string name="playback_pitch">Toonhoogte (halve tonen)</string>
-    <string name="language_hinglish">Hinglish (Latijns schrift)</string>
     <string name="connected_devices">Verbonden apparaten</string>
     <string name="available_devices">Beschikbare apparaten</string>
     <string name="no_device_connected">Geen apparaat verbonden</string>

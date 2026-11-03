@@ -221,6 +221,8 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                                 when (tab) {
                                     "HOME" -> Res.string.home
                                     "SEARCH" -> Res.string.search
+                                    "TRACKS" -> Res.string.tracks
+                                    "FAVORITES" -> Res.string.favorites
                                     "ARTISTS" -> Res.string.artists
                                     "ALBUMS" -> Res.string.albums
                                     "PLAYLISTS" -> Res.string.playlists
@@ -374,7 +376,11 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         if (settings.showBottomNavHome) add(SettingsChoice("HOME", stringResource(Res.string.home)))
                         if (settings.showBottomNavSearch) add(SettingsChoice("SEARCH", stringResource(Res.string.search)))
                         if (settings.showBottomNavLibrary) {
-                            add(SettingsChoice("SONGS", stringResource(Res.string.library)))
+                            add(SettingsChoice("LIBRARY", stringResource(Res.string.library)))
+                            if (host.platform == SettingsPlatform.ANDROID) {
+                                add(SettingsChoice("TRACKS", stringResource(Res.string.tracks)))
+                                add(SettingsChoice("FAVORITES", stringResource(Res.string.favorites)))
+                            }
                             add(SettingsChoice("ARTISTS", stringResource(Res.string.artists)))
                             add(SettingsChoice("ALBUMS", stringResource(Res.string.albums)))
                             add(SettingsChoice("PLAYLISTS", stringResource(Res.string.playlists)))

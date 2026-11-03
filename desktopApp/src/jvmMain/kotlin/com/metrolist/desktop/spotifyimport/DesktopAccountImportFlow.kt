@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.import_error_generic
 import com.metrolist.shared.generated.resources.import_error_load_failed
@@ -35,6 +34,7 @@ import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.PlaylistImportManager.Destination
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -99,7 +99,7 @@ internal fun DesktopAccountImportFlow(
     var previewPlaylists by remember { mutableStateOf<List<SpotifyImportManager.LoadedPlaylist>>(emptyList()) }
     var previewedId by remember { mutableStateOf("") }
     var destinationName by remember { mutableStateOf("") }
-    var destinationPlaylist by remember { mutableStateOf<PlaylistEntity?>(null) }
+    var destination by remember { mutableStateOf<Destination>(Destination.NewSynced) }
     var operationJob by remember { mutableStateOf<Job?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -257,7 +257,7 @@ internal fun DesktopAccountImportFlow(
                 onContinue = {
                     if (previewPlaylists.size == 1) {
                         destinationName = previewPlaylists.single().name
-                        destinationPlaylist = null
+                        destination = Destination.NewSynced
                         stage = DesktopAccountImportStage.DESTINATION
                     } else {
                         importExecutor.importBatch(previewPlaylists)
@@ -271,10 +271,10 @@ internal fun DesktopAccountImportFlow(
             SpotifyDestinationDialog(
                 playlistName = destinationName,
                 existingPlaylists = editableSyncedPlaylists,
-                selectedPlaylist = destinationPlaylist,
+                selectedDestination = destination,
                 onNameChange = { destinationName = it },
-                onPlaylistSelected = { destinationPlaylist = it },
-                onImport = { importExecutor.importSingle(previewPlaylists, destinationPlaylist, destinationName) },
+                onDestinationSelected = { destination = it },
+                onImport = { importExecutor.importSingle(previewPlaylists, destination, destinationName) },
                 onBack = { stage = DesktopAccountImportStage.PREVIEW },
                 onDismissRequest = onDismissRequest,
             )

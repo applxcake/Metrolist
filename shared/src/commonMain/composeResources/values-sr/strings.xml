@@ -875,7 +875,6 @@
     <string name="openrouter_auth_code">Ауторизациони код</string>
     <string name="tempo_and_pitch">Темпо и висина тона</string>
     <string name="playback_pitch">Висина тона (полустепени)</string>
-    <string name="language_hinglish">Хинглиш (латиница)</string>
     <string name="connected_devices">Повезани уређаји</string>
     <string name="available_devices">Доступни уређаји</string>
     <string name="no_device_connected">Нема повезаних уређаја</string>

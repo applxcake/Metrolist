@@ -2,8 +2,8 @@ package com.metrolist.desktop.spotifyimport
 
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.LibraryContentState
-import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.favorites
 import com.metrolist.shared.generated.resources.import_error_resolution_failed
 import com.metrolist.shared.generated.resources.playlist_import_success
 import com.metrolist.shared.playlistimport.ImportErrorKey
@@ -11,6 +11,7 @@ import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.ImportProgressState
 import com.metrolist.shared.playlistimport.ImportSourceType
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.playlistimport.PlaylistImportManager.Destination
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
@@ -161,7 +162,7 @@ internal class DesktopPlaylistImportExecutor(
 
     fun importSingle(
         sourcePlaylists: List<SpotifyImportManager.LoadedPlaylist>,
-        selectedDestination: PlaylistEntity?,
+        destination: Destination,
         name: String,
     ) {
         val source = sourcePlaylists.singleOrNull() ?: return
@@ -170,7 +171,7 @@ internal class DesktopPlaylistImportExecutor(
             if (!SpotifyImportOperationGate.tryStart()) return@launch
             val statusId =
                 PlaylistImportStatusManager.startImport(
-                    playlistTitle = name,
+                    playlistTitle = source.name,
                     source = providerName,
                     job = currentCoroutineContext()[Job],
                 )
@@ -179,9 +180,12 @@ internal class DesktopPlaylistImportExecutor(
                     source.tracks.map {
                         PlaylistImportManager.CsvTrack(it.title, it.artist, null, album = it.album, durationSeconds = it.durationSeconds)
                     }
-                val destination =
-                    selectedDestination?.let(PlaylistImportManager.Destination::EXISTING)
-                        ?: PlaylistImportManager.Destination.NewSynced
+                val destinationName =
+                    when (destination) {
+                        Destination.Favorites -> getString(Res.string.favorites)
+                        is Destination.EXISTING -> destination.playlist.name
+                        else -> name
+                    }
                 val matches =
                     playlistManager.resolveImportTracks(tracks, destination, provider) { resolved, total, _ ->
                         PlaylistImportStatusManager.updateProgress(
@@ -201,7 +205,7 @@ internal class DesktopPlaylistImportExecutor(
                 )
                 val result =
                     playlistManager
-                        .importResolvedTracks(name, matches, destination, provider) { imported, total, _ ->
+                        .importResolvedTracks(destinationName, matches, destination, provider) { imported, total, _ ->
                             PlaylistImportStatusManager.updateProgress(
                                 statusId,
                                 ImportProgressState.SavingToLibrary(imported, total),
@@ -211,11 +215,11 @@ internal class DesktopPlaylistImportExecutor(
                 PlaylistImportStatusManager.complete(
                     statusId,
                     ImportProgressState.Completed(
-                        playlistTitle = name,
+                        playlistTitle = source.name,
                         totalSourceTracks = source.tracks.size,
                         resolvedTracks = matches.size,
                         importedTracks = result.importedSongCount,
-                        destinationName = name,
+                        destinationName = destinationName,
                         unresolvedTracks = UnifiedPlaylistImporter.unresolvedTracks(tracks, matches),
                     ),
                 )

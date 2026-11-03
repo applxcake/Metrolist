@@ -271,7 +271,6 @@
     <string name="widget_recognizer_channel_name">সঙ্গীত শনাক্তকরণ</string>
     <string name="widget_recognizer_channel_desc">উইজেট থেকে গান শনাক্ত করার সময় একটি নোটিফিকেশন দেখায়</string>
     <string name="widget_recognizer_notification_text">গানটি শনাক্ত করার জন্য অডিও রেকর্ড করা হচ্ছে…</string>
-    <string name="language_hinglish">হিংলিশ (লাতিন লিপি)</string>
     <string name="connected_devices">সংযুক্ত ডিভাইস</string>
     <string name="available_devices">উপলব্ধ ডিভাইস</string>
     <string name="no_device_connected">কোনো ডিভাইস সংযুক্ত নেই</string>

@@ -35,6 +35,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
 import com.metrolist.shared.playback.isRecommendedQueueSource
+import com.metrolist.shared.playback.shouldPlayAfterSongChange
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
@@ -682,6 +683,14 @@ class PlayerConnection(
         playSongInternal(song, url, startPositionMs)
     }
 
+    private fun localSongChangeStartsPlayback(): Boolean =
+        _castState.value.isConnected ||
+            shouldPlayAfterSongChange(
+                keepPaused = Settings.shared.keepPausedOnSongChange,
+                hasCurrentSong = _currentSong.value != null,
+                playbackRequested = musicService?.player?.wantsPlayback == true,
+            )
+
     private fun playSongInternal(
         song: SongItem,
         url: String,
@@ -689,9 +698,14 @@ class PlayerConnection(
     ) {
         if (deferUntilConnected { playSongInternal(song, url, startPositionMs) }) return
         if (url.isBlank()) {
-            musicService?.playQueue(listOf(song), finite = true, startPositionMs = startPositionMs)
+            musicService?.playQueue(
+                listOf(song),
+                finite = true,
+                startPositionMs = startPositionMs,
+                startPlaying = localSongChangeStartsPlayback(),
+            )
         } else {
-            musicService?.player?.play(song, url)
+            musicService?.player?.play(song, url, startPlaying = localSongChangeStartsPlayback())
         }
     }
 
@@ -876,6 +890,7 @@ class PlayerConnection(
             shuffleModeEnabled = shuffleModeEnabled,
             playlistPage = playlistPage,
             songsOnly = songsOnly,
+            startPlaying = localSongChangeStartsPlayback(),
         )
     }
 
@@ -970,32 +985,34 @@ class PlayerConnection(
     override fun skipToNext() {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.NEXT))) return
-        skipToNextInternal()
+        skipToNextInternal(local = true)
     }
 
-    private fun skipToNextInternal() {
-        if (deferUntilConnected { skipToNextInternal() }) return
-        if (musicService?.extendPlaylistBeforeSkip() == true) return
+    private fun skipToNextInternal(local: Boolean = false) {
+        if (deferUntilConnected { skipToNextInternal(local) }) return
         val player = musicService?.player ?: return
+        val resumePlayback = if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback
+        if (musicService?.extendPlaylistBeforeSkip(resumePlayback) == true) return
         val mode = _repeatMode.value
         val index = player.currentMediaItemIndex.value
         val lastIndex = player.songQueue.value.lastIndex
         if (mode == Player.REPEAT_MODE_ALL && index == lastIndex && lastIndex >= 0) {
-            player.skipToQueueItem(0, resumePlayback = player.wantsPlayback)
+            player.skipToQueueItem(0, resumePlayback = resumePlayback)
         } else {
-            player.skipToNext()
+            player.skipToNext(resumePlayback)
         }
     }
 
     override fun skipToPrevious() {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         if (AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PREVIOUS))) return
-        skipToPreviousInternal()
+        skipToPreviousInternal(local = true)
     }
 
-    private fun skipToPreviousInternal() {
-        if (deferUntilConnected { skipToPreviousInternal() }) return
-        musicService?.player?.skipToPrevious()
+    private fun skipToPreviousInternal(local: Boolean = false) {
+        if (deferUntilConnected { skipToPreviousInternal(local) }) return
+        val player = musicService?.player ?: return
+        player.skipToPrevious(if (local && !_castState.value.isConnected) localSongChangeStartsPlayback() else player.wantsPlayback)
     }
 
     fun skipToQueueItem(index: Int) {
@@ -1019,7 +1036,7 @@ class PlayerConnection(
             return
         }
         if (toIndex >= 0 && toIndex != index) player.moveQueueItem(index, toIndex)
-        player.skipToQueueItem(if (toIndex >= 0) toIndex else index)
+        player.skipToQueueItem(if (toIndex >= 0) toIndex else index, resumePlayback = localSongChangeStartsPlayback())
     }
 
     override fun skipToQueueEntry(entryKey: Long) {
@@ -1046,7 +1063,7 @@ class PlayerConnection(
             return
         }
         if (targetIndex != index) player.moveQueueItem(index, targetIndex)
-        player.skipToQueueItem(targetIndex)
+        player.skipToQueueItem(targetIndex, resumePlayback = localSongChangeStartsPlayback())
     }
 
     fun setPlaybackPitch(pitch: Float) {

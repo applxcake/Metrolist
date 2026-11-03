@@ -1837,7 +1837,6 @@
     <string name="settings_history_playlists">Soittolistat kuunteluhistoriasta</string>
     <string name="settings_history_playlists_desc">Luo viikoittaisia ja kuukausittaisia soittolistoja kuunteluhistoriastasi. Ne päivittyvät automaattisesti ja ilmestyvät kirjastoosi.</string>
     <string name="history_playlist_weekly">Viikon suosikkikappaleesi</string>
-    <string name="language_hinglish">Hinglish (latinalainen kirjaimisto)</string>
     <string name="connected_devices">Yhdistetyt laitteet</string>
     <string name="available_devices">Saatavilla olevat laitteet</string>
     <string name="no_device_connected">Ei yhdistettyä laitetta</string>

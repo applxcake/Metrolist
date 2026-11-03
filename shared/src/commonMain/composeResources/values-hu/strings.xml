@@ -224,7 +224,6 @@
     <string name="widget_recognizer_channel_name">Zene felismerés</string>
     <string name="widget_recognizer_channel_desc">Értesítés a widget-ből indított zenefelismerés közben</string>
     <string name="widget_recognizer_notification_text">Hang rögzítése a zenefelismeréshez…</string>
-    <string name="language_hinglish">Hinglish (latin írás)</string>
     <string name="connected_devices">Csatlakoztatott eszközök</string>
     <string name="available_devices">Elérhető eszközök</string>
     <string name="no_device_connected">Nincs csatlakoztatott eszköz</string>
