@@ -10,7 +10,7 @@ Compose changed from 1.12.1 to 1.13.0-beta01 in this interval. The current resol
 
 ## Correction
 
-The observer now processes conflated workspace events without a debounce or delayed hide. Before hiding the GL layer, it rasterizes Skiko's retained picture through `screenshot()` and paints it in a Swing component at the layer's bounds. This preserves the last frame for compositor animations without another GL buffer swap. The image follows layer bounds changes and is released when live rendering resumes or the observer is disposed. A window that has not rendered its first picture pauses without a snapshot. Unknown compositor state and IPC failures restore live rendering.
+The observer now processes conflated workspace events without a debounce or delayed hide. Before hiding the GL layer, it rasterizes Skiko's retained picture through `screenshot()`, copies its pixels into a Java-owned premultiplied ARGB image and paints it in a Swing component at the layer's bounds. Skiko's `toBufferedImage()` shares the screenshot's native pixels, so that view cannot outlive the screenshot. The owned image also avoids Swing reading each pixel through Skiko's direct-buffer adapter. This preserves the last frame for compositor animations without another GL buffer swap. The image follows layer bounds changes and is released when live rendering resumes or the observer is disposed. A window that has not rendered its first picture pauses without a snapshot. Unknown compositor state and IPC failures restore live rendering.
 
 Each window owns its retained frame. Pinned windows and windows visible on another monitor continue rendering. The main window and mini-player keep their existing artwork and playback-visibility notifications. MPRIS and playback still run on Main, including sync and guest checks. Vsync, the frame limiter, and non-Hyprland rendering are unchanged.
 
@@ -65,3 +65,19 @@ Check rapid workspace round trips, long workspace animations, special workspaces
 On Hyprland 0.56.2, Java 25.0.5 and Skiko 0.156.0, an isolated guest profile launched with the compiled desktop/shared classes and existing package dependencies. A departure screenshot retained the Home content, and returning restored live rendering. A heap check found one retained-frame component while hidden and none after return. This was a native smoke run, not a packaged-release acceptance run.
 
 Six MPRIS volume changes per phase measured 8.4–29.9 ms readback while visible, 224.0 ms for the first departure sample, 8.6–11.1 ms for subsequent hidden samples, and 7.4–8.6 ms after return. The transition thread dump was in Swing image painting, not GL swapping. Rasterizing and presenting the snapshot still costs EDT time at departure, especially for large windows or expensive artwork. This check used a static Home screen; it does not establish active-playback status latency, audible timing, continuous-animation pacing, every frame of a workspace animation or multiple-window behavior. Use the playback probe and native checklist above before release.
+
+## Active playback check on 2026-11-03
+
+The unmodified `b14ce9413` baseline already includes the Hyprland observer and `ccd68cc2c`. It measured 23.8–76.2 ms for eight visible play/pause status changes, then crashed on the first workspace departure. The native stack ended in `DirectByteBuffer.get`, `DirectDataBuffer.getElem` and `HyprlandRetainedFrame.paintComponent`. The screenshot had already closed its pixel buffer. No valid hidden-workspace latency was obtained from that baseline.
+
+After copying the pixels, the same isolated profile played `IgxYypxZDTQ` at 3% app volume. The environment was Hyprland 0.56.2, Temurin 25.0.5, Skiko 0.156.0, OpenGL/XWayland and NVIDIA RTX 3060 with driver 615.78.08. The app ran from this worktree's compiled classes and resolved runtime dependencies with the Gradle runner's JVM options.
+
+| Phase | Samples | D-Bus return | Observed status change |
+| --- | --- | --- | --- |
+| Visible | 8 | 3.4–5.5 ms | 24.0–76.4 ms |
+| Hidden, including departure | 12 | 3.5–4.9 ms | 15.3–111.4 ms |
+| Returned | 6 | 3.8–4.5 ms | 25.4–76.6 ms |
+
+The first hidden sample took 111.4 ms; subsequent hidden samples took 15.3–71.0 ms. Metadata and position queries took 2.8–5.1 ms across the phases. A hidden seek completed in 10.3 ms, and position advanced in roughly 250 ms steps while hidden. A hidden thread dump found the EDT waiting for events. Five rapid workspace round trips completed, then the window returned to its original workspace and the app stopped. Only the test window moved. The backend regression test covers owned pixel storage, source mutation and closure, padded source rows and alpha conversion.
+
+`ccd68cc2c` and [Nucleus PR #905](https://github.com/NucleusFramework/Nucleus/pull/905) address track identity, not rendering or command scheduling. This change retains the serialized Main playback path and its remote-control checks. These measurements include polling overhead and do not measure audible latency. Packaged builds, other GPUs, the mini-player and every animation frame still need native checks.
