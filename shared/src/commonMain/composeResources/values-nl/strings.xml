@@ -1290,4 +1290,5 @@
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes komen overeen</string>
     <string name="delete_playlist_confirm">Playlist verwijderen?</string>
+    <string name="join_room">Kamer bijwonen</string>
 </resources>
