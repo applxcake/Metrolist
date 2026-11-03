@@ -25,6 +25,8 @@ Android lint uses `androidApp/lint-baseline.xml`. Translation and resource check
 
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
+For the desktop YouTube channel picker, check Portuguese, long translated labels and large font scales with two channels and a long channel list. Cancel and Continue must remain visible while the channel list scrolls. Check the validation-error prompt's Close button too. Android's channel picker uses the standard alert dialog; verify its Continue label with the same locales and font scales.
+
 For the shared About header, check narrow and wide widths, Portuguese and RTL locales, and large font scales on Android, desktop and iOS. Version, architecture and build-type badges wrap onto centered rows and keep single-line labels. A label wider than the card ellipsizes instead of growing vertically. Check that the community buttons below the header still fit and open their links.
 
 For the desktop three-column player bar, resize through 800, 880, 960 and 1280 dp with long song and artist names. The transport group stays centered between equal-width side slots; metadata remains bounded and secondary actions move into their existing overflow menu. Check every player style, RTL, display scaling, action overflow and the separate seek row. The swapped-controls setting retains transport at the start, and the compact layout below 600 dp retains its existing arrangement.

@@ -4,12 +4,12 @@ package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
@@ -678,9 +678,7 @@ private fun WebViewContent(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(stringResource(Res.string.account_picker_subtitle))
-                        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScrollWithDrag(rememberScrollState())) {
-                            AccountPickerList(accounts, selectedAccount, onAccountSelected = { selectedAccount = it })
-                        }
+                        AccountPickerList(accounts, selectedAccount, onAccountSelected = { selectedAccount = it })
                     }
                 },
                 confirmButton = {
@@ -748,10 +746,14 @@ private fun WebViewPromptWindow(
                 Surface(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(title, style = MaterialTheme.typography.headlineSmall)
-                        text()
-                        Row(
+                        // Reserve height for the actions before measuring the scrollable body.
+                        Column(Modifier.weight(1f, fill = false).verticalScrollWithDrag(rememberScrollState())) {
+                            text()
+                        }
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             dismissButton()
                             confirmButton()
