@@ -64,6 +64,7 @@ fun AlbumHeader(
     showMoreLabel: String,
     showLessLabel: String,
     isMedium: Boolean = false,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Box(modifier) {
         when {
@@ -75,6 +76,7 @@ fun AlbumHeader(
                     description = description,
                     showMoreLabel = showMoreLabel,
                     showLessLabel = showLessLabel,
+                    actions = actions,
                 )
             }
 
@@ -86,6 +88,7 @@ fun AlbumHeader(
                     description = description,
                     showMoreLabel = showMoreLabel,
                     showLessLabel = showLessLabel,
+                    actions = actions,
                 )
             }
 
@@ -97,6 +100,7 @@ fun AlbumHeader(
                     description = description,
                     showMoreLabel = showMoreLabel,
                     showLessLabel = showLessLabel,
+                    actions = actions,
                 )
             }
         }
@@ -112,6 +116,7 @@ fun AlbumHeaderMedium(
     showMoreLabel: String,
     showLessLabel: String,
     modifier: Modifier = Modifier,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp)) {
         Row(
@@ -130,6 +135,10 @@ fun AlbumHeaderMedium(
                 modifier = Modifier.weight(1f),
             )
         }
+        actions?.let {
+            Spacer(Modifier.height(16.dp))
+            it()
+        }
     }
 }
 
@@ -141,6 +150,7 @@ private fun AlbumHeaderCompact(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(
         modifier =
@@ -197,6 +207,10 @@ private fun AlbumHeaderCompact(
                 }
             }
         }
+        actions?.let {
+            Spacer(Modifier.height(16.dp))
+            it()
+        }
     }
 }
 
@@ -239,6 +253,7 @@ private fun AlbumHeaderWide(
     description: String?,
     showMoreLabel: String,
     showLessLabel: String,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         AlbumHeaderArtwork(album, Modifier.fillMaxWidth().aspectRatio(1f), uiEnhanced(8.dp, 20.dp))
@@ -252,6 +267,10 @@ private fun AlbumHeaderWide(
             showLessLabel = showLessLabel,
             modifier = Modifier.fillMaxWidth(),
         )
+        actions?.let {
+            Spacer(Modifier.height(16.dp))
+            it()
+        }
     }
 }
 

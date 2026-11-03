@@ -131,7 +131,6 @@ import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_songs
 import com.metrolist.shared.generated.resources.share_playlist
-import com.metrolist.shared.generated.resources.share_song
 import com.metrolist.shared.generated.resources.skip
 import com.metrolist.shared.generated.resources.song_already_in_playlist
 import com.metrolist.shared.generated.resources.suggestions
@@ -195,7 +194,6 @@ fun PlaylistScreen(
     onAlbumClick: (String) -> Unit = {},
 ) {
     val sharePlaylistText = stringResource(Res.string.share_playlist)
-    val shareSongText = stringResource(Res.string.share_song)
 
     val playlistInfo by viewModel.playlistInfo
     // The tapped item already knows the cover and title; show them while the full page loads.
@@ -1095,14 +1093,6 @@ fun PlaylistScreen(
                 onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                 onAddToQueue = { playerConnection?.addToQueue(song) },
                 onLike = { SongLikeState.toggleLike(song) },
-                onShare = {
-                    val intent =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                        }
-                    context.startActivity(Intent.createChooser(intent, shareSongText))
-                },
                 onDownload = { downloadSongs(listOf(song)) },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
                 onGoToArtist = onArtistClick,
