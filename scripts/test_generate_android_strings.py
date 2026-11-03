@@ -41,7 +41,7 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
 <string name="title">It's <b>Sam's <i>music's</i></b> turn</string>
 <plurals name="tracks"><item quantity="one">One artist's <b>track's</b> title</item>
 <item quantity="other"><![CDATA[%1$d artists' tracks]]></item></plurals>
-<string name="xml_only">XML</string>
+<string name="xml_only" translatable="false">XML</string>
 <plurals name="xml_tracks"><item quantity="other">%1$d tracks</item></plurals>
 <string name="shared_only"><xliff:g id="name">%1$s</xliff:g>'s music</string>
 <string name="unused">Unused</string>
@@ -76,6 +76,7 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
         base = ElementTree.parse(self.output / 'values/strings.xml').getroot()
         entries = {entry.attrib['name']: entry for entry in base}
         self.assertEqual({'title', 'tracks', 'xml_only', 'xml_tracks', 'shared_only'}, set(entries))
+        self.assertEqual('false', entries['xml_only'].get('translatable'))
         self.assertEqual("It\\u0027s Sam\\u0027s music\\u0027s turn", ''.join(entries['title'].itertext()))
         self.assertEqual('music\\u0027s', entries['title'].find('b/i').text)
         items = entries['tracks'].findall('item')

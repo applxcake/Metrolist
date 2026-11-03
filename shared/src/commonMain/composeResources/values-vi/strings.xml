@@ -430,9 +430,6 @@
     <string name="sponsorblock_skipped">Đã bỏ qua đoạn quảng bá</string>
     <string name="episode_played">Đã phát</string>
     <string name="lastfm_service_error">Không thể đăng nhập Last.fm. Vui lòng thử lại sau.</string>
-    <string name="crash_logs">Nhật ký sự cố</string>
-    <string name="crash_restart">Khởi động lại ứng dụng</string>
-    <string name="database_downgrade">Không bao giờ hỗ trợ hạ phiên bản cơ sở dữ liệu vì sẽ gây mất dữ liệu. Hãy cài đặt lại phiên bản Metrolist mới hơn.</string>
     <string name="song_cache_location_custom">Thư mục tùy chỉnh</string>
     <string name="song_cache_location_custom_desc">Thư mục tùy chỉnh được chọn qua Storage Access Framework</string>
     <string name="device_connect_confirm_pairing">Xác nhận ghép nối</string>

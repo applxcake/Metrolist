@@ -454,9 +454,6 @@
     <string name="sponsorblock_skipped">Рекламний сегмент пропущено</string>
     <string name="episode_played">Прослухано</string>
     <string name="lastfm_service_error">Вхід до Last.fm недоступний. Спробуйте ще раз пізніше.</string>
-    <string name="crash_logs">Журнали збоїв</string>
-    <string name="crash_restart">Перезапустити застосунок</string>
-    <string name="database_downgrade">Зниження версії бази даних ніколи не підтримується, оскільки призведе до втрати даних. Знову встановіть новішу версію Metrolist.</string>
     <string name="song_cache_location_custom">Власна папка</string>
     <string name="song_cache_location_custom_desc">Власна папка, вибрана через Storage Access Framework</string>
     <string name="device_connect_confirm_pairing">Підтвердити сполучення</string>

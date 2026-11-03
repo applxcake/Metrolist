@@ -265,9 +265,6 @@
     <string name="sponsorblock_skipped">Promoverende segment sprunget over</string>
     <string name="episode_played">Afspillet</string>
     <string name="lastfm_service_error">Login på Last.fm er ikke tilgængeligt. Prøv igen senere.</string>
-    <string name="crash_logs">Nedbrudslogge</string>
-    <string name="crash_restart">Genstart appen</string>
-    <string name="database_downgrade">Nedgradering af databasen understøttes aldrig, da det ville medføre tab af data. Installer den nyere version af Metrolist igen.</string>
     <string name="lyrics_timing_unsynced">Usynkroniserede sangtekster</string>
     <string name="lyrics_timing_line_synced">Linjesynkroniserede sangtekster</string>
     <string name="lyrics_timing_word_synced">Ordsynkroniserede sangtekster</string>

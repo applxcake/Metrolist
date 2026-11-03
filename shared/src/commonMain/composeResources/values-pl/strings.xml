@@ -2275,9 +2275,6 @@
     <string name="sponsorblock_skipped">Pominięto segment promocyjny</string>
     <string name="episode_played">Odtworzono</string>
     <string name="lastfm_service_error">Logowanie do Last.fm jest niedostępne. Spróbuj ponownie później.</string>
-    <string name="crash_logs">Dzienniki awarii</string>
-    <string name="crash_restart">Uruchom aplikację ponownie</string>
-    <string name="database_downgrade">Obniżanie wersji bazy danych nigdy nie jest obsługiwane, ponieważ spowodowałoby utratę danych. Zainstaluj ponownie nowszą wersję Metrolist.</string>
     <string name="device_connect_confirm_pairing">Potwierdź parowanie</string>
     <string name="device_connect_pairing_code">Kod: %1$s</string>
     <string name="device_connect_confirm">Kody są zgodne</string>

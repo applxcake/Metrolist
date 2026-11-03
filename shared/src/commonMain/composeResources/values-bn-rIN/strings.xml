@@ -396,9 +396,6 @@
     <string name="sponsorblock_skipped">প্রচারমূলক অংশ এড়িয়ে যাওয়া হয়েছে</string>
     <string name="episode_played">শোনা হয়েছে</string>
     <string name="lastfm_service_error">Last.fm-এ সাইন ইন করা যাচ্ছে না। অনুগ্রহ করে পরে আবার চেষ্টা করুন।</string>
-    <string name="crash_logs">ক্র্যাশ লগ</string>
-    <string name="crash_restart">অ্যাপ পুনরায় চালু করুন</string>
-    <string name="database_downgrade">ডেটাবেসের সংস্করণ কমানো কখনোই সমর্থিত নয়, কারণ এতে ডেটা হারিয়ে যাবে। Metrolist-এর নতুন সংস্করণটি আবার ইনস্টল করুন।</string>
     <string name="song_cache_location_custom">কাস্টম ফোল্ডার</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework-এর মাধ্যমে নির্বাচিত কাস্টম ফোল্ডার</string>
     <string name="device_connect_confirm_pairing">পেয়ারিং নিশ্চিত করুন</string>

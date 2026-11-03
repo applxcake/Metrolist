@@ -2179,9 +2179,6 @@
     <string name="sponsorblock_skipped">Werbeabschnitt übersprungen</string>
     <string name="episode_played">Abgespielt</string>
     <string name="lastfm_service_error">Die Anmeldung bei Last.fm ist nicht verfügbar. Bitte versuche es später erneut.</string>
-    <string name="crash_logs">Absturzprotokolle</string>
-    <string name="crash_restart">App neu starten</string>
-    <string name="database_downgrade">Ein Downgrade der Datenbank wird niemals unterstützt, da es zu Datenverlust führen würde. Installiere die neuere Version von Metrolist erneut.</string>
     <string name="device_connect_confirm_pairing">Kopplung bestätigen</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Codes stimmen überein</string>

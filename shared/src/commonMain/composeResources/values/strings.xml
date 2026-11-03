@@ -1744,15 +1744,15 @@
 
     <!-- Crash report -->
     <!-- Translators: Message explaining upload disclosure in the crash reporting. -->
-    <string name="crash_upload_disclosure">Crash logs can contain sensitive device and account details. Review the log before uploading it to the public paste service.</string>
+    <string name="crash_upload_disclosure" translatable="false">Crash logs can contain sensitive device and account details. Review the log before uploading it to the public paste service.</string>
     <!-- Translators: Progress or status message for uploading in the crash reporting. -->
-    <string name="crash_uploading">Uploading crash log…</string>
+    <string name="crash_uploading" translatable="false">Uploading crash log…</string>
     <!-- Translators: Confirmation message about uploaded in the crash reporting. -->
-    <string name="crash_uploaded">Crash log uploaded</string>
+    <string name="crash_uploaded" translatable="false">Crash log uploaded</string>
     <!-- Translators: Error message about upload in the crash reporting. -->
-    <string name="crash_upload_failed">Could not upload the crash log. You can still share it manually.</string>
+    <string name="crash_upload_failed" translatable="false">Could not upload the crash log. You can still share it manually.</string>
     <!-- Translators: Label for paste ID in the crash reporting. %1$s is the uploaded paste identifier. -->
-    <string name="crash_paste_id">Paste ID: %1$s</string>
+    <string name="crash_paste_id" translatable="false">Paste ID: %1$s</string>
 
     <!-- Side Menu -->
     <!-- Translators: Label for welcome; retained for translation compatibility but not currently referenced by app code. -->
@@ -1975,17 +1975,17 @@
     <string name="could_not_queue_download">Could not queue download</string>
     <!-- Translators: Label for country poland; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for paste URL in the crash reporting. %1$s is the uploaded paste URL. -->
-    <string name="crash_paste_url">Paste URL: %1$s</string>
+    <string name="crash_paste_url" translatable="false">Paste URL: %1$s</string>
     <!-- Translators: Label for report android version in the crash reporting. %1$s is the Android version; %2$d is the Android SDK level. -->
-    <string name="crash_report_android_version">Android version: %1$s (SDK %2$d)</string>
+    <string name="crash_report_android_version" translatable="false">Android version: %1$s (SDK %2$d)</string>
     <!-- Translators: Label for report app version in the crash reporting. %1$s is the app version name; %2$d is the app version code. -->
-    <string name="crash_report_app_version">App version: %1$s (%2$d)</string>
+    <string name="crash_report_app_version" translatable="false">App version: %1$s (%2$d)</string>
     <!-- Translators: Label for report device in the crash reporting. %1$s is the device model. -->
-    <string name="crash_report_device">Device: %1$s</string>
+    <string name="crash_report_device" translatable="false">Device: %1$s</string>
     <!-- Translators: Label for report manufacturer in the crash reporting. %1$s is the device manufacturer. -->
-    <string name="crash_report_manufacturer">Manufacturer: %1$s</string>
+    <string name="crash_report_manufacturer" translatable="false">Manufacturer: %1$s</string>
     <!-- Translators: Label for report stacktrace in the crash reporting. -->
-    <string name="crash_report_stacktrace">Stacktrace:</string>
+    <string name="crash_report_stacktrace" translatable="false">Stacktrace:</string>
     <!-- Translators: Label for credits; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Label for decrease in the Android app. -->
     <!-- Translators: Option or section label for DeepL API key in the settings. -->
@@ -3158,17 +3158,17 @@
 
     <!-- Crash Handler -->
     <!-- Translators: Heading for crash in the crash reporting. -->
-    <string name="crash_title">App crashed</string>
+    <string name="crash_title" translatable="false">App crashed</string>
     <!-- Translators: Supporting text beneath the crash option in the crash reporting. -->
-    <string name="crash_description">An unexpected error occurred. Share the crash report to help us fix it.</string>
+    <string name="crash_description" translatable="false">An unexpected error occurred. Share the crash report to help us fix it.</string>
     <!-- Translators: Imperative action label for share logs in the crash reporting. -->
-    <string name="crash_share_logs">Share logs</string>
+    <string name="crash_share_logs" translatable="false">Share logs</string>
     <!-- Translators: Heading for share in the crash reporting. -->
-    <string name="crash_share_title">Share crash report</string>
+    <string name="crash_share_title" translatable="false">Share crash report</string>
     <!-- Translators: Label for report subject in the crash reporting. -->
-    <string name="crash_report_subject">Metrolist crash report</string>
+    <string name="crash_report_subject" translatable="false">Metrolist crash report</string>
     <!-- Translators: Label for no log in the crash reporting. -->
-    <string name="crash_no_log">No crash log available</string>
+    <string name="crash_no_log" translatable="false">No crash log available</string>
 
     <!-- Translators: Imperative action label for play all in the Home screen. -->
 
@@ -5220,12 +5220,12 @@
     <string name="sponsorblock_skipped">Skipped promotional segment</string>
     <string name="episode_played">Played</string>
     <string name="lastfm_service_error">Last.fm sign-in is unavailable. Please try again later.</string>
-    <string name="crash_logs">Crash logs</string>
-    <string name="crash_restart">Restart app</string>
-    <string name="database_downgrade">Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.</string>
-    <string name="crash_imminent_title">Metrolist is about to crash</string>
-    <string name="crash_imminent_message">What would you like to do?</string>
-    <string name="crash_let_it_crash">Let it crash</string>
+    <string name="crash_logs" translatable="false">Crash logs</string>
+    <string name="crash_restart" translatable="false">Restart app</string>
+    <string name="database_downgrade" translatable="false">Database downgrades are never supported because they would cause data loss. Install the newer version of Metrolist again.</string>
+    <string name="crash_imminent_title" translatable="false">Metrolist is about to crash</string>
+    <string name="crash_imminent_message" translatable="false">What would you like to do?</string>
+    <string name="crash_let_it_crash" translatable="false">Let it crash</string>
     <string name="chip_content_description">%1$s, chip</string>
     <string name="global_lyrics_offset">Global lyrics offset</string>
     <string name="global_lyrics_offset_description">Applies to all songs in addition to each song’s adjustment. Positive values show lyrics earlier; negative values show them later.</string>
@@ -5293,4 +5293,37 @@
     <string name="playback_reconnecting">Reconnecting...</string>
     <string name="keep_paused_on_song_change">Keep paused when changing songs</string>
     <string name="keep_paused_on_song_change_description">Stay paused when skipping or selecting another song on this device.</string>
+    <string name="crash_action_download" translatable="false">Download</string>
+    <string name="crash_back" translatable="false">Back</string>
+    <string name="crash_cancel" translatable="false">Cancel</string>
+    <string name="crash_clear" translatable="false">Clear</string>
+    <string name="crash_close" translatable="false">Close</string>
+    <string name="crash_copy_logs" translatable="false">Copy logs</string>
+    <string name="crash_file_size_unit_byte" translatable="false">B</string>
+    <string name="crash_file_size_unit_gigabyte" translatable="false">GB</string>
+    <string name="crash_file_size_unit_kilobyte" translatable="false">kB</string>
+    <string name="crash_file_size_unit_megabyte" translatable="false">MB</string>
+    <string name="crash_file_size_unit_terabyte" translatable="false">TB</string>
+    <string name="crash_menu_reload" translatable="false">Reload</string>
+    <string name="crash_retry" translatable="false">Retry</string>
+    <string name="crash_updates_action" translatable="false">Update</string>
+    <string name="crash_updates_changelog" translatable="false">Changelog</string>
+    <string name="crash_updates_check" translatable="false">Check for updates</string>
+    <string name="crash_updates_checking" translatable="false">Checking for updates…</string>
+    <string name="crash_updates_date" translatable="false">Date</string>
+    <string name="crash_updates_digest_failed" translatable="false">The downloaded update did not match GitHub\u0027s checksum.</string>
+    <string name="crash_updates_download_failed" translatable="false">The update could not be downloaded.</string>
+    <string name="crash_updates_error" translatable="false">Couldn\u0027t check for updates</string>
+    <string name="crash_updates_install" translatable="false">Install</string>
+    <string name="crash_updates_installer_failed" translatable="false">Android\u0027s package installer is unavailable or app installation is restricted on this device.</string>
+    <string name="crash_updates_installing_description" translatable="false">Downloading and installing the update</string>
+    <string name="crash_updates_installing_title" translatable="false">Installing the update</string>
+    <string name="crash_updates_last_check" translatable="false">Last successful update check</string>
+    <string name="crash_updates_no_updates" translatable="false">Metrolist is up to date</string>
+    <string name="crash_updates_pending_title" translatable="false">Pending update</string>
+    <string name="crash_updates_release_unavailable" translatable="false">This release does not include a compatible APK.</string>
+    <string name="crash_updates_retry" translatable="false">Try again</string>
+    <string name="crash_updates_size" translatable="false">Update size</string>
+    <string name="crash_updates_version" translatable="false">Metrolist version</string>
+    <string name="crash_upload" translatable="false">Upload</string>
 </resources>

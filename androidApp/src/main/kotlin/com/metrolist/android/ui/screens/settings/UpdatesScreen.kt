@@ -63,6 +63,32 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.crash_action_download
+import com.metrolist.shared.generated.resources.crash_back
+import com.metrolist.shared.generated.resources.crash_cancel
+import com.metrolist.shared.generated.resources.crash_file_size_unit_byte
+import com.metrolist.shared.generated.resources.crash_file_size_unit_gigabyte
+import com.metrolist.shared.generated.resources.crash_file_size_unit_kilobyte
+import com.metrolist.shared.generated.resources.crash_file_size_unit_megabyte
+import com.metrolist.shared.generated.resources.crash_file_size_unit_terabyte
+import com.metrolist.shared.generated.resources.crash_updates_changelog
+import com.metrolist.shared.generated.resources.crash_updates_check
+import com.metrolist.shared.generated.resources.crash_updates_checking
+import com.metrolist.shared.generated.resources.crash_updates_date
+import com.metrolist.shared.generated.resources.crash_updates_digest_failed
+import com.metrolist.shared.generated.resources.crash_updates_download_failed
+import com.metrolist.shared.generated.resources.crash_updates_error
+import com.metrolist.shared.generated.resources.crash_updates_install
+import com.metrolist.shared.generated.resources.crash_updates_installer_failed
+import com.metrolist.shared.generated.resources.crash_updates_installing_description
+import com.metrolist.shared.generated.resources.crash_updates_installing_title
+import com.metrolist.shared.generated.resources.crash_updates_last_check
+import com.metrolist.shared.generated.resources.crash_updates_no_updates
+import com.metrolist.shared.generated.resources.crash_updates_pending_title
+import com.metrolist.shared.generated.resources.crash_updates_release_unavailable
+import com.metrolist.shared.generated.resources.crash_updates_retry
+import com.metrolist.shared.generated.resources.crash_updates_size
+import com.metrolist.shared.generated.resources.crash_updates_version
 import com.metrolist.shared.generated.resources.general
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_auto_check
@@ -89,11 +115,14 @@ import com.metrolist.shared.generated.resources.updates_retry
 import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
+import com.metrolist.shared.generated.resources.updates_version
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.UpdateInfo
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
+import com.metrolist.shared.utils.FileSizeUnits
+import com.metrolist.shared.utils.formatFileSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -248,7 +277,20 @@ fun UpdateDetailsScreen(
     onNavigateBack: () -> Unit,
     crashRecovery: Boolean = false,
 ) {
-    val formatFileSize = rememberFileSizeFormatter()
+    val fileSizeFormatter =
+        if (crashRecovery) {
+            val units =
+                FileSizeUnits(
+                    byte = stringResource(Res.string.crash_file_size_unit_byte),
+                    kilobyte = stringResource(Res.string.crash_file_size_unit_kilobyte),
+                    megabyte = stringResource(Res.string.crash_file_size_unit_megabyte),
+                    gigabyte = stringResource(Res.string.crash_file_size_unit_gigabyte),
+                    terabyte = stringResource(Res.string.crash_file_size_unit_terabyte),
+                )
+            remember(units) { { bytes: Long -> formatFileSize(bytes, units) } }
+        } else {
+            rememberFileSizeFormatter()
+        }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by AppUpdateManager.state.collectAsState()
@@ -300,28 +342,50 @@ fun UpdateDetailsScreen(
         when {
             current is AppUpdateState.Error -> {
                 when (current.failure) {
-                    UpdateFailure.NO_APK -> stringResource(Res.string.updates_release_unavailable)
-                    UpdateFailure.DIGEST -> stringResource(Res.string.updates_digest_failed)
-                    UpdateFailure.DOWNLOAD -> stringResource(Res.string.updates_download_failed)
-                    UpdateFailure.INSTALL -> stringResource(Res.string.updates_installer_failed)
-                    UpdateFailure.CHECK -> stringResource(Res.string.updates_error)
+                    UpdateFailure.NO_APK -> {
+                        stringResource(
+                            if (crashRecovery) Res.string.crash_updates_release_unavailable else Res.string.updates_release_unavailable,
+                        )
+                    }
+
+                    UpdateFailure.DIGEST -> {
+                        stringResource(
+                            if (crashRecovery) Res.string.crash_updates_digest_failed else Res.string.updates_digest_failed,
+                        )
+                    }
+
+                    UpdateFailure.DOWNLOAD -> {
+                        stringResource(
+                            if (crashRecovery) Res.string.crash_updates_download_failed else Res.string.updates_download_failed,
+                        )
+                    }
+
+                    UpdateFailure.INSTALL -> {
+                        stringResource(
+                            if (crashRecovery) Res.string.crash_updates_installer_failed else Res.string.updates_installer_failed,
+                        )
+                    }
+
+                    UpdateFailure.CHECK -> {
+                        stringResource(if (crashRecovery) Res.string.crash_updates_error else Res.string.updates_error)
+                    }
                 }
             }
 
             installing -> {
-                stringResource(Res.string.updates_installing_title)
+                stringResource(if (crashRecovery) Res.string.crash_updates_installing_title else Res.string.updates_installing_title)
             }
 
             release != null -> {
-                stringResource(Res.string.updates_pending_title)
+                stringResource(if (crashRecovery) Res.string.crash_updates_pending_title else Res.string.updates_pending_title)
             }
 
             current is AppUpdateState.Checking -> {
-                stringResource(Res.string.updates_checking)
+                stringResource(if (crashRecovery) Res.string.crash_updates_checking else Res.string.updates_checking)
             }
 
             else -> {
-                stringResource(Res.string.updates_no_updates)
+                stringResource(if (crashRecovery) Res.string.crash_updates_no_updates else Res.string.updates_no_updates)
             }
         }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -334,7 +398,10 @@ fun UpdateDetailsScreen(
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(if (crashRecovery) Res.string.crash_back else Res.string.back),
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -355,7 +422,7 @@ fun UpdateDetailsScreen(
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.cancel))
+                        Text(stringResource(if (crashRecovery) Res.string.crash_cancel else Res.string.cancel))
                     }
                 }
 
@@ -366,7 +433,7 @@ fun UpdateDetailsScreen(
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.updates_install))
+                        Text(stringResource(if (crashRecovery) Res.string.crash_updates_install else Res.string.updates_install))
                     }
                 }
 
@@ -376,7 +443,7 @@ fun UpdateDetailsScreen(
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.action_download))
+                        Text(stringResource(if (crashRecovery) Res.string.crash_action_download else Res.string.action_download))
                     }
                 }
 
@@ -394,7 +461,7 @@ fun UpdateDetailsScreen(
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.updates_retry))
+                        Text(stringResource(if (crashRecovery) Res.string.crash_updates_retry else Res.string.updates_retry))
                     }
                 }
 
@@ -405,7 +472,7 @@ fun UpdateDetailsScreen(
                         modifier = buttonModifier,
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.updates_check))
+                        Text(stringResource(if (crashRecovery) Res.string.crash_updates_check else Res.string.updates_check))
                     }
                 }
             }
@@ -431,7 +498,14 @@ fun UpdateDetailsScreen(
                     }
                     if (installing) {
                         Text(
-                            text = stringResource(Res.string.updates_installing_description),
+                            text =
+                                stringResource(
+                                    if (crashRecovery) {
+                                        Res.string.crash_updates_installing_description
+                                    } else {
+                                        Res.string.updates_installing_description
+                                    },
+                                ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -442,7 +516,10 @@ fun UpdateDetailsScreen(
 
             if (installerError) {
                 Text(
-                    text = stringResource(Res.string.updates_installer_failed),
+                    text =
+                        stringResource(
+                            if (crashRecovery) Res.string.crash_updates_installer_failed else Res.string.updates_installer_failed,
+                        ),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
@@ -450,9 +527,10 @@ fun UpdateDetailsScreen(
             if (release == null) {
                 UpdateInfo(
                     version = AppUpdateManager.currentVersion,
+                    versionLabel = stringResource(if (crashRecovery) Res.string.crash_updates_version else Res.string.updates_version),
                     details =
                         listOf(
-                            stringResource(Res.string.updates_last_check) to
+                            stringResource(if (crashRecovery) Res.string.crash_updates_last_check else Res.string.updates_last_check) to
                                 (
                                     if (crashRecovery) {
                                         (state as? AppUpdateState.UpToDate)?.checkedAt ?: 0L
@@ -467,17 +545,22 @@ fun UpdateDetailsScreen(
             } else {
                 UpdateInfo(
                     version = release.version,
+                    versionLabel = stringResource(if (crashRecovery) Res.string.crash_updates_version else Res.string.updates_version),
                     details =
                         listOf(
-                            stringResource(Res.string.updates_size) to
+                            stringResource(if (crashRecovery) Res.string.crash_updates_size else Res.string.updates_size) to
                                 release.apk
                                     ?.size
-                                    ?.let(formatFileSize)
+                                    ?.let(fileSizeFormatter)
                                     .orEmpty(),
-                            stringResource(Res.string.updates_date) to release.publishedAt?.substringBefore('T').orEmpty(),
+                            stringResource(if (crashRecovery) Res.string.crash_updates_date else Res.string.updates_date) to
+                                release.publishedAt?.substringBefore('T').orEmpty(),
                         ),
                 )
-                Text(stringResource(Res.string.updates_changelog), style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    stringResource(if (crashRecovery) Res.string.crash_updates_changelog else Res.string.updates_changelog),
+                    style = MaterialTheme.typography.headlineLarge,
+                )
                 GitHubMarkdown(release.body.orEmpty())
             }
         }

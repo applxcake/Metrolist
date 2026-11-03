@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.crash.CrashReport
 import com.metrolist.shared.crash.CrashStore
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.clear
-import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_clear
+import com.metrolist.shared.generated.resources.crash_close
+import com.metrolist.shared.generated.resources.crash_copy_logs
 import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
 import com.metrolist.shared.generated.resources.crash_share_logs
@@ -46,17 +46,19 @@ fun CrashLogsScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
         Text(stringResource(Res.string.crash_logs), style = MaterialTheme.typography.headlineSmall)
         Row {
-            TextButton(onClick = { if (selected != null) selected = null else onClose() }) { Text(stringResource(Res.string.close)) }
+            TextButton(onClick = { if (selected != null) selected = null else onClose() }) { Text(stringResource(Res.string.crash_close)) }
             TextButton(onClick = {
                 store.clear()
                 reports = store.list()
                 selected = null
-            }) { Text(stringResource(Res.string.clear)) }
+            }) { Text(stringResource(Res.string.crash_clear)) }
         }
         val report = selected
         if (report != null) {
             Row {
-                TextButton(onClick = { clipboard.setText(AnnotatedString(report.text)) }) { Text(stringResource(Res.string.copy_logs)) }
+                TextButton(
+                    onClick = { clipboard.setText(AnnotatedString(report.text)) },
+                ) { Text(stringResource(Res.string.crash_copy_logs)) }
                 TextButton(onClick = { onShare(report.text) }) { Text(stringResource(Res.string.crash_share_logs)) }
             }
             DragScrollableColumn { item { SelectionContainer { Text(report.text) } } }

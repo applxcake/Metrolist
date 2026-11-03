@@ -438,9 +438,6 @@
     <string name="sponsorblock_skipped">Promóciós szakasz kihagyva</string>
     <string name="episode_played">Lejátszva</string>
     <string name="lastfm_service_error">A Last.fm-be való bejelentkezés nem érhető el. Próbáld újra később.</string>
-    <string name="crash_logs">Összeomlási naplók</string>
-    <string name="crash_restart">Alkalmazás újraindítása</string>
-    <string name="database_downgrade">Az adatbázis régebbi verzióra állítása soha nem támogatott, mert adatvesztést okozna. Telepítsd újra a Metrolist újabb verzióját.</string>
     <string name="song_cache_location_custom">Egyéni mappa</string>
     <string name="song_cache_location_custom_desc">A Storage Access Frameworkön keresztül kiválasztott egyéni mappa</string>
     <string name="device_connect_confirm_pairing">Párosítás megerősítése</string>

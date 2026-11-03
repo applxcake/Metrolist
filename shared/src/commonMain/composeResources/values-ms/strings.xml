@@ -1128,9 +1128,6 @@
     <string name="sponsorblock_skipped">Segmen promosi dilangkau</string>
     <string name="episode_played">Telah dimainkan</string>
     <string name="lastfm_service_error">Log masuk Last.fm tidak tersedia. Sila cuba lagi kemudian.</string>
-    <string name="crash_logs">Log ranap</string>
-    <string name="crash_restart">Mulakan semula aplikasi</string>
-    <string name="database_downgrade">Penurunan versi pangkalan data tidak pernah disokong kerana akan menyebabkan kehilangan data. Pasang semula versi Metrolist yang lebih baharu.</string>
     <string name="download_paused">Dijeda</string>
     <string name="downloads_empty">Tiada muat turun sedang dijalankan</string>
     <string name="downloads_empty_hint">Lagu yang anda simpan untuk didengari di luar talian akan dipaparkan di sini semasa ia dimuat turun.</string>

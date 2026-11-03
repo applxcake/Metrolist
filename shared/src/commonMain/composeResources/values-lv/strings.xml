@@ -262,9 +262,6 @@
     <string name="sponsorblock_skipped">Reklāmas segments izlaists</string>
     <string name="episode_played">Atskaņots</string>
     <string name="lastfm_service_error">Pieteikšanās Last.fm nav pieejama. Lūdzu, mēģiniet vēlāk vēlreiz.</string>
-    <string name="crash_logs">Avāriju žurnāli</string>
-    <string name="crash_restart">Restartēt lietotni</string>
-    <string name="database_downgrade">Datu bāzes versijas pazemināšana nekad netiek atbalstīta, jo tā izraisītu datu zudumu. Atkārtoti instalējiet jaunāko Metrolist versiju.</string>
     <string name="lyrics_timing_unsynced">Nesinhronizēti dziesmu vārdi</string>
     <string name="lyrics_timing_line_synced">Pa rindām sinhronizēti dziesmu vārdi</string>
     <string name="lyrics_timing_word_synced">Pa vārdiem sinhronizēti dziesmu vārdi</string>

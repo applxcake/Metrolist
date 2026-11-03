@@ -404,9 +404,6 @@
     <string name="sponsorblock_skipped">ਪ੍ਰਚਾਰ ਵਾਲਾ ਹਿੱਸਾ ਛੱਡਿਆ ਗਿਆ</string>
     <string name="episode_played">ਸੁਣਿਆ ਗਿਆ</string>
     <string name="lastfm_service_error">Last.fm ਵਿੱਚ ਸਾਈਨ ਇਨ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
-    <string name="crash_logs">ਕ੍ਰੈਸ਼ ਲੌਗ</string>
-    <string name="crash_restart">ਐਪ ਮੁੜ ਚਾਲੂ ਕਰੋ</string>
-    <string name="database_downgrade">ਡਾਟਾਬੇਸ ਦੇ ਵਰਜਨ ਨੂੰ ਘਟਾਉਣਾ ਕਦੇ ਵੀ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ, ਕਿਉਂਕਿ ਇਸ ਨਾਲ ਡਾਟਾ ਗੁਆਚ ਜਾਵੇਗਾ। Metrolist ਦਾ ਨਵਾਂ ਵਰਜਨ ਦੁਬਾਰਾ ਸਥਾਪਤ ਕਰੋ।</string>
     <string name="song_cache_location_custom">ਕਸਟਮ ਫੋਲਡਰ</string>
     <string name="song_cache_location_custom_desc">Storage Access Framework ਰਾਹੀਂ ਚੁਣਿਆ ਕਸਟਮ ਫੋਲਡਰ</string>
     <string name="device_connect_confirm_pairing">ਪੇਅਰਿੰਗ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ</string>

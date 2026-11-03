@@ -2273,9 +2273,6 @@
     <string name="sponsorblock_skipped">Propagační úsek přeskočen</string>
     <string name="episode_played">Přehráno</string>
     <string name="lastfm_service_error">Přihlášení k Last.fm není dostupné. Zkuste to znovu později.</string>
-    <string name="crash_logs">Záznamy pádů</string>
-    <string name="crash_restart">Restartovat aplikaci</string>
-    <string name="database_downgrade">Přechod na starší verzi databáze není nikdy podporován, protože by vedl ke ztrátě dat. Znovu nainstalujte novější verzi Metrolist.</string>
     <string name="device_connect_confirm_pairing">Potvrdit párování</string>
     <string name="device_connect_pairing_code">Kód: %1$s</string>
     <string name="device_connect_confirm">Kódy se shodují</string>

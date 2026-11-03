@@ -18,9 +18,12 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +35,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -65,6 +72,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,8 +91,8 @@ import com.metrolist.android.utils.CrashLogUploader
 import com.metrolist.android.utils.CrashPaste
 import com.metrolist.android.utils.redactCrashLog
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.close
-import com.metrolist.shared.generated.resources.copy_logs
+import com.metrolist.shared.generated.resources.crash_close
+import com.metrolist.shared.generated.resources.crash_copy_logs
 import com.metrolist.shared.generated.resources.crash_description
 import com.metrolist.shared.generated.resources.crash_logs
 import com.metrolist.shared.generated.resources.crash_no_log
@@ -92,20 +100,20 @@ import com.metrolist.shared.generated.resources.crash_paste_id
 import com.metrolist.shared.generated.resources.crash_paste_url
 import com.metrolist.shared.generated.resources.crash_report_subject
 import com.metrolist.shared.generated.resources.crash_restart
+import com.metrolist.shared.generated.resources.crash_retry
 import com.metrolist.shared.generated.resources.crash_share_logs
 import com.metrolist.shared.generated.resources.crash_share_title
 import com.metrolist.shared.generated.resources.crash_title
+import com.metrolist.shared.generated.resources.crash_updates_action
+import com.metrolist.shared.generated.resources.crash_updates_check
+import com.metrolist.shared.generated.resources.crash_updates_checking
+import com.metrolist.shared.generated.resources.crash_updates_error
+import com.metrolist.shared.generated.resources.crash_updates_no_updates
+import com.metrolist.shared.generated.resources.crash_upload
 import com.metrolist.shared.generated.resources.crash_upload_disclosure
 import com.metrolist.shared.generated.resources.crash_upload_failed
 import com.metrolist.shared.generated.resources.crash_uploaded
 import com.metrolist.shared.generated.resources.crash_uploading
-import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.updates_action
-import com.metrolist.shared.generated.resources.updates_check
-import com.metrolist.shared.generated.resources.updates_checking
-import com.metrolist.shared.generated.resources.updates_error
-import com.metrolist.shared.generated.resources.updates_no_updates
-import com.metrolist.shared.generated.resources.upload
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.crash.CrashLogsScreen
@@ -279,7 +287,7 @@ private fun CrashScreen(
                     IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Outlined.Close,
-                            contentDescription = stringResource(Res.string.close),
+                            contentDescription = stringResource(Res.string.crash_close),
                         )
                     }
                 },
@@ -322,9 +330,46 @@ private fun CrashScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            TextButton(onClick = onRestart) { Text(stringResource(Res.string.crash_restart)) }
-            TextButton(onClick = onCopy) { Text(stringResource(Res.string.copy_logs)) }
-            TextButton(onClick = onLogs) { Text(stringResource(Res.string.crash_logs)) }
+            val labels =
+                listOf(
+                    stringResource(Res.string.crash_restart),
+                    stringResource(Res.string.crash_copy_logs),
+                    stringResource(Res.string.crash_logs),
+                )
+            val actions = listOf(onRestart, onCopy, onLogs)
+            ButtonGroup(
+                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                modifier = Modifier.fillMaxWidth(),
+                expandedRatio = 1f,
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                labels.forEachIndexed { index, label ->
+                    customItem(
+                        buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val shapes =
+                                when (index) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                }
+                            Button(
+                                onClick = actions[index],
+                                modifier = Modifier.weight(1f).animateWidth(interactionSource, 12.dp),
+                                interactionSource = interactionSource,
+                                shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                            ) {
+                                Text(label, textAlign = TextAlign.Center)
+                            }
+                        },
+                        menuContent = {
+                            DropdownMenuItem(text = { Text(label) }, onClick = actions[index])
+                        },
+                    )
+                }
+            }
             CrashUpdateButton(onUpdate)
             CrashUploadStatus(
                 state = uploadState,
@@ -381,7 +426,7 @@ private fun CrashUploadStatus(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.upload))
+                        Text(stringResource(Res.string.crash_upload))
                     }
                 }
             }
@@ -409,7 +454,7 @@ private fun CrashUploadStatus(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.retry))
+                        Text(stringResource(Res.string.crash_retry))
                     }
                 }
             }
@@ -517,11 +562,11 @@ private fun CrashUpdateButton(onUpdate: () -> Unit) {
     TextButton(onClick = onUpdate) {
         Text(
             when {
-                release != null -> "${stringResource(Res.string.updates_action)} ·\u00a0${release.version}"
-                state is AppUpdateState.Checking -> stringResource(Res.string.updates_checking)
-                state is AppUpdateState.Error -> stringResource(Res.string.updates_error)
-                state is AppUpdateState.UpToDate -> stringResource(Res.string.updates_no_updates)
-                else -> stringResource(Res.string.updates_check)
+                release != null -> "${stringResource(Res.string.crash_updates_action)} ·\u00a0${release.version}"
+                state is AppUpdateState.Checking -> stringResource(Res.string.crash_updates_checking)
+                state is AppUpdateState.Error -> stringResource(Res.string.crash_updates_error)
+                state is AppUpdateState.UpToDate -> stringResource(Res.string.crash_updates_no_updates)
+                else -> stringResource(Res.string.crash_updates_check)
             },
         )
     }

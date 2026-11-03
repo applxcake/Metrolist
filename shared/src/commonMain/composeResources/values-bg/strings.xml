@@ -438,9 +438,6 @@
     <string name="sponsorblock_skipped">Промоционалният сегмент е пропуснат</string>
     <string name="episode_played">Възпроизведено</string>
     <string name="lastfm_service_error">Входът в Last.fm е недостъпен. Опитайте отново по-късно.</string>
-    <string name="crash_logs">Дневници на сривове</string>
-    <string name="crash_restart">Рестартиране на приложението</string>
-    <string name="database_downgrade">Понижаването на версията на базата данни никога не се поддържа, защото би довело до загуба на данни. Инсталирайте отново по-новата версия на Metrolist.</string>
     <string name="song_cache_location_custom">Персонализирана папка</string>
     <string name="song_cache_location_custom_desc">Персонализирана папка, избрана чрез Storage Access Framework</string>
     <string name="device_connect_confirm_pairing">Потвърждаване на сдвояването</string>

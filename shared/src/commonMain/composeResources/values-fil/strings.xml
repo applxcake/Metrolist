@@ -1952,9 +1952,6 @@
     <string name="sponsorblock_skipped">Nilaktawan ang bahaging pampromosyon</string>
     <string name="episode_played">Napakinggan</string>
     <string name="lastfm_service_error">Hindi available ang pag-sign in sa Last.fm. Pakisubukan muli mamaya.</string>
-    <string name="crash_logs">Mga tala ng pag-crash</string>
-    <string name="crash_restart">I-restart ang app</string>
-    <string name="database_downgrade">Hindi kailanman sinusuportahan ang pag-downgrade ng database dahil magdudulot ito ng pagkawala ng data. I-install muli ang mas bagong bersyon ng Metrolist.</string>
     <string name="device_connect_confirm_pairing">Kumpirmahin ang pagpapares</string>
     <string name="device_connect_pairing_code">Code: %1$s</string>
     <string name="device_connect_confirm">Magkatugma ang mga code</string>

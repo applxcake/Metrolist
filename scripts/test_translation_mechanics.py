@@ -21,6 +21,16 @@ def plural(items):
 
 
 class TranslationMechanicsTest(unittest.TestCase):
+    def test_crash_recovery_resources_use_only_the_base_catalog(self):
+        for name in ('crash_title', 'crash_copy_logs', 'crash_report_app_version', 'database_downgrade'):
+            with self.subTest(name=name):
+                base = catalog(f'<string name="{name}" translatable="false">Report</string>')
+                self.assertEqual([], list(catalog_errors(base, base, 'values')))
+                self.assertEqual([], list(catalog_errors({}, base, 'values-fr')))
+                localized = catalog(f'<string name="{name}">Rapport</string>')
+                self.assertTrue(any('must not appear' in error for error in catalog_errors(localized, base, 'values-fr')))
+                self.assertTrue(any('must set translatable' in error for error in catalog_errors(localized, localized, 'values')))
+
     def test_placeholder_indices_and_types(self):
         base = catalog('<string name="message">%1$d tracks by %2$s</string>')
         for text in ('%2$s: %1$d titres', '%2$s: <b>%1$d</b> titres (%1$d)'):
