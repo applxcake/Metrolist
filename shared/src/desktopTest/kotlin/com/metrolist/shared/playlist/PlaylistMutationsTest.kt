@@ -344,21 +344,25 @@ class PlaylistMutationsTest {
     @Test
     fun failedDescriptionReportsPersistedRenameAsPartialSuccess() =
         withDatabase { database ->
-            val playlist = PlaylistEntity(id = "stored", name = "Old", browseId = "PLremote", isEditable = true, description = "Kept")
-            database.dao().insert(playlist)
-            var calls = 0
-            val repository =
-                authenticatedRepository(
-                    MockEngine {
-                        respondJson(PLAYLIST_EDIT_SUCCEEDED, if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
-                    },
-                )
-            val result = updateStoredPlaylist(database, repository, playlist.id, "Old", "Kept", "New", "Changed")
-            val failure = result.exceptionOrNull() as PlaylistPartiallyUpdatedException
-            assertEquals("New", failure.updatedName)
-            val stored = database.dao().findPlaylistEntity(playlist.id)!!
-            assertEquals("New", stored.name)
-            assertEquals("Kept", stored.description)
+            coroutineScope {
+                val playlist = PlaylistEntity(id = "stored", name = "Old", browseId = "PLremote", isEditable = true, description = "Kept")
+                database.dao().insert(playlist)
+                val changedPlaylist = async(start = CoroutineStart.UNDISPATCHED) { PlaylistChanges.flow.first() }
+                var calls = 0
+                val repository =
+                    authenticatedRepository(
+                        MockEngine {
+                            respondJson(PLAYLIST_EDIT_SUCCEEDED, if (++calls == 1) HttpStatusCode.OK else HttpStatusCode.Forbidden)
+                        },
+                    )
+                val result = updateStoredPlaylist(database, repository, playlist.id, "Old", "Kept", "New", "Changed")
+                val failure = result.exceptionOrNull() as PlaylistPartiallyUpdatedException
+                assertEquals("New", failure.updatedName)
+                val stored = database.dao().findPlaylistEntity(playlist.id)!!
+                assertEquals("New", stored.name)
+                assertEquals("Kept", stored.description)
+                assertEquals("PLremote", changedPlaylist.await())
+            }
         }
 
     @Test
@@ -527,6 +531,34 @@ class PlaylistMutationsTest {
             assertNull(database.dao().findPlaylistEntity(playlist.id))
             assertTrue(database.dao().playlistSongMaps(playlist.id, 0).isEmpty())
             assertTrue(engine.requestHistory.isEmpty())
+        }
+
+    @Test
+    fun remoteMetadataEditsNotifyOpenPlaylistViews() =
+        withDatabase { database ->
+            coroutineScope {
+                val repository = authenticatedRepository(MockEngine { respondJson(PLAYLIST_EDIT_SUCCEEDED) })
+                val playlist =
+                    PlaylistEntity(
+                        id = "remote-metadata",
+                        name = "Original",
+                        browseId = "VLPLmetadata",
+                        isEditable = true,
+                    )
+                database.dao().insert(playlist)
+
+                val renameNotification = async(start = CoroutineStart.UNDISPATCHED) { PlaylistChanges.flow.first() }
+                renameStoredPlaylist(database, repository, playlist.id, "Renamed").getOrThrow()
+                assertEquals("PLmetadata", renameNotification.await())
+
+                val updateNotification = async(start = CoroutineStart.UNDISPATCHED) { PlaylistChanges.flow.first() }
+                updateStoredPlaylist(database, repository, playlist.id, "Renamed", null, "Updated", "Description").getOrThrow()
+                assertEquals("PLmetadata", updateNotification.await())
+
+                val coverNotification = async(start = CoroutineStart.UNDISPATCHED) { PlaylistChanges.flow.first() }
+                setStoredPlaylistCover(database, repository, playlist.id, "/covers/custom.jpg").getOrThrow()
+                assertEquals("PLmetadata", coverNotification.await())
+            }
         }
 
     @Test
@@ -1305,36 +1337,50 @@ class PlaylistMutationsTest {
     @Test
     fun removeSongsFromStoredPlaylistRemovesFromRemoteAndLocalDatabase() =
         withDatabase { database ->
-            val engine =
-                MockEngine { request ->
-                    when {
-                        request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
-                        else -> error("Unexpected request: ${request.url}")
+            coroutineScope {
+                val engine =
+                    MockEngine { request ->
+                        when {
+                            request.url.encodedPath.endsWith("/browse/edit_playlist") -> respondJson(PLAYLIST_EDIT_SUCCEEDED)
+                            else -> error("Unexpected request: ${request.url}")
+                        }
                     }
-                }
-            val playlist =
-                PlaylistEntity(id = "remote-1", name = "My Remote", browseId = "VLPLremote1", isEditable = true, remoteSongCount = 2)
-            database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
-            database.dao().insert(SongEntity(id = "song2", title = "Song 2"))
-            database.dao().insert(playlist)
-            database.dao().insert(PlaylistSongMap(playlistId = "remote-1", songId = "song1", position = 0, setVideoId = "set1"))
-            database.dao().insert(PlaylistSongMap(playlistId = "remote-1", songId = "song2", position = 1, setVideoId = "set2"))
-
-            val result =
-                removeSongsFromStoredPlaylist(
-                    database,
-                    authenticatedRepository(engine),
-                    "remote-1",
-                    listOf(createSongItem("song1", "Song 1", "set1")),
+                val playlist =
+                    PlaylistEntity(
+                        id = "remote-1",
+                        name = "My Remote",
+                        browseId = "VLPLremote1",
+                        isEditable = true,
+                        remoteSongCount = 2,
+                    )
+                database.dao().insert(SongEntity(id = "song1", title = "Song 1"))
+                database.dao().insert(SongEntity(id = "song2", title = "Song 2"))
+                database.dao().insert(playlist)
+                database.dao().insert(
+                    PlaylistSongMap(playlistId = "remote-1", songId = "song1", position = 0, setVideoId = "set1"),
                 )
+                database.dao().insert(
+                    PlaylistSongMap(playlistId = "remote-1", songId = "song2", position = 1, setVideoId = "set2"),
+                )
+                val changedPlaylist = async(start = CoroutineStart.UNDISPATCHED) { PlaylistChanges.flow.first() }
 
-            assertTrue(result.isSuccess)
-            assertEquals(listOf("/youtubei/v1/browse/edit_playlist"), engine.requestHistory.map { it.url.encodedPath })
-            val remaining = database.dao().playlistSongs("remote-1").first()
-            assertEquals(1, remaining.size)
-            assertEquals("song2", remaining[0].song.id)
-            assertEquals(0, remaining[0].map.position)
-            assertEquals(1, database.dao().findPlaylistEntity("remote-1")?.remoteSongCount)
+                val result =
+                    removeSongsFromStoredPlaylist(
+                        database,
+                        authenticatedRepository(engine),
+                        "remote-1",
+                        listOf(createSongItem("song1", "Song 1", "set1")),
+                    )
+
+                assertTrue(result.isSuccess)
+                assertEquals(listOf("/youtubei/v1/browse/edit_playlist"), engine.requestHistory.map { it.url.encodedPath })
+                val remaining = database.dao().playlistSongs("remote-1").first()
+                assertEquals(1, remaining.size)
+                assertEquals("song2", remaining[0].song.id)
+                assertEquals(0, remaining[0].map.position)
+                assertEquals(1, database.dao().findPlaylistEntity("remote-1")?.remoteSongCount)
+                assertEquals("PLremote1", changedPlaylist.await())
+            }
         }
 
     @Test
