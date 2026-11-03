@@ -77,11 +77,11 @@ class DesktopUpdateManagerTest {
         val releases =
             DesktopUpdateManager.parseReleases(
                 """[
-            {"tag_name":"nightly","prerelease":true},
-            {"tag_name":"v14.0.0-rc8","prerelease":true,"body":"## Fixes","published_at":"2026-11-01T12:00:00Z"},
-            {"tag_name":"v14.0.0","draft":true},
-            {"tag_name":"v13.7.0"},
-            {"tag_name":"v14.0.0-rc10","prerelease":true}
+            {"tag_name":"nightly","draft":false,"prerelease":true,"assets":[]},
+            {"tag_name":"v14.0.0-rc8","draft":false,"prerelease":true,"assets":[],"body":"## Fixes","published_at":"2026-11-01T12:00:00Z"},
+            {"tag_name":"v14.0.0","draft":true,"prerelease":false,"assets":[]},
+            {"tag_name":"v13.7.0","draft":false,"prerelease":false,"assets":[]},
+            {"tag_name":"v14.0.0-rc10","draft":false,"prerelease":true,"assets":[]}
         ]""",
             )
         assertEquals(listOf("14.0.0-rc10", "14.0.0-rc8", "13.7.0"), releases.map { it.version })
@@ -89,11 +89,14 @@ class DesktopUpdateManagerTest {
         assertEquals("2026-11-01T12:00:00Z", releases[1].publishedAt)
         assertEquals("https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.0.0-rc8", releases[1].url)
         assertFailsWith<Exception> { DesktopUpdateManager.parseReleases("not json") }
+        assertFailsWith<Exception> {
+            DesktopUpdateManager.parseReleases("""[{"tag_name":"v14.0.0","prerelease":false,"assets":[]}]""")
+        }
     }
 
     @Test
     fun onlyRegisteredStableReleasesUseTheInstaller() {
-        val stable = GitHubDesktopRelease("v14.0.0")
+        val stable = GitHubDesktopRelease("v14.0.0", draft = false, prerelease = false, assets = emptyList())
         assertTrue(stable.canInstall(registeredInstallation = true))
         assertFalse(stable.canInstall(registeredInstallation = false))
         assertFalse(stable.copy(prerelease = true).canInstall(true))

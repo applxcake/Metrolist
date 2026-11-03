@@ -263,11 +263,11 @@ private data class DesktopInstallMarker(
 @Serializable
 data class GitHubDesktopRelease(
     @SerialName("tag_name") val tagName: String,
-    val draft: Boolean = false,
-    val prerelease: Boolean = false,
+    val draft: Boolean,
+    val prerelease: Boolean,
     val body: String? = null,
     @SerialName("published_at") val publishedAt: String? = null,
-    val assets: List<GitHubDesktopAsset> = emptyList(),
+    val assets: List<GitHubDesktopAsset>,
 ) {
     val version: String get() = tagName.removePrefix("v")
     val installer: GitHubDesktopAsset?
