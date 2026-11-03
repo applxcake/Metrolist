@@ -600,7 +600,7 @@ Song Two,"Artist Two",
         }
 
     @Test
-    fun signedOutFavoritesImportPersistsLocallyWithoutNetworkRequests() =
+    fun resolvedSpotifyFavoritesImportDeduplicatesLikesWithoutCreatingAPlaylistOrUsingTheNetwork() =
         runBlocking {
             val path = Files.createTempFile("metrolist-favorites-import", ".db")
             Files.deleteIfExists(path)
@@ -618,9 +618,27 @@ Song Two,"Artist Two",
                 val manager = PlaylistImportManager(database, YouTubeRepository(InnerTube(client)))
                 val song = SongItem("abcdefghijk", "Song", null, listOf(ArtistTiny(null, "Artist")), null)
 
-                val result = manager.import("Favorites", listOf(song), PlaylistImportManager.Destination.Favorites).getOrThrow()
+                val matches = listOf(PlaylistImportManager.CsvTrack(song.title, "Artist", null) to song)
+                val result =
+                    manager
+                        .importResolvedTracks(
+                            "Favorites",
+                            matches + matches,
+                            PlaylistImportManager.Destination.Favorites,
+                            ImportSourceType.SPOTIFY,
+                        ).getOrThrow()
+                val repeated =
+                    manager
+                        .importResolvedTracks(
+                            "Favorites",
+                            matches,
+                            PlaylistImportManager.Destination.Favorites,
+                            ImportSourceType.SPOTIFY,
+                        ).getOrThrow()
 
                 assertEquals(1, result.importedSongCount)
+                assertEquals(0, repeated.importedSongCount)
+                assertEquals(null, database.dao().playlist("favorites").first())
                 assertEquals(
                     true,
                     database

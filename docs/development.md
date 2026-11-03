@@ -264,6 +264,8 @@ On Android and desktop, the lyrics settings preview uses the current song’s ly
 
 Appearance settings offer Home, Search, Library, Tracks, Favorites, Artists, Albums and Playlists as launch destinations on Android and desktop. Favorites opens the liked-song collection above Library in the navigation stack. Launching a library filter starts with that filter; navigation restoration within a running session keeps its current destination.
 
+The desktop connected Spotify import can send a single playlist to Favorites, a new synced playlist or an editable synced playlist. Favorites uses the shared liked-song importer, which skips existing likes and deduplicates imported songs. Batch imports still create separate playlists.
+
 ## Troubleshooting
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.
