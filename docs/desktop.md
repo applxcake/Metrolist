@@ -92,6 +92,8 @@ Hyprland visibility handling is in `desktopApp/src/jvmMain/kotlin/com/metrolist/
 
 Linux MPRIS volume should update both the in-app slider and D-Bus readback. With the app running, check `playerctl -p metrolist volume 0.5`, then `playerctl -p metrolist volume`; the latter should report `0.5`.
 
+The pinned Nucleus backend changes the MPRIS track ID on every metadata update. Until the [upstream fix](https://github.com/NucleusFramework/Nucleus/pull/905) is published, Linux sends one metadata snapshot per song ID, including when different songs have identical display metadata. Later duration, artwork and album corrections do not reach MPRIS for that song. Windows and macOS continue to receive metadata corrections. Check that `playerctl -p metrolist metadata mpris:trackid` stays unchanged while a song plays and changes when selecting another song.
+
 ## Playback scheduling
 
 Switching from a counterpart music video back to the song restores the original lyrics timing and invalidates pending video retiming, including work started during the initial lyrics fetch. Reopening video uses the current transition's timing; late results from an earlier transition cannot replace it. Hiding a native video keeps its video timeline.

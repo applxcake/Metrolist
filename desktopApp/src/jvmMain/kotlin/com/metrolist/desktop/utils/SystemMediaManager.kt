@@ -22,7 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -91,19 +90,21 @@ object SystemMediaManager {
                         snapshotFlow { PlayerState.currentTrack to PlayerState.currentArtworkUrl },
                         PlayerState.playbackDuration,
                     ) { (track, artworkUrl), duration ->
-                        track?.let {
-                            MediaMetadata(
-                                title = it.title,
-                                artist = it.artists.joinToString(", ") { artist -> artist.displayName },
-                                album = it.album?.name.orEmpty(),
-                                coverUrl = artworkUrl ?: it.thumbnail.orEmpty(),
-                                duration = duration.takeIf { ms -> ms > 0L } ?: it.duration?.times(1000L),
-                            )
-                        }
-                    }.distinctUntilChanged()
+                        val metadata =
+                            track?.let {
+                                MediaMetadata(
+                                    title = it.title,
+                                    artist = it.artists.joinToString(", ") { artist -> artist.displayName },
+                                    album = it.album?.name.orEmpty(),
+                                    coverUrl = artworkUrl ?: it.thumbnail.orEmpty(),
+                                    duration = duration.takeIf { ms -> ms > 0L } ?: it.duration?.times(1000L),
+                                )
+                            }
+                        track?.id to (metadata ?: MediaMetadata())
+                    }.systemMediaMetadataUpdates()
                         .collect { metadata ->
                             withContext(Dispatchers.IO) {
-                                mutex.withLock { MediaControlService.setMetadata(metadata ?: MediaMetadata()) }
+                                mutex.withLock { MediaControlService.setMetadata(metadata) }
                             }
                         }
                 }
