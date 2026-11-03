@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,8 +80,11 @@ import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.currentAppLocaleList
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 actual fun PlayerConnectedButtonGroup(
@@ -208,6 +212,8 @@ actual fun PlayerConnectedButtonGroup(
             },
         )
     val volumeLabel = stringResource(Res.string.volume)
+    val volumeLocale = currentAppLocaleList()[0].toLanguageTag()
+    val volumeFormat = remember(volumeLocale) { NumberFormat.getPercentInstance(Locale.forLanguageTag(volumeLocale)) }
     val volumeHover = remember { MutableInteractionSource() }
     val popupHover = remember { MutableInteractionSource() }
     val sliderInteraction = remember { MutableInteractionSource() }
@@ -401,18 +407,29 @@ actual fun PlayerConnectedButtonGroup(
                                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             modifier = Modifier.hoverable(popupHover),
                                         ) {
-                                            VerticalSlider(
-                                                state = sliderState,
-                                                onValueChange = onVolumeChange,
-                                                topToBottom = false,
-                                                interactionSource = sliderInteraction,
-                                                modifier =
-                                                    Modifier.padding(12.dp).height(200.dp).semantics {
-                                                        contentDescription =
-                                                            volumeLabel
-                                                    },
-                                                track = { SliderDefaults.Track(sliderState = it, modifier = Modifier.width(32.dp)) },
-                                            )
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(
+                                                    text = volumeFormat.format(sliderState.value.toDouble()),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    maxLines = 1,
+                                                )
+                                                VerticalSlider(
+                                                    state = sliderState,
+                                                    onValueChange = onVolumeChange,
+                                                    topToBottom = false,
+                                                    interactionSource = sliderInteraction,
+                                                    modifier =
+                                                        Modifier.height(200.dp).semantics {
+                                                            contentDescription =
+                                                                volumeLabel
+                                                        },
+                                                    track = { SliderDefaults.Track(sliderState = it, modifier = Modifier.width(32.dp)) },
+                                                )
+                                            }
                                         }
                                     }
                                 }

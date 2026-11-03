@@ -1,24 +1,48 @@
 package com.metrolist.desktop.window
 
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
+
+internal data class PlayerFullscreenTransition(
+    val windowState: WindowState,
+    val playerFullscreen: Boolean,
+)
 
 internal class PlayerFullscreenPlacement {
-    private var previous: WindowPlacement? = null
+    private var previous: WindowState? = null
 
     fun toggle(
-        from: WindowPlacement,
+        from: WindowState,
         playerFullscreen: Boolean,
         hasTrack: Boolean,
         fallback: WindowPlacement,
-    ): WindowPlacement {
-        if (playerFullscreen || from == WindowPlacement.Fullscreen) {
-            val restore = if (from == WindowPlacement.Fullscreen) previous ?: fallback else from
+    ): PlayerFullscreenTransition {
+        val normalPlacement = fallback.takeUnless { it == WindowPlacement.Fullscreen } ?: WindowPlacement.Floating
+        if (playerFullscreen) {
+            val restore =
+                if (from.placement == WindowPlacement.Fullscreen) {
+                    previous ?: WindowState(placement = normalPlacement, size = from.size, position = from.position)
+                } else {
+                    from
+                }
             cancel()
-            return restore.takeUnless { it == WindowPlacement.Fullscreen } ?: WindowPlacement.Floating
+            return PlayerFullscreenTransition(restore, playerFullscreen = false)
         }
-        if (!hasTrack) return from
-        previous = from
-        return WindowPlacement.Fullscreen
+        if (!hasTrack) {
+            return PlayerFullscreenTransition(
+                WindowState(
+                    placement = if (from.placement == WindowPlacement.Fullscreen) normalPlacement else from.placement,
+                    size = from.size,
+                    position = from.position,
+                ),
+                playerFullscreen = false,
+            )
+        }
+        previous = WindowState(placement = from.placement, size = from.size, position = from.position)
+        return PlayerFullscreenTransition(
+            WindowState(placement = WindowPlacement.Fullscreen, size = from.size, position = from.position),
+            playerFullscreen = true,
+        )
     }
 
     fun cancel() {

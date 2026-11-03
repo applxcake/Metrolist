@@ -46,20 +46,24 @@ fun FrameWindowScope.WindowFrame(
     }
 
     fun toggleFullscreen() {
-        val placement =
+        val transition =
             playerFullscreenPlacement.toggle(
-                from = state.placement,
+                from = state,
                 playerFullscreen = PlayerState.isFullscreen,
                 hasTrack = PlayerState.currentTrack != null,
                 fallback = lastNormalPlacement,
             )
-        PlayerState.isFullscreen = placement == WindowPlacement.Fullscreen
+        val nextState = transition.windowState
+        PlayerState.isFullscreen = transition.playerFullscreen
         if (PlayerState.isFullscreen) PlayerState.enterExpanded()
-        if (state.placement == WindowPlacement.Fullscreen && placement == WindowPlacement.Maximized) {
-            // Compose's Maximized setter does not clear native fullscreen first.
+        if (state.placement == WindowPlacement.Fullscreen && nextState.placement == WindowPlacement.Maximized) {
+            // Maximized does not clear native fullscreen; finish both native steps before AWT reports Floating.
             window.placement = WindowPlacement.Floating
+            window.placement = nextState.placement
         }
-        state.placement = placement
+        state.size = nextState.size
+        state.position = nextState.position
+        state.placement = nextState.placement
     }
 
     when {

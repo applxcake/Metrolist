@@ -521,6 +521,7 @@ fun FrameWindowScope.WindowsWindowFrame(
 
     val oldStyle = remember { mutableIntStateOf(0) }
     val oldPlacement = remember { mutableStateOf(WinUser.WINDOWPLACEMENT()) }
+    var oldWindowState by remember { mutableStateOf<WindowState?>(null) }
 
     fun windowsToggleFullscreen() {
         val user32 = User32.INSTANCE
@@ -530,6 +531,17 @@ fun FrameWindowScope.WindowsWindowFrame(
             procedure.isFullscreen = true
             oldStyle.value = user32.GetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE)
             user32.GetWindowPlacement(procedure.windowHandle, oldPlacement.value)
+            oldWindowState =
+                WindowState(
+                    placement =
+                        when {
+                            state.placement == WindowPlacement.Fullscreen -> WindowPlacement.Fullscreen
+                            oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED -> WindowPlacement.Maximized
+                            else -> WindowPlacement.Floating
+                        },
+                    size = state.size,
+                    position = state.position,
+                )
 
             val newStyle = oldStyle.value and (WinUser.WS_CAPTION or WinUser.WS_THICKFRAME).inv()
             user32.SetWindowLong(procedure.windowHandle, WinUser.GWL_STYLE, newStyle)
@@ -576,12 +588,12 @@ fun FrameWindowScope.WindowsWindowFrame(
                 )
             }
 
-            state.placement =
-                if (oldPlacement.value.showCmd == WinUser.SW_SHOWMAXIMIZED) {
-                    WindowPlacement.Maximized
-                } else {
-                    WindowPlacement.Floating
-                }
+            oldWindowState?.let {
+                state.size = it.size
+                state.position = it.position
+                state.placement = it.placement
+            }
+            oldWindowState = null
         }
     }
 
