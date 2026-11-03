@@ -4,7 +4,9 @@ import androidx.compose.runtime.snapshotFlow
 import com.metrolist.shared.api.artistSectionsWithLatestRelease
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.ArtistArtworkFetchResult
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -39,6 +41,13 @@ internal fun visibleArtistSections(
         artistInfo?.let { put("header", listOf(it)) }
     }
 }
+
+/** Song, video and release titles on a YouTube Music artist page, used to confirm Last.fm matches. */
+fun artistCatalogTitles(sections: Map<String, List<YTItem>>): List<String> =
+    sections.values
+        .flatten()
+        .filter { it is SongItem || it is AlbumItem }
+        .map(YTItem::title)
 
 class ArtistViewModel(
     private val artistId: String?,

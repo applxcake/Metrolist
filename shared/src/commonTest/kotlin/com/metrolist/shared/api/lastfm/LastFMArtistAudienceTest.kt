@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +76,31 @@ class LastFMArtistAudienceTest {
         assertEquals(toFullResolution(valid), photos.first())
         assertEquals(photos.size, photos.distinct().size)
         assertTrue(photos.all { it.startsWith("https://lastfm-img.freetls.fastly.net/i/u/ar0/photo") })
+    }
+
+    @Test
+    fun catalogMatchRequiresSharedTitles() {
+        val youTube = listOf("Smells Like Teen Spirit (Remastered)", "Come As You Are", "Nevermind")
+
+        assertTrue(LastFM.catalogsMatch(youTube, listOf("smells like teen spirit", "Come as You Are - 2021 Remaster")))
+        assertFalse(LastFM.catalogsMatch(youTube, listOf("Smells Like Teen Spirit", "Unrelated Song")))
+        assertTrue(LastFM.catalogsMatch(listOf("Only Single [feat. Someone]"), listOf("Only Single", "Other")))
+        assertFalse(LastFM.catalogsMatch(youTube, emptyList()))
+        assertFalse(LastFM.catalogsMatch(emptyList(), youTube))
+    }
+
+    @Test
+    fun scrapedCatalogTitlesOnlyIncludeTheArtistsOwnTracksAndAlbums() {
+        val html =
+            """
+            <a href="/music/Some+Artist/_/First+Song">
+            <a href="/music/Some+Artist/Debut%3A+Album">
+            <a href="/music/Some+Artist/+wiki">
+            <a href="/music/Other+Artist/_/Not+Theirs">
+            <a href="/music/Some+Artist">
+            """.trimIndent()
+
+        assertEquals(listOf("First Song", "Debut: Album"), LastFM.extractCatalogTitles(html, "Some Artist"))
     }
 
     @Test

@@ -38,7 +38,7 @@ internal fun TestScope.lastFmArtistClient(
                     }
 
                     else -> {
-                        error("Unexpected HTML metadata request")
+                        """<html lang="${request.headers["Accept-Language"]}"><a href="/music/Artist/_/Song"></a></html>"""
                     }
                 },
             )
@@ -61,16 +61,16 @@ class LastFmArtistCacheTest {
                         }
 
                         else -> {
-                            assertTrue(request.url.encodedPath.endsWith("/+images"))
+                            assertTrue(request.url.encodedPath == "/music/Artist")
                             respond("Client Challenge", HttpStatusCode(600, "Challenge"))
                         }
                     }
                 },
             ).use { client ->
                 val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
-                cache.refresh("id", "Artist", client)
+                cache.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(LastFmArtistData(), cache.get("id"))
-                LastFmArtistCache({ stored }, {}, { 1L }, { "en" }).refresh("id", "Artist", client)
+                LastFmArtistCache({ stored }, {}, { 1L }, { "en" }).refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(2, requests)
             }
         }
@@ -85,7 +85,7 @@ class LastFmArtistCacheTest {
 
             fun cache() = LastFmArtistCache({ stored }, { stored = it }, { now }, { language })
             lastFmArtistClient(beforeRequest = { requests++ }).use { client ->
-                cache().refresh("id", "Artist", client)
+                cache().refresh("id", "Artist", listOf("Song"), client)
                 val restored = cache()
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
                 assertEquals("Biography", restored.get("id")?.summary)
@@ -94,18 +94,18 @@ class LastFmArtistCacheTest {
                 assertEquals(listOf("pop"), restored.get("id")?.tags)
                 assertEquals(listOf("Related artist"), restored.get("id")?.similarArtists)
                 val initialRequests = requests
-                restored.refresh("id", "Artist", client)
+                restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(initialRequests, requests)
                 now += DAY_MILLIS
-                restored.refresh("id", "Artist", client)
+                restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(initialRequests * 2, requests)
                 language = "de"
                 assertNull(restored.get("id")?.summary)
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
-                restored.refresh("id", "Artist", client)
+                restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(initialRequests * 3, requests)
                 assertNull(restored.get("id")?.summary)
-                restored.refresh("id", "Artist", client)
+                restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(initialRequests * 3, requests)
             }
         }
@@ -120,14 +120,14 @@ class LastFmArtistCacheTest {
 
             fun cache() = LastFmArtistCache({ stored }, { stored = it }, { now }, { "en" })
             lastFmArtistClient({ gallery }, { requests++ }).use { client ->
-                cache().refresh("id", "Artist", client)
+                cache().refresh("id", "Artist", listOf("Song"), client)
                 for (emptyGallery in listOf("<title>Client Challenge</title>", "<html></html>")) {
                     now += DAY_MILLIS
                     gallery = emptyGallery
-                    cache().refresh("id", "Artist", client)
+                    cache().refresh("id", "Artist", listOf("Song"), client)
                     val before = requests
                     val restored = cache()
-                    restored.refresh("id", "Artist", client)
+                    restored.refresh("id", "Artist", listOf("Song"), client)
                     assertEquals(before, requests)
                     assertEquals(emptyList(), restored.get("id")?.photos)
                     assertEquals("Biography", restored.get("id")?.summary)
@@ -135,17 +135,19 @@ class LastFmArtistCacheTest {
                 now += DAY_MILLIS
                 gallery = ARTIST_GALLERY
                 val refreshed = cache()
-                refreshed.refresh("id", "Artist", client)
+                refreshed.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), refreshed.get("id")?.photos)
             }
         }
 
     @Test
-    fun oldArtistsAreEvicted() =
+    fun mismatchedArtistsBackOffAndOldArtistsAreEvicted() =
         runTest {
             val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
             lastFmArtistClient().use { client ->
-                repeat(51) { cache.refresh("$it", "Artist", client) }
+                cache.refresh("unrelated", "Artist", listOf("Other"), client)
+                assertEquals(LastFmArtistData(), cache.get("unrelated"))
+                repeat(51) { cache.refresh("$it", "Artist", listOf("Song"), client) }
                 assertNull(cache.get("0"))
                 assertEquals("Biography", cache.get("50")?.summary)
             }
@@ -162,46 +164,41 @@ class LastFmArtistCacheTest {
                 if (cancel) throw CancellationException("Screen closed")
                 ARTIST_GALLERY
             }).use { client ->
-                cache.refresh("id", "Artist", client)
+                cache.refresh("id", "Artist", listOf("Song"), client)
                 language = "de"
                 cancel = true
-                assertFailsWith<CancellationException> { cache.refresh("id", "Artist", client) }
+                assertFailsWith<CancellationException> { cache.refresh("id", "Artist", listOf("Song"), client) }
                 cancel = false
                 val restored = LastFmArtistCache({ stored }, {}, { 1L }, { language })
-                restored.refresh("id", "Artist", client)
+                restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
             }
         }
 
     @Test
-    fun refreshOnlyFetchesMetadataAndFirstPhotoPageAndKeepsBioWhenPhotosAreBlocked() =
+    fun refreshFetchesOnlyMetadataOverviewAndFirstPhotoPage() =
         runTest {
             val urls = mutableListOf<String>()
-            var stored = "{}"
             HttpClient(
                 MockEngine { request ->
                     urls += request.url.toString()
                     respond(
                         when {
-                            request.url.host == "ws.audioscrobbler.com" -> """{"artist":{"bio":{"summary":"Biography"}}}"""
-                            request.url.encodedPath.endsWith("/+images") -> "<title>Client Challenge</title>"
-                            else -> error("Unexpected request: ${request.url}")
+                            request.url.host == "ws.audioscrobbler.com" -> "{}"
+                            request.url.encodedPath.endsWith("/+images") -> ARTIST_GALLERY
+                            else -> """<html lang="en"><p class="truncate-4-lines">Biography</p><a href="/music/Artist/_/Song"></a>"""
                         },
                     )
                 },
             ).use { client ->
-                val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
+                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
                 assertTrue(urls.isEmpty())
-                cache.refresh("id", "Artist", client)
-                assertEquals(2, urls.size)
+                cache.refresh("id", "Artist", listOf("Song"), client)
+                assertEquals(3, urls.size)
                 assertTrue(urls[0].contains("method=artist.getInfo"))
-                assertEquals("https://www.last.fm/music/Artist/+images", urls[1])
-                assertEquals("Biography", cache.get("id")?.summary)
-                assertEquals(emptyList(), cache.get("id")?.photos)
-                val restored = LastFmArtistCache({ stored }, {}, { 1L }, { "en" })
-                restored.refresh("id", "Artist", client)
-                assertEquals(2, urls.size)
-                assertEquals("Biography", restored.get("id")?.summary)
+                assertEquals("https://www.last.fm/music/Artist", urls[1])
+                assertEquals("https://www.last.fm/music/Artist/+images", urls[2])
+                assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), cache.get("id")?.photos)
             }
         }
 }

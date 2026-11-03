@@ -25,6 +25,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.screens.AboutArtistContent
 import com.metrolist.shared.ui.screens.ArtistPhotoActions
+import com.metrolist.shared.viewmodels.artistCatalogTitles
 import kotlinx.coroutines.CompletableDeferred
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -53,7 +54,7 @@ fun AboutArtistScreen(
     val uiState by aboutViewModel.shared.uiState.collectAsState()
     LaunchedEffect(info, artistUiState.errorMessage, Settings.shared.lastResolvedContentLanguage) {
         if (info != null || artistUiState.errorMessage != null) {
-            aboutViewModel.shared.load()
+            aboutViewModel.shared.load(artistCatalogTitles(artistUiState.sections))
         }
     }
     AboutArtistContent(

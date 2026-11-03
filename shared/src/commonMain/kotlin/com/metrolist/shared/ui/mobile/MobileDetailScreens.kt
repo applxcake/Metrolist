@@ -84,6 +84,7 @@ import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.AboutArtistViewModel
 import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
+import com.metrolist.shared.viewmodels.artistCatalogTitles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -235,7 +236,7 @@ internal fun MobileArtistScreen(
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
     onBack: () -> Unit,
-    onAbout: (ArtistItem) -> Unit,
+    onAbout: (ArtistItem, List<String>) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onSongMenu: (YTItem) -> Unit,
     onError: (String) -> Unit,
@@ -359,7 +360,7 @@ internal fun MobileArtistScreen(
                 isSongLiked = { songId -> SongLikeState.isLiked(songId) },
                 onLikeSong = { SongLikeState.toggleLike(it) },
                 onBackClick = onBack,
-                onAboutClick = { onAbout(artist) },
+                onAboutClick = { onAbout(artist, artistCatalogTitles(loaded.sections)) },
                 description = artist.description,
                 aboutImageUrl = artist.banner ?: artist.thumbnail,
                 onMenuClick = { onSongMenu(artist) },
@@ -803,7 +804,7 @@ internal fun MobileAboutArtistScreen(
     val viewModel = remember(route.artist.id) { AboutArtistViewModel(route.artist.id, route.artist.title, scope) }
     val uiState by viewModel.uiState.collectAsState()
     LaunchedEffect(viewModel, Settings.shared.lastResolvedContentLanguage) {
-        viewModel.load()
+        viewModel.load(route.catalogTitles)
     }
     AboutArtistContent(
         artistName = route.artist.title,
