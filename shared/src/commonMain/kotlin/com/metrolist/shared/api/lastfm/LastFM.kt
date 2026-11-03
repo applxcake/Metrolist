@@ -495,6 +495,8 @@ object LastFM {
         }
 
     /** The content language as Last.fm's ISO 639 alpha-2 code. */
+    var renderedPageLoader: (suspend (String) -> String?)? = null
+
     fun contentLanguage(): String = primaryLanguage(GlobalInnerTube.instance.locale.hl)
 
     internal fun primaryLanguage(tag: String): String = tag.substringBefore('-').substringBefore('_').lowercase()
@@ -546,6 +548,57 @@ object LastFM {
         } catch (_: Exception) {
             emptyList()
         }
+
+    /** Last.fm's page for a gallery image, derived from the image's file name. */
+    fun photoPageUrl(
+        artist: String,
+        imageUrl: String,
+    ): String? =
+        Regex("""/i/u/[^/]+/([0-9a-f]{32})""")
+            .find(imageUrl)
+            ?.let { "${artistPageUrl(artist)}/+images/${it.groupValues[1]}" }
+
+    suspend fun getPhotoDetails(
+        httpClient: HttpClient,
+        pageUrl: String,
+        renderPage: (suspend (String) -> String?)? = renderedPageLoader,
+    ): LastFmPhotoDetails? {
+        if (!Regex("""https://www\.last\.fm/music/[^/?#]+/\+images/[0-9a-f]{32}""").matches(pageUrl)) return null
+        return try {
+            val response = httpClient.prepareGet(pageUrl).readTextLimited(MAX_SCRAPED_HTML_BYTES)
+            if (response.status.value == 429 || response.status.value == 503) {
+                throw LastFmPhotoBackoff(parseRetryAfter(response.headers[HttpHeaders.RetryAfter]) ?: 60_000)
+            }
+            val fetched = response.body.orEmpty()
+            if (response.status.value !in 200..299 && !isClientChallenge(fetched)) return null
+            val html = if (isClientChallenge(fetched)) renderPage?.invoke(pageUrl).orEmpty() else fetched
+            val details = parsePhotoDetails(html) ?: return null
+            val username = details.authorProfileUrl?.substringAfterLast('/')?.decodeURLQueryComponent() ?: return details
+            val avatar =
+                if (apiKey.isNotBlank()) {
+                    getUserInfo(httpClient, username, apiKey)
+                        .onFailure { error ->
+                            if (error is ScrobbleApiException &&
+                                (error.statusCode == 429 || error.statusCode == 503 || error.apiErrorCode == 29)
+                            ) {
+                                throw LastFmPhotoBackoff(error.retryAfterMs ?: 60_000, details)
+                            }
+                        }.getOrNull()
+                        ?.image
+                        ?.lastOrNull { it.url.isNotBlank() && !it.url.contains(LASTFM_PLACEHOLDER_HASH) }
+                        ?.url
+                } else {
+                    null
+                }
+            details.copy(authorAvatarUrl = avatar)
+        } catch (e: LastFmPhotoBackoff) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     internal fun isClientChallenge(html: String): Boolean =
         html.contains("Client Challenge", ignoreCase = true) ||

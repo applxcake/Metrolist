@@ -1,0 +1,8 @@
+<resources>
+    <string name="artist_photo_position">%1$d of %2$d</string>
+    <string name="artist_photo_view_on_lastfm">View on Last.fm</string>
+    <string name="artist_photo_open_original">Open original</string>
+    <string name="artist_photo_uploaded">Uploaded %1$s</string>
+    <string name="artist_photo_view_author">View uploader’s Last.fm profile</string>
+    <string name="artist_photo_details_unavailable">Image details unavailable</string>
+</resources>
