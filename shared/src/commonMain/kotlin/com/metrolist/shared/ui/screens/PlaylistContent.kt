@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
+import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
@@ -241,7 +243,11 @@ fun PlaylistContent(
                         ) {
                             // Left Panel: Header
                             Column(
-                                modifier = Modifier.width(384.dp).padding(horizontal = 24.dp),
+                                modifier =
+                                    Modifier
+                                        .width(384.dp)
+                                        .padding(horizontal = 24.dp)
+                                        .verticalScrollWithDrag(rememberScrollState()),
                                 horizontalAlignment = Alignment.Start,
                             ) {
                                 if (header != null) {
