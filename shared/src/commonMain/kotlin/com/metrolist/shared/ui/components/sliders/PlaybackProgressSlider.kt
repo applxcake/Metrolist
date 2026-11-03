@@ -63,6 +63,7 @@ fun PlaybackProgressSlider(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    showThumb: Boolean = true,
     style: SliderStyle = Settings.shared.sliderStyle,
     colors: SliderColors = SliderDefaults.colors(),
     bufferedFraction: Float = 0f,
@@ -91,19 +92,35 @@ fun PlaybackProgressSlider(
     val isTv = LocalIsTv.current
     val focusColor = MaterialTheme.colorScheme.primary
     if (style == SliderStyle.DEFAULT) {
-        Slider(
-            state = sliderState,
-            // The TV focus ring wraps the slider from outside so the stock thumb and track stay untouched.
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
-            enabled = enabled,
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
-            colors = colors,
-            interactionSource = interactionSource,
-        )
+        if (!showThumb) {
+            Slider(
+                state = sliderState,
+                modifier =
+                    modifier
+                        .fillMaxWidth()
+                        .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
+                enabled = enabled,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = colors,
+                interactionSource = interactionSource,
+                thumb = { Spacer(Modifier.size(0.dp)) },
+            )
+        } else {
+            Slider(
+                state = sliderState,
+                // The TV focus ring wraps the slider from outside so the stock thumb and track stay untouched.
+                modifier =
+                    modifier
+                        .fillMaxWidth()
+                        .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
+                enabled = enabled,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = colors,
+                interactionSource = interactionSource,
+            )
+        }
         return
     }
 
@@ -176,13 +193,15 @@ fun PlaybackProgressSlider(
                             moving = motionEnabled && isPlaying && !dragging,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
-                            val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - state.value else state.value
-                            drawCircle(
-                                color = if (enabled) colors.thumbColor else colors.disabledThumbColor,
-                                radius = 8.dp.toPx(),
-                                center = Offset(size.width * fraction, center.y),
-                            )
+                        if (showThumb) {
+                            Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+                                val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - state.value else state.value
+                                drawCircle(
+                                    color = if (enabled) colors.thumbColor else colors.disabledThumbColor,
+                                    radius = 8.dp.toPx(),
+                                    center = Offset(size.width * fraction, center.y),
+                                )
+                            }
                         }
                     }
                 }

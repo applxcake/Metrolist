@@ -11,17 +11,28 @@ import com.metrolist.innertubex.extraction.diagnosticSummary
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.response.PlayerResponse
+import com.metrolist.shared.api.PLAYER_NEXT_RESPONSE_LIMIT
+import com.metrolist.shared.api.bodyLimited
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.deviceconnect.DeviceCrypto
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isUploadedType
 import com.metrolist.shared.model.isVideoSong
+import com.metrolist.shared.network.bodyAsTextLimited
+import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
+import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -39,6 +50,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -628,6 +640,28 @@ class DefaultStreamResolver(
                 isUploaded = if (extractVideoId != videoId) false else hints.isUploaded,
             )
 
+        val isLive = hints.isLive == true || sourceSong?.isLive == true
+        if (isLive) {
+            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+            if (liveResource != null) {
+                val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                YtLogger.d(TAG, "resolve live stream success client=${liveResource.clientName} elapsed=${elapsed}ms")
+                PlaybackEventLog.info(
+                    PlaybackEventKind.RESOLVE,
+                    "Resolved live stream from ${liveResource.clientName} in ${elapsed}ms.",
+                    videoId = videoId,
+                    clientName = liveResource.clientName,
+                    profileId = liveResource.profileId,
+                    details =
+                        liveResource.toPlaybackLogDetails() +
+                            mapOf("elapsedMs" to elapsed.toString()) +
+                            hints.toPlaybackLogDetails() +
+                            innerTube.toPlaybackSessionLogDetails(),
+                )
+                return liveResource
+            }
+        }
+
         val coolingClients =
             if (hints.playbackClientOverrideId == null) {
                 clientHealthTracker.clientsInCooldown(ClientHealthScope.from(extractHints, innerTube.hasSapCookieAuth())) - excludedClients
@@ -640,6 +674,29 @@ class DefaultStreamResolver(
             try {
                 extractor.extract(extractVideoId, extractHints, excludedClients + coolingClients, audioQuality)
             } catch (error: StreamResolveException) {
+                if (error.reason != StreamResolveException.Reason.NETWORK) {
+                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+                    if (liveResource != null) {
+                        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                        YtLogger.d(
+                            TAG,
+                            "resolve live stream fallback on exception success client=${liveResource.clientName} elapsed=${elapsed}ms",
+                        )
+                        PlaybackEventLog.info(
+                            PlaybackEventKind.RESOLVE,
+                            "Resolved live stream from ${liveResource.clientName} in ${elapsed}ms.",
+                            videoId = videoId,
+                            clientName = liveResource.clientName,
+                            profileId = liveResource.profileId,
+                            details =
+                                liveResource.toPlaybackLogDetails() +
+                                    mapOf("elapsedMs" to elapsed.toString()) +
+                                    hints.toPlaybackLogDetails() +
+                                    innerTube.toPlaybackSessionLogDetails(),
+                        )
+                        return liveResource
+                    }
+                }
                 if (coolingClients.isEmpty() || error.reason == StreamResolveException.Reason.NETWORK) throw error
                 null
             }
@@ -661,15 +718,58 @@ class DefaultStreamResolver(
                         null
                     }
             )
-                ?: throw StreamResolveException(
-                    reason =
-                        if (hints.isExplicit == true) {
-                            StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
-                        } else {
-                            StreamResolveException.Reason.NO_PLAYABLE_STREAM
-                        },
-                    message = "No playable stream found for this track.",
+                ?: run {
+                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+                    if (liveResource != null) {
+                        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                        YtLogger.d(
+                            TAG,
+                            "resolve live stream fallback on unplayable stream success client=${liveResource.clientName} elapsed=${elapsed}ms",
+                        )
+                        PlaybackEventLog.info(
+                            PlaybackEventKind.RESOLVE,
+                            "Resolved live stream from ${liveResource.clientName} in ${elapsed}ms.",
+                            videoId = videoId,
+                            clientName = liveResource.clientName,
+                            profileId = liveResource.profileId,
+                            details =
+                                liveResource.toPlaybackLogDetails() +
+                                    mapOf("elapsedMs" to elapsed.toString()) +
+                                    hints.toPlaybackLogDetails() +
+                                    innerTube.toPlaybackSessionLogDetails(),
+                        )
+                        return liveResource
+                    }
+                    throw StreamResolveException(
+                        reason =
+                            if (hints.isExplicit == true) {
+                                StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
+                            } else {
+                                StreamResolveException.Reason.NO_PLAYABLE_STREAM
+                            },
+                        message = "No playable stream found for this track.",
+                    )
+                }
+        if (isLiveStreamUrl(stream.audioUrl)) {
+            val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
+            if (liveResource != null) {
+                val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                YtLogger.d(TAG, "resolve live stream fallback success client=${liveResource.clientName} elapsed=${elapsed}ms")
+                PlaybackEventLog.info(
+                    PlaybackEventKind.RESOLVE,
+                    "Resolved live stream from ${liveResource.clientName} in ${elapsed}ms.",
+                    videoId = videoId,
+                    clientName = liveResource.clientName,
+                    profileId = liveResource.profileId,
+                    details =
+                        liveResource.toPlaybackLogDetails() +
+                            mapOf("elapsedMs" to elapsed.toString()) +
+                            hints.toPlaybackLogDetails() +
+                            innerTube.toPlaybackSessionLogDetails(),
                 )
+                return liveResource
+            }
+        }
         if (!usesOriginalAudioTrack(stream.audioUrl, stream.sabrBootstrap?.audioFormat?.xtags)) {
             throw StreamResolveException(
                 reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
@@ -751,6 +851,100 @@ class DefaultStreamResolver(
             )
         return values.joinToString("|") { "${it.length}:$it" }.fingerprint()
     }
+
+    private suspend fun resolveLiveStream(
+        videoId: String,
+        extractVideoId: String,
+        extractWantVideo: Boolean,
+        counterpartSource: String?,
+    ): PlaybackResource? =
+        try {
+            val response =
+                innerTube
+                    .player(YouTubeClient.ANDROID, extractVideoId)
+                    .bodyLimited<PlayerResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
+            val hlsUrl = response.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
+            if (hlsUrl != null) {
+                var resolvedAudioUrl = hlsUrl
+                var resolvedVideoUrl = if (extractWantVideo) hlsUrl else null
+                var resolvedWidth: Int? = null
+                var resolvedHeight: Int? = null
+                var resolvedBitrate: Long? = null
+
+                try {
+                    val manifestText =
+                        withTimeoutOrNull(4000.milliseconds) {
+                            val client = createHttpClient()
+                            try {
+                                client
+                                    .get(hlsUrl) {
+                                        header("User-Agent", YouTubeClient.ANDROID.userAgent)
+                                    }.bodyAsTextLimited(64 * 1024)
+                            } finally {
+                                client.close()
+                            }
+                        }
+                    if (!manifestText.isNullOrBlank()) {
+                        val variants = parseHlsMasterPlaylist(hlsUrl, manifestText)
+                        if (variants.isNotEmpty()) {
+                            val sorted =
+                                variants.sortedWith(
+                                    compareByDescending<HlsStreamVariant> { it.height }
+                                        .thenByDescending { it.bandwidth },
+                                )
+                            val targetHeight = Settings.shared.musicVideoQuality.targetHeight
+                            val chosenVideo =
+                                if (targetHeight != null) {
+                                    sorted.firstOrNull { it.height <= targetHeight } ?: sorted.last()
+                                } else {
+                                    sorted.firstOrNull { it.height <= 1080 } ?: sorted.first()
+                                }
+                            val chosenAudio = sorted.firstOrNull { it.height in 360..720 } ?: chosenVideo
+
+                            resolvedAudioUrl = chosenAudio.url
+                            resolvedVideoUrl = chosenVideo.url
+                            resolvedWidth = chosenVideo.width
+                            resolvedHeight = chosenVideo.height
+                            resolvedBitrate = chosenVideo.bandwidth
+
+                            YtLogger.d(
+                                TAG,
+                                "Resolved live stream variants: " +
+                                    "video=${chosenVideo.width}x${chosenVideo.height}@${chosenVideo.bandwidth}bps " +
+                                    "audio=${chosenAudio.width}x${chosenAudio.height}",
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    YtLogger.w(TAG, "Failed to resolve HLS variant: ${e::class.simpleName ?: "unknown"}")
+                }
+
+                PlaybackResource(
+                    videoId = videoId,
+                    url = resolvedAudioUrl,
+                    headers = mapOf("User-Agent" to YouTubeClient.ANDROID.userAgent),
+                    loudnessDb = null,
+                    expiresAt = null,
+                    mimeType = "application/x-mpegURL",
+                    clientName = YouTubeClient.ANDROID.clientName,
+                    profileId = "ANDROID_LIVE",
+                    requireBoundedRange = false,
+                    videoUrl = if (extractWantVideo || resolvedVideoUrl != null) resolvedVideoUrl else null,
+                    videoWidth = resolvedWidth,
+                    videoHeight = resolvedHeight,
+                    videoBitrate = resolvedBitrate?.toInt(),
+                    counterpartSource = counterpartSource,
+                    musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
+                )
+            } else {
+                null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.w(TAG, "Android live stream resolution failed type=${e::class.simpleName ?: "unknown"}")
+            null
+        }
 
     private fun ExtractedStream.toPlaybackResource(videoId: String) =
         PlaybackResource(
@@ -859,3 +1053,69 @@ private fun String.fingerprint(): String =
     DeviceCrypto.sha256(encodeToByteArray()).joinToString("") {
         it.toUByte().toString(16).padStart(2, '0')
     }
+
+internal data class HlsStreamVariant(
+    val url: String,
+    val bandwidth: Long,
+    val width: Int,
+    val height: Int,
+    val codecs: String = "",
+)
+
+internal fun parseHlsMasterPlaylist(
+    masterUrl: String,
+    content: String,
+): List<HlsStreamVariant> {
+    val lines = content.lines()
+    val variants = mutableListOf<HlsStreamVariant>()
+    var currentInfo: String? = null
+
+    for (line in lines) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("#EXT-X-STREAM-INF:")) {
+            currentInfo = trimmed
+        } else if (!trimmed.startsWith("#") && trimmed.isNotBlank() && currentInfo != null) {
+            val variantUrl =
+                if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                    trimmed
+                } else {
+                    resolveHlsVariantUrl(masterUrl, trimmed) ?: trimmed
+                }
+            val bandwidth =
+                Regex("""(?:#EXT-X-STREAM-INF:|,)BANDWIDTH=(\d+)""")
+                    .find(currentInfo)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toLongOrNull() ?: 0L
+            val resMatch = Regex("""RESOLUTION=(\d+)x(\d+)""").find(currentInfo)
+            val width = resMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val height = resMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
+            val codecs =
+                Regex("""CODECS="([^"]+)"""")
+                    .find(currentInfo)
+                    ?.groupValues
+                    ?.get(1)
+                    .orEmpty()
+
+            variants.add(HlsStreamVariant(variantUrl, bandwidth, width, height, codecs))
+            currentInfo = null
+        }
+    }
+    return variants
+}
+
+private fun resolveHlsVariantUrl(
+    masterUrl: String,
+    variant: String,
+): String? {
+    if (variant.startsWith("https://") || variant.startsWith("http://")) return variant
+    val match = Regex("^(https?://[^/]+)(/.*)?$").find(masterUrl) ?: return null
+    val origin = match.groupValues[1]
+    if (variant.startsWith("/")) return origin + variant
+    val path =
+        match.groupValues
+            .getOrNull(2)
+            .orEmpty()
+            .substringBeforeLast('/', "")
+    return "$origin/$path/$variant".replace(Regex("(?<!:)//+"), "/")
+}

@@ -67,6 +67,10 @@ class AudioDecoder private constructor(
 
     val duration = frameGrabber.getLengthInTime() / 1000
 
+    @Volatile
+    var lastDecodedPtsMs: Long? = null
+        private set
+
     private var videoFrameCount = 0
 
     fun readFrame(videoEnabled: Boolean): Frame? = frameGrabber.grabFrame(true, videoEnabled, true, false, false)
@@ -81,6 +85,11 @@ class AudioDecoder private constructor(
 
             val samples = frame.samples ?: continue
             if (samples.isEmpty()) continue
+
+            val ptsMs = (frame.timestamp / 1000L).takeIf { it > 0L }
+            if (ptsMs != null) {
+                lastDecodedPtsMs = ptsMs
+            }
 
             return when (val buffer = samples[0]) {
                 is ShortBuffer -> {

@@ -398,6 +398,9 @@ const val MUSIC_VIDEO_TYPE_LIVE = "MUSIC_VIDEO_TYPE_LIVE"
 val SongItem.isVideoSong: Boolean
     get() = !isUploaded && isVideoType(musicVideoType)
 
+val SongItem.isLive: Boolean
+    get() = isLiveType(musicVideoType)
+
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
 

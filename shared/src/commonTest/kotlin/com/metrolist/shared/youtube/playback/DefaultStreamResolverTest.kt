@@ -829,6 +829,52 @@ class DefaultStreamResolverTest {
             resolver.close()
         }
 
+    @Test
+    fun parseHlsMasterPlaylistParsesVariantsCorrectly() {
+        val master = "https://manifest.googlevideo.com/api/manifest/hls_playlist/test/playlist/index.m3u8"
+        val playlist =
+            """
+            #EXTM3U
+            #EXT-X-VERSION:3
+            #EXT-X-STREAM-INF:BANDWIDTH=269034,CODECS="mp4a.40.5,avc1.42000b",RESOLUTION=256x144,FRAME-RATE=15.000
+            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/91/playlist/index.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=962461,CODECS="mp4a.40.2,avc1.4d401e",RESOLUTION=640x360,FRAME-RATE=30.000
+            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/93/playlist/index.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=4561186,CODECS="mp4a.40.2,avc1.640028",RESOLUTION=1920x1080,FRAME-RATE=30.000
+            https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/playlist/index.m3u8
+            """.trimIndent()
+
+        val variants = parseHlsMasterPlaylist(master, playlist)
+        assertEquals(3, variants.size)
+
+        assertEquals("https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/91/playlist/index.m3u8", variants[0].url)
+        assertEquals(256, variants[0].width)
+        assertEquals(144, variants[0].height)
+        assertEquals(269034L, variants[0].bandwidth)
+
+        assertEquals("https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/playlist/index.m3u8", variants[2].url)
+        assertEquals(1920, variants[2].width)
+        assertEquals(1080, variants[2].height)
+        assertEquals(4561186L, variants[2].bandwidth)
+    }
+
+    @Test
+    fun parseHlsMasterPlaylistResolvesRelativeUrls() {
+        val master = "https://example.com/live/master.m3u8"
+        val playlist =
+            """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720
+            720p/index.m3u8
+            """.trimIndent()
+
+        val variants = parseHlsMasterPlaylist(master, playlist)
+        assertEquals(1, variants.size)
+        assertEquals("https://example.com/live/720p/index.m3u8", variants[0].url)
+        assertEquals(1280, variants[0].width)
+        assertEquals(720, variants[0].height)
+    }
+
     private class RecordingTokenProvider : TokenProvider {
         var invalidations = 0
 

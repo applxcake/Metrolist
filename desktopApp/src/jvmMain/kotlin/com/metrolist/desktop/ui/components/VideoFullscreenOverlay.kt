@@ -95,10 +95,12 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.stats_for_nerds
 import com.metrolist.shared.generated.resources.thumbnail
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -555,41 +557,61 @@ private fun FullscreenVideoControls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                val isLive = PlayerState.isLiveStream
+                val canSeek = !isListenTogetherGuest && !isLive
                 val duration by PlayerState.player.duration.collectAsState(0L)
                 val currentProgress = if (isDragging) dragProgress else PlayerState.progress
                 val currentPos = (currentProgress * duration).toLong()
 
-                Text(
-                    text = formatDuration(currentPos),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-                PlayerSlider(
-                    value = currentProgress,
-                    onValueChange = {
-                        isDragging = true
-                        onDraggingChange(true)
-                        dragProgress = it
-                        onUserInteract()
-                    },
-                    onValueChangeFinished = {
-                        isDragging = false
-                        onDraggingChange(false)
-                        PlayerState.seekTo(dragProgress)
-                        onUserInteract()
-                    },
-                    style = Settings.shared.sliderStyle,
-                    isPlaying = PlayerState.isPlaying,
-                    color = colorScheme.primary,
-                    bufferedValue = PlayerState.bufferedProgress,
-                    enabled = !isListenTogetherGuest,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = formatDuration(duration),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.9f),
-                )
+                if (isLive) {
+                    LiveBadge()
+                    LiveProgressBar(
+                        modifier = Modifier.weight(1f),
+                        color = colorScheme.primary,
+                    )
+                    val elapsedPos by PlayerState.player.currentPosition.collectAsState(0L)
+                    Text(
+                        text = formatDuration(elapsedPos),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                } else {
+                    Text(
+                        text = formatDuration(currentPos),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                    PlayerSlider(
+                        value = currentProgress,
+                        onValueChange = {
+                            if (canSeek) {
+                                isDragging = true
+                                onDraggingChange(true)
+                                dragProgress = it
+                                onUserInteract()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            if (canSeek) {
+                                isDragging = false
+                                onDraggingChange(false)
+                                PlayerState.seekTo(dragProgress)
+                                onUserInteract()
+                            }
+                        },
+                        style = Settings.shared.sliderStyle,
+                        isPlaying = PlayerState.isPlaying,
+                        color = colorScheme.primary,
+                        bufferedValue = PlayerState.bufferedProgress,
+                        enabled = canSeek,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = formatDuration(duration),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -741,10 +763,15 @@ private fun FullscreenVideoControls(
                                         ),
                                     isPlaying = PlayerState.isPlaying,
                                     isLoading = PlayerState.isPlaybackLoading,
-                                    onSkipPrevious = {
-                                        onUserInteract()
-                                        PlayerState.skipPrevious()
-                                    },
+                                    onSkipPrevious =
+                                        if (PlayerState.canSkipPrevious) {
+                                            {
+                                                onUserInteract()
+                                                PlayerState.skipPrevious()
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     onTogglePlay = {
                                         onUserInteract()
                                         PlayerState.togglePlay()
@@ -766,10 +793,15 @@ private fun FullscreenVideoControls(
                                     isLoading = PlayerState.isPlaybackLoading,
                                     playText = stringResource(Res.string.play),
                                     pauseText = stringResource(Res.string.pause),
-                                    onSkipPrevious = {
-                                        onUserInteract()
-                                        PlayerState.skipPrevious()
-                                    },
+                                    onSkipPrevious =
+                                        if (PlayerState.canSkipPrevious) {
+                                            {
+                                                onUserInteract()
+                                                PlayerState.skipPrevious()
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     onTogglePlay = {
                                         onUserInteract()
                                         PlayerState.togglePlay()
@@ -1003,7 +1035,7 @@ fun VideoContextMenu(
         )
 
         val track = PlayerState.currentTrack
-        if (track != null) {
+        if (track != null && !track.isLive) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.copy_url_at_current_time)) },
                 leadingIcon = {

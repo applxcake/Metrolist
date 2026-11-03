@@ -157,10 +157,12 @@ import com.metrolist.shared.generated.resources.video_stats_resolution
 import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -297,15 +299,17 @@ internal fun SleepTimerDialog(onDismiss: () -> Unit) {
                     state = sliderState,
                     onValueChange = { minutes = it.roundToInt() },
                 )
-                OutlinedButton(
-                    onClick = {
-                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = fadeOut)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(Res.string.sleep_timer_end_of_song))
+                if (!PlayerState.isLiveStream) {
+                    OutlinedButton(
+                        onClick = {
+                            PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = fadeOut)
+                            onDismiss()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.sleep_timer_end_of_song))
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { fadeOut = !fadeOut },
@@ -441,6 +445,7 @@ fun PlayerSlider(
     modifier: Modifier = Modifier,
     bufferedValue: Float = 0f,
     enabled: Boolean = true,
+    showThumb: Boolean = true,
     valueProvider: () -> Float = { value },
 ) {
     PlaybackProgressSlider(
@@ -451,8 +456,38 @@ fun PlayerSlider(
         style = style,
         isPlaying = isPlaying,
         enabled = enabled,
-        colors = SliderDefaults.colors(activeTrackColor = color, thumbColor = color),
+        showThumb = showThumb,
+        colors =
+            SliderDefaults.colors(
+                activeTrackColor = color,
+                thumbColor = if (showThumb) color else Color.Transparent,
+                disabledActiveTrackColor = color,
+                disabledThumbColor = if (showThumb) color else Color.Transparent,
+                inactiveTrackColor = color.copy(alpha = 0.24f),
+                disabledInactiveTrackColor = color.copy(alpha = 0.24f),
+            ),
         bufferedFraction = bufferedValue,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun LiveProgressBar(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    style: SliderStyle = Settings.shared.sliderStyle,
+) {
+    PlayerSlider(
+        value = 1f,
+        valueProvider = { 1f },
+        onValueChange = {},
+        onValueChangeFinished = {},
+        style = style,
+        isPlaying = true,
+        color = color,
+        bufferedValue = 1f,
+        enabled = false,
+        showThumb = false,
         modifier = modifier,
     )
 }
@@ -502,6 +537,9 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
         }
     }
 
+    val isLive = PlayerState.isLiveStream
+    val canSeek = !isListenTogetherGuest && !isLive
+
     val displayPosition =
         if (isDragging || pendingSeekTargetMs != null) {
             (sliderValue * playerDuration).toLong()
@@ -514,50 +552,74 @@ private fun StandardPlayerProgress(colorScheme: ColorScheme) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            text = formatDuration(displayPosition),
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 52.dp),
-            textAlign = TextAlign.Center,
-        )
-        PlayerSlider(
-            value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
-            valueProvider = {
-                when {
-                    isDragging || pendingSeekTargetMs != null -> sliderValue
-                    playerDuration > 0L -> smoothPosition.longValue.toFloat() / playerDuration.toFloat()
-                    else -> 0f
-                }
-            },
-            onValueChange = {
-                if (!isDragging) {
-                    isDragging = true
-                    dragStartPosMs = playerPosition
-                }
-                pendingSeekTargetMs = null
-                sliderValue = it
-            },
-            onValueChangeFinished = {
-                val targetMs = (sliderValue * playerDuration).toLong()
-                PlayerState.seekTo(sliderValue)
-                isDragging = false
-                pendingSeekTargetMs = targetMs
-            },
-            style = Settings.shared.sliderStyle,
-            isPlaying = PlayerState.isPlaying,
-            color = colorScheme.primary,
-            modifier = Modifier.weight(1f),
-            bufferedValue = bufferedProgress,
-            enabled = !isListenTogetherGuest,
-        )
-        Text(
-            text = formatDuration(playerDuration),
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 52.dp),
-            textAlign = TextAlign.Center,
-        )
+        if (isLive) {
+            LiveBadge()
+            LiveProgressBar(
+                modifier = Modifier.weight(1f),
+                color = colorScheme.primary,
+            )
+            Text(
+                text = formatDuration(displayPosition),
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.widthIn(min = 52.dp),
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(
+                text = formatDuration(displayPosition),
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.widthIn(min = 52.dp),
+                textAlign = TextAlign.Center,
+            )
+            PlayerSlider(
+                value =
+                    if (isDragging || pendingSeekTargetMs != null) {
+                        sliderValue
+                    } else {
+                        progress
+                    },
+                valueProvider = {
+                    when {
+                        isDragging || pendingSeekTargetMs != null -> sliderValue
+                        playerDuration > 0L -> smoothPosition.longValue.toFloat() / playerDuration.toFloat()
+                        else -> 0f
+                    }
+                },
+                onValueChange = {
+                    if (canSeek) {
+                        if (!isDragging) {
+                            isDragging = true
+                            dragStartPosMs = playerPosition
+                        }
+                        pendingSeekTargetMs = null
+                        sliderValue = it
+                    }
+                },
+                onValueChangeFinished = {
+                    if (canSeek) {
+                        val targetMs = (sliderValue * playerDuration).toLong()
+                        PlayerState.seekTo(sliderValue)
+                        isDragging = false
+                        pendingSeekTargetMs = targetMs
+                    }
+                },
+                style = Settings.shared.sliderStyle,
+                isPlaying = PlayerState.isPlaying,
+                color = colorScheme.primary,
+                modifier = Modifier.weight(1f),
+                bufferedValue = bufferedProgress,
+                enabled = canSeek,
+            )
+            Text(
+                text = formatDuration(playerDuration),
+                style = MaterialTheme.typography.labelMedium,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.widthIn(min = 52.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -1076,7 +1138,12 @@ fun StandardBottomPlayer(
                                             ),
                                         isPlaying = PlayerState.isPlaying,
                                         isLoading = PlayerState.isPlaybackLoading,
-                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onSkipPrevious =
+                                            if (PlayerState.canSkipPrevious) {
+                                                { PlayerState.skipPrevious() }
+                                            } else {
+                                                null
+                                            },
                                         onTogglePlay = { PlayerState.togglePlay() },
                                         onSkipNext = { PlayerState.skipNext() },
                                         sideButtonColor = MaterialTheme.colorScheme.onSurface,
@@ -1100,7 +1167,12 @@ fun StandardBottomPlayer(
                                         isLoading = PlayerState.isPlaybackLoading,
                                         playText = stringResource(Res.string.play),
                                         pauseText = stringResource(Res.string.pause),
-                                        onSkipPrevious = { PlayerState.skipPrevious() },
+                                        onSkipPrevious =
+                                            if (PlayerState.canSkipPrevious) {
+                                                { PlayerState.skipPrevious() }
+                                            } else {
+                                                null
+                                            },
                                         onTogglePlay = { PlayerState.togglePlay() },
                                         onSkipNext = { PlayerState.skipNext() },
                                         modifier =
@@ -1169,20 +1241,6 @@ fun StandardBottomPlayer(
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = toggleWindowFullscreen,
                             isFullscreen = PlayerState.isFullscreen,
-                            onShuffleClick =
-                                if (!isListenTogetherGuest) {
-                                    { PlayerState.toggleShuffle() }
-                                } else {
-                                    null
-                                },
-                            isShuffled = PlayerState.shuffleEnabled,
-                            onRepeatClick =
-                                if (!isListenTogetherGuest) {
-                                    { PlayerState.cycleRepeatMode() }
-                                } else {
-                                    null
-                                },
-                            repeatMode = PlayerState.repeatMode,
                             onVideoClick =
                                 if (shouldShowVideoButton()) {
                                     { PlayerState.requestVideoMode() }

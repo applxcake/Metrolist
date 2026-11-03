@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,12 +26,14 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.liked
+import com.metrolist.shared.generated.resources.live
 import com.metrolist.shared.generated.resources.new_badge
 import com.metrolist.shared.generated.resources.pinned
 import com.metrolist.shared.generated.resources.saved_to_library
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -77,6 +81,42 @@ fun ItemStatusBadges(
 }
 
 @Composable
+fun LiveBadge(
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color(0xFFE53935),
+    contentColor: Color = Color.White,
+) {
+    Surface(
+        color = containerColor,
+        shape = RoundedCornerShape(4.dp),
+        modifier = modifier.height(18.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(5.dp)
+                        .background(contentColor, CircleShape),
+            )
+            Text(
+                stringResource(Res.string.live),
+                style =
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor,
+                        letterSpacing = 0.5.sp,
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
 fun NewBadge(modifier: Modifier = Modifier) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -108,13 +148,14 @@ fun SongStatusBadges(
     isDownloaded: Boolean = false,
 ) {
     val isLiked = SongLikeState.isLiked(song.id)
-    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew) return
+    if (!isLiked && song.libraryRemoveToken == null && !isDownloaded && !song.isExplicit && !song.isNew && !song.isLive) return
 
     Row(
         modifier = Modifier.padding(end = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (song.isLive) LiveBadge()
         if (song.isNew) NewBadge()
         if (isLiked) {
             Icon(

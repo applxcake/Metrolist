@@ -112,6 +112,10 @@ class MusicQueue {
 
     fun previous(): SongItem? = getPrevious()
 
+    fun peekPrevious(): SongItem? = _items.value.getOrNull(_currentIndex.value - 1)
+
+    fun hasPrevious(): Boolean = _currentIndex.value > 0
+
     fun currentItem(): SongItem? = _items.value.getOrNull(_currentIndex.value)
 
     fun currentSong(): SongItem? = currentItem()

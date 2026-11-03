@@ -8,6 +8,7 @@ import com.metrolist.shared.playback.ffmpeg.LoopingVideoInput
 import com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput
 import com.metrolist.shared.playback.ffmpeg.isTrustedDirectMediaEndpoint
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.isLiveStreamUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +35,7 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.ImageInfo
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 enum class VideoPixelFormat {
     NV12,
@@ -152,6 +154,24 @@ actual class VideoPlayer actual constructor(
     private var loopClock = LoopClockAnchor()
 
     private val loopingTimeline = LoopingVideoTimeline()
+    private val liveTimeline = LiveVideoTimeline()
+
+    private val isLiveStream: Boolean
+        get() = currentUrl?.let { isLiveStreamUrl(it) } == true
+
+    actual var audioPtsProvider: (() -> Long?)? = null
+
+    private fun normalizeTimelinePts(rawPtsMs: Long): Long {
+        if (looping) return loopingTimeline.normalize(rawPtsMs)
+        val audioPts = audioPtsProvider?.invoke()
+        if (audioPts != null && audioPts > 0L) {
+            return liveTimeline.normalizeWithAudioPts(rawPtsMs, audioPts, audioClock())
+        }
+        if (isLiveStream || liveTimeline.isTracking || abs(rawPtsMs - audioClock()) > 5000L) {
+            return liveTimeline.normalize(rawPtsMs, audioClock())
+        }
+        return rawPtsMs
+    }
 
     private fun resetLoopClock(positionMs: Long) {
         loopClock = LoopClockAnchor(positionMs.coerceAtLeast(0L), System.nanoTime())
@@ -456,6 +476,7 @@ actual class VideoPlayer actual constructor(
                 resetMasterClock(0L)
                 resetLoopClock(0L)
                 loopingTimeline.reset()
+                liveTimeline.reset()
                 currentCpn = generateCpn()
                 decodedFramesCount = 0L
                 renderedFramesCount = 0L
@@ -551,6 +572,8 @@ actual class VideoPlayer actual constructor(
                 resetLoopClock(0L)
                 loopingTimeline.reset()
                 resetMasterClock(0L)
+            } else {
+                liveTimeline.reset()
             }
             val playbackLoadJobId = loadJobId
             val playbackSource = seekableSource
@@ -606,6 +629,7 @@ actual class VideoPlayer actual constructor(
                                     if (loadJobId == playbackLoadJobId) onSeekLanded?.invoke(landedMs)
                                 }
                                 if (looping) resetLoopClock(landedMs)
+                                liveTimeline.reset()
                                 resetMasterClock(landedMs)
                                 initialVideoFrameRendered = false
                             }
@@ -660,7 +684,8 @@ actual class VideoPlayer actual constructor(
                             playbackSource?.updatePlaybackPosition(currentPositionProvider())
                             when {
                                 frame.image != null || frame.type == Frame.Type.VIDEO -> {
-                                    val framePtsMs = frame.timestamp / 1000
+                                    val rawPtsMs = frame.timestamp / 1000
+                                    val framePtsMs = normalizeTimelinePts(rawPtsMs)
                                     if (!initialVideoFrameRendered) {
                                         val clock = audioClock()
                                         if (clock > 300L && framePtsMs < (clock - 80L)) {
@@ -794,6 +819,7 @@ actual class VideoPlayer actual constructor(
             val activeDecodeThread = decodeThread
             decodeThread = null
             pendingSeekMs = null
+            liveTimeline.reset()
             activeDecodeThread?.interrupt()
             val previousTeardown = teardownJob
             cleanupScope
@@ -824,7 +850,7 @@ actual class VideoPlayer actual constructor(
         isInitialFrame: Boolean = false,
     ): Boolean {
         val rawFrameMs = frame.timestamp / 1000
-        val frameMs = if (looping) loopingTimeline.normalize(rawFrameMs) else rawFrameMs
+        val frameMs = normalizeTimelinePts(rawFrameMs)
         val clock = audioClock()
         if (!forceRender) {
             val diff = clock - frameMs
@@ -1178,6 +1204,42 @@ internal class LoopingVideoTimeline {
 
     fun reset() {
         firstFrameTimestampMs = null
+    }
+}
+
+internal class LiveVideoTimeline {
+    private var ptsOffset: Long? = null
+
+    val isTracking: Boolean
+        get() = ptsOffset != null
+
+    fun normalizeWithAudioPts(
+        videoPtsMs: Long,
+        audioPtsMs: Long,
+        audioClockMs: Long,
+    ): Long {
+        val delta = videoPtsMs - audioPtsMs
+        val normalized = audioClockMs + delta
+        ptsOffset = videoPtsMs - normalized
+        return normalized.coerceAtLeast(0L)
+    }
+
+    fun normalize(
+        rawPtsMs: Long,
+        audioClockMs: Long,
+    ): Long {
+        val currentOffset = ptsOffset
+        val offset =
+            if (currentOffset == null || abs(audioClockMs - (rawPtsMs - currentOffset)) > 5000L) {
+                (rawPtsMs - audioClockMs).also { ptsOffset = it }
+            } else {
+                currentOffset
+            }
+        return (rawPtsMs - offset).coerceAtLeast(0L)
+    }
+
+    fun reset() {
+        ptsOffset = null
     }
 }
 

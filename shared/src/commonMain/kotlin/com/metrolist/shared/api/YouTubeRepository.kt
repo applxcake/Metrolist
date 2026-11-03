@@ -62,6 +62,7 @@ import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.PodcastPage
@@ -170,6 +171,7 @@ data class SongPlayerInformation(
     val durationSeconds: Long? = null,
     val viewCount: Long? = null,
     val musicVideoType: String? = null,
+    val isLive: Boolean = false,
 )
 
 data class SongWatchInformation(
@@ -1389,9 +1391,21 @@ class YouTubeRepository(
 
     suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
         try {
-            val response =
+            // WEB is tried first; for live streams it returns UNPLAYABLE / empty videoDetails.
+            // Fall back to ANDROID which always returns OK with isLiveContent=true for live videos.
+            val webResponse =
                 innerTube.player(YouTubeClient.WEB, videoId).bodyLimited<PlayerResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
-            val details = response.videoDetails ?: return null
+            val details =
+                webResponse.videoDetails?.takeIf {
+                    it.title?.isNotBlank() == true && webResponse.playabilityStatus.status == "OK"
+                } ?: run {
+                    val androidResponse =
+                        innerTube
+                            .player(YouTubeClient.ANDROID, videoId)
+                            .bodyLimited<PlayerResponse>(PLAYER_NEXT_RESPONSE_LIMIT)
+                    androidResponse.videoDetails
+                } ?: return null
+            val isLive = details.isLiveContent == true
             SongPlayerInformation(
                 title = details.title?.takeIf { it.isNotBlank() },
                 artist = details.author?.takeIf { it.isNotBlank() },
@@ -1402,7 +1416,8 @@ class YouTubeRepository(
                         ?.url,
                 durationSeconds = details.lengthSeconds?.toLongOrNull(),
                 viewCount = details.viewCount?.toLongOrNull(),
-                musicVideoType = details.musicVideoType,
+                musicVideoType = if (isLive) MUSIC_VIDEO_TYPE_LIVE else details.musicVideoType,
+                isLive = isLive,
             )
         } catch (e: CancellationException) {
             throw e

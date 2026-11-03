@@ -109,6 +109,7 @@ internal class DesktopVideoLifecycle(
         videoPlayer.onStreamExpired = { statusCode ->
             scope.launch { recoverVideo(videoPlayer.getStats().videoPtsMs, reportProfile = true, statusCode = statusCode) }
         }
+        videoPlayer.audioPtsProvider = { player.currentAudioPtsMs() }
     }
 
     private var decodedFrame by mutableStateOf<VideoFrame?>(null, policy = neverEqualPolicy())

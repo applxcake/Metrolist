@@ -12,6 +12,8 @@ actual class VideoPlayer actual constructor(
 ) {
     actual val hasOwnAudio: Boolean = false
 
+    actual var audioPtsProvider: (() -> Long?)? = null
+
     actual fun getStats(): VideoPlayerStats = VideoPlayerStats()
 
     actual fun load(

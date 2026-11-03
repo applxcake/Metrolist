@@ -61,6 +61,9 @@ data class PlaybackResource(
     val hasVideo: Boolean
         get() = hasDirectVideo || hasSabrVideo
 
+    val isLive: Boolean
+        get() = profileId == "ANDROID_LIVE" || isLiveStreamUrl(url) || isLiveStreamUrl(videoUrl.orEmpty())
+
     fun hasSameSabrAudio(other: PlaybackResource): Boolean {
         val first = sabrBootstrap ?: return false
         val second = other.sabrBootstrap ?: return false
@@ -70,3 +73,10 @@ data class PlaybackResource(
             (first.contentLengthBytes ?: contentLengthBytes) == (second.contentLengthBytes ?: other.contentLengthBytes)
     }
 }
+
+fun isLiveStreamUrl(url: String): Boolean =
+    url.contains("yt_live_broadcast", ignoreCase = true) ||
+        url.contains("/live/1", ignoreCase = true) ||
+        url.contains("live=1", ignoreCase = true) ||
+        url.contains("/hls_playlist/", ignoreCase = true) ||
+        url.contains("/hls_variant/", ignoreCase = true)

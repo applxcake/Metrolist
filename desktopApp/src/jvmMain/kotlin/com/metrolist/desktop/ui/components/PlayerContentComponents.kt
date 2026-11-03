@@ -69,11 +69,13 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -295,7 +297,12 @@ fun PlayerCoreContent(
                                 ),
                             isPlaying = isPlaying,
                             isLoading = PlayerState.isPlaybackLoading,
-                            onSkipPrevious = { PlayerState.skipPrevious() },
+                            onSkipPrevious =
+                                if (PlayerState.canSkipPrevious) {
+                                    { PlayerState.skipPrevious() }
+                                } else {
+                                    null
+                                },
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
                             sideButtonColor = textBackgroundColor,
@@ -312,7 +319,12 @@ fun PlayerCoreContent(
                             isLoading = PlayerState.isPlaybackLoading,
                             playText = stringResource(Res.string.play),
                             pauseText = stringResource(Res.string.pause),
-                            onSkipPrevious = { PlayerState.skipPrevious() },
+                            onSkipPrevious =
+                                if (PlayerState.canSkipPrevious) {
+                                    { PlayerState.skipPrevious() }
+                                } else {
+                                    null
+                                },
                             onTogglePlay = { PlayerState.togglePlay() },
                             onSkipNext = { PlayerState.skipNext() },
                             buttonHeight = 68.dp,
@@ -492,48 +504,80 @@ fun PlayerProgressSection() {
         label = "PlayerProgressDurationColor",
     )
 
+    val isLive = PlayerState.isLiveStream
+    val canSeek = !isListenTogetherGuest && !isLive
+
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        PlayerSlider(
-            value = if (isDragging || pendingSeekTargetMs != null) sliderValue else progress,
-            valueProvider = {
-                when {
-                    isDragging || pendingSeekTargetMs != null -> sliderValue
-                    duration > 0L -> smoothPosition.longValue.toFloat() / duration.toFloat()
-                    else -> 0f
-                }
-            },
-            onValueChange = {
-                if (!isDragging) {
-                    isDragging = true
-                    dragStartPosMs = position
-                }
-                pendingSeekTargetMs = null
-                sliderValue = it
-            },
-            onValueChangeFinished = {
-                val targetMs = (sliderValue * duration).toLong()
-                PlayerState.seekTo(sliderValue)
-                isDragging = false
-                pendingSeekTargetMs = targetMs
-            },
-            style = Settings.shared.sliderStyle,
-            isPlaying = isPlaying,
-            color = MaterialTheme.colorScheme.primary,
-            bufferedValue = bufferedProgress,
-            enabled = !isListenTogetherGuest,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .semantics {
-                        contentDescription = playbackPositionDescription
+        if (isLive) {
+            LiveProgressBar(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            PlayerSlider(
+                value =
+                    if (isDragging || pendingSeekTargetMs != null) {
+                        sliderValue
+                    } else {
+                        progress
                     },
-        )
+                valueProvider = {
+                    when {
+                        isDragging || pendingSeekTargetMs != null -> sliderValue
+                        duration > 0L -> smoothPosition.longValue.toFloat() / duration.toFloat()
+                        else -> 0f
+                    }
+                },
+                onValueChange = {
+                    if (canSeek) {
+                        if (!isDragging) {
+                            isDragging = true
+                            dragStartPosMs = position
+                        }
+                        pendingSeekTargetMs = null
+                        sliderValue = it
+                    }
+                },
+                onValueChangeFinished = {
+                    if (canSeek) {
+                        val targetMs = (sliderValue * duration).toLong()
+                        PlayerState.seekTo(sliderValue)
+                        isDragging = false
+                        pendingSeekTargetMs = targetMs
+                    }
+                },
+                style = Settings.shared.sliderStyle,
+                isPlaying = isPlaying,
+                color = MaterialTheme.colorScheme.primary,
+                bufferedValue = bufferedProgress,
+                enabled = canSeek,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            contentDescription = playbackPositionDescription
+                        },
+            )
+        }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration(displayPosition), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
-            Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isLive) {
+                LiveBadge()
+                Text(
+                    formatDuration(displayPosition),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textSecondaryColor,
+                )
+            } else {
+                Text(formatDuration(displayPosition), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+                Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = textSecondaryColor)
+            }
         }
     }
 }

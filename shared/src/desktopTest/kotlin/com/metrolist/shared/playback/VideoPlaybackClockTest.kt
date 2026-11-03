@@ -81,4 +81,46 @@ class VideoPlaybackClockTest {
             while (assertNotNull(samples.poll(5, TimeUnit.SECONDS)) != expected) { }
         }
     }
+
+    @Test
+    fun liveVideoTimelineNormalizesPtsToAudioClockAndHandlesDiscontinuities() {
+        val timeline = LiveVideoTimeline()
+        // First frame arrives with arbitrary broadcast PTS (e.g. 23233780 ms) while audio clock is at 500 ms
+        val frame1 = timeline.normalize(rawPtsMs = 23_233_780L, audioClockMs = 500L)
+        assertEquals(500L, frame1)
+
+        // Second frame arrives 33 ms later; audio clock has advanced to 533 ms
+        val frame2 = timeline.normalize(rawPtsMs = 23_233_813L, audioClockMs = 533L)
+        assertEquals(533L, frame2)
+
+        // Third frame arrives 33 ms later
+        val frame3 = timeline.normalize(rawPtsMs = 23_233_846L, audioClockMs = 566L)
+        assertEquals(566L, frame3)
+
+        // Discontinuity / jump in live broadcast (> 5000 ms)
+        val frameAfterJump = timeline.normalize(rawPtsMs = 23_250_000L, audioClockMs = 1_000L)
+        assertEquals(1_000L, frameAfterJump)
+
+        timeline.reset()
+        // After reset, anchors to new PTS
+        val frameAfterReset = timeline.normalize(rawPtsMs = 100_000L, audioClockMs = 0L)
+        assertEquals(0L, frameAfterReset)
+    }
+
+    @Test
+    fun liveVideoTimelineNormalizesWithAudioBroadcastPts() {
+        val timeline = LiveVideoTimeline()
+        // Audio is currently hearing broadcast PTS 23,233,780 ms at audioClock 1,000 ms.
+        // Video frame has matching broadcast PTS 23,233,780 ms.
+        val inSync = timeline.normalizeWithAudioPts(videoPtsMs = 23_233_780L, audioPtsMs = 23_233_780L, audioClockMs = 1_000L)
+        assertEquals(1_000L, inSync)
+
+        // Video frame is 66 ms ahead in the stream (future frame)
+        val future = timeline.normalizeWithAudioPts(videoPtsMs = 23_233_846L, audioPtsMs = 23_233_780L, audioClockMs = 1_000L)
+        assertEquals(1_066L, future)
+
+        // Video frame is 100 ms behind in the stream (stale frame)
+        val late = timeline.normalizeWithAudioPts(videoPtsMs = 23_233_680L, audioPtsMs = 23_233_780L, audioClockMs = 1_000L)
+        assertEquals(900L, late)
+    }
 }

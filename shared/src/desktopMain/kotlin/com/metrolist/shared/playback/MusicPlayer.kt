@@ -7,7 +7,9 @@ import com.metrolist.innertubex.sabr.SabrVideoStream
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.playback.ffmpeg.AudioPlayer
@@ -519,7 +521,13 @@ class MusicPlayer(
         _currentPosition.value = 0L
         _bufferedPosition.value = 0L
         _duration.value = 0L
-        _currentSong.value = song
+        val effectiveSong =
+            if (resource.isLive && !song.isLive) {
+                song.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+            } else {
+                song
+            }
+        _currentSong.value = effectiveSong
         PlaybackEventLog.info(
             PlaybackEventKind.PLAYER,
             "Preparing ${if (resource.isSabr) "SABR" else "direct"} playback via ${resource.clientName}/${resource.profileId}.",
@@ -1462,6 +1470,11 @@ class MusicPlayer(
         synchronized(playerLock) {
             controllerClock?.positionMs()
                 ?: if (currentPlaybackInstanceId == 0L) _currentPosition.value else audioPlayer.getCurrentPosition()
+        }
+
+    fun currentAudioPtsMs(): Long? =
+        synchronized(playerLock) {
+            audioPlayer.currentAudioPtsMs()
         }
 
     private fun reportPrepareFailure(

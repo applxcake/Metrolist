@@ -53,6 +53,9 @@ expect class VideoPlayer(
     /** True if the loaded resource contains its own audio track. */
     val hasOwnAudio: Boolean
 
+    /** Optional provider for the master audio stream's broadcast PTS in milliseconds (for live streams). */
+    var audioPtsProvider: (() -> Long?)?
+
     /** Returns comprehensive real-time playback and decoding statistics. */
     fun getStats(): VideoPlayerStats
 

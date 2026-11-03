@@ -59,10 +59,12 @@ import com.metrolist.shared.generated.resources.playback_error_unable_to_play_li
 import com.metrolist.shared.generated.resources.sponsorblock_skipped
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_LIVE
 import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.moveSelection
@@ -2377,10 +2379,16 @@ object PlayerState {
         forceDirect: Boolean = false,
         audioQuality: AudioQuality? = null,
     ): PlaybackResource? {
+        val isLiveStream = hints.isLive == true || song?.isLive == true
         val playbackHints =
             hints.copy(
+                isLive = if (isLiveStream) true else hints.isLive,
                 wantVideo = hints.wantVideo && Settings.shared.musicVideoPlaybackEnabled,
-                playbackClientOverrideId = if (forceDirect) null else forcedPlaybackClientId(),
+                playbackClientOverrideId =
+                    when {
+                        forceDirect -> null
+                        else -> forcedPlaybackClientId() ?: if (isLiveStream) "ANDROID" else null
+                    },
                 sabrFirst = !forceDirect && Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID,
             )
         val result = resolvePlaybackResource(videoId, playbackHints, song, audioQuality, forceDirect)
@@ -2562,12 +2570,23 @@ object PlayerState {
                 } else {
                     val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(playableTrack, showError = true) }
                     if (resource != null && isCurrentPlaybackTransition(generation)) {
+                        val liveTrack =
+                            if (resource.isLive && !playableTrack.isLive) {
+                                val updated = playableTrack.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+                                queue.replaceCurrent(updated)
+                                withContext(Dispatchers.Main) {
+                                    updateCurrentTrack(updated, startArtworkFetch = false)
+                                }
+                                updated
+                            } else {
+                                playableTrack
+                            }
                         val played =
                             withContext(Dispatchers.IO) {
-                                player.playPending(playableTrack, resource, pendingTransitionId, preparePaused)
+                                player.playPending(liveTrack, resource, pendingTransitionId, preparePaused)
                             }
                         if (played) {
-                            onTrackPlaybackStarted(playableTrack, resource, generation)
+                            onTrackPlaybackStarted(liveTrack, resource, generation)
                             Logger.i("PlayerState", "Started playback")
                         }
                         if (!played && isCurrentPlaybackTransition(generation)) video.setResolving(false)
@@ -2697,7 +2716,18 @@ object PlayerState {
             } else {
                 val resource = fetchPlaybackResource(playableTrack, showError = true)
                 if (resource != null && isCurrent()) {
-                    if (!player.playPending(playableTrack, resource, pendingTransitionId, startPaused, ::isCurrent)) {
+                    val liveTrack =
+                        if (resource.isLive && !playableTrack.isLive) {
+                            val updated = playableTrack.copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE)
+                            queue.replaceCurrent(updated)
+                            withContext(Dispatchers.Main) {
+                                updateCurrentTrack(updated, startArtworkFetch = false)
+                            }
+                            updated
+                        } else {
+                            playableTrack
+                        }
+                    if (!player.playPending(liveTrack, resource, pendingTransitionId, startPaused, ::isCurrent)) {
                         withContext(Dispatchers.Main) {
                             if (isCurrent()) video.setResolving(false)
                         }
@@ -2867,6 +2897,18 @@ object PlayerState {
         val generation = beginPlaybackTransition()
         playbackTransitionJob =
             scope.launch {
+                val isLive = isLiveStream
+                if (isLive) {
+                    val prev = queue.getPrevious()
+                    if (prev != null) {
+                        val resource = withContext(Dispatchers.IO) { fetchPlaybackResource(prev) }
+                        if (resource != null && isCurrentPlaybackTransition(generation)) {
+                            withContext(Dispatchers.IO) { player.play(prev, resource, startPaused = !player.wantsPlayback) }
+                            onTrackPlaybackStarted(prev, resource, generation)
+                        }
+                    }
+                    return@launch
+                }
                 val currentPos = player.currentPlaybackPositionMs()
                 if (currentPos > 3000) {
                     seekToPositionInternal(0)
@@ -2884,6 +2926,18 @@ object PlayerState {
                 }
             }
     }
+
+    val isLiveStream: Boolean
+        get() =
+            currentTrack?.isLive == true ||
+                player.currentSong.value?.isLive == true ||
+                player.currentPlaybackResource.value?.isLive == true
+
+    val canSkipPrevious: Boolean
+        get() = if (isLiveStream) queue.hasPrevious() else true
+
+    val canSeek: Boolean
+        get() = !isLiveStream
 
     internal fun skipPreviousFromListenTogether() {
         skipPrevious(fromListenTogether = true)
@@ -3240,7 +3294,12 @@ object PlayerState {
                                 thumbnail = info.thumbnail,
                                 duration = info.durationSeconds,
                                 album = null,
-                                musicVideoType = info.musicVideoType ?: MUSIC_VIDEO_TYPE_VIDEO,
+                                musicVideoType =
+                                    if (info.isLive) {
+                                        MUSIC_VIDEO_TYPE_LIVE
+                                    } else {
+                                        info.musicVideoType ?: MUSIC_VIDEO_TYPE_VIDEO
+                                    },
                             )
                         }
                             ?: withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(videoId) }
@@ -3396,6 +3455,7 @@ object PlayerState {
     private fun cancelCrossfadeForManualAction() = transitions.cancel()
 
     fun seekRelative(deltaMs: Long) {
+        if (isLiveStream) return
         val newPos =
             (currentMediaPositionMs() + deltaMs)
                 .coerceIn(0, playbackDuration.value)
@@ -3419,6 +3479,7 @@ object PlayerState {
     }
 
     fun seekToPosition(positionMs: Long) {
+        if (isLiveStream) return
         if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.SEEK, positionMs = positionMs))) return
         if (isListenTogetherGuest()) return
         val dur = playbackDuration.value
@@ -3428,6 +3489,7 @@ object PlayerState {
     }
 
     fun seekToPositionInternal(positionMs: Long) {
+        if (isLiveStream) return
         if (castManager.state.value.isConnected) {
             scope.launch { seekCastTo(positionMs) }
             return
@@ -3451,6 +3513,7 @@ object PlayerState {
     }
 
     fun seekTo(fraction: Float) {
+        if (isLiveStream) return
         if (!fraction.isFinite()) return
         if (deviceConnect.intercept(
                 DcPlaybackCommand(
@@ -3490,6 +3553,7 @@ object PlayerState {
      * Used by ListenTogetherManager for sync operations.
      */
     internal fun seekToInternal(fraction: Float) {
+        if (isLiveStream) return
         val dur = playbackDuration.value
         if (dur > 0) {
             val targetMs = (fraction * dur).toLong()

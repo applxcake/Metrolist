@@ -95,6 +95,7 @@ import com.metrolist.shared.generated.resources.no_track_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
@@ -508,6 +509,7 @@ private fun FocusModeMiniplayer(
                             ) {
                                 IconButton(
                                     onClick = { PlayerState.skipPrevious() },
+                                    enabled = PlayerState.canSkipPrevious,
                                     modifier = Modifier.size(40.dp),
                                     colors =
                                         IconButtonDefaults.iconButtonColors(
@@ -647,6 +649,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
     ) {
         FilledIconButton(
             onClick = { PlayerState.skipPrevious() },
+            enabled = PlayerState.canSkipPrevious,
             shape = RoundedCornerShape(50),
             interactionSource = backInteractionSource,
             colors =
@@ -714,6 +717,8 @@ private fun MiniplayerProgress(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val isLive = PlayerState.isLiveStream
+    val canSeek = enabled && !isLive
     val playerPosition by PlayerState.playbackPosition.collectAsState()
     val playerDuration by PlayerState.playbackDuration.collectAsState()
     var isDragging by remember { mutableStateOf(false) }
@@ -741,27 +746,38 @@ private fun MiniplayerProgress(
             sliderValue = PlayerState.progress
         }
     }
-    PlayerSlider(
-        value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
-        onValueChange = {
-            if (!isDragging) {
-                isDragging = true
-                dragStartPosMs = PlayerState.playbackPosition.value
-            }
-            pendingSeekTargetMs = null
-            sliderValue = it
-        },
-        onValueChangeFinished = {
-            val targetMs = (sliderValue * playerDuration).toLong()
-            PlayerState.seekTo(sliderValue)
-            isDragging = false
-            pendingSeekTargetMs = targetMs
-        },
-        style = Settings.shared.sliderStyle,
-        isPlaying = PlayerState.isPlaying,
-        color = colorScheme.primary,
-        bufferedValue = PlayerState.bufferedProgress,
-        enabled = enabled,
-        modifier = modifier.semantics { contentDescription = playbackPositionDescription },
-    )
+    if (isLive) {
+        LiveProgressBar(
+            modifier = modifier,
+            color = colorScheme.primary,
+        )
+    } else {
+        PlayerSlider(
+            value = if (isDragging || pendingSeekTargetMs != null) sliderValue else PlayerState.progress,
+            onValueChange = {
+                if (canSeek) {
+                    if (!isDragging) {
+                        isDragging = true
+                        dragStartPosMs = PlayerState.playbackPosition.value
+                    }
+                    pendingSeekTargetMs = null
+                    sliderValue = it
+                }
+            },
+            onValueChangeFinished = {
+                if (canSeek) {
+                    val targetMs = (sliderValue * playerDuration).toLong()
+                    PlayerState.seekTo(sliderValue)
+                    isDragging = false
+                    pendingSeekTargetMs = targetMs
+                }
+            },
+            style = Settings.shared.sliderStyle,
+            isPlaying = PlayerState.isPlaying,
+            color = colorScheme.primary,
+            bufferedValue = PlayerState.bufferedProgress,
+            enabled = canSeek,
+            modifier = modifier.semantics { contentDescription = playbackPositionDescription },
+        )
+    }
 }

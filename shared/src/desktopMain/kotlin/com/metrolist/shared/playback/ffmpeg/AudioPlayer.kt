@@ -70,9 +70,28 @@ class AudioPlayer(
     @Volatile
     private var frameQueue = LinkedBlockingQueue<QueuedAudioFrame>(15) // ~300ms frame buffer
 
+    private val ptsLock = Any()
+
+    @Volatile
+    private var anchorAudioPtsMs: Long? = null
+
+    @Volatile
+    private var anchorPlayedMs: Long = 0L
+
+    fun currentAudioPtsMs(): Long? {
+        val r = renderer ?: return null
+        synchronized(ptsLock) {
+            val anchorPts = anchorAudioPtsMs ?: return null
+            val anchorPlayed = anchorPlayedMs
+            val currentPlayed = r.getPlayedPositionMs()
+            return anchorPts + (currentPlayed - anchorPlayed).coerceAtLeast(0L)
+        }
+    }
+
     private data class QueuedAudioFrame(
         val data: ByteArray?,
         val seekVersion: Long,
+        val ptsMs: Long? = null,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -81,6 +100,7 @@ class AudioPlayer(
             other as QueuedAudioFrame
 
             if (seekVersion != other.seekVersion) return false
+            if (ptsMs != other.ptsMs) return false
             if (!data.contentEquals(other.data)) return false
 
             return true
@@ -88,6 +108,7 @@ class AudioPlayer(
 
         override fun hashCode(): Int {
             var result = seekVersion.hashCode()
+            result = 31 * result + (ptsMs?.hashCode() ?: 0)
             result = 31 * result + (data?.contentHashCode() ?: 0)
             return result
         }
@@ -158,6 +179,10 @@ class AudioPlayer(
         close()
         closeStarted.set(false)
         frameQueue = LinkedBlockingQueue(15)
+        synchronized(ptsLock) {
+            anchorAudioPtsMs = null
+            anchorPlayedMs = 0L
+        }
         playbackFailed.set(false)
         lastPrepareFailure = null
         failureSource = null
@@ -274,7 +299,7 @@ class AudioPlayer(
                                         },
                                         offer = {
                                             playbackQueue.offer(
-                                                QueuedAudioFrame(frame, decodeSeekVersion),
+                                                QueuedAudioFrame(frame, decodeSeekVersion, d.lastDecodedPtsMs),
                                                 50,
                                                 TimeUnit.MILLISECONDS,
                                             )
@@ -348,6 +373,19 @@ class AudioPlayer(
                         }
 
                         if (frame.data.isNotEmpty()) {
+                            if (frame.ptsMs != null) {
+                                synchronized(ptsLock) {
+                                    val played = r.getPlayedPositionMs()
+                                    val currentAnchorPts = anchorAudioPtsMs
+                                    val currentAnchorPlayed = anchorPlayedMs
+                                    if (currentAnchorPts == null ||
+                                        kotlin.math.abs((frame.ptsMs - currentAnchorPts) - (played - currentAnchorPlayed)) > 2000L
+                                    ) {
+                                        anchorAudioPtsMs = frame.ptsMs
+                                        anchorPlayedMs = played
+                                    }
+                                }
+                            }
                             r.writePcmData(frame.data) { frame.seekVersion == seekRequestVersion && !isSeeking }
                             if (silenceSeekVersion != seekRequestVersion || !r.isLongSilence()) {
                                 silenceSinceNs = 0L
@@ -504,6 +542,10 @@ class AudioPlayer(
                                             r?.resetPosition(d.getCurrentPosition())
                                             completedSeekVersion = requestVersion
                                             activeSeekPosition = null
+                                            synchronized(ptsLock) {
+                                                anchorAudioPtsMs = null
+                                                anchorPlayedMs = 0L
+                                            }
                                             seekLock.notifyAll()
                                         }
                                     }
@@ -626,7 +668,7 @@ class AudioPlayer(
         return try {
             repeat(frameCount) {
                 val frame = currentDecoder.readPCMFrame(null) ?: return frameQueue.isNotEmpty()
-                frameQueue.put(QueuedAudioFrame(frame, seekRequestVersion))
+                frameQueue.put(QueuedAudioFrame(frame, seekRequestVersion, currentDecoder.lastDecodedPtsMs))
             }
             true
         } catch (error: Exception) {
@@ -702,6 +744,10 @@ class AudioPlayer(
         currentDecoder?.cancelPendingReads()
 
         frameQueue.clear()
+        synchronized(ptsLock) {
+            anchorAudioPtsMs = null
+            anchorPlayedMs = 0L
+        }
 
         try {
             val deadlineNanos = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
