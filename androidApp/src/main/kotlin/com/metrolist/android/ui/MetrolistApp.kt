@@ -817,6 +817,7 @@ fun MetrolistApp(
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
         val navigationTransition = navigationMotion.transition()
+        val predictiveNavigationTransition = navigationMotion.predictiveBackTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -1542,7 +1543,7 @@ fun MetrolistApp(
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                                                 transitionSpec = { navigationTransition },
                                                                 popTransitionSpec = { navigationTransition },
-                                                                predictivePopTransitionSpec = { navigationTransition },
+                                                                predictivePopTransitionSpec = { predictiveNavigationTransition },
                                                             )
                                                         }
                                                     }
