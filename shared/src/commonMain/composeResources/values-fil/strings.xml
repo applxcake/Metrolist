@@ -1568,7 +1568,6 @@
     <string name="lastfm_login_session_invalid">Hindi valid ang tugon ng session</string>
     <string name="listenbrainz_description">Ikonekta ang ListenBrainz at ayusin ang mga setting ng scrobble.</string>
     <string name="listenbrainz_connected_as">Nakakonekta bilang %1$s</string>
-    <string name="updates">Mga update</string>
     <string name="update_settings">Mga setting ng update</string>
     <string name="update_downloading_manager">Nagda-download ng update manager</string>
     <string name="update_failed">Nabigo ang pag-update</string>

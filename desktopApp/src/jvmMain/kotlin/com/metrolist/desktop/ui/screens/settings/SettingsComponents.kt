@@ -7,8 +7,10 @@ package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -94,7 +96,7 @@ fun Material3SettingsGroup(
 
 /**
  * Individual settings tile with connected rounding: 20dp corners on the first/last
- * ends of the group, 5dp on shared edges, animated to `surfaceContainerHigh` while pressed.
+ * ends of the group, 5dp on shared edges, animated to `surfaceContainerHighest` while pressed.
  */
 @Composable
 private fun Material3SettingsItemRow(
@@ -105,11 +107,12 @@ private fun Material3SettingsItemRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isPressed) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+                MaterialTheme.colorScheme.surfaceContainerHighest
             } else {
                 MaterialTheme.colorScheme.surfaceContainer
             },
@@ -123,20 +126,24 @@ private fun Material3SettingsItemRow(
                 .padding(horizontal = horizontalPadding)
                 .clip(shape)
                 .background(color = backgroundColor)
-                .then(
+                .border(
+                    width = if (isFocused) 3.dp else 0.dp,
+                    color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    shape = shape,
+                ).then(
                     if (item.checked != null) {
                         Modifier.toggleable(
                             value = item.checked,
                             enabled = item.enabled && item.onClick != null,
                             role = Role.Switch,
                             interactionSource = interactionSource,
-                            indication = null,
+                            indication = ripple(),
                             onValueChange = { item.onClick?.invoke() },
                         )
                     } else {
                         Modifier.clickable(
                             interactionSource = interactionSource,
-                            indication = null,
+                            indication = ripple(),
                             enabled = item.enabled && item.onClick != null,
                             onClick = { item.onClick?.invoke() },
                         )

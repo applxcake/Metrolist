@@ -1836,7 +1836,6 @@
     <string name="import_amazon_selected_count">%1$d vybráno</string>
     <string name="select_download_directory">Vybrat adresář pro stahování</string>
     <string name="listenbrainz_connected_as">Připojeno jako %1$s</string>
-    <string name="updates">Aktualizace</string>
     <string name="update_settings">Nastavení aktualizací</string>
     <string name="update_failed">Aktualizace selhala</string>
     <string name="top_playlist_subtitle">Na základě tvé historie přehrávání</string>

@@ -4238,8 +4238,6 @@
     <!-- Translators: Option or section label for connected as in the ListenBrainz settings. %1$s is the ListenBrainz username. -->
     <string name="listenbrainz_connected_as">Connected as %1$s</string>
     <!-- Translators: Option or section label for not connected in the ListenBrainz settings. -->
-    <!-- Translators: Option or section label for updates in the settings. -->
-    <string name="updates">Updates</string>
     <!-- Translators: Imperative action label for update settings in the app updates. -->
     <string name="update_settings">Update settings</string>
     <!-- Translators: Progress or status message for downloading manager in the app updates. -->

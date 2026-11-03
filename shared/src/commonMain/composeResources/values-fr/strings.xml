@@ -1078,7 +1078,6 @@
     <string name="import_provider_file_desc">Importez un fichier de playlist (CSV, TSV, M3U, M3U8, JSON)</string>
     <string name="check_for_updates">Rechercher des mises à jour</string>
     <string name="check_for_updates_desc">Recherche automatiquement les nouvelles versions de l\u0027application</string>
-    <string name="updates">Mises à jour</string>
     <string name="device_has_no_microphone">Cet appareil ne dispose pas de microphone.</string>
     <string name="discord_unknown_album">Album inconnu</string>
     <string name="download_not_found">Téléchargements introuvables</string>

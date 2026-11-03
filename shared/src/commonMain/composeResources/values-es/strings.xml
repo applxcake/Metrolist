@@ -1614,7 +1614,6 @@
     <string name="lastfm_login_session_invalid">Respuesta de sesión inválida</string>
     <string name="listenbrainz_description">Conecta ListenBrainz y ajusta el comportamiento de scrobbling.</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
-    <string name="updates">Actualizaciones</string>
     <string name="update_settings">Actualizar configuración</string>
     <string name="update_downloading_manager">Descargando el gestor de actualizaciones</string>
     <string name="update_failed">La actualización falló</string>

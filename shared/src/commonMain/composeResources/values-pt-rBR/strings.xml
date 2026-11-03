@@ -1338,7 +1338,6 @@
     <string name="listen_together_how_it_works_body">Ouvir em Conjunto permite que você ouça música em sincronia com seus amigos. O anfitrião controla a reprodução e os convidados seguem automaticamente.</string>
     <string name="listen_together_how_it_works_bullets">• Crie uma sala para se tornar o anfitrião\n• Compartilhe o código da sala com amigos\n• Convidados podem entrar usando o código da sala\n• Apenas o anfitrião pode controlar a reprodução</string>
     <string name="discord_disconnected">Desconectado</string>
-    <string name="updates">Atualizações</string>
     <string name="radio">Rádio</string>
     <string name="playlist_create_action">Criar</string>
     <string name="playlist_rename_action">Renomear</string>

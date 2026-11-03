@@ -1601,7 +1601,6 @@
     <string name="lastfm_login_session_invalid">Resposta de sessió invàlida</string>
     <string name="listenbrainz_description">Connecta ListenBrainz i ajusta el comportament de scrobble.</string>
     <string name="listenbrainz_connected_as">Connectat com a %1$s</string>
-    <string name="updates">Actualitzacions</string>
     <string name="update_settings">Actualitzar configuració</string>
     <string name="update_downloading_manager">S\u0027està baixant el gestor d\u0027actualitzacions</string>
     <string name="update_failed">L\u0027actualització ha fallat</string>

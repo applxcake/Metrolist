@@ -1624,7 +1624,6 @@
     <string name="lastfm_login_session_invalid">Virheellinen vastaus istuntoon</string>
     <string name="listenbrainz_description">Yhdistä ListenBrainz ja säädä scrobblaamisen asetuksia.</string>
     <string name="listenbrainz_connected_as">Yhdistetty profiililla %1$s</string>
-    <string name="updates">Päivitykset</string>
     <string name="update_settings">Päivitysasetukset</string>
     <string name="update_downloading_manager">Ladataan päivittäjää</string>
     <string name="update_failed">Päivitys epäonnistui</string>

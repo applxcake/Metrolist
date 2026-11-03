@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -29,7 +27,6 @@ import com.metrolist.shared.generated.resources.update_downloading_manager
 import com.metrolist.shared.generated.resources.update_failed
 import com.metrolist.shared.generated.resources.update_settings
 import com.metrolist.shared.generated.resources.update_version_available
-import com.metrolist.shared.generated.resources.updates
 import com.metrolist.shared.generated.resources.updates_changelogs
 import com.metrolist.shared.generated.resources.updates_check
 import com.metrolist.shared.generated.resources.updates_checking
@@ -49,13 +46,6 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState()).padding(vertical = 28.dp),
     ) {
-        Text(
-            stringResource(Res.string.updates),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        )
-
         Material3SettingsGroup(
             title = stringResource(Res.string.update_settings),
             colorScheme = colorScheme,

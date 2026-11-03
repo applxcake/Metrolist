@@ -1654,7 +1654,6 @@
     <string name="lastfm_login_session_invalid">Недействительный ответ сессии</string>
     <string name="listenbrainz_description">Подключите ListenBrainz и настройте поведение скробблинга.</string>
     <string name="listenbrainz_connected_as">Подключено как %1$s</string>
-    <string name="updates">Обновления</string>
     <string name="update_settings">Настройки обновления</string>
     <string name="update_downloading_manager">Загрузка менеджера обновлений</string>
     <string name="update_failed">Обновление провалено</string>

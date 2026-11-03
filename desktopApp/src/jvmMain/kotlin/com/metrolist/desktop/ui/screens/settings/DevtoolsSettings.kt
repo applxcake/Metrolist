@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.crash.DesktopCrashRecovery
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
@@ -97,14 +96,6 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 28.dp),
     ) {
-        item {
-            Text(
-                stringResource(Res.string.devtools_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            )
-        }
         item {
             Material3SettingsGroup(
                 colorScheme = colorScheme,

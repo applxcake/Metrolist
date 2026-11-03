@@ -75,7 +75,6 @@ import com.metrolist.shared.generated.resources.backup_picker_title
 import com.metrolist.shared.generated.resources.backup_restore_busy
 import com.metrolist.shared.generated.resources.backup_restore_export_desc
 import com.metrolist.shared.generated.resources.backup_restore_import_desc
-import com.metrolist.shared.generated.resources.backup_restore_title
 import com.metrolist.shared.generated.resources.backup_sensitive_message
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
@@ -604,13 +603,6 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(Res.string.backup_restore_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-
             Material3SettingsGroup(
                 title = appData,
                 colorScheme = colorScheme,

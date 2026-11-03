@@ -839,7 +839,6 @@
     <string name="listen_together_how_it_works_bullets">• होस्ट बनने के लिए रूम बनाएँ\n• अपना रूम कोड दोस्तों के साथ साझा करें\n• मेहमान रूम कोड का उपयोग करके जुड़ सकते हैं\n• केवल होस्ट ही प्लेबैक कंट्रोल कर सकता है</string>
     <string name="discord_disconnected">विच्छेदित</string>
     <string name="listenbrainz_description">ListenBrainz से कनेक्ट करें और scrobble व्यवहार को समायोजित करें</string>
-    <string name="updates">अपडेट्स</string>
     <string name="radio">रेडियो</string>
     <string name="create_playlist_dialog_title">प्लेलिस्ट बनाएं</string>
     <string name="rename_playlist_dialog_title">प्लेलिस्ट का नाम बदलें</string>

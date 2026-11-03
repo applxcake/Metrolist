@@ -1572,7 +1572,6 @@
     <string name="lastfm_login_session_invalid">Ungültige Sitzungsantwort</string>
     <string name="listenbrainz_description">ListenBrainz verbinden und Scrobble-Verhalten anpassen</string>
     <string name="listenbrainz_connected_as">Verbunden als %1$s</string>
-    <string name="updates">Updates</string>
     <string name="update_settings">Update-Einstellungen</string>
     <string name="update_downloading_manager">Update-Manager wird heruntergeladen</string>
     <string name="update_failed">Update fehlgeschlagen</string>

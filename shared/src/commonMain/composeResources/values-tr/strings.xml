@@ -1582,7 +1582,6 @@
     <string name="lastfm_login_session_invalid">Geçersiz oturum yanıtı</string>
     <string name="listenbrainz_description">ListenBrainz’i bağlayın ve scrobble davranışını özelleştirin.</string>
     <string name="listenbrainz_connected_as">%1$s olarak bağlandı</string>
-    <string name="updates">Güncellemeler</string>
     <string name="update_settings">Güncelleme ayarları</string>
     <string name="update_downloading_manager">Güncelleme yöneticisi indiriliyor</string>
     <string name="update_failed">Güncelleme başarısız oldu</string>

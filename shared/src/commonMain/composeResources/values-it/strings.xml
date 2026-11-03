@@ -1654,7 +1654,6 @@
     <string name="lastfm_login_session_invalid">Risposta della sessione non valida</string>
     <string name="listenbrainz_description">Connettiti a ListenBrainz e imposta le opzioni di scrobbling</string>
     <string name="listenbrainz_connected_as">Connesso come %1$s</string>
-    <string name="updates">Aggiornamenti</string>
     <string name="update_settings">Impostazioni aggiornamenti</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="listenbrainz_connect_failed">Connessione non riuscita</string>

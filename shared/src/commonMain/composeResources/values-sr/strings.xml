@@ -778,7 +778,6 @@
     <string name="detail_explicit">Eksplicitno</string>
     <string name="detail_title">Naslov</string>
     <string name="discord_disconnected">Nije povezano</string>
-    <string name="updates">Ažuriranja</string>
     <string name="update_failed">Ažuriranje nije uspelo</string>
     <string name="update_available">Ažuriranje je dostupno</string>
     <string name="listenbrainz_connect_failed">Povezivanje nije uspelo</string>

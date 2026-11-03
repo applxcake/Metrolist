@@ -1614,7 +1614,6 @@
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
     <string name="listenbrainz_description">Conectează ListenBrainz și ajustează comportamentul scrobbling-ului</string>
     <string name="listenbrainz_connected_as">Conectat ca %1$s</string>
-    <string name="updates">Actualizări</string>
     <string name="update_settings">Setări pentru actualizări</string>
     <string name="update_downloading_manager">Se descarcă managerul de actualizări</string>
     <string name="update_failed">Actualizarea a eșuat</string>

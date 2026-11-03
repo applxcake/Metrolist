@@ -1655,7 +1655,6 @@
     <string name="lastfm_login_session_invalid">Nieprawidłowa odpowiedź sesji</string>
     <string name="listenbrainz_description">Połącz z ListenBrainz i dostosuj ustawienia scrobblowania</string>
     <string name="listenbrainz_connected_as">Połączono jako %1$s</string>
-    <string name="updates">Aktualizacje</string>
     <string name="update_settings">Ustawienia aktualizacji</string>
     <string name="update_downloading_manager">Pobieranie menedżera aktualizacji</string>
     <string name="update_failed">Aktualizacja nie powiodła się</string>
