@@ -136,6 +136,8 @@ Pause covered or hidden animations without unnecessarily recreating their decode
 
 Desktop player canvases crop portrait frames to fill the artwork slot. Show static artwork until the first frame arrives, and restore it if video playback ends.
 
+iOS music-video mode resolves a direct video stream and renders it in a native `AVPlayerLayer`. The existing audio player remains the audio source; video playback is muted and follows its position, including counterpart timing maps. Pausing audio pauses the video, leaving the player pauses video rendering while audio playback continues, and backgrounding the app pauses video while allowing audio playback to continue. Disabling music-video playback or changing tracks releases the video player.
+
 Android UI theme and gradient extraction and upcoming queue thumbnail warming run only while an activity is visible and the screen is interactive. Hiding cancels in-flight work; returning analyzes the current cover and warms thumbnails from the current queue position, without replaying hidden track changes. Media-session, notification and widget artwork retain their independent lifetimes.
 
 ## Auto theme and pure black
