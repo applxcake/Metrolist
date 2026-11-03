@@ -21,6 +21,7 @@ help:
 	@echo "  dist                  Create release distributable package"
 	@echo "  dist-clean            Clean and create release distributable package"
 	@echo "  build-appimage        Build AppImage package"
+	@echo "  aur-install           Build and install the local Arch package"
 	@echo "  flatpak-deps          Install Flatpak GNOME SDK/Platform runtimes"
 	@echo "  flatpak-build         Build Flatpak package (without installing)"
 	@echo "  flatpak-install       Build and install Flatpak locally"
@@ -94,6 +95,10 @@ flatpak-uninstall:
 .PHONY: build-appimage
 build-appimage:
 	./scripts/build_appimage.sh
+
+.PHONY: aur-install
+aur-install:
+	./aur/install-local.sh
 
 .PHONY: android-debug android-debug-clean android-release android-release-clean
 android-debug:
