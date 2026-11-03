@@ -21,11 +21,17 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -39,7 +45,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
@@ -102,6 +109,41 @@ internal fun experimentalGlyphProgress(
     val cInW = glyphIndex.toDouble()
     val wLen = glyphCount.coerceAtLeast(1).toDouble()
     return ((wProg - cInW / wLen) * wLen).coerceIn(0.0, 1.0).toFloat()
+}
+
+/** Fills a glyph mask with [brush] given in the glyph's own layout coordinates (SrcIn inside an offscreen layer). */
+private fun DrawScope.drawMaskGradient(
+    mask: androidx.compose.ui.graphics.ImageBitmap,
+    maskScale: Float,
+    padPx: Float,
+    brush: Brush,
+    layerPaint: Paint,
+) {
+    val inv = 1f / maskScale
+    val localW = mask.width * inv
+    val localH = mask.height * inv
+    val canvas = drawContext.canvas
+    canvas.saveLayer(Rect(-padPx, -padPx, localW - padPx, localH - padPx), layerPaint)
+    withTransform({
+        scale(inv, inv, Offset.Zero)
+        translate(-padPx * maskScale, -padPx * maskScale)
+    }) {
+        drawImage(
+            image = mask,
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(mask.width, mask.height),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(mask.width, mask.height),
+            filterQuality = FilterQuality.Low,
+        )
+    }
+    drawRect(
+        brush = brush,
+        topLeft = Offset(-padPx, -padPx),
+        size = Size(localW, localH),
+        blendMode = BlendMode.SrcIn,
+    )
+    canvas.restore()
 }
 
 private class ExpressiveClusterStatics(
@@ -176,7 +218,6 @@ internal fun ExpressiveWordAnimation(
     val latestPosition by rememberUpdatedState(positionProvider)
     val density = LocalDensity.current
     val fontSizePx = remember(lyricStyle, density) { with(density) { lyricStyle.fontSize.toPx() } }
-    val maxGlowRadiusPx = remember(density) { with(density) { 12.dp.toPx() } }
     val gradientWidth = fontSizePx * 0.4f
     val extraPaddingPx = minOf(fontSizePx * 0.4f, with(density) { LYRICS_LINE_HORIZONTAL_PADDING.toPx() })
 
@@ -518,6 +559,40 @@ internal fun ExpressiveWordAnimation(
                 ExpressiveClusterStatics(visible, lineIdxArr, leftArr, topArr, widthArr, heightArr)
             }
 
+        // Glow is rendered from a cached Alpha8 blur mask in its own pass instead of Shadow on the glyph's
+        // drawText. On Android a text shadow layer is applied together with the paint's shader, so combining a
+        // gradient brush with a non-clear Shadow smears a ghost copy of the glyph. Same approach as Apple mode.
+        val glowBlurPx = remember(fontSizePx, extraPaddingPx) { minOf(fontSizePx * 0.1f, extraPaddingPx * 0.5f).coerceAtLeast(1f) }
+        val glowMaskCache = remember(letterLayouts, extraPaddingPx) { ClusterMaskCache(clusterCount, extraPaddingPx) }
+        val glowCapable =
+            remember(clusterStatics, charToWordData, effWordImpactBase, graphemeClusters) {
+                val (wordIdxMapForGlow, _, _) = charToWordData
+                BooleanArray(clusterCount) { i ->
+                    val w = wordIdxMapForGlow[i]
+                    clusterStatics.visible[i] && w != -1 && effWordImpactBase[w] > 0.01f && graphemeClusters[i].isNotBlank()
+                }
+            }
+        val glowTintCache = remember { TintFilterCache() }
+        LaunchedEffect(glowMaskCache, glowCapable, clusterStatics, prewarmMasks) {
+            if (!prewarmMasks) return@LaunchedEffect
+            var mark = TimeSource.Monotonic.markNow()
+            for (i in 0 until clusterCount) {
+                if (!clusterStatics.visible[i] || graphemeClusters[i].isBlank()) continue
+                glowMaskCache.obtain(i, letterLayouts[i], density)
+                if (mark.elapsedNow() >= PREWARM_FRAME_BUDGET) {
+                    withFrameNanos { }
+                    mark = TimeSource.Monotonic.markNow()
+                }
+                if (glowCapable[i] && !glowMaskCache.hasGlow(i)) {
+                    glowMaskCache.obtainGlow(i, letterLayouts[i], glowBlurPx, density)
+                    if (mark.elapsedNow() >= PREWARM_FRAME_BUDGET) {
+                        withFrameNanos { }
+                        mark = TimeSource.Monotonic.markNow()
+                    }
+                }
+            }
+        }
+
         val romanLines = remember(romanClusters, lineCount) { groupRomanClustersByLine(romanClusters, lineCount) }
         val romanStatics =
             remember(
@@ -570,7 +645,7 @@ internal fun ExpressiveWordAnimation(
         val wordIsActive = remember(effectiveWords.size) { BooleanArray(effectiveWords.size) }
         val wordBaseAlphas = remember(effectiveWords.size) { FloatArray(effectiveWords.size) }
         val wordBaseBrushes = remember(effectiveWords.size) { arrayOfNulls<SolidColor>(effectiveWords.size) }
-        val wordGlowShadows = remember(effectiveWords.size) { arrayOfNulls<Shadow>(effectiveWords.size) }
+        val wordGlowAlphas = remember(effectiveWords.size) { FloatArray(effectiveWords.size) }
         val wordWobbles = remember(words.size) { FloatArray(words.size) }
         val lineCurrentPushes = remember(lineCount) { FloatArray(lineCount) }
         val lineTotalPushes = remember(lineCount) { FloatArray(lineCount) }
@@ -689,21 +764,9 @@ internal fun ExpressiveWordAnimation(
                 if (!isSung && factor > 0.001f) {
                     val fadeFactor = (factor * 5f).coerceIn(0f, 1f) * ((1f - factor) * 8f).coerceIn(0f, 1f)
                     val impactFactor = effWordImpactBase[wIdx] * fadeFactor
-                    if (impactFactor > 0.01f) {
-                        val glowAlpha = (0.35f * impactFactor).coerceIn(0f, 0.4f)
-                        val compensatedAlpha = (glowAlpha / baseAlpha.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        val glowRadius = (maxGlowRadiusPx * impactFactor).coerceAtLeast(0.5f)
-                        wordGlowShadows[wIdx] =
-                            Shadow(
-                                color = expressiveAccent.copy(alpha = compensatedAlpha),
-                                offset = Offset.Zero,
-                                blurRadius = glowRadius,
-                            )
-                    } else {
-                        wordGlowShadows[wIdx] = null
-                    }
+                    wordGlowAlphas[wIdx] = if (impactFactor > 0.01f) (impactFactor * 0.6f).coerceIn(0f, 0.6f) else 0f
                 } else {
-                    wordGlowShadows[wIdx] = null
+                    wordGlowAlphas[wIdx] = 0f
                 }
             }
 
@@ -836,7 +899,19 @@ internal fun ExpressiveWordAnimation(
                         )
                     }
                 }) {
-                    val glowShadow = if (wordIdx != -1) wordGlowShadows[wordIdx] ?: LyricsClearShadow else LyricsClearShadow
+                    val glowAlpha = if (wordIdx != -1) wordGlowAlphas[wordIdx] else 0f
+                    if (glowAlpha > 0.01f) {
+                        val glowMask = glowMaskCache.peekGlow(i)
+                        if (glowMask != null) {
+                            drawMaskTinted(
+                                mask = glowMask,
+                                maskScale = glowMaskCache.glowScaleOf(i),
+                                padPx = glowMaskCache.padPx,
+                                filter = glowTintCache.get(expressiveAccent),
+                                alpha = glowAlpha,
+                            )
+                        }
+                    }
                     val glyphBrush: Brush =
                         when {
                             wordIdx == -1 -> {
@@ -867,11 +942,36 @@ internal fun ExpressiveWordAnimation(
                                 )
                             }
                         }
-                    drawText(
-                        textLayoutResult = letterLayouts[i],
-                        brush = glyphBrush,
-                        shadow = glowShadow,
-                    )
+                    // Colour comes from a ColorFilter on a cached Alpha8 mask (same as Apple mode), never from the
+                    // Android text paint, so lit/unlit/edge colours stay identical across backends.
+                    val mask = glowMaskCache.peek(i)
+                    if (mask != null) {
+                        val ms = glowMaskCache.scaleOf(i)
+                        val pad = glowMaskCache.padPx
+                        when {
+                            glyphBrush === pastBrush -> {
+                                drawMaskTinted(mask, ms, pad, glowMaskCache.pastTint.get(litColor))
+                            }
+
+                            glyphBrush === unlitBrush -> {
+                                drawMaskTinted(mask, ms, pad, glowMaskCache.unlitTint.get(unlitColor))
+                            }
+
+                            glyphBrush is SolidColor -> {
+                                drawMaskTinted(mask, ms, pad, ColorFilter.tint(glyphBrush.value))
+                            }
+
+                            else -> {
+                                drawMaskGradient(mask, ms, pad, glyphBrush, glowMaskCache.layerPaint)
+                            }
+                        }
+                    } else {
+                        drawText(
+                            textLayoutResult = letterLayouts[i],
+                            brush = glyphBrush,
+                            shadow = LyricsClearShadow,
+                        )
+                    }
                 }
 
                 lineCurrentPushes[lineIdx] += cWidth * (charScaleX - 1f)
