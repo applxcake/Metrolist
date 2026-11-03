@@ -6,6 +6,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.network.sharedOkHttpClient
 import com.metrolist.shared.utils.LogBridge
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CompletableDeferred
@@ -21,6 +22,8 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.ByteArrayInputStream
+import java.io.EOFException
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -28,6 +31,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.net.URI
+import java.net.UnknownHostException
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadPoolExecutor
@@ -36,12 +40,21 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class CastProtocolTest {
+    @Test
+    fun cleanGoogleCastHeaderEofIsNormalButPartialHeaderFails() {
+        assertNull(readGoogleCastFrameSize(ByteArrayInputStream(byteArrayOf())))
+        assertFailsWith<EOFException> {
+            readGoogleCastFrameSize(ByteArrayInputStream(byteArrayOf(0, 0)))
+        }
+    }
+
     @Test
     fun rejectedHandoffSeekFailsBeforeStartingPlayback() =
         runBlocking {
@@ -83,6 +96,7 @@ class CastProtocolTest {
 
     @Test
     fun proxyDiagnosticsOmitSensitiveExceptionMessages() {
+        PlaybackEventLog.clear()
         val previous = LogBridge.sink
         val logs = mutableListOf<Pair<String, String>>()
         val workerThread = Thread.currentThread()
@@ -95,8 +109,10 @@ class CastProtocolTest {
         try {
             runCastProxyWorker { throw IllegalStateException("secret signed URL") }
             runCastProxyWorker { throw SocketException("secret token") }
+            runCastProxyWorker { throw UnknownHostException("upstream unavailable") }
             runCastProxyWorker(isClosed = { true }) { throw IOException("shutdown") }
-            assertEquals(listOf("WARN", "DEBUG", "DEBUG"), logs.map { it.first })
+            assertEquals(listOf("WARN", "DEBUG", "DEBUG", "DEBUG"), logs.map { it.first })
+            assertEquals(1, PlaybackEventLog.events.value.size)
             assertTrue(logs.none { "secret" in it.second })
         } finally {
             LogBridge.sink = previous

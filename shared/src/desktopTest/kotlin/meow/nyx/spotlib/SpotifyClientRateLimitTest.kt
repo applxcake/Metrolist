@@ -1,5 +1,6 @@
 package meow.nyx.spotlib
 
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -13,8 +14,52 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class SpotifyClientRateLimitTest {
+    @Test
+    fun canvasQueryDoesNotLogAnExpiredTokenResponseWhenRefreshSucceeds() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            var queries = 0
+            val client =
+                SpotifyClient.create(
+                    SpotifyConfig(
+                        engine =
+                            MockEngine { request ->
+                                when (request.url.host) {
+                                    "api-partner.spotify.com" -> {
+                                        if (queries++ == 0) respond("", HttpStatusCode.Unauthorized) else respond("""{"data":{}}""")
+                                    }
+
+                                    "open.spotify.com" -> {
+                                        respond(
+                                            """{"accessToken":"fresh","accessTokenExpirationTimestampMs":4000000000000,"isAnonymous":true}""",
+                                        )
+                                    }
+
+                                    "clienttoken.spotify.com" -> {
+                                        respond("""{"granted_token":{"token":"new-client"}}""")
+                                    }
+
+                                    else -> {
+                                        error("Unexpected host ${request.url.host}")
+                                    }
+                                }
+                            },
+                        logLevel = LogLevel.NONE,
+                        allowAnonymous = true,
+                    ),
+                )
+            client.use {
+                client.attachSession(SpotifySession(accessToken = "stale", clientToken = "stale-client"))
+                assertEquals("{}", client.canvasQuery("canvas", "hash", buildJsonObject {}).getValue("data").toString())
+                assertEquals(2, queries)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            }
+            PlaybackEventLog.clear()
+        }
+
     @Test
     fun importAuthenticationStillRejectsAnonymousTokens() =
         runBlocking {
@@ -158,6 +203,7 @@ class SpotifyClientRateLimitTest {
     @Test
     fun libraryQueryRetries429AtMostTwice() =
         runBlocking {
+            PlaybackEventLog.clear()
             var calls = 0
             val client =
                 SpotifyClient.create(
@@ -181,6 +227,62 @@ class SpotifyClientRateLimitTest {
                 assertEquals("{}", client.query("libraryV3", "hash", buildJsonObject {}).getValue("data").toString())
             }
             assertEquals(3, calls)
+            PlaybackEventLog.clear()
+        }
+
+    @Test
+    fun terminalRateLimitIsLoggedOnceAfterRetriesAreExhausted() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            var calls = 0
+            SpotifyClient
+                .create(
+                    SpotifyConfig(
+                        engine =
+                            MockEngine {
+                                calls++
+                                respond("", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "0"))
+                            },
+                        logLevel = LogLevel.NONE,
+                    ),
+                ).use { client ->
+                    client.attachSession(
+                        SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", Long.MAX_VALUE, "client", System.currentTimeMillis()),
+                    )
+                    assertFailsWith<SpotifyException> { client.query("libraryV3", "hash", buildJsonObject {}) }
+                }
+            assertEquals(3, calls)
+            assertEquals(1, PlaybackEventLog.events.value.size)
+            PlaybackEventLog.clear()
+        }
+
+    @Test
+    fun retriedRateLimitDoesNotLogAnIntermediateFailure() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            var calls = 0
+            SpotifyClient
+                .create(
+                    SpotifyConfig(
+                        engine =
+                            MockEngine {
+                                if (calls++ == 0) {
+                                    respond("", HttpStatusCode.TooManyRequests, headersOf("Retry-After", "0"))
+                                } else {
+                                    respond("""{"data":{}}""")
+                                }
+                            },
+                        logLevel = LogLevel.NONE,
+                    ),
+                ).use { client ->
+                    client.attachSession(
+                        SpotifySession(mapOf("sp_dc" to "own-cookie"), "access", Long.MAX_VALUE, "client", System.currentTimeMillis()),
+                    )
+                    client.query("libraryV3", "hash", buildJsonObject {})
+                    assertEquals(2, calls)
+                    assertEquals(emptyList(), PlaybackEventLog.events.value)
+                }
+            PlaybackEventLog.clear()
         }
 
     @Test

@@ -17,6 +17,7 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.PlaybackReadiness
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -160,10 +161,21 @@ object AndroidListenTogetherManager {
             logger =
                 ListenTogetherLogger { level, message ->
                     when (level) {
-                        ListenTogetherLogLevel.ERROR -> Timber.tag(TAG).e(message)
-                        ListenTogetherLogLevel.WARNING -> Timber.tag(TAG).w(message)
-                        ListenTogetherLogLevel.INFO -> Timber.tag(TAG).i(message)
-                        ListenTogetherLogLevel.DEBUG -> Timber.tag(TAG).d(message)
+                        ListenTogetherLogLevel.ERROR -> {
+                            Timber.tag(TAG).e(message)
+                        }
+
+                        ListenTogetherLogLevel.WARNING -> {
+                            Timber.tag(TAG).w(message)
+                        }
+
+                        ListenTogetherLogLevel.INFO -> {
+                            Timber.tag(TAG).i(message)
+                        }
+
+                        ListenTogetherLogLevel.DEBUG -> {
+                            Timber.tag(TAG).d(message)
+                        }
                     }
                 },
         )
@@ -171,6 +183,7 @@ object AndroidListenTogetherManager {
 
     private fun createHttpClient() =
         HttpClient(CIO) {
+            install(HttpFailureLog)
             install(WebSockets) {
                 maxFrameSize = MAX_FRAME_SIZE_BYTES
             }

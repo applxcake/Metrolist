@@ -1,6 +1,8 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.lyricsProviderLabel
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -36,6 +38,85 @@ class LyprioLyricsProviderTest {
                 .map { (name, value) -> name to listOf(value) }
                 .toTypedArray(),
         )
+
+    @Test
+    fun expectedUnavailablePollingStatusesDoNotLogFailures() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            var requestCount = 0
+            val mlx = """{"version":2,"lines":[{"text":"Ready","startMs":1000}]}"""
+            val client =
+                HttpClient(
+                    MockEngine {
+                        requestCount++
+                        if (requestCount < 3) {
+                            val status = if (requestCount == 1) HttpStatusCode.TooManyRequests else HttpStatusCode.ServiceUnavailable
+                            respond(
+                                v2Response("unavailable", complete = false, retryAfterMs = 0L),
+                                status,
+                                headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                            )
+                        } else {
+                            respond(
+                                v2Response("ready", complete = true, result = result(mlx)),
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                            )
+                        }
+                    },
+                ) { install(HttpFailureLog) }
+            client.use {
+                assertNotNull(provider(client).getLyrics("Song", "Artist", null))
+                assertEquals(3, requestCount)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            }
+        }
+
+    @Test
+    fun exhaustedUnavailablePollingLogsOneTerminalFailure() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            v2Response("unavailable", complete = false, retryAfterMs = 25_000L),
+                            HttpStatusCode.ServiceUnavailable,
+                            headersOf(HttpHeaders.ContentType, "application/json", "X-Lyprio-Protocol", "2"),
+                        )
+                    },
+                ) { install(HttpFailureLog) }
+
+            client.use {
+                assertFailsWith<IllegalStateException> { provider(client).getLyrics("Song", "Artist", null) }
+                assertEquals(1, PlaybackEventLog.events.value.size)
+                val event = PlaybackEventLog.events.value.single()
+                assertTrue(event.message.contains("[Lyprio]"))
+            }
+        }
+
+    @Test
+    fun malformedUnavailableResponseIsLoggedAtTheProviderBoundary() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond("not-json", HttpStatusCode.ServiceUnavailable, headersOf("X-Lyprio-Protocol", "2"))
+                    },
+                ) { install(HttpFailureLog) }
+
+            client.use {
+                assertFailsWith<Exception> { provider(client).getLyrics("Song", "Artist", null) }
+                assertEquals(1, PlaybackEventLog.events.value.size)
+                assertTrue(
+                    PlaybackEventLog.events.value
+                        .single()
+                        .message
+                        .contains("[Lyprio]"),
+                )
+            }
+        }
 
     @Test
     fun cleansIntroHeadersAcrossProtocolsFormatsAndResultSelection() =
@@ -364,6 +445,7 @@ class LyprioLyricsProviderTest {
     @Test
     fun methodNotAllowedFallsBackToV1() =
         runBlocking {
+            PlaybackEventLog.clear()
             val paths = mutableListOf<String>()
             val v1AllSources = mutableListOf<Boolean>()
             val client =
@@ -385,6 +467,28 @@ class LyprioLyricsProviderTest {
                 assertNull(provider(client).getLyrics("Missing", "Nobody", null))
                 assertEquals(listOf("/v2/lyrics/search", "/v1/lyrics/search", "/v1/lyrics/search"), paths)
                 assertEquals(listOf(false, true), v1AllSources)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            }
+        }
+
+    @Test
+    fun methodNotAllowedFromV1IsLoggedAsFailure() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            val client =
+                HttpClient(
+                    MockEngine { respond("{}", HttpStatusCode.MethodNotAllowed) },
+                )
+
+            client.use {
+                assertFailsWith<IllegalStateException> { provider(client).getLyrics("Song", "Artist", null) }
+                assertEquals(1, PlaybackEventLog.events.value.size)
+                assertTrue(
+                    PlaybackEventLog.events.value
+                        .single()
+                        .message
+                        .contains("[Lyprio]"),
+                )
             }
         }
 

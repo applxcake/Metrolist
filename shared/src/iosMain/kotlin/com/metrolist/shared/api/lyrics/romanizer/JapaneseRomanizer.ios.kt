@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.lyrics.romanizer
 
 import com.metrolist.shared.deviceconnect.DeviceCrypto
+import com.metrolist.shared.network.HttpFailureLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
@@ -105,6 +106,7 @@ private val dictionaryManifest =
 private val dictionaryMutex = Mutex()
 private val dictionaryHttpClient =
     HttpClient(Darwin) {
+        install(HttpFailureLog)
         expectSuccess = false
         followRedirects = false
         install(HttpTimeout) {

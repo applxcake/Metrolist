@@ -3,9 +3,12 @@
 package com.metrolist.shared.discord
 
 import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.MetrolistClock
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import io.ktor.client.*
 import io.ktor.client.request.*
@@ -293,6 +296,9 @@ object DiscordRpcManager {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            if (!e.hasHttpTransportFailureInCauseChain()) {
+                PlaybackEventLog.error(PlaybackEventKind.SYNC, TAG, "Fetching current Discord user failed", e)
+            }
             Logger.e(TAG, "fetchCurrentUser failed", e)
             null
         }

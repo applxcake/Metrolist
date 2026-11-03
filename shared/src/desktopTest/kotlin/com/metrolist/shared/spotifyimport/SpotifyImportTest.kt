@@ -3,6 +3,7 @@ package com.metrolist.shared.spotifyimport
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -185,6 +186,7 @@ class SpotifyImportTest {
     fun `batch import stops on expired session and cancellation`() =
         runBlocking {
             for (cancel in listOf(false, true)) {
+                PlaybackEventLog.clear()
                 var requests = 0
                 var stored = ""
                 val manager =
@@ -205,6 +207,7 @@ class SpotifyImportTest {
                         assertFailsWith<SpotifySessionExpiredException> { manager.loadPlaylistsForImport(selected) }
                         assertFalse(manager.isAuthenticated)
                         assertEquals("", stored)
+                        assertEquals(1, PlaybackEventLog.events.value.size)
                     }
                     assertEquals(1, requests)
                 } finally {

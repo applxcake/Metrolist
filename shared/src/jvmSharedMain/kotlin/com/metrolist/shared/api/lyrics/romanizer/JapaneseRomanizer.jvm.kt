@@ -8,6 +8,9 @@ import com.atilika.kuromoji.dict.UnknownDictionary
 import com.atilika.kuromoji.ipadic.Tokenizer
 import com.atilika.kuromoji.trie.DoubleArrayTrie
 import com.atilika.kuromoji.util.ResourceResolver
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -20,9 +23,19 @@ internal actual val kanaRomanizationNeedsJapaneseDictionary = true
 
 internal actual suspend fun prepareJapaneseRomanizer(): Boolean =
     withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             dictionaryInstaller().install() != null
-        }.getOrDefault(false)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            PlaybackEventLog.error(
+                PlaybackEventKind.NETWORK,
+                "JapaneseRomanizer",
+                "Japanese dictionary preparation failed",
+                error,
+            )
+            false
+        }
     }
 
 internal actual fun romanizeJapanese(text: String): String {
@@ -76,33 +89,30 @@ private fun dictionaryInstaller() = JapaneseDictionaryInstaller(japaneseDictiona
 
 private fun downloadDictionaryArtifact(): InputStream {
     val connection = URI(JAPANESE_DICTIONARY_URL).toURL().openConnection() as HttpsURLConnection
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 30_000
-    connection.instanceFollowRedirects = false
-    connection.connect()
-    if (connection.responseCode != HttpsURLConnection.HTTP_OK) {
-        connection.disconnect()
-        error("Dictionary download failed")
-    }
-    if (connection.contentLengthLong > 20L * 1024 * 1024) {
-        connection.disconnect()
-        error("Dictionary archive exceeds size limit")
-    }
-    val stream =
-        try {
-            connection.inputStream
-        } catch (error: Exception) {
-            connection.disconnect()
-            throw error
+    try {
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 30_000
+        connection.instanceFollowRedirects = false
+        connection.connect()
+        if (connection.responseCode != HttpsURLConnection.HTTP_OK) {
+            error("Dictionary download failed with HTTP ${connection.responseCode}")
         }
-    return object : FilterInputStream(stream) {
-        override fun close() {
-            try {
-                super.close()
-            } finally {
-                connection.disconnect()
+        if (connection.contentLengthLong > 20L * 1024 * 1024) {
+            error("Dictionary archive exceeds size limit")
+        }
+        val stream = connection.inputStream
+        return object : FilterInputStream(stream) {
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    connection.disconnect()
+                }
             }
         }
+    } catch (error: Exception) {
+        connection.disconnect()
+        throw error
     }
 }
 

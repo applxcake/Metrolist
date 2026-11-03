@@ -1,6 +1,8 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -648,6 +650,42 @@ class LyricsTranslationClientTest {
             assertTrue(result.isFailure)
             assertTrue(result.exceptionOrNull()?.message?.contains("401") == true)
             assertEquals(1, requests)
+        }
+
+    @Test
+    fun retriedAiServerFailureIsNotLoggedWhenRetrySucceeds() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    requests++
+                    if (requests == 1) {
+                        respond("temporarily unavailable", HttpStatusCode.InternalServerError)
+                    } else {
+                        respond(
+                            """{"choices":[{"message":{"content":"{\"lines\":[\"Hola\"]}"}}]}""",
+                            HttpStatusCode.OK,
+                            JSON_HEADERS,
+                        )
+                    }
+                },
+            ) { install(HttpFailureLog) }.use { client ->
+                val result =
+                    LyricsTranslationClient(client).translateLyricsLines(
+                        lines = listOf("Hello"),
+                        provider = "OpenAI",
+                        targetLanguage = "es",
+                        mode = "Literal",
+                        apiKey = "test-key",
+                        baseUrl = "https://example.test/chat/completions",
+                        model = "test-model",
+                    )
+                assertEquals(listOf("Hola"), result.getOrThrow().translatedLines)
+                assertEquals(2, requests)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            }
+            PlaybackEventLog.clear()
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)

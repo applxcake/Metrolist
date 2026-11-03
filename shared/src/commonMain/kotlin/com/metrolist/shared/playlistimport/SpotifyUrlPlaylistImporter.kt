@@ -3,8 +3,11 @@ package com.metrolist.shared.playlistimport
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.playlist
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -323,6 +326,7 @@ object SpotifyUrlPlaylistImporter {
                 try {
                     withTimeout(15_000.milliseconds) {
                         httpClient.post(PATHFINDER_URL) {
+                            attributes.put(ExpectedHttpFailureStatusCodes, setOf(429))
                             header(HttpHeaders.Authorization, "Bearer $accessToken")
                             header("client-token", clientToken)
                             header(HttpHeaders.Accept, "application/json")
@@ -347,6 +351,12 @@ object SpotifyUrlPlaylistImporter {
                     delay((retryAfter * 1000L).milliseconds)
                     continue
                 } else {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.IMPORT,
+                        "SpotifyPlaylistImport",
+                        "Spotify playlist request remained rate limited",
+                        ImportException(ImportErrorKey.IncompleteSource),
+                    )
                     throw ImportException(ImportErrorKey.IncompleteSource)
                 }
             }

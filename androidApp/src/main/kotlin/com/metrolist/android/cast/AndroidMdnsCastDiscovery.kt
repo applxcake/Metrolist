@@ -12,6 +12,8 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
 import com.metrolist.shared.cast.CastProtocol
 import com.metrolist.shared.cast.MdnsCastDiscovery
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import java.util.ArrayDeque
 
 class AndroidMdnsCastDiscovery(
@@ -112,6 +114,14 @@ class AndroidMdnsCastDiscovery(
                     handler.post {
                         if (!running || generation != discoveryGeneration || !listeners.remove(this)) return@post
                         runCatching { nsdManager.stopServiceDiscovery(this) }
+                            .onFailure { error ->
+                                PlaybackEventLog.error(
+                                    PlaybackEventKind.NETWORK,
+                                    "AndroidCastDiscovery",
+                                    "Could not stop failed mDNS discovery",
+                                    error,
+                                )
+                            }
                         if (attempt < 2) {
                             val retry =
                                 object : Runnable {
@@ -132,7 +142,14 @@ class AndroidMdnsCastDiscovery(
                 override fun onStopDiscoveryFailed(
                     serviceType: String,
                     errorCode: Int,
-                ) = Unit
+                ) {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "AndroidCastDiscovery",
+                        "mDNS discovery stop failed ($serviceType, code $errorCode)",
+                        IllegalStateException("mDNS discovery stop failed with code $errorCode"),
+                    )
+                }
             }
         listeners += listener
         try {
@@ -154,6 +171,12 @@ class AndroidMdnsCastDiscovery(
                     serviceInfo: NsdServiceInfo,
                     errorCode: Int,
                 ) {
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "AndroidCastDiscovery",
+                        "mDNS service resolution failed (${serviceInfo.serviceName}, code $errorCode)",
+                        IllegalStateException("mDNS service resolution failed with code $errorCode"),
+                    )
                     handler.post { finishResolution(this) }
                 }
 
@@ -189,7 +212,17 @@ class AndroidMdnsCastDiscovery(
                 }
             }
         activeResolution = listener
-        nsdManager.resolveService(service, listener)
+        try {
+            nsdManager.resolveService(service, listener)
+        } catch (error: RuntimeException) {
+            PlaybackEventLog.error(
+                PlaybackEventKind.NETWORK,
+                "AndroidCastDiscovery",
+                "Could not start mDNS service resolution (${service.serviceName})",
+                error,
+            )
+            finishResolution(listener)
+        }
     }
 
     private fun finishResolution(listener: NsdManager.ResolveListener) {
@@ -213,7 +246,17 @@ class AndroidMdnsCastDiscovery(
         if (!running) return
         running = false
         generation++
-        listeners.forEach { listener -> runCatching { nsdManager.stopServiceDiscovery(listener) } }
+        listeners.forEach { listener ->
+            runCatching { nsdManager.stopServiceDiscovery(listener) }
+                .onFailure { error ->
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "AndroidCastDiscovery",
+                        "Could not stop mDNS discovery",
+                        error,
+                    )
+                }
+        }
         listeners.clear()
         retries.forEach(handler::removeCallbacks)
         retries.clear()
@@ -226,7 +269,17 @@ class AndroidMdnsCastDiscovery(
                     SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) >= 7
             )
         ) {
-            activeResolution?.let { listener -> runCatching { nsdManager.stopServiceResolution(listener) } }
+            activeResolution?.let { listener ->
+                runCatching { nsdManager.stopServiceResolution(listener) }
+                    .onFailure { error ->
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.NETWORK,
+                            "AndroidCastDiscovery",
+                            "Could not stop mDNS service resolution",
+                            error,
+                        )
+                    }
+            }
         }
         onError = null
         onDeviceFound = null

@@ -1,6 +1,9 @@
 package com.metrolist.shared.api.artwork
 
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.network.readTextLimited
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.SystemLocale
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -11,6 +14,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
@@ -53,6 +57,7 @@ class DirectCanvasProvider(
 ) {
     private val http =
         HttpClient(client.engine) {
+            install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
             followRedirects = false
             expectSuccess = false
             install(HttpTimeout) {
@@ -329,6 +334,9 @@ class DirectCanvasProvider(
             val response =
                 http
                     .prepareGet(url) {
+                        if (attempt == 0) {
+                            attributes.put(ExpectedHttpFailureStatusCodes, setOf(HttpStatusCode.Unauthorized.value))
+                        }
                         header("Authorization", "Bearer $authorization")
                         header("Origin", "https://music.apple.com")
                         header("User-Agent", USER_AGENT)

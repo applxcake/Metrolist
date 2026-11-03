@@ -1,5 +1,7 @@
 package com.metrolist.shared.playlistimport
 
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -15,6 +17,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpotifyUrlPlaylistImporterTest {
+    @Test
+    fun retriedPathfinderRateLimitDoesNotLogAnIntermediateFailure() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            val mockHtml = createEmbedHtml(trackCount = 100, hasAccessToken = true)
+            var calls = 0
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        when {
+                            request.url.toString().contains("/embed/playlist/") -> {
+                                respondHtml(mockHtml)
+                            }
+
+                            request.url.toString().contains("clienttoken") -> {
+                                respondJson("""{"granted_token":{"token":"mock-token","expires_after_seconds":3600}}""")
+                            }
+
+                            request.url.toString().contains("pathfinder") -> {
+                                if (calls++ == 0) {
+                                    respond("", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.RetryAfter, "1"))
+                                } else {
+                                    respondJson("""{"data":{"playlistV2":{"content":{"totalCount":100,"items":[]}}}}""")
+                                }
+                            }
+
+                            else -> {
+                                error("Unexpected request: ${request.url}")
+                            }
+                        }
+                    },
+                ) {
+                    install(HttpFailureLog)
+                }
+            SpotifyUrlPlaylistImporter.resetClientForTests(client)
+            try {
+                assertTrue(SpotifyUrlPlaylistImporter.loadPlaylist("https://open.spotify.com/playlist/test123456789012345678").isSuccess)
+                assertEquals(2, calls)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            } finally {
+                client.close()
+                SpotifyUrlPlaylistImporter.resetClientForTests()
+                PlaybackEventLog.clear()
+            }
+        }
+
     @Test
     fun missingPaginationCredentialsAndTruncatedResponsesFailInsteadOfReturningTheEmbed() =
         runBlocking {

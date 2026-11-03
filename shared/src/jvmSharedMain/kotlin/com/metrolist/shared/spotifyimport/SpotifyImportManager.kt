@@ -1,8 +1,11 @@
 package com.metrolist.shared.spotifyimport
 
+import com.metrolist.shared.network.hasHttpTransportFailureInCauseChain
 import com.metrolist.shared.playlistimport.ImportErrorKey
 import com.metrolist.shared.playlistimport.ImportException
 import com.metrolist.shared.playlistimport.PlaylistImportManager
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -11,6 +14,7 @@ import meow.nyx.spotlib.PlaylistMeta
 import meow.nyx.spotlib.PlaylistSource
 import meow.nyx.spotlib.SpotifyAuthException
 import meow.nyx.spotlib.SpotifyClient
+import meow.nyx.spotlib.SpotifyException
 import meow.nyx.spotlib.SpotifySession
 import meow.nyx.spotlib.SpotifySessionExpiredException
 import meow.nyx.spotlib.TrackItem
@@ -42,7 +46,11 @@ class SpotifyImportManager(
                 }
             previous?.close()
             persistSession(candidate.session)
+        } catch (error: CancellationException) {
+            candidate.close()
+            throw error
         } catch (error: Exception) {
+            logFailure("Authentication failed", error)
             candidate.close()
             throw error
         }
@@ -55,6 +63,7 @@ class SpotifyImportManager(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            logFailure("Loading playlists failed", error)
             invalidateExpiredSession(error)
             throw error
         }
@@ -92,6 +101,7 @@ class SpotifyImportManager(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            logFailure("Loading playlist failed", error)
             invalidateExpiredSession(error)
             throw error
         }
@@ -194,6 +204,19 @@ class SpotifyImportManager(
             expiredClient?.close()
             saveStoredSession("")
         }
+    }
+
+    private fun logFailure(
+        message: String,
+        error: Exception,
+    ) {
+        if (
+            (error is SpotifyException && error.httpFailureLogged) ||
+            error.hasHttpTransportFailureInCauseChain()
+        ) {
+            return
+        }
+        PlaybackEventLog.error(PlaybackEventKind.IMPORT, "SpotifyImport", message, error)
     }
 
     private fun persistSession(session: SpotifySession) {

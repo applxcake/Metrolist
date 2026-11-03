@@ -16,7 +16,9 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
@@ -134,6 +136,7 @@ object SongCacheManager {
     private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
     private val client by lazy {
         HttpClient(sharedHttpEngine) {
+            install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
                 requestTimeoutMillis = 10 * 60_000

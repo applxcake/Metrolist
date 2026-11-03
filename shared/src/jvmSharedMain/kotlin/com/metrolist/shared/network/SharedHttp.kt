@@ -1,6 +1,8 @@
 package com.metrolist.shared.network
 
 import com.metrolist.shared.youtube.playback.ExtractionHttpCooldown
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
@@ -10,9 +12,18 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import okhttp3.Call
 import okhttp3.ConnectionPool
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
+
+actual val sharedHttpTransportHandlesFailures = true
+
+actual fun Throwable.isHttpTransportException(): Boolean = this is IOException
 
 /**
  * The process-wide OkHttp connection pool and dispatcher. Derive clients with [OkHttpClient.newBuilder]
@@ -22,10 +33,33 @@ val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient
         .Builder()
         .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
-        .build()
+        .eventListenerFactory {
+            object : EventListener() {
+                override fun callFailed(
+                    call: Call,
+                    ioe: IOException,
+                ) {
+                    if (!shouldLogHttpCallFailure(call.isCanceled(), ioe)) return
+                    PlaybackEventLog.error(
+                        PlaybackEventKind.NETWORK,
+                        "HttpClient",
+                        "HTTP call failed for ${call.request().url.host}",
+                        ioe,
+                    )
+                }
+            }
+        }.build()
 }
 
-/** The OkHttp client behind [sharedHttpEngine]; Android adds its HTTP cache and network diagnostics. */
+internal fun shouldLogHttpCallFailure(
+    callWasCanceled: Boolean,
+    error: IOException,
+): Boolean =
+    !callWasCanceled ||
+        error is SocketTimeoutException ||
+        (error is InterruptedIOException && error.message == "timeout")
+
+/** The OkHttp client behind [sharedHttpEngine]; Android adds its HTTP cache. */
 internal expect fun apiOkHttpClient(): OkHttpClient
 
 /**
@@ -39,6 +73,7 @@ val sharedHttpEngine: HttpClientEngine by lazy {
 
 actual fun createHttpClient(): HttpClient =
     HttpClient(sharedHttpEngine) {
+        install(HttpFailureLog) { transportHandledByEngine = true }
         install(ExtractionHttpCooldown)
         install(ContentNegotiation) {
             json(

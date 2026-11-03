@@ -1,7 +1,9 @@
 package com.metrolist.shared.api.lyrics
 
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -17,9 +19,38 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class LyricsClientTest {
+    @Test
+    fun httpStatusFailureIsRecordedOnlyByTheHttpLayer() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            val api =
+                object : YouTubeLyricsApi {
+                    override suspend fun watchNext(videoId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun browse(browseId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun player(videoId: String): JsonObject = error("Unexpected YouTube request")
+
+                    override suspend fun transcript(videoId: String): List<YouTubeTranscriptCue> = error("Unexpected YouTube request")
+
+                    override suspend fun getText(url: String): String = error("Unexpected YouTube request")
+                }
+            HttpClient(MockEngine { respond("failed", HttpStatusCode.InternalServerError) }) {
+                install(HttpFailureLog)
+            }.use { httpClient ->
+                val client = LyricsClient(httpClient, api, null)
+                assertFailsWith<LyricsHttpStatusException> {
+                    client.getLyrics("Song", "Artist", null, null, null, LyricsProvider.LRCLIB)
+                }
+                assertEquals(1, PlaybackEventLog.events.value.size)
+            }
+            PlaybackEventLog.clear()
+        }
+
     @Test
     fun automaticLookupUsesBestResultAndOnlySourceBrowsingRequestsAllSources() =
         runBlocking {

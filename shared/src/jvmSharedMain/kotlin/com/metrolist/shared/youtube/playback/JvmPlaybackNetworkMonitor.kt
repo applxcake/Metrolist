@@ -54,7 +54,15 @@ class JvmPlaybackNetworkMonitor(
                             try {
                                 (snapshot?.invoke() ?: snapshotNetworkState(playbackUrl())).also { failureLogged = false }
                             } catch (error: Exception) {
-                                if (!failureLogged) Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
+                                if (!failureLogged) {
+                                    PlaybackEventLog.error(
+                                        PlaybackEventKind.NETWORK,
+                                        "PlaybackNetworkMonitor",
+                                        "Network snapshot failed; retrying",
+                                        error,
+                                    )
+                                    Logger.w("PlaybackNetworkMonitor", "Network snapshot failed; retrying", error)
+                                }
                                 failureLogged = true
                                 null
                             }

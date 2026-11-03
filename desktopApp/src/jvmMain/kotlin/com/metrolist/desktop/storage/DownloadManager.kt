@@ -16,7 +16,10 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isPodcast
+import com.metrolist.shared.network.ExpectedHttpFailureStatusCodes
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
@@ -30,6 +33,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.headers
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CancellationException
@@ -182,9 +186,12 @@ object DownloadManager {
     private const val MAX_THUMBNAIL_BYTES = 16L * 1024 * 1024
     private const val MIN_AUDIO_BYTES = 1024L
     private const val MIN_THUMBNAIL_BYTES = 512L
+    private val RETRYABLE_STREAM_FAILURE_STATUS_CODES =
+        setOf(HttpStatusCode.Forbidden.value, HttpStatusCode.Gone.value)
 
     private val client =
         HttpClient(sharedHttpEngine) {
+            install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
                 requestTimeoutMillis = 10 * 60_000
@@ -416,17 +423,24 @@ object DownloadManager {
         isImage: Boolean,
         headers: Map<String, String> = emptyMap(),
         onProgress: ((written: Long, total: Long?) -> Unit)? = null,
+        expectedFailureStatusCodes: Set<Int> = emptySet(),
     ): String? =
         withContext(Dispatchers.IO) {
             if (url.isBlank()) return@withContext null
             if (!isImage) {
                 val parallelResult =
                     runCatching {
-                        downloadUrlParallel(url, baseName, headers, onProgress)
+                        downloadUrlParallel(
+                            url,
+                            baseName,
+                            headers,
+                            onProgress,
+                            expectedFailureStatusCodes + RETRYABLE_STREAM_FAILURE_STATUS_CODES,
+                        )
                     }.getOrNull()
                 if (parallelResult != null) return@withContext parallelResult
             }
-            downloadUrlSingle(url, baseName, isImage, headers, onProgress)
+            downloadUrlSingle(url, baseName, isImage, headers, onProgress, expectedFailureStatusCodes)
         }
 
     private suspend fun downloadUrlParallel(
@@ -434,11 +448,13 @@ object DownloadManager {
         baseName: String,
         headers: Map<String, String>,
         onProgress: ((written: Long, total: Long?) -> Unit)?,
+        expectedFailureStatusCodes: Set<Int>,
     ): String? =
         coroutineScope {
             val (headStatus, headHeaders) =
                 client
                     .prepareGet(url) {
+                        attributes.put(ExpectedHttpFailureStatusCodes, expectedFailureStatusCodes + (400..599))
                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                         this.headers.append("Range", "bytes=0-0")
                     }.execute { it.status to it.headers }
@@ -472,6 +488,9 @@ object DownloadManager {
                             chunkSem.withPermit {
                                 client
                                     .prepareGet(url) {
+                                        if (expectedFailureStatusCodes.isNotEmpty()) {
+                                            attributes.put(ExpectedHttpFailureStatusCodes, expectedFailureStatusCodes)
+                                        }
                                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                                         this.headers.append("Range", "bytes=$start-$end")
                                     }.execute { response ->
@@ -516,12 +535,16 @@ object DownloadManager {
         isImage: Boolean,
         headers: Map<String, String>,
         onProgress: ((written: Long, total: Long?) -> Unit)?,
+        expectedFailureStatusCodes: Set<Int> = emptySet(),
     ): String? =
         withContext(Dispatchers.IO) {
             var temp: File? = null
             try {
                 client
                     .prepareGet(url) {
+                        if (expectedFailureStatusCodes.isNotEmpty()) {
+                            attributes.put(ExpectedHttpFailureStatusCodes, expectedFailureStatusCodes)
+                        }
                         headers.forEach { (key, value) -> this.headers.append(key, value) }
                     }.execute { response ->
                         if (!response.status.isSuccess()) {
@@ -714,6 +737,8 @@ object DownloadManager {
                                             false,
                                             resource.headers,
                                             onProgress,
+                                            expectedFailureStatusCodes =
+                                                RETRYABLE_STREAM_FAILURE_STATUS_CODES.takeIf { attempt < maxRetries }.orEmpty(),
                                         )
                                     }
                             } catch (e: CancellationException) {

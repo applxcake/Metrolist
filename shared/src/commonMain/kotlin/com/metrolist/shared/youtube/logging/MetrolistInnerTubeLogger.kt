@@ -50,9 +50,17 @@ object MetrolistInnerTubeLogger : InnerTubeLogger {
         }
 
         when (event.level) {
-            InnerTubeLogLevel.DEBUG, InnerTubeLogLevel.INFO -> YtLogger.d(event.tag, event.message)
-            InnerTubeLogLevel.WARN -> YtLogger.w(event.tag, event.message)
-            InnerTubeLogLevel.ERROR -> YtLogger.e(event.tag, event.message)
+            InnerTubeLogLevel.DEBUG, InnerTubeLogLevel.INFO -> {
+                YtLogger.d(event.tag, event.message)
+            }
+
+            InnerTubeLogLevel.WARN -> {
+                YtLogger.w(event.tag, event.message)
+            }
+
+            InnerTubeLogLevel.ERROR -> {
+                YtLogger.e(event.tag, event.message)
+            }
         }
     }
 }

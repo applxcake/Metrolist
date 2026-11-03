@@ -1,5 +1,7 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.network.HttpFailureLog
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -16,6 +18,7 @@ class PaxsenixLyricsProviderTest {
     @Test
     fun unauthorizedSearchRenewsTokenWhenClientDisablesExpectSuccess() =
         runBlocking {
+            PlaybackEventLog.clear()
             var tokens = 0
             var searches = 0
             HttpClient(
@@ -41,10 +44,14 @@ class PaxsenixLyricsProviderTest {
                         }
                     }
                 },
-            ) { expectSuccess = false }.use { client ->
+            ) {
+                expectSuccess = false
+                install(HttpFailureLog)
+            }.use { client ->
                 assertEquals(null, PaxsenixLyricsProvider(client).getLyrics("Title", "Artist", null))
                 assertEquals(2, tokens)
                 assertEquals(3, searches)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
             }
         }
 

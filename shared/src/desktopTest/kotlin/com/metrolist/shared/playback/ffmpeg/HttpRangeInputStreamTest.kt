@@ -1,5 +1,6 @@
 package com.metrolist.shared.playback.ffmpeg
 
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import okhttp3.Call
@@ -27,6 +28,45 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class HttpRangeInputStreamTest {
+    @Test
+    fun retriedMalformedRangeDoesNotLogWhenTheRetrySucceeds() {
+        PlaybackEventLog.clear()
+        var requests = 0
+        val bytes = ByteArray(16) { it.toByte() }
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    requests++
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", if (requests == 1) "bytes 1-16/32" else "bytes 0-15/32")
+                        .body(bytes.toResponseBody())
+                        .build()
+                }.build()
+        try {
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://media.example.test/audio",
+                requestHeaders = emptyMap(),
+                mediaSize = 32,
+                chunkSize = 16,
+            ).use { input ->
+                assertContentEquals(bytes, input.readNBytes(bytes.size))
+                assertEquals(2, requests)
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
+            }
+        } finally {
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdownNow()
+            PlaybackEventLog.clear()
+        }
+    }
+
     @Test
     fun transferBudgetRespectsProbeAndMaximumRangeSizes() {
         assertEquals(81_920, transferSizedChunkLimit(65_536, elapsedMs = 4_000, targetMs = 5_000, maxChunkSize = 1_048_576))

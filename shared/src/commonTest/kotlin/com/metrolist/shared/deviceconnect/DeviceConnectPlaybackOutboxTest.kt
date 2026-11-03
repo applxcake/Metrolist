@@ -1,5 +1,6 @@
 package com.metrolist.shared.deviceconnect
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -12,6 +13,26 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeviceConnectPlaybackOutboxTest {
+    @Test
+    fun cancelledSocketSendDisconnectsThePeerInsteadOfSilentlyKillingTheWorker() =
+        runTest {
+            var disconnected = false
+            val outbox =
+                DeviceConnectPlaybackOutbox(
+                    this,
+                    { throw CancellationException("socket closed") },
+                    { disconnected = true },
+                )
+            try {
+                assertTrue(outbox.offer(DcSyncMessage(DcSyncMessageType.STATE)))
+                runCurrent()
+                assertTrue(disconnected)
+                assertFalse(outbox.offer(DcSyncMessage(DcSyncMessageType.STATE, revision = 1)))
+            } finally {
+                outbox.close()
+            }
+        }
+
     @Test
     fun blockedPeerDoesNotBlockOtherPeersAndTimesOut() =
         runTest {

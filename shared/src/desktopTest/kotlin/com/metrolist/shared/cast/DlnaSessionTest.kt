@@ -2,6 +2,7 @@ package com.metrolist.shared.cast
 
 import androidx.compose.runtime.snapshots.Snapshot
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import com.sun.net.httpserver.HttpServer
@@ -34,6 +35,45 @@ class DlnaSessionTest {
     @Test
     fun loadingPreservesSonosReceiverVolumeUntilExplicitAdjustment() = verifyReceiverVolume(CastProtocol.SONOS)
 
+    @Test
+    fun successfulMetadataFallbackDoesNotLogTheRejectedAttempt() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            Receiver().use { receiver ->
+                receiver.rejectMetadataOnce = true
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val manager = manager(scope, Settings(MapSettings()))
+                try {
+                    assertTrue(manager.cast(receiver.device, media, 0L, false, 1f))
+                    assertEquals(2, receiver.actions.count { it == "SetAVTransportURI" })
+                    assertTrue(PlaybackEventLog.events.value.isEmpty())
+                } finally {
+                    manager.release()
+                    scope.cancel()
+                    PlaybackEventLog.clear()
+                }
+            }
+        }
+
+    @Test
+    fun terminalDlnaLoadFailureIsLoggedOnlyByTheCastManager() =
+        runBlocking {
+            PlaybackEventLog.clear()
+            Receiver().use { receiver ->
+                receiver.failSetUri = true
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val manager = manager(scope, Settings(MapSettings()))
+                try {
+                    assertFalse(manager.cast(receiver.device, media, 0L, false, 1f))
+                    assertEquals(1, PlaybackEventLog.events.value.size)
+                } finally {
+                    manager.release()
+                    scope.cancel()
+                    PlaybackEventLog.clear()
+                }
+            }
+        }
+
     private fun verifyReceiverVolume(protocol: CastProtocol) =
         runBlocking {
             Receiver(protocol).use { receiver ->
@@ -61,6 +101,7 @@ class DlnaSessionTest {
     @Test
     fun loadPreservesVolumeAndOptionalVolumeFailuresDoNotEndPlayback() =
         runBlocking {
+            PlaybackEventLog.clear()
             Receiver().use { receiver ->
                 val scope = CoroutineScope(coroutineContext + SupervisorJob())
                 val manager = manager(scope, Settings(MapSettings()))
@@ -75,9 +116,11 @@ class DlnaSessionTest {
                     receiver.failVolume = true
                     manager.setVolume(0.9f)
                     assertTrue(manager.state.value.isConnected)
+                    val eventsAfterRequestedVolumeFailure = PlaybackEventLog.events.value.size
                     withTimeout(12_000L) {
                         receiver.failedVolumePolls.first { it >= 6 }
                     }
+                    assertEquals(eventsAfterRequestedVolumeFailure, PlaybackEventLog.events.value.size)
                     assertTrue(manager.state.value.isConnected)
                     assertTrue(manager.state.value.isPlaying)
                     assertEquals(0.37f, manager.state.value.volume)
@@ -92,6 +135,7 @@ class DlnaSessionTest {
                 } finally {
                     manager.release()
                     scope.cancel()
+                    PlaybackEventLog.clear()
                 }
             }
         }
@@ -196,6 +240,12 @@ class DlnaSessionTest {
 
         @Volatile var failVolume = false
 
+        @Volatile var rejectMetadataOnce = false
+
+        @Volatile var failSetUri = false
+
+        private val metadataRejected = AtomicBoolean()
+
         @Volatile var volume = 80
 
         @Volatile var playing = false
@@ -218,7 +268,14 @@ class DlnaSessionTest {
                         ?.trim('"')
                 val request = exchange.requestBody.use { it.readBytes().toString(Charsets.UTF_8) }
                 if (action != null) actions += action
-                val failed = failVolume && action in listOf("SetVolume", "GetVolume")
+                val failed =
+                    (failVolume && action in listOf("SetVolume", "GetVolume")) ||
+                        (failSetUri && action == "SetAVTransportURI")
+                val rejectedMetadata =
+                    rejectMetadataOnce &&
+                        action == "SetAVTransportURI" &&
+                        request.contains("<CurrentURIMetaData>&lt;DIDL-Lite") &&
+                        metadataRejected.compareAndSet(false, true)
                 val response =
                     if (action == null) {
                         """<root><device><friendlyName>Receiver</friendlyName><UDN>test</UDN><manufacturer>${if (protocol == CastProtocol.SONOS) "Sonos" else "DLNA"}</manufacturer><serviceList>
@@ -272,7 +329,7 @@ class DlnaSessionTest {
                             }
                         }
                     }.toByteArray()
-                exchange.sendResponseHeaders(if (failed) 500 else 200, response.size.toLong())
+                exchange.sendResponseHeaders(if (failed || rejectedMetadata) 500 else 200, response.size.toLong())
                 exchange.responseBody.use { it.write(response) }
                 exchange.close()
             }

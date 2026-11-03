@@ -18,6 +18,8 @@ import com.metrolist.shared.storage.IosPlaybackCapture
 import com.metrolist.shared.ui.playback.preferredPlaybackDurationMs
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.normalizePlaybackTempo
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.withFreshClientPlaybackNonce
 import kotlinx.cinterop.BetaInteropApi
@@ -1739,6 +1741,7 @@ class MusicPlayer internal constructor(
 
     internal fun handlePlaybackFailed(error: NSError? = player.currentItem?.error) {
         if (_loadError.value == null) {
+            val failedResource = _currentPlaybackResource.value
             playbackCapture?.let { capture ->
                 capture.markFailed()
                 val song = _currentSong.value
@@ -1759,6 +1762,19 @@ class MusicPlayer internal constructor(
                 Logger.w("IosMusicPlayer", "Audio quality replacement failed; restored previous stream")
                 return
             }
+            PlaybackEventLog.error(
+                kind = PlaybackEventKind.PLAYER,
+                message = "AVPlayer playback failed",
+                videoId = failedResource?.videoId,
+                clientName = failedResource?.clientName,
+                details =
+                    buildMap {
+                        error?.let {
+                            it.domain?.let { domain -> put("errorDomain", domain) }
+                            put("errorCode", it.code.toString())
+                        }
+                    },
+            )
             _loadError.value =
                 generateSequence(error) { it.userInfo[NSUnderlyingErrorKey] as? NSError }
                     .take(4)

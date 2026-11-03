@@ -5,7 +5,9 @@ import com.metrolist.innertubex.extraction.PoTokenResult
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
+import com.metrolist.shared.network.HttpFailureLog
 import com.metrolist.shared.network.sharedHttpEngine
+import com.metrolist.shared.network.sharedHttpTransportHandlesFailures
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -117,6 +119,7 @@ class DesktopTokenProvider internal constructor(
     private val endpoint = DesktopPoTokenEndpoint.parse(providerUrl)
     private val sidecarClient =
         HttpClient(client.engine) {
+            install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
             expectSuccess = false
             followRedirects = false
             install(HttpTimeout) {
@@ -831,6 +834,7 @@ internal fun DesktopPoTokenEndpoint.providerKinds(externalProviderKinds: Set<PoT
 
 private fun createTokenHttpClient(): HttpClient =
     HttpClient(sharedHttpEngine) {
+        install(HttpFailureLog) { transportHandledByEngine = sharedHttpTransportHandlesFailures }
         install(HttpTimeout) {
             requestTimeoutMillis = 5 * 60 * 1_000L
             connectTimeoutMillis = 30_000L

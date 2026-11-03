@@ -59,6 +59,8 @@ fun PlaybackEventLogSection(
     val visible = events.takeLast(300)
     val rawLog = visible.joinToString(separator = "\n\n") { event -> event.toLogLine(formatTimestamp) }
 
+    // Log failed network operations, including transport errors and HTTP errors; successes such as HTTP 200 add noise.
+    // Keep UI-only errors out.
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(Res.string.devtools_playback_log_title),

@@ -122,6 +122,7 @@ class LyricsPlusProvider(
     ): String? {
         val response =
             httpClient.prepareGet("${backend.removeSuffix("/")}/v2/lyrics/get") {
+                expectMissingLyrics()
                 parameter("title", title)
                 parameter("artist", artist)
                 if (duration != null && duration > 0) parameter("duration", duration / 1000)

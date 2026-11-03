@@ -10,14 +10,15 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class IosTokenNavigationRetryTest {
     @Test
-    fun retriesBackOffDeduplicateResetOnSuccessAndStopAfterDisposal() =
+    fun retriesContinueAtCappedDelayAfterReportingExhaustionAndResetOnSuccess() =
         runTest {
-            val retry = IosTokenNavigationRetry(backgroundScope)
+            val retry = IosTokenNavigationRetry(backgroundScope, maxAttempts = 2, maxDelayMs = 4_000L)
             var reloads = 0
-            for (delay in listOf(1000L, 2000L, 4000L, 8000L, 16000L, 30000L, 30000L)) {
+            var exhausted = 0
+            for (delay in listOf(1_000L, 2_000L, 4_000L, 4_000L)) {
                 val previous = reloads
-                retry.failed { reloads++ }
-                retry.failed { error("Duplicate navigation retry") }
+                retry.failed(onExhausted = { exhausted++ }, reload = { reloads++ })
+                retry.failed(onExhausted = { error("Duplicate exhaustion") }, reload = { error("Duplicate navigation retry") })
                 runCurrent()
                 advanceTimeBy(delay - 1)
                 assertEquals(previous, reloads)
@@ -25,16 +26,29 @@ class IosTokenNavigationRetryTest {
                 runCurrent()
                 assertEquals(previous + 1, reloads)
             }
+            assertEquals(1, exhausted)
+
             retry.ready()
-            retry.failed { reloads++ }
+            retry.failed(onExhausted = { exhausted++ }, reload = { reloads++ })
             runCurrent()
-            advanceTimeBy(1000)
+            advanceTimeBy(1_000L)
             runCurrent()
-            assertEquals(8, reloads)
-            retry.failed { error("Disposed navigation retry") }
+            assertEquals(5, reloads)
+            assertEquals(1, exhausted)
+
+            retry.failed(onExhausted = { exhausted++ }, reload = { reloads++ })
+            runCurrent()
+            advanceTimeBy(2_000L)
+            runCurrent()
+            assertEquals(6, reloads)
+            assertEquals(2, exhausted)
+
+            retry.failed(onExhausted = { exhausted++ }, reload = { reloads++ })
             retry.close()
-            advanceTimeBy(30_000)
+            advanceTimeBy(30_000L)
             runCurrent()
-            retry.failed { error("Disposed navigation retry") }
+            assertEquals(6, reloads)
+            retry.failed(onExhausted = { exhausted++ }, reload = { error("Disposed navigation retry") })
+            assertEquals(2, exhausted)
         }
 }

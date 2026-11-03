@@ -8,6 +8,9 @@ import com.metrolist.shared.playback.ffmpeg.LoopingVideoInput
 import com.metrolist.shared.playback.ffmpeg.PlaybackPositionInput
 import com.metrolist.shared.playback.ffmpeg.isTrustedDirectMediaEndpoint
 import com.metrolist.shared.utils.Logger
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLevel
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.isLiveStreamUrl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -499,6 +502,11 @@ actual class VideoPlayer actual constructor(
                     return false
                 }
                 if (!g.hasVideo()) {
+                    PlaybackEventLog.record(
+                        level = PlaybackEventLevel.ERROR,
+                        kind = PlaybackEventKind.PLAYER,
+                        message = "[VideoPlayer] Prepared stream contains no video",
+                    )
                     Logger.w("VideoPlayer", "prepare failed: stream has no video")
                     return false
                 }
@@ -554,6 +562,7 @@ actual class VideoPlayer actual constructor(
                 true
             } catch (e: Exception) {
                 if (loadJobId == currentLoadJobId) {
+                    PlaybackEventLog.error(PlaybackEventKind.PLAYER, "VideoPlayer", "Video preparation failed", e)
                     Logger.w("VideoPlayer", "prepare failed type=${e::class.simpleName ?: "unknown"}")
                 }
                 synchronized(lifecycleLock) {
@@ -600,6 +609,7 @@ actual class VideoPlayer actual constructor(
                                         if (loadJobId == playbackLoadJobId) onSeekLanded?.invoke(landedMs)
                                     }
                                 } catch (e: Exception) {
+                                    PlaybackEventLog.error(PlaybackEventKind.PLAYER, "VideoPlayer", "Initial video seek failed", e)
                                     Logger.w("VideoPlayer", "Initial seek failed type=${e::class.simpleName ?: "unknown"}")
                                 }
                             }
@@ -624,6 +634,7 @@ actual class VideoPlayer actual constructor(
                                     landedMs = (g.timestamp / 1000).takeIf { it > 0 } ?: seekTarget
                                     Logger.d("VideoPlayer", "User seek landed at ${landedMs}ms")
                                 } catch (e: Exception) {
+                                    PlaybackEventLog.error(PlaybackEventKind.PLAYER, "VideoPlayer", "Video seek failed", e)
                                     Logger.w("VideoPlayer", "Seek failed type=${e::class.simpleName ?: "unknown"}")
                                 }
                                 synchronized(lifecycleLock) {
@@ -645,6 +656,7 @@ actual class VideoPlayer actual constructor(
                                         resetMasterClock(0L)
                                         initialVideoFrameRendered = false
                                     } catch (e: Exception) {
+                                        PlaybackEventLog.error(PlaybackEventKind.PLAYER, "VideoPlayer", "Video loop restart failed", e)
                                         Logger.w("VideoPlayer", "Loop restart failed type=${e::class.simpleName ?: "unknown"}")
                                     }
                                 }
@@ -718,6 +730,7 @@ actual class VideoPlayer actual constructor(
                     } catch (_: InterruptedException) {
                         Logger.d("VideoPlayer", "Decode loop interrupted")
                     } catch (e: Exception) {
+                        PlaybackEventLog.error(PlaybackEventKind.PLAYER, "VideoPlayer", "Video decode loop failed", e)
                         Logger.e("VideoPlayer", "Decode loop failed type=${e::class.simpleName ?: "unknown"}")
                     } finally {
                         Logger.i("VideoPlayer", "decodeThread exiting (loadJobId matches=${loadJobId == playbackLoadJobId})")

@@ -52,6 +52,8 @@ import com.metrolist.shared.listentogether.network.roomStateHash
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.utils.ShareUrls
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -71,7 +73,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -313,7 +317,22 @@ class ListenTogetherManager(
                     message.delivered.complete(false)
                     continue
                 }
-                val delivered = runCatching { message.session.send(Frame.Binary(true, message.bytes)) }.isSuccess
+                val delivered =
+                    try {
+                        message.session.send(Frame.Binary(true, message.bytes))
+                        true
+                    } catch (cancelled: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        false
+                    } catch (error: Exception) {
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.SYNC,
+                            "ListenTogether",
+                            "WebSocket message send failed",
+                            error,
+                        )
+                        false
+                    }
                 message.delivered.complete(delivered)
                 if (!delivered) log(ListenTogetherLogLevel.ERROR, "Outgoing message failed")
             }
@@ -422,7 +441,15 @@ class ListenTogetherManager(
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (error: Exception) {
+                    if (transport != null) {
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.SYNC,
+                            "ListenTogether",
+                            "WebSocket connection or session failed",
+                            error,
+                        )
+                    }
                     log(ListenTogetherLogLevel.ERROR, "Transport connection failed")
                 } finally {
                     transport?.cancel()

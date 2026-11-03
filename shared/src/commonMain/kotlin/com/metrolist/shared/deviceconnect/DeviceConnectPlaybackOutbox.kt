@@ -1,5 +1,7 @@
 package com.metrolist.shared.deviceconnect
 
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -28,11 +30,18 @@ internal class DeviceConnectPlaybackOutbox(
                         try {
                             withTimeoutOrNull(timeoutMs) { send(message) } == true
                         } catch (cancelled: CancellationException) {
-                            throw cancelled
+                            if (!worker.isActive) throw cancelled
+                            false
                         } catch (_: Exception) {
                             false
                         }
                     if (!delivered) {
+                        PlaybackEventLog.error(
+                            PlaybackEventKind.SYNC,
+                            "DeviceConnect",
+                            "Playback message delivery failed",
+                            IllegalStateException("Peer delivery failed or timed out"),
+                        )
                         disconnect()
                         return@launch
                     }

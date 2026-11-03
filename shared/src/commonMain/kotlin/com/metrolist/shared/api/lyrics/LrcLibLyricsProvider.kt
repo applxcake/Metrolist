@@ -74,6 +74,7 @@ class LrcLibLyricsProvider(
         val responseText =
             httpClient
                 .prepareGet("$baseUrl/search") {
+                    expectMissingLyrics()
                     parameter("track_name", queryTitle)
                     if (artist.isNotBlank()) parameter("artist_name", artist)
                     if (album != null) parameter("album_name", album)

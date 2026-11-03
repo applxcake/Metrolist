@@ -28,6 +28,8 @@ import com.metrolist.shared.ui.playback.isQualifiedLocalPlay
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.normalizePlaybackTempo
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CancellationException
@@ -155,6 +157,7 @@ internal class IosPlaybackController(
                     completions.forEach { it.complete(Unit) }
                 } catch (error: Exception) {
                     completions.forEach { it.completeExceptionally(error) }
+                    logIosPlaybackError("Playback checkpoint failed", error)
                     Logger.w("IosPlaybackController", "Playback checkpoint failed type=${error::class.simpleName}")
                 }
             }
@@ -464,6 +467,7 @@ internal class IosPlaybackController(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
+                            logIosPlaybackError("Audio quality update failed for ${song.id}", error)
                             Logger.w("IosPlaybackController", "Audio quality update failed id=${song.id} type=${error::class.simpleName}")
                         }
                     }
@@ -539,6 +543,7 @@ internal class IosPlaybackController(
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
+                        logIosPlaybackError("Cached audio lookup failed for ${song.id}", error)
                         Logger.w("IosPlaybackController", "Cached audio lookup failed id=${song.id} type=${error::class.simpleName}")
                     }
                 }
@@ -1174,6 +1179,7 @@ internal class IosPlaybackController(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    logIosPlaybackError("Failed to load radio recommendations", e)
                     Logger.w("IosPlaybackController", "Failed to load radio recommendations type=${e::class.simpleName}")
                 } finally {
                     if (currentCoroutineContext().isActive) isQueueLoading.value = false
@@ -1198,6 +1204,7 @@ internal class IosPlaybackController(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    logIosPlaybackError("Failed to continue radio queue", e)
                     Logger.w("IosPlaybackController", "Failed to continue radio queue type=${e::class.simpleName}")
                 } finally {
                     if (currentCoroutineContext().isActive) isQueueLoading.value = false
@@ -1357,7 +1364,8 @@ internal class IosPlaybackController(
             }
         } catch (error: CancellationException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            logIosPlaybackError("Failed to record local play for ${song.id}", error)
             Logger.w("IosPlaybackController", "Failed to record local play id=${song.id}")
         }
     }
@@ -1408,6 +1416,7 @@ internal class IosPlaybackController(
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
+                            logIosPlaybackError("Cached audio invalidation failed for ${song.id}", error)
                             Logger.w(
                                 "IosPlaybackController",
                                 "Cached audio invalidation failed id=${song.id} type=${error::class.simpleName}",
@@ -1440,6 +1449,7 @@ internal class IosPlaybackController(
                     throw error
                 } catch (error: Exception) {
                     if (generation != requestGeneration) return@launch
+                    logIosPlaybackError("Playback resolution failed for ${song.id}", error)
                     player.pause()
                     pendingPlayback.value = pendingPlayback.value?.copy(isLoading = false)
                     playbackError.value = PlaybackError.STREAM_UNAVAILABLE
@@ -1474,6 +1484,7 @@ internal class IosPlaybackController(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
+            logIosPlaybackError("Audio cache failed for ${song.id}", error)
             Logger.w("IosPlaybackController", "Audio cache failed id=${song.id} type=${error::class.simpleName}")
         }
     }
@@ -1488,6 +1499,7 @@ internal class IosPlaybackController(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                logIosPlaybackError("Cached audio lookup failed for ${song.id}", error)
                 Logger.w("IosPlaybackController", "Cached audio lookup failed id=${song.id} type=${error::class.simpleName}")
             }
         }
@@ -1637,7 +1649,15 @@ internal class IosPlaybackController(
                 )
             }
         } catch (e: Exception) {
+            logIosPlaybackError("Failed to restore persisted playback", e)
             Logger.w("IosPlaybackController", "Failed to restore persisted playback type=${e::class.simpleName}")
         }
     }
+}
+
+private fun logIosPlaybackError(
+    message: String,
+    error: Throwable,
+) {
+    PlaybackEventLog.error(PlaybackEventKind.OTHER, "IosPlaybackController", message, error)
 }
