@@ -2,6 +2,10 @@
 # consumer rules; app code is referenced directly or rooted by the manifest.
 -keepattributes SourceFile,LineNumberTable
 
+# Keep real class and method names so user-submitted crash reports are readable
+# without the private R8 mapping. Shrinking and optimization stay enabled.
+-dontobfuscate
+
 # Ktor's optional IntelliJ debugger detector references desktop-only JMX APIs.
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean

@@ -62,4 +62,12 @@ class DiagnosticRedactionTest {
             assertTrue("Status: 403" in output, output)
         }
     }
+
+    @Test
+    fun r8MapIdsInStackFramesStayReadable() {
+        val frame =
+            "\tat com.metrolist.android.playback.MusicService.onCreate(" +
+                "r8-map-id-7ab53e885c2be230db2ad2aaaf45fea28a363f6296aa9187380523604c373c4a:12)"
+        assertEquals(frame, redactDiagnosticText(frame))
+    }
 }

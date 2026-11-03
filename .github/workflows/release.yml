@@ -270,6 +270,7 @@ jobs:
             release-assets/Metrolist-Desktop-windows.zip
           expected=(
             "release-assets/Metrolist-KMP.apk"
+            "release-assets/Metrolist-KMP-mapping.txt"
             "release-assets/Metrolist.ipa"
             "release-assets/Metrolist-Desktop-windows.zip"
             "release-assets/metrolist-installer-windows-x64-${APP_VERSION}.exe"

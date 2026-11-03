@@ -21,6 +21,7 @@ Required configuration: `OPENROUTER_API_KEY`, `PIXELDRAIN_API_KEY`, `DISCORD_TES
 
 - The tag must be exactly `vMAJOR.MINOR.PATCH` and must equal `appVersion`, so bump to a suffix-free version before tagging.
 - Android release builds require signing credentials, Last.fm and Lyprio secrets, and verify the APK signature with `apksigner`.
+- Android release builds keep class and method names (`-dontobfuscate`) but still optimize, so line numbers are encoded. The release publishes `Metrolist-KMP-mapping.txt`; run `retrace Metrolist-KMP-mapping.txt <crash-log>` (Android SDK command-line tools) to restore source lines. Crash log redaction keeps the `r8-map-id-…` frame tag that identifies the matching mapping.
 - Windows also builds the pinned MetrolistManager installer and validates the portable payload with it.
 - The workflow includes the unsigned iOS `Metrolist.ipa` alongside the Android and desktop packages, and collects assets and `SHA256SUMS` in a draft release, then publishes it. Re-running against a published release never changes it. That run succeeds only if every expected asset is already present.
 - The workflow finalizes Sentry releases and deletes intermediate artifacts only after publication succeeds. Failed publication retains artifacts for "Re-run failed jobs", subject to their retention period.
