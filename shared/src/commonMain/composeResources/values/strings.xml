@@ -5288,4 +5288,6 @@
     <string name="token_login_saved">Token verified and saved.</string>
     <string name="token_login_save_failed">Could not verify and save the token. Check your connection and token, then try again.</string>
     <string name="playback_reconnecting">Reconnecting...</string>
+    <string name="keep_paused_on_song_change">Keep paused when changing songs</string>
+    <string name="keep_paused_on_song_change_description">Stay paused when skipping or selecting another song on this device.</string>
 </resources>

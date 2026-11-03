@@ -169,9 +169,10 @@ class IosPlaybackControllerTest {
         }
 
     @Test
-    fun skippingKeepsPausedIntentIncludingPendingRequestsAndRepeatAll() =
+    fun optingInKeepsPausedIntentIncludingPendingRequestsAndRepeatAll() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            Settings.shared.keepPausedOnSongChange = true
             Settings.shared.autoLoadMore = false
             val database = Room.inMemoryDatabaseBuilder<MusicDatabase>().setDriver(BundledSQLiteDriver()).build()
             val player = MusicPlayer()
@@ -197,6 +198,22 @@ class IosPlaybackControllerTest {
                 assertEquals("first", player.currentSong.value?.id)
                 assertFalse(player.isPlaying.value)
                 controller.playQueueIndex(1)
+                runCurrent()
+                assertEquals("second", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                controller.play(songs[0], songs)
+                runCurrent()
+                assertFalse(player.isPlaying.value)
+                Settings.shared.keepPausedOnSongChange = false
+                player.skipToNext()
+                runCurrent()
+                assertEquals("second", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                player.skipToPrevious()
+                runCurrent()
+                assertEquals("first", player.currentSong.value?.id)
+                assertFalse(player.isPlaying.value)
+                controller.skipToNext()
                 runCurrent()
                 assertTrue(player.isPlaying.value)
                 controller.skipToNext()

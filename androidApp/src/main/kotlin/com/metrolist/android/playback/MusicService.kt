@@ -2104,6 +2104,7 @@ class MusicService :
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
+        startPlaying: Boolean = true,
     ) = queueCoordinator.playQueue(
         songs,
         startIndex,
@@ -2114,9 +2115,10 @@ class MusicService :
         playlistPage,
         songsOnly,
         startPositionMs,
+        startPlaying,
     )
 
-    fun extendPlaylistBeforeSkip(): Boolean = queueCoordinator.extendPlaylistBeforeSkip()
+    fun extendPlaylistBeforeSkip(resumePlayback: Boolean? = null): Boolean = queueCoordinator.extendPlaylistBeforeSkip(resumePlayback)
 
     fun playMix(seed: SongItem) = queueCoordinator.playMix(seed)
 

@@ -115,6 +115,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
             }
             switch(
+                id = "keepPausedOnSongChange",
+                title = stringResource(Res.string.keep_paused_on_song_change),
+                description = stringResource(Res.string.keep_paused_on_song_change_description),
+                checked = settings.keepPausedOnSongChange,
+            ) { settings.keepPausedOnSongChange = it }
+            switch(
                 id = "autoSkipOnError",
                 title = stringResource(Res.string.auto_skip_next_on_error),
                 description = stringResource(Res.string.auto_skip_next_on_error_desc),

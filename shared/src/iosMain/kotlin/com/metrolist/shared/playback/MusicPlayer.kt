@@ -228,8 +228,8 @@ class MusicPlayer internal constructor(
         }
     }
 
-    private var wantsPlayback = false
-        set(value) {
+    internal var wantsPlayback = false
+        private set(value) {
             field = value
             sampleChanges.trySend(Unit)
         }

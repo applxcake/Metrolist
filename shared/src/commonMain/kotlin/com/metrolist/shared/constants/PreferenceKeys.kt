@@ -48,6 +48,7 @@ val LyricsPlusLighterKey = "lyricsPlusLighter"
 
 val SliderTrackThicknessDpKey = "sliderTrackThicknessDp"
 val PlaybackSpeedKey = "playbackSpeed"
+val KeepPausedOnSongChangeKey = "keepPausedOnSongChange"
 val PlaybackPitchKey = "playbackPitch"
 val TempoPitchPresetsJsonKey = "tempoPitchPresetsJson"
 val VarispeedKey = "varispeed"

@@ -82,6 +82,8 @@ Queue song rows on Android, desktop and iOS show the title, artist and duration 
 
 Album Play all, Shuffle, selection controls and album menus use the same queue initialization as tapping an album track. On iOS, this retains a radio seed so playback can continue into recommendations after the album. Auto-load more and repeat settings control continuation.
 
+Player and audio settings offer **Keep paused when changing songs**, off by default. When enabled, local skips and song selections keep an existing pause. A first song still starts playing. End-of-track transitions, Cast and received remote commands retain their existing behavior.
+
 Queue rows fill missing durations from the song database and refresh when stored durations become available. This includes Cache and Downloaded items and incomplete restored or transferred queues. Known durations on incoming items are preserved; songs without a positive duration in either source remain unknown.
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.

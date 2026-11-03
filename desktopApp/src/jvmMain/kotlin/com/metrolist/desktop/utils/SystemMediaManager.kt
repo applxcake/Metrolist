@@ -140,11 +140,11 @@ object SystemMediaManager {
             }
 
             MediaControlEvent.Next -> {
-                if (!guest) PlayerState.skipNext()
+                if (!guest) PlayerState.skipNext(fromRemoteControl = true)
             }
 
             MediaControlEvent.Previous -> {
-                if (!guest) PlayerState.skipPrevious()
+                if (!guest) PlayerState.skipPrevious(fromRemoteControl = true)
             }
 
             is MediaControlEvent.SeekBy -> {
