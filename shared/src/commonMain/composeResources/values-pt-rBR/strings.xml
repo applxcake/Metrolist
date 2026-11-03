@@ -1100,7 +1100,7 @@
     <string name="auto_download_on_like">Baixar automaticamente na Curtida</string>
     <string name="clear_song_cache_dialog">Limpar todas as músicas em cache?</string>
     <string name="clear_image_cache_dialog">Deseja limpar todas as imagens em cache?</string>
-    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Limpar todas as resoluções de videoclipe em cache?</string>
+    <string name="clear_music_video_cache_dialog" tools:ignore="MissingTranslation">Limpar todas as resoluções de vídeo musical em cache?</string>
     <string name="disable">Desabilitar</string>
     <string name="history_duration">Duração do histórico</string>
     <string name="information">Informação</string>
