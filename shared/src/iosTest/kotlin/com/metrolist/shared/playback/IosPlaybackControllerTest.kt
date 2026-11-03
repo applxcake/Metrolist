@@ -1699,6 +1699,8 @@ class IosPlaybackControllerTest {
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             val settings = Settings.shared
+            val useLegacyShuffle = settings.useLegacyShuffle
+            settings.useLegacyShuffle = false
             val songs = listOf(song("first"), song("second"), song("third"), song("fourth"))
             settings.persistentQueue = true
             settings.rememberShuffleAndRepeat = rememberModes
@@ -1895,6 +1897,7 @@ class IosPlaybackControllerTest {
                 player.release()
                 runCurrent()
                 database.close()
+                settings.useLegacyShuffle = useLegacyShuffle
             }
         }
 
