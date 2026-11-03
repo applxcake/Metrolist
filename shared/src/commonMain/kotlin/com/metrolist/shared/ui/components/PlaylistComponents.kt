@@ -74,6 +74,7 @@ fun PlaylistHeader(
     fallbackIcon: ImageVector? = null,
     isMedium: Boolean = false,
     onEditCover: (() -> Unit)? = null,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Box(modifier) {
         when {
@@ -86,6 +87,7 @@ fun PlaylistHeader(
                     songCountLabel = songCountLabel,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
+                    actions = actions,
                 )
             }
 
@@ -98,6 +100,7 @@ fun PlaylistHeader(
                     songCountLabel = songCountLabel,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
+                    actions = actions,
                 )
             }
 
@@ -110,6 +113,7 @@ fun PlaylistHeader(
                     songCountLabel = songCountLabel,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
+                    actions = actions,
                 )
             }
         }
@@ -126,6 +130,7 @@ fun PlaylistHeaderMedium(
     fallbackIcon: ImageVector?,
     modifier: Modifier = Modifier,
     onEditCover: (() -> Unit)? = null,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = CollectionHeaderHorizontalPadding, vertical = 16.dp),
@@ -209,6 +214,10 @@ fun PlaylistHeaderMedium(
                 }
             }
         }
+        actions?.let {
+            Spacer(Modifier.height(16.dp))
+            it()
+        }
     }
 }
 
@@ -221,6 +230,7 @@ private fun PlaylistHeaderCompact(
     songCountLabel: String,
     fallbackIcon: ImageVector?,
     onEditCover: (() -> Unit)? = null,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     val coverShape = collectionCoverShape()
     val coverModifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape)
@@ -298,6 +308,10 @@ private fun PlaylistHeaderCompact(
                 )
             }
         }
+        actions?.let {
+            Spacer(Modifier.height(16.dp))
+            it()
+        }
     }
 }
 
@@ -310,6 +324,7 @@ private fun PlaylistHeaderWide(
     songCountLabel: String,
     fallbackIcon: ImageVector?,
     onEditCover: (() -> Unit)? = null,
+    actions: @Composable (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -389,6 +404,10 @@ private fun PlaylistHeaderWide(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
+        actions?.let {
+            Spacer(Modifier.height(32.dp))
+            it()
+        }
     }
 }
 

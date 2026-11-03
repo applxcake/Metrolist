@@ -418,6 +418,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     shuffled.firstOrNull()?.let { PlayerState.playTrack(it, shuffled) }
                 }
             },
+            isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
+            onFavorite =
+                PlaylistAlbumState::toggleSelectedPlaylistBookmark.takeUnless {
+                    isLocal || isEditable || playlistInfo?.id == "LM"
+                },
             onAddSong = if (isEditable) ({ showAddSongDialog = true }) else null,
             onTrackClick = { song, index ->
                 if (index >= displayedSongs.size) {

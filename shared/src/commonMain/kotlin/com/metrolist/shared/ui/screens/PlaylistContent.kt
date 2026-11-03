@@ -55,6 +55,7 @@ import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.PlaylistHeader
+import com.metrolist.shared.ui.components.PlaylistHeaderActions
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.menu.onSecondaryClick
@@ -95,6 +96,8 @@ fun PlaylistContent(
     onBackClick: (() -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
     cover: DrawableResource? = null,
+    isFavorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     preparedSongKeys: List<String>? = null,
@@ -184,6 +187,7 @@ fun PlaylistContent(
     }
 
     val showPlayback = displayedSongs.isNotEmpty()
+    val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
     val layoutDirection = LocalLayoutDirection.current
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -267,6 +271,23 @@ fun PlaylistContent(
                                         songCountLabel = songCountLabel,
                                         fallbackIcon = fallbackIcon,
                                         onEditCover = onEditCover,
+                                        actions =
+                                            if (showPlayback || onAddToLibrary != null) {
+                                                {
+                                                    PlaylistHeaderActions(
+                                                        onPlayAll = onPlayAll,
+                                                        onShuffle = onShuffle,
+                                                        playLabel = text.play,
+                                                        shuffleLabel = text.shuffle,
+                                                        showPlayback = showPlayback,
+                                                        isFavorite = isFavorite,
+                                                        onFavorite = onAddToLibrary,
+                                                        buttonHeight = 48.dp,
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
                                     )
                                 }
                             }
@@ -434,6 +455,23 @@ fun PlaylistContent(
                                             fallbackIcon = fallbackIcon,
                                             isMedium = isMedium,
                                             onEditCover = onEditCover,
+                                            actions =
+                                                if (showPlayback || onAddToLibrary != null) {
+                                                    {
+                                                        PlaylistHeaderActions(
+                                                            onPlayAll = onPlayAll,
+                                                            onShuffle = onShuffle,
+                                                            playLabel = text.play,
+                                                            shuffleLabel = text.shuffle,
+                                                            showPlayback = showPlayback,
+                                                            isFavorite = isFavorite,
+                                                            onFavorite = onAddToLibrary,
+                                                            buttonHeight = 40.dp,
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
                                         )
                                     }
                                 }
@@ -552,7 +590,7 @@ fun PlaylistContent(
                 }
             }
         }
-        if (showPlayback || onAddSong != null) {
+        if (onAddSong != null) {
             MediaPlaybackButtons(
                 listState = listState,
                 hidden = isSearchOpen,
@@ -560,7 +598,7 @@ fun PlaylistContent(
                 onShuffleClick = onShuffle,
                 playLabel = text.play,
                 shuffleLabel = text.shuffle,
-                showPlayback = showPlayback,
+                showPlayback = false,
                 onAddSong = onAddSong,
                 modifier =
                     Modifier

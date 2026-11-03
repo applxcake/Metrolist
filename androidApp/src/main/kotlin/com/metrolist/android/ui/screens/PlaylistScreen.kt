@@ -693,6 +693,15 @@ fun PlaylistScreen(
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                     },
                     onReorderFinished = viewModel::commitPendingReorder,
+                    isFavorite = isFavorite,
+                    onFavorite =
+                        if (!isLocalPlaylist && !isEditablePlaylist &&
+                            playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
+                        ) {
+                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
+                        } else {
+                            null
+                        },
                     onMoreOptions = { showMenu = true },
                     onAddSong = if (isEditablePlaylist) ({ showAddSongSheet = true }) else null,
                     orderControls = {
