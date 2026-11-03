@@ -29,7 +29,7 @@ About Artist photos are display-only carousel items. They do not open a viewer o
 
 ## Collection headers
 
-Playlist pages place connected Play all and Shuffle buttons below the header metadata at compact, medium and wide widths. The Shuffle label collapses to an icon when space is limited. Android and desktop show a Like toggle at the end of the row for remote, non-editable playlists, using the same bookmark callbacks and state as the menu. Built-in collections and local or editable playlists omit Like. Playback buttons disappear when the displayed song list is empty. Wide playlist headers retain independent scrolling.
+Playlist pages place connected Play all and Shuffle buttons below the header metadata at compact, medium and wide widths. Both buttons have an icon and label and split the available row width equally through weights. Long labels ellipsize within their buttons. Android and desktop show a Like toggle at the end of the row for remote, non-editable playlists, using the same bookmark callbacks and state as the menu. Built-in collections and local or editable playlists omit Like. Playback buttons disappear when the displayed song list is empty. Wide playlist headers retain independent scrolling.
 
 Album pages keep their floating Play all and Shuffle actions. Editable playlists retain the Add song FAB. Floating actions collapse their labels on forward scrolling and hide near the list end or during search. They use the host's player and navigation padding and stay inside the desktop content pane.
 
