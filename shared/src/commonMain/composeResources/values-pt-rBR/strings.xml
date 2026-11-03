@@ -416,12 +416,12 @@
     <string name="lyrics_behavior">Comportamento das letras</string>
     <string name="lyrics_source_preference">Fontes manuais de letras</string>
     <string name="lyrics_hide_status_bar_fullscreen">Esconder controle de mídia em tela cheia</string>
-    <string name="lyrics_hide_status_bar_fullscreen_desc">Esconde o controle de mídia enquanto o modo de tela cheia com letras está ativo</string>
-    <string name="lyrics_change_on_tap">Mudar as letras no toque</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Esconda os controles de mídia enquanto as letras estão no modo de tela cheia</string>
+    <string name="lyrics_change_on_tap">Tocar nas letras para encontrar</string>
     <string name="lyrics_change_on_tap_desc">Quando ligado, tocar na linha leva ao início dela. Quando desligado, os toques não realizam nenhuma ação.</string>
     <string name="lyrics_auto_scroll">Letras com deslocamento automático</string>
     <string name="lyrics_auto_scroll_desc">Rola as letras sincronizadas automaticamente com a reprodução</string>
-    <string name="lyrics_show_on_player">Mostrar as letras no reprodutor</string>
+    <string name="lyrics_show_on_player">Letras no reprodutor</string>
     <string name="lyrics_show_on_player_desc">Mostra a linha da letra ativa abaixo da capa do álbum</string>
     <string name="lyrics_display">Exibição</string>
     <string name="privacy_settings_title">Privacidade</string>
@@ -463,7 +463,7 @@
     <string name="backup_restore_title">Restauração e importação</string>
     <string name="spotify_sign_in">Entrar no Spotify</string>
     <string name="spotify_sign_in_again">Entrar novamente</string>
-    <string name="spotify_choose_playlists_supporting">Selecione as playlists que você deseja trazer ao Metrolist.</string>
+    <string name="spotify_choose_playlists_supporting">Selecione as playlists que você deseja importar para o Metrolist.</string>
     <plurals name="spotify_selected_playlist_count">
         <item quantity="one">%1$d playlist selecionada</item>
         <item quantity="many">%1$d playlists selecionadas</item>
@@ -497,10 +497,10 @@
     <string name="backup_restore_import_desc">Restaure um backup do Metrolist. O aplicativo irá reiniciar após uma restauração bem sucedida.</string>
     <string name="backup_restore_busy">Trabalhando…</string>
     <string name="backup_sensitive_title">Backup sensível</string>
-    <string name="backup_sensitive_message">Backups contém suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão, e outras informações sensíveis. Qualquer um com esse arquivo PODERÁ acessar suas contas. Guarde com segurança e NUNCA COMPARTILHE.</string>
+    <string name="backup_sensitive_message">Backups contém suas chaves de API, credenciais de conta, cookies de autenticação, tokens de sessão, e outras informações sensíveis. Qualquer um com esse arquivo pode acessar suas contas. Guarde com segurança. Nunca o compartilhe.</string>
     <string name="restore_in_progress">Restaurando seu backup...\nO Metrolist irá reiniciar automaticamente.</string>
     <string name="scrobble_tap_to_disconnect">Toque para desconectar</string>
-    <string name="scrobble_enable">Habilitar scrobbling</string>
+    <string name="scrobble_enable">Scrobbling</string>
     <string name="scrobble_now_playing">Atualizações do Now Playing</string>
     <string name="scrobble_connecting">Conectando…</string>
     <string name="scrobble_connection_failed">Falha na conexão</string>
@@ -584,16 +584,16 @@
     <string name="lyrics_timing_line_synced">Letra sincronizada por linha</string>
     <string name="lyrics_timing_word_synced">Letra sincronizada por palavra</string>
     <string name="lyrics_providers_loading">Buscando por provedores de letras…</string>
-    <string name="use_rounded_rect_play_button">Usar botão de play retangular arredondado</string>
+    <string name="use_rounded_rect_play_button">Botão de reprodução retangular arredondado</string>
     <string name="artwork">Arte</string>
     <string name="updates_title">Atualização do app</string>
     <string name="updates_check">Buscar por atualizações</string>
     <string name="updates_checking">Buscando por atualizações…</string>
-    <string name="updates_no_updates">Seu Metrolist está atualizado</string>
+    <string name="updates_no_updates">O Metrolist está atualizado</string>
     <string name="updates_error">Não foi possível buscar por atualizações</string>
     <string name="updates_status_current">Atualizado para o Metrolist %1$s</string>
     <string name="updates_auto_check">Automaticamente buscar por atualizações</string>
-    <string name="updates_notifications">Ativar notificações de atualização</string>
+    <string name="updates_notifications">Notificações de atualização</string>
     <string name="updates_changelogs">Registro de alterações</string>
     <string name="updates_last_check">Última verificação de atualização bem-sucedida</string>
     <string name="updates_pending_title">Atualização pendente</string>
@@ -724,7 +724,7 @@
     <string name="export_format_m3u_description">Arquivo de playlist com links do YouTube Music</string>
     <string name="export_saved">Exportação salva</string>
     <string name="full_screen">Tela cheia</string>
-    <string name="enter_pip" tools:ignore="MissingTranslation">Entrar em Picture-in-Picture</string>
+    <string name="enter_pip" tools:ignore="MissingTranslation">Entrar em picture-in-picture</string>
     <string name="enter_fullscreen" tools:ignore="MissingTranslation">Entrar em tela cheia</string>
     <string name="hidden_item_type_auto">Playlist automática</string>
     <string name="hidden_item_type_other">Outro</string>
@@ -1390,7 +1390,7 @@
     <string name="device_connect_device_type_unknown">Dispositivo desconhecido</string>
     <string name="device_connect_picker_title">Conectar a um dispositivo</string>
     <string name="device_connect_paired">Pareado</string>
-    <string name="device_connect_signed_out_pairing">Sessão encerrada: compare o código de emparelhamento em ambos os dispositivos antes de aprovar.</string>
+    <string name="device_connect_signed_out_pairing">Você não está em uma conta. Compare o código de emparelhamento em ambos os dispositivos antes de aprovar.</string>
     <string name="device_connect_pairing">Pareando…</string>
     <string name="device_connect_waiting_approval">Aguardando aprovação…</string>
     <string name="device_connect_pair_title">Emparelhar com %1$s?</string>
@@ -1830,7 +1830,7 @@
     <string name="wizard_no_models">Nenhum modelo encontrado</string>
     <string name="wizard_multiple_variants">Múltiplas variantes disponíveis</string>
     <string name="equalizer_invalid_profile">Este arquivo não é um perfil de EQ paramétrico</string>
-    <string name="equalizer_autoeq_unavailable">Não foi possível carregar perfis de AutoEQ</string>
+    <string name="equalizer_autoeq_unavailable">Não foi possível carregar os perfis de AutoEQ</string>
     <string name="skip_silence_instant">Pulo de silêncio instantâneo</string>
     <string name="keyboard_shortcuts_sheet">Folha de atalhos do teclado</string>
     <string name="keyboard_shortcuts">Atalhos do teclado</string>
@@ -2064,7 +2064,7 @@
     <string name="bottom_sheet_pane_title">Base inferior</string>
     <string name="lyrics_provider_lrcred_description">Banco de dados com letras sincronizadas por palavras ou linhas, tanto com marcação de tempo como sincronizadas automaticamente.</string>
     <string name="foreign_import_title">Importe de um outro aplicativo</string>
-    <string name="foreign_import_desc">Adicione curtidas, playlists e histórico de reprodução de um backup do InnerTune, OuterTune, ViMusic, RiMusic, Kreate ou SimpMusic. Sua biblioteca atual é mantida.</string>
+    <string name="foreign_import_desc">Adicione curtidas, playlists e histórico de reprodução de um backup do InnerTune, OuterTune, ViMusic, RiMusic, Kreate, SimpMusic ou Prisma. Sua biblioteca atual é mantida.</string>
     <string name="foreign_import_success">Importou %1$d músicas, %2$d curtidas, %3$d playlists e %4$d reproduções</string>
     <string name="foreign_import_unsupported">Esse arquivo não é um backup de um aplicativo de música suportada</string>
     <string name="foreign_import_failed">Importação falhou: %1$s</string>
@@ -2248,4 +2248,23 @@
     <string name="device_connect_peer_details">%1$s\n%2$s</string>
     <string name="listen_together_server_label">%1$s %2$s</string>
     <string name="settings_sound">Som</string>
+    <string name="lyrics_accessibility">Acessibilidade</string>
+    <string name="lyrics_plus_lighter_desc">Realce as letras com uma mistura mais clara em fundos líquidos</string>
+    <string name="lyrics_plus_lighter">Iluminação plus</string>
+    <string name="privacy_diagnostics">Diagnósticos</string>
+    <string name="scrobble_create_account">Criar conta</string>
+    <string name="player_type_classic">Clássico</string>
+    <string name="slider_standard">Padrão</string>
+    <string name="device_connect_account_unresolved">Identificação de conta indisponível. Entre novamente em ambos dispositivos e selecione o mesmo canal do YouTube.</string>
+    <string name="crash_upload_disclosure">Os registros de falhas podem conter informações sensíveis e detalhes da conta. Reveja o registro antes de o enviar para o serviço de colagem público.</string>
+    <string name="crash_uploading">Enviando o registro de falhas…</string>
+    <string name="crash_uploaded">O registro de falhas foi enviado</string>
+    <string name="crash_upload_failed">Não foi possível enviar o registro de falhas. Você ainda o pode compartilhar manualmente.</string>
+    <string name="crash_paste_id">ID da pasta: %1$s</string>
+    <string name="crash_paste_url">URL da pasta: %1$s</string>
+    <string name="crash_report_android_version">Versão do Android: %1$s (SDK %2$d)</string>
+    <string name="crash_report_app_version">Versão do Aplicativo: %1$s (%2$d)</string>
+    <string name="crash_report_device">Dispositivo: %1$s</string>
+    <string name="crash_report_manufacturer">Fabricante: %1$s</string>
+    <string name="crash_report_stacktrace">Traço de pilha:</string>
 </resources>
