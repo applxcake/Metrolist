@@ -45,6 +45,7 @@ import com.metrolist.shared.constants.CanvasEnabledSourcesKey
 import com.metrolist.shared.constants.CastEnabledKey
 import com.metrolist.shared.constants.CollectionCoversKey
 import com.metrolist.shared.constants.CustomShareDomainKey
+import com.metrolist.shared.constants.DefaultOpenTabKey
 import com.metrolist.shared.constants.DeletedPlaylistIdsJsonKey
 import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
@@ -481,7 +482,7 @@ class Settings(
     var queueYouTubeHistoryWhenOffline by preference(false)
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey, "")
     var downloadQueueJson by preference(DownloadQueueJsonKey, "")
-    var defaultOpenTab by preference("HOME")
+    var defaultOpenTab by preference(DefaultOpenTabKey, "HOME")
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
     var showBottomNavLibrary by preference(ShowBottomNavLibraryKey, true)

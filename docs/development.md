@@ -262,6 +262,8 @@ Automatic AI lyric language detection batches up to 40 unique vocals per request
 
 On Android and desktop, the lyrics settings preview uses the current song’s lyrics and playback position, including its timing offset. Pausing freezes the preview; with no current song or no lyrics, it uses the existing Rick Astley sample. Lyrics source rows have a left drag handle that starts on press. Clicking the handle opens the existing move menu for keyboard and accessibility use. The order is saved in the existing provider-order preference.
 
+Appearance settings offer Home, Search, Library, Tracks, Favorites, Artists, Albums and Playlists as launch destinations on Android and desktop. Favorites opens the liked-song collection above Library in the navigation stack. Launching a library filter starts with that filter; navigation restoration within a running session keeps its current destination.
+
 ## Troubleshooting
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.
