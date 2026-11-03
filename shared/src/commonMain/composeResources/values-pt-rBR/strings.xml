@@ -2266,5 +2266,6 @@
     <string name="crash_report_app_version">Versão do Aplicativo: %1$s (%2$d)</string>
     <string name="crash_report_device">Dispositivo: %1$s</string>
     <string name="crash_report_manufacturer">Fabricante: %1$s</string>
-    <string name="crash_report_stacktrace">Traço de pilha:</string>
+    <string name="crash_report_stacktrace">Stacktrace:</string>
+    <string name="move_to_bottom">Mover para o final</string>
 </resources>
