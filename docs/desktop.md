@@ -149,6 +149,8 @@ Manually verify an online and offline check, cached history after restart, autom
 
 ## Native packages
 
+The Arch package recipe in [`aur/`](../aur/) builds the self-contained desktop runtime under `/opt/metrolist`. From this checkout, `make aur-install` builds and installs the package from the local tree; a standalone copy of the recipe fetches the remote Git source for AUR use once the project is public. WebKitGTK 4.1 is required at runtime; building requires JDK 21 and Temurin 25. The recipe accepts `GRADLE` as an executable path for a build wrapper. In a lane checkout, use `GRADLE=/mnt/work/projects/Metrolist-KMP-lanes/bin/gradlew-lane makepkg --nodeps` from `aur/`. Run `bash aur/test-recipe.sh` to check source selection, wrapper failures and package contents without building the app.
+
 ```bash
 ./scripts/build_appimage.sh
 # On macOS

@@ -1,0 +1,20 @@
+pkgbase = metrolist-git
+	pkgdesc = YouTube Music desktop client
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/MetrolistGroup/Metrolist-KMP
+	arch = x86_64
+	license = GPL-3.0-only
+	makedepends = git
+	makedepends = jdk21-openjdk
+	makedepends = jdk25-temurin
+	depends = gtk3
+	depends = webkit2gtk-4.1
+	provides = metrolist
+	conflicts = metrolist
+	source = metrolist-kmp::git+https://github.com/MetrolistGroup/Metrolist-KMP.git#branch=main
+	source = metrolist.desktop
+	sha256sums = SKIP
+	sha256sums = 5cbf85176fa769449ae69056bc33b674e7571d8ae56f70be817e592dc21f3e62
+
+pkgname = metrolist-git
