@@ -1,5 +1,6 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.api.lastfm.LASTFM_PLACEHOLDER_HASH
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.utils.Logger
 import io.ktor.client.HttpClient
@@ -30,6 +31,14 @@ data class LastFmArtistData(
     val scrobbles: String? = null,
     val similarArtists: List<String> = emptyList(),
 )
+
+internal fun mergeLastFmArtistPhotos(vararg sources: List<String>): List<String> =
+    sources
+        .asSequence()
+        .flatten()
+        .filter { it.isNotBlank() && !it.contains(LASTFM_PLACEHOLDER_HASH) }
+        .distinct()
+        .toList()
 
 class AboutArtistViewModel(
     private val artistId: String,
