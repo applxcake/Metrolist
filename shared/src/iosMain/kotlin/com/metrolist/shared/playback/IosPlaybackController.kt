@@ -18,6 +18,7 @@ import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.buildRadioQueueRecommendations
+import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.selectRadioQueueChip
@@ -99,6 +100,7 @@ internal class IosPlaybackController(
     private val audioStorage: IosAudioDownloadManager? = null,
     private val persistenceDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
+    private val videoSongLookup: (suspend (String) -> SongItem?)? = null,
     private val repository: () -> YouTubeRepository = { GlobalYouTubeRepository.instance },
 ) : PlaybackController {
     override val supportsVideoPlayback = true
@@ -898,7 +900,9 @@ internal class IosPlaybackController(
             return
         }
         val song = player.currentSong.value
-        if (song == null || song.id.startsWith("local_")) {
+        if (song == null || song.isLocal || song.isUploaded || song.id.startsWith("local_") ||
+            (!song.isVideoSong && !song.isPodcast && !song.canSwitchToMusicVideo)
+        ) {
             clearVideoMode()
             return
         }
@@ -916,7 +920,10 @@ internal class IosPlaybackController(
                         if (resolvedVideo.videoId == song.id) {
                             song
                         } else {
-                            withContext(Dispatchers.Default) { repository().getSongMetadata(resolvedVideo.videoId) }
+                            withContext(Dispatchers.Default) {
+                                videoSongLookup?.invoke(resolvedVideo.videoId)
+                                    ?: repository().getSongMetadata(resolvedVideo.videoId)
+                            }
                         } ?: return@launch
                     val resource =
                         withContext(Dispatchers.Default) {

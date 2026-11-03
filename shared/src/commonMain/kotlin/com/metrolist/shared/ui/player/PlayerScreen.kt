@@ -502,7 +502,9 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(SleepTimerState()) }
     val isPlayerConnected by playerConnection?.isConnected?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(false) }
-    val videoPlaybackResource by playerConnection?.videoPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+    val videoPlaybackResource by playerConnection?.videoPlaybackResource?.collectWhilePlayerActive(
+        isPlayerContentVisible && isScreenVisible,
+    )
         ?: remember { mutableStateOf(null) }
 
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -527,6 +529,8 @@ fun PlayerScreen(
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                 songId = currentSong?.id,
                 musicVideoType = currentSong?.musicVideoType,
+                isLocalSong = currentSong?.isLocal == true,
+                isUploadedSong = currentSong?.isUploaded == true,
             )
 
     var showPlayerMenu by remember { mutableStateOf(false) }

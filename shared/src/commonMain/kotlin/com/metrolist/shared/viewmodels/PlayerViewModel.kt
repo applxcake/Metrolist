@@ -264,6 +264,7 @@ class PlayerViewModel(
                                 isExplicit = it.isExplicit,
                                 explicitness = it.artworkExplicitness,
                                 isUploaded = it.isUploaded,
+                                isLocal = it.isLocal,
                                 isVideoSong = it.isVideoSong,
                                 musicVideoType = it.musicVideoType,
                                 isLiked = isSongLiked,
@@ -2046,6 +2047,7 @@ class PlayerViewModel(
         val isExplicit: Boolean = false,
         val explicitness: Boolean? = null,
         val isUploaded: Boolean = false,
+        val isLocal: Boolean = false,
         val isVideoSong: Boolean = false,
         val musicVideoType: String? = null,
         val isLiked: Boolean = false,
@@ -2072,6 +2074,7 @@ class PlayerViewModel(
                 duration = duration?.div(1000L),
                 isExplicit = isExplicit,
                 isUploaded = isUploaded,
+                isLocal = isLocal,
                 musicVideoType = musicVideoType,
                 explicitness = explicitness,
             )
