@@ -689,7 +689,7 @@ fun AutoPlaylistScreen(
                             when (currentType) {
                                 "liked" -> ({ showCollectionMenu = true })
                                 "downloaded", "cached" -> ({ showClearConfirmation = true })
-                                "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) })
+                                "uploaded" -> ({ uploadLauncher.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) })
                                 else -> null
                             }
                         if (action != null) {

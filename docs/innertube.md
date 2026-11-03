@@ -57,6 +57,8 @@ Playlist imports disable offline search fallback and report exhausted search fai
 
 ## Uploads and playback
 
+Android and desktop accept MP3, M4A, WMA, FLAC, OGG and Ogg Opus (`.opus`) uploads. The desktop picker uses the shared extension list; Android also accepts the `application/ogg` MIME type. YouTube Music's [web uploader](https://music.youtube.com/) accepts `audio/ogg`, the MIME type for [Ogg Opus](https://www.rfc-editor.org/rfc/rfc7845#section-9). Its [documented upload formats](https://support.google.com/youtubemusic/answer/9716522) and current web uploader exclude WAV. WAV and other unsupported files show a localized error asking the user to convert them before uploading; Metrolist does not transcode them. Format rejection must not open the file stream or send an upload request.
+
 Upload library loading uses authenticated `FEmusic_library_privately_owned_tracks`, independent of the general browse-login preference. Load every upload continuation before treating the result as complete. HTTP failures or account changes must not become successful empty lists.
 
 Library reconciliation removes absent uploads after two complete authenticated refreshes, including stale entries left by older syncs. It clears library membership, not the song, upload playback metadata, downloads, likes, history or local playlist entries. Offline upload lists require library membership. Albums and artists retain the existing tracked-bookmark reconciliation; local-only entries are preserved. Failed, cyclic, ambiguous or unrecognized upload continuations cannot confirm removals.

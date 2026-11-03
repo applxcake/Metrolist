@@ -50,6 +50,7 @@ import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.ui.components.SongSwipeActions
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
@@ -476,7 +477,7 @@ private fun launchCollectionMutation(action: suspend () -> Unit) {
 
 private fun chooseUploadAudioFile(description: String): File? {
     val chooser = JFileChooser()
-    chooser.fileFilter = FileNameExtensionFilter(description, "mp3", "m4a", "wma", "flac", "ogg")
+    chooser.fileFilter = FileNameExtensionFilter(description, *YouTubeRepository.SUPPORTED_UPLOAD_EXTENSIONS.toTypedArray())
     return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
 }
 

@@ -10,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import io.ktor.http.parseQueryString
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.toByteArray
@@ -24,51 +25,63 @@ class UploadValidationTest {
     @Test
     fun uploadStreamsContentToTheSelectedAccountBeforeReportingSuccess() =
         runBlocking {
-            val content = byteArrayOf(1, 2, 3, 4)
-            var requests = 0
-            var contentOpened = false
-            val client =
-                HttpClient(
-                    MockEngine { request ->
-                        requests++
-                        assertEquals("2", request.headers["X-Goog-AuthUser"])
-                        assertTrue(request.headers[HttpHeaders.Authorization].orEmpty().startsWith("SAPISIDHASH "))
-                        if (requests == 1) {
-                            assertEquals("2", request.url.parameters["authuser"])
-                            assertEquals("start", request.headers["X-Goog-Upload-Command"])
-                            assertEquals(content.size.toString(), request.headers["X-Goog-Upload-Header-Content-Length"])
-                            assertFalse(contentOpened)
-                            respond(
-                                "",
-                                headers = headersOf("X-Goog-Upload-URL", "https://upload.youtube.com/?upload_id=session"),
-                            )
-                        } else {
-                            assertEquals("session", request.url.parameters["upload_id"])
-                            assertEquals("upload, finalize", request.headers["X-Goog-Upload-Command"])
-                            val body = request.body as OutgoingContent.ReadChannelContent
-                            assertEquals(content.size.toLong(), body.contentLength)
-                            assertContentEquals(content, body.readFrom().toByteArray())
-                            respond("", headers = headersOf("X-Goog-Upload-Status", "final"))
-                        }
-                    },
-                )
-            val tube =
-                InnerTube(client, retryDelay = {}).apply {
-                    cookie = "SAPISID=session"
-                    authUser = "2"
-                }
-            try {
-                val result =
-                    YouTubeRepository(tube).uploadSong("song.mp3", content.size.toLong()) {
-                        contentOpened = true
-                        ByteReadChannel(content)
+            for (fileName in listOf(
+                "song.mp3",
+                "song.m4a",
+                "song.wma",
+                "song.flac",
+                "song.ogg",
+                "song.opus",
+                "SONG.OPUS",
+                "mix.song.OpUs",
+            )) {
+                val content = byteArrayOf(1, 2, 3, 4)
+                var requests = 0
+                var contentOpened = false
+                val client =
+                    HttpClient(
+                        MockEngine { request ->
+                            requests++
+                            assertEquals("2", request.headers["X-Goog-AuthUser"])
+                            assertTrue(request.headers[HttpHeaders.Authorization].orEmpty().startsWith("SAPISIDHASH "))
+                            if (requests == 1) {
+                                assertEquals("2", request.url.parameters["authuser"])
+                                assertEquals("start", request.headers["X-Goog-Upload-Command"])
+                                assertEquals(fileName, parseQueryString(request.body.toByteArray().decodeToString())["filename"])
+                                assertEquals(content.size.toString(), request.headers["X-Goog-Upload-Header-Content-Length"])
+                                assertFalse(contentOpened)
+                                respond(
+                                    "",
+                                    headers = headersOf("X-Goog-Upload-URL", "https://upload.youtube.com/?upload_id=session"),
+                                )
+                            } else {
+                                assertEquals("session", request.url.parameters["upload_id"])
+                                assertEquals("upload, finalize", request.headers["X-Goog-Upload-Command"])
+                                val body = request.body as OutgoingContent.ReadChannelContent
+                                assertEquals(content.size.toLong(), body.contentLength)
+                                assertContentEquals(content, body.readFrom().toByteArray())
+                                respond("", headers = headersOf("X-Goog-Upload-Status", "final"))
+                            }
+                        },
+                    )
+                val tube =
+                    InnerTube(client, retryDelay = {}).apply {
+                        cookie = "SAPISID=session"
+                        authUser = "2"
                     }
-                assertTrue(result.success)
-                assertTrue(contentOpened)
-                assertEquals(2, requests)
-            } finally {
-                tube.close()
-                client.close()
+                try {
+                    val result =
+                        YouTubeRepository(tube).uploadSong(fileName, content.size.toLong()) {
+                            contentOpened = true
+                            ByteReadChannel(content)
+                        }
+                    assertTrue(result.success)
+                    assertTrue(contentOpened)
+                    assertEquals(2, requests)
+                } finally {
+                    tube.close()
+                    client.close()
+                }
             }
         }
 
@@ -170,12 +183,16 @@ class UploadValidationTest {
                 suspend fun failure(
                     name: String,
                     size: Long,
-                ) = repository.uploadSong(name, size) { ByteReadChannel.Empty }.failure
+                ) = repository.uploadSong(name, size) { error("Invalid uploads must not open content") }.failure
                 assertEquals(UploadFailure.SIGN_IN_REQUIRED, failure("song.mp3", 10))
                 tube.cookie = "SAPISID=session"
-                assertEquals(UploadFailure.UNSUPPORTED_TYPE, failure("song.txt", 10))
+                for (fileName in listOf("song.wav", "SONG.WAV", "song.opus.wav", "song.txt", "song")) {
+                    assertEquals(UploadFailure.UNSUPPORTED_TYPE, failure(fileName, 10), fileName)
+                }
                 assertEquals(UploadFailure.EMPTY_FILE, failure("song.mp3", 0))
                 assertEquals(UploadFailure.TOO_LARGE, failure("song.mp3", 300L * 1024 * 1024))
+                assertEquals(UploadFailure.EMPTY_FILE, failure("song.opus", 0))
+                assertEquals(UploadFailure.TOO_LARGE, failure("song.opus", 300L * 1024 * 1024))
             } finally {
                 tube.close()
                 client.close()

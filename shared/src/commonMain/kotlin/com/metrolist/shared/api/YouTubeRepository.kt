@@ -287,7 +287,7 @@ class YouTubeRepository(
         private const val HTTP_CONFLICT = 409
         private const val UPLOAD_PROCESSING_POLLS = 12
         private val UPLOAD_PROCESSING_POLL_INTERVAL = 10.seconds
-        private val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg")
+        val SUPPORTED_UPLOAD_EXTENSIONS = setOf("mp3", "m4a", "wma", "flac", "ogg", "opus")
     }
 
     class PlaybackTrackingSession internal constructor(
