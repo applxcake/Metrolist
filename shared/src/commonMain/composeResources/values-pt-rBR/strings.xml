@@ -903,7 +903,7 @@
     <string name="statistics_lifetime">Todo o tempo</string>
     <string name="statistics_listening_habits">Hábitos de escuta</string>
     <string name="statistics_overview">Visão geral</string>
-    <string name="statistics_period_summary">Em %1$s você escutou %2$s, %3$s.</string>
+    <string name="statistics_period_summary">Em %1$s você ouviu %2$s por %3$s.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="statistics_refresh">Atualizar estatísticas</string>
     <string name="statistics_time">Tempo</string>
@@ -1081,10 +1081,10 @@
     <string name="prevent_duplicate_tracks_in_queue">Prevenir duplicações de faixas na fila</string>
     <string name="prevent_duplicate_tracks_in_queue_desc">Ao adicionar uma faixa à fila, remova-a da posição anterior se já estiver presente</string>
     <string name="skip_silence_desc">Avança rapidamente as partes silenciosas das músicas</string>
-    <string name="token_login_title">Início de sessão avançado</string>
+    <string name="token_login_title">Token de login</string>
     <string name="token_login_show_token">Mostrar token</string>
-    <string name="token_login_sensitive_warning_title">Dados sensíveis</string>
-    <string name="token_adv_login_description">Use isso apenas se o login padrão do YouTube não funcionar. Cole um token InnerTube completo para fazer login ou substituir o token salvo neste dispositivo.</string>
+    <string name="token_login_sensitive_warning_title">Este token contém dados sensíveis.</string>
+    <string name="token_adv_login_description">Este é um método de login avançado. Como alternativa ao portal web, você pode inserir ou atualizar seu token de login diretamente aqui.\nPor exemplo, isso pode acelerar o login em múltiplos dispositivos.\nObserve que qualquer formato de token inválido que o aplicativo não conseguir analisar não será aceito.\n\nNão compartilhe o token.</string>
     <string name="token_login_error_missing_auth_cookie">O cookie está faltando os campos de autorização SAPISID/APISID. Certifique-se de que copiou o cookie completo.</string>
     <string name="account_picker_title">Escolha um canal do YouTube</string>
     <string name="account_picker_subtitle">Essa conta do Google possui múltiplos canais. Escolha o que você queira usar.</string>
@@ -2268,4 +2268,8 @@
     <string name="crash_report_manufacturer">Fabricante: %1$s</string>
     <string name="crash_report_stacktrace">Stacktrace:</string>
     <string name="move_to_bottom">Mover para o final</string>
+    <string name="move_to_top">Mover para o topo</string>
+    <string name="playback_error_message">Erro de reprodução: %1$s</string>
+    <string name="playback_unable_to_play_queued_track">Não é possível reproduzir esta faixa na fila.</string>
+    <string name="token_login_sensitive_warning_generic">NÃO compartilhe o token.</string>
 </resources>
