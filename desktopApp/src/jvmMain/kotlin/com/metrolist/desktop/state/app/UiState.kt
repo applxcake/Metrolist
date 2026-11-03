@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.state.playback.PlayerState
+import com.metrolist.desktop.update.GitHubDesktopRelease
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
@@ -42,7 +43,9 @@ object UiState {
     var updateCheckFailed by mutableStateOf(false)
     var hasCheckedForUpdates by mutableStateOf(false)
     var createPlaylistRequested by mutableStateOf(false)
-    var availableUpdate by mutableStateOf<String?>(null)
+    var updateReleases by mutableStateOf<List<GitHubDesktopRelease>>(emptyList())
+    var availableUpdate by mutableStateOf<GitHubDesktopRelease?>(null)
+    var canInstallUpdate by mutableStateOf(false)
     var isDownloadingUpdate by mutableStateOf(false)
     var updateDownloadError by mutableStateOf<String?>(null)
     var updateManagerStarted by mutableStateOf(false)

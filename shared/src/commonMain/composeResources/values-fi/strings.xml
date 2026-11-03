@@ -1473,8 +1473,6 @@
         <item quantity="one">Haluatko poistaa %1$d kappaleen tältä laitteelta?</item>
         <item quantity="other">Haluatko poistaa %1$d kappaletta tältä laitteelta?</item>
     </plurals>
-    <string name="check_for_updates">Hae päivityksiä</string>
-    <string name="check_for_updates_desc">Hakee uusia päivityksiä automaattisesti</string>
     <string name="server_logs">Palvelimen lokit</string>
     <string name="server_logs_desc">Virheenkorjaustiedot ja yhteyden lokit</string>
     <string name="username_to_block">Estettävä käyttäjänimi</string>
@@ -1624,11 +1622,9 @@
     <string name="lastfm_login_session_invalid">Virheellinen vastaus istuntoon</string>
     <string name="listenbrainz_description">Yhdistä ListenBrainz ja säädä scrobblaamisen asetuksia.</string>
     <string name="listenbrainz_connected_as">Yhdistetty profiililla %1$s</string>
-    <string name="update_settings">Päivitysasetukset</string>
     <string name="update_downloading_manager">Ladataan päivittäjää</string>
     <string name="update_failed">Päivitys epäonnistui</string>
     <string name="update_available">Päivitys saatavilla</string>
-    <string name="update_version_available">Versio %1$s on saatavilla</string>
     <string name="listenbrainz_connect_failed">Yhdistäminen epäonnistui</string>
     <string name="monthly_audience_short">kuukausittainen yleisö</string>
     <string name="artist_actions">Artistin toiminnot</string>

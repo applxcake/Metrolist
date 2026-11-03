@@ -1420,8 +1420,6 @@
         <item quantity="one">%1$d Song von diesem Gerät entfernen?</item>
         <item quantity="other">%1$d Songs von diesem Gerät entfernen?</item>
     </plurals>
-    <string name="check_for_updates">Nach Updates suchen</string>
-    <string name="check_for_updates_desc">Überprüft automatisch auf neue App-Versionen</string>
     <string name="server_logs">Serverprotokolle</string>
     <string name="server_logs_desc">Debug- und Verbindungsprotokolle</string>
     <string name="username_to_block">Zu blockierender Benutzername</string>
@@ -1572,11 +1570,9 @@
     <string name="lastfm_login_session_invalid">Ungültige Sitzungsantwort</string>
     <string name="listenbrainz_description">ListenBrainz verbinden und Scrobble-Verhalten anpassen</string>
     <string name="listenbrainz_connected_as">Verbunden als %1$s</string>
-    <string name="update_settings">Update-Einstellungen</string>
     <string name="update_downloading_manager">Update-Manager wird heruntergeladen</string>
     <string name="update_failed">Update fehlgeschlagen</string>
     <string name="update_available">Update verfügbar</string>
-    <string name="update_version_available">Version %1$s ist verfügbar</string>
     <string name="listenbrainz_connect_failed">Verbindung fehlgeschlagen</string>
     <string name="monthly_audience_short">Monatliche Zuhörer</string>
     <string name="top_tracks">Top-Songs</string>

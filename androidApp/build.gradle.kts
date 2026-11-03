@@ -422,9 +422,6 @@ dependencies {
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)
     implementation(libs.okhttp)
-    implementation(libs.markdown.renderer)
-    implementation(libs.markdown.renderer.m3)
-    implementation(libs.markdown.renderer.coil3)
     implementation(libs.splashscreen)
 
     releaseImplementation(libs.sentry.android.ndk)

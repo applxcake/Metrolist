@@ -1448,8 +1448,6 @@
         <item quantity="other">Suprimir %1$d cançons d\u0027aquest dispositiu?</item>
         <item quantity="many">Suprimir %1$d cançons d\u0027aquest dispositiu?</item>
     </plurals>
-    <string name="check_for_updates">Comprovant actualitzacions…</string>
-    <string name="check_for_updates_desc">Comprova automàticament noves versions de l\u0027aplicació</string>
     <string name="server_logs">Registres del servidor</string>
     <string name="server_logs_desc">Registres de depuració i connexió</string>
     <string name="username_to_block">Nom d\u0027usuari a bloquejar</string>
@@ -1601,11 +1599,9 @@
     <string name="lastfm_login_session_invalid">Resposta de sessió invàlida</string>
     <string name="listenbrainz_description">Connecta ListenBrainz i ajusta el comportament de scrobble.</string>
     <string name="listenbrainz_connected_as">Connectat com a %1$s</string>
-    <string name="update_settings">Actualitzar configuració</string>
     <string name="update_downloading_manager">S\u0027està baixant el gestor d\u0027actualitzacions</string>
     <string name="update_failed">L\u0027actualització ha fallat</string>
     <string name="update_available">Actualització disponible</string>
-    <string name="update_version_available">Versió %1$s està disponible</string>
     <string name="listenbrainz_connect_failed">Connexió fallida</string>
     <string name="monthly_audience_short">audiència mensual</string>
     <string name="top_tracks">Pistes destacades</string>

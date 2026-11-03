@@ -1500,8 +1500,6 @@
         <item quantity="many">Удалить %1$d песен с этого устройства?</item>
         <item quantity="other">Удалить %1$d песен с этого устройства?</item>
     </plurals>
-    <string name="check_for_updates">Проверить на наличие обновлений</string>
-    <string name="check_for_updates_desc">Автоматически проверяет на наличие новых версий приложения</string>
     <string name="server_logs">Логи сервера</string>
     <string name="server_logs_desc">Логи отладки и подключения</string>
     <string name="username_to_block">Имя пользователя для блокировки</string>
@@ -1654,11 +1652,9 @@
     <string name="lastfm_login_session_invalid">Недействительный ответ сессии</string>
     <string name="listenbrainz_description">Подключите ListenBrainz и настройте поведение скробблинга.</string>
     <string name="listenbrainz_connected_as">Подключено как %1$s</string>
-    <string name="update_settings">Настройки обновления</string>
     <string name="update_downloading_manager">Загрузка менеджера обновлений</string>
     <string name="update_failed">Обновление провалено</string>
     <string name="update_available">Доступно обновление</string>
-    <string name="update_version_available">Версия %1$s доступна</string>
     <string name="listenbrainz_connect_failed">Ошибка подключения</string>
     <string name="monthly_audience_short">ежемесячной аудитории</string>
     <string name="top_tracks">Топ треки</string>

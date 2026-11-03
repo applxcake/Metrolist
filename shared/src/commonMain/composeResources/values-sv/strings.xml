@@ -1360,8 +1360,6 @@
         <item quantity="one">Ta bort %1$d sång från denna enhet?</item>
         <item quantity="other">Ta bort %1$d sånger från denna enhet?</item>
     </plurals>
-    <string name="check_for_updates">Kolla efter uppdateringar</string>
-    <string name="check_for_updates_desc">Kolla automatiskt efter nya appversioner</string>
     <string name="username_to_block">Användarnamn att blockera</string>
     <string name="create_backup">Skapa säkerhetskopia</string>
     <string name="delete_playlist_confirm">Ta bort spellista?</string>

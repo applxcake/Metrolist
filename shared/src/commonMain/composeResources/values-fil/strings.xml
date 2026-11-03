@@ -1417,8 +1417,6 @@
         <item quantity="one">Burahin ang %1$d kanta sa device na ito?</item>
         <item quantity="other">Burahin ang %1$d na kanta sa device na ito?</item>
     </plurals>
-    <string name="check_for_updates">I-check kung may update</string>
-    <string name="check_for_updates_desc">Awtomatikong naghahanap ng mga bagong version ng app</string>
     <string name="server_logs">Mga log ng server</string>
     <string name="server_logs_desc">Mga log ng pag-debug at koneksyon</string>
     <string name="username_to_block">Username na ibo-block</string>
@@ -1568,11 +1566,9 @@
     <string name="lastfm_login_session_invalid">Hindi valid ang tugon ng session</string>
     <string name="listenbrainz_description">Ikonekta ang ListenBrainz at ayusin ang mga setting ng scrobble.</string>
     <string name="listenbrainz_connected_as">Nakakonekta bilang %1$s</string>
-    <string name="update_settings">Mga setting ng update</string>
     <string name="update_downloading_manager">Nagda-download ng update manager</string>
     <string name="update_failed">Nabigo ang pag-update</string>
     <string name="update_available">May update</string>
-    <string name="update_version_available">Available na ang bersyon %1$s</string>
     <string name="listenbrainz_connect_failed">Nabigo ang koneksyon</string>
     <string name="monthly_audience_short">buwanang madla</string>
     <string name="artist_actions">Mga aksyon ng artist</string>

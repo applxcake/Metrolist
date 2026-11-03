@@ -1510,8 +1510,6 @@
         <item quantity="many">Rimuovere %1$d brani da questo dispositivo?</item>
         <item quantity="other">Rimuovere %1$d brani da questo dispositivo?</item>
     </plurals>
-    <string name="check_for_updates">Cerca aggiornamenti</string>
-    <string name="check_for_updates_desc">Controlla automaticamente la presenza di nuovi aggiornamenti per l\u0027app</string>
     <string name="server_logs">Registri dei server</string>
     <string name="server_logs_desc">Logs di debug e connessione</string>
     <string name="username_to_block">Username da bloccare</string>
@@ -1654,7 +1652,6 @@
     <string name="lastfm_login_session_invalid">Risposta della sessione non valida</string>
     <string name="listenbrainz_description">Connettiti a ListenBrainz e imposta le opzioni di scrobbling</string>
     <string name="listenbrainz_connected_as">Connesso come %1$s</string>
-    <string name="update_settings">Impostazioni aggiornamenti</string>
     <string name="update_failed">Aggiornamento non riuscito</string>
     <string name="listenbrainz_connect_failed">Connessione non riuscita</string>
     <string name="upload_failed_simple">Caricamento non riuscito.</string>
@@ -1674,7 +1671,6 @@
     <string name="import_error_load_failed">Errore caricamento playlist: %1$s</string>
     <string name="import_error_generic">Importazione non riuscita</string>
     <string name="update_available">Aggiornamento disponibile</string>
-    <string name="update_version_available">Versione %1$s disponibile</string>
     <string name="monthly_audience_short">ascoltatori mensili</string>
     <string name="artist_actions">Azioni artista</string>
     <string name="create_playlist_dialog_title">Crea playlist</string>

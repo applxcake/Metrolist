@@ -1652,8 +1652,6 @@
     <string name="settings_history_playlists">Playlists do histórico de reprodução</string>
     <string name="restore_replaces_data">Isso substitui suas configurações atuais, credenciais, contas e dados da biblioteca. O Metrolist será reiniciado automaticamente.</string>
     <string name="settings_history_playlists_desc">Cria playlists semanais e mensais usando seu histórico de reprodução. Elas atualizam automaticamente e aparecem na sua biblioteca.</string>
-    <string name="check_for_updates">Verificar atualizações</string>
-    <string name="check_for_updates_desc">Busca automaticamente por novas versões do aplicativo</string>
     <string name="history_playlist_weekly">Músicas mais tocadas da semana</string>
     <string name="history_playlist_monthly">Músicas mais tocadas do mês</string>
     <string name="seek_feedback_seconds">%1$d s</string>
@@ -1691,11 +1689,9 @@
     <string name="lastfm_login_session_invalid">Resposta de sessão inválida</string>
     <string name="listenbrainz_description">Conecte o ListenBrainz e ajuste o comportamento do scrobble</string>
     <string name="listenbrainz_connected_as">Conectado como %1$s</string>
-    <string name="update_settings">Configurações de atualização</string>
     <string name="update_downloading_manager">Baixando o gerenciador de atualização</string>
     <string name="update_failed">A atualização falhou</string>
     <string name="update_available">Atualização disponível</string>
-    <string name="update_version_available">A versão %1$s está disponível</string>
     <string name="skip_silence_instant_desc">Depois de 2 segundos de silêncio, avança até 15 segundos. Pode pular áudio de volume baixo.</string>
     <string name="listenbrainz_connect_failed">Conexão falhou</string>
     <string name="artist_actions">Ações do artista</string>

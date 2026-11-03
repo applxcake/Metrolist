@@ -1142,8 +1142,6 @@
     <plurals name="remove_songs_from_device_confirm">
         <item quantity="other">Hapus %1$d lagu dari perangkat ini?</item>
     </plurals>
-    <string name="check_for_updates">Cek perbaruan</string>
-    <string name="check_for_updates_desc">Otomatis cek versi aplikasi</string>
     <string name="import_error_details_title">Detail &amp; kesalahan impor</string>
     <string name="video_stats_close">[x]</string>
     <string name="import_amazon_selected_count">%1$d dipilih</string>
@@ -1292,7 +1290,6 @@
     <string name="go_back">Kembali</string>
     <string name="finish">Selesai</string>
     <string name="onboarding_restore_backup">Pulihkan dari cadangan</string>
-    <string name="update_version_available">Versi %1$s tersedia</string>
     <string name="clear_search">Hapus pencarian</string>
     <string name="uploaded_songs_empty_hint">Lagu yang Anda unggah ke YouTube Music akan ditampilkan di sini.</string>
     <string name="upload_action">Unggah</string>

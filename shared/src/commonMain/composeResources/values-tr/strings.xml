@@ -1427,8 +1427,6 @@
         <item quantity="one">%1$d şarkı bu cihazdan kaldırılsın mı?</item>
         <item quantity="other">%1$d şarkı bu cihazdan kaldırılsın mı?</item>
     </plurals>
-    <string name="check_for_updates">Güncellemeleri kontrol et</string>
-    <string name="check_for_updates_desc">Yeni uygulama sürümlerini otomatik olarak denetler</string>
     <string name="server_logs">Sunucu günlükleri</string>
     <string name="server_logs_desc">Hata ayıklama ve bağlantı günlükleri</string>
     <string name="username_to_block">Engellenecek kullanıcı adı</string>
@@ -1582,11 +1580,9 @@
     <string name="lastfm_login_session_invalid">Geçersiz oturum yanıtı</string>
     <string name="listenbrainz_description">ListenBrainz’i bağlayın ve scrobble davranışını özelleştirin.</string>
     <string name="listenbrainz_connected_as">%1$s olarak bağlandı</string>
-    <string name="update_settings">Güncelleme ayarları</string>
     <string name="update_downloading_manager">Güncelleme yöneticisi indiriliyor</string>
     <string name="update_failed">Güncelleme başarısız oldu</string>
     <string name="update_available">Güncelleme mevcut</string>
-    <string name="update_version_available">%1$s sürümü mevcut</string>
     <string name="listenbrainz_connect_failed">Bağlantı başarısız</string>
     <string name="monthly_audience_short">aylık dinleyici</string>
     <string name="top_tracks">Popüler parçalar</string>

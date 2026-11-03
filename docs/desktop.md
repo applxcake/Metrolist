@@ -131,7 +131,11 @@ Other distributions need equivalent development packages for building and runtim
 
 ## Updates
 
-Windows installations managed by the installer can check for updates automatically or from Settings. Check failures show a retry action; download diagnostics go to the application log. Linux and macOS show the installed version and a link to releases instead of an inactive automatic-update switch.
+All desktop platforms check the public GitHub release list, including numbered prereleases, automatically at startup when enabled and at least an hour after the previous attempt. Settings also provides a manual check, the installed version, the last successful check, cached release history and release notes. Failed checks retain cached notes and pending updates and show a retry action. The update-notification preference controls an in-app snackbar for a newly discovered version, with an action to open Updates settings. Desktop does not expose Android's system notification settings or an update-channel selector.
+
+Registered Windows installations download and verify the stable release installer before handing off and closing the app. Settings shows download progress and cancellation; failures allow retry and write diagnostics to the application log. Portable installations, other operating systems and prereleases open the release page. Cancellation removes the partial download, and checks cannot replace an active download. Release notes and version information use the same shared components as Android.
+
+Manually verify an online and offline check, cached history after restart, automatic checks disabled, notification opt-out, release-note links and long notes at narrow widths. On registered Windows, verify progress, cancellation, retry and installer handoff. On portable Windows, Linux and macOS, verify the download action opens the selected release page without starting an installer.
 
 ## Native packages
 

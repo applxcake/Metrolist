@@ -1501,8 +1501,6 @@
         <item quantity="many">Usunąć %1$d utworów z tego urządzenia?</item>
         <item quantity="other">Usunąć %1$d utworów z tego urządzenia?</item>
     </plurals>
-    <string name="check_for_updates">Sprawdź aktualizacje</string>
-    <string name="check_for_updates_desc">Automatycznie sprawdza dostępność nowych wersji aplikacji</string>
     <string name="server_logs">Logi serwera</string>
     <string name="server_logs_desc">Dzienniki debugowania i połączeń</string>
     <string name="username_to_block">Nazwa użytkownika do zablokowania</string>
@@ -1655,11 +1653,9 @@
     <string name="lastfm_login_session_invalid">Nieprawidłowa odpowiedź sesji</string>
     <string name="listenbrainz_description">Połącz z ListenBrainz i dostosuj ustawienia scrobblowania</string>
     <string name="listenbrainz_connected_as">Połączono jako %1$s</string>
-    <string name="update_settings">Ustawienia aktualizacji</string>
     <string name="update_downloading_manager">Pobieranie menedżera aktualizacji</string>
     <string name="update_failed">Aktualizacja nie powiodła się</string>
     <string name="update_available">Dostępna aktualizacja</string>
-    <string name="update_version_available">Wersja %1$s jest dostępna</string>
     <string name="listenbrainz_connect_failed">Błąd połączenia</string>
     <string name="monthly_audience_short">miesięczni słuchacze</string>
     <string name="top_tracks">Najpopularniejsze utwory</string>

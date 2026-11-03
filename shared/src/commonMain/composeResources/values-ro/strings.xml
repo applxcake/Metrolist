@@ -1458,8 +1458,6 @@
         <item quantity="few">Elimini %1$d melodii de pe acest dispozitiv?</item>
         <item quantity="other">Elimini %1$d de melodii de pe acest dispozitiv?</item>
     </plurals>
-    <string name="check_for_updates">Verifică pentru actualizări</string>
-    <string name="check_for_updates_desc">Verifică automat pentru versiuni noi ale aplicației</string>
     <string name="server_logs">Jurnale server</string>
     <string name="server_logs_desc">Jurnale pentru depanare și conexiune</string>
     <string name="username_to_block">Nume de utilizator de blocat</string>
@@ -1614,11 +1612,9 @@
     <string name="lastfm_login_session_invalid">Răspuns sesiune nevalid</string>
     <string name="listenbrainz_description">Conectează ListenBrainz și ajustează comportamentul scrobbling-ului</string>
     <string name="listenbrainz_connected_as">Conectat ca %1$s</string>
-    <string name="update_settings">Setări pentru actualizări</string>
     <string name="update_downloading_manager">Se descarcă managerul de actualizări</string>
     <string name="update_failed">Actualizarea a eșuat</string>
     <string name="update_available">Actualizare disponibilă</string>
-    <string name="update_version_available">Versiunea %1$s este disponibilă</string>
     <string name="listenbrainz_connect_failed">Conectarea a eșuat</string>
     <string name="monthly_audience_short">audiență lunară</string>
     <string name="top_tracks">Piese de top</string>

@@ -170,9 +170,9 @@ fun AccountMenu(onDismiss: () -> Unit) {
                         )
                         Text(
                             if (UiState.isDownloadingUpdate) {
-                                stringResource(Res.string.account_downloading_update, pendingUpdate)
+                                stringResource(Res.string.account_downloading_update, pendingUpdate.version)
                             } else {
-                                stringResource(Res.string.account_update_available, pendingUpdate)
+                                stringResource(Res.string.account_update_available, pendingUpdate.version)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = colorScheme.primary,

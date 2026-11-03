@@ -1076,8 +1076,6 @@
     <string name="import_paste_amazon_prompt">Collez un lien Amazon Music</string>
     <string name="import_provider_file">Fichier</string>
     <string name="import_provider_file_desc">Importez un fichier de playlist (CSV, TSV, M3U, M3U8, JSON)</string>
-    <string name="check_for_updates">Rechercher des mises à jour</string>
-    <string name="check_for_updates_desc">Recherche automatiquement les nouvelles versions de l\u0027application</string>
     <string name="device_has_no_microphone">Cet appareil ne dispose pas de microphone.</string>
     <string name="discord_unknown_album">Album inconnu</string>
     <string name="download_not_found">Téléchargements introuvables</string>
@@ -1860,7 +1858,6 @@
     <string name="update_downloading_manager">Téléchargement du gestionnaire de mises à jour</string>
     <string name="update_failed">Échec de la mise à jour</string>
     <string name="update_available">Mise à jour disponible</string>
-    <string name="update_version_available">La version %1$s est disponible</string>
     <string name="monthly_audience_short">auditeurs mensuels</string>
     <string name="artist_actions">Actions liées à l\u0027artiste</string>
     <string name="uploaded_songs_empty_hint">Les titres que vous téléversez vers YouTube Music apparaîtront ici.</string>
@@ -2008,7 +2005,6 @@
     <string name="clear_search">Effacer la recherche</string>
     <string name="follow_agent_positioning_hints">Suivre les indications de position des agents</string>
     <string name="lastfm_login_session_invalid">Réponse de session incorrecte</string>
-    <string name="update_settings">Paramètres de mise à jour</string>
     <string name="video_stats_position_vol">Position / Vol</string>
     <string name="lyrics_share_auto_fit">Rétablir l\u0027ajustement automatique</string>
     <string name="cd_playback_position">Position du lecteur</string>

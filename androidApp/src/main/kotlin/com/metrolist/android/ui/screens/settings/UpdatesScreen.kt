@@ -13,14 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,11 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -94,9 +89,10 @@ import com.metrolist.shared.generated.resources.updates_retry
 import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
-import com.metrolist.shared.generated.resources.updates_version
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
+import com.metrolist.shared.ui.update.GitHubMarkdown
+import com.metrolist.shared.ui.update.UpdateInfo
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -485,62 +481,6 @@ fun UpdateDetailsScreen(
                 GitHubMarkdown(release.body.orEmpty())
             }
         }
-    }
-}
-
-@Composable
-private fun UpdateInfo(
-    version: String,
-    details: List<Pair<String, String>>,
-) {
-    val outer = 24.dp
-    val inner = 4.dp
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        InfoTile(
-            label = stringResource(Res.string.updates_version),
-            value = version,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            details.forEachIndexed { index, (label, value) ->
-                InfoTile(
-                    label = label,
-                    value = value,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    shape =
-                        RoundedCornerShape(
-                            topStart = inner,
-                            topEnd = inner,
-                            bottomStart = if (index == 0) outer else inner,
-                            bottomEnd = if (index == details.lastIndex) outer else inner,
-                        ),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoTile(
-    label: String,
-    value: String,
-    containerColor: Color,
-    contentColor: Color,
-    shape: RoundedCornerShape,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.background(containerColor, shape).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = contentColor)
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
-            color = contentColor,
-        )
     }
 }
 

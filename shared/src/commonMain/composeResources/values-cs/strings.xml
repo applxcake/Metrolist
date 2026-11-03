@@ -1647,7 +1647,6 @@
     <string name="device_connect_device_type_wear_os">Wear OS</string>
     <string name="device_connect_device_type_ios">iOS</string>
     <string name="device_connect_picker_title">Připojit k zařízení</string>
-    <string name="check_for_updates_desc">Automaticky zkontroluje, zda jsou nové aktualizace aplikace</string>
     <string name="server_logs_desc">Záznamy o připojení a debugu</string>
     <string name="enable_song_cache">Povolit mezipaměť skladeb</string>
     <string name="enable_song_cache_desc">Automaticky ukládat skladby do mezipaměti během přehrávání</string>
@@ -1665,7 +1664,6 @@
     <string name="device_connect_available">Dostupný</string>
     <string name="settings_disable_wayland_fix_description">Vypnout automatickou detekci měřítka pro Wayland relací. Vyžaduje restart.</string>
     <string name="lyrics_show_translations">Zobrazit překlady</string>
-    <string name="check_for_updates">Zkontrolovat aktualizace</string>
     <string name="startup_error_title">Chyba při spuštění aplikace Metrolist</string>
     <string name="top_tracks">Top skladby</string>
     <string name="exit_expanded_mode">Ukončit rozšířený režim</string>
@@ -1703,7 +1701,6 @@
         <item quantity="other">%1$d skladeb</item>
     </plurals>
     <string name="update_available">Aktualizace je dostupná</string>
-    <string name="update_version_available">Verze %1$s je k dispozici</string>
     <string name="listenbrainz_connect_failed">Připojení selhalo</string>
     <string name="monthly_audience_short">měsíční posluchači</string>
     <string name="artist_actions">Akce umělce</string>
@@ -1836,7 +1833,6 @@
     <string name="import_amazon_selected_count">%1$d vybráno</string>
     <string name="select_download_directory">Vybrat adresář pro stahování</string>
     <string name="listenbrainz_connected_as">Připojeno jako %1$s</string>
-    <string name="update_settings">Nastavení aktualizací</string>
     <string name="update_failed">Aktualizace selhala</string>
     <string name="top_playlist_subtitle">Na základě tvé historie přehrávání</string>
     <string name="menu">Nabídka</string>

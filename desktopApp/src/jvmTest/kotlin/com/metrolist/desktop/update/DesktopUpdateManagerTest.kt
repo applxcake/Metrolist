@@ -5,7 +5,15 @@
 
 package com.metrolist.desktop.update
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -63,4 +71,81 @@ class DesktopUpdateManagerTest {
         assertFailsWith<IllegalArgumentException> { parseGitHubSHA256(null) }
         assertFailsWith<IllegalArgumentException> { parseGitHubSHA256("md5:${"0".repeat(32)}") }
     }
+
+    @Test
+    fun releaseHistoryIncludesNotesAndDatesAndExcludesDraftsAndUnversionedTags() {
+        val releases =
+            DesktopUpdateManager.parseReleases(
+                """[
+            {"tag_name":"nightly","prerelease":true},
+            {"tag_name":"v14.0.0-rc8","prerelease":true,"body":"## Fixes","published_at":"2026-11-01T12:00:00Z"},
+            {"tag_name":"v14.0.0","draft":true},
+            {"tag_name":"v13.7.0"},
+            {"tag_name":"v14.0.0-rc10","prerelease":true}
+        ]""",
+            )
+        assertEquals(listOf("14.0.0-rc10", "14.0.0-rc8", "13.7.0"), releases.map { it.version })
+        assertEquals("## Fixes", releases[1].body)
+        assertEquals("2026-11-01T12:00:00Z", releases[1].publishedAt)
+        assertEquals("https://github.com/MetrolistGroup/Metrolist/releases/tag/v14.0.0-rc8", releases[1].url)
+        assertFailsWith<Exception> { DesktopUpdateManager.parseReleases("not json") }
+    }
+
+    @Test
+    fun onlyRegisteredStableReleasesUseTheInstaller() {
+        val stable = GitHubDesktopRelease("v14.0.0")
+        assertTrue(stable.canInstall(registeredInstallation = true))
+        assertFalse(stable.canInstall(registeredInstallation = false))
+        assertFalse(stable.copy(prerelease = true).canInstall(true))
+        assertFalse(stable.copy(draft = true).canInstall(true))
+        assertFalse(stable.copy(tagName = "v14.0.0-rc10").canInstall(true))
+        assertFalse(stable.copy(tagName = "nightly").canInstall(true))
+    }
+
+    @Test
+    fun automaticChecksAreHourlyAndRecoverFromClockChanges() {
+        val hour = 3_600_000L
+        assertTrue(desktopUpdateCheckIsDue(0L, hour))
+        assertFalse(desktopUpdateCheckIsDue(hour, hour + 1L))
+        assertTrue(desktopUpdateCheckIsDue(hour, hour * 2))
+        assertTrue(desktopUpdateCheckIsDue(hour * 2, hour))
+    }
+
+    @Test
+    fun installerDownloadReportsProgressAndRequiresTheExactSizeAndDigest() =
+        runBlocking {
+            val bytes = ByteArray(20_000) { it.toByte() }
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val output = ByteArrayOutputStream()
+            val progress = mutableListOf<Int>()
+            copyVerifiedUpdate(ByteArrayInputStream(bytes), output, bytes.size.toLong(), digest, progress::add)
+            assertContentEquals(bytes, output.toByteArray())
+            assertEquals(0, progress.first())
+            assertEquals(100, progress.last())
+            assertTrue(progress.zipWithNext().all { (left, right) -> left <= right })
+            assertTrue(progress.any { it in 1..99 })
+            for ((size, hash) in listOf(bytes.size - 1L to digest, bytes.size + 1L to digest, bytes.size.toLong() to ByteArray(32))) {
+                assertFailsWith<IllegalStateException> {
+                    copyVerifiedUpdate(ByteArrayInputStream(bytes), ByteArrayOutputStream(), size, hash) { }
+                }
+            }
+        }
+
+    @Test
+    fun cancelledInstallerDownloadStopsBeforeWritingMoreBytes() =
+        runBlocking {
+            val output = ByteArrayOutputStream()
+            val job =
+                launch {
+                    val context = currentCoroutineContext()
+                    assertFailsWith<CancellationException> {
+                        copyVerifiedUpdate(ByteArrayInputStream(ByteArray(20_000)), output, 20_000, ByteArray(32)) { progress ->
+                            if (progress > 0) context.cancel()
+                        }
+                    }
+                }
+            job.join()
+            assertTrue(job.isCancelled)
+            assertEquals(DEFAULT_BUFFER_SIZE, output.size())
+        }
 }
