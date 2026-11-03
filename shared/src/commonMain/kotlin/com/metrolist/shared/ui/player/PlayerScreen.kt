@@ -705,17 +705,24 @@ fun PlayerScreen(
 
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
     if (!isCanvasBackdropVisible || !allowArtworkExpansion) canvasMinimalUi = false
-    val shouldLoadLyrics = playerContentState.isActive && (uiState.isLyricsVisible || Settings.shared.showLyricsOnPlayer || canvasMinimalUi)
+    val shouldFetchLyrics = playerContentState.isActive && (uiState.isLyricsVisible || uiState.isSubtitleActive)
+    val shouldLoadLyrics = shouldFetchLyrics || (playerContentState.isActive && (Settings.shared.showLyricsOnPlayer || canvasMinimalUi))
 
-    LaunchedEffect(currentSong?.id, shouldLoadLyrics, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
+    LaunchedEffect(
+        currentSong?.id,
+        shouldLoadLyrics,
+        shouldFetchLyrics,
+        Settings.shared.lyricsProviderOrder,
+        Settings.shared.lyricsEnabledProviders,
+    ) {
         if (shouldLoadLyrics && currentSong != null) {
-            viewModel.loadLyrics(currentSong)
+            viewModel.loadLyrics(currentSong, cacheOnly = !shouldFetchLyrics)
         }
     }
 
     val nextSong = queueItems.getOrNull(currentQueueIndex + 1)
-    LaunchedEffect(currentSong?.id, nextSong?.id, shouldLoadLyrics) {
-        if (shouldLoadLyrics && nextSong != null) {
+    LaunchedEffect(currentSong?.id, nextSong?.id, shouldFetchLyrics) {
+        if (shouldFetchLyrics && nextSong != null) {
             viewModel.currentPosition
                 .map { it >= 30_000L }
                 .distinctUntilChanged()

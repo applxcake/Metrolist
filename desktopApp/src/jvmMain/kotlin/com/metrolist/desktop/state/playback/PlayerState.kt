@@ -1716,8 +1716,7 @@ object PlayerState {
                             val shouldFetchLyrics =
                                 UiState.showLyricsDrawer ||
                                     (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
-                                    isSubtitleActive ||
-                                    Settings.shared.showLyricsOnPlayer
+                                    isSubtitleActive
                             if (shouldFetchLyrics && LyricsState.currentLyricsSongId != song.id) {
                                 LyricsState.fetchLyrics(song)
                             }
@@ -2665,8 +2664,7 @@ object PlayerState {
                     val shouldFetchLyrics =
                         UiState.showLyricsDrawer ||
                             (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
-                            isSubtitleActive ||
-                            Settings.shared.showLyricsOnPlayer
+                            isSubtitleActive
                     if (shouldFetchLyrics) {
                         LyricsState.fetchLyrics(playableTrack)
                     }
@@ -2816,8 +2814,7 @@ object PlayerState {
                         val shouldFetchLyrics =
                             UiState.showLyricsDrawer ||
                                 (UiState.showVideoFullscreen && UiState.showVideoFullscreenLyrics) ||
-                                isSubtitleActive ||
-                                Settings.shared.showLyricsOnPlayer
+                                isSubtitleActive
                         if (shouldFetchLyrics) {
                             LyricsState.fetchLyrics(playableTrack)
                         }

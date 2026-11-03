@@ -197,6 +197,7 @@ class PlayerViewModel(
     private var lyricsRequestId = 0L
     private var lyricsProviderResultsRequestId = 0L
     private var lyricsRequestKey: String? = null
+    private var lyricsRequestCacheOnly = false
 
     private val canvasPlaybackRecovery = CanvasPlaybackRecovery()
     private val canvasPreloader = CanvasPreloader(viewModelScope, ::preloadCanvas)
@@ -1315,6 +1316,7 @@ class PlayerViewModel(
         song: SongUiModel,
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
+        cacheOnly: Boolean = false,
     ) {
         loadLyrics(
             songId = song.id,
@@ -1324,6 +1326,7 @@ class PlayerViewModel(
             album = song.album,
             skipCache = skipCache,
             forceAiTranslation = forceAiTranslation,
+            cacheOnly = cacheOnly,
             preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title),
         )
     }
@@ -1338,12 +1341,14 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = false,
         preferVideoProviders: Boolean = false,
         isCustomQuery: Boolean = false,
+        cacheOnly: Boolean = false,
     ) {
         val requestKey =
             "$songId\u0000$title\u0000$artist\u0000$isCustomQuery\u0000$forceAiTranslation\u0000" +
                 "${Settings.shared.lyricsProviderOrder}\u0000${Settings.shared.lyricsEnabledProviders}"
-        if (!skipCache && lyricsRequestKey == requestKey) return
+        if (!skipCache && lyricsRequestKey == requestKey && (cacheOnly || !lyricsRequestCacheOnly)) return
         lyricsRequestKey = requestKey
+        lyricsRequestCacheOnly = cacheOnly
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob
@@ -1437,21 +1442,26 @@ class PlayerViewModel(
                     }
                     val result =
                         withContext(Dispatchers.Default) {
-                            lyricsRepository.getLyrics(
-                                videoId = songId,
-                                title = title,
-                                artist = artist,
-                                duration = resolvedDuration,
-                                album = resolvedAlbum,
-                                skipCache = skipCache,
-                                onLyricsAvailable = onLyricsAvailable,
-                                isVideoContext = isVideo,
-                                preferVideoProviders =
-                                    !isCustomQuery && (preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title)),
-                                ignoreVideoIdentity = isCustomQuery,
-                            )
+                            if (cacheOnly) {
+                                lyricsRepository.getCachedLyrics(songId, isVideoContext = isVideo)
+                            } else {
+                                lyricsRepository.getLyrics(
+                                    videoId = songId,
+                                    title = title,
+                                    artist = artist,
+                                    duration = resolvedDuration,
+                                    album = resolvedAlbum,
+                                    skipCache = skipCache,
+                                    onLyricsAvailable = onLyricsAvailable,
+                                    isVideoContext = isVideo,
+                                    preferVideoProviders =
+                                        !isCustomQuery && (preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title)),
+                                    ignoreVideoIdentity = isCustomQuery,
+                                )
+                            }
                         }
                     val lyricsDoc = publishLyrics(result)
+                    if (cacheOnly) return@launch
                     val parsedLyrics =
                         lyricsDoc?.lines
                             ?: withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseLyrics) }.orEmpty()
@@ -1498,7 +1508,7 @@ class PlayerViewModel(
         requestId: Long = lyricsRequestId,
         skipCache: Boolean = false,
     ) {
-        if (!isCurrentLyricsRequest(songId, requestId)) return
+        if (lyricsRequestCacheOnly || !isCurrentLyricsRequest(songId, requestId)) return
         val currentSong = _uiState.value.currentSong ?: return
         val rawLyrics = _uiState.value.rawLyrics ?: return
         val isVideoContext = _uiState.value.isVideoModeActive || currentSong.isVideoSong
@@ -1764,6 +1774,7 @@ class PlayerViewModel(
         songId: String,
         result: LyricsProviderResult,
     ) {
+        lyricsRequestCacheOnly = false
         val requestId = ++lyricsRequestId
         ++lyricsProviderResultsRequestId
         val previousFetchJob = lyricsFetchJob
@@ -1897,6 +1908,7 @@ class PlayerViewModel(
         songId: String,
         lyricsText: String,
     ) {
+        lyricsRequestCacheOnly = false
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
         val previousRetimeJob = retimeLyricsJob

@@ -82,6 +82,7 @@ open class DesktopLyricsState internal constructor(
     private var lyricsRequestId = 0L
     private var providerResultsRequestId = 0L
     private var lyricsRequestKey: List<Any?>? = null
+    private var lyricsRequestCacheOnly = false
     private var lyricsMissExpiresAt: Long? = null
 
     private val defaultLyricsOrder = LyricsProvider.userConfigurable
@@ -158,6 +159,7 @@ open class DesktopLyricsState internal constructor(
         skipCache: Boolean = false,
         customTitle: String? = null,
         customArtist: String? = null,
+        cacheOnly: Boolean = false,
     ) {
         val defaultArtist = song.artists.joinToString { it.name }
         val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: song.title
@@ -186,7 +188,7 @@ open class DesktopLyricsState internal constructor(
                 isVideoContext,
                 preferVideoProviders,
             )
-        if (!skipCache && lyricsRequestKey == requestKey &&
+        if (!skipCache && lyricsRequestKey == requestKey && (cacheOnly || !lyricsRequestCacheOnly) &&
             (
                 lyricsFetchJob?.isActive == true || !currentLyrics.isNullOrBlank() ||
                     lyricsMissExpiresAt?.let { Clock.System.now().toEpochMilliseconds() < it } == true
@@ -195,6 +197,7 @@ open class DesktopLyricsState internal constructor(
             return
         }
         lyricsRequestKey = requestKey
+        lyricsRequestCacheOnly = cacheOnly
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         ++providerResultsRequestId
@@ -299,21 +302,25 @@ open class DesktopLyricsState internal constructor(
                     }
                     val result =
                         withContext(Dispatchers.IO) {
-                            lyricsRepository.getLyrics(
-                                videoId = song.id,
-                                title = resolvedTitle,
-                                artist = resolvedArtist,
-                                duration = resolvedDuration,
-                                album = resolvedAlbum,
-                                preferredProviders = preferred,
-                                skipCache = skipCache,
-                                isVideoContext = isVideoContext,
-                                preferVideoProviders = preferVideoProviders,
-                                ignoreVideoIdentity = isCustomQuery,
-                                onLyricsAvailable = { candidate ->
-                                    withContext(publicationContext) { publishLyrics(candidate) }
-                                },
-                            )
+                            if (cacheOnly) {
+                                lyricsRepository.getCachedLyrics(song.id, preferred, isVideoContext)
+                            } else {
+                                lyricsRepository.getLyrics(
+                                    videoId = song.id,
+                                    title = resolvedTitle,
+                                    artist = resolvedArtist,
+                                    duration = resolvedDuration,
+                                    album = resolvedAlbum,
+                                    preferredProviders = preferred,
+                                    skipCache = skipCache,
+                                    isVideoContext = isVideoContext,
+                                    preferVideoProviders = preferVideoProviders,
+                                    ignoreVideoIdentity = isCustomQuery,
+                                    onLyricsAvailable = { candidate ->
+                                        withContext(publicationContext) { publishLyrics(candidate) }
+                                    },
+                                )
+                            }
                         }
 
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
@@ -326,6 +333,7 @@ open class DesktopLyricsState internal constructor(
                     }
 
                     val document = publishLyrics(result)
+                    if (cacheOnly) return@launch
                     val parsed = document?.lines ?: withContext(Dispatchers.Default) { LyricsUtils.parseLyrics(result.lyrics) }
                     val mlxSongwriters = document?.song?.songwriters.orEmpty()
                     if (currentTrack()?.id != song.id || requestId != lyricsRequestId) return@launch
@@ -481,6 +489,7 @@ open class DesktopLyricsState internal constructor(
         song: SongItem,
         result: LyricsProviderResult,
     ) {
+        lyricsRequestCacheOnly = false
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         ++providerResultsRequestId
@@ -555,6 +564,7 @@ open class DesktopLyricsState internal constructor(
         song: SongItem,
         lyricsText: String,
     ) {
+        lyricsRequestCacheOnly = false
         lyricsMissExpiresAt = null
         val requestId = ++lyricsRequestId
         val previousFetchJob = lyricsFetchJob
@@ -612,6 +622,7 @@ open class DesktopLyricsState internal constructor(
     }
 
     fun retimeCurrentLyricsIfPossible() {
+        if (lyricsRequestCacheOnly) return
         val song =
             currentTrack() ?: run {
                 return

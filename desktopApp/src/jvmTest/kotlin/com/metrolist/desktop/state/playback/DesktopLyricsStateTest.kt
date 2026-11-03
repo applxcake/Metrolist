@@ -39,6 +39,39 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopLyricsStateTest {
     @Test
+    fun cacheOnlyLyricsDoNotStartVideoRetiming() =
+        withLyricsState {
+            state.fetchLyrics(song, cacheOnly = true)
+            awaitJobs()
+            state.currentLyrics = MlxBuilder().line(1_000, "Cached lyrics").build()
+            videoActive = true
+            release.complete(Unit)
+            state.retimeCurrentLyricsIfPossible()
+            awaitJobs()
+            assertFalse(requested.isCompleted)
+        }
+
+    @Test
+    fun cacheOnlyMissDoesNotFetchAndOpeningLyricsStillFetches() {
+        val calls = mutableListOf<LyricsProvider>()
+        withLyricsState(fetch = { provider ->
+            calls += provider
+            LyricsWithProvider("[00:01]Fetched lyrics", provider.name)
+        }) {
+            state.fetchLyrics(song, cacheOnly = true)
+            awaitJobs()
+            assertTrue(calls.isEmpty())
+            assertTrue(state.currentLyricsEntries.isEmpty())
+            assertFalse(state.isLyricsLoading)
+
+            state.fetchLyrics(song)
+            awaitJobs()
+            assertEquals(1, calls.size)
+            assertEquals("Fetched lyrics", state.currentLyricsEntries.single().text)
+        }
+    }
+
+    @Test
     fun lateDictionaryPreparationCannotReplaceANewerRequest() {
         val preparing = CompletableDeferred<Unit>()
         val releaseDictionary = CompletableDeferred<Unit>()
