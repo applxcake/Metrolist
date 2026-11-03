@@ -68,7 +68,7 @@
     <string name="remove_download">Remover dos baixados</string>
     <string name="add_to_playlist">Adicionar à playlist</string>
     <string name="view_artist">Ver artista</string>
-    <string name="view_song_info">Veja informações da música</string>
+    <string name="view_song_info">Ver informações da música</string>
     <string name="view_album">Ver álbum</string>
     <string name="refetch">Atualizar</string>
     <string name="share">Compartilhar</string>
@@ -155,7 +155,7 @@
     <string name="theme_mode">Modo do tema</string>
     <string name="pure_black">Preto profundo</string>
     <string name="lyrics_provided_by">Letras fornecidas por %1$s</string>
-    <string name="lyrics_written_by">Escrito por: %1$s</string>
+    <string name="lyrics_written_by">Escrito por %1$s</string>
     <string name="lyrics_auto_scroll_btn">Rolagem automática</string>
     <string name="squiggly">Cobrinha</string>
     <string name="action_logout">Desconectar-se</string>
@@ -168,13 +168,13 @@
     <string name="audio_quality_high">Alta</string>
     <string name="audio_quality_low">Baixa</string>
     <string name="queue">Fila</string>
-    <string name="persistent_queue">Fila persistente</string>
+    <string name="persistent_queue">Restaurar a fila na inicialização</string>
     <string name="persistent_queue_desc">Restaura sua última fila ao iniciar o app</string>
-    <string name="auto_load_more">Carregar mais músicas automaticamente</string>
+    <string name="auto_load_more">Adicionar músicas similares automaticamente</string>
     <string name="auto_load_more_desc">Automaticamente adiciona músicas similares a fila do Rádio e Mix quando estiverem próximas de acabar</string>
     <string name="skip_silence">Pular silêncio</string>
     <string name="audio_normalization">Normalização do áudio</string>
-    <string name="auto_skip_next_on_error">Pular automaticamente para a próxima música quando um erro ocorre</string>
+    <string name="auto_skip_next_on_error">Pulare para a próxima música quando haver um erro</string>
     <string name="auto_skip_next_on_error_desc">Continua a reprodução após um erro</string>
     <string name="stop_music_on_task_clear">Pare a música ao remover dos aplicativos recentes</string>
     <string name="storage">Armazenamento</string>
@@ -192,7 +192,7 @@
     <string name="song_cache">Cache de músicas</string>
     <string name="unlimited">Ilimitado</string>
     <string name="clear_all_downloads">Limpar todos os downloads</string>
-    <string name="clear_all_downloads_dialog">Tem certeza que quer remover todos os arquivos de áudio baixados?</string>
+    <string name="clear_all_downloads_dialog">Remover todos os arquivos de áudio baixados?</string>
     <string name="max_image_cache_size">Tamanho máximo do cache de imagens</string>
     <string name="clear_image_cache">Limpar o cache de imagens</string>
     <string name="max_song_cache_size">Tamanho máximo do cache de músicas</string>
@@ -216,7 +216,7 @@
     <string name="animated_cover_resolution_medium">Médio (720p)</string>
     <string name="animated_cover_resolution_high">Alto (1080p)</string>
     <string name="animated_cover_resolution_original">Original</string>
-    <string name="enable_animated_covers">Habilitar capas animadas</string>
+    <string name="enable_animated_covers">Capas animadas</string>
     <string name="enable_animated_covers_desc">Exibe artes animadas de álbum do Apple Music quando disponível. Usa mais armazenamento e dados móveis.</string>
     <string name="pause_listen_history">Pausar o histórico de reprodução</string>
     <string name="queue_youtube_history_when_offline">Salvar histórico do YouTube enquanto estiver offline</string>
@@ -238,7 +238,7 @@
     <string name="hide_from_library_local">Ocultar localmente</string>
     <string name="hide_explicit">Ocultar conteúdo explícito</string>
     <string name="hide_explicit_desc">Oculte músicas explícitas da navegação, pesquisa, e reprodução</string>
-    <string name="explicit_only">Mostrar apenas músicas explícitas</string>
+    <string name="explicit_only">Apenas músicas explícitas</string>
     <string name="explicit_only_desc">Oculta músicas que não estão marcadas como explícitas</string>
     <string name="action_backup">Fazer backup</string>
     <string name="action_restore">Restaurar</string>
@@ -263,8 +263,8 @@
     <string name="sponsor_developer">Patrocinar desenvolvedor</string>
     <string name="credits_license_name">Licença</string>
     <string name="credits_license_desc">Metrolist é licenciado sob a GPL-3.0</string>
-    <string name="devmode_already_active" translatable="true">Devmode já está ativo</string>
-    <string name="discord_enable_rich_presence">Ativar Presença Rica do Discord</string>
+    <string name="devmode_already_active" translatable="true">O modo de desenvolvedor já está ativo</string>
+    <string name="discord_enable_rich_presence">Presença Rica do Discord</string>
     <string name="discord_listen_to_metrolist">Ouvir Metrolist</string>
     <string name="discord_login_description">Conecte sua conta do Discord</string>
     <string name="discord_rich_presence">Presença Rica</string>
@@ -308,7 +308,7 @@
     <string name="settings_backup_restore_description">Salve sua biblioteca ou importe-a de outros aplicativos</string>
     <string name="settings_application_about">Aplicativo e informações</string>
     <string name="settings_open_supported_links_title">Abrir links suportados</string>
-    <string name="settings_open_supported_links_description">Permite que o aplicativo abra links suportados</string>
+    <string name="settings_open_supported_links_description">Permite que o app abra links suportados</string>
     <string name="settings_updates_title">Atualizações</string>
     <string name="settings_updates_available_description">Uma nova atualização do Metrolist está disponível</string>
     <string name="settings_about_title">Sobre o Metrolist</string>
@@ -377,9 +377,9 @@
     <string name="appearance_misc">Outros</string>
     <string name="appearance_default_open_tab">Aba padrão ao abrir o app</string>
     <string name="appearance_navigation_tabs">Abas de navegação</string>
-    <string name="appearance_show_home_tab">Mostrar a aba da Página Inicial</string>
-    <string name="appearance_show_search_tab">Mostrar a aba de Pesquisa</string>
-    <string name="appearance_show_library_tab">Mostrar a aba da Biblioteca</string>
+    <string name="appearance_show_home_tab">Aba de Início</string>
+    <string name="appearance_show_search_tab">Aba de Pesquisa</string>
+    <string name="appearance_show_library_tab">Aba da Biblioteca</string>
     <string name="mysterious_fourth_tab">A misteriosa quarta aba</string>
     <string name="mysterious_fourth_tab_description">As outras abas estão escondidas. Abra o menu da conta para acessar as configurações e voltar a mostrá-las.</string>
     <string name="appearance_slim_bottom_nav">Barra de navegação inferior estreita</string>
@@ -391,11 +391,11 @@
     <string name="appearance_enable_haptic_feedback">Feedback háptico</string>
     <string name="appearance_enable_haptic_feedback_description">Vibre no toque dos botões e interações</string>
     <string name="appearance_auto_playlists">Playlists automáticas</string>
-    <string name="appearance_show_liked_playlist">Mostrar a playlist Curtidas</string>
-    <string name="appearance_show_downloaded_playlist">Mostrar a playlist Baixados</string>
-    <string name="appearance_show_top_playlist">Mostrar a playlist Meu Top 100</string>
-    <string name="appearance_show_uploaded_playlist">Mostrar a playlist Enviados</string>
-    <string name="appearance_show_cached_playlist">Mostrar a playlist Em Cache</string>
+    <string name="appearance_show_liked_playlist">Playlist de Curtidas</string>
+    <string name="appearance_show_downloaded_playlist">Playlist de Baixados</string>
+    <string name="appearance_show_top_playlist">Playlist Meu Top 100</string>
+    <string name="appearance_show_uploaded_playlist">Playlist de Enviados</string>
+    <string name="appearance_show_cached_playlist">Playlist Em Cache</string>
     <string name="player_settings_title">Reprodutor e áudio</string>
     <string name="lyrics_settings_title">Letras</string>
     <string name="sources">Fontes</string>
@@ -410,8 +410,8 @@
     <string name="lyrics_text_position_left">Esquerda</string>
     <string name="lyrics_text_position_center">Centro</string>
     <string name="lyrics_text_position_right">Direita</string>
-    <string name="lyrics_respect_agent_positioning">Respeitar a posição do agente</string>
-    <string name="lyrics_respect_agent_positioning_desc">Alinhe as letras baseado na função do agente (ex. vocais de fundo)</string>
+    <string name="lyrics_respect_agent_positioning">Alinhar as letras pelo cantor</string>
+    <string name="lyrics_respect_agent_positioning_desc">Use os papeis dos cantores para alinhas as linhas das letras, incluindo os vocais de fundo</string>
     <string name="lyrics_alignment">Alinhamento das letras</string>
     <string name="lyrics_behavior">Comportamento das letras</string>
     <string name="lyrics_source_preference">Fontes manuais de letras</string>
@@ -2231,4 +2231,22 @@
     <string name="device_connect_confirm_pairing">Confirmar pareamento</string>
     <string name="device_connect_pairing_code">Código: %1$s</string>
     <string name="device_connect_confirm">Os códigos coincidem</string>
+    <string name="settings_reset_to_default">Redefinir para o padrão</string>
+    <string name="remove_all_downloads">Remover todos os downloads</string>
+    <string name="disable_animated_artwork_on_mobile_data">Desativar artes animadas nos dados móveis</string>
+    <string name="disable_animated_artwork_on_mobile_data_desc">Mostra arte estática nos dados móveis, mesmo quando as animações estiverem no cache</string>
+    <string name="hide_recent_searches">Esconder o \"Das pesquisas recentes\"</string>
+    <string name="credits_multiplatform_developer">Desenvolvedor multiplataforma</string>
+    <string name="credits_collaborators_section">Colaboradores</string>
+    <string name="credits_leads_section">Líderes</string>
+    <string name="credits_creator_section">Criador</string>
+    <string name="advanced">Avançado</string>
+    <string name="integration_on">Ligado</string>
+    <string name="integration_off">Desligado</string>
+    <string name="integration_on_account">Ligado %1$s</string>
+    <string name="integration_on_signed_out">Ligado Não logado</string>
+    <string name="discord_integration_description">Mostra a música que você toca no seu perfil do Discord</string>
+    <string name="device_connect_peer_details">%1$s\n%2$s</string>
+    <string name="listen_together_server_label">%1$s %2$s</string>
+    <string name="settings_sound">Som</string>
 </resources>
