@@ -213,6 +213,83 @@ class DesktopLyricsStateTest {
             assertTrue(state.mvLyricsRetimed)
         }
 
+    @Test
+    fun unknownDurationPassesNullAndCustomSearchOmitsTrackIdentity() =
+        runTest {
+            Settings.replaceSharedForTest(
+                Settings(PropertiesSettings(Properties())).apply {
+                    lyricsRomanizationEnabled = false
+                    lyricsAiTranslationEnabled = false
+                    lyricsProviderOrder = "BETTERLYRICS,LRCLIB"
+                    lyricsEnabledProviders = "BETTERLYRICS,LRCLIB"
+                },
+            )
+            val client = HttpClient()
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            Dispatchers.setMain(dispatcher)
+            val job = SupervisorJob()
+            val observedDurations = mutableListOf<Long?>()
+            val observedProviderLookups = mutableListOf<String>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        observedDurations += duration
+                        observedProviderLookups += "$provider|$title|$artist|$videoId|$duration|$album"
+                        return when (provider) {
+                            LyricsProvider.LRCLIB -> {
+                                LyricsWithProvider(MlxBuilder().meta("LrcLib").line(1_000, "Found").build(), "LrcLib")
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                    }
+                }
+            val repository =
+                LyricsRepository(
+                    fetcher,
+                    LyricsTranslationClient(client),
+                    youtubeLyricsApi = null,
+                    providerResultsDispatcher = null,
+                )
+            val fixture = Fixture(CoroutineScope(job + dispatcher), repository)
+            try {
+                fixture.release.complete(Unit)
+                fixture.song = SongItem("song", "Original Title", null, emptyList(), null, duration = null)
+                fixture.state.fetchLyrics(fixture.song)
+                testScheduler.advanceUntilIdle()
+                fixture.awaitJobs()
+                assertTrue(observedDurations.isNotEmpty())
+                assertTrue(observedDurations.all { it == null })
+
+                observedProviderLookups.clear()
+                fixture.song = SongItem("song", "Original Title", null, emptyList(), null, duration = 240)
+                fixture.state.fetchProviderResults(fixture.song, customTitle = "Custom Song", customArtist = "")
+                assertTrue(fixture.state.isProviderResultsLoading)
+                testScheduler.advanceUntilIdle()
+                fixture.awaitJobs()
+                assertFalse(fixture.state.isProviderResultsLoading)
+                assertEquals("Custom Song", fixture.state.queryTitle)
+                assertEquals("", fixture.state.queryArtist)
+                assertEquals(listOf(LyricsProvider.LRCLIB), fixture.state.providerResults.map { it.provider })
+                assertTrue(observedProviderLookups.all { it.endsWith("|Custom Song||null|null|null") })
+            } finally {
+                job.cancelAndJoin()
+                client.close()
+                Dispatchers.resetMain()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     private class Fixture(
         val scope: CoroutineScope,
         repository: LyricsRepository,

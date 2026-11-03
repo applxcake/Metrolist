@@ -68,6 +68,8 @@ open class DesktopLyricsState internal constructor(
     var providerResults by mutableStateOf<List<LyricsProviderResult>>(emptyList())
     var isProviderResultsLoading by mutableStateOf(false)
     var currentLyricsSongId by mutableStateOf<String?>(null)
+    var queryTitle by mutableStateOf<String?>(null)
+    var queryArtist by mutableStateOf<String?>(null)
 
     /** True when the displayed lyrics have been retimed to the music-video timeline. */
     var mvLyricsRetimed by mutableStateOf(false)
@@ -137,6 +139,8 @@ open class DesktopLyricsState internal constructor(
         showLyricsOffsetEditor = false
         providerResults = emptyList()
         isProviderResultsLoading = false
+        queryTitle = null
+        queryArtist = null
         mvLyricsRetimed = false
     }
 
@@ -152,16 +156,36 @@ open class DesktopLyricsState internal constructor(
     fun fetchLyrics(
         song: SongItem,
         skipCache: Boolean = false,
+        customTitle: String? = null,
+        customArtist: String? = null,
     ) {
+        val defaultArtist = song.artists.joinToString { it.name }
+        val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: song.title
+        val resolvedArtist = customArtist?.trim() ?: defaultArtist
+        val isCustomQuery =
+            (customTitle != null || customArtist != null) &&
+                LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
+        val resolvedDuration = song.durationMillis().takeUnless { isCustomQuery }
+        val resolvedAlbum = song.album?.name.takeUnless { isCustomQuery }
         val preferred =
             LyricsProvider.preferredProvidersForFetch(
                 lyricsProviderOrder,
                 lyricsEnabledProviders,
             )
-        val isVideoContext = isMvActive(song)
-        val preferVideoProviders = isLiveLyricsVideo(song.musicVideoType, song.title)
+        val isVideoContext = !isCustomQuery && isMvActive(song)
+        val preferVideoProviders = !isCustomQuery && isLiveLyricsVideo(song.musicVideoType, song.title)
         val requestKey =
-            listOf(song.id, song.title, song.artists, song.duration, song.album, preferred, isVideoContext, preferVideoProviders)
+            listOf(
+                song.id,
+                resolvedTitle,
+                resolvedArtist,
+                isCustomQuery,
+                resolvedDuration,
+                resolvedAlbum,
+                preferred,
+                isVideoContext,
+                preferVideoProviders,
+            )
         if (!skipCache && lyricsRequestKey == requestKey &&
             (
                 lyricsFetchJob?.isActive == true || !currentLyrics.isNullOrBlank() ||
@@ -191,6 +215,8 @@ open class DesktopLyricsState internal constructor(
         showLyricsOffsetEditor = false
         providerResults = emptyList()
         isProviderResultsLoading = false
+        queryTitle = resolvedTitle
+        queryArtist = resolvedArtist
         mvLyricsRetimed = false
         isLyricsLoading = false
         lyricsFetchJob =
@@ -204,11 +230,11 @@ open class DesktopLyricsState internal constructor(
                     suspend fun cachedMissExpiry(): Long? =
                         withContext(Dispatchers.IO) {
                             lyricsRepository.getCachedLyricsMissExpiry(
-                                videoId = song.id,
-                                title = song.title,
-                                artist = song.artists.joinToString { it.name },
-                                duration = (song.duration ?: 0) * 1000,
-                                album = song.album?.name,
+                                videoId = song.id.takeUnless { isCustomQuery }.orEmpty(),
+                                title = resolvedTitle,
+                                artist = resolvedArtist,
+                                duration = resolvedDuration,
+                                album = resolvedAlbum,
                                 preferredProviders = preferred,
                                 isVideoContext = isVideoContext,
                                 preferVideoProviders = preferVideoProviders,
@@ -275,14 +301,15 @@ open class DesktopLyricsState internal constructor(
                         withContext(Dispatchers.IO) {
                             lyricsRepository.getLyrics(
                                 videoId = song.id,
-                                title = song.title,
-                                artist = song.artists.joinToString { it.name },
-                                duration = (song.duration ?: 0) * 1000,
-                                album = song.album?.name,
+                                title = resolvedTitle,
+                                artist = resolvedArtist,
+                                duration = resolvedDuration,
+                                album = resolvedAlbum,
                                 preferredProviders = preferred,
                                 skipCache = skipCache,
                                 isVideoContext = isVideoContext,
                                 preferVideoProviders = preferVideoProviders,
+                                ignoreVideoIdentity = isCustomQuery,
                                 onLyricsAvailable = { candidate ->
                                     withContext(publicationContext) { publishLyrics(candidate) }
                                 },
@@ -344,7 +371,7 @@ open class DesktopLyricsState internal constructor(
                                             richLyrics = document,
                                             title = song.title,
                                             artist = song.artists.joinToString { it.name },
-                                            duration = (song.duration ?: 0) * 1000L,
+                                            duration = song.durationMillis(),
                                             album = song.album?.name,
                                         )
                                     }
@@ -393,40 +420,58 @@ open class DesktopLyricsState internal constructor(
         customTitle: String? = null,
         customArtist: String? = null,
     ) {
+        val defaultArtist = song.artists.joinToString { it.name }
+        val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: song.title
+        val resolvedArtist = customArtist?.trim() ?: defaultArtist
+        val isCustomQuery =
+            (customTitle != null || customArtist != null) &&
+                LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
         val requestId = ++providerResultsRequestId
         providerResultsJob?.cancel()
+        queryTitle = resolvedTitle
+        queryArtist = resolvedArtist
+        providerResults = emptyList()
+        isProviderResultsLoading = true
         providerResultsJob =
             scope.launch {
-                providerResults = emptyList()
-                isProviderResultsLoading = true
                 try {
                     val preferred =
                         LyricsProvider.preferredProvidersForFetch(
                             lyricsProviderOrder,
                             lyricsEnabledProviders,
                         )
+                    val providerOrderIndex =
+                        preferred
+                            .withIndex()
+                            .associate { (index, provider) -> provider to index }
                     withContext(Dispatchers.IO) {
                         lyricsRepository
                             .getProviderResultsFlow(
-                                videoId = song.id,
-                                title = customTitle ?: song.title,
-                                artist = customArtist ?: song.artists.joinToString { it.name },
-                                duration = (song.duration ?: 0) * 1000,
-                                album = song.album?.name,
+                                videoId = song.id.takeUnless { isCustomQuery },
+                                title = resolvedTitle,
+                                artist = resolvedArtist,
+                                duration = song.durationMillis().takeUnless { isCustomQuery },
+                                album = song.album?.name.takeUnless { isCustomQuery },
                                 preferredProviders = preferred,
                             ).collect { result ->
                                 if (requestId != providerResultsRequestId || currentTrack()?.id != song.id) {
                                     return@collect
                                 }
-                                // Switch back to Main to write Compose state
                                 withContext(Dispatchers.Main) {
-                                    providerResults = providerResults + result
+                                    if (requestId == providerResultsRequestId && currentTrack()?.id == song.id) {
+                                        providerResults =
+                                            (providerResults + result).sortedBy {
+                                                providerOrderIndex[it.provider] ?: Int.MAX_VALUE
+                                            }
+                                    }
                                 }
                             }
                     }
                 } finally {
-                    if (requestId == providerResultsRequestId && currentTrack()?.id == song.id) {
-                        isProviderResultsLoading = false
+                    withContext(Dispatchers.Main) {
+                        if (requestId == providerResultsRequestId && currentTrack()?.id == song.id) {
+                            isProviderResultsLoading = false
+                        }
                     }
                 }
             }
@@ -602,7 +647,7 @@ open class DesktopLyricsState internal constructor(
                                     richLyrics = document,
                                     title = song.title,
                                     artist = song.artists.joinToString { it.name },
-                                    duration = (song.duration ?: 0) * 1000L,
+                                    duration = song.durationMillis(),
                                     album = song.album?.name,
                                 )
                             }
@@ -655,4 +700,6 @@ open class DesktopLyricsState internal constructor(
     ): Boolean =
         currentTrack()?.id == song.id && requestId == lyricsRequestId &&
             generation == lyricsTimingGeneration && isMvActive(song) == videoMode
+
+    private fun SongItem.durationMillis(): Long? = duration?.takeIf { it > 0 }?.times(1000L)
 }

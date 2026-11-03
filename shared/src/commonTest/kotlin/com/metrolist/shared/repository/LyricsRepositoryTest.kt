@@ -23,6 +23,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -1494,6 +1495,164 @@ class LyricsRepositoryTest {
                     ),
                     results.map { it.timingKind },
                 )
+            }
+        }
+
+    @Test
+    fun providerResultsFlowFetchesConcurrentlyWithoutWaitingForSlowProviders() =
+        runTest {
+            val started = mutableSetOf<LyricsProvider>()
+            val cancelled = mutableSetOf<LyricsProvider>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        started += provider
+                        try {
+                            when (provider) {
+                                LyricsProvider.LYPRIO -> {
+                                    delay(20_000)
+                                    return LyricsWithProvider(MlxBuilder().meta("Lyprio").line(1_000, "Lyprio").build(), "Lyprio")
+                                }
+
+                                LyricsProvider.BETTERLYRICS -> {
+                                    awaitCancellation()
+                                }
+
+                                LyricsProvider.LRCLIB -> {
+                                    delay(200)
+                                    return LyricsWithProvider(MlxBuilder().meta("LrcLib").line(1_000, "LrcLib").build(), "LrcLib")
+                                }
+
+                                LyricsProvider.YOUTUBE -> {
+                                    delay(100)
+                                    return LyricsWithProvider(
+                                        MlxBuilder().meta("YouTube Music").line(1_000, "YouTube").build(),
+                                        "YouTube Music",
+                                    )
+                                }
+
+                                else -> {
+                                    return null
+                                }
+                            }
+                        } catch (error: CancellationException) {
+                            cancelled += provider
+                            throw error
+                        }
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), providerResultsDispatcher = null)
+                val providers =
+                    listOf(
+                        LyricsProvider.LYPRIO,
+                        LyricsProvider.BETTERLYRICS,
+                        LyricsProvider.LRCLIB,
+                        LyricsProvider.YOUTUBE,
+                    )
+                val emittedAt = mutableListOf<Pair<LyricsProvider, Long>>()
+                val collectJob =
+                    launch {
+                        repository
+                            .getProviderResultsFlow(
+                                videoId = "video",
+                                title = "Title",
+                                artist = "Artist",
+                                duration = 180_000,
+                                preferredProviders = providers,
+                            ).collect { result ->
+                                emittedAt += result.provider to testScheduler.currentTime
+                            }
+                    }
+
+                testScheduler.advanceTimeBy(1)
+                testScheduler.runCurrent()
+                assertEquals(providers.toSet(), started)
+
+                testScheduler.advanceTimeBy(250)
+                testScheduler.runCurrent()
+                assertEquals(
+                    listOf(
+                        LyricsProvider.YOUTUBE to 100L,
+                        LyricsProvider.LRCLIB to 200L,
+                    ),
+                    emittedAt,
+                )
+
+                collectJob.join()
+                assertEquals(
+                    listOf(
+                        LyricsProvider.YOUTUBE to 100L,
+                        LyricsProvider.LRCLIB to 200L,
+                        LyricsProvider.LYPRIO to 20_000L,
+                    ),
+                    emittedAt,
+                )
+                assertTrue(LyricsProvider.BETTERLYRICS in cancelled)
+
+                val sortedResults =
+                    repository.getProviderResults(
+                        videoId = "video",
+                        title = "Title",
+                        artist = "Artist",
+                        duration = 180_000,
+                        preferredProviders = providers,
+                    )
+                assertEquals(
+                    listOf(LyricsProvider.LYPRIO, LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE),
+                    sortedResults.map { it.provider },
+                )
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun ignoreVideoIdentityOmitsVideoIdFromLookups() =
+        runTest {
+            val observedVideoIds = mutableListOf<String?>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider {
+                        observedVideoIds += videoId
+                        return LyricsWithProvider(MlxBuilder().meta("LrcLib").line(1_000, "Custom query").build(), "LrcLib")
+                    }
+                }
+            val client = HttpClient(MockEngine { error("Translation client must not be called") })
+            try {
+                val repository = LyricsRepository(fetcher, LyricsTranslationClient(client), providerResultsDispatcher = null)
+                val fetched =
+                    repository.getLyrics(
+                        videoId = "song-id",
+                        title = "Custom Title",
+                        artist = "",
+                        duration = null,
+                        album = null,
+                        preferredProviders = listOf(LyricsProvider.LRCLIB),
+                        skipCache = true,
+                        ignoreVideoIdentity = true,
+                    )
+                assertNotNull(fetched)
+                assertEquals(listOf<String?>(null), observedVideoIds)
+            } finally {
+                client.close()
             }
         }
 

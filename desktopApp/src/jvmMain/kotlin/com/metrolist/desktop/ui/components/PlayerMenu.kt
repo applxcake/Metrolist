@@ -84,6 +84,9 @@ import com.metrolist.shared.generated.resources.loading_provider_results
 import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_respect_agent_positioning
 import com.metrolist.shared.generated.resources.lyrics_show_translations
+import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
+import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
+import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
 import com.metrolist.shared.generated.resources.manual_translate_this_track
 import com.metrolist.shared.generated.resources.no_provider_results_found
 import com.metrolist.shared.generated.resources.no_track_playing
@@ -108,6 +111,7 @@ import com.metrolist.shared.generated.resources.stopping_after_current_song
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.view_song_info
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -185,16 +189,18 @@ fun LyricsActionsMenuCard(
     var showSearchDialog by remember { mutableStateOf(false) }
     var showProviderDialog by remember { mutableStateOf(false) }
     if (showSearchDialog) {
+        val currentTrack = PlayerState.currentTrack
         LyricsSearchDialog(
-            initialTitle = PlayerState.currentTrack?.title.orEmpty(),
+            initialTitle = LyricsState.queryTitle ?: currentTrack?.title.orEmpty(),
             initialArtist =
-                PlayerState.currentTrack
-                    ?.artists
-                    ?.joinToString { it.name }
-                    .orEmpty(),
+                LyricsState.queryArtist
+                    ?: currentTrack
+                        ?.artists
+                        ?.joinToString { it.name }
+                        .orEmpty(),
             onDismiss = { showSearchDialog = false },
             onSearch = { title, artist ->
-                PlayerState.currentTrack?.let { LyricsState.fetchProviderResults(it, title, artist) }
+                currentTrack?.let { LyricsState.fetchProviderResults(it, title, artist) }
                 showSearchDialog = false
                 showProviderDialog = true
             },
@@ -255,9 +261,13 @@ fun LyricsActionsMenuCard(
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text(result.providerName, fontWeight = FontWeight.Bold)
                                         Text(
-                                            result.timingKind.name
-                                                .lowercase()
-                                                .replace('_', ' '),
+                                            stringResource(
+                                                when (result.timingKind) {
+                                                    LyricsTimingKind.UNSYNCED -> Res.string.lyrics_timing_unsynced
+                                                    LyricsTimingKind.LINE_SYNCED -> Res.string.lyrics_timing_line_synced
+                                                    LyricsTimingKind.WORD_SYNCED -> Res.string.lyrics_timing_word_synced
+                                                },
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = colorScheme.onSurfaceVariant,
                                         )
@@ -353,7 +363,14 @@ fun LyricsActionsMenuCard(
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                         ) {
-                            PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
+                            PlayerState.currentTrack?.let {
+                                LyricsState.fetchLyrics(
+                                    it,
+                                    skipCache = true,
+                                    customTitle = LyricsState.queryTitle,
+                                    customArtist = LyricsState.queryArtist,
+                                )
+                            }
                             onDismiss()
                         }
                         LyricsActionChip(

@@ -42,4 +42,50 @@ class LrcLibLyricsProviderTest {
                 client.close()
             }
         }
+
+    @Test
+    fun matchesCollaborationsVideoTitlesAndFallsBackWithoutSingleAlbum() =
+        runTest {
+            val seenAlbums = mutableListOf<String?>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val albumParam = request.url.parameters["album_name"]
+                        seenAlbums += albumParam
+                        if (albumParam != null) {
+                            respond("[]")
+                        } else {
+                            respond(
+                                """[
+                                    {"id":1,"name":"Night Dancer (Remix)","artistName":"imase","duration":210,"instrumental":false,"syncedLyrics":"[00:01.00]Wrong remix"},
+                                    {"id":2,"name":"Night Dancer","artistName":"imase","albumName":"POP CUBE","duration":210,"instrumental":false,"syncedLyrics":"[00:01.00]Synced line"}
+                                ]""",
+                            )
+                        }
+                    },
+                )
+            try {
+                val provider = LrcLibLyricsProvider(client)
+                val lyrics =
+                    assertNotNull(
+                        provider.getLyrics(
+                            title = "Night Dancer (Official Music Video)",
+                            artist = "imase, Featured Artist",
+                            duration = 212_000,
+                            album = "Night Dancer - Single",
+                        ),
+                    )
+                assertEquals(listOf("Night Dancer - Single", null), seenAlbums)
+                assertEquals(
+                    "Synced line",
+                    MlxParser
+                        .parse(lyrics)
+                        .lines
+                        .single()
+                        .text,
+                )
+            } finally {
+                client.close()
+            }
+        }
 }

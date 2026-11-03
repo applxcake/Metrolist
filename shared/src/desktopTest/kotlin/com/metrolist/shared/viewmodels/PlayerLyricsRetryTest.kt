@@ -937,6 +937,111 @@ class PlayerLyricsRetryTest {
         }
     }
 
+    @Test
+    fun customProviderSearchStreamsConcurrentlyInPriorityOrderWithoutTrackMetadataPoisoning() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            Settings.shared.enableAnimatedCovers = false
+            Settings.shared.lyricsRomanizationEnabled = false
+            Settings.shared.lyricsAiTranslationEnabled = false
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val scope = CoroutineScope(SupervisorJob() + dispatcher)
+            val client = HttpClient(MockEngine { error("Unexpected network request") })
+            val imageLoader = ImageLoader.Builder(PlatformContext.INSTANCE).build()
+            val path = Files.createTempFile("lyrics-provider-search", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).setQueryCoroutineContext(dispatcher).build()
+            val slowRelease = CompletableDeferred<Unit>()
+            val seenCalls = ConcurrentLinkedQueue<String>()
+            val fetcher =
+                object : LyricsFetcher {
+                    override suspend fun getLyrics(
+                        title: String,
+                        artist: String,
+                        duration: Long?,
+                        album: String?,
+                        videoId: String?,
+                        provider: LyricsProvider,
+                        isVideoContext: Boolean,
+                    ): LyricsWithProvider? {
+                        seenCalls.add("$provider|$title|$artist|$videoId|$duration|$album")
+                        return when (provider) {
+                            LyricsProvider.BETTERLYRICS -> {
+                                slowRelease.await()
+                                LyricsWithProvider(MlxBuilder().meta("BetterLyrics").line(1_000, "Better").build(), "BetterLyrics")
+                            }
+
+                            LyricsProvider.LRCLIB -> {
+                                LyricsWithProvider(MlxBuilder().meta("LrcLib").line(1_000, "LrcLib").build(), "LrcLib")
+                            }
+
+                            else -> {
+                                null
+                            }
+                        }
+                    }
+                }
+            try {
+                val song = SongItem("song", "Wrong Upload Title", null, emptyList(), AlbumTiny("album", "Wrong Album"), duration = 3600)
+                val controller = TestController(song)
+                val vm =
+                    withContext(dispatcher) {
+                        PlayerViewModel(
+                            PlaybackControllerPlayerSession(controller, scope),
+                            imageLoader,
+                            PlatformContext.INSTANCE,
+                            TestPlatform,
+                            LyricsRepository(
+                                fetcher,
+                                LyricsTranslationClient(client),
+                                database.dao(),
+                                providerResultsDispatcher = null,
+                            ),
+                            AnimatedArtworkService(client),
+                            MusicVideoResolver(counterpartLookup = { null }, songLookup = { song }),
+                            scope,
+                        )
+                    }
+                vm.uiState.first { it.currentSong?.id == song.id }
+                withContext(dispatcher) {
+                    vm.loadLyricsProviderResults(
+                        songId = song.id,
+                        title = "Real Song",
+                        artist = "",
+                        duration = 3_600_000L,
+                        album = "Wrong Album",
+                        providerOrder = "BETTERLYRICS,LRCLIB",
+                        enabledProviders = "BETTERLYRICS,LRCLIB",
+                        isCustomQuery = true,
+                    )
+                    // Loading flag and empty list must be visible synchronously on frame 1.
+                    val initialState = vm.uiState.value
+                    assertTrue(initialState.isLyricsProviderResultsLoading)
+                    assertTrue(initialState.lyricsProviderResults.isEmpty())
+
+                    val streamingState = vm.uiState.first { it.lyricsProviderResults.size == 1 }
+                    assertEquals(listOf(LyricsProvider.LRCLIB), streamingState.lyricsProviderResults.map { it.provider })
+                    assertTrue(streamingState.isLyricsProviderResultsLoading)
+
+                    slowRelease.complete(Unit)
+                    val completedState = vm.uiState.first { !it.isLyricsProviderResultsLoading }
+                    assertEquals(
+                        listOf(LyricsProvider.BETTERLYRICS, LyricsProvider.LRCLIB),
+                        completedState.lyricsProviderResults.map { it.provider },
+                    )
+                    assertTrue(seenCalls.all { it.endsWith("|Real Song||null|null|null") })
+                }
+            } finally {
+                slowRelease.complete(Unit)
+                scope.coroutineContext.job.cancelAndJoin()
+                imageLoader.shutdown()
+                client.close()
+                database.close()
+                Files.deleteIfExists(path)
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
     private fun withLyricsPlayer(
         audioResponse: (suspend (LyricsProvider) -> LyricsWithProvider?)? = null,
         prepareJapaneseDictionary: suspend () -> Boolean = { error("Unexpected dictionary preparation") },

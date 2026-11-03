@@ -49,6 +49,7 @@ import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
@@ -383,25 +384,39 @@ class AndroidPlayerPlatform(
             },
             onRefetchLyrics = { customTitle, customArtist ->
                 currentSong?.let { song ->
+                    val defaultArtist = song.artists.joinToString { it.name }
+                    val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: song.title
+                    val resolvedArtist = customArtist?.trim() ?: defaultArtist
+                    val isCustomQuery =
+                        (customTitle != null || customArtist != null) &&
+                            LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
                     viewModel.loadLyrics(
                         songId = song.id,
-                        title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
-                        artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
+                        title = resolvedTitle,
+                        artist = resolvedArtist,
                         duration = song.duration,
                         album = song.album,
                         skipCache = true,
                         forceAiTranslation = uiState.manualAiTranslationEnabled,
+                        isCustomQuery = isCustomQuery,
                     )
                 }
             },
             onLoadProviderResults = { customTitle, customArtist ->
                 currentSong?.let { song ->
+                    val defaultArtist = song.artists.joinToString { it.name }
+                    val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: song.title
+                    val resolvedArtist = customArtist?.trim() ?: defaultArtist
+                    val isCustomQuery =
+                        (customTitle != null || customArtist != null) &&
+                            LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, song.title, defaultArtist)
                     viewModel.loadLyricsProviderResults(
                         songId = song.id,
-                        title = customTitle?.takeIf { it.isNotBlank() } ?: song.title,
-                        artist = customArtist?.takeIf { it.isNotBlank() } ?: song.artists.joinToString { it.name },
+                        title = resolvedTitle,
+                        artist = resolvedArtist,
                         duration = song.duration,
                         album = song.album,
+                        isCustomQuery = isCustomQuery,
                     )
                 }
             },

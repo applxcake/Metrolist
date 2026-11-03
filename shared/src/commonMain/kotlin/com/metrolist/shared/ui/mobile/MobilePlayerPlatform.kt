@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
@@ -298,23 +299,35 @@ internal class MobilePlayerPlatform(
                 ),
             onDismiss = onDismiss,
             onRefetch = { customTitle, customArtist ->
+                val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: current.title
+                val resolvedArtist = customArtist?.trim() ?: artist
+                val isCustomQuery =
+                    (customTitle != null || customArtist != null) &&
+                        LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, current.title, artist)
                 viewModel.loadLyrics(
                     songId = current.id,
-                    title = customTitle?.takeIf { it.isNotBlank() } ?: current.title,
-                    artist = customArtist?.takeIf { it.isNotBlank() } ?: artist,
+                    title = resolvedTitle,
+                    artist = resolvedArtist,
                     duration = current.duration,
                     album = current.album,
                     skipCache = true,
                     forceAiTranslation = uiState.manualAiTranslationEnabled,
+                    isCustomQuery = isCustomQuery,
                 )
             },
             onLoadProviders = { customTitle, customArtist ->
+                val resolvedTitle = customTitle?.takeIf { it.isNotBlank() } ?: current.title
+                val resolvedArtist = customArtist?.trim() ?: artist
+                val isCustomQuery =
+                    (customTitle != null || customArtist != null) &&
+                        LyricsUtils.isCustomLyricsQuery(resolvedTitle, resolvedArtist, current.title, artist)
                 viewModel.loadLyricsProviderResults(
                     songId = current.id,
-                    title = customTitle?.takeIf { it.isNotBlank() } ?: current.title,
-                    artist = customArtist?.takeIf { it.isNotBlank() } ?: artist,
+                    title = resolvedTitle,
+                    artist = resolvedArtist,
                     duration = current.duration,
                     album = current.album,
+                    isCustomQuery = isCustomQuery,
                 )
             },
             onSelectProvider = { result -> viewModel.selectLyricsProviderResult(current.id, result) },

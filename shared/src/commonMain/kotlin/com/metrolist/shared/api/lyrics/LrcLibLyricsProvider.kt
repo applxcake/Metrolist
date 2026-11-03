@@ -38,31 +38,19 @@ class LrcLibLyricsProvider(
         album: String? = null,
     ): String? {
         val knownDuration = duration?.takeIf { it > 0 }
-        val responseText =
-            httpClient
-                .prepareGet("$baseUrl/search") {
-                    parameter("track_name", title)
-                    parameter("artist_name", artist)
-                    if (album != null) parameter("album_name", album)
-                    if (knownDuration != null) parameter("duration", knownDuration / 1000)
-                }.readLyricsText() ?: return null
-
-        val response = json.decodeFromString<List<LrcLibResponse>>(responseText)
+        val trimmedAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
+        val primary = searchBestCandidate(title, artist, knownDuration, trimmedAlbum)
         val best =
-            response
-                .filter { candidate ->
-                    !candidate.instrumental &&
-                        MusicVideoMatcher.normalizeTitle(candidate.name) == MusicVideoMatcher.normalizeTitle(title) &&
-                        MusicVideoMatcher.normalizeName(candidate.artistName) == MusicVideoMatcher.normalizeName(artist) &&
-                        (knownDuration == null || abs(candidate.duration * 1000 - knownDuration) <= 10_000) &&
-                        (!candidate.syncedLyrics.isNullOrBlank() || !candidate.plainLyrics.isNullOrBlank())
-                }.sortedWith(
-                    compareByDescending<LrcLibResponse> { candidate ->
-                        !album.isNullOrBlank() &&
-                            MusicVideoMatcher.normalizeTitle(candidate.albumName.orEmpty()) == MusicVideoMatcher.normalizeTitle(album)
-                    }.thenBy { candidate -> knownDuration?.let { abs(candidate.duration * 1000 - it) } ?: 0f }
-                        .thenByDescending { !it.syncedLyrics.isNullOrBlank() },
-                ).firstOrNull() ?: return null
+            primary
+                ?: run {
+                    val fallbackTitle = stripFeatAndDecorators(title)
+                    if (trimmedAlbum != null || fallbackTitle != title) {
+                        searchBestCandidate(fallbackTitle, artist, knownDuration, album = null)
+                    } else {
+                        null
+                    }
+                }
+                ?: return null
 
         val synced = best.syncedLyrics?.takeIf { it.isNotBlank() }
         return if (synced != null) {
@@ -75,5 +63,98 @@ class LrcLibLyricsProvider(
                 .apply { plain.lines().forEach { line -> if (line.isNotBlank()) unsyncedLine(line.trim()) } }
                 .build()
         }
+    }
+
+    private suspend fun searchBestCandidate(
+        queryTitle: String,
+        artist: String,
+        knownDuration: Long?,
+        album: String?,
+    ): LrcLibResponse? {
+        val responseText =
+            httpClient
+                .prepareGet("$baseUrl/search") {
+                    parameter("track_name", queryTitle)
+                    if (artist.isNotBlank()) parameter("artist_name", artist)
+                    if (album != null) parameter("album_name", album)
+                    if (knownDuration != null) parameter("duration", knownDuration / 1000)
+                }.readLyricsText() ?: return null
+
+        val response = json.decodeFromString<List<LrcLibResponse>>(responseText)
+        val normTitle = MusicVideoMatcher.normalizeTitle(queryTitle)
+        val coreTitle = MusicVideoMatcher.cleanCoreTitle(stripFeatAndDecorators(queryTitle))
+        val normArtist = MusicVideoMatcher.normalizeName(artist)
+        val artistTokens = splitArtistTokens(artist)
+        val normAlbum = album?.let(MusicVideoMatcher::normalizeTitle).orEmpty()
+
+        return response
+            .filter { candidate ->
+                !candidate.instrumental &&
+                    titleMatchesCandidate(queryTitle, normTitle, coreTitle, candidate.name) &&
+                    artistMatchesCandidate(normArtist, artistTokens, candidate.artistName) &&
+                    (knownDuration == null || abs(candidate.duration * 1000 - knownDuration) <= 10_000) &&
+                    (!candidate.syncedLyrics.isNullOrBlank() || !candidate.plainLyrics.isNullOrBlank())
+            }.sortedWith(
+                compareByDescending<LrcLibResponse> { candidate ->
+                    MusicVideoMatcher.normalizeTitle(candidate.name) == normTitle
+                }.thenByDescending { candidate ->
+                    normArtist.isEmpty() || MusicVideoMatcher.normalizeName(candidate.artistName) == normArtist
+                }.thenByDescending { candidate ->
+                    normAlbum.isNotEmpty() &&
+                        MusicVideoMatcher.normalizeTitle(candidate.albumName.orEmpty()) == normAlbum
+                }.thenBy { candidate -> knownDuration?.let { abs(candidate.duration * 1000 - it) } ?: 0f }
+                    .thenByDescending { !it.syncedLyrics.isNullOrBlank() },
+            ).firstOrNull()
+    }
+
+    private fun titleMatchesCandidate(
+        rawTitle: String,
+        normTitle: String,
+        coreTitle: String,
+        candidateTitle: String,
+    ): Boolean {
+        val normCandidate = MusicVideoMatcher.normalizeTitle(candidateTitle)
+        if (normCandidate.isEmpty()) return false
+        if (normCandidate == normTitle) return true
+        if (MusicVideoMatcher.isDisqualifiedVariant(rawTitle, candidateTitle)) return false
+        val coreCandidate = MusicVideoMatcher.cleanCoreTitle(stripFeatAndDecorators(candidateTitle))
+        return coreTitle.isNotEmpty() && coreCandidate == coreTitle
+    }
+
+    private fun artistMatchesCandidate(
+        normArtist: String,
+        artistTokens: List<String>,
+        candidateArtist: String,
+    ): Boolean {
+        if (normArtist.isEmpty()) return true
+        val normCandidate = MusicVideoMatcher.normalizeName(candidateArtist)
+        if (normCandidate == normArtist) return true
+        val candidateTokens = splitArtistTokens(candidateArtist)
+        if (artistTokens.isEmpty() || candidateTokens.isEmpty()) return false
+        return artistTokens.any { target ->
+            candidateTokens.any { candidate ->
+                target == candidate ||
+                    (target.length >= 4 && candidate.length >= 4 && (target.contains(candidate) || candidate.contains(target)))
+            }
+        }
+    }
+
+    private fun splitArtistTokens(raw: String): List<String> =
+        raw
+            .split(ARTIST_DELIMITER_REGEX)
+            .map(MusicVideoMatcher::normalizeName)
+            .filter { it.isNotEmpty() }
+
+    private fun stripFeatAndDecorators(raw: String): String =
+        raw
+            .replace(BRACKETED_FEAT_REGEX, " ")
+            .replace(TRAILING_FEAT_REGEX, " ")
+            .trim()
+            .ifEmpty { raw }
+
+    private companion object {
+        val ARTIST_DELIMITER_REGEX = Regex("""(?i)[,&/+]|\b(?:feat\.?|ft\.?|featuring|with|and|x)\b""")
+        val BRACKETED_FEAT_REGEX = Regex("""[\(\[](?:feat\.?|ft\.?|featuring|with)\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE)
+        val TRAILING_FEAT_REGEX = Regex("""\s+\b(?:feat\.?|ft\.?|featuring)\b.*$""", RegexOption.IGNORE_CASE)
     }
 }

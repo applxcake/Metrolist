@@ -27,6 +27,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.utils.getSystemLanguage
 import com.metrolist.shared.utils.systemCountryCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -34,12 +35,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -239,6 +243,7 @@ class LyricsRepository(
     private val youtubeLyricsApi: YouTubeLyricsApi? = null,
     private val nowMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val prepareJapaneseDictionary: suspend () -> Boolean = ::prepareJapaneseRomanizer,
+    private val providerResultsDispatcher: CoroutineDispatcher? = Dispatchers.Default,
 ) {
     private val translationLocksGuard = Mutex()
     private val translationLocks = linkedMapOf<String, Mutex>()
@@ -307,13 +312,25 @@ class LyricsRepository(
         skipCache: Boolean = false,
         isVideoContext: Boolean = false,
         preferVideoProviders: Boolean = false,
+        ignoreVideoIdentity: Boolean = false,
         onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
     ): LyricsWithProviderModel? {
+        val lookupVideoId = videoId.takeUnless { ignoreVideoIdentity }
         val providers =
             (preferredProviders + if (isVideoContext) listOf(LyricsProvider.SIMPMUSIC) else emptyList())
                 .filter { it != LyricsProvider.AUTO }
                 .distinct()
-        val lookupKey = lyricsLookupKey(videoId, title, artist, duration, album, preferredProviders, isVideoContext, preferVideoProviders)
+        val lookupKey =
+            lyricsLookupKey(
+                lookupVideoId.orEmpty(),
+                title,
+                artist,
+                duration,
+                album,
+                preferredProviders,
+                isVideoContext,
+                preferVideoProviders,
+            )
         val fetchOrder = lookupKey.providers
         val cachedLyrics =
             databaseDao?.cachedLyrics(videoId)?.let { cached ->
@@ -386,13 +403,21 @@ class LyricsRepository(
                             // The grace timeout starts fallbacks without discarding a pending higher-priority result.
                             val deferred =
                                 async {
-                                    fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+                                    fetchProviderLyrics(
+                                        lookupVideoId,
+                                        title,
+                                        artist,
+                                        duration,
+                                        album,
+                                        provider,
+                                        isVideoContext = isVideoContext,
+                                    )
                                 }
                             pendingLyprio = deferred
                             withTimeoutOrNull(AUTOMATIC_LYPRIO_GRACE_MS.milliseconds) { deferred.await() }
                                 ?.also { pendingLyprio = null } ?: ProviderLyricsFetch()
                         } else {
-                            fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
+                            fetchProviderLyrics(lookupVideoId, title, artist, duration, album, provider, isVideoContext = isVideoContext)
                         }
                     acceptFetch(fetch, index)
                     if (finalResult != null &&
@@ -450,42 +475,58 @@ class LyricsRepository(
     }
 
     fun getProviderResultsFlow(
-        videoId: String,
+        videoId: String?,
         title: String,
         artist: String,
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
-    ): Flow<LyricsProviderResult> =
-        flow {
-            val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
-            for (provider in providers) {
-                for (result in fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)) {
-                    val document = LyricsUtils.parseMlxDocument(result.lyrics)
-                    val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
-                    if (!usableProviderLyrics(parsed)) continue
+    ): Flow<LyricsProviderResult> {
+        val providers = preferredProviders.filter { it != LyricsProvider.AUTO }.distinct()
+        val semaphore = Semaphore(PROVIDER_RESULTS_CONCURRENCY)
+        val rawFlow =
+            channelFlow {
+                for (provider in providers) {
+                    launch {
+                        val results =
+                            semaphore.withPermit {
+                                fetchProviderLyricsResults(videoId, title, artist, duration, album, provider)
+                            }
+                        for (result in results) {
+                            val document = LyricsUtils.parseMlxDocument(result.lyrics)
+                            val parsed = document?.lines ?: LyricsUtils.parseLyrics(result.lyrics)
+                            if (!usableProviderLyrics(parsed)) continue
 
-                    emit(
-                        LyricsProviderResult(
-                            provider = provider,
-                            providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
-                            lyrics = result.lyrics,
-                            timingKind = lyricsTimingKind(parsed),
-                        ),
-                    )
+                            send(
+                                LyricsProviderResult(
+                                    provider = provider,
+                                    providerName = lyricsProviderLabel(result.provider, document) ?: result.provider,
+                                    lyrics = result.lyrics,
+                                    timingKind = lyricsTimingKind(parsed),
+                                ),
+                            )
+                        }
+                    }
                 }
             }
-        }.flowOn(Dispatchers.Default)
+        return if (providerResultsDispatcher != null) rawFlow.flowOn(providerResultsDispatcher) else rawFlow
+    }
 
     suspend fun getProviderResults(
-        videoId: String,
+        videoId: String?,
         title: String,
         artist: String,
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
-    ): List<LyricsProviderResult> =
-        getProviderResultsFlow(
+    ): List<LyricsProviderResult> {
+        val providerOrder =
+            preferredProviders
+                .filter { it != LyricsProvider.AUTO }
+                .distinct()
+                .withIndex()
+                .associate { (index, provider) -> provider to index }
+        return getProviderResultsFlow(
             videoId = videoId,
             title = title,
             artist = artist,
@@ -493,9 +534,11 @@ class LyricsRepository(
             album = album,
             preferredProviders = preferredProviders,
         ).toList()
+            .sortedBy { providerOrder[it.provider] ?: Int.MAX_VALUE }
+    }
 
     private suspend fun fetchProviderLyrics(
-        videoId: String,
+        videoId: String?,
         title: String,
         artist: String,
         duration: Long?,
@@ -503,17 +546,20 @@ class LyricsRepository(
         provider: LyricsProvider,
         allSources: Boolean = false,
         isVideoContext: Boolean = false,
-    ): ProviderLyricsFetch =
-        try {
+    ): ProviderLyricsFetch {
+        val normalizedVideoId = videoId?.takeIf { it.isNotBlank() }
+        return try {
             withTimeoutOrNull(
                 (if (provider == LyricsProvider.LYPRIO) LyprioLyricsProvider.SEARCH_TIMEOUT_MS else PROVIDER_TIMEOUT_MS).milliseconds,
             ) {
                 ProviderLyricsFetch(
                     lyrics =
                         if (allSources) {
-                            lyricsClient.getLyricsResults(title, artist, duration, album, videoId, provider, isVideoContext)
+                            lyricsClient.getLyricsResults(title, artist, duration, album, normalizedVideoId, provider, isVideoContext)
                         } else {
-                            listOfNotNull(lyricsClient.getLyrics(title, artist, duration, album, videoId, provider, isVideoContext))
+                            listOfNotNull(
+                                lyricsClient.getLyrics(title, artist, duration, album, normalizedVideoId, provider, isVideoContext),
+                            )
                         },
                 )
             } ?: ProviderLyricsFetch(failed = true)
@@ -522,9 +568,10 @@ class LyricsRepository(
         } catch (_: Exception) {
             ProviderLyricsFetch(failed = true)
         }
+    }
 
     private suspend fun fetchProviderLyricsResults(
-        videoId: String,
+        videoId: String?,
         title: String,
         artist: String,
         duration: Long?,
@@ -1353,6 +1400,7 @@ class LyricsRepository(
         val LEGACY_AI_TRANSLATION_CACHE_VERSIONS = listOf("v2", "v3", "v4")
         const val SYNCED_TRANSLATION_PREFIX = "METROLIST_TRANSLATION_V2:"
         const val PROVIDER_TIMEOUT_MS = 10_000L
+        const val PROVIDER_RESULTS_CONCURRENCY = 12
         const val AUTOMATIC_LYPRIO_GRACE_MS = 3_000L
         const val NEGATIVE_CACHE_TTL_MS = 5 * 60_000L
     }

@@ -34,18 +34,34 @@ class BetterLyricsProvider(
         duration: Long?,
         album: String? = null,
     ): String? {
+        val trimmedAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
+        fetchTtml(title, artist, duration, trimmedAlbum)?.let { ttml ->
+            return parseTtmlToMlx(ttml, title, artist, "BetterLyrics").also { check(it.isNotBlank()) { "Invalid TTML lyrics" } }
+        }
+        if (trimmedAlbum != null) {
+            fetchTtml(title, artist, duration, album = null)?.let { ttml ->
+                return parseTtmlToMlx(ttml, title, artist, "BetterLyrics").also { check(it.isNotBlank()) { "Invalid TTML lyrics" } }
+            }
+        }
+        return null
+    }
+
+    private suspend fun fetchTtml(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String?,
+    ): String? {
         val response =
             httpClient.prepareGet("https://lyrics-api.boidu.dev/getLyrics") {
                 parameter("s", title)
                 parameter("a", artist)
                 if (duration != null && duration > 0) parameter("d", duration / 1000)
-                if (!album.isNullOrBlank()) parameter("al", album)
+                if (album != null) parameter("al", album)
                 header("Accept", "application/json")
             }
         val body = response.readLyricsText(MAX_LYRICS_RESPONSE_BYTES) ?: return null
-        val ttml = json.decodeFromString<BetterLyricsResponse>(body).ttml
-        if (ttml.isBlank()) return null
-        return parseTtmlToMlx(ttml, title, artist, "BetterLyrics").also { check(it.isNotBlank()) { "Invalid TTML lyrics" } }
+        return json.decodeFromString<BetterLyricsResponse>(body).ttml.takeIf { it.isNotBlank() }
     }
 }
 

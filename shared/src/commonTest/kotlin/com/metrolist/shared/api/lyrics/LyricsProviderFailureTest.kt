@@ -69,6 +69,49 @@ class LyricsProviderFailureTest {
             }
         }
 
+    @Test
+    fun kuGouMatchesMillisecondCandidatesUnknownDurationAndAlbumFallback() =
+        runBlocking {
+            val encoded = Base64.encode("[00:05]KuGou lyric".encodeToByteArray())
+            val seenQueries = mutableListOf<Pair<String?, String?>>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        if (request.url.encodedPath == "/search") {
+                            val keyword = request.url.parameters["keyword"]
+                            val duration = request.url.parameters["duration"]
+                            seenQueries += keyword to duration
+                            if (keyword?.contains("Single") == true) {
+                                respond("""{"candidates":[]}""")
+                            } else {
+                                respond("""{"candidates":[{"id":9,"accesskey":"k","duration":180500}]}""")
+                            }
+                        } else {
+                            respond("""{"content":"$encoded"}""")
+                        }
+                    },
+                )
+            try {
+                val provider = KuGouLyricsProvider(client)
+                val withAlbumFallback = assertNotNull(provider.getLyrics("Song", "Artist", 180, "Song - Single"))
+                assertEquals("KuGou lyric", LyricsUtils.parseLyrics(withAlbumFallback).single().text)
+                assertEquals(
+                    listOf<Pair<String?, String?>>(
+                        "Song - Artist Song - Single" to "180000",
+                        "Song - Artist" to "180000",
+                    ),
+                    seenQueries,
+                )
+
+                seenQueries.clear()
+                val unknownDuration = assertNotNull(provider.getLyrics("Song", "", 0))
+                assertEquals("KuGou lyric", LyricsUtils.parseLyrics(unknownDuration).single().text)
+                assertEquals(listOf<Pair<String?, String?>>("Song" to null), seenQueries)
+            } finally {
+                client.close()
+            }
+        }
+
     private val fetches: List<suspend (HttpClient) -> String?> =
         listOf(
             { LrcLibLyricsProvider(it).getLyrics("title", "artist", null) },

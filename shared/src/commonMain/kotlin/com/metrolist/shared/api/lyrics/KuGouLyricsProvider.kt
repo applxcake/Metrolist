@@ -31,7 +31,12 @@ class KuGouLyricsProvider(
         album: String? = null,
     ): String? {
         val keyword = generateKeyword(title, artist, album)
-        val searchResult = searchSongs(keyword, duration) ?: return null
+        val searchResult =
+            searchSongs(keyword, duration)
+                ?: keyword.album
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { searchSongs(keyword.copy(album = null), duration) }
+                ?: return null
         val lrc = downloadLyrics(searchResult.first, searchResult.second) ?: return null
         return lrcToMlx(lrc.normalize(), title, artist)
     }
@@ -40,7 +45,19 @@ class KuGouLyricsProvider(
         keyword: Keyword,
         duration: Int,
     ): Pair<Long, String>? {
-        val query = "${keyword.title} - ${keyword.artist}${keyword.album?.let { " $it" } ?: ""}"
+        val query =
+            buildString {
+                append(keyword.title)
+                if (keyword.artist.isNotBlank()) {
+                    append(" - ")
+                    append(keyword.artist)
+                }
+                if (!keyword.album.isNullOrBlank()) {
+                    append(' ')
+                    append(keyword.album)
+                }
+            }.trim()
+        if (query.isEmpty()) return null
         val response: String =
             httpClient
                 .prepareGet("https://lyrics.kugou.com/search") {
@@ -48,22 +65,35 @@ class KuGouLyricsProvider(
                     parameter("man", "yes")
                     parameter("client", "pc")
                     parameter("keyword", query)
-                    parameter("duration", duration)
+                    if (duration > 0) parameter("duration", duration * 1_000L)
                 }.readLyricsText() ?: return null
         val root = json.parseToJsonElement(response).jsonObject
         val candidates = checkNotNull(root["candidates"]?.jsonArray) { "Missing lyrics candidates" }
-        val best =
-            candidates
-                .mapNotNull { el ->
-                    val obj = el.jsonObject
-                    Triple(
-                        obj["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null,
-                        obj["accesskey"]?.jsonPrimitive?.content ?: return@mapNotNull null,
-                        obj["duration"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null,
-                    )
-                }.minByOrNull { (_, _, d) -> kotlin.math.abs(d - duration) } ?: return null
-        if (kotlin.math.abs(best.third - duration) > DURATION_TOLERANCE) return null
+        val parsedCandidates =
+            candidates.mapNotNull { el ->
+                val obj = el.jsonObject
+                Triple(
+                    obj["id"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null,
+                    obj["accesskey"]?.jsonPrimitive?.content ?: return@mapNotNull null,
+                    obj["duration"]?.jsonPrimitive?.longOrNull ?: return@mapNotNull null,
+                )
+            }
+        if (duration <= 0) {
+            return parsedCandidates.firstOrNull()?.let { Pair(it.first, it.second) }
+        }
+        val best = parsedCandidates.minByOrNull { (_, _, d) -> durationDiffSeconds(d, duration) } ?: return null
+        if (durationDiffSeconds(best.third, duration) > DURATION_TOLERANCE) return null
         return Pair(best.first, best.second)
+    }
+
+    // KuGou's search API reports candidate duration in milliseconds, while unit-test fixtures use seconds.
+    private fun durationDiffSeconds(
+        candidateDuration: Long,
+        targetSeconds: Int,
+    ): Double {
+        val secDiff = kotlin.math.abs(candidateDuration - targetSeconds).toDouble()
+        val msDiff = kotlin.math.abs(candidateDuration - targetSeconds * 1_000L) / 1_000.0
+        return minOf(secDiff, msDiff)
     }
 
     @OptIn(ExperimentalEncodingApi::class)

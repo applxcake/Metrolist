@@ -65,12 +65,16 @@ import com.metrolist.shared.generated.resources.lyrics_offset
 import com.metrolist.shared.generated.resources.lyrics_providers_loading
 import com.metrolist.shared.generated.resources.lyrics_romanize_title
 import com.metrolist.shared.generated.resources.lyrics_show_translations
+import com.metrolist.shared.generated.resources.lyrics_timing_line_synced
+import com.metrolist.shared.generated.resources.lyrics_timing_unsynced
+import com.metrolist.shared.generated.resources.lyrics_timing_word_synced
 import com.metrolist.shared.generated.resources.no_lyrics_provider_results
 import com.metrolist.shared.generated.resources.refetch
 import com.metrolist.shared.generated.resources.save
 import com.metrolist.shared.generated.resources.sources
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
+import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
@@ -234,9 +238,13 @@ fun LyricsMenu(
                                         )
                                         Text(
                                             text =
-                                                result.timingKind.name
-                                                    .lowercase()
-                                                    .replace('_', ' '),
+                                                stringResource(
+                                                    when (result.timingKind) {
+                                                        LyricsTimingKind.UNSYNCED -> Res.string.lyrics_timing_unsynced
+                                                        LyricsTimingKind.LINE_SYNCED -> Res.string.lyrics_timing_line_synced
+                                                        LyricsTimingKind.WORD_SYNCED -> Res.string.lyrics_timing_word_synced
+                                                    },
+                                                ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -307,7 +315,10 @@ fun LyricsMenu(
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Cached,
                                     title = stringResource(Res.string.refetch),
-                                    onClick = { refetch(searchTitle, searchArtist) },
+                                    onClick = {
+                                        refetch(searchTitle, searchArtist)
+                                        onDismiss()
+                                    },
                                 )
                             },
                             onLoadProviderResults?.let {

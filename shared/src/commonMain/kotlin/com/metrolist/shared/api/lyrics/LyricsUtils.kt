@@ -6,6 +6,7 @@
 package com.metrolist.shared.api.lyrics
 
 import androidx.compose.ui.text.style.TextAlign
+import com.metrolist.shared.api.musicvideo.MusicVideoMatcher
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
@@ -62,6 +63,15 @@ object LyricsUtils {
         lines.joinToString("\n") { line ->
             listOfNotNull(line.text, line.backgroundText?.takeIf { it.isNotBlank() }).joinToString("\n")
         }
+
+    fun isCustomLyricsQuery(
+        queryTitle: String,
+        queryArtist: String,
+        songTitle: String,
+        songArtist: String,
+    ): Boolean =
+        MusicVideoMatcher.normalizeTitle(queryTitle) != MusicVideoMatcher.normalizeTitle(songTitle) ||
+            MusicVideoMatcher.normalizeName(queryArtist) != MusicVideoMatcher.normalizeName(songArtist)
 
     // Playback
 

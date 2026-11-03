@@ -57,7 +57,7 @@ fun LyricsSearchDialog(
     initialTitle: String,
     initialArtist: String,
     onDismiss: () -> Unit,
-    onSearch: (title: String, artist: String?) -> Unit,
+    onSearch: (title: String, artist: String) -> Unit,
 ) {
     val title = remember(initialTitle) { TextFieldState(initialTitle) }
     val artist = remember(initialArtist) { TextFieldState(initialArtist) }
@@ -70,10 +70,7 @@ fun LyricsSearchDialog(
             keyboardController?.hide()
             onSearch(
                 title.text.toString().trim(),
-                artist.text
-                    .toString()
-                    .trim()
-                    .ifEmpty { null },
+                artist.text.toString().trim(),
             )
         }
     }

@@ -3,6 +3,7 @@ package com.metrolist.shared.api.lyrics
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.buildJsonObject
@@ -82,4 +83,35 @@ class BetterLyricsProviderTest {
 
         assertEquals("", parseTtmlToMlx(maliciousTtml, "title", "artist", "test"))
     }
+
+    @Test
+    fun retriesWithoutAlbumWhenAlbumScopedRequestReturnsNotFound() =
+        runBlocking {
+            val ttml =
+                """
+                <tt xmlns="http://www.w3.org/ns/ttml"><body><div>
+                    <p begin="1s" end="3s"><span begin="1s" end="3s">Recovered</span></p>
+                </div></body></tt>
+                """.trimIndent()
+            val seenAlbums = mutableListOf<String?>()
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val albumParam = request.url.parameters["al"]
+                        seenAlbums += albumParam
+                        if (albumParam != null) {
+                            respond("", HttpStatusCode.NotFound)
+                        } else {
+                            respond(buildJsonObject { put("ttml", ttml) }.toString())
+                        }
+                    },
+                )
+            try {
+                val lyrics = assertNotNull(BetterLyricsProvider(client).getLyrics("Song", "Artist", 180_000, "Song - Single"))
+                assertEquals(listOf("Song - Single", null), seenAlbums)
+                assertEquals("Recovered", LyricsUtils.parseLyrics(lyrics).single().text)
+            } finally {
+                client.close()
+            }
+        }
 }

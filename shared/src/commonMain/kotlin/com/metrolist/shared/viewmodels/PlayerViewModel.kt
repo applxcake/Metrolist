@@ -1337,9 +1337,10 @@ class PlayerViewModel(
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
         preferVideoProviders: Boolean = false,
+        isCustomQuery: Boolean = false,
     ) {
         val requestKey =
-            "$songId\u0000$title\u0000$artist\u0000$forceAiTranslation\u0000" +
+            "$songId\u0000$title\u0000$artist\u0000$isCustomQuery\u0000$forceAiTranslation\u0000" +
                 "${Settings.shared.lyricsProviderOrder}\u0000${Settings.shared.lyricsEnabledProviders}"
         if (!skipCache && lyricsRequestKey == requestKey) return
         lyricsRequestKey = requestKey
@@ -1358,7 +1359,18 @@ class PlayerViewModel(
                 var loaded = false
                 try {
                     val currentSong = _uiState.value.currentSong
-                    val isVideo = _uiState.value.isVideoModeActive || currentSong?.isVideoSong == true
+                    val isVideo = !isCustomQuery && (_uiState.value.isVideoModeActive || currentSong?.isVideoSong == true)
+                    val resolvedDuration =
+                        if (isCustomQuery) {
+                            null
+                        } else {
+                            duration?.takeIf { it > 0L }
+                                ?: _uiState.value
+                                    .takeIf { it.currentSong?.id == songId }
+                                    ?.duration
+                                    ?.takeIf { it > 0L }
+                        }
+                    val resolvedAlbum = album.takeUnless { isCustomQuery }
                     val publicationContext = currentCoroutineContext()
                     val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId, isVideo)
                     val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
@@ -1370,11 +1382,12 @@ class PlayerViewModel(
                         if (result != null && result == publishedResult) return publishedDocument
                         if (!isCurrentLyricsRequest(songId, requestId)) return null
                         val rawLyrics = result?.lyrics
-                        val lyricsDoc =
+                        val (lyricsDoc, parsedLyrics) =
                             withContext(Dispatchers.Default) {
-                                rawLyrics?.let(LyricsUtils::parseMlxDocument)
+                                val doc = rawLyrics?.let(LyricsUtils::parseMlxDocument)
+                                val lines = doc?.lines ?: rawLyrics?.let(LyricsUtils::parseLyrics).orEmpty()
+                                doc to lines
                             }
-                        val parsedLyrics = lyricsDoc?.lines.orEmpty()
                         var published = false
 
                         fun publishEntries(entries: List<LyricsEntry>) {
@@ -1428,16 +1441,20 @@ class PlayerViewModel(
                                 videoId = songId,
                                 title = title,
                                 artist = artist,
-                                duration = duration,
-                                album = album,
+                                duration = resolvedDuration,
+                                album = resolvedAlbum,
                                 skipCache = skipCache,
                                 onLyricsAvailable = onLyricsAvailable,
                                 isVideoContext = isVideo,
-                                preferVideoProviders = preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title),
+                                preferVideoProviders =
+                                    !isCustomQuery && (preferVideoProviders || isLiveLyricsVideo(currentSong?.musicVideoType, title)),
+                                ignoreVideoIdentity = isCustomQuery,
                             )
                         }
                     val lyricsDoc = publishLyrics(result)
-                    val parsedLyrics = lyricsDoc?.lines.orEmpty()
+                    val parsedLyrics =
+                        lyricsDoc?.lines
+                            ?: withContext(Dispatchers.Default) { result?.lyrics?.let(LyricsUtils::parseLyrics) }.orEmpty()
                     val mlxSongwriters = lyricsDoc?.song?.songwriters.orEmpty()
                     if (!isCurrentLyricsRequest(songId, requestId)) return@launch
                     if (mlxSongwriters.isEmpty()) {
@@ -1682,31 +1699,46 @@ class PlayerViewModel(
         album: String? = null,
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
+        isCustomQuery: Boolean = false,
     ) {
         val requestId = ++lyricsProviderResultsRequestId
         lyricsProviderResultsJob?.cancel()
+        _uiState.value =
+            _uiState.value.copy(
+                lyricsQueryTitle = title,
+                lyricsQueryArtist = artist,
+                lyricsProviderResults = emptyList(),
+                isLyricsProviderResultsLoading = true,
+            )
         lyricsProviderResultsJob =
             viewModelScope.launch {
-                _uiState.value =
-                    _uiState.value.copy(
-                        lyricsQueryTitle = title,
-                        lyricsQueryArtist = artist,
-                        lyricsProviderResults = emptyList(),
-                        isLyricsProviderResultsLoading = true,
-                    )
                 try {
                     val preferredProviders =
                         LyricsProvider.preferredProvidersForFetch(
                             LyricsProvider.parseUserOrderFromStoredCsv(providerOrder),
                             LyricsProvider.parseEnabledFromStoredCsv(enabledProviders),
                         )
+                    val providerOrderIndex =
+                        preferredProviders
+                            .withIndex()
+                            .associate { (index, provider) -> provider to index }
+                    val resolvedDuration =
+                        if (isCustomQuery) {
+                            null
+                        } else {
+                            duration?.takeIf { it > 0L }
+                                ?: _uiState.value
+                                    .takeIf { it.currentSong?.id == songId }
+                                    ?.duration
+                                    ?.takeIf { it > 0L }
+                        }
                     lyricsRepository
                         .getProviderResultsFlow(
-                            videoId = songId,
+                            videoId = songId.takeUnless { isCustomQuery },
                             title = title,
                             artist = artist,
-                            duration = duration,
-                            album = album,
+                            duration = resolvedDuration,
+                            album = album.takeUnless { isCustomQuery },
                             preferredProviders = preferredProviders,
                         ).collect { result ->
                             if (requestId != lyricsProviderResultsRequestId || _uiState.value.currentSong?.id != songId) {
@@ -1714,7 +1746,10 @@ class PlayerViewModel(
                             }
                             _uiState.value =
                                 _uiState.value.copy(
-                                    lyricsProviderResults = _uiState.value.lyricsProviderResults + result,
+                                    lyricsProviderResults =
+                                        (_uiState.value.lyricsProviderResults + result).sortedBy {
+                                            providerOrderIndex[it.provider] ?: Int.MAX_VALUE
+                                        },
                                 )
                         }
                 } finally {
