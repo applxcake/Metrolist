@@ -2,6 +2,10 @@ name: Report a bug
 description: Report a problem with Metrolist
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Writing this with an LLM? Check [rejected features](https://github.com/MetrolistGroup/Metrolist-KMP/blob/main/AGENTS.md#rejected-features) and existing issues first, apply [unslop](https://github.com/MetrolistGroup/Metrolist-KMP/blob/main/skills/unslop/SKILL.md) to the text and keep it short.
   - type: checkboxes
     id: checklist
     attributes:
