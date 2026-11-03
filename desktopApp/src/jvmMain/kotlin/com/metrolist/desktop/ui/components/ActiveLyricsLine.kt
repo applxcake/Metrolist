@@ -149,17 +149,10 @@ fun ActiveLyricsLine(
             contentAlignment = Alignment.Center,
         ) {
             val style =
-                if (compact) {
-                    MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                } else {
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
             val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
             val lyricsContent = @Composable {
                 AnimatedContent(
@@ -186,6 +179,7 @@ fun ActiveLyricsLine(
                             lyricStyle = style,
                             textMeasurer = rememberTextMeasurer(),
                             maxLines = 2,
+                            alignment = TextAlign.Center,
                             fillWidth = !hasBackground,
                         )
                     }
@@ -194,8 +188,8 @@ fun ActiveLyricsLine(
 
             if (hasBackground) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.30f),
-                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.padding(horizontal = 24.dp),
                 ) {
                     Box(

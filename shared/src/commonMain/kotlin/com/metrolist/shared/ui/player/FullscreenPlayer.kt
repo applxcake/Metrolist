@@ -708,8 +708,8 @@ private fun SubtitleOverlay(
                     },
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                shape = MaterialTheme.shapes.large,
                 modifier =
                     Modifier
                         .wrapContentSize(Alignment.Center)
@@ -747,6 +747,8 @@ private fun SubtitleOverlay(
                                 textColor = Color.White,
                                 lyricStyle = style,
                                 textMeasurer = rememberTextMeasurer(),
+                                alignment = TextAlign.Center,
+                                fillWidth = false,
                             )
                         }
                     }

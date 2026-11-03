@@ -118,8 +118,8 @@ fun SubtitleOverlay(
                     },
         ) {
             Surface(
-                color = Color.Black.copy(alpha = 0.30f),
-                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                shape = MaterialTheme.shapes.large,
                 modifier = Modifier.wrapContentSize(Alignment.Center).widthIn(min = 160.dp, max = 800.dp),
             ) {
                 Box(
