@@ -3,7 +3,9 @@ package com.metrolist.android.playback
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.IncompleteAudioDownloadException
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -227,6 +229,28 @@ class DownloadQueueStateTest {
         assertFalse(hints.allowHls)
         assertTrue(hints.allowSabr)
         assertTrue(hints.allowBoundedRange)
+    }
+
+    @Test
+    fun failedDirectDownloadRetriesWithSabrBeforeDirectFallbacks() =
+        runTest {
+            val attempted = mutableListOf<Boolean>()
+            downloadWithResourceRefresh(resolve = { refresh -> ContentHints().forAudioDownload(preferSabr = refresh) }) { hints ->
+                attempted += hints.sabrFirst
+                if (!hints.sabrFirst) throw DownloadTransferException(IOException("Tokenless direct stream cut off"))
+                assertTrue(hints.allowSabr)
+                assertFalse(hints.allowHls)
+            }
+            assertEquals(listOf(false, true), attempted)
+        }
+
+    @Test
+    fun incompleteAudioHasAnActionableFailureCode() {
+        assertEquals(DownloadFailureCode.INCOMPLETE, downloadFailureCode(DownloadTransferException(SabrProtocolException("cut off"))))
+        assertEquals(
+            DownloadFailureCode.INCOMPLETE,
+            downloadFailureCode(DownloadTransferException(IncompleteAudioDownloadException("cut off"))),
+        )
     }
 
     @Test

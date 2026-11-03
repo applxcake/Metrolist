@@ -5123,6 +5123,7 @@
     <string name="download_error_storage_full">Not enough storage. Free some space and retry.</string>
     <string name="download_error_storage_access">Cannot access the download folder. Select it again in Storage settings and retry.</string>
     <string name="download_error_network">Connection failed. Check your connection and retry.</string>
+    <string name="download_error_incomplete">YouTube did not provide the complete audio file. Try again later or use a different network.</string>
     <string name="download_error_generic">The download failed. Please retry.</string>
     <string name="amazon_music_marketplace">Choose your Amazon Music marketplace</string>
     <string name="import_cancelled_partial">Import cancelled. Destination: %2$s. Tracks saved: at least %1$d. To continue, import again and choose this destination.</string>

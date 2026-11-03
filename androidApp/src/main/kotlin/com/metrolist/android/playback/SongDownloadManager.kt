@@ -20,8 +20,11 @@ import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.IncompleteAudioDownloadException
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
@@ -421,7 +424,7 @@ class SongDownloadManager(
         refresh: Boolean,
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().forAudioDownload()
+        val hints = song.toContentHints().forAudioDownload(preferSabr = refresh)
         val quality = playbackAudioQuality()
         return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }
@@ -570,8 +573,8 @@ class SongDownloadManager(
     }
 }
 
-internal fun ContentHints.forAudioDownload(): ContentHints =
-    copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = false)
+internal fun ContentHints.forAudioDownload(preferSabr: Boolean = false): ContentHints =
+    copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = preferSabr)
         .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
@@ -763,7 +766,7 @@ internal fun downloadCompletionSummary(queue: List<DownloadRequest>): Pair<Int, 
     return completed to (requests.size - completed)
 }
 
-internal enum class DownloadFailureCode { STORAGE_FULL, STORAGE_ACCESS, NETWORK, OTHER }
+internal enum class DownloadFailureCode { STORAGE_FULL, STORAGE_ACCESS, NETWORK, INCOMPLETE, OTHER }
 
 internal fun downloadFailureCode(error: Throwable): DownloadFailureCode {
     val causes = generateSequence(error) { it.cause }.take(16).toList()
@@ -775,6 +778,11 @@ internal fun downloadFailureCode(error: Throwable): DownloadFailureCode {
         causes.any { it is SecurityException } -> DownloadFailureCode.STORAGE_ACCESS
 
         causes.any { it is SocketException || it is SocketTimeoutException || it is UnknownHostException } -> DownloadFailureCode.NETWORK
+
+        causes.any {
+            it is IncompleteAudioDownloadException || it is SabrProtocolException ||
+                (it is StreamResolveException && it.reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM)
+        } -> DownloadFailureCode.INCOMPLETE
 
         else -> DownloadFailureCode.OTHER
     }

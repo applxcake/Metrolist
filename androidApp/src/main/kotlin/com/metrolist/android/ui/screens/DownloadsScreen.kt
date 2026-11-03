@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.download_cancel_all
 import com.metrolist.shared.generated.resources.download_error_generic
+import com.metrolist.shared.generated.resources.download_error_incomplete
 import com.metrolist.shared.generated.resources.download_error_network
 import com.metrolist.shared.generated.resources.download_error_storage_access
 import com.metrolist.shared.generated.resources.download_error_storage_full
@@ -271,6 +272,7 @@ private fun DownloadQueueRow(
                                 DownloadFailureCode.STORAGE_FULL.name -> Res.string.download_error_storage_full
                                 DownloadFailureCode.STORAGE_ACCESS.name -> Res.string.download_error_storage_access
                                 DownloadFailureCode.NETWORK.name -> Res.string.download_error_network
+                                DownloadFailureCode.INCOMPLETE.name -> Res.string.download_error_incomplete
                                 else -> Res.string.download_error_generic
                             },
                         )

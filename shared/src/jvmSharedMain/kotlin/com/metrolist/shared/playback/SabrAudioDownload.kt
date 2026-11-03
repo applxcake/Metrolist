@@ -1,9 +1,13 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.innertubex.extraction.AudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
 import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrChunk
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +28,34 @@ suspend fun downloadSabrAudio(
 ) {
     val bootstrap = requireNotNull(resource.sabrBootstrap)
     // Without a playback clock, the existing transport advances with downloaded segments.
-    val chunks = SabrAudioStream(GlobalYouTube.client, bootstrap, logger = MetrolistInnerTubeLogger).chunks()
+    val quality = runCatching { AudioQuality.valueOf(Settings.shared.audioQuality) }.getOrDefault(AudioQuality.AUTO)
+    val chunks =
+        renewingSabrDownload(
+            resource,
+            openStream = { current, positionMs ->
+                SabrAudioStream(
+                    GlobalYouTube.client,
+                    checkNotNull(current.sabrBootstrap),
+                    initialPlayerTimeMs = positionMs,
+                    logger = MetrolistInnerTubeLogger,
+                ).chunks()
+            },
+            renew = { current ->
+                val resolver =
+                    GlobalYouTubeRepository.streamResolver
+                        ?: throw IncompleteAudioDownloadException("SABR download renewal is unavailable")
+                resolver.resolveRemote(
+                    current.videoId,
+                    ContentHints(
+                        wantVideo = false,
+                        sabrFirst = true,
+                        playbackClientOverrideId = current.profileId.removeSuffix("__nopo").removeSuffix("__po"),
+                    ).withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
+                    quality,
+                    refresh = true,
+                )
+            },
+        )
     writeSabrAudio(chunks, destination, bootstrap.contentLengthBytes ?: resource.contentLengthBytes, awaitReady, onProgress, maxBytes)
 }
 
@@ -58,7 +89,7 @@ internal suspend fun writeSabrAudio(
             currentCoroutineContext().ensureActive()
             awaitReady()
             if (written < 1024L || (contentLength != null && written != contentLength)) {
-                throw IOException("SABR audio ended before the complete file was downloaded")
+                throw IncompleteAudioDownloadException("SABR audio ended before the complete file was downloaded")
             }
         }
     } catch (error: Throwable) {
