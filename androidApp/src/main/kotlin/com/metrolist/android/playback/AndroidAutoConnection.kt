@@ -37,6 +37,8 @@ internal class AndroidAutoDisconnectState {
 
 internal fun androidAutoConnectionTypes(context: Context): Flow<Int?> =
     flow {
+        // Service teardown can remove its receivers before coroutine cleanup resumes.
+        val applicationContext = context.applicationContext
         val updates = Channel<Unit>(Channel.CONFLATED)
         val receiver =
             object : BroadcastReceiver() {
@@ -47,22 +49,35 @@ internal fun androidAutoConnectionTypes(context: Context): Flow<Int?> =
                     if (intent.action == ACTION_CAR_CONNECTION_UPDATED) updates.trySend(Unit)
                 }
             }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(ACTION_CAR_CONNECTION_UPDATED),
-            ContextCompat.RECEIVER_EXPORTED,
-        )
+        var registered = false
         try {
+            try {
+                ContextCompat.registerReceiver(
+                    applicationContext,
+                    receiver,
+                    IntentFilter(ACTION_CAR_CONNECTION_UPDATED),
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+                registered = true
+            } catch (error: RuntimeException) {
+                Timber.tag("AndroidAutoConnection").w(error, "Car connection receiver registration failed")
+                return@flow
+            }
             updates.trySend(Unit)
             for (update in updates) {
-                val type = withContext(Dispatchers.IO) { readCarConnectionType(context) }
+                val type = withContext(Dispatchers.IO) { readCarConnectionType(applicationContext) }
                 Timber.tag("AndroidAutoConnection").d("Car connection type=%s", type)
                 emit(type)
             }
         } finally {
-            context.unregisterReceiver(receiver)
             updates.close()
+            if (registered) {
+                try {
+                    applicationContext.unregisterReceiver(receiver)
+                } catch (error: IllegalArgumentException) {
+                    Timber.tag("AndroidAutoConnection").w(error, "Car connection receiver already unregistered")
+                }
+            }
         }
     }
 

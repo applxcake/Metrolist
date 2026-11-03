@@ -321,7 +321,7 @@ class ExoPlaybackPlayer(
     private val forwardedPlayerListeners = linkedSetOf<Player.Listener>()
     private var preferredAudioDevice: AudioDeviceInfo? = null
     private var offloadFailed = false
-    private val offloadWatchdog = PlaybackProgressWatchdog()
+    private val progressWatchdog = PlaybackProgressWatchdog()
     private var audioOutputEnabled = true
 
     private fun createPlayer(
@@ -336,7 +336,7 @@ class ExoPlaybackPlayer(
             .setRenderersFactory(silence.renderersFactory)
             .setLoadControl(createPlaybackLoadControl(bufferForPlaybackMs))
             .setAudioAttributes(playbackAudioAttributes, role.handlesAudioFocus)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             .apply {
                 setHandleAudioBecomingNoisy(true)
@@ -2370,21 +2370,24 @@ class ExoPlaybackPlayer(
             }
         }
         updateSourcePosition()
-        if (offloadWatchdog.observe(
+        if (progressWatchdog.observe(
                 playbackInstanceId = currentInstance,
                 positionMs = position,
                 durationMs = _duration.value,
                 expectProgress =
-                    exo.playWhenReady &&
-                        exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
-                        (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING) &&
-                        !playbackTransitions.pending.value && offloadRequested(),
+                    shouldMonitorPlaybackProgress(
+                        playWhenReady = exo.playWhenReady,
+                        suppressionReason = exo.playbackSuppressionReason,
+                        playbackState = exo.playbackState,
+                        transitionPending = playbackTransitions.pending.value,
+                        offloadRequested = offloadRequested(),
+                    ),
                 nowMs = now,
             )
         ) {
             reportPlaybackFailure(
                 PlaybackException(
-                    "Playback stopped advancing while offload was requested",
+                    "Playback output stopped advancing",
                     PlaybackProgressTimeoutException(),
                     PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
                 ),
@@ -2534,6 +2537,9 @@ class ExoPlaybackPlayer(
                     putAll(failure.toPlaybackLogDetails())
                     put("playerState", playbackStateName(player.playbackState))
                     put("playerLoading", player.isLoading.toString())
+                    put("screenInteractive", powerManager.isInteractive.toString())
+                    put("powerSaveMode", powerManager.isPowerSaveMode.toString())
+                    put("playbackSuppressionReason", player.playbackSuppressionReason.toString())
                     put("bufferedPositionMs", player.bufferedPosition.coerceAtLeast(0L).toString())
                     (failure.cause as? PlaybackException)?.let {
                         put("media3ErrorCode", it.errorCode.toString())

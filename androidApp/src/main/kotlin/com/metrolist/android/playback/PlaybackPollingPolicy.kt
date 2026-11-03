@@ -1,5 +1,18 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.Player
+
+internal fun shouldMonitorPlaybackProgress(
+    playWhenReady: Boolean,
+    suppressionReason: Int,
+    playbackState: Int,
+    transitionPending: Boolean,
+    offloadRequested: Boolean,
+): Boolean =
+    playWhenReady && suppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE && !transitionPending &&
+        // PCM buffering uses source timeouts; ready output must advance even when offload is disabled.
+        (playbackState == Player.STATE_READY || (offloadRequested && playbackState == Player.STATE_BUFFERING))
+
 internal fun playbackPollIntervalMs(
     fineProgressActive: Boolean,
     positionMs: Long,

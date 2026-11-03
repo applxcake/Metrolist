@@ -39,6 +39,46 @@ adb shell dumpsys package com.metrolist.music.kmp
 
 Use `adb -s <serial>` when multiple devices are connected. The query should return `com.metrolist.android.playback.MusicService`. In the package dump, check the installed version, stopped state and enabled or disabled component overrides. A successful query verifies Android service discovery, but Android Auto can still filter a sideloaded app through its own settings. Confirm launcher visibility and library browsing on a connected head unit or Desktop Head Unit.
 
+## Background playback
+
+Android playback uses Media3's network wake mode for primary, preloaded and replacement players. Media3 holds the CPU and Wi-Fi locks while playback is requested and the player is ready or buffering, then releases them on pause, stop or release. Audio offload may release the CPU lock while retaining the Wi-Fi lock. The playback foreground service does not replace these locks.
+
+Progress sampling continues in the background once per second, with finer updates near crossfades. Ready PCM output and offloaded playback enter the existing bounded renderer recovery after 12 seconds without position changes. Pause, focus suppression and pending transitions reset that deadline. PCM network buffering keeps its source timeouts. Failure logs include screen interactivity, power-save mode and playback suppression to distinguish output stalls from interruptions.
+
+### Screen-off playback verification
+
+The rc8 report [#982](https://github.com/MetrolistGroup/metrolist-kmp-issues/issues/982) includes cellular playback with silence skipping and crossfade enabled. The Wi-Fi lock alone cannot explain that report. Device verification must establish whether the output recovery removes the persistent stall and capture the original interruption.
+
+On the OnePlus 15, use USB ADB so disabling Wi-Fi for the cellular test does not disconnect log capture. Set `serial` to the device serial from `adb devices` and install the debug APK:
+
+```bash
+adb -s "$serial" install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
+```
+
+Start an uncached track with at least three minutes remaining, enable silence skipping and crossfade, then capture playback with the screen off:
+
+```bash
+adb -s "$serial" logcat -v threadtime -T 1 > screen-off-logcat.txt &
+capture_pid=$!
+adb -s "$serial" shell input keyevent KEYCODE_SLEEP
+adb -s "$serial" shell dumpsys power > screen-off-power.txt
+adb -s "$serial" shell dumpsys wifi > screen-off-wifi.txt
+adb -s "$serial" shell dumpsys activity services com.metrolist.music.debug > screen-off-services.txt
+adb -s "$serial" shell dumpsys media_session > screen-off-session-start.txt
+```
+
+Leave the screen off for at least three minutes, listen for gaps and note their elapsed times. Keep it off across a queue transition. Before waking it, collect the ending state:
+
+```bash
+adb -s "$serial" shell dumpsys media_session > screen-off-session-end.txt
+adb -s "$serial" shell dumpsys audio > screen-off-audio.txt
+adb -s "$serial" shell dumpsys deviceidle > screen-off-idle.txt
+adb -s "$serial" shell input keyevent KEYCODE_WAKEUP
+kill "$capture_pid"
+```
+
+Export the app's playback event log immediately afterward. Confirm that position advances, the media playback service remains foreground, and `ExoPlayer:WakeLockManager` and `ExoPlayer:WifiLockManager` appear while PCM playback is active. After pausing from the lock screen, repeat the power and Wi-Fi dumps and confirm those locks are released. Repeat on cellular with Wi-Fi disabled, with a downloaded track, and with silence skipping and crossfade disabled to exercise eligible offload. Also check seek, next, a real audio-focus interruption, and returning from background video playback. Do not infer uninterrupted audio from notification progress alone.
+
 ## Service binding
 
 Browsing creates `PlayerConnection` without creating `MusicService`. It restores paused metadata and a queue summary on IO. The preview has no live occurrence keys and must connect before exposing an editable queue. Dismissing it clears saved playback without creating the service.
@@ -48,6 +88,8 @@ Playback commands request one `BIND_AUTO_CREATE` connection and keep their order
 Android Auto library-root requests refresh the active account's liked songs after startup, independently of the phone UI. Browsing keeps using the cached snapshot while the refresh runs; offline or failed refreshes preserve it. The service notifies Liked Songs subscribers when the displayed songs change, including signed-out legacy Room likes.
 
 Android Auto projection disconnection pauses local playback even when the route change does not send `ACTION_AUDIO_BECOMING_NOISY`. The service observes the public CarConnection provider contract for its lifetime, queries off the main thread, and invalidates pending automotive playback requests on a confirmed projection-to-disconnected transition. Initial disconnected state and unavailable provider results do not pause playback. Cast and Device Connect remote playback are unaffected. Pausing also cancels delayed audio-focus recovery and mute-triggered resume. Every primary, secondary and replacement ExoPlayer retains noisy-audio handling through the common player factory.
+
+The CarConnection receiver uses the application context so service teardown cannot remove it before coroutine cleanup. Each observer unregisters once after successful registration. Registration failure stops observation without changing playback; cleanup tolerates a receiver Android has already removed.
 
 Startup shuffle uses the remembered shuffle preference even when Persistent queue is disabled or no queue can be restored. Remember shuffle and repeat controls restoring this mode; Persistent shuffle across queues controls carrying it into a newly selected queue. Saving an empty queue does not erase the remembered shuffle preference.
 

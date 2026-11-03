@@ -1,17 +1,24 @@
 package com.metrolist.android.playback
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.IntentFilter
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -85,14 +92,20 @@ class AndroidAutoConnectionTest {
     @Test
     fun observesProviderWithoutNoisyBroadcastAndUnregistersOnCancellation() =
         runBlocking {
-            val context = RuntimeEnvironment.getApplication()
+            val application = RuntimeEnvironment.getApplication()
+            val context = ReceiverContext(application)
+            val serviceContext =
+                object : ContextWrapper(application) {
+                    override fun getApplicationContext(): Context = context
+                }
             val provider = Robolectric.buildContentProvider(CarConnectionProvider::class.java).create(CAR_CONNECTION_AUTHORITY).get()
             val states = Channel<Int?>(Channel.UNLIMITED)
-            val receiverCount = shadowOf(context).registeredReceivers.size
-            val observer = launch { androidAutoConnectionTypes(context).collect { states.send(it) } }
+            val receiverCount = shadowOf(application).registeredReceivers.size
+            val observer = launch { androidAutoConnectionTypes(serviceContext).collect { states.send(it) } }
             try {
                 assertEquals(CAR_CONNECTION_PROJECTION, withTimeout(5_000) { states.receive() })
-                assertEquals(receiverCount + 1, shadowOf(context).registeredReceivers.size)
+                assertEquals(1, context.registrations)
+                assertEquals(receiverCount + 1, shadowOf(application).registeredReceivers.size)
                 provider.type = CAR_CONNECTION_NOT_CONNECTED
                 context.sendBroadcast(Intent(ACTION_CAR_CONNECTION_UPDATED))
                 shadowOf(Looper.getMainLooper()).idle()
@@ -104,8 +117,84 @@ class AndroidAutoConnectionTest {
             } finally {
                 observer.cancelAndJoin()
             }
-            assertEquals(receiverCount, shadowOf(context).registeredReceivers.size)
+            observer.cancelAndJoin()
+            assertEquals(1, context.unregistrations)
+            assertEquals(receiverCount, shadowOf(application).registeredReceivers.size)
         }
+
+    @Test
+    fun registrationFailureCompletesWithoutUnregisteringOrEmittingAConnection() =
+        runBlocking {
+            val context = ReceiverContext(RuntimeEnvironment.getApplication())
+            context.registrationFailure = SecurityException("Registration denied")
+
+            assertTrue(androidAutoConnectionTypes(context).toList().isEmpty())
+            assertEquals(1, context.registrations)
+            assertEquals(0, context.unregistrations)
+        }
+
+    @Test
+    fun cancellationDuringRegistrationStillUnregistersExactlyOnce() =
+        runBlocking {
+            val context = ReceiverContext(RuntimeEnvironment.getApplication())
+            val observer =
+                launch {
+                    context.onRegistered = { cancel() }
+                    androidAutoConnectionTypes(context).collect {}
+                }
+
+            observer.join()
+            observer.cancelAndJoin()
+            assertEquals(1, context.registrations)
+            assertEquals(1, context.unregistrations)
+        }
+
+    @Test
+    fun receiverAlreadyRemovedDoesNotCrashCancellation() =
+        runBlocking {
+            val application = RuntimeEnvironment.getApplication()
+            val context = ReceiverContext(application)
+            val states = Channel<Int?>(Channel.UNLIMITED)
+            val observer = launch { androidAutoConnectionTypes(context).collect { states.send(it) } }
+            try {
+                withTimeout(5_000) { states.receive() }
+                application.unregisterReceiver(context.receiver)
+            } finally {
+                observer.cancelAndJoin()
+            }
+            assertEquals(1, context.registrations)
+            assertEquals(1, context.unregistrations)
+        }
+
+    private class ReceiverContext(
+        base: Context,
+    ) : ContextWrapper(base) {
+        var registrations = 0
+        var unregistrations = 0
+        var registrationFailure: RuntimeException? = null
+        var onRegistered: () -> Unit = {}
+        var receiver: BroadcastReceiver? = null
+
+        override fun getApplicationContext(): Context = this
+
+        override fun registerReceiver(
+            receiver: BroadcastReceiver?,
+            filter: IntentFilter,
+            broadcastPermission: String?,
+            scheduler: Handler?,
+            flags: Int,
+        ): Intent? {
+            registrations++
+            registrationFailure?.let { throw it }
+            this.receiver = receiver
+            return super.registerReceiver(receiver, filter, broadcastPermission, scheduler, flags).also { onRegistered() }
+        }
+
+        override fun unregisterReceiver(receiver: BroadcastReceiver) {
+            unregistrations++
+            super.unregisterReceiver(receiver)
+        }
+    }
 
     class CarConnectionProvider : ContentProvider() {
         var type = CAR_CONNECTION_PROJECTION

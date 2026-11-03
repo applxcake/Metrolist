@@ -884,52 +884,34 @@ private fun ArtistActionRow(
         if (isSubscribed) MaterialTheme.colorScheme.onPrimary else tonalColors.contentColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        fun labelWidth(text: String): Dp =
-            with(density) {
-                textMeasurer
-                    .measure(text, textStyle)
-                    .size.width
-                    .toDp()
-            }
-        val menuWidth = if (!compact && onMenuClick != null) 56.dp else 0.dp
-        val connectedGap = 4.dp
-        // Leave room for press expansion without shrinking the separation below 16 dp.
-        val minimumSeparation = 28.dp
-        val subscribeWidth =
-            if (showSubscribe) {
-                (labelWidth(subscribeLabel) + 24.dp).coerceAtMost(
-                    (maxWidth - menuWidth - 160.dp - minimumSeparation - connectedGap * 4).coerceAtLeast(48.dp),
-                )
-            } else {
-                0.dp
-            }
-        val groupSpacing = connectedGap * if (showSubscribe) 4 else 2
-        val playbackWidth = maxWidth - menuWidth - subscribeWidth - groupSpacing - if (showSubscribe) minimumSeparation else 0.dp
-        val radioLabelWidth = labelWidth(radioLabel) + 56.dp
-        val shuffleWidth = rowHeight
-        val labelRadio = playbackWidth >= radioLabelWidth * 2 + 16.dp + shuffleWidth
-        val radioWidth = if (labelRadio) radioLabelWidth else rowHeight
-        val playWidth = (playbackWidth - radioWidth - shuffleWidth).coerceIn(64.dp, maxOf(160.dp, radioWidth + 16.dp))
-        val separation = maxWidth - menuWidth - subscribeWidth - radioWidth - shuffleWidth - playWidth - groupSpacing
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Use the slot left by the menu without forcing ButtonGroup's minimum width.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val widths =
+                    with(density) {
+                        artistActionWidths(
+                            availableWidth = constraints.maxWidth,
+                            subscribeLabelWidth = textMeasurer.measure(subscribeLabel, textStyle).size.width,
+                            radioLabelWidth = textMeasurer.measure(radioLabel, textStyle).size.width,
+                            showSubscribe = showSubscribe,
+                        )
+                    }
                 ButtonGroup(
                     overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                    modifier = Modifier.weight(1f),
                     expandedRatio = 1f,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(widths.spacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (showSubscribe) {
                         customItem(
                             buttonGroupContent = {
                                 val interactionSource = remember { MutableInteractionSource() }
-                                Box(Modifier.animateWidth(interactionSource, 12.dp).width(subscribeWidth).height(rowHeight)) {
+                                Box(Modifier.animateWidth(interactionSource, 12.dp).width(widths.subscribeWidth).height(rowHeight)) {
                                     FilledTonalToggleButton(
                                         checked = isSubscribed,
                                         onCheckedChange = { onSubscribeClick() },
@@ -959,13 +941,13 @@ private fun ArtistActionRow(
                     }
                     if (showSubscribe) {
                         customItem(
-                            buttonGroupContent = { Spacer(Modifier.width(separation)) },
+                            buttonGroupContent = { Spacer(Modifier.width(widths.separation)) },
                             menuContent = {},
                         )
                     }
                     listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
                         val onClick = if (index == 0) onMixClick else onShuffleClick
-                        val showLabel = index == 0 && labelRadio
+                        val showLabel = index == 0 && widths.labelRadio
                         customItem(
                             buttonGroupContent = {
                                 val interactionSource = remember { MutableInteractionSource() }
@@ -981,7 +963,7 @@ private fun ArtistActionRow(
                                     modifier =
                                         Modifier
                                             .animateWidth(interactionSource, 12.dp)
-                                            .width(if (index == 0) radioWidth else shuffleWidth)
+                                            .width(if (index == 0) widths.radioWidth else widths.shuffleWidth)
                                             .height(rowHeight),
                                     shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
                                     contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
@@ -1007,7 +989,7 @@ private fun ArtistActionRow(
                             Button(
                                 onClick = onPlayAllClick,
                                 interactionSource = interactionSource,
-                                modifier = Modifier.animateWidth(interactionSource, 12.dp).width(playWidth).height(rowHeight),
+                                modifier = Modifier.animateWidth(interactionSource, 12.dp).width(widths.playWidth).height(rowHeight),
                                 shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
                                 contentPadding = PaddingValues(0.dp),
                             ) {
@@ -1019,19 +1001,19 @@ private fun ArtistActionRow(
                         },
                     )
                 }
-                if (!compact && onMenuClick != null) {
-                    FilledTonalIconButton(
-                        onClick = onMenuClick,
-                        modifier = Modifier.size(rowHeight),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
-                    }
+            }
+            if (!compact && onMenuClick != null) {
+                FilledTonalIconButton(
+                    onClick = onMenuClick,
+                    modifier = Modifier.size(rowHeight),
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
                 }
             }
-            if (artist.isBlocked) {
-                ArtistUnblockButton(onUnblockClick, unblockPadding)
-            }
+        }
+        if (artist.isBlocked) {
+            ArtistUnblockButton(onUnblockClick, unblockPadding)
         }
     }
 }

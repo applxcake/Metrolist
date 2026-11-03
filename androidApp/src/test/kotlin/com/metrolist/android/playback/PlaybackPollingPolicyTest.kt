@@ -1,10 +1,71 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.Player
+import com.metrolist.shared.playback.PlaybackProgressWatchdog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackPollingPolicyTest {
+    @Test
+    fun frozenReadyOutputTriggersRecoveryWithBackgroundPollingForPcmAndOffload() {
+        for (offload in listOf(false, true)) {
+            val watchdog = PlaybackProgressWatchdog()
+            val expectProgress =
+                shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, Player.STATE_READY, false, offload)
+            for (elapsed in 0L until 12_000L step interval(position = 70_000, duration = 219_000)) {
+                assertFalse(watchdog.observe(1L, 70_000L, 219_000L, expectProgress, elapsed))
+            }
+            assertTrue(watchdog.observe(1L, 70_000L, 219_000L, expectProgress, 12_000L))
+            assertFalse(watchdog.observe(1L, 70_000L, 219_000L, expectProgress, 13_000L))
+        }
+    }
+
+    @Test
+    fun pcmNetworkBufferingDoesNotConsumeTheOutputStallDeadline() {
+        val watchdog = PlaybackProgressWatchdog()
+
+        fun sample(
+            state: Int,
+            time: Long,
+        ) = watchdog.observe(
+            playbackInstanceId = 1L,
+            positionMs = 70_000L,
+            durationMs = 219_000L,
+            expectProgress = shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, state, false, false),
+            nowMs = time,
+        )
+        assertFalse(sample(Player.STATE_READY, 0L))
+        assertFalse(sample(Player.STATE_BUFFERING, 11_000L))
+        assertFalse(sample(Player.STATE_BUFFERING, 60_000L))
+        assertFalse(sample(Player.STATE_READY, 61_000L))
+        assertFalse(sample(Player.STATE_READY, 72_000L))
+        assertTrue(sample(Player.STATE_READY, 73_000L))
+        assertTrue(shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, Player.STATE_BUFFERING, false, true))
+    }
+
+    @Test
+    fun pausedSuppressedIdleEndedAndRecoveringPlayersDoNotTriggerOutputRecovery() {
+        for (offload in listOf(false, true)) {
+            for (state in listOf(Player.STATE_IDLE, Player.STATE_BUFFERING, Player.STATE_READY, Player.STATE_ENDED)) {
+                assertFalse(shouldMonitorPlaybackProgress(false, Player.PLAYBACK_SUPPRESSION_REASON_NONE, state, false, offload))
+                assertFalse(
+                    shouldMonitorPlaybackProgress(
+                        true,
+                        Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS,
+                        state,
+                        false,
+                        offload,
+                    ),
+                )
+                assertFalse(shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, state, true, offload))
+            }
+            assertFalse(shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, Player.STATE_IDLE, false, offload))
+            assertFalse(shouldMonitorPlaybackProgress(true, Player.PLAYBACK_SUPPRESSION_REASON_NONE, Player.STATE_ENDED, false, offload))
+        }
+    }
+
     @Test
     fun foregroundMiniPlayerAndExpandedPlayerPollFinelyWhileBackgroundStaysCoarse() {
         assertEquals(1_000L, interval(position = 20_000))
