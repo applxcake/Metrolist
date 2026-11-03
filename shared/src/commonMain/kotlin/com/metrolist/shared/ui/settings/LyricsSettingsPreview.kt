@@ -37,31 +37,50 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.generated.resources.local
 import com.metrolist.shared.generated.resources.lyrics_auto_scroll_btn
 import com.metrolist.shared.generated.resources.lyrics_not_found
 import com.metrolist.shared.generated.resources.lyrics_provided_by
 import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.retry
+import com.metrolist.shared.model.AgentInfo
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProviderResult
 import com.metrolist.shared.repository.LYRICS_PREVIEW_DURATION_MS
 import com.metrolist.shared.repository.LYRICS_PREVIEW_VIDEO_ID
 import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.withPlaybackAnimationFrame
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 @Composable
-internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
+fun LyricsSettingsPreview(
+    modifier: Modifier = Modifier,
+    songId: String? = null,
+    currentLyrics: List<LyricsEntry> = emptyList(),
+    currentAgents: Map<String, AgentInfo> = emptyMap(),
+    currentSongwriters: List<String> = emptyList(),
+    currentProvider: String? = null,
+    currentPosition: StateFlow<Long>? = null,
+    timingOffsetMs: Int = 0,
+    isPlaying: Boolean = false,
+    isCasting: Boolean = false,
+    onSeek: (Long) -> Unit = {},
+) {
+    val useCurrentLyrics = songId != null && currentLyrics.any { it.text.isNotBlank() }
     val repository = remember { KoinPlatform.getKoin().get<LyricsRepository>() }
     var result by remember { mutableStateOf<LyricsProviderResult?>(null) }
     var loading by remember { mutableStateOf(true) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(repository, attempt) {
+    LaunchedEffect(repository, attempt, useCurrentLyrics) {
+        if (useCurrentLyrics) return@LaunchedEffect
         loading = true
         try {
             result = repository.getPreviewLyrics()
@@ -81,8 +100,8 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val frameInterval = 50.milliseconds
     var previewPlaying by remember { mutableStateOf(false) }
-    LaunchedEffect(result, seekPosition, duration, lifecycleState, frameInterval) {
-        if (result == null || lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
+    LaunchedEffect(result, seekPosition, duration, lifecycleState, frameInterval, useCurrentLyrics) {
+        if (useCurrentLyrics || result == null || lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
         val started = TimeSource.Monotonic.markNow()
         previewPlaying = true
         try {
@@ -97,13 +116,15 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
     }
     val noLyrics = stringResource(Res.string.lyrics_not_found)
     val autoScroll = stringResource(Res.string.lyrics_auto_scroll_btn)
-    val providerText = result?.let { stringResource(Res.string.lyrics_provided_by, it.providerName) }.orEmpty()
+    val provider = if (useCurrentLyrics) currentProvider else result?.providerName
+    val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
+    val providerText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }.orEmpty()
     val loadingText = stringResource(Res.string.loading)
     Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column {
             Text(stringResource(Res.string.preview), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(16.dp))
             when {
-                loading -> {
+                !useCurrentLyrics && loading -> {
                     Column(
                         Modifier.fillMaxSize().padding(24.dp).semantics { contentDescription = loadingText },
                         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
@@ -120,7 +141,7 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                     }
                 }
 
-                result == null -> {
+                !useCurrentLyrics && result == null -> {
                     Column(
                         Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,21 +153,30 @@ internal fun LyricsSettingsPreview(modifier: Modifier = Modifier) {
                 }
 
                 else -> {
-                    key(Settings.shared.lyricsAutoScroll) {
+                    key(Settings.shared.lyricsAutoScroll, if (useCurrentLyrics) songId else LYRICS_PREVIEW_VIDEO_ID) {
                         LyricsView(
                             noLyricsText = noLyrics,
                             autoScrollText = autoScroll,
                             lyricsProvidedBy = { providerText },
-                            lyrics = lyrics,
-                            agents = document?.agents.orEmpty(),
-                            songwriters = document?.song?.songwriters.orEmpty(),
-                            provider = result?.providerName,
+                            lyrics = if (useCurrentLyrics) currentLyrics else lyrics,
+                            agents = if (useCurrentLyrics) currentAgents else document?.agents.orEmpty(),
+                            songwriters = if (useCurrentLyrics) currentSongwriters else document?.song?.songwriters.orEmpty(),
+                            provider = displayedProvider,
                             currentPosition = position,
-                            isPlaying = previewPlaying,
+                            currentPositionFlow = if (useCurrentLyrics) currentPosition else null,
+                            timingOffsetMs = if (useCurrentLyrics) timingOffsetMs else 0,
+                            isPlaying = if (useCurrentLyrics) isPlaying else previewPlaying,
+                            isCasting = useCurrentLyrics && isCasting,
                             isVisible = lifecycleState == Lifecycle.State.RESUMED,
-                            onSeek = { seekPosition = it },
+                            onSeek = {
+                                if (useCurrentLyrics) {
+                                    if (Settings.shared.lyricsClickToSeek) onSeek(it)
+                                } else {
+                                    seekPosition = it
+                                }
+                            },
                             textColor = MaterialTheme.colorScheme.onSurface,
-                            songId = LYRICS_PREVIEW_VIDEO_ID,
+                            songId = if (useCurrentLyrics) songId else LYRICS_PREVIEW_VIDEO_ID,
                             modifier = Modifier.fillMaxSize(),
                             isLiquidBackground = false,
                         )

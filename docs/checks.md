@@ -43,6 +43,8 @@ For Android TV player controls, open the mini-player with D-pad OK and confirm P
 
 `make ios-test` parses all Swift host sources with the iOS Simulator SDK on macOS; it requires Xcode command-line tools.
 
+For lyrics settings on Android and desktop, open the preview before opening the player’s lyrics. Check a song with lyrics, pause/resume, seek, a saved timing offset, track changes, a song without lyrics and a dismissed player. Drag provider handles with touch and mouse, including the first and last rows and disabled providers. Reopen settings to check persistence, and check the handle’s move menu with keyboard or TV D-pad.
+
 ## Repository scripts
 
 Run the relevant tests when changing scripts, translations, hooks or packaging:

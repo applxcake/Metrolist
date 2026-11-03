@@ -52,6 +52,7 @@ import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.ListenTogetherState
+import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
@@ -98,6 +99,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.screens.HomeShelfBuilder
 import com.metrolist.shared.ui.screens.homeContentText
+import com.metrolist.shared.ui.settings.LyricsSettingsPreview
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsHomeSection
@@ -354,6 +356,26 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 host =
                     SharedSettingsHost(
                         platform = SettingsPlatform.DESKTOP,
+                        lyricsPreview = { modifier ->
+                            val song = PlayerState.currentTrack
+                            val castState by PlayerState.castManager.state.collectAsState()
+                            LaunchedEffect(song?.id, Settings.shared.lyricsProviderOrder, Settings.shared.lyricsEnabledProviders) {
+                                song?.let { LyricsState.fetchLyrics(it) }
+                            }
+                            LyricsSettingsPreview(
+                                modifier = modifier,
+                                songId = song?.id?.takeIf { it == LyricsState.currentLyricsSongId },
+                                currentLyrics = LyricsState.currentLyricsEntries,
+                                currentAgents = LyricsState.currentLyricsAgents,
+                                currentSongwriters = LyricsState.currentLyricsSongwriters,
+                                currentProvider = LyricsState.currentLyricsProvider,
+                                currentPosition = PlayerState.playbackPosition,
+                                timingOffsetMs = LyricsState.currentLyricsOffsetMs,
+                                isPlaying = PlayerState.isPlaying,
+                                isCasting = castState.isConnected,
+                                onSeek = PlayerState::seekToPosition,
+                            )
+                        },
                         rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
                         storageSummary = storageSummary,
                         onClose = {

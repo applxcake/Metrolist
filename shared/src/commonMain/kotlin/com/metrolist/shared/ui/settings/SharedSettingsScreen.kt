@@ -348,6 +348,7 @@ internal fun SharedSettingsRegistryScreen(
                             listState = pageListStates.getValue(page.id),
                             bottomContentPadding = host.bottomContentPadding,
                             pageContent = host.pageContent,
+                            lyricsPreview = host.lyricsPreview,
                             highlightedItemId = itemId,
                             onBack = ::closePage,
                             onNavigate = { openPage(it, parentPageId = page.id) },
@@ -517,6 +518,7 @@ private fun CompactSettingsDetail(
     listState: LazyListState,
     bottomContentPadding: Dp,
     pageContent: @Composable (SettingsPageId, () -> Unit, (SettingsPageId) -> Unit) -> Unit,
+    lyricsPreview: @Composable (Modifier) -> Unit = { LyricsSettingsPreview(it) },
     highlightedItemId: String?,
     onBack: () -> Unit,
     onNavigate: (SettingsPageId) -> Unit,
@@ -571,6 +573,7 @@ private fun CompactSettingsDetail(
                 SettingsPageList(
                     page = page,
                     listState = listState,
+                    lyricsPreview = lyricsPreview,
                     highlightedItemId = highlightedItemId,
                     onNavigate = onNavigate,
                     onSettingValueChanged = onSettingValueChanged,
@@ -713,6 +716,7 @@ private fun SettingsDetailPane(
         SettingsPageList(
             page = page,
             listState = listState,
+            lyricsPreview = host.lyricsPreview,
             highlightedItemId = highlightedItemId,
             onNavigate = onNavigate,
             onSettingValueChanged = onSettingValueChanged,
@@ -724,6 +728,7 @@ private fun SettingsDetailPane(
 @Composable
 private fun SettingsPageList(
     page: SettingsPageRegistration,
+    lyricsPreview: @Composable (Modifier) -> Unit,
     listState: LazyListState,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
@@ -765,7 +770,7 @@ private fun SettingsPageList(
         val previewHeight = minOf(300.dp, maxHeight * 0.4f)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (fixedPreview) 16.dp else 0.dp)) {
             if (fixedPreview) {
-                LyricsSettingsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
+                lyricsPreview(Modifier.fillMaxWidth().height(previewHeight).padding(horizontal = 16.dp))
             }
             DragScrollableColumn(
                 state = listState,
@@ -887,7 +892,7 @@ private fun SettingsPageList(
                 }
                 if (hasPreview && !fixedPreview) {
                     item("lyrics_preview") {
-                        LyricsSettingsPreview(
+                        lyricsPreview(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(top = 16.dp)

@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,12 +77,14 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
+import sh.calvin.reorderable.ReorderableColumn
 import kotlin.math.roundToInt
 
 @Composable
@@ -186,54 +189,60 @@ internal fun LyricsProviderOrderSetting() {
     val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
     val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        providerOrder.forEachIndexed { index, provider ->
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(lyricsProviderLabel(provider), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        lyricsProviderDescription(provider),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+    fun move(
+        from: Int,
+        to: Int,
+    ) {
+        settings.lyricsProviderOrder = providerOrder.toMutableList().apply { add(to, removeAt(from)) }.joinToString(",") { it.name }
+    }
+
+    ReorderableColumn(
+        list = providerOrder,
+        onSettle = ::move,
+        modifier = Modifier.fillMaxWidth(),
+    ) { index, provider, _ ->
+        key(provider) {
+            val label = lyricsProviderLabel(provider)
+            ReorderableItem {
+                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ReorderMenu(
+                            onMoveUp = if (index > 0) ({ move(index, index - 1) }) else null,
+                            onMoveDown = if (index < providerOrder.lastIndex) ({ move(index, index + 1) }) else null,
+                            onMoveToTop = if (index > 0) ({ move(index, 0) }) else null,
+                            onMoveToBottom = if (index < providerOrder.lastIndex) ({ move(index, providerOrder.lastIndex) }) else null,
+                            dragHandleModifier = Modifier.draggableHandle(),
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                lyricsProviderDescription(provider),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        ExpressiveSwitch(
+                            checked = provider in enabledProviders,
+                            modifier = Modifier.semantics { contentDescription = label },
+                            onCheckedChange = { enabled ->
+                                val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
+                                settings.lyricsEnabledProviders =
+                                    if (updated.isEmpty()) {
+                                        "NONE"
+                                    } else {
+                                        providerOrder.filter { it in updated }.joinToString(",") { it.name }
+                                    }
+                            },
+                        )
+                    }
+                    if (index < providerOrder.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
                 }
-                IconButton(
-                    onClick = {
-                        val updated = providerOrder.toMutableList().apply { add(index - 1, removeAt(index)) }
-                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
-                    },
-                    enabled = index > 0,
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
-                }
-                IconButton(
-                    onClick = {
-                        val updated = providerOrder.toMutableList().apply { add(index + 1, removeAt(index)) }
-                        settings.lyricsProviderOrder = updated.joinToString(",") { it.name }
-                    },
-                    enabled = index < providerOrder.lastIndex,
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
-                }
-                ExpressiveSwitch(
-                    checked = provider in enabledProviders,
-                    onCheckedChange = { enabled ->
-                        val updated = if (enabled) enabledProviders + provider else enabledProviders - provider
-                        settings.lyricsEnabledProviders =
-                            if (updated.isEmpty()) {
-                                "NONE"
-                            } else {
-                                providerOrder.filter { it in updated }.joinToString(",") { it.name }
-                            }
-                    },
-                )
             }
-            if (index < providerOrder.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
     }
 }

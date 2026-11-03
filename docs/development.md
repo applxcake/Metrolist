@@ -252,6 +252,8 @@ Lyrics editors on Android, desktop and iOS include generated translations alongs
 
 Automatic AI lyric language detection batches up to 40 unique vocals per request and restores their original order before translation. The song-level detector used for romanization and connection checks inspects all lyric text in sequential batches of at most 8,000 characters, stopping when a batch contains a foreign passage. A negative decision requires every batch to succeed. Long lyrics can require multiple detector requests.
 
+On Android and desktop, the lyrics settings preview uses the current song’s lyrics and playback position, including its timing offset. Pausing freezes the preview; with no current song or no lyrics, it uses the existing Rick Astley sample. Lyrics source rows have a left drag handle that starts on press. Clicking the handle opens the existing move menu for keyboard and accessibility use. The order is saved in the existing provider-order preference.
+
 ## Troubleshooting
 
 Shared MLX parsing rejects Han text in Lyprio/KUGOU romanization fields because older Lyprio KRC responses mislabeled Chinese translations as romanization. This applies to JSON and legacy MLX, including cached lyrics, before enrichment or display on any platform. Original lyrics, timing and separate translations are preserved; Latin romanization from corrected responses is retained. Missing romanization can then be generated locally according to the user's settings.
