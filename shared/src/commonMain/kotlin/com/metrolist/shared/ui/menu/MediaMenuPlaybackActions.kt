@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.menu
 
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -28,7 +29,11 @@ class MediaMenuPlaybackActions(
         val songsOnly = item is ArtistItem
         if (!shuffle && songsOnly && resetArtistShuffle && playback.state.value.isShuffled) playback.toggleShuffle()
         val queue = if (shuffle) songs.shuffled() else songs
-        playback.play(queue.first(), queue, songsOnly = songsOnly)
+        if (item is AlbumItem) {
+            playback.playQueue(queue)
+        } else {
+            playback.play(queue.first(), queue, songsOnly = songsOnly)
+        }
     }
 }
 

@@ -106,6 +106,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -145,6 +146,7 @@ import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.downloading_count
 import com.metrolist.shared.generated.resources.edit_sidebar
 import com.metrolist.shared.generated.resources.exit_fullscreen
+import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.lyrics
@@ -515,6 +517,7 @@ fun WindowScope.TopBarWithPlayer(
                     }
 
                     val songCard: @Composable () -> Unit = {
+                        val expandLabel = stringResource(Res.string.expand)
                         Card(
                             shape = RoundedCornerShape(16.dp),
                             colors =
@@ -541,7 +544,9 @@ fun WindowScope.TopBarWithPlayer(
                                                 .songThumbSize(
                                                     currentTrack,
                                                     32.dp,
-                                                ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp))),
+                                                ).clip(RoundedCornerShape(uiEnhanced(4.dp, 8.dp)))
+                                                .clickable(role = Role.Button, onClick = PlayerState::enterExpanded)
+                                                .semantics { contentDescription = expandLabel },
                                     ) {
                                         AsyncImage(
                                             url = PlayerState.currentArtworkUrl ?: "",

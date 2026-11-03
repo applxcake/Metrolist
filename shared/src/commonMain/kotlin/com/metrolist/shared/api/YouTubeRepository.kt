@@ -305,16 +305,30 @@ class YouTubeRepository(
     suspend fun getAccountInfo(publishExpiredSessionNotice: Boolean = true): AccountInfo? =
         try {
             val requestSession = innerTube.sessionSnapshot()
-            val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+            var httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+            requireCurrentSession(requestSession)
             if (isExpiredYouTubeSessionResponse(
                     httpResponse.status.value,
                     innerTube.hasSapCookieAuth(requestSession),
                     forbiddenExpiresSession = true,
                 )
             ) {
-                invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
-                return null
+                httpResponse.bodyAsChannel().cancel()
+                delay(1.seconds)
+                requireCurrentSession(requestSession)
+                httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+                requireCurrentSession(requestSession)
+                if (isExpiredYouTubeSessionResponse(
+                        httpResponse.status.value,
+                        innerTube.hasSapCookieAuth(requestSession),
+                        forbiddenExpiresSession = true,
+                    )
+                ) {
+                    invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
+                    return null
+                }
             }
+            if (!httpResponse.status.isSuccess()) return null
             val raw = httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
             val info = withContext(responseDecodeDispatcher) { parseAccountInfoResponse(raw) }
             if (innerTube.sessionSnapshot() != requestSession) throw CancellationException("YouTube session changed")

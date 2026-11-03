@@ -76,6 +76,125 @@ class YouTubeRepositoryFailureTest {
         }
 
     @Test
+    fun accountLookupRevalidatesTransientAuthenticationFailures() =
+        runBlocking {
+            for (status in listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)) {
+                var requests = 0
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond(
+                            if (requests == 1) "{}" else ACCOUNT_MENU,
+                            if (requests == 1) status else HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }.use { client ->
+                    val innerTube = InnerTube(client).apply { cookie = "SAPISID=persisted" }
+                    val before = innerTube.sessionSnapshot()
+                    val repository = YouTubeRepository(innerTube)
+
+                    assertEquals("Music account", repository.getAccountInfo()?.name)
+                    assertEquals(2, requests)
+                    assertEquals(before, innerTube.sessionSnapshot())
+                    assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+                }
+            }
+        }
+
+    @Test
+    fun unavailableAccountRevalidationPreservesTheActiveSession() =
+        runBlocking {
+            for (offline in listOf(false, true)) {
+                var requests = 0
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        if (requests > 1 && offline) throw IllegalStateException("Offline")
+                        respond(
+                            "{}",
+                            if (requests == 1) HttpStatusCode.Unauthorized else HttpStatusCode.ServiceUnavailable,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }.use { client ->
+                    val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=persisted" }
+                    val before = innerTube.sessionSnapshot()
+
+                    assertNull(YouTubeRepository(innerTube).getAccountInfo())
+                    assertTrue(requests >= 2)
+                    assertEquals(before, innerTube.sessionSnapshot())
+                    assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+                }
+            }
+        }
+
+    @Test
+    fun confirmedAccountRejectionExpiresOnlyTheActiveSession() =
+        runBlocking {
+            for (status in listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)) {
+                YouTubeSessionState.dismissExpiredSessionNotice()
+                Settings.shared.innerTubeCookie = "SAPISID=persisted"
+                var requests = 0
+                HttpClient(
+                    MockEngine {
+                        requests++
+                        respond("{}", status, headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }.use { client ->
+                    val innerTube = InnerTube(client).apply { cookie = Settings.shared.innerTubeCookie }
+
+                    assertNull(YouTubeRepository(innerTube).getAccountInfo())
+                    assertEquals(2, requests)
+                    assertFalse(innerTube.hasSapCookieAuth())
+                    assertEquals("SAPISID=persisted", Settings.shared.innerTubeCookie)
+                    assertTrue(YouTubeSessionState.showExpiredSessionNotice)
+                }
+            }
+        }
+
+    @Test
+    fun accountChangeDuringRevalidationCancelsTheOldLookup() =
+        runBlocking {
+            var requests = 0
+            lateinit var innerTube: InnerTube
+            HttpClient(
+                MockEngine {
+                    requests++
+                    if (requests == 2) innerTube.cookie = "SAPISID=new"
+                    respond("{}", HttpStatusCode.Unauthorized, headersOf(HttpHeaders.ContentType, "application/json"))
+                },
+            ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }.use { client ->
+                innerTube = InnerTube(client).apply { cookie = "SAPISID=old" }
+
+                assertFailsWith<CancellationException> { YouTubeRepository(innerTube).getAccountInfo() }
+                assertEquals(2, requests)
+                assertEquals("SAPISID=new", innerTube.cookie)
+                assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+            }
+        }
+
+    @Test
+    fun cancelledAccountRevalidationPreservesTheActiveSession() =
+        runBlocking {
+            var requests = 0
+            HttpClient(
+                MockEngine {
+                    if (++requests == 2) throw CancellationException("cancelled revalidation")
+                    respond("{}", HttpStatusCode.Forbidden, headersOf(HttpHeaders.ContentType, "application/json"))
+                },
+            ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }.use { client ->
+                val innerTube = InnerTube(client).apply { cookie = "SAPISID=persisted" }
+                val before = innerTube.sessionSnapshot()
+
+                assertFailsWith<CancellationException> { YouTubeRepository(innerTube).getAccountInfo() }
+                assertEquals(2, requests)
+                assertEquals(before, innerTube.sessionSnapshot())
+                assertFalse(YouTubeSessionState.showExpiredSessionNotice)
+            }
+        }
+
+    @Test
     fun candidateAccountLookupDoesNotPublishGlobalSessionExpiry() =
         runBlocking {
             Settings.shared.innerTubeCookie = "SAPISID=persisted"
@@ -494,6 +613,8 @@ class YouTubeRepositoryFailureTest {
     }
 
     companion object {
+        private const val ACCOUNT_MENU =
+            """{"activeAccountHeaderRenderer":{"accountName":{"runs":[{"text":"Music account"}]}}}"""
         private const val HISTORY_FIRST_PAGE =
             """{"contents":{"singleColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"selected":true,"content":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"title":{"runs":[{"text":"Today"}]},"contents":[{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"first"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"First","navigationEndpoint":{"watchEndpoint":{"videoId":"first"}}}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Artist"}]}}}]} }],"continuations":[{"nextContinuationData":{"continuation":"next"}}]}}]}}}}]}}}"""
         private const val HISTORY_CONTINUATION =

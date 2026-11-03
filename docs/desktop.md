@@ -26,6 +26,8 @@ Library has a draggable vertical scrollbar in both grid and list views. Clicking
 
 Library albums open by album ID and expose the existing artwork Play action. Downloaded and cached album tracks open and play offline in their stored order. Verify a fully downloaded album with the network disconnected, both from its Library Play action and from Play all on the album page.
 
+Stage's top-bar artwork opens the expanded player. Check mouse clicks and keyboard activation at narrow and wide widths with both player-control orders.
+
 Touchscreen input reported as primary mouse input supports vertical dragging in lists, grids and scrolling columns, including settings and dialogs. Drags wait for touch slop and lock to the initial dominant direction, so taps remain clickable and vertical swipes over horizontal shelves scroll the page. Native Android and iOS scrolling is unchanged. On touchscreen hardware, verify Home shelves, both Statistics layouts, library grids, settings, dialogs and queue reordering; also check mouse clicks, text selection, sliders, wheel scrolling and horizontal dragging.
 
 In sidebar edit mode, drag an item's handle to reorder it without holding first. The handle highlights on hover, and the row highlights while dragging. The order is saved when dragging ends.
@@ -75,6 +77,8 @@ Appearance → Navigation tabs → Default open tab selects Home, Search, or a l
 Changing the default clears the saved library filter so the selected category opens on the next launch. Subsequent library filter changes remain saved, matching mobile behavior.
 
 ## Linux login and window integration
+
+Startup account lookups revalidate a 401 or 403 once after one second before expiring the active YouTube session. Failed revalidation caused by network or server errors preserves the session. Account changes cancel the old lookup, and confirmed expiry leaves saved credentials intact.
 
 Linux launchers default GTK to X11 (`GDK_BACKEND=x11`), including on Wayland through XWayland, because embedded login windows are children of AWT X11 windows. Explicit environment overrides are preserved.
 

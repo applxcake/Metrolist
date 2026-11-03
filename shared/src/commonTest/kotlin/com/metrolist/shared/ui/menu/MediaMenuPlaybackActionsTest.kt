@@ -38,8 +38,21 @@ class MediaMenuPlaybackActionsTest {
                 assertEquals(songs.first(), controller.playedSong)
                 assertEquals(songs, controller.queue)
                 assertFalse(controller.songsOnly)
+                assertEquals(if (item is AlbumItem) 1 else 0, controller.queueStarts)
             }
         }
+
+    @Test
+    fun albumShuffleInitializesTheQueueAndPreservesOccurrences() {
+        val controller = MenuPlaybackController()
+        val albumSongs = songs + songs.first()
+        MediaMenuPlaybackActions(AlbumItem("album", "Album", null, emptyList()), controller, { it(albumSongs) }).shuffle()
+
+        assertEquals(1, controller.queueStarts)
+        assertEquals(albumSongs.groupingBy { it.id }.eachCount(), controller.queue.groupingBy { it.id }.eachCount())
+        assertEquals(controller.queue.first(), controller.playedSong)
+        assertFalse(controller.songsOnly)
+    }
 
     @Test
     fun artistPlayUsesSongsOnlyAndClearsShuffle() =
@@ -118,6 +131,7 @@ private class MenuPlaybackController : PlaybackController {
     var playedSong: SongItem? = null
     var queue = emptyList<SongItem>()
     var songsOnly = false
+    var queueStarts = 0
     var nextSongs = emptyList<SongItem>()
     var addedSongs = emptyList<SongItem>()
 
@@ -133,6 +147,15 @@ private class MenuPlaybackController : PlaybackController {
 
     override fun toggleShuffle() {
         state.value = state.value.copy(isShuffled = !state.value.isShuffled)
+    }
+
+    override fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int,
+        queueTitle: String?,
+    ) {
+        queueStarts++
+        super.playQueue(songs, startIndex, queueTitle)
     }
 
     override fun togglePlayPause() = Unit

@@ -80,6 +80,8 @@ The shared Now Playing artist field opens the existing artist picker when multip
 
 Queue song rows on Android, desktop and iOS show the title, artist and duration without source subtitles. Queue source metadata still controls recommendations, auto-mix and the separate suggested section. Enabling player shuffle randomizes only upcoming explicit queue entries and keeps generated recommendations and auto-mix entries afterward in their existing order. The current occurrence and played history stay in place; disabling shuffle restores the canonical order of unplayed entries.
 
+Album Play all, Shuffle, selection controls and album menus use the same queue initialization as tapping an album track. On iOS, this retains a radio seed so playback can continue into recommendations after the album. Auto-load more and repeat settings control continuation.
+
 Queue rows fill missing durations from the song database and refresh when stored durations become available. This includes Cache and Downloaded items and incomplete restored or transferred queues. Known durations on incoming items are preserved; songs without a positive duration in either source remain unknown.
 
 On Android TV, long-press a queue track and choose **Move**. Up/Down moves the grabbed queue occurrence; OK places it, and OK on another row picks it up without leaving movement mode. Back places a grabbed track, then exits movement mode. **Multi-select** enables row selection; Right or a long press opens a side menu with playlist, remove, download and like actions. The same menu retains shuffle, repeat, sleep timer and the existing track options. TV uses these menus instead of the touch queue lock and floating toolbars. Validate long queues, duplicate songs, the first/last rows, switching grabbed tracks, returning from menus and all bulk actions with a TV remote.
@@ -111,6 +113,8 @@ Android playlist and album **Shuffle** actions put the randomly selected song fi
 The shared mobile Vintage player uses the a16 five-control row (shuffle, previous, play/pause, next, repeat), with 72 dp playback buttons and 54 dp icons that fit the available width. Shuffle and repeat move out of its bottom action group. Android's Vintage mini-player uses 8 dp artwork corners and playback-control spacing, with a filled secondary-container Next button. Loading, queue-end availability and Listen Together guest behavior are retained.
 
 Shared Speed Dial tiles resolve song titles through `SongMetadataState`, like other song cards. Both pinned and recommended songs reflect metadata edits while Home remains loaded, without waiting for a pin or recommendation refresh.
+
+Forgotten favorites uses the same single-row artwork cards as other Home carousels, including its Archive Mix playlist. Quick picks keeps its compact song grid. Check mixed song and playlist shelves, narrow and wide windows, and horizontal scrolling on Android, desktop and iOS.
 
 Android uses a desktop player bar when the existing adaptive layout selects desktop mode (an expanded window with a pointer device). The bar provides seeking, centered playback controls, shuffle, repeat and volume; narrower touch layouts keep the selected mobile mini-player. Verify resizing across the breakpoint, video artwork, library actions and Listen Together guest controls on an Android desktop device.
 
