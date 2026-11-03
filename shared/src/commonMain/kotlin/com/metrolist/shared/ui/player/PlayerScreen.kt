@@ -496,11 +496,13 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val volume by playerConnection?.volume?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableFloatStateOf(1f) }
+    val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+        ?: remember { mutableStateOf(null) }
     val sleepTimerState by playerConnection?.sleepTimerState?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(SleepTimerState()) }
     val isPlayerConnected by playerConnection?.isConnected?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(false) }
-    val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
+    val videoPlaybackResource by playerConnection?.videoPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
 
     val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
@@ -670,7 +672,7 @@ fun PlayerScreen(
         shouldShowMusicVideoSurface(
             isVideoModeActive = isVideoModeActive,
             isVideoViewerVisible = isVideoViewerVisible,
-            hasVideo = playbackResource?.hasVideo == true,
+            hasVideo = videoPlaybackResource?.hasVideo == true,
             presentationAllowed = playerContentState.isVisible,
         )
     val showVideoSurface =
@@ -1612,7 +1614,7 @@ fun PlayerScreen(
                                                         currentSong?.displayThumbnail != null &&
                                                         !(
                                                             isVideoModeActive &&
-                                                                playbackResource?.hasVideo == true &&
+                                                                videoPlaybackResource?.hasVideo == true &&
                                                                 bottomSheetState.isCollapsed
                                                         )
                                                     ) {

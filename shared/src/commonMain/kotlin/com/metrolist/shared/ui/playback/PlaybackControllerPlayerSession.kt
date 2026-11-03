@@ -108,10 +108,8 @@ class PlaybackControllerPlayerSession(
     override val isVideoModeActive = derive { it.isVideoModeActive }
     override val isVideoModeResolving = derive { it.isVideoResolving }
     override val isVideoViewerVisible: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
-    override val currentPlaybackResource =
-        derive {
-            if (it.isVideoModeActive) it.videoPlaybackResource ?: it.currentPlaybackResource else it.currentPlaybackResource
-        }
+    override val currentPlaybackResource = derive { it.currentPlaybackResource }
+    override val videoPlaybackResource = derive { it.videoPlaybackResource }
     override val sleepTimerState: StateFlow<SleepTimerState> = derive { it.sleepTimerState }
     override val castDevices: StateFlow<List<CastDevice>> = derive { it.castDevices }
     override val castState: StateFlow<CastState> = derive { it.castState }
