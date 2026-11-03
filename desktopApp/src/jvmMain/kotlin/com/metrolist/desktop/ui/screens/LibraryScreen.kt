@@ -218,6 +218,7 @@ fun LibraryScreen(
                 currentSongId = PlayerState.currentTrack?.id,
                 isPlaying = PlayerState.isPlaying,
                 onAutoPlaylistClick = LibraryState::navigateToAutoPlaylist,
+                onPlayAlbum = { album -> PlaylistAlbumState.playAlbum(album.id) },
                 searchQuery = searchQuery,
                 isSearchOpen = isSearchOpen,
                 onSearchQueryChange = {
@@ -541,7 +542,7 @@ private fun openLibraryItem(item: YTItem) {
         }
 
         is AlbumItem -> {
-            val id = item.playlistId ?: item.id
+            val id = item.id
             PlaylistAlbumState.selectedAlbumIdSetter = id
             PlaylistAlbumState.fetchAlbumData(id)
         }
