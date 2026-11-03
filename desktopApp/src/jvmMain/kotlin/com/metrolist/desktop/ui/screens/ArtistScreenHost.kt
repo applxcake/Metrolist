@@ -17,7 +17,6 @@ import com.metrolist.desktop.state.content.BrowseState
 import com.metrolist.desktop.state.content.HomeState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.content.PodcastState
-import com.metrolist.desktop.state.content.artistShelfQueue
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.desktop.ui.components.AlbumContextMenu
 import com.metrolist.desktop.ui.components.AnimatedCover
@@ -39,6 +38,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.forArtistScreenMenu
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator

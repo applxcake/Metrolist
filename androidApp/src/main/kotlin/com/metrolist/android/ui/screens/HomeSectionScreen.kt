@@ -229,6 +229,7 @@ fun HomeSectionScreen(
                                     playerConnection,
                                     scope,
                                     onNavigateToBrowse,
+                                    items.filterIsInstance<SongItem>(),
                                 )
                             },
                             modifier = Modifier.fillMaxWidth().tvFocusHighlight(),

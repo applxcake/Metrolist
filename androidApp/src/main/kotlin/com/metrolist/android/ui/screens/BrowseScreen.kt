@@ -70,7 +70,7 @@ fun BrowseScreen(
         error = stringResource(Res.string.error).takeIf { viewModel.loadFailed },
         onRetry = viewModel::load,
         onBackClick = onBackClick,
-        onItemClick = { item, _ ->
+        onItemClick = { item, songs ->
             handleItemClick(
                 item,
                 onNavigateToAlbum,
@@ -80,6 +80,7 @@ fun BrowseScreen(
                 playerConnection,
                 scope,
                 onNavigateToBrowse,
+                songs,
             )
         },
         onItemLongClick = {

@@ -65,6 +65,8 @@ Preserve upload flags and entity IDs through parsing, storage, queues and retrie
 
 Artist Play all and Shuffle use shelf previews only when no full-songs endpoint exists. Failed or incomplete full-song requests leave playback unchanged; artist screens report the failure.
 
+Tapping an artist shelf song or a song on its expanded browse page queues the loaded songs in display order, starting at the selected song, on Android, desktop and iOS. Android expanded Home sections also retain their displayed list. These row actions use the visible list; they do not fetch the watch endpoint's playlist continuation. Explicit Start radio actions retain their radio behavior.
+
 Search-history clearing binds all reads and feedback batches to the originating session. An account change cancels the operation before another batch can use the newly selected account.
 
 Search preserves local fallback results while marking failed online requests, and failed continuations retain their cursor for an explicit retry. Music-video counterpart searches disable offline fallback and treat online failures as retryable errors; only successful searches can cache a missing counterpart. Library refresh publishes items before optional playlist count enrichment; count lookups are cached per session and source count for five minutes. After the music library finishes its bounded fan-out, podcast subscriptions and saved episodes load concurrently. Either can fail independently; reconciliation still requires all three collections to succeed, and account changes cancel the reads.

@@ -56,6 +56,7 @@ import com.metrolist.shared.model.filterForPlaylistSearch
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
@@ -333,7 +334,14 @@ internal fun MobileArtistScreen(
                 isLoading = isLoading,
                 errorMessage = loadError,
                 onRefresh = { reloadKey++ },
-                onItemClick = onItemClick,
+                onItemClick = { item ->
+                    if (item is SongItem) {
+                        val songs = artistShelfQueue(item, page.sections)
+                        playbackController.play(songs.first { it.id == item.id }, songs)
+                    } else {
+                        onItemClick(item)
+                    }
+                },
                 onItemLongClick = onSongMenu,
                 onSectionClick =
                     onBrowse?.let { browse ->

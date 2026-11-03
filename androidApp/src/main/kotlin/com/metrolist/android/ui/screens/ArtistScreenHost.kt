@@ -52,6 +52,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.artistShelfQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -209,12 +210,8 @@ fun ArtistScreenHost(
             onNavigateToAlbum(album.id, sections.values.flatten().filterIsInstance<AlbumItem>(), token)
         },
         onItemClick = { item ->
-            val tracks =
-                sections.values
-                    .firstOrNull { section -> section.any { it is SongItem && it.id == item.id } }
-                    ?.filterIsInstance<SongItem>()
-                    .orEmpty()
-            if (item is SongItem && tracks.isNotEmpty()) {
+            if (item is SongItem) {
+                val tracks = artistShelfQueue(item, sections)
                 playerConnection?.playQueue(tracks, startIndex = tracks.indexOfFirst { it.id == item.id }, finite = true)
             } else {
                 handleItemClick(
