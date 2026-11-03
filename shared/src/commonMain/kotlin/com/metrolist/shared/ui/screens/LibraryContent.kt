@@ -75,6 +75,7 @@ import com.metrolist.shared.generated.resources.filter_downloaded
 import com.metrolist.shared.generated.resources.library_load_failed
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
+import com.metrolist.shared.generated.resources.song_count
 import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -88,6 +89,7 @@ import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.model.filterForLibrarySearch
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isSystemPlaylist
+import com.metrolist.shared.model.parseDisplayCount
 import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.BlockedContent
@@ -126,6 +128,7 @@ import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.viewmodels.LibraryPresentation
 import com.metrolist.shared.viewmodels.LibraryPresentationInput
 import kotlinx.coroutines.flow.distinctUntilChanged
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ScrollMoveMode
@@ -810,13 +813,36 @@ private fun LibraryItem(
         }
     val subtitle =
         when (item) {
-            is SongItem -> item.artists.joinToString { it.displayName }
-            is AlbumItem -> item.artists.joinToString { it.displayName }
-            is ArtistItem -> text.artist
-            is PlaylistItem -> item.author?.let { ArtistNameAliases.resolve(null, it) }.orEmpty()
-            is PodcastItem -> item.author?.let { ArtistNameAliases.resolve(null, it) }.orEmpty()
-            is EpisodeItem -> item.author?.displayName.orEmpty()
-            else -> ""
+            is SongItem -> {
+                item.artists.joinToString { it.displayName }
+            }
+
+            is AlbumItem -> {
+                item.artists.joinToString { it.displayName }
+            }
+
+            is ArtistItem -> {
+                text.artist
+            }
+
+            is PlaylistItem -> {
+                listOfNotNull(
+                    parseDisplayCount(item.songCount)?.let { pluralStringResource(Res.plurals.song_count, it, it) },
+                    item.author?.let { ArtistNameAliases.resolve(null, it) }?.takeIf(String::isNotBlank),
+                ).joinToString(" • ")
+            }
+
+            is PodcastItem -> {
+                item.author?.let { ArtistNameAliases.resolve(null, it) }.orEmpty()
+            }
+
+            is EpisodeItem -> {
+                item.author?.displayName.orEmpty()
+            }
+
+            else -> {
+                ""
+            }
         }
     val isDownloaded = (item as? PlaylistItem)?.isDownloaded == true || (item as? AlbumItem)?.isDownloaded == true
     val artistId = (item as? ArtistItem)?.id

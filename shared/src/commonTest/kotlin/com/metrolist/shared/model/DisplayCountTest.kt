@@ -8,6 +8,17 @@ import kotlin.test.assertTrue
 
 class DisplayCountTest {
     @Test
+    fun emptyPlaylistsHaveKnownCountsWhileMissingCountsRemainUnknown() {
+        assertEquals(0, parseDisplayCount("0"))
+        assertEquals(0, parseDisplayCount("0 songs"))
+        assertEquals(1, parseDisplayCount("1"))
+        assertEquals(1, parseDisplayCount("1 song"))
+        assertNull(parseDisplayCount(null))
+        assertNull(parseDisplayCount(""))
+        assertNull(parseDisplayCount(" "))
+    }
+
+    @Test
     fun exactCountsAcceptGroupingAndLocalizedDigits() {
         listOf("1,234 songs", "1.234 Titel", "1 234 titres", "1\u00a0234 tracks", "1\u202f234 tracks", "١٬٢٣٤ أغنية").forEach {
             assertEquals(1234, parseDisplayCount(it), it)
