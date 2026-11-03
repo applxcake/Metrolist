@@ -165,13 +165,10 @@ internal fun MobileAlbumScreen(
                 songs = page.songs,
                 text = albumContentText(),
                 onPlayAll = { queue ->
-                    queue.firstOrNull()?.let { playbackController.play(it, queue) }
+                    playbackController.playQueue(queue)
                 },
                 onShuffle = { queue ->
-                    if (queue.isNotEmpty()) {
-                        val shuffled = queue.shuffled()
-                        playbackController.play(shuffled.first(), shuffled)
-                    }
+                    playbackController.playQueue(queue.shuffled())
                 },
                 onMoreOptions = { onMoreOptions(page.album) },
                 onArtistClick = onArtistClick,
@@ -192,9 +189,9 @@ internal fun MobileAlbumScreen(
                             SongSelectionControls(
                                 selectedCount = selectedSongs.size,
                                 selectedSongs = selectedSongs,
-                                onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                                onPlay = { playbackController.playQueue(selectedSongs) },
                                 onShuffle = {
-                                    selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } }
+                                    playbackController.playQueue(selectedSongs.shuffled())
                                 },
                                 allSelected = selection.allSelected(allIds),
                                 onDone = selection::exit,
