@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cd_playback_position
 import com.metrolist.shared.generated.resources.playback_position_time
@@ -53,6 +54,7 @@ internal fun PlayerProgressSlider(
     songId: String? = null,
     showTimers: Boolean = true,
     progressColor: Color? = null,
+    timerTextStyle: TextStyle = MaterialTheme.typography.labelMedium,
 ) {
     val active = LocalPlayerContentActive.current
     val positionActive = LocalPlayerPositionActive.current
@@ -170,12 +172,12 @@ internal fun PlayerProgressSlider(
         ) {
             Text(
                 text = elapsedText,
-                style = MaterialTheme.typography.labelMedium,
+                style = timerTextStyle,
                 color = textBackgroundColor,
             )
             Text(
                 text = durationText,
-                style = MaterialTheme.typography.labelMedium,
+                style = timerTextStyle,
                 color = textBackgroundColor,
             )
         }

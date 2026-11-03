@@ -49,8 +49,10 @@ enum class SettingsPageId {
     STORAGE,
     BACKUP_RESTORE,
     UPDATES,
+    UPDATE_DETAILS,
     ABOUT,
     DEVTOOLS,
+    PLAYBACK_BENCHMARK,
     SUPPORTED_LINKS,
     DISCORD,
     LAST_FM,
@@ -101,7 +103,7 @@ data class SharedSettingsHost(
     val storageSummary: String? = null,
     val updateSummary: String? = null,
     val availablePages: Set<SettingsPageId> = emptySet(),
-    val inlinePages: Set<SettingsPageId> = emptySet(),
+    val externalPages: Set<SettingsPageId> = emptySet(),
     val initialPage: SettingsPageId? = null,
     val singlePane: Boolean = false,
     val onPageChanged: (SettingsPageId?) -> Unit = {},
@@ -123,7 +125,7 @@ data class SharedSettingsHost(
     val onClearSearchHistory: (() -> Unit)? = null,
     val onSpotifySignIn: (() -> Unit)? = null,
     val customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit> = emptyMap(),
-    val pageContent: @Composable (SettingsPageId) -> Unit = {},
+    val pageContent: @Composable (SettingsPageId, onBack: () -> Unit, onNavigate: (SettingsPageId) -> Unit) -> Unit = { _, _, _ -> },
     val rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
 )
 

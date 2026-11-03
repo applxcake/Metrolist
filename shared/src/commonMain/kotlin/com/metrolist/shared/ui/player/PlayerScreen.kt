@@ -53,6 +53,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -135,6 +136,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.constants.QueuePeekHeight
@@ -142,6 +145,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.lyrics
@@ -2270,31 +2274,44 @@ fun PlayerScreen(
                     }
 
                     if (useLandscapeLayout && showQueue) {
-                        platform.ModalSheet(
+                        val closeDescription = stringResource(Res.string.close)
+                        Dialog(
                             onDismissRequest = { showQueue = false },
-                            sheetMaxWidth = screenWidth,
-                            dragHandle = { QueueSheetDragHandle() },
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
                         ) {
-                            QueueScreen(
-                                session = queueSession,
-                                viewModel = viewModel,
-                                onClose = { showQueue = false },
-                                onShowSleepTimer = { showSleepTimerDialog = true },
-                                onNavigateToAlbum = { albumId ->
-                                    showQueue = false
-                                    onNavigateToAlbum(albumId)
-                                },
-                                onNavigateToArtist = { artistId ->
-                                    showQueue = false
-                                    onNavigateToArtist(artistId)
-                                },
-                                onNavigateToListenTogether = {
-                                    showQueue = false
-                                    onNavigateToListenTogether()
-                                },
-                                modifier = Modifier.fillMaxWidth().weight(1f),
-                                backHandlerEnabled = true,
-                            )
+                            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                                Box(
+                                    Modifier.matchParentSize().semantics { contentDescription = closeDescription }.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) { showQueue = false },
+                                )
+                                Surface(
+                                    modifier = Modifier.align(Alignment.CenterEnd).width(minOf(480.dp, screenWidth / 2)).fillMaxHeight(),
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                ) {
+                                    QueueScreen(
+                                        session = queueSession,
+                                        viewModel = viewModel,
+                                        onClose = { showQueue = false },
+                                        onShowSleepTimer = { showSleepTimerDialog = true },
+                                        onNavigateToAlbum = { albumId ->
+                                            showQueue = false
+                                            onNavigateToAlbum(albumId)
+                                        },
+                                        onNavigateToArtist = { artistId ->
+                                            showQueue = false
+                                            onNavigateToArtist(artistId)
+                                        },
+                                        onNavigateToListenTogether = {
+                                            showQueue = false
+                                            onNavigateToListenTogether()
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        backHandlerEnabled = true,
+                                    )
+                                }
+                            }
                         }
                     }
 

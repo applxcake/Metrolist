@@ -137,15 +137,14 @@ fun SharedSettingsScreen(
     val settingsHost =
         host.copy(
             availablePages = host.availablePages + SettingsPageId.EQUALIZER,
-            inlinePages = host.inlinePages + SettingsPageId.EQUALIZER,
-            pageContent = { page ->
+            pageContent = { page, onBack, onNavigate ->
                 if (page == SettingsPageId.EQUALIZER) {
                     MetroEqScreen(
                         rememberProfilePicker = host.rememberMetroEqProfilePicker,
                         isAudioProcessingAvailable = host.isAudioProcessingAvailable,
                     )
                 } else {
-                    host.pageContent(page)
+                    host.pageContent(page, onBack, onNavigate)
                 }
             },
         )
@@ -156,6 +155,9 @@ fun SharedSettingsScreen(
 
 /** Bottom space a custom page adds inside its own scroll so content can pass under the miniplayer. */
 val LocalSettingsPageBottomPadding = compositionLocalOf { 0.dp }
+
+/** The settings shell supplies the page title and back navigation. */
+val LocalSettingsPageHasTopBar = compositionLocalOf { false }
 
 @Composable
 internal fun SharedSettingsRegistryScreen(
@@ -186,13 +188,15 @@ internal fun SharedSettingsRegistryScreen(
     fun openPage(
         pageId: SettingsPageId,
         parentPageId: SettingsPageId? = null,
+        highlightedId: String? = null,
     ) {
-        val page = registry[pageId] ?: return
-        if (page.custom && pageId !in host.inlinePages) {
+        if (registry[pageId] == null) return
+        val nextStack = settingsPageStackOnNavigate(pageStack, pageId, parentPageId, host.externalPages)
+        if (nextStack == null) {
             host.onOpenPage(pageId)
         } else {
-            highlightedItemId = null
-            pageStack = settingsPageStackOnNavigate(pageStack, pageId, parentPageId)
+            highlightedItemId = highlightedId
+            pageStack = nextStack
         }
     }
 
@@ -260,16 +264,11 @@ internal fun SharedSettingsRegistryScreen(
             Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                 SettingsNavigationPane(
                     registry = registry,
-                    selectedPageId = detailPageId,
+                    selectedPageId = registry.pages.firstOrNull { it.id.name == pageStack.firstOrNull() }?.id ?: detailPageId,
                     bottomContentPadding = host.bottomContentPadding,
-                    onPageSelected = ::openPage,
+                    onPageSelected = { openPage(it) },
                     onSearchResultSelected = { pageId, itemId ->
-                        if (registry[pageId]?.custom == true && pageId !in host.inlinePages) {
-                            host.onOpenPage(pageId)
-                        } else {
-                            pageStack = listOf(pageId.name)
-                            highlightedItemId = itemId
-                        }
+                        openPage(pageId, highlightedId = itemId)
                     },
                     modifier = Modifier.width(360.dp).fillMaxHeight(),
                 )
@@ -280,6 +279,11 @@ internal fun SharedSettingsRegistryScreen(
                         modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (canNavigateBackFromSettings(pageStack, expanded = true)) {
+                            IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            }
+                        }
                         AnimatedContent(
                             targetState = detailPageId,
                             transitionSpec = { navigationMotion.transition() },
@@ -315,6 +319,7 @@ internal fun SharedSettingsRegistryScreen(
                                     page = page,
                                     listState = pageListStates.getValue(page.id),
                                     host = host,
+                                    onBack = ::closePage,
                                     highlightedItemId = highlightedItemId,
                                     onNavigate = { openPage(it, parentPageId = page.id) },
                                     onSettingValueChanged = { settingsRevision++ },
@@ -331,14 +336,9 @@ internal fun SharedSettingsRegistryScreen(
                         registry = registry,
                         listState = homeListState,
                         host = host,
-                        onPageSelected = ::openPage,
+                        onPageSelected = { openPage(it) },
                         onSearchResultSelected = { resultPageId, resultItemId ->
-                            if (registry[resultPageId]?.custom == true && resultPageId !in host.inlinePages) {
-                                host.onOpenPage(resultPageId)
-                            } else {
-                                pageStack = listOf(resultPageId.name)
-                                highlightedItemId = resultItemId
-                            }
+                            openPage(resultPageId, highlightedId = resultItemId)
                         },
                     )
                 } else {
@@ -503,7 +503,7 @@ internal fun SettingsPageScreen(
         page = page,
         listState = rememberLazyListState(),
         bottomContentPadding = bottomContentPadding,
-        pageContent = {},
+        pageContent = { _, _, _ -> },
         highlightedItemId = null,
         onBack = onNavigateBack,
         onNavigate = {},
@@ -516,7 +516,7 @@ private fun CompactSettingsDetail(
     page: SettingsPageRegistration,
     listState: LazyListState,
     bottomContentPadding: Dp,
-    pageContent: @Composable (SettingsPageId) -> Unit,
+    pageContent: @Composable (SettingsPageId, () -> Unit, (SettingsPageId) -> Unit) -> Unit,
     highlightedItemId: String?,
     onBack: () -> Unit,
     onNavigate: (SettingsPageId) -> Unit,
@@ -560,8 +560,11 @@ private fun CompactSettingsDetail(
                             .fillMaxSize()
                             .padding(top = padding.calculateTopPadding()),
                 ) {
-                    CompositionLocalProvider(LocalSettingsPageBottomPadding provides bottomContentPadding) {
-                        pageContent(page.id)
+                    CompositionLocalProvider(
+                        LocalSettingsPageBottomPadding provides bottomContentPadding,
+                        LocalSettingsPageHasTopBar provides true,
+                    ) {
+                        pageContent(page.id, onBack, onNavigate)
                     }
                 }
             } else {
@@ -692,14 +695,18 @@ private fun SettingsDetailPane(
     page: SettingsPageRegistration,
     listState: LazyListState,
     host: SharedSettingsHost,
+    onBack: () -> Unit,
     highlightedItemId: String?,
     onNavigate: (SettingsPageId) -> Unit,
     onSettingValueChanged: () -> Unit,
 ) {
     if (page.custom) {
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalSettingsPageBottomPadding provides host.bottomContentPadding) {
-                host.pageContent(page.id)
+            CompositionLocalProvider(
+                LocalSettingsPageBottomPadding provides host.bottomContentPadding,
+                LocalSettingsPageHasTopBar provides true,
+            ) {
+                host.pageContent(page.id, onBack, onNavigate)
             }
         }
     } else {

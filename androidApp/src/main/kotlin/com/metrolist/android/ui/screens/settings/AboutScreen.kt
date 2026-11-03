@@ -23,6 +23,7 @@ import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.screens.AboutCommunityLinkKind
 import com.metrolist.shared.ui.screens.AboutScreen
+import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -46,7 +47,7 @@ fun AndroidAboutScreen(
         isDebug = BuildConfig.DEBUG,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
         bottomInset = miniPlayerInset,
-        onNavigateBack = onNavigateBack,
+        onNavigateBack = onNavigateBack.takeUnless { LocalSettingsPageHasTopBar.current },
         onOpenCommunityLink = { link ->
             if (link.kind == AboutCommunityLinkKind.DISCORD) {
                 runCatching { context.openDiscordUrl(link.url) }

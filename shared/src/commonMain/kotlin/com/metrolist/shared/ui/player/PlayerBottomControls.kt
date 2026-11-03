@@ -23,12 +23,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +48,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.QueuePeekHeight
@@ -59,6 +64,7 @@ import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_description
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
+import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.isVideoType
@@ -109,6 +115,7 @@ internal fun PlayerBottomControls(
     controlHeight: Dp = QueuePeekHeight,
     touchTarget: Dp = 40.dp,
     showShuffleRepeat: Boolean = true,
+    showQueueHandle: Boolean = true,
 ) {
     val hapticManager = rememberHapticManager()
     val playerConnection = LocalPlayerSession.current
@@ -127,6 +134,7 @@ internal fun PlayerBottomControls(
                 .fillMaxWidth()
                 .focusProperties { canFocus = false }
                 .clickable(
+                    enabled = showQueueHandle,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {
@@ -136,17 +144,19 @@ internal fun PlayerBottomControls(
                 ).padding(bottom = navigationBarBottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Drag indicator
-        Spacer(modifier = Modifier.height(8.dp))
-        Box(
-            modifier =
-                Modifier
-                    .width(36.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
+        if (showQueueHandle) {
+            // Drag indicator
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         Row(
             modifier =
                 Modifier
@@ -269,6 +279,28 @@ internal fun PlayerBottomControls(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlayerVolumeControl() {
+    val playerConnection = LocalPlayerSession.current ?: return
+    val volume by playerConnection.volume.collectWhilePlayerActive()
+    val sliderState = rememberSliderState(value = volume)
+    sliderState.value = volume
+    val volumeDescription = stringResource(Res.string.volume)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(MetrolistIcons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+        Slider(
+            state = sliderState,
+            onValueChange = playerConnection::setVolume,
+            modifier = Modifier.weight(1f).semantics { contentDescription = volumeDescription },
+        )
     }
 }
 

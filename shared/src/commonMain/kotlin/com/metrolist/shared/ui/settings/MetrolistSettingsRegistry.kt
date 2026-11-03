@@ -209,6 +209,20 @@ fun rememberMetrolistSettingsRegistry(
         SettingsTone.NEUTRAL,
     )
     customPage(
+        SettingsPageId.UPDATE_DETAILS,
+        stringResource(Res.string.updates_title),
+        stringResource(Res.string.updates_changelogs),
+        MetrolistIcons.Outlined.Update,
+        SettingsTone.NEUTRAL,
+    )
+    customPage(
+        SettingsPageId.PLAYBACK_BENCHMARK,
+        stringResource(Res.string.devtools_playback_benchmark_title),
+        stringResource(Res.string.devtools_playback_benchmark_description),
+        MetrolistIcons.Outlined.Settings,
+        SettingsTone.NEUTRAL,
+    )
+    customPage(
         SettingsPageId.SUPPORTED_LINKS,
         stringResource(Res.string.settings_open_supported_links_title),
         stringResource(Res.string.settings_open_supported_links_description),

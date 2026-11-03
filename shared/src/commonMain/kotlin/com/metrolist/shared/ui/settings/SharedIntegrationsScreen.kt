@@ -181,6 +181,7 @@ fun SharedIntegrationsScreen(
             bottomContentPadding = host.bottomContentPadding,
             initialPage = host.initialPage?.takeUnless { it == SettingsPageId.LISTEN_TOGETHER },
             singlePane = true,
+            externalPages = setOf(SettingsPageId.LISTEN_TOGETHER),
             onOpenPage = { page ->
                 when (page) {
                     SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke() ?: run { showListenTogether = true }

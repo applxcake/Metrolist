@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
 import coil3.imageLoader
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -48,6 +52,14 @@ import com.metrolist.android.spotifyimport.androidSpotifyImportManager
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.player.CanvasCache
+import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
+import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
+import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
+import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
+import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
+import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
+import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.utils.AppFontManager
@@ -108,14 +120,12 @@ import com.metrolist.shared.settings.Settings as SharedPreferences
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToAndroidAuto: () -> Unit,
-    onNavigateToStorage: () -> Unit,
-    onNavigateToBackupRestore: () -> Unit,
-    onNavigateToUpdates: () -> Unit,
-    onNavigateToAbout: () -> Unit,
-    onNavigateToDevtools: () -> Unit,
+    onNavigateToDownloads: () -> Unit,
     onNavigateToArtist: (String) -> Unit = {},
 ) {
+    // Resizing keeps the page owner; navigation clears it so page work cannot outlive the page.
+    val pageViewModels = rememberViewModelStoreProvider()
+    var currentPage by remember { mutableStateOf<SettingsPageId?>(null) }
     val formatFileSize = rememberFileSizeFormatter()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -327,9 +337,13 @@ fun SettingsScreen(
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
             add(SettingsPageId.UPDATES)
+            add(SettingsPageId.UPDATE_DETAILS)
             add(SettingsPageId.ABOUT)
             add(SettingsPageId.SUPPORTED_LINKS)
-            if (SharedPreferences.shared.devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
+            if (SharedPreferences.shared.devtoolsUnlocked) {
+                add(SettingsPageId.DEVTOOLS)
+                add(SettingsPageId.PLAYBACK_BENCHMARK)
+            }
             add(SettingsPageId.ANDROID_AUTO)
         }
 
@@ -382,6 +396,13 @@ fun SettingsScreen(
                             stringResource(Res.string.updates_no_updates)
                         },
                     availablePages = availablePages,
+                    externalPages = setOf(SettingsPageId.SUPPORTED_LINKS),
+                    onPageChanged = { page ->
+                        if (page != currentPage) {
+                            currentPage?.let(pageViewModels::clearKey)
+                            currentPage = page
+                        }
+                    },
                     customPageIcons =
                         mapOf(
                             SettingsPageId.ANDROID_AUTO to { tint ->
@@ -447,59 +468,55 @@ fun SettingsScreen(
                     fontDownloadActions = fontDownloadActions,
                     onClearSearchHistory = searchViewModel.shared::clearSearchHistory,
                     onOpenPage = { page ->
-                        when (page) {
-                            SettingsPageId.ANDROID_AUTO -> {
-                                onNavigateToAndroidAuto()
-                            }
+                        if (page == SettingsPageId.SUPPORTED_LINKS) openSupportedLinks()
+                    },
+                    pageContent = { page, onBack, onNavigate ->
+                        CompositionLocalProvider(
+                            LocalViewModelStoreOwner provides rememberViewModelStoreOwner(page, pageViewModels),
+                        ) {
+                            when (page) {
+                                SettingsPageId.ANDROID_AUTO -> {
+                                    AndroidAutoScreen(onNavigateBack = onBack)
+                                }
 
-                            SettingsPageId.STORAGE -> {
-                                onNavigateToStorage()
-                            }
+                                SettingsPageId.STORAGE -> {
+                                    StorageSettingsScreen(onBack, onNavigateToDownloads)
+                                }
 
-                            SettingsPageId.BACKUP_RESTORE -> {
-                                onNavigateToBackupRestore()
-                            }
+                                SettingsPageId.BACKUP_RESTORE -> {
+                                    BackupRestoreScreen(onNavigateBack = onBack)
+                                }
 
-                            SettingsPageId.UPDATES -> {
-                                onNavigateToUpdates()
-                            }
+                                SettingsPageId.UPDATES -> {
+                                    UpdatesScreen(onBack) { onNavigate(SettingsPageId.UPDATE_DETAILS) }
+                                }
 
-                            SettingsPageId.ABOUT -> {
-                                onNavigateToAbout()
-                            }
+                                SettingsPageId.UPDATE_DETAILS -> {
+                                    UpdateDetailsScreen(onNavigateBack = onBack)
+                                }
 
-                            SettingsPageId.DEVTOOLS -> {
-                                onNavigateToDevtools()
-                            }
+                                SettingsPageId.ABOUT -> {
+                                    var openDevtools by remember { mutableStateOf(false) }
+                                    LaunchedEffect(openDevtools) {
+                                        if (openDevtools) {
+                                            onNavigate(SettingsPageId.DEVTOOLS)
+                                            openDevtools = false
+                                        }
+                                    }
+                                    AndroidAboutScreen(onBack, onDevtoolsUnlocked = { openDevtools = true })
+                                }
 
-                            SettingsPageId.SUPPORTED_LINKS -> {
-                                openSupportedLinks()
-                            }
+                                SettingsPageId.DEVTOOLS -> {
+                                    DevtoolsSettingsScreen(onBack) { onNavigate(SettingsPageId.PLAYBACK_BENCHMARK) }
+                                }
 
-                            SettingsPageId.APPEARANCE_NAVIGATION,
-                            SettingsPageId.PLAYER_QUEUE,
-                            SettingsPageId.CONTENT_HOME,
-                            SettingsPageId.APPEARANCE,
-                            SettingsPageId.PLAYER,
-                            SettingsPageId.CONTENT,
-                            SettingsPageId.LYRICS,
-                            SettingsPageId.PRIVACY,
-                            SettingsPageId.FONTS,
-                            SettingsPageId.PLAYER_STYLE,
-                            SettingsPageId.PLAYER_ARTWORK,
-                            SettingsPageId.MINI_PLAYER_STYLE,
-                            SettingsPageId.LYRICS_SOURCES,
-                            SettingsPageId.LYRICS_AI_TRANSLATION,
-                            SettingsPageId.LYRICS_ROMANIZATION,
-                            SettingsPageId.HIDDEN_LIBRARY_ITEMS,
-                            SettingsPageId.BLOCKED_ARTISTS,
-                            SettingsPageId.EQUALIZER,
-                            SettingsPageId.DISCORD,
-                            SettingsPageId.LAST_FM,
-                            SettingsPageId.LISTEN_BRAINZ,
-                            SettingsPageId.DEVICE_CONNECT,
-                            SettingsPageId.LISTEN_TOGETHER,
-                            -> {
+                                SettingsPageId.PLAYBACK_BENCHMARK -> {
+                                    PlaybackBenchmarkSettingsScreen(onNavigateBack = onBack)
+                                }
+
+                                else -> {
+                                    Unit
+                                }
                             }
                         }
                     },

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -70,6 +71,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
@@ -336,22 +338,21 @@ private fun AppHeaderCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // Split-button styling: rounded outer ends, tight inner corners.
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                val outer = 20.dp
-                val inner = 4.dp
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 InfoBadge(
                     version,
                     colorScheme.surfaceContainerHighest,
                     colorScheme.onSurfaceVariant,
-                    RoundedCornerShape(topStart = outer, bottomStart = outer, topEnd = inner, bottomEnd = inner),
                 )
-                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant, RoundedCornerShape(inner))
+                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
                 InfoBadge(
                     stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
                     colorScheme.secondaryContainer,
                     colorScheme.onSecondaryContainer,
-                    RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer),
                 )
             }
         }
@@ -393,12 +394,14 @@ private fun InfoBadge(
     label: String,
     containerColor: Color,
     contentColor: Color,
-    shape: Shape,
 ) {
-    Surface(shape = shape, color = containerColor, contentColor = contentColor) {
+    Surface(shape = RoundedCornerShape(20.dp), color = containerColor, contentColor = contentColor) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }

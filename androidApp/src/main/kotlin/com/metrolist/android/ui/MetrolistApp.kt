@@ -2452,12 +2452,7 @@ fun getEntryProvider(
                     navigator.goBack()
                     if (!navigator.state.topLevelRoute.isVisibleNavigationScreen()) navigator.navigate(target)
                 },
-                onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
-                onNavigateToStorage = { navigator.navigate(Screen.Storage) },
-                onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
-                onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
-                onNavigateToAbout = { navigator.navigate(Screen.About) },
-                onNavigateToDevtools = { navigator.navigate(Screen.Devtools) },
+                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
             )
         }

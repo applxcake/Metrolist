@@ -69,6 +69,7 @@ import com.metrolist.shared.generated.resources.beta_tag
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -102,7 +103,9 @@ fun SettingsSubScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            if (compactTopBar) {
+            if (LocalSettingsPageHasTopBar.current) {
+                Row(content = actions)
+            } else if (compactTopBar) {
                 TopAppBar(
                     title = {},
                     navigationIcon = {

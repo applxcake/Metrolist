@@ -122,7 +122,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     val openDevtoolsOnLaunch = remember { UiState.openDevtoolsSettingsRequested }
     val openPlaylistImportOnLaunch = remember { UiState.openPlaylistImportRequested }
     val isInListenTogetherRoom by ListenTogetherState.listenTogetherManager.isInRoom.collectAsState()
-    val inlinePages =
+    val customPages =
         buildSet {
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
@@ -131,7 +131,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             if (devtoolsUnlocked) add(SettingsPageId.DEVTOOLS)
         }
     val availablePages =
-        inlinePages +
+        customPages +
             setOf(
                 SettingsPageId.FONTS,
                 SettingsPageId.HIDDEN_LIBRARY_ITEMS,
@@ -366,7 +366,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             DesktopNavigation.navigate(Screen.Artist(artistId))
                         },
                         availablePages = availablePages,
-                        inlinePages = inlinePages,
                         initialPage =
                             when {
                                 openPlaylistImportOnLaunch -> SettingsPageId.BACKUP_RESTORE
@@ -471,7 +470,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         privacyDiagnosticActions = privacyDiagnosticActions,
                         fontPrimaryActions = fontPrimaryActions,
                         fontDownloadActions = fontDownloadActions,
-                        pageContent = { page ->
+                        pageContent = { page, _, _ ->
                             when (page) {
                                 SettingsPageId.STORAGE -> {
                                     StorageSettingsScreen(

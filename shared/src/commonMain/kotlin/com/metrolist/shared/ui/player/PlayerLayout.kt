@@ -100,6 +100,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
+import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
 import com.metrolist.shared.generated.resources.local
@@ -232,8 +233,8 @@ internal fun TabletPlayerContent(
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val sectionGap = if (compactHeight) 12.dp else 28.dp
-        val artworkSize = minOf(LandscapePlayerArtworkSize, maxHeight - verticalPadding * 2)
-        val topButtonSize = if (compactHeight) 36.dp else 40.dp
+        val artworkSize = minOf(LandscapePlayerArtworkSize, (maxHeight - 460.dp).coerceAtLeast(160.dp))
+        val topButtonSize = 48.dp
         val lyricsFraction by animateFloatAsState(
             targetValue = if (uiState.isLyricsVisible) 1f else 0f,
             animationSpec =
@@ -247,72 +248,7 @@ internal fun TabletPlayerContent(
         val drawerWidth = (maxWidth - horizontalPadding * 2f) / 2f
         val drawerWidthPx = with(LocalDensity.current) { drawerWidth.toPx() }
         val contentHorizontalPadding = 32.dp
-        val sliderMaxWidth = drawerWidth - contentHorizontalPadding * 2f
-
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = verticalPadding, end = horizontalPadding)
-                    .zIndex(1f)
-                    .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LandscapePlayerCollapseButton(
-                textColor = textBackgroundColor,
-                buttonSize = topButtonSize,
-                onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    onClose()
-                },
-            )
-            if (showVideoButton) {
-                if (playerType == PlayerType.CLASSIC) {
-                    VintageAudioVideoModeSwitcher(
-                        songDescription = stringResource(Res.string.song),
-                        videoDescription = stringResource(Res.string.video),
-                        isVideoActive = isVideoModeActive,
-                        isResolving = isVideoModeResolving,
-                        contentColor = textBackgroundColor,
-                        onSongClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            playerConnection?.setVideoMode(false)
-                        },
-                        onVideoClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            playerConnection?.setVideoMode(true)
-                        },
-                    )
-                } else {
-                    LandscapePlayerModeSwitcher(
-                        isVideoActive = isVideoModeActive,
-                        isResolving = isVideoModeResolving,
-                        textColor = textBackgroundColor,
-                        buttonHeight = topButtonSize,
-                        onSongClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            playerConnection?.setVideoMode(false)
-                        },
-                        onVideoClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            playerConnection?.setVideoMode(true)
-                        },
-                    )
-                }
-            }
-            if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
-                LandscapePlayerCastButton(
-                    isCasting = castState.isConnected,
-                    textColor = textBackgroundColor,
-                    buttonSize = topButtonSize,
-                    onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onOpenCast()
-                    },
-                )
-            }
-        }
+        val contentMaxWidth = if (uiState.isLyricsVisible) drawerWidth else 760.dp
 
         Box(
             modifier =
@@ -334,17 +270,75 @@ internal fun TabletPlayerContent(
                     modifier =
                         Modifier
                             .fillMaxHeight()
-                            .then(
-                                if (compactHeight) {
-                                    Modifier.verticalScrollWithDrag(rememberScrollState())
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .verticalScrollWithDrag(rememberScrollState()),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.widthIn(max = 760.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.widthIn(max = contentMaxWidth).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .padding(bottom = sectionGap)
+                                        .zIndex(1f)
+                                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                LandscapePlayerCollapseButton(
+                                    textColor = textBackgroundColor,
+                                    buttonSize = topButtonSize,
+                                    onClick = {
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        onClose()
+                                    },
+                                )
+                                if (showVideoButton) {
+                                    if (playerType == PlayerType.CLASSIC) {
+                                        VintageAudioVideoModeSwitcher(
+                                            songDescription = stringResource(Res.string.song),
+                                            videoDescription = stringResource(Res.string.video),
+                                            isVideoActive = isVideoModeActive,
+                                            isResolving = isVideoModeResolving,
+                                            contentColor = textBackgroundColor,
+                                            onSongClick = {
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                playerConnection?.setVideoMode(false)
+                                            },
+                                            onVideoClick = {
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                playerConnection?.setVideoMode(true)
+                                            },
+                                        )
+                                    } else {
+                                        LandscapePlayerModeSwitcher(
+                                            isVideoActive = isVideoModeActive,
+                                            isResolving = isVideoModeResolving,
+                                            textColor = textBackgroundColor,
+                                            buttonHeight = topButtonSize,
+                                            onSongClick = {
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                playerConnection?.setVideoMode(false)
+                                            },
+                                            onVideoClick = {
+                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                playerConnection?.setVideoMode(true)
+                                            },
+                                        )
+                                    }
+                                }
+                                if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+                                    LandscapePlayerCastButton(
+                                        isCasting = castState.isConnected,
+                                        textColor = textBackgroundColor,
+                                        buttonSize = topButtonSize,
+                                        onClick = {
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            onOpenCast()
+                                        },
+                                    )
+                                }
+                            }
+
                             if (currentSong?.displayThumbnail != null || showVideoSurface) {
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -451,12 +445,21 @@ internal fun TabletPlayerContent(
                                         ).padding(vertical = 4.dp),
                             )
 
+                            Spacer(modifier = Modifier.height(12.dp))
+                            PlayerLikeShareButtons(
+                                isLiked = isLiked,
+                                onLikeClick = onToggleLike,
+                                onShareClick = onShareSong,
+                                onAltShareClick = onAltShareSong,
+                                groupHeight = 48.dp,
+                                buttonWidth = 56.dp,
+                                iconSize = 24.dp,
+                            )
                             Spacer(modifier = Modifier.height(sectionGap))
 
-                            Box(
+                            Column(
                                 modifier =
                                     Modifier
-                                        .widthIn(max = sliderMaxWidth)
                                         .fillMaxWidth()
                                         .padding(horizontal = contentHorizontalPadding),
                             ) {
@@ -469,6 +472,7 @@ internal fun TabletPlayerContent(
                                     isCasting = castState.isConnected,
                                     songId = currentSong?.id,
                                     progressColor = textBackgroundColor.takeIf { playerType == PlayerType.CLASSIC },
+                                    timerTextStyle = MaterialTheme.typography.labelLarge,
                                 )
                             }
 
@@ -558,7 +562,10 @@ internal fun TabletPlayerContent(
                                     Spacer(modifier = Modifier.height(if (compactHeight) 8.dp else 18.dp))
                                 }
 
+                                PlayerVolumeControl()
+
                                 PlayerBottomControls(
+                                    showQueueHandle = false,
                                     showShuffleRepeat = playerType != PlayerType.VINTAGE || isListenTogetherGuest,
                                     sleepTimerState = sleepTimerState,
                                     onShowSleepTimerChange = onShowSleepTimerChange,
@@ -742,8 +749,8 @@ private fun LandscapePlayerCollapseButton(
         modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape),
     ) {
         Icon(
-            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-            contentDescription = stringResource(Res.string.collapse),
+            imageVector = MetrolistIcons.Default.Close,
+            contentDescription = stringResource(Res.string.close),
             modifier = Modifier.size(24.dp),
         )
     }
@@ -1236,6 +1243,7 @@ internal fun LandscapePlayerContent(
                         isCasting = castState.isConnected,
                         songId = currentSong?.id,
                         progressColor = textBackgroundColor.takeIf { isClassic },
+                        timerTextStyle = MaterialTheme.typography.labelLarge,
                     )
                 }
                 AnimatedVisibility(
@@ -1245,6 +1253,7 @@ internal fun LandscapePlayerContent(
                     modifier = Modifier.padding(start = LandscapeRightPaneStartGap, end = LandscapeRightPaneEndGap),
                 ) {
                     Column {
+                        PlayerVolumeControl()
                         Spacer(
                             modifier =
                                 Modifier.height(

@@ -1302,7 +1302,7 @@ fun MobileApp(
                                                     add(SettingsPageId.DEVTOOLS)
                                                 }
                                             },
-                                        inlinePages = setOf(SettingsPageId.DEVTOOLS, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE),
+                                        externalPages = setOf(SettingsPageId.ABOUT),
                                         storageSummary =
                                             stringResource(Res.string.storage_in_total, formatFileSize(storageTotalBytes)),
                                         fontPrimaryActions =
@@ -1320,7 +1320,7 @@ fun MobileApp(
                                                     description = stringResource(Res.string.settings_diagnostic_logging_description),
                                                 ),
                                             ),
-                                        pageContent = { page ->
+                                        pageContent = { page, _, _ ->
                                             when (page) {
                                                 SettingsPageId.DEVTOOLS -> {
                                                     var devtoolsEnabled by remember { mutableStateOf(true) }
