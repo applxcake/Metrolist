@@ -389,6 +389,44 @@ internal class IosPlaybackController(
             }
         }
         scope.launch {
+            TokenlessStreamRenewal.observe(
+                player.currentPlaybackResource,
+                player.currentPosition,
+                isActive = { player.isPlaying.value && pendingPlayback.value == null && !player.isCrossfadeReportingActive.value },
+            ) { resource ->
+                val song = player.currentSong.value ?: return@observe false
+                val instance = player.playbackInstance.value?.first
+                val generation = requestGeneration
+                TokenlessStreamRenewal.renew(
+                    resource,
+                    player::currentPositionMs,
+                    isCurrent = {
+                        requestGeneration == generation && player.playbackInstance.value?.first == instance &&
+                            player.currentPlaybackResource.value === resource
+                    },
+                    resolve = { override, excluded ->
+                        resolveIosAudioResource(
+                            iosPlaybackAudioQuality(Settings.shared.audioQuality),
+                            refresh = true,
+                        ) { quality, _, allowHls ->
+                            resolver.resolveRemote(
+                                song.id,
+                                song
+                                    .toContentHints(wantVideo = false)
+                                    .withIosAudioCapabilities(allowHls)
+                                    .copy(playbackClientOverrideId = override),
+                                quality,
+                                song,
+                                refresh = true,
+                                excludedProfiles = excluded,
+                            )
+                        }
+                    },
+                    replace = { fresh -> player.replacePlaybackResource(song, fresh) },
+                )
+            }
+        }
+        scope.launch {
             var lastAudioQuality = Settings.shared.audioQuality
             snapshotFlow { Settings.shared.audioQuality }.distinctUntilChanged().collect { quality ->
                 if (quality == lastAudioQuality) return@collect

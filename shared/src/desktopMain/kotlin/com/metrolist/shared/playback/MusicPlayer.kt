@@ -702,6 +702,7 @@ class MusicPlayer(
         }
         cancelNext()
         var committed = false
+        var committedInstanceId = 0L
         var resumeCommittedPlayback = resumePlayback
         var stoppedPlayback: Pair<Long, Long>? = null
         val previous =
@@ -728,6 +729,7 @@ class MusicPlayer(
                 applyPlaybackGains()
                 val nextPlaybackInstanceId = playbackInstanceCounter.incrementAndGet()
                 currentPlaybackInstanceId = nextPlaybackInstanceId
+                committedInstanceId = nextPlaybackInstanceId
                 primaryVideoId = preparedResource.videoId
                 currentPendingTransitionId = 0L
                 if (replaceCurrentQueueItem) queue.replaceCurrent(song)
@@ -760,7 +762,8 @@ class MusicPlayer(
             playbackReporter.onPlaybackStopped(instanceId, stoppedPositionMs)
         }
         return synchronized(playerLock) {
-            if (!shouldCommit() || audioPlayer !== candidate) return@synchronized false
+            // A successful swap changes the instance that the pre-commit guard captured.
+            if (audioPlayer !== candidate || currentPlaybackInstanceId != committedInstanceId) return@synchronized false
             _loadError.value = null
             _loadFailure.value = null
             _currentPosition.value = targetPositionMs

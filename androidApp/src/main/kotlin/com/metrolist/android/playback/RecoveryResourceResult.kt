@@ -52,13 +52,14 @@ internal suspend fun recoverPlaybackResource(
     }
 
     val nextBudget = budget.consumeRequest()
+    val retryHints = if (action == PlaybackRecoveryAction.RETRY_CLIENT) hints.copy(playbackClientOverrideId = null) else hints
     return try {
         val resource =
             withContext(Dispatchers.IO) {
                 if (localSong) {
-                    streamResolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong)
+                    streamResolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = sourceSong)
                 } else {
-                    streamResolver.resolveRemote(videoId, hints, playbackAudioQuality(), sourceSong = sourceSong, refresh = true)
+                    streamResolver.resolveRemote(videoId, retryHints, playbackAudioQuality(), sourceSong = sourceSong, refresh = true)
                 }
             }
         RecoveryResourceResult(resource, nextBudget)

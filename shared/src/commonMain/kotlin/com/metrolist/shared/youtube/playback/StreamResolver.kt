@@ -26,6 +26,7 @@ interface StreamResolver {
         audioQuality: AudioQuality,
         sourceSong: SongItem? = null,
         refresh: Boolean = false,
+        excludedProfiles: Set<String> = emptySet(),
     ): PlaybackResource =
         if (refresh) refresh(videoId, hints, audioQuality, sourceSong) else resolve(videoId, hints, audioQuality, sourceSong)
 

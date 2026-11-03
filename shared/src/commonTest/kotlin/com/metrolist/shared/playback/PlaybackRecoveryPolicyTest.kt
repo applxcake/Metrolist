@@ -83,14 +83,25 @@ class PlaybackRecoveryPolicyTest {
     }
 
     @Test
-    fun timeoutRecoveryIsBoundedByTheAttemptBudget() {
+    fun stalledReplacementRetriesTheUrlOnceThenChangesClientWithinTheBudget() {
         var budget = PlaybackRecoveryBudget.starting(1_000L)
 
-        repeat(3) {
+        for (action in listOf(
+            PlaybackRecoveryAction.RETRY_SAME_URL,
+            PlaybackRecoveryAction.RETRY_CLIENT,
+            PlaybackRecoveryAction.RETRY_CLIENT,
+        )) {
             val decision = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 1_000L)
-            assertEquals(PlaybackRecoveryAction.RETRY_SAME_URL, decision.action)
+            assertEquals(action, decision.action)
             budget = decision.budget
+            if (action == PlaybackRecoveryAction.RETRY_CLIENT) budget = budget.consumeRequest()
         }
+        assertEquals(0, budget.requestsRemaining)
+        val progressed = budget.copy(lastFailurePositionMs = 70_000L).forPlaybackFailure(100_000L, 60_000L)
+        assertEquals(
+            PlaybackRecoveryAction.RETRY_SAME_URL,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, progressed, 60_000L).action,
+        )
 
         assertEquals(
             PlaybackRecoveryAction.NONE,

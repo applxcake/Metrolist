@@ -47,6 +47,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
+    private val cutoffProfiles = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
     private val previousNetwork = PlaybackNetworkStateStore.current
 
     @Test
@@ -153,14 +154,14 @@ class DefaultStreamResolverTest {
             val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
             try {
                 resolver.resolve("first", hints)
-                assertEquals(setOf("TVHTML5_SIMPLY"), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles + "TVHTML5_SIMPLY", extractor.lastExcludedClients)
                 resolver.resolve("second", hints)
-                assertEquals(setOf("TVHTML5_SIMPLY"), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles + "TVHTML5_SIMPLY", extractor.lastExcludedClients)
                 resolver.resolve("manual", hints.copy(playbackClientOverrideId = "TVHTML5_SIMPLY"))
                 assertEquals(emptySet(), extractor.lastExcludedClients)
                 now += 120_000L
                 resolver.resolve("later", hints)
-                assertEquals(emptySet(), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles, extractor.lastExcludedClients)
             } finally {
                 resolver.close()
             }
@@ -181,6 +182,7 @@ class DefaultStreamResolverTest {
                 assertTrue("ANDROID_VR_1_65_10__po" in extractor.exclusions.last())
                 assertFalse("TVHTML5_SIMPLY__po" in extractor.exclusions.last())
                 assertFalse("TVHTML5_SIMPLY" in extractor.exclusions.last())
+                assertTrue(extractor.exclusions.all { it.containsAll(cutoffProfiles) })
             } finally {
                 resolver.close()
             }
@@ -302,8 +304,101 @@ class DefaultStreamResolverTest {
 
             assertFailsWith<StreamResolveException> { resolver.resolve("video") }
 
-            assertEquals(1, extractor.calls)
+            assertEquals(2, extractor.calls)
+            assertTrue(extractor.exclusions.all { "profile" in it && "client" in it })
             resolver.close()
+        }
+
+    @Test
+    fun automaticResolutionAndRecoveryPreferFullLengthStreams() =
+        runBlocking {
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf(
+                        "VISIONOS" to "VISIONOS_0_1__nopo",
+                        "VISIONOS" to "VISIONOS_SABR__nopo",
+                        "WEB_REMIX" to "WEB_REMIX__po",
+                        "WEB" to "WEB_SABR__po",
+                    ),
+                )
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                for (override in listOf(null, "SABR_FIRST")) {
+                    val hints = ContentHints(playbackClientOverrideId = override)
+                    val videoId = "video-$override"
+                    val initial = resolver.resolve(videoId, hints)
+                    assertEquals("WEB_REMIX__po", initial.profileId)
+                    resolver.reportPlaybackFailure(videoId, initial.clientName, 403, initial.profileId, hints)
+                    val replacement = resolver.refresh(videoId, hints)
+                    assertEquals("WEB_SABR__po", replacement.profileId)
+                    assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
+                }
+                val probe = resolver.resolve("probe", ContentHints(playbackClientOverrideId = "VISIONOS_0_1"))
+                assertEquals("VISIONOS_0_1__nopo", probe.profileId)
+                assertEquals(emptySet(), extractor.lastExcludedClients)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun tokenlessVisionRemainsTheLastResortIncludingSabrFirstAndRefresh() =
+        runBlocking {
+            for (profile in cutoffProfiles) {
+                for (override in listOf(null, "SABR_FIRST")) {
+                    val extractor = RecordingStreamExtractor(listOf("VISIONOS" to profile))
+                    val resolver =
+                        DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+                    try {
+                        val hints = ContentHints(playbackClientOverrideId = override)
+                        assertEquals(profile, resolver.resolve("video", hints).profileId)
+                        assertEquals(profile, resolver.refresh("video", hints).profileId)
+                        assertFalse(profile in extractor.lastExcludedClients.orEmpty())
+                        assertTrue("WEB_REMIX__po" in extractor.lastExcludedClients.orEmpty())
+                    } finally {
+                        resolver.close()
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun coolingFullLengthClientPrecedesTokenlessVision() =
+        runBlocking {
+            val health = ClientHealthTracker(nowMs = { 1_000L }, persistenceEnabled = false)
+            val scope = ClientHealthScope.from(ContentHints(), authenticated = false)
+            repeat(2) { health.recordFailure("TVHTML5_SIMPLY", ClientFailureKind.PLAYABILITY, scope) }
+            val extractor = RecordingStreamExtractor(listOf("VISIONOS" to "VISIONOS_0_1__nopo", "TVHTML5_SIMPLY" to "TVHTML5_SIMPLY__po"))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), clientHealthTracker = health)
+            try {
+                assertEquals("TVHTML5_SIMPLY__po", resolver.resolve("video").profileId)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
+    fun renewalExclusionsDoNotDisableTokenlessFallbackOrPolluteNormalCache() =
+        runBlocking {
+            val extractor = RecordingStreamExtractor(listOf("ANDROID_VR" to "ANDROID_VR_1_65_10__nopo", "WEB_REMIX" to "WEB_REMIX__po"))
+            val resolver = DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
+            try {
+                val first = resolver.resolve("video")
+                val replacement =
+                    resolver.resolveRemote(
+                        "video",
+                        ContentHints(),
+                        AudioQuality.AUTO,
+                        refresh = true,
+                        excludedProfiles = setOf(first.profileId),
+                    )
+                assertEquals("WEB_REMIX__po", replacement.profileId)
+                assertTrue(first.profileId in extractor.lastExcludedClients.orEmpty())
+                assertEquals(first.profileId, resolver.refresh("video").profileId)
+                assertFalse(first.profileId in extractor.lastExcludedClients.orEmpty())
+            } finally {
+                resolver.close()
+            }
         }
 
     @Test
@@ -329,7 +424,7 @@ class DefaultStreamResolverTest {
                 resolver.reportPlaybackFailure("video", initial.clientName, 403, initial.profileId)
                 val fallback = resolver.refresh("video")
 
-                assertEquals(setOf("ANDROID_VR_1_65_10__nopo"), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles + "ANDROID_VR_1_65_10__nopo", extractor.lastExcludedClients)
                 assertEquals("ANDROID_VR_1_65_10__po", fallback.profileId)
                 assertEquals(0, tokenProvider.invalidations)
             } finally {
@@ -353,7 +448,7 @@ class DefaultStreamResolverTest {
                 resolver.reportPlaybackFailure("video", "WEB_REMIX", 403, "WEB_REMIX__po")
                 resolver.resolve("video")
 
-                assertEquals(setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
+                assertEquals(cutoffProfiles + setOf("WEB_REMIX__po", "WEB_REMIX"), extractor.lastExcludedClients)
                 assertEquals(1, tokenProvider.invalidations)
             } finally {
                 resolver.close()
@@ -396,7 +491,7 @@ class DefaultStreamResolverTest {
             val fallback = resolver.resolve("video")
             assertEquals("ANDROID_VR_SABR__po", fallback.profileId)
             assertEquals(
-                setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po"),
+                cutoffProfiles + setOf("WEB_REMIX_SABR__nopo", "WEB_REMIX_SABR__po"),
                 extractor.lastExcludedClients,
             )
             resolver.close()
@@ -650,7 +745,7 @@ class DefaultStreamResolverTest {
     @Test
     fun reportPlaybackFailureInvalidatesInFlightAndForcesFreshResolution() =
         runBlocking {
-            val extractor = RecordingStreamExtractor()
+            val extractor = RecordingStreamExtractor(listOf("client" to "profile", "other" to "other-profile"))
             val resolver =
                 DefaultStreamResolver(
                     extractor = extractor,
@@ -659,7 +754,7 @@ class DefaultStreamResolverTest {
                 )
 
             val first = resolver.resolve("video")
-            assertEquals(emptySet(), extractor.lastExcludedClients)
+            assertEquals(cutoffProfiles, extractor.lastExcludedClients)
 
             resolver.reportPlaybackFailure(
                 videoId = "video",
@@ -671,7 +766,7 @@ class DefaultStreamResolverTest {
 
             resolver.resolve("video")
             assertEquals(
-                setOfNotNull(first.profileId, first.clientName),
+                cutoffProfiles + setOfNotNull(first.profileId, first.clientName),
                 extractor.lastExcludedClients,
             )
             resolver.close()
@@ -908,12 +1003,12 @@ class DefaultStreamResolverTest {
             excludedClients: Set<String>,
             audioQuality: AudioQuality,
             clientPlaybackNonce: String,
-        ): ExtractedStream {
+        ): ExtractedStream? {
             lastVideoId = videoId
             lastExcludedClients = excludedClients
             lastHints = hints
             val (clientName, profileId) =
-                profiles.firstOrNull { (_, profileId) -> profileId !in excludedClients } ?: profiles.last()
+                profiles.firstOrNull { (client, profile) -> client !in excludedClients && profile !in excludedClients } ?: return null
             return ExtractedStream(
                 videoId = videoId,
                 audioUrl = "https://example.test/$videoId/${audioQuality.name}/$profileId",

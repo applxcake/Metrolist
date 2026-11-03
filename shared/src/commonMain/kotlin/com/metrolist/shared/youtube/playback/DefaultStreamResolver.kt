@@ -77,6 +77,10 @@ class DefaultStreamResolver(
         private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
         private const val MAX_RESOURCE_CACHE_ENTRIES = 64
         private const val DEFAULT_RESOLVE_TIMEOUT_MS = 55_000L
+
+        // Keep IP-sensitive tokenless streams available after the full-length candidates.
+        private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
+        private val CUTOFF_PROFILES = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
     }
 
     private data class CacheKey(
@@ -85,6 +89,7 @@ class DefaultStreamResolver(
         val audioQuality: AudioQuality,
         val sessionFingerprint: String,
         val networkScope: String,
+        val excludedProfiles: Set<String>,
     )
 
     private data class FailureKey(
@@ -209,7 +214,8 @@ class DefaultStreamResolver(
         audioQuality: AudioQuality,
         sourceSong: SongItem?,
         refresh: Boolean,
-    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, sourceSong, refresh, preferLocal = false)
+        excludedProfiles: Set<String>,
+    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, sourceSong, refresh, preferLocal = false, excludedProfiles)
 
     override suspend fun reportPlaybackFailure(
         videoId: String,
@@ -313,6 +319,7 @@ class DefaultStreamResolver(
         sourceSong: SongItem?,
         refresh: Boolean,
         preferLocal: Boolean = true,
+        excludedProfiles: Set<String> = emptySet(),
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
         val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
@@ -324,7 +331,7 @@ class DefaultStreamResolver(
         val sessionIdentityFingerprint = playbackSessionIdentityFingerprint()
         val scope = networkState()
         invalidateNetworkScope(scope)
-        val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint, scope.cacheScope())
+        val key = CacheKey(videoId, hints, audioQuality, sessionFingerprint, scope.cacheScope(), excludedProfiles)
         val nowMs = Clock.System.now().toEpochMilliseconds()
         var flightMap = if (refresh) refreshFlights else normalFlights
         var owner = false
@@ -431,7 +438,7 @@ class DefaultStreamResolver(
                 currentExtractionCooldown().run {
                     try {
                         withTimeout(resolveTimeoutMs.milliseconds) {
-                            resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint)
+                            resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint, key.excludedProfiles)
                         }
                     } catch (error: TimeoutCancellationException) {
                         throw StreamResolveException(
@@ -551,6 +558,7 @@ class DefaultStreamResolver(
         audioQuality: AudioQuality,
         sourceSong: SongItem?,
         sessionFingerprint: String,
+        excludedProfiles: Set<String>,
     ): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val failureKey = FailureKey(videoId, sessionFingerprint, networkState().cacheScope())
@@ -558,7 +566,7 @@ class DefaultStreamResolver(
             stateMutex.withLock {
                 val active = failedProfiles[failureKey].orEmpty().filterValues { it > startTime }
                 if (active.isEmpty()) failedProfiles.remove(failureKey) else failedProfiles[failureKey] = active.toMutableMap()
-                active.keys
+                active.keys + excludedProfiles
             }
         YtLogger.d(TAG, "resolve start hints=${hints.diagnosticSummary()} quality=$audioQuality")
         PlaybackEventLog.info(
@@ -668,55 +676,57 @@ class DefaultStreamResolver(
             } else {
                 emptySet()
             }
-        // Health scores cannot demote a direct client below the extractor's preferred transport tier.
-        // Try healthy clients first, retaining cooling clients as a last resort for restricted tracks.
-        val preferredStream =
+        val deferredProfiles =
+            if (hints.playbackClientOverrideId == null || hints.playbackClientOverrideId == PlaybackClientCatalog.SABR_FIRST_ID) {
+                CUTOFF_PROFILES
+            } else {
+                emptySet()
+            }
+
+        var lastSelectionFailure: StreamResolveException? = null
+
+        suspend fun extract(exclusions: Set<String>): ExtractedStream? =
             try {
-                extractor.extract(extractVideoId, extractHints, excludedClients + coolingClients, audioQuality)
+                extractor.extract(extractVideoId, extractHints, exclusions, audioQuality)
             } catch (error: StreamResolveException) {
-                if (error.reason != StreamResolveException.Reason.NETWORK) {
-                    val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
-                    if (liveResource != null) {
-                        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-                        YtLogger.d(
-                            TAG,
-                            "resolve live stream fallback on exception success client=${liveResource.clientName} elapsed=${elapsed}ms",
-                        )
-                        PlaybackEventLog.info(
-                            PlaybackEventKind.RESOLVE,
-                            "Resolved live stream from ${liveResource.clientName} in ${elapsed}ms.",
-                            videoId = videoId,
-                            clientName = liveResource.clientName,
-                            profileId = liveResource.profileId,
-                            details =
-                                liveResource.toPlaybackLogDetails() +
-                                    mapOf("elapsedMs" to elapsed.toString()) +
-                                    hints.toPlaybackLogDetails() +
-                                    innerTube.toPlaybackSessionLogDetails(),
-                        )
-                        return liveResource
-                    }
-                }
-                if (coolingClients.isEmpty() || error.reason == StreamResolveException.Reason.NETWORK) throw error
+                if (error.reason == StreamResolveException.Reason.NETWORK) throw error
+                lastSelectionFailure = error
                 null
             }
-        // Exclude canonical profiles: a manifest ID can also name another manifest's client.
-        val stream =
-            (
-                preferredStream
+
+        // Use canonical profile IDs: a manifest ID can also name another manifest's client.
+        suspend fun extractPreferred(): ExtractedStream? =
+            run {
+                extract(excludedClients + coolingClients + deferredProfiles)
                     ?: if (coolingClients.isNotEmpty()) {
-                        extractor.extract(
-                            extractVideoId,
-                            extractHints,
-                            excludedClients +
+                        extract(
+                            excludedClients + deferredProfiles +
                                 PlaybackClientCatalog.manifests
                                     .filterNot { it.id in coolingClients || it.client.clientName in coolingClients }
                                     .flatMap { listOf("${it.id}__po", "${it.id}__nopo") },
-                            audioQuality,
                         )
                     } else {
                         null
                     }
+            }
+        val preferredStream =
+            if (deferredProfiles.isEmpty()) {
+                extractPreferred()
+            } else {
+                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) { extractPreferred() }
+            }
+        val stream =
+            (
+                preferredStream ?: if (deferredProfiles.isNotEmpty()) {
+                    extract(
+                        excludedClients +
+                            PlaybackClientCatalog.manifests
+                                .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
+                                .filterNot { it in deferredProfiles },
+                    )
+                } else {
+                    null
+                }
             )
                 ?: run {
                     val liveResource = resolveLiveStream(videoId, extractVideoId, extractWantVideo, counterpartSource)
@@ -740,6 +750,7 @@ class DefaultStreamResolver(
                         )
                         return liveResource
                     }
+                    lastSelectionFailure?.let { throw it }
                     throw StreamResolveException(
                         reason =
                             if (hints.isExplicit == true) {

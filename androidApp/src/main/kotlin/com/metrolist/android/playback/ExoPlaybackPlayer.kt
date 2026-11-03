@@ -113,6 +113,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.IOException
 import java.util.WeakHashMap
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -1866,6 +1867,7 @@ class ExoPlaybackPlayer(
                         previousPosition,
                         previousPlayer.currentPosition,
                     )
+            val sourceRenewal = recoveryPlaybackInstanceId != null
             var nextAudioSource: SeekableMediaSource? = null
             var nextVideoSource: SeekableMediaSource? = null
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -1952,99 +1954,106 @@ class ExoPlaybackPlayer(
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
-                    candidate.playWhenReady = warmingPlayback()
+                    candidate.playWhenReady = !sourceRenewal && warmingPlayback()
                     val preparation =
-                        withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
-                            when (
-                                val ready =
-                                    awaitPlayerReady(candidate) {
-                                        candidate.setMediaSource(mediaSource, initialTargetPosition)
-                                        candidate.prepare()
-                                    }
-                            ) {
-                                is MediaPreparationResult.Failed -> {
-                                    ready
-                                }
-
-                                MediaPreparationResult.Ready -> {
-                                    var retargets = 0
-                                    while (shouldCommit() && exo === previousPlayer) {
-                                        val liveTargetPosition = currentTargetPosition()
-                                        candidate.playerError?.let {
-                                            return@withTimeoutOrNull MediaPreparationResult.Failed(it)
+                        if (sourceRenewal) {
+                            prepareStreamReplacement(candidate) {
+                                candidate.setMediaSource(mediaSource, initialTargetPosition)
+                                candidate.prepare()
+                            }
+                        } else {
+                            withTimeoutOrNull(PREPARATION_TIMEOUT_MS.milliseconds) {
+                                when (
+                                    val ready =
+                                        awaitPlayerReady(candidate) {
+                                            candidate.setMediaSource(mediaSource, initialTargetPosition)
+                                            candidate.prepare()
                                         }
-                                        when (
-                                            warmReplacementAction(
-                                                targetPositionMs = liveTargetPosition,
-                                                replacementPositionMs = candidate.currentPosition,
-                                                sourcePlaying = warmingPlayback(),
-                                                candidateReady = candidate.playbackState == Player.STATE_READY,
-                                                candidatePlaying = candidate.isPlaying,
-                                                buffered =
-                                                    hasSwitchBuffer(
-                                                        candidate.bufferedPosition,
+                                ) {
+                                    is MediaPreparationResult.Failed -> {
+                                        ready
+                                    }
+
+                                    MediaPreparationResult.Ready -> {
+                                        var retargets = 0
+                                        while (shouldCommit() && exo === previousPlayer) {
+                                            val liveTargetPosition = currentTargetPosition()
+                                            candidate.playerError?.let {
+                                                return@withTimeoutOrNull MediaPreparationResult.Failed(it)
+                                            }
+                                            when (
+                                                warmReplacementAction(
+                                                    targetPositionMs = liveTargetPosition,
+                                                    replacementPositionMs = candidate.currentPosition,
+                                                    sourcePlaying = warmingPlayback(),
+                                                    candidateReady = candidate.playbackState == Player.STATE_READY,
+                                                    candidatePlaying = candidate.isPlaying,
+                                                    buffered =
+                                                        hasSwitchBuffer(
+                                                            candidate.bufferedPosition,
+                                                            candidate.currentPosition,
+                                                            candidate.duration,
+                                                        ),
+                                                    retargets = retargets,
+                                                    sourceSeekPending = sourceSeekPending,
+                                                )
+                                            ) {
+                                                WarmReplacementAction.RETARGET -> {
+                                                    candidate.playWhenReady = warmingPlayback()
+                                                    setPlaybackParameters(candidate, currentTempoPitch())
+                                                    retargets++
+                                                    sourceSeekPending = false
+                                                    Timber.tag(MUSIC_VIDEO_TAG).d(
+                                                        "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
+                                                        preparedResource.videoId,
                                                         candidate.currentPosition,
-                                                        candidate.duration,
-                                                    ),
-                                                retargets = retargets,
-                                                sourceSeekPending = sourceSeekPending,
-                                            )
-                                        ) {
-                                            WarmReplacementAction.RETARGET -> {
-                                                candidate.playWhenReady = warmingPlayback()
-                                                setPlaybackParameters(candidate, currentTempoPitch())
-                                                retargets++
-                                                sourceSeekPending = false
-                                                Timber.tag(MUSIC_VIDEO_TAG).d(
-                                                    "replacement retarget videoId=%s fromMs=%d toMs=%d bufferedMs=%d",
-                                                    preparedResource.videoId,
-                                                    candidate.currentPosition,
-                                                    liveTargetPosition,
-                                                    candidate.bufferedPosition,
-                                                )
-                                                nextAudioSource?.updatePlaybackPosition(liveTargetPosition)
-                                                nextVideoSource?.updatePlaybackPosition(liveTargetPosition)
-                                                candidate.seekTo(liveTargetPosition)
-                                            }
+                                                        liveTargetPosition,
+                                                        candidate.bufferedPosition,
+                                                    )
+                                                    nextAudioSource?.updatePlaybackPosition(liveTargetPosition)
+                                                    nextVideoSource?.updatePlaybackPosition(liveTargetPosition)
+                                                    candidate.seekTo(liveTargetPosition)
+                                                }
 
-                                            WarmReplacementAction.FAILED -> {
-                                                return@withTimeoutOrNull MediaPreparationResult.Failed(
-                                                    IOException("Media3 replacement did not converge"),
-                                                )
-                                            }
+                                                WarmReplacementAction.FAILED -> {
+                                                    return@withTimeoutOrNull MediaPreparationResult.Failed(
+                                                        IOException("Media3 replacement did not converge"),
+                                                    )
+                                                }
 
-                                            WarmReplacementAction.CATCH_UP -> {
-                                                candidate.playWhenReady = true
-                                                val snapshot = currentTempoPitch()
-                                                val catchUpSpeed = warmReplacementCatchUpSpeed(snapshot.speed)
-                                                if (candidate.playbackParameters.speed !=
-                                                    catchUpSpeed
-                                                ) {
-                                                    setPlaybackParameters(candidate, PlaybackParameters(catchUpSpeed, snapshot.pitch))
+                                                WarmReplacementAction.CATCH_UP -> {
+                                                    candidate.playWhenReady = true
+                                                    val snapshot = currentTempoPitch()
+                                                    val catchUpSpeed = warmReplacementCatchUpSpeed(snapshot.speed)
+                                                    if (candidate.playbackParameters.speed !=
+                                                        catchUpSpeed
+                                                    ) {
+                                                        setPlaybackParameters(candidate, PlaybackParameters(catchUpSpeed, snapshot.pitch))
+                                                    }
+                                                }
+
+                                                WarmReplacementAction.WAIT_FOR_SOURCE -> {
+                                                    candidate.playWhenReady = false
+                                                    setPlaybackParameters(candidate, currentTempoPitch())
+                                                }
+
+                                                WarmReplacementAction.COMMIT -> {
+                                                    setPlaybackParameters(candidate, currentTempoPitch())
+                                                    break
+                                                }
+
+                                                WarmReplacementAction.WAIT -> {
+                                                    candidate.playWhenReady = warmingPlayback()
+                                                    setPlaybackParameters(candidate, currentTempoPitch())
                                                 }
                                             }
-
-                                            WarmReplacementAction.WAIT_FOR_SOURCE -> {
-                                                candidate.playWhenReady = false
-                                                setPlaybackParameters(candidate, currentTempoPitch())
-                                            }
-
-                                            WarmReplacementAction.COMMIT -> {
-                                                setPlaybackParameters(candidate, currentTempoPitch())
-                                                break
-                                            }
-
-                                            WarmReplacementAction.WAIT -> {
-                                                candidate.playWhenReady = warmingPlayback()
-                                                setPlaybackParameters(candidate, currentTempoPitch())
-                                            }
+                                            delay(50L.milliseconds)
                                         }
-                                        delay(50L.milliseconds)
+                                        MediaPreparationResult.Ready
                                     }
-                                    MediaPreparationResult.Ready
                                 }
-                            }
-                        } ?: MediaPreparationResult.Failed(IOException("Media3 replacement preparation timed out"))
+                            } ?: MediaPreparationResult.Failed(IOException("Media3 replacement preparation timed out"))
+                        }
                     if (preparation is MediaPreparationResult.Failed) {
                         Timber.tag(MUSIC_VIDEO_TAG).w(
                             "replacement prepare failed videoId=%s type=%s",
@@ -2098,15 +2107,19 @@ class ExoPlaybackPlayer(
                     }
                 val continuePlaying = targetPlaying()
                 if (
-                    prepareInBackground &&
+                    prepareInBackground && !sourceRenewal &&
                     shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback())
                 ) {
                     onPrepareFailure(IOException("Media3 replacement lost position convergence"))
                     return@withContext false
                 }
+                if (prepareInBackground && sourceRenewal) {
+                    // Readiness is enough for renewal; a second renderer need not chase the live audio clock.
+                    candidate.seekTo(targetPosition)
+                }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
-                    if (prepareInBackground) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
+                    if (prepareInBackground && !sourceRenewal) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
 
                 if (prepareInBackground) {
                     setPlaybackParameters(candidate, currentTempoPitch())
@@ -2693,6 +2706,16 @@ internal fun playbackIntentForPreparation(
 }
 
 internal fun shouldReportActivePlaybackError(isSpeculativeQueueReplacement: Boolean): Boolean = !isSpeculativeQueueReplacement
+
+internal suspend fun prepareStreamReplacement(
+    player: Player,
+    prepare: () -> Unit,
+): MediaPreparationResult {
+    player.playWhenReady = false
+    return withTimeoutOrNull(5_000L) {
+        awaitPlayerReady(player, prepare)
+    } ?: MediaPreparationResult.Failed(TimeoutException("Stream replacement source did not become ready"))
+}
 
 internal suspend fun awaitPlayerReady(
     player: Player,

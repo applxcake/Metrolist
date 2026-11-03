@@ -48,6 +48,29 @@ class AndroidPlaybackResourceRecoveryTest {
     }
 
     @Test
+    fun timedOutReplacementRefreshesAfterOneSameUrlRetry() =
+        runBlocking {
+            val resolver = RecordingResolver()
+            val first = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, PlaybackRecoveryBudget.starting(0), 0)
+            val retried = recoverPlaybackResource(resolver, false, now, first.action, current, song.id, ContentHints(), song, first.budget)
+            assertSame(current, retried.resource)
+            assertTrue(resolver.calls.isEmpty())
+
+            val second = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, retried.budget, 1_000)
+            assertEquals(PlaybackRecoveryAction.RETRY_CLIENT, second.action)
+            val hints = ContentHints(playbackClientOverrideId = "VISIONOS_0_1")
+            val replaced =
+                recoverPlaybackResource(resolver, false, now, second.action, current, song.id, hints, song, second.budget)
+            assertSame(resolver.fresh, replaced.resource)
+            assertEquals(listOf("refresh"), resolver.calls)
+            assertEquals(1, replaced.budget.requestsRemaining)
+            assertNull(resolver.lastHints?.playbackClientOverrideId)
+
+            recoverPlaybackResource(resolver, false, now, PlaybackRecoveryAction.REFRESH_URL, current, song.id, hints, song, budget)
+            assertEquals(hints, resolver.lastHints)
+        }
+
+    @Test
     fun streamRefreshPreservesSelectedAudioQuality() =
         runBlocking {
             for (quality in AudioQuality.entries) {
@@ -250,6 +273,7 @@ class AndroidPlaybackResourceRecoveryTest {
     ) : StreamResolver {
         val calls = mutableListOf<String>()
         val qualities = mutableListOf<AudioQuality>()
+        var lastHints: ContentHints? = null
         val fresh = current.copy(url = "https://example.com/refreshed")
 
         override suspend fun resolve(
@@ -269,6 +293,7 @@ class AndroidPlaybackResourceRecoveryTest {
             audioQuality: AudioQuality,
             sourceSong: SongItem?,
             refresh: Boolean,
+            excludedProfiles: Set<String>,
         ): PlaybackResource {
             assertEquals(true, refresh)
             return refresh(videoId, hints, audioQuality, sourceSong)
@@ -282,6 +307,7 @@ class AndroidPlaybackResourceRecoveryTest {
         ): PlaybackResource {
             calls += "refresh"
             qualities += audioQuality
+            lastHints = hints
             assertEquals(song.id, videoId)
             assertSame(song, sourceSong)
             failure?.let { throw it }

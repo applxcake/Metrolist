@@ -63,6 +63,25 @@ class PlayerPreparationTest {
     }
 
     @Test(timeout = 5_000)
+    fun streamRenewalCommitsReadinessWithoutRunningASecondAudioClock() {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
+            runBlocking {
+                val player = withContext(dispatcher) { ThreadBoundPlayer() }
+                val preparing = CompletableDeferred<Unit>()
+                val load = async(dispatcher) { prepareStreamReplacement(player.api) { preparing.complete(Unit) } }
+                preparing.await()
+                withContext(dispatcher) {
+                    assertFalse(player.api.playWhenReady)
+                    player.listener!!.onPlaybackStateChanged(Player.STATE_READY)
+                }
+                assertSame(MediaPreparationResult.Ready, load.await())
+                assertEquals(0, player.stops)
+                assertEquals(1, player.removals)
+            }
+        }
+    }
+
+    @Test(timeout = 5_000)
     fun cancellationFromAnotherThreadCleansUpOnPlayerThread() {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
             runBlocking {

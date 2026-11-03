@@ -83,6 +83,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueueRemoval
+import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
@@ -1239,6 +1240,55 @@ object PlayerState {
                     )
                 } else {
                     showPlayerError = false
+                }
+            }
+        }
+
+        scope.launch {
+            TokenlessStreamRenewal.observe(
+                player.currentPlaybackResource,
+                player.currentPosition,
+                isActive = {
+                    player.wantsPlayback && !isPlaybackResolving && !transitions.isCrossfading &&
+                        !castManager.state.value.isConnected &&
+                        !deviceConnect.isFollowing
+                },
+            ) { resource ->
+                val song = player.currentSong.value ?: return@observe false
+                val resolver = GlobalYouTubeRepository.streamResolver ?: return@observe false
+                val instance = player.currentPlaybackInstanceId
+                val generation = playbackTransitionGeneration
+                val isCurrent = {
+                    isCurrentPlaybackTransition(generation) && player.currentPlaybackInstanceId == instance &&
+                        player.currentPlaybackResource.value === resource && !transitions.isCrossfading && !isPlaybackResolving &&
+                        !castManager.state.value.isConnected && !deviceConnect.isFollowing
+                }
+                TokenlessStreamRenewal.renew(
+                    resource,
+                    player::currentPlaybackPositionMs,
+                    isCurrent,
+                    resolve = { override, excluded ->
+                        resolver.resolveRemote(
+                            song.id,
+                            song.toContentHints().copy(playbackClientOverrideId = override),
+                            playbackAudioQuality(),
+                            song,
+                            refresh = true,
+                            excludedProfiles = excluded,
+                        )
+                    },
+                ) { fresh ->
+                    withContext(Dispatchers.IO) {
+                        player.playRecovered(
+                            song,
+                            fresh,
+                            positionMs = player.currentPlaybackPositionMs(),
+                            resumePlayback = player.wantsPlayback,
+                            handoffPosition = { it },
+                            shouldCommit = isCurrent,
+                            recoveryPlaybackInstanceId = instance,
+                        )
+                    }
                 }
             }
         }

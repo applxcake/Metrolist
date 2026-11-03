@@ -96,6 +96,7 @@ import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
 import com.metrolist.shared.playback.QueuePlaybackRequest
 import com.metrolist.shared.playback.SleepTimerController
+import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.asManuallyAddedQueueItem
 import com.metrolist.shared.playback.enqueueOrStartQueue
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
@@ -889,6 +890,55 @@ class MusicService :
         }
 
         serviceScope.launch {
+            TokenlessStreamRenewal.observe(
+                player.currentPlaybackResource,
+                player.currentPosition,
+                isActive = {
+                    player.wantsPlayback && !player.playbackTransitionPending.value && !transitions.isCrossfading &&
+                        !castManager.state.value.isConnected && !AndroidDeviceConnect.manager.remote.isFollowing
+                },
+            ) { resource ->
+                val song = player.currentSong.value ?: return@observe false
+                val instance = player.currentPlaybackInstanceId
+                val request = player.latestQueuePlaybackRequestId
+                val isCurrent = {
+                    player.currentPlaybackInstanceId == instance && player.latestQueuePlaybackRequestId == request &&
+                        player.currentPlaybackResource.value === resource && !player.playbackTransitionPending.value &&
+                        !transitions.isCrossfading && !castManager.state.value.isConnected &&
+                        !AndroidDeviceConnect.manager.remote.isFollowing
+                }
+                TokenlessStreamRenewal.renew(
+                    resource,
+                    player::getRealtimePositionMs,
+                    isCurrent,
+                    resolve = { override, excluded ->
+                        streamResolver.resolveRemote(
+                            song.id,
+                            song
+                                .toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
+                                .copy(playbackClientOverrideId = override),
+                            playbackAudioQuality(),
+                            song,
+                            refresh = true,
+                            excludedProfiles = excluded,
+                        )
+                    },
+                ) { fresh ->
+                    player.prepareAndPlay(
+                        song,
+                        fresh,
+                        positionMs = player.getRealtimePositionMs(),
+                        resumePlayback = player.wantsPlayback,
+                        positionMsProvider = player::getRealtimePositionMs,
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        shouldCommit = isCurrent,
+                        recoveryPlaybackInstanceId = instance,
+                    )
+                }
+            }
+        }
+
+        serviceScope.launch {
             player.streamFailure.collectLatest { request ->
                 try {
                     handleStreamFailure(request.failure)
@@ -1466,11 +1516,14 @@ class MusicService :
                     if (action == PlaybackRecoveryAction.NONE) break
 
                     if (
-                        currentFailure.isMediaTransportFailure() &&
+                        action == PlaybackRecoveryAction.RETRY_CLIENT ||
                         (
-                            category == PlaybackFailureCategory.CDN_FORBIDDEN ||
-                                category == PlaybackFailureCategory.SABR_PROTOCOL ||
-                                category == PlaybackFailureCategory.SABR_ATTESTATION
+                            currentFailure.isMediaTransportFailure() &&
+                                (
+                                    category == PlaybackFailureCategory.CDN_FORBIDDEN ||
+                                        category == PlaybackFailureCategory.SABR_PROTOCOL ||
+                                        category == PlaybackFailureCategory.SABR_ATTESTATION
+                                )
                         )
                     ) {
                         streamResolver.reportPlaybackFailure(

@@ -178,9 +178,10 @@ class ExtractionCooldownTest {
                         assertNetworkFailure { resolver.resolve("third") }
                         assertEquals(9, requests)
                     } else {
-                        assertEquals(4, requests)
-                        assertFailsWith<StreamResolveException> { resolver.resolve("second") }
+                        // Each selection gets a preferred pass and a tokenless fallback pass.
                         assertEquals(8, requests)
+                        assertFailsWith<StreamResolveException> { resolver.resolve("second") }
+                        assertEquals(16, requests)
                     }
                 } finally {
                     resolver.close()

@@ -79,6 +79,22 @@ Android reads the audio-quality setting for fresh playback, video-to-audio fallb
 
 InnerTubeX selects High by bitrate among usable original/default audio tracks in the chosen response. Auto prefers WebM; Low prefers the lowest-bitrate MP4. High is not a promise of a particular itag or bitrate, and extraction does not exhaust every client to compare all their formats. A returned, usable itag 774 is eligible: there is no 251-only allowlist. The offline `PlaybackAudioQualityTest` covers synthetic 774/251 responses and High versus Auto ranking; these are not captured YouTube responses.
 
+### Tokenless stream renewal
+
+Automatic resolution tries full-length candidates before `VISIONOS_0_1__nopo` and `VISIONOS_SABR__nopo`, including SABR-first selection. Cooling full-length clients precede these tokenless fallbacks. The preferred pass has a 20-second bound so slow alternatives leave time for VISIONOS within the existing overall resolve deadline. Explicit Devtools overrides and local audio retain their existing behavior. Both tokenless VISIONOS profiles remain eligible when other clients cannot play the track.
+
+`TokenlessStreamRenewal.RENEW_AFTER_MEDIA_MS` starts proactive renewal after 45 seconds of media progress on a tokenless resource. Android, desktop and iOS use this shared policy. Pauses do not advance the window; backwards seeks do not erase media already consumed on the current session. Completed renewals start a new window, so tracks longer than two minutes can renew repeatedly. The final 15 seconds of a known track do not need renewal. Queue changes cancel pending work, and results from an old playback instance cannot replace the selected track.
+
+Renewal bypasses the URL cache and the per-request Devtools override. It first excludes the active profile and tries automatic selection, then re-resolves the original tokenless manifest if selection or preparation fails. Each resolution attempt has a six-second bound. Failed attempts retain current playback and back off for five seconds. The playback log records the old client/profile, selection mode, resolved replacement, media position, handoff and failures without signed URLs or tokens.
+
+Android keeps the current source playing while a paused replacement prepares, with a five-second readiness bound. Recovery and proactive renewal then seek the replacement to the current position and transfer playback intent, audio focus and reporting. They do not wait for a second renderer to catch up to the outgoing audio clock, which could exhaust the old Media3 replacement-preparation timeout. Desktop uses its existing prepared-player handoff; iOS uses its in-place resource reload with position and listening-session preservation. Actual buffering and the audible gap still depend on media delivery and the platform decoder.
+
+Timeout recovery continues to retry the URL once, then exclude the failed profile and try another client within the existing attempt, request and time limits. Preparing a replacement does not reset that budget; sustained playback progress does.
+
+The cutoff depends on the network/IP. The maintainer's OnePlus 15 played stock rc8 through 3:17 without stalling. An earlier signed-out delivery probe on 2026-11-03 fetched all 5,117,906 bytes of the 306-second `XKNZ-Zg53nk` through `VISIONOS_0_1__nopo` and `WEB_REMIX__po`, while `VISIONOS_SABR__nopo` delivered segments through 100,001 ms. Those observations do not justify removing VISIONOS. The rc8 Sentry FC event records `VISIONOS_SABR__nopo` and replacement preparation timing out, but does not record the exact failure position.
+
+Backend tests cover candidate ordering, VISIONOS-only fallback, refresh exclusion isolation, recurring media windows, pauses/seeks, cancellation, resolution deadlines, preparation fallback and Media3 readiness without a running secondary clock. Device validation must include a network that reproduces the cutoff, playback beyond two minutes, seeking, pausing, queue changes and a VISIONOS-only connection. Export the Devtools playback log after each run.
+
 ### rc6 quality investigation
 
 The report compares `KkwAlhtMDRo` at itag 774 / about 274 kbps in YTDLnis with `VISIONOS_0_1__nopo`, itag 251 / about 150 kbps in Metrolist. Android playback and recovery hardcoded Auto even when the setting was High; downloads did not. This predates rc6. Both rc5 (`d44cb8675`) and rc6 (`b072ad48e`) pin InnerTubeX `v0.11.2`; the intervening resolver changes concern cooldowns and refresh sharing, not format ranking.

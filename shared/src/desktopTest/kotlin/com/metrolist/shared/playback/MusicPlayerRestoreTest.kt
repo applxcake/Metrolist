@@ -632,6 +632,7 @@ class MusicPlayerRestoreTest {
             player.resume()
             assertTrue(player.wantsPlayback)
             var observedPosition = -1L
+            val originalInstance = player.currentPlaybackInstanceId
 
             assertTrue(
                 player.playRecovered(
@@ -644,7 +645,8 @@ class MusicPlayerRestoreTest {
                         player.pause()
                         250L
                     },
-                    recoveryPlaybackInstanceId = player.currentPlaybackInstanceId,
+                    shouldCommit = { player.currentPlaybackInstanceId == originalInstance },
+                    recoveryPlaybackInstanceId = originalInstance,
                 ),
             )
 
