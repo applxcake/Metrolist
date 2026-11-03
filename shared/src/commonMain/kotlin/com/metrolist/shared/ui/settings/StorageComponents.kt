@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +55,7 @@ import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
 
@@ -201,6 +203,15 @@ fun StorageUsageRow(
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.secondaryContainer,
                 )
+            }
+            if (onClick != null && onClickLabel != null) {
+                IconButton(onClick = onClick) {
+                    Icon(
+                        MetrolistIcons.Outlined.Delete,
+                        contentDescription = onClickLabel,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }

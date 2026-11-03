@@ -110,6 +110,10 @@ Run shared backend tests and the affected platform's [checks](checks.md#platform
 
 The storage summary reports total app usage without a combined disk capacity, because downloads and caches may live on different volumes. Individual cache rows use their configured limits; the Android download row uses the download directory capacity when available.
 
+Storage usage rows show a delete button that opens the same confirmation as clicking the row. Desktop, Android and iOS share this control. Check each button with a pointer, keyboard and screen reader, then cancel and confirm to verify that only the selected category is cleared.
+
+Desktop has no persistent animated-artwork media cache to list in storage settings. Finite MP4/WebM covers use `metrolist-loop-*.media` files in the JVM temporary directory, capped at 32 MiB per player and deleted when that player closes. HLS covers stream directly. The separate music-video cache control clears resolved video URLs, not video files.
+
 ## Filter downloads by playlist
 
 Android and desktop downloaded-song collections offer a library playlist selector with **In playlist** and **Not in playlist** modes. Filtering precedes search and sorting; selection, playback and selected-download removal use the visible results. Choose **All** in the playlist selector to clear the filter.
