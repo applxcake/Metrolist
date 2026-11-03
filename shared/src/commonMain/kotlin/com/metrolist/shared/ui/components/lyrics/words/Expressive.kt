@@ -181,7 +181,7 @@ internal fun ExpressiveWordAnimation(
     romanizedText: String? = null,
     showSyllableRomanization: Boolean = false,
     prewarmMasks: Boolean = isActiveLine,
-    useFixedTone: Boolean = true,
+    useFixedTone: Boolean = false,
 ) {
     val tone =
         if (useFixedTone) {

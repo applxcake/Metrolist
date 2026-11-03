@@ -61,7 +61,7 @@ fun WordLevelLyrics(
         Settings.shared.lyricsRomanizationEnabled &&
             Settings.shared.lyricsSyllableRomanizationEnabled,
     prewarmMasks: Boolean = isActiveLine,
-    useFixedTone: Boolean = true,
+    useFixedTone: Boolean = false,
 ) {
     when (animationStyle) {
         LyricsAnimationStyle.APPLE -> {

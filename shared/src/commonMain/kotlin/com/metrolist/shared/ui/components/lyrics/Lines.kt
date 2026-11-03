@@ -274,7 +274,7 @@ fun ActiveLyricsLineContent(
     maxLines: Int = Int.MAX_VALUE,
     fillWidth: Boolean = true,
     singleLine: Boolean = false,
-    useFixedTone: Boolean = true,
+    useFixedTone: Boolean = false,
 ) {
     val currentPositionProvider by rememberUpdatedState(positionProvider)
     val romanizationEnabled = Settings.shared.lyricsRomanizationEnabled
