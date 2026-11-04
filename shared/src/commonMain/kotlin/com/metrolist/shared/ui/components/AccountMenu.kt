@@ -178,11 +178,10 @@ fun AccountMenu(
 
     val menuTransition = updateTransition(targetState = isVisible, label = "accountMenu")
     var hasOpened by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        isVisible = true
-        hasOpened = true
-    }
+    LaunchedEffect(Unit) { isVisible = true }
     LaunchedEffect(menuTransition.currentState, menuTransition.targetState, menuTransition.isRunning) {
+        // Only count the menu as open once the transition reached it; the first frame still reads false.
+        if (menuTransition.currentState) hasOpened = true
         if (hasOpened && !menuTransition.currentState && !menuTransition.targetState && !menuTransition.isRunning) onDismiss()
     }
     val animateDismiss = { isVisible = false }
