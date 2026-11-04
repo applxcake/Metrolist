@@ -63,7 +63,8 @@ private val LocalPopupSession = staticCompositionLocalOf<PopupSession?> { null }
 @Composable
 internal fun rememberPopupOrigin(): NavigationPopupOrigin? {
     val containers = LocalNavigationContainerState.current
-    val origin = remember { containers?.takePopupSource() }
+    val session = LocalPopupSession.current
+    val origin = remember { if (session != null) session.origin else containers?.takePopupSource() }
     DisposableEffect(origin) {
         origin?.source?.active = true
         onDispose { origin?.source?.active = false }
@@ -87,7 +88,8 @@ fun PopupVisibility(
         if (requested && !visible && state.isIdle && !state.currentState) onHidden?.invoke()
     }
     if (state.currentState || state.targetState) {
-        val origin = rememberPopupOrigin()
+        val containers = LocalNavigationContainerState.current
+        val origin = remember { containers?.takePopupSource() }
         val visibilityTransition =
             transition.createChildTransition(label = "popupContainerVisibility") {
                 if (it) EnterExitState.Visible else EnterExitState.PostExit
@@ -110,7 +112,6 @@ fun PopupVisibility(
 fun Modifier.popupMotion(
     shape: Shape = MaterialTheme.shapes.extraLarge,
     separateWindow: Boolean = true,
-    boundsProgress: Float? = null,
     interactive: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ): Modifier {
@@ -121,31 +122,17 @@ fun Modifier.popupMotion(
             LaunchedEffect(Unit) { state.targetState = true }
             updateTransition(state, label = "popupEntrance")
         }
-    val origin = if (session != null) session.origin else rememberPopupOrigin()
+    val origin = rememberPopupOrigin()
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val alpha by transition.animateFloat(transitionSpec = { effects }, label = "popupAlpha") { if (it) 1f else 0f }
     val progress by transition.animateFloat(transitionSpec = { spatial }, label = "popupBounds") { if (it) 1f else 0f }
-    val acceptsInput = transition.acceptsInput(true) && interactive && (boundsProgress == null || boundsProgress >= 1f)
+    val acceptsInput = transition.acceptsInput(true) && interactive
     val transform = origin != null && rememberNavigationMotion().enabled
-    return navigationContainerTransform(origin, boundsProgress?.let { minOf(it, progress) } ?: progress, separateWindow, shape)
+    return navigationContainerTransform(origin, progress, separateWindow, shape)
         .drawBehind { if (transform) drawOutline(shape.createOutline(size, layoutDirection, this), containerColor) }
         .graphicsLayer { this.alpha = alpha.coerceIn(0f, 1f) }
         .blockInput(!acceptsInput)
-}
-
-@Composable
-internal fun PopupSourceProvider(content: @Composable (Boolean) -> Unit) {
-    val parent = LocalPopupSession.current
-    if (parent != null) {
-        content(parent.origin != null)
-    } else {
-        val state = remember { MutableTransitionState(false) }
-        LaunchedEffect(Unit) { state.targetState = true }
-        val transition = updateTransition(state, label = "sheetContainer")
-        val origin = rememberPopupOrigin()
-        CompositionLocalProvider(LocalPopupSession provides PopupSession(transition, origin)) { content(origin != null) }
-    }
 }
 
 /** Reserves transparent space for the whole path between a button and a separate window's container. */

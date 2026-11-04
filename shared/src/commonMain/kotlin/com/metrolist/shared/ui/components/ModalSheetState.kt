@@ -199,7 +199,7 @@ fun rememberModalSheetState(
     enabledValues: Set<SheetValue> = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
     confirmValueChange: (SheetValue) -> Boolean = { true },
 ): ModalSheetState {
-    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val density = LocalDensity.current.density
     val confirm = rememberUpdatedState(confirmValueChange)
     return rememberSaveable(

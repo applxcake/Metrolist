@@ -213,7 +213,7 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.navigationPopupContainer
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.Logger
@@ -2204,11 +2204,7 @@ fun PlayerScreen(
                             ) {
                                 Surface(
                                     modifier =
-                                        Modifier.fillMaxSize().navigationPopupContainer(
-                                            visible = queueSheetState.targetAnchor == EXPANDED_ANCHOR,
-                                            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                                            interactive = queueSheetState.isSettledExpanded,
-                                        ),
+                                        Modifier.fillMaxSize().blockInput(!queueSheetState.isSettledExpanded),
                                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ) {
