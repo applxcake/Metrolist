@@ -1,0 +1,146 @@
+"""Run the production DMG task with fake macOS tools in an isolated Gradle build."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CASES = ('success', 'detach-failure', 'background-failure', 'swift-failure')
+TOOLS = '''#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+root = Path(os.environ['DMG_TEST_ROOT'])
+args = sys.argv[1:]
+tool = Path(sys.argv[0]).name
+case = next(root / name for name in ('success', 'detach-failure', 'background-failure', 'swift-failure')
+            if any(str(root / name) in arg for arg in args))
+with (case / 'commands.jsonl').open('a') as log:
+    log.write(json.dumps([tool, *args]) + '\\n')
+if tool == 'hdiutil':
+    if args[0] == 'convert':
+        output = Path(args[args.index('-o') + 1])
+        if args[args.index('-format') + 1] == 'UDRW':
+            shutil.copyfile(args[1], output)
+        else:
+            mount = output.parent / 'mount'
+            output.write_text(json.dumps({str(p.relative_to(mount)): p.read_text()
+                                         for p in mount.rglob('*') if p.is_file()}))
+    elif args[0] == 'attach':
+        Path(args[args.index('-mountpoint') + 1], 'mounted-data').write_text('retain me')
+    elif args[0] == 'detach' and case.name == 'detach-failure':
+        sys.exit(77)
+elif tool == 'osascript':
+    script = Path(args[0])
+    (case / 'layout.scpt').write_text(script.read_text())
+    if case.name == 'background-failure':
+        sys.exit(77)
+    (script.parent / 'mount/.DS_Store').write_text('Finder layout')
+elif tool == 'SetFile' and args[:2] == ['-a', 'C']:
+    Path(args[2], 'finder-flags').write_text('C')
+elif tool == 'swift' and case.name == 'swift-failure':
+    sys.exit(77)
+'''
+
+
+class DmgPackagingTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.root = Path(temporary.name)
+        source = (ROOT / 'desktopApp/packaging-integrity.gradle.kts').read_text()
+        imports = source.split('// Packaging and integrity tasks', 1)[0]
+        task = source.split('abstract class PatchDmgAppearanceTask', 1)[1].split('if (platform == "mac") {', 1)[0]
+        task = 'abstract class PatchDmgAppearanceTask' + task
+        # Bypass host detection and tool discovery so Linux runs the production task body.
+        assert task.count('if (!os.isMacOsX) return') == 1
+        task = task.replace('if (!os.isMacOsX) return', '')
+        task = task.replace('if (File("/usr/bin/SetFile").exists()) "/usr/bin/SetFile" else "SetFile"', '"SetFile"')
+        (cls.root / 'settings.gradle.kts').write_text('rootProject.name = "dmg-test"\n')
+        registrations = []
+        for index, name in enumerate(CASES):
+            case = cls.root / name
+            (case / 'dmgs').mkdir(parents=True)
+            (case / 'background.tiff').write_text('background artwork')
+            (case / 'logo.icns').write_text('volume artwork')
+            (case / 'dmgs/Metrolist.dmg').write_text('original image')
+            registrations.append(f'''
+tasks.register<PatchDmgAppearanceTask>("patch{index}") {{
+    backgroundFile.set(layout.projectDirectory.file("{name}/background.tiff"))
+    iconFile.set(layout.projectDirectory.file("{name}/logo.icns"))
+    dmgDirectory.set(layout.projectDirectory.dir("{name}/dmgs"))
+}}
+''')
+        (cls.root / 'build.gradle.kts').write_text(imports + task + '\n'.join(registrations))
+        tools = cls.root / 'tools'
+        tools.mkdir()
+        for name in ('hdiutil', 'osascript', 'SetFile', 'swift'):
+            tool = tools / name
+            tool.write_text(TOOLS)
+            tool.chmod(0o755)
+        cls.result = subprocess.run(
+            [os.environ.get('GRADLE', str(ROOT / 'gradlew')), '-p', str(cls.root),
+             *(f'patch{i}' for i in range(len(CASES))), '--continue',
+             '--no-configuration-cache', '--console=plain'],
+            cwd=ROOT, capture_output=True, text=True,
+            env={**os.environ, 'PATH': f'{tools}:{os.environ["PATH"]}', 'DMG_TEST_ROOT': str(cls.root)},
+        )
+
+    def commands(self, name):
+        case = self.root / name
+        log = case / 'commands.jsonl'
+        self.assertTrue(log.exists(), self.result.stdout + self.result.stderr)
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def test_patches_artwork_and_layout_with_one_conversion_cycle(self):
+        case = self.root / 'success'
+        commands = self.commands('success')
+        hdiutil = [command[1:] for command in commands if command[0] == 'hdiutil']
+        self.assertEqual(['convert', 'attach', 'detach', 'convert'], [args[0] for args in hdiutil])
+        self.assertEqual(['UDRW', 'ULMO'], [args[args.index('-format') + 1] for args in hdiutil if args[0] == 'convert'])
+        self.assertEqual('swift', commands[-1][0])
+        contents = json.loads((case / 'dmgs/Metrolist.dmg').read_text())
+        self.assertEqual('background artwork', contents['.background/background.tiff'])
+        self.assertEqual('volume artwork', contents['.VolumeIcon.icns'])
+        self.assertEqual('C', contents['finder-flags'])
+        layout = (case / 'layout.scpt').read_text()
+        for instruction in ('{400, 100, 1060, 528}', '{163, 200}', '{497, 189}', 'delay 5'):
+            self.assertIn(instruction, layout)
+        self.assertEqual(['Metrolist.dmg'], [p.name for p in (case / 'dmgs').iterdir()])
+
+    def test_failed_detach_retains_mount_and_original_image(self):
+        commands = self.commands('detach-failure')
+        self.assertEqual(5, sum(command[:2] == ['hdiutil', 'detach'] for command in commands))
+        self.assertEqual(1, sum(command[:2] == ['hdiutil', 'convert'] for command in commands))
+        case = self.root / 'detach-failure/dmgs'
+        self.assertEqual('original image', (case / 'Metrolist.dmg').read_text())
+        mounts = list(case.glob('metrolist-bg-*/mount/mounted-data'))
+        self.assertEqual(1, len(mounts))
+        self.assertEqual('retain me', mounts[0].read_text())
+
+    def test_failed_background_update_detaches_before_cleanup(self):
+        commands = self.commands('background-failure')
+        self.assertEqual(['hdiutil', 'detach'], commands[-1][:2])
+        self.assert_original_and_cleanup('background-failure')
+
+    def test_failed_final_icon_update_preserves_original_image(self):
+        commands = self.commands('swift-failure')
+        self.assertEqual('swift', commands[-1][0])
+        self.assert_original_and_cleanup('swift-failure')
+
+    def assert_original_and_cleanup(self, name):
+        case = self.root / name / 'dmgs'
+        self.assertEqual('original image', (case / 'Metrolist.dmg').read_text())
+        self.assertEqual(['Metrolist.dmg'], [p.name for p in case.iterdir()])
+        self.assertNotEqual(0, self.result.returncode)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -41,7 +41,7 @@ val sqliteNativePath =
     }
 
 /**
- * Replaces the drag-drop background image inside a macOS DMG and repositions the app and
+ * Patches the background and volume icon in one mounted DMG, then repositions the app and
  * Applications-folder icons to match the new artwork.
  *
  * The background TIFF (660 × 400 px) lives at
@@ -51,10 +51,14 @@ val sqliteNativePath =
  * Window bounds {400, 100, 1060, 528} = 660 × 400 content area below title bar, matching the image exactly.
  * Icon positions match the left and right blob centres in the artwork.
  */
-abstract class PatchDmgBackgroundTask : DefaultTask() {
+abstract class PatchDmgAppearanceTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val backgroundFile: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val iconFile: RegularFileProperty
 
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -68,25 +72,27 @@ abstract class PatchDmgBackgroundTask : DefaultTask() {
         if (!os.isMacOsX) return
 
         val background = backgroundFile.get().asFile
+        val icon = iconFile.get().asFile
         val dmgDir = dmgDirectory.get().asFile
-        check(background.isFile && dmgDir.isDirectory) { "Background image or DMG directory is missing" }
+        check(background.isFile && icon.isFile && dmgDir.isDirectory) { "Background image, icon or DMG directory is missing" }
 
         dmgDir
             .walkTopDown()
             .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
             .forEach { dmgFile ->
-                patchDmg(dmgFile, background)
+                patchDmg(dmgFile, background, icon)
             }
     }
 
     private fun runTool(vararg command: String) {
         val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
-        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG background" }
+        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG appearance" }
     }
 
     private fun patchDmg(
         dmgFile: File,
         backgroundImage: File,
+        iconFile: File,
     ) {
         val workDir =
             Files
@@ -98,6 +104,7 @@ abstract class PatchDmgBackgroundTask : DefaultTask() {
         var mounted = false
         try {
             runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
+            // A failed attach may leave a mount behind; retain it unless detach succeeds.
             mounted = true
             runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
             try {
@@ -146,77 +153,6 @@ abstract class PatchDmgBackgroundTask : DefaultTask() {
 
                 val scriptFile = File(workDir, "setup-bg.scpt").apply { writeText(appleScript) }
                 runTool("osascript", scriptFile.absolutePath)
-            } finally {
-                for (attempt in 1..5) {
-                    val exit =
-                        ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force")
-                            .inheritIO()
-                            .start()
-                            .waitFor()
-                    if (exit == 0) {
-                        mounted = false
-                        break
-                    }
-                    if (attempt < 5) Thread.sleep(1000)
-                }
-                check(!mounted) { "Could not detach DMG at ${mountDir.absolutePath}" }
-            }
-            runTool("hdiutil", "convert", rwDmg.absolutePath, "-format", "ULMO", "-o", patchedDmg.absolutePath)
-            Files.move(patchedDmg.toPath(), dmgFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            if (!mounted) workDir.deleteRecursively()
-        }
-    }
-}
-
-abstract class PatchDmgVolumeIconTask : DefaultTask() {
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val iconFile: RegularFileProperty
-
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val dmgDirectory: DirectoryProperty
-
-    @TaskAction
-    fun patch() {
-        val os =
-            org.gradle.internal.os.OperatingSystem
-                .current()
-        if (!os.isMacOsX) return
-
-        val icon = iconFile.get().asFile
-        val dmgDir = dmgDirectory.get().asFile
-        check(icon.isFile && dmgDir.isDirectory) { "DMG icon or package directory is missing" }
-
-        dmgDir
-            .walkTopDown()
-            .filter { it.isFile && it.extension.equals("dmg", ignoreCase = true) }
-            .forEach { dmgFile ->
-                patchDmg(dmgFile, icon)
-            }
-    }
-
-    private fun runTool(vararg command: String) {
-        val exit = ProcessBuilder(*command).inheritIO().start().waitFor()
-        check(exit == 0) { "${command.first()} failed with exit code $exit while patching the DMG icon" }
-    }
-
-    private fun patchDmg(
-        dmgFile: File,
-        iconFile: File,
-    ) {
-        val workDir = Files.createTempDirectory(dmgFile.parentFile.toPath(), "metrolist-dmg-").toFile()
-        val rwDmg = File(workDir, "writable.dmg")
-        val patchedDmg = File(workDir, "patched.dmg")
-        val mountDir = File(workDir, "mount").apply { mkdir() }
-        var mounted = false
-        try {
-            runTool("hdiutil", "convert", dmgFile.absolutePath, "-format", "UDRW", "-o", rwDmg.absolutePath)
-            // A failed attach may still leave a mount behind; retain it unless detach succeeds.
-            mounted = true
-            runTool("hdiutil", "attach", rwDmg.absolutePath, "-mountpoint", mountDir.absolutePath, "-nobrowse")
-            try {
                 val volumeIcon = File(mountDir, ".VolumeIcon.icns")
                 volumeIcon.setWritable(true)
                 iconFile.copyTo(volumeIcon, overwrite = true)
@@ -226,7 +162,11 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
                 volumeIcon.setWritable(false)
             } finally {
                 for (attempt in 1..5) {
-                    val exit = ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force").inheritIO().start().waitFor()
+                    val exit =
+                        ProcessBuilder("hdiutil", "detach", mountDir.absolutePath, "-force")
+                            .inheritIO()
+                            .start()
+                            .waitFor()
                     if (exit == 0) {
                         mounted = false
                         break
@@ -254,35 +194,16 @@ abstract class PatchDmgVolumeIconTask : DefaultTask() {
 }
 
 if (platform == "mac") {
-    val patchPackageDmgBackground =
-        tasks.register<PatchDmgBackgroundTask>("patchPackageDmgBackground") {
-            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
-            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
+    listOf("" to "main", "Release" to "main-release").forEach { (variant, directory) ->
+        val patchAppearance =
+            tasks.register<PatchDmgAppearanceTask>("patchPackage${variant}DmgAppearance") {
+                backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
+                iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
+                dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/$directory/dmg"))
+            }
+        tasks.matching { it.name == "package${variant}Dmg" }.configureEach {
+            finalizedBy(patchAppearance)
         }
-    val patchPackageDmgVolumeIcon =
-        tasks.register<PatchDmgVolumeIconTask>("patchPackageDmgVolumeIcon") {
-            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
-            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main/dmg"))
-            // Run after the background patch so both operate on the same pass.
-            mustRunAfter(patchPackageDmgBackground)
-        }
-    tasks.matching { it.name == "packageDmg" }.configureEach {
-        finalizedBy(patchPackageDmgBackground, patchPackageDmgVolumeIcon)
-    }
-
-    val patchPackageReleaseDmgBackground =
-        tasks.register<PatchDmgBackgroundTask>("patchPackageReleaseDmgBackground") {
-            backgroundFile.set(layout.projectDirectory.file("src/desktopMain/resources/installer_background.tiff"))
-            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
-        }
-    val patchPackageReleaseDmgVolumeIcon =
-        tasks.register<PatchDmgVolumeIconTask>("patchPackageReleaseDmgVolumeIcon") {
-            iconFile.set(layout.projectDirectory.file("src/desktopMain/resources/logo.icns"))
-            dmgDirectory.set(layout.buildDirectory.dir("compose/binaries/main-release/dmg"))
-            mustRunAfter(patchPackageReleaseDmgBackground)
-        }
-    tasks.matching { it.name == "packageReleaseDmg" }.configureEach {
-        finalizedBy(patchPackageReleaseDmgBackground, patchPackageReleaseDmgVolumeIcon)
     }
 }
 

@@ -157,7 +157,7 @@ The Arch package recipe in [`aur/`](../aur/) builds the self-contained desktop r
 ./gradlew :desktopApp:packageReleaseDmg
 ```
 
-The AppImage script writes `dist/Metrolist.AppImage`. The macOS task writes an unsigned, self-contained DMG under `desktopApp/build/compose/binaries/main-release/dmg/`.
+The AppImage script writes `dist/Metrolist.AppImage`. The macOS task writes an unsigned, self-contained DMG under `desktopApp/build/compose/binaries/main-release/dmg/`. Background and volume-icon updates share one mount and one recompression. A failed detach retains the writable image and mount for recovery.
 
 Windows login uses the C# WebView2 helper. With the .NET 8.0 SDK installed, run `metro-wv2-helper/build_helper.bat`. It copies the self-contained `win-x64` helper to `desktopApp/src/desktopMain/resources/windows/`.
 

@@ -23,6 +23,7 @@ on:
       - 'scripts/gen_icons.py'
       - 'scripts/build_appimage.sh'
       - 'scripts/test_build_appimage.py'
+      - 'scripts/test_dmg_packaging.py'
       - 'scripts/build_linux_webview.sh'
   pull_request:
     branches: [ main ]
@@ -46,6 +47,7 @@ on:
       - 'scripts/gen_icons.py'
       - 'scripts/build_appimage.sh'
       - 'scripts/test_build_appimage.py'
+      - 'scripts/test_dmg_packaging.py'
       - 'scripts/build_linux_webview.sh'
 
 concurrency:
