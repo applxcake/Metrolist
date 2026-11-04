@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_icon_arctic_haze
+import com.metrolist.shared.generated.resources.app_icon_gradient
 import com.metrolist.shared.generated.resources.app_icon_lavender_leap
 import com.metrolist.shared.generated.resources.app_icon_metromallow
 import com.metrolist.shared.generated.resources.app_icon_original
@@ -35,6 +36,7 @@ private enum class IosAppIcon(
     STATIC(Res.string.app_icon_static),
     ZENITH_BLACK(Res.string.app_icon_zenith_black),
     ZENITH_WHITE(Res.string.app_icon_zenith_white),
+    GRADIENT(Res.string.app_icon_gradient),
     ;
 
     val assetName: String? get() = name.takeUnless { this == ORIGINAL }

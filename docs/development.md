@@ -65,6 +65,8 @@ iOS lyrics support long-press selection and the shared customizable image editor
 
 See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable logic in `shared`; keep platform APIs and native lifecycle handling in their platform source sets.
 
+The maintainer-supplied Gradient app icon sources live in `assets/app-icons/gradient/`. Its foreground and monochrome SVGs center the glyph in a 66dp box on the 108dp adaptive canvas. Android uses lossless 512px WebP renders, and iOS uses a 1024px RGB PNG of `full.svg`. Gradient is an optional Android and iOS icon; desktop has no alternate-icon selector. The default icon and Kayé's existing alternates are unchanged.
+
 | Change | Start here |
 | --- | --- |
 | Screens and components | `androidApp/src/main/kotlin/com/metrolist/android/ui/`, `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/`, and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/` |
