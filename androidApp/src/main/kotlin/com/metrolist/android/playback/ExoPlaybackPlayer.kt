@@ -472,11 +472,13 @@ class ExoPlaybackPlayer(
                 scheduleScreenOffFocusRecovery(_wantsPlayback.value, playWhenReady, reason)
                 nextPlayer?.playWhenReady = playWhenReady && nextStarted && !nextHeldAtStart
                 _wantsPlayback.value = playWhenReady
+                recordPlaybackState("Android playback intent changed.", mapOf("playWhenReadyReason" to reason.toString()))
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (controllerClock != null) return
                 _isPlaying.value = isPlaying
+                recordPlaybackState("Android audio rendering changed.")
                 val isLive = currentResource?.isLive == true || currentSongValue?.isLive == true || exo.isCurrentMediaItemLive
                 if (isLive) {
                     val now = SystemClock.elapsedRealtime()
@@ -510,6 +512,7 @@ class ExoPlaybackPlayer(
             override fun onPlaybackStateChanged(state: Int) {
                 if (controllerClock != null) return
                 _playbackState.value = state
+                recordPlaybackState("Android playback state changed.")
                 if (state == Player.STATE_READY) {
                     activeVideoSourcePrepared = true
                     updateVideoProducer(activeVideoSource, activeVideoSurface != null)
@@ -591,6 +594,28 @@ class ExoPlaybackPlayer(
 
     private val networkLoadListener =
         object : AnalyticsListener {
+            override fun onAudioUnderrun(
+                eventTime: AnalyticsListener.EventTime,
+                bufferSize: Int,
+                bufferSizeMs: Long,
+                elapsedSinceLastFeedMs: Long,
+            ) {
+                PlaybackEventLog.warn(
+                    PlaybackEventKind.PLAYER,
+                    "Android audio output underrun.",
+                    videoId = currentResource?.videoId,
+                    clientName = currentResource?.clientName,
+                    profileId = currentResource?.profileId,
+                    details =
+                        playbackStateDetails() +
+                            mapOf(
+                                "audioBufferBytes" to bufferSize.toString(),
+                                "audioBufferMs" to bufferSizeMs.toString(),
+                                "lastAudioFeedMs" to elapsedSinceLastFeedMs.toString(),
+                            ),
+                )
+            }
+
             override fun onLoadError(
                 eventTime: AnalyticsListener.EventTime,
                 loadEventInfo: LoadEventInfo,
@@ -616,6 +641,16 @@ class ExoPlaybackPlayer(
                 .collect { applyAudioPreferences() }
         }
         attachPlayerListeners(exo)
+        scope.launch {
+            ProcessLifecycleOwner
+                .get()
+                .lifecycle.currentStateFlow
+                .map { it.isAtLeast(Lifecycle.State.STARTED) }
+                .distinctUntilChanged()
+                .collect { foreground ->
+                    recordPlaybackState("Android playback foreground changed.", mapOf("appForeground" to foreground.toString()))
+                }
+        }
         Timber.tag(MUSIC_VIDEO_TAG).d("ExoPlayer created player=%s", playerId())
         progressJob =
             scope.launch {
@@ -1133,12 +1168,22 @@ class ExoPlaybackPlayer(
     ) {
         cancelScreenOffFocusRecovery()
         if (!wasPlaybackRequested || playWhenReady || reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) return
+        val interruptedPlayer = exo
+        val interruptedInstance = currentInstance
+        val interruptedRequest = requestCounter
         val recovery =
             Runnable {
                 pendingFocusRecovery = null
+                if (exo !== interruptedPlayer || currentInstance != interruptedInstance ||
+                    requestCounter != interruptedRequest
+                ) {
+                    return@Runnable
+                }
+                if (interruptedPlayer.playWhenReady) return@Runnable
                 val audioMode = context.getSystemService(AudioManager::class.java).mode
                 if (shouldRecoverPlaybackAfterScreenOffFocusLoss(powerManager.isInteractive, audioMode, isCasting())) {
-                    exo.play()
+                    recordPlaybackState("Android screen-off audio focus recovery requested.")
+                    interruptedPlayer.play()
                 }
             }
         pendingFocusRecovery = recovery
@@ -1162,6 +1207,7 @@ class ExoPlaybackPlayer(
             surfaceName(surface),
         )
         activeVideoSurface = surface
+        recordPlaybackState("Android playback surface changed.")
         updateVideoProducer(activeVideoSource, surface != null)
         setVideoTrackEnabled(exo, surface != null)
         applyVideoSurface(exo, surface)
@@ -2677,7 +2723,40 @@ class ExoPlaybackPlayer(
         )
     }
 
+    private fun playbackStateDetails(): Map<String, String> =
+        mapOf(
+            "playbackInstanceId" to currentInstance.toString(),
+            "playerState" to playbackStateName(exo.playbackState),
+            "playWhenReady" to exo.playWhenReady.toString(),
+            "isPlaying" to exo.isPlaying.toString(),
+            "publishedPlaying" to _isPlaying.value.toString(),
+            "publishedWantsPlayback" to _wantsPlayback.value.toString(),
+            "playbackPositionMs" to exo.currentPosition.coerceAtLeast(0L).toString(),
+            "bufferedPositionMs" to exo.bufferedPosition.coerceAtLeast(0L).toString(),
+            "playbackSuppressionReason" to exo.playbackSuppressionReason.toString(),
+            "transitionPending" to playbackTransitions.pending.value.toString(),
+            "offloadRequested" to offloadRequested().toString(),
+            "nextPlaying" to (nextPlayer?.isPlaying == true).toString(),
+            "nextWantsPlayback" to (nextPlayer?.playWhenReady == true).toString(),
+            "screenInteractive" to powerManager.isInteractive.toString(),
+        )
+
+    private fun recordPlaybackState(
+        message: String,
+        details: Map<String, String> = emptyMap(),
+    ) {
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            message,
+            videoId = currentResource?.videoId,
+            clientName = currentResource?.clientName,
+            profileId = currentResource?.profileId,
+            details = playbackStateDetails() + details,
+        )
+    }
+
     private fun logCommand(command: String) {
+        recordPlaybackState("Android playback command $command.")
         Timber.tag(MUSIC_VIDEO_TAG).d(
             "command=%s player=%s instance=%d videoId=%s positionMs=%d hasVideo=%s",
             command,

@@ -193,8 +193,10 @@ class MusicPlayer(
     private val _isStalled = MutableStateFlow(false)
     val isStalled: StateFlow<Boolean> = _isStalled.asStateFlow()
 
+    private var pendingPlaybackIntent: Boolean? = null
+
     val wantsPlayback: Boolean
-        get() = controllerClock?.playback?.playing ?: synchronized(playerLock) { audioPlayer.wantsPlayback }
+        get() = controllerClock?.playback?.playing ?: synchronized(playerLock) { pendingPlaybackIntent ?: audioPlayer.wantsPlayback }
 
     fun setExternalReportingEnabled(enabled: Boolean) {
         playbackReporter.setReportingEnabled(enabled)
@@ -482,7 +484,7 @@ class MusicPlayer(
         if (!shouldCommit()) return false
         cancelNext()
         val (playbackPlayer, playbackInstanceId) =
-            replacePrimaryPlayer(song.id, resource = null, expectedPendingTransitionId) ?: return false
+            replacePrimaryPlayer(song.id, resource = null, expectedPendingTransitionId, startPaused) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentSong.value = song
@@ -516,7 +518,7 @@ class MusicPlayer(
         if (!shouldCommit()) return false
         cancelNext()
         val (playbackPlayer, playbackInstanceId) =
-            replacePrimaryPlayer(resource.videoId, resource, expectedPendingTransitionId) ?: return false
+            replacePrimaryPlayer(resource.videoId, resource, expectedPendingTransitionId, startPaused) ?: return false
         _loadError.value = null
         _loadFailure.value = null
         _currentPosition.value = 0L
@@ -564,7 +566,8 @@ class MusicPlayer(
                     reportPrepareFailure(videoId, playbackInstanceId, playbackPlayer.prepareFailure, resumePlayback = !startPaused)
                     false
                 } else {
-                    if (!startPaused) playbackPlayer.resume()
+                    if (pendingPlaybackIntent == true) playbackPlayer.resume()
+                    pendingPlaybackIntent = null
                     true
                 }
             }
@@ -830,6 +833,7 @@ class MusicPlayer(
             profileId = currentPlaybackResource.value?.profileId,
         )
         synchronized(playerLock) {
+            if (pendingPlaybackIntent != null) pendingPlaybackIntent = false
             audioPlayer.pause()
             if (isCrossfading) nextPlayer?.pause()
         }
@@ -844,6 +848,7 @@ class MusicPlayer(
             profileId = currentPlaybackResource.value?.profileId,
         )
         synchronized(playerLock) {
+            if (pendingPlaybackIntent != null) pendingPlaybackIntent = true
             audioPlayer.resume()
             if (isCrossfading && !nextStartsPaused) nextPlayer?.resume()
         }
@@ -869,6 +874,7 @@ class MusicPlayer(
             recoveryReportingFloor = null
             _currentPlaybackResource.value = null
             activeAudioIsLocal = false
+            pendingPlaybackIntent = if (replacementSong != null) pendingPlaybackIntent ?: audioPlayer.wantsPlayback else null
             audioPlayer.closeAsync()
             _loadError.value = null
             _loadFailure.value = null
@@ -1714,6 +1720,7 @@ class MusicPlayer(
         videoId: String,
         resource: PlaybackResource?,
         expectedPendingTransitionId: Long? = null,
+        startPaused: Boolean,
     ): Pair<AudioPlayer, Long>? {
         var stoppedPlayback: Pair<Long, Long>? = null
         var previousPlayer: AudioPlayer? = null
@@ -1727,6 +1734,7 @@ class MusicPlayer(
                 }
                 stoppedPlayback = currentPlaybackInstanceId.takeIf { it > 0L }?.let { it to audioPlayer.getCurrentPosition() }
                 previousPlayer = audioPlayer
+                pendingPlaybackIntent = !startPaused
                 audioPlayer =
                     createAudioPlayer().also {
                         it.videoEnabled = videoEnabled

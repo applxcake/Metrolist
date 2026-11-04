@@ -14,9 +14,8 @@ import com.metrolist.shared.playback.PlaybackCrossfadeController
 import com.metrolist.shared.playback.SleepTimerController
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.playbackCrossfadeDurationMs
+import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.playback.playbackCrossfadeProgress
-import com.metrolist.shared.playback.playbackFadeThroughGains
-import com.metrolist.shared.playback.shouldPromotePlaybackCrossfade
 import com.metrolist.shared.playback.songsShareAlbum
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -360,7 +359,7 @@ internal class AndroidQueueTransitions(
         val token = nextTrackPreloadToken ?: return
         val resource = nextTrackPreloadResource ?: return
         val expectedInstanceId = nextTrackPreloadExpectedInstanceId
-        val outgoingSongId = player.currentSong.value?.id ?: return
+        if (player.currentSong.value == null) return
         val nextSong = nextTrackPreloadSong ?: player.songQueue.value.firstOrNull { it.id == token.queueSongId } ?: return
         if (expectedInstanceId != player.currentPlaybackInstanceId) return
         isCrossfading = true
@@ -393,13 +392,8 @@ internal class AndroidQueueTransitions(
                     if (advanceAfterAbort) onAdvance()
                     return@launch
                 }
-                player.holdNextPlaybackAtStart()
                 val startPositionMs = player.getRealtimePositionMs()
                 var progress = if (crossfadeCompletionGuard.hasConsumedCompletion) 1f else 0f
-                var incomingPlaybackResumed = false
-                var promoted = false
-                var incomingStartPositionMs = 0L
-                var progressAtPromotion = 0f
                 crossfadeController.start(
                     nextSong = nextSong,
                     outgoingSong = player.currentSong.value,
@@ -412,7 +406,7 @@ internal class AndroidQueueTransitions(
                         cancelNextTrackPreload()
                         return@launch
                     }
-                    if (!promoted && !player.isPreloadedPlaybackActive(token)) {
+                    if (!player.isPreloadedPlaybackActive(token)) {
                         val advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
                         player.setTransitionVolume(100f)
                         crossfadeController.cancel()
@@ -423,76 +417,40 @@ internal class AndroidQueueTransitions(
                         if (advanceAfterAbort) onAdvance()
                         return@launch
                     }
-                    val positionMs = player.getRealtimePositionMs()
-                    val measuredProgress =
-                        if (crossfadeCompletionGuard.hasConsumedCompletion) {
-                            1f
-                        } else if (promoted) {
-                            progressAtPromotion +
-                                (positionMs - incomingStartPositionMs).coerceAtLeast(0L).toFloat() /
-                                (endPositionMs - startPositionMs).coerceAtLeast(1L)
-                        } else {
+                    progress =
+                        maxOf(
+                            progress,
                             playbackCrossfadeProgress(
                                 startPositionMs,
                                 endPositionMs,
-                                positionMs,
+                                player.getRealtimePositionMs(),
                                 outgoingHasEnded = crossfadeCompletionGuard.hasConsumedCompletion,
-                            )
-                        }
-                    progress = maxOf(progress, measuredProgress.coerceIn(0f, 1f))
-                    val (outgoingGain, incomingGain) = playbackFadeThroughGains(progress)
-                    if (!promoted) {
-                        player.setCrossfadeVolumes(outgoingGain * 100f, incomingGain * 100f)
-                    } else {
-                        player.setTransitionVolume(incomingGain * 100f)
-                    }
-                    if (!incomingPlaybackResumed && shouldPromotePlaybackCrossfade(incomingGain)) {
-                        player.resumeNextPlayback()
-                        incomingPlaybackResumed = true
-                        incomingStartPositionMs = player.nextPlaybackPositionMs
-                        progressAtPromotion = progress
-                        promoted =
-                            player.swapToPreloadedQueueNext(
-                                token,
-                                resource,
-                                preloadedQueueSongForPromotion(),
-                                transitionGain = incomingGain,
-                            )
-                        if (promoted) {
-                            crossfadeCompletionGuard.arm(player.currentPlaybackInstanceId)
-                            nextTrackPreloadJob = null
-                            nextTrackPreloadToken = null
-                            nextTrackPreloadResource = null
-                            nextTrackPreloadSong = null
-                            nextTrackPreloadSourceSong = null
-                            nextTrackPreloadExpectedInstanceId = 0L
-                            nextTrackPreloadAttempt = null
-                        } else {
-                            val advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
-                            player.setTransitionVolume(100f)
-                            crossfadeController.cancel()
-                            crossfadeCompletionGuard.clear()
-                            cancelNextTrackPreload(resetAttempt = false)
-                            isCrossfading = false
-                            crossfadeJob = null
-                            if (advanceAfterAbort) onAdvance()
-                            return@launch
-                        }
-                    }
+                            ),
+                        )
+                    val (outgoingGain, incomingGain) = playbackCrossfadeGains(progress)
+                    player.setCrossfadeVolumes(outgoingGain * 100f, incomingGain * 100f)
                     crossfadeController.update(
                         progress = progress,
-                        positionMs = if (promoted) player.currentPosition.value else player.nextPlaybackPositionMs,
-                        durationMs = if (promoted) player.duration.value else player.nextPlaybackDurationMs,
+                        positionMs = player.nextPlaybackPositionMs,
+                        durationMs = player.nextPlaybackDurationMs,
                     )
                     if (progress >= 1f) break
                     delay(CROSSFADE_UPDATE_INTERVAL_MS.milliseconds)
                 }
-                player.setTransitionVolume(100f)
                 crossfadeController.complete()
                 var advanceAfterAbort = false
-                if (promoted) {
-                    advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()
-                    crossfadeCompletionGuard.clear()
+                if (
+                    expectedInstanceId == player.currentPlaybackInstanceId &&
+                    player.swapToPreloadedQueueNext(token, resource, preloadedQueueSongForPromotion())
+                ) {
+                    crossfadeCompletionGuard.discardConsumedCompletion()
+                    nextTrackPreloadJob = null
+                    nextTrackPreloadToken = null
+                    nextTrackPreloadResource = null
+                    nextTrackPreloadSong = null
+                    nextTrackPreloadSourceSong = null
+                    nextTrackPreloadExpectedInstanceId = 0L
+                    nextTrackPreloadAttempt = null
                 } else {
                     crossfadeController.cancel()
                     advanceAfterAbort = crossfadeCompletionGuard.takeConsumedCompletion()

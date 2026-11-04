@@ -63,6 +63,56 @@ class MusicPlayerRestoreTest {
     }
 
     @Test
+    fun rapidSelectionsPreservePlaybackIntentWhileTheFinalOutputIsPreparing() {
+        for (pauseDuringPreparation in listOf(false, true)) {
+            val file = Files.createTempFile("metrolist-rapid-selection", ".wav")
+            val preparing = CountDownLatch(1)
+            val finishPreparing = CountDownLatch(1)
+            val player =
+                MusicPlayer(rendererFactory = { rate, channels ->
+                    preparing.countDown()
+                    check(finishPreparing.await(5, TimeUnit.SECONDS))
+                    testAudioRenderer(rate, channels)
+                })
+            try {
+                Files.write(file, silentWav(samples = 8_000 * 10))
+                player.resume()
+                val first = SongItem("first", "First", null, emptyList(), null)
+                val second = first.copy(id = "second")
+                val last = first.copy(id = "last")
+                val stale = player.beginPendingPlayback(first)
+                player.beginPendingPlayback(second)
+                val finalSelection = player.beginPendingPlayback(last)
+                assertTrue(player.wantsPlayback)
+                assertFalse(player.isPlaying.value)
+                assertFalse(player.playPending(first, file.toString(), stale))
+                val preparation =
+                    Thread {
+                        player.playPending(last, file.toString(), finalSelection, startPaused = !player.wantsPlayback)
+                    }.apply { start() }
+                assertTrue(preparing.await(5, TimeUnit.SECONDS))
+                assertTrue(player.wantsPlayback)
+                assertSame(last, player.currentSong.value)
+                player.pause()
+                if (!pauseDuringPreparation) player.resume()
+                assertEquals(!pauseDuringPreparation, player.wantsPlayback)
+                finishPreparing.countDown()
+                preparation.join(5_000L)
+                assertFalse(preparation.isAlive)
+                assertTrue(player.playbackReady)
+                assertEquals(!pauseDuringPreparation, player.wantsPlayback)
+                player.pause()
+                player.beginPendingPlayback(first)
+                assertFalse(player.wantsPlayback)
+            } finally {
+                finishPreparing.countDown()
+                player.release()
+                Files.deleteIfExists(file)
+            }
+        }
+    }
+
+    @Test
     fun networkChangesLeaveLocalAudioPlayingEvenAfterRemoteVideoMetadataAttaches() =
         runBlocking {
             val file = Files.createTempFile("metrolist-local-network", ".wav")
