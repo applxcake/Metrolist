@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.material3.MotionScheme
+import androidx.compose.ui.graphics.TransformOrigin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,6 +30,7 @@ class NavigationMotionTest {
                 scaleOut(scheme.fastSpatialSpec(), targetScale = 0.96f) + fadeOut(scheme.fastEffectsSpec()),
                 transform.initialContentExit,
             )
+            assertEquals(transform.targetContentEnter, motion.transition(origin = TransformOrigin(0.1f, 0.8f)).targetContentEnter)
             assertEquals(transform.targetContentEnter, motion.predictiveBackTransition().targetContentEnter)
             assertEquals(transform.initialContentExit, motion.predictiveBackTransition().initialContentExit)
         }
@@ -119,22 +121,36 @@ class NavigationMotionTest {
     }
 
     @Test
-    fun backCancellationReleasesTheOriginalPageBeforeTheReturnAnimationSettles() {
+    fun cancelledBackWaitsForReturnAndDoesNotExemptTheNextGesture() {
         val input = NavigationInputState()
-        val page = Screen.Album("album")
-        assertTrue(input.acceptsInput(page, transitionSettled = true))
+        assertTrue(input.acceptsInput(transitionSettled = true))
+        input.beginBack()
+        assertFalse(input.acceptsInput(transitionSettled = true))
+        assertFalse(input.acceptsInput(transitionSettled = false))
+        input.cancelBack()
+        assertFalse(input.acceptsInput(transitionSettled = false))
+        assertTrue(input.acceptsInput(transitionSettled = true))
+        input.beginBack()
+        assertFalse(input.acceptsInput(transitionSettled = true))
         input.reset()
-        repeat(3) { assertFalse(input.acceptsInput(page, transitionSettled = false)) }
+        assertFalse(input.acceptsInput(transitionSettled = false))
+        assertTrue(input.acceptsInput(transitionSettled = true))
+    }
 
-        input.cancelBack(page)
-        assertTrue(input.acceptsInput(page, transitionSettled = false))
-        assertFalse(input.acceptsInput(Screen.Library, transitionSettled = false))
-        assertTrue(input.acceptsInput(page, transitionSettled = true))
-
-        // A new gesture or navigation interruption clears the cancelled gesture's exemption.
-        input.reset()
-        assertFalse(input.acceptsInput(page, transitionSettled = false))
-        assertFalse(input.acceptsInput(Screen.Library, transitionSettled = false))
-        assertTrue(input.acceptsInput(Screen.Library, transitionSettled = true))
+    @Test
+    fun expressivePagesReverseTheSameSourceScaleForPopAndScrub() {
+        val origin = TransformOrigin(0.2f, 0.7f)
+        val motion = NavigationMotion(MotionScheme.standard())
+        val spatial = MotionScheme.expressive().defaultSpatialSpec<Float>()
+        val push = motion.transition(NavigationPattern.Expressive, origin = origin)
+        val pop = motion.transition(NavigationPattern.Expressive, isPop = true, origin = origin)
+        assertEquals(scaleIn(spatial, initialScale = 0.8f, transformOrigin = origin) + fadeIn(motion.effectsSpec), push.targetContentEnter)
+        assertEquals(scaleOut(spatial, targetScale = 0.8f, transformOrigin = origin) + fadeOut(motion.effectsSpec), pop.initialContentExit)
+        val scrub = motion.predictiveBackTransition(NavigationPattern.Expressive, origin)
+        assertEquals(pop.targetContentEnter, scrub.targetContentEnter)
+        assertEquals(pop.initialContentExit, scrub.initialContentExit)
+        val disabled = NavigationMotion(MotionScheme.expressive(), enabled = false)
+        assertEquals(EnterTransition.None, disabled.transition(NavigationPattern.Expressive).targetContentEnter)
+        assertEquals(ExitTransition.None, disabled.predictiveBackTransition(NavigationPattern.Expressive).initialContentExit)
     }
 }

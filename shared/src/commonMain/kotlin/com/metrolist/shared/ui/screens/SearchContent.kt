@@ -9,14 +9,11 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -140,7 +137,10 @@ import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -246,6 +246,7 @@ fun SearchContent(
     val isQuerySubmitted = uiState.isQuerySubmitted
     val searchSuggestions = uiState.searchSuggestions
 
+    val motion = rememberNavigationMotion()
     val contentState = searchPresentation(query, isQuerySubmitted, searchSuggestions != null)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -254,31 +255,10 @@ fun SearchContent(
         AnimatedContent(
             targetState = contentState,
             modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                (
-                    fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                        slideInVertically(
-                            animationSpec =
-                                spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                ),
-                        ) { it / 18 }
-                ) togetherWith
-                    (
-                        fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            slideOutVertically(
-                                animationSpec =
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium,
-                                    ),
-                            ) { -it / 24 }
-                    ) using SizeTransform(clip = false)
-            },
+            transitionSpec = { motion.transition() },
             label = "Search content transition",
         ) { state ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
                 when (state) {
                     SearchPresentation.SUGGESTIONS -> {
                         searchSuggestions?.let { suggestions ->

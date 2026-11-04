@@ -13,16 +13,11 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,11 +68,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -90,7 +83,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -119,15 +111,12 @@ import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
-import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.acceptsInput
-import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
@@ -188,16 +177,9 @@ internal fun SharedSettingsRegistryScreen(
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     SideEffect { host.onPageChanged(selectedPageId) }
     val navigationMotion = rememberNavigationMotion()
-    val backSettleSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val compactStateHolder = rememberSaveableStateHolder()
-    // Predictive back and AnimatedContent must share the same saved scroll positions.
     val homeListState = rememberLazyListState()
     val pageListStates = registry.pages.associate { page -> key(page.id) { page.id to rememberLazyListState() } }
-    val backSettleAnimation = remember { Animatable(0f) }
-    val backSettleScope = rememberCoroutineScope()
-    var latestBackProgress by remember { mutableFloatStateOf(0f) }
-    var isBackSettling by remember { mutableStateOf(false) }
-    var suppressNextTransition by remember { mutableStateOf(false) }
 
     fun openPage(
         pageId: SettingsPageId,
@@ -219,24 +201,6 @@ internal fun SharedSettingsRegistryScreen(
         pageStack = pageStack.dropLast(1)
     }
 
-    fun settleBack(
-        target: Float,
-        onFinished: () -> Unit = {},
-    ) {
-        val start = latestBackProgress.coerceIn(0f, 1f)
-        isBackSettling = true
-        backSettleScope.launch {
-            backSettleAnimation.snapTo(start)
-            backSettleAnimation.animateTo(
-                targetValue = target,
-                animationSpec = backSettleSpec,
-            )
-            onFinished()
-            isBackSettling = false
-            backSettleAnimation.snapTo(0f)
-        }
-    }
-
     var containerWidth by remember { mutableIntStateOf(0) }
     val expanded =
         !host.singlePane && with(LocalDensity.current) { containerWidth.toDp() >= 840.dp }
@@ -246,27 +210,7 @@ internal fun SharedSettingsRegistryScreen(
                 .fillMaxSize()
                 .onSizeChanged { containerWidth = it.width },
     ) {
-        val gestureBackProgress =
-            NavigationBackHandler(
-                enabled = canNavigateBackFromSettings(pageStack, expanded) && !isBackSettling,
-                onBackCancelled = {
-                    if (latestBackProgress > 0f) settleBack(0f)
-                },
-            ) {
-                if (latestBackProgress > 0f) {
-                    settleBack(1f) {
-                        suppressNextTransition = true
-                        closePage()
-                    }
-                } else {
-                    closePage()
-                }
-            }
-        SideEffect { latestBackProgress = gestureBackProgress }
-        val backProgress = { if (isBackSettling) backSettleAnimation.value else gestureBackProgress }
-        LaunchedEffect(selectedPageId) {
-            if (suppressNextTransition) suppressNextTransition = false
-        }
+        val previousPageId = pageStack.dropLast(1).lastOrNull()?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
             Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -315,13 +259,14 @@ internal fun SharedSettingsRegistryScreen(
                         shape = RoundedCornerShape(28.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
-                        AnimatedContent(
+                        PredictiveNavigationContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition() },
-                            label = "desktopSettingsPage",
+                            previousState = previousPageId ?: registry.pages.firstOrNull { !it.custom }?.id,
+                            backEnabled = canNavigateBackFromSettings(pageStack, expanded = true),
+                            onBack = ::closePage,
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
-                            Box(Modifier.fillMaxSize().blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                            Box(Modifier.fillMaxSize()) {
                                 pageId?.let(registry::get)?.let { page ->
                                     SettingsDetailPane(
                                         page = page,
@@ -366,72 +311,27 @@ internal fun SharedSettingsRegistryScreen(
                     }
                 }
             }
-            val previousPageId =
-                if (pageStack.size > 1) {
-                    runCatching { SettingsPageId.valueOf(pageStack[pageStack.size - 2]) }.getOrNull()
-                } else {
-                    null
-                }
             val previousContent: @Composable () -> Unit = {
                 // The outgoing AnimatedContent may still own this page's saved-state key.
                 compactContent(previousPageId, null)
             }
-            Box(Modifier.fillMaxSize()) {
-                if ((isBackSettling || gestureBackProgress > 0f) && selectedPageId != null) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .blockInput(true)
-                                .graphicsLayer {
-                                    val progress = backProgress()
-                                    alpha = progress
-                                    val scale = 0.96f + (0.04f * progress)
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                    ) {
-                        previousContent()
-                    }
-                }
-                AnimatedContent(
-                    targetState = selectedPageId,
-                    transitionSpec = {
-                        if (suppressNextTransition) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            navigationMotion.transition()
-                        }
-                    },
-                    label = "settingsPage",
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val progress = backProgress()
-                                alpha = 1f - progress
-                                val scale = 1f - (0.04f * progress)
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                ) { pageId ->
-                    Box(
-                        Modifier.fillMaxSize().blockInput(
-                            !transition.acceptsInput(EnterExitState.Visible) || isBackSettling || gestureBackProgress > 0f,
-                        ),
-                    ) {
-                        compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
-                            if (pageId == null) {
-                                compactContent(null, highlightedItemId)
-                            } else {
-                                SwipeBackLayout(
-                                    enabled = host.platform == SettingsPlatform.IOS,
-                                    onBack = ::closePage,
-                                    previousContent = previousContent,
-                                ) {
-                                    compactContent(pageId, highlightedItemId)
-                                }
-                            }
+            PredictiveNavigationContent(
+                targetState = selectedPageId,
+                previousState = previousPageId,
+                backEnabled = canNavigateBackFromSettings(pageStack, expanded = false),
+                onBack = ::closePage,
+                modifier = Modifier.fillMaxSize(),
+            ) { pageId ->
+                compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
+                    if (pageId == null) {
+                        compactContent(null, highlightedItemId)
+                    } else {
+                        SwipeBackLayout(
+                            enabled = host.platform == SettingsPlatform.IOS,
+                            onBack = ::closePage,
+                            previousContent = previousContent,
+                        ) {
+                            compactContent(pageId, highlightedItemId)
                         }
                     }
                 }

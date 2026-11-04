@@ -113,7 +113,9 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.navigation.rememberAlbumArtworkSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -153,7 +155,7 @@ fun MetadataLink(
                 withLink(LinkAnnotation.Clickable(id, linkStyles) { currentClick.value(id) }) { append(text) }
             }
         }
-    MetadataText(annotatedText, modifier, style, color)
+    MetadataText(annotatedText, modifier.navigationPageSource(), style, color)
 }
 
 @Composable
@@ -417,6 +419,7 @@ fun YTGridItem(
     menuActionLabel: String = stringResource(Res.string.more_options),
     artwork: AlbumArtworkSource? = null,
 ) {
+    val pageArtwork = artwork ?: rememberAlbumArtworkSource(item, onClick)
     val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
@@ -441,6 +444,7 @@ fun YTGridItem(
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(gridCellShape())
                 .artworkMenuActions(onMenuClick, menuActionLabel)
+                .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
                     // Keep the menu reachable when playback is unavailable.
                     enabled = enabled || onMenuClick != null,
@@ -473,10 +477,10 @@ fun YTGridItem(
 
             Box(
                 modifier =
-                    (artwork?.modifier(uiEnhanced(ThumbnailCornerRadius, 12.dp)) ?: Modifier)
+                    (pageArtwork?.modifier(uiEnhanced(ThumbnailCornerRadius, 12.dp)) ?: Modifier)
                         .then(imageModifier)
                         .clipToBounds()
-                        .then(if (artwork == null) Modifier.clip(shape) else Modifier)
+                        .then(if (pageArtwork == null) Modifier.clip(shape) else Modifier)
                         .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -675,6 +679,7 @@ fun YTListItem(
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val pageArtwork = rememberAlbumArtworkSource(item, onClick)
     Row(
         modifier =
             modifier
@@ -682,6 +687,7 @@ fun YTListItem(
                 .heightIn(min = 48.dp)
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(RoundedCornerShape(4.dp))
+                .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
                     enabled = enabled,
                     onClick = {
@@ -698,6 +704,7 @@ fun YTListItem(
         Box(
             modifier =
                 Modifier
+                    .then(pageArtwork?.modifier(4.dp) ?: Modifier)
                     .squareArtworkSlot(48.dp, item.thumbnailAspectRatio)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.secondaryContainer),
