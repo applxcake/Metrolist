@@ -194,6 +194,8 @@ Shared lyrics HTTP reads retry a 503 response twice with 500 ms and 1 s backoff.
 
 The shared lyrics view keeps original lyrics visible when AI language detection or translation fails and shows the localized translation-unavailable message above them. The message follows the current request's failure state and clears on a successful retry or song change. Verify this on desktop and mobile with both synced and plain lyrics; provider success still requires a live account check.
 
+The shared player keeps empty lyrics results loading until the request releases its deduplication key. A retry can start as soon as loading ends; successful requests remain deduplicated.
+
 - Follow the surrounding implementation. For a preference, define its key in `PreferenceKeys.kt`, expose it through `Settings` and read it through `Settings.shared`.
 - Add UI text to the shared catalog and follow [strings.md](strings.md). Derive content locale from settings or the system, never a hardcoded language fallback.
 - Update tests for changed backend behavior. Shared tests live under `shared/src/commonTest/` and `shared/src/desktopTest/`; Android and desktop app tests are under their respective `src/test/` and `src/jvmTest/` directories. Do not add UI tests.

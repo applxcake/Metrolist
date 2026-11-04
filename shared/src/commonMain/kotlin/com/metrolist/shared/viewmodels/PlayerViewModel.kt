@@ -1431,7 +1431,8 @@ class PlayerViewModel(
                                     lyricsUserSelected = result?.isUserSelected == true,
                                     lyricsProvider = lyricsProviderLabel(result?.provider, lyricsDoc),
                                     lyricsOffsetMs = if (loaded) _uiState.value.lyricsOffsetMs else lyricsOffsetMs,
-                                    isLyricsLoading = false,
+                                    // Empty results finish loading after finally releases the request key.
+                                    isLyricsLoading = entries.isEmpty(),
                                     manualAiTranslationEnabled = forceAiTranslation,
                                     mvLyricsRetimed = false,
                                 )
