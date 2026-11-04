@@ -21,6 +21,8 @@ import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import me.saket.swipe.SwipeAction
@@ -43,15 +45,13 @@ fun SwipeGestureHandler(
         return
     }
 
-    val haptics = LocalHapticFeedback.current
+    val inheritedFeedback = LocalHapticFeedback.current
+    val haptics = rememberMetrolistHaptics()
     val thresholdHaptics =
         remember(haptics) {
             object : HapticFeedback {
                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    if (Settings.shared.enableHapticFeedback) {
-                        // Saket signals threshold crossings through LocalHapticFeedback.
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                    }
+                    haptics.perform(HapticEvent.DRAG_SNAP)
                 }
             }
         }
@@ -67,9 +67,7 @@ fun SwipeGestureHandler(
         label: String,
     ) {
         action()
-        if (Settings.shared.enableHapticFeedback) {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        }
+        haptics.perform(HapticEvent.CONFIRM)
         currentOnFeedback(label)
     }
 
@@ -114,7 +112,7 @@ fun SwipeGestureHandler(
             startActions = if (enableSwipeRight) listOf(startAction) else emptyList(),
             endActions = listOf(endAction),
         ) {
-            CompositionLocalProvider(LocalHapticFeedback provides haptics) { content() }
+            CompositionLocalProvider(LocalHapticFeedback provides inheritedFeedback) { content() }
         }
     }
 }

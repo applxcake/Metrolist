@@ -2,7 +2,7 @@ package com.metrolist.shared.ui.haptics
 
 import androidx.compose.runtime.Composable
 
-private val noHaptics = HapticFeedbackManager { }
+private val noHaptics: (HapticEvent) -> Unit = { }
 
 @Composable
-actual fun rememberHapticManager(): HapticFeedbackManager = noHaptics
+internal actual fun rememberPlatformHaptics(): (HapticEvent) -> Unit = noHaptics

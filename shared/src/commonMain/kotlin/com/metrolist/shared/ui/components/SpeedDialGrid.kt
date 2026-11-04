@@ -102,6 +102,8 @@ import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -138,6 +140,7 @@ fun SpeedDialGrid(
     isPlaying: Boolean = false,
     isItemEnabled: (YTItem) -> Boolean = { true },
 ) {
+    val haptics = rememberMetrolistHaptics()
     val enabledItems = items.filter(isItemEnabled)
     val showSurprise =
         showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
@@ -212,6 +215,7 @@ fun SpeedDialGrid(
                 onRoll = {
                     if (currentRootActive && pendingRoll == null) {
                         enabledItems.randomOrNull()?.let { item ->
+                            haptics.perform(HapticEvent.DICE_ROLL)
                             pendingRoll = SpeedDialRollRequest(item) { currentRevealItem(it) }
                         }
                     }

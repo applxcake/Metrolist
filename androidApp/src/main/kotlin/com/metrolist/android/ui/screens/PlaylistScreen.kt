@@ -158,8 +158,6 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -227,7 +225,6 @@ fun PlaylistScreen(
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
         ?: remember { mutableStateOf(false) }
-    val hapticManager = rememberHapticManager()
 
     var showMenu by remember { mutableStateOf(false) }
     val addToPlaylist = LocalPlaylistAdder.current
@@ -695,9 +692,6 @@ fun PlaylistScreen(
                     reorderMode = reorderMode,
                     onArtistClick = onArtistClick,
                     onReorder = { from, to -> viewModel.moveDisplayedSong(from, to, selectedSongs) },
-                    onReorderDragStarted = {
-                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                    },
                     onReorderFinished = viewModel::commitPendingReorder,
                     isFavorite = isFavorite,
                     onFavorite =

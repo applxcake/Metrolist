@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.settings_reset_to_default
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.SliderDetents
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,11 +71,15 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
+            val haptics = rememberMetrolistHaptics()
+            val detents = remember(range, steps) { SliderDetents(range, steps, value) }
+            detents.reset(value)
             val sliderState = remember(range, steps) { SliderState(value = value, trackRange = range, steps = steps) }
             sliderState.value = value
             Slider(
                 state = sliderState,
                 onValueChange = {
+                    if (detents.moved(it)) haptics.perform(HapticEvent.SEGMENT_TICK)
                     onValueChange(it)
                     onSettingValueChanged()
                 },

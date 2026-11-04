@@ -10,9 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocaleList
 import androidx.compose.ui.text.intl.Locale
@@ -48,10 +45,6 @@ import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.UIKit.UIViewController
 
 private const val STATUS_BAR_VISIBILITY_NOTIFICATION = "com.metrolist.statusBarVisibilityChanged"
-
-private object DisabledHapticFeedback : HapticFeedback {
-    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
-}
 
 @OptIn(ExperimentalResourceApi::class, InternalResourceApi::class)
 @Composable
@@ -93,7 +86,6 @@ actual fun IosAppearanceProvider(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalComposeEnvironment provides composeEnvironment,
         LocalLayoutDirection provides layoutDirection,
-        LocalHapticFeedback provides if (settings.enableHapticFeedback) LocalHapticFeedback.current else DisabledHapticFeedback,
         content = content,
     )
 }

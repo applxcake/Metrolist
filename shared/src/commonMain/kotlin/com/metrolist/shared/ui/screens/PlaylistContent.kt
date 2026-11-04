@@ -59,6 +59,8 @@ import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.rememberScrollingFabState
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.selection.SelectionToolbarLayout
@@ -213,12 +215,14 @@ fun PlaylistContent(
                     remember(songKeys, reorderMode) {
                         if (reorderMode) songKeys.withIndex().associate { (index, key) -> key to index } else emptyMap()
                     }
+                val haptics = rememberMetrolistHaptics()
                 val reorderableState =
                     if (reorderMode) {
                         rememberReorderableLazyListState(listState) { from, to ->
                             val fromIndex = songIndexByKey[from.key]
                             val toIndex = songIndexByKey[to.key]
                             if (fromIndex != null && toIndex != null) {
+                                haptics.perform(HapticEvent.DRAG_SNAP)
                                 onReorder(fromIndex, toIndex)
                             }
                         }
@@ -641,6 +645,7 @@ private fun LazyItemScope.PlaylistSongItem(
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
 ) {
+    val haptics = rememberMetrolistHaptics()
     if (reorderableState == null) {
         container {
             SongListItem(
@@ -666,7 +671,10 @@ private fun LazyItemScope.PlaylistSongItem(
             val dragHandleModifier =
                 Modifier
                     .draggableHandle(
-                        onDragStarted = { _ -> onReorderDragStarted() },
+                        onDragStarted = { _ ->
+                            haptics.perform(HapticEvent.DRAG_START)
+                            onReorderDragStarted()
+                        },
                     )
             container {
                 SongListItem(
@@ -683,7 +691,10 @@ private fun LazyItemScope.PlaylistSongItem(
                     modifier =
                         modifier.longPressDraggableHandle(
                             enabled = !LocalIsTv.current,
-                            onDragStarted = { _ -> onReorderDragStarted() },
+                            onDragStarted = { _ ->
+                                haptics.perform(HapticEvent.DRAG_START)
+                                onReorderDragStarted()
+                            },
                         ),
                     showThumbnail = true,
                     clickableMetadata = isDesktop,

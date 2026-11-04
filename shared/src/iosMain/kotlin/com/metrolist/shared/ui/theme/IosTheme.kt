@@ -1,7 +1,11 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.platform.Typeface
@@ -11,7 +15,11 @@ import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.FontStyle
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLocaleLanguageCode
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.languageCode
+import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
+import platform.UIKit.UIAccessibilityReduceMotionStatusDidChangeNotification
 
 @Composable
 actual fun localeAwareSystemFontFamily(languageTag: String): FontFamily {
@@ -62,3 +70,19 @@ private fun Bitmap.argbPixels(): List<Int> =
     List(width * height) { index ->
         getColor(index % width, index / width)
     }
+
+@Composable
+internal actual fun rememberReducedMotion(): Boolean {
+    var reduced by remember { mutableStateOf(UIAccessibilityIsReduceMotionEnabled()) }
+    DisposableEffect(Unit) {
+        val notifications = NSNotificationCenter.defaultCenter
+        val observer =
+            notifications.addObserverForName(
+                UIAccessibilityReduceMotionStatusDidChangeNotification,
+                null,
+                NSOperationQueue.mainQueue,
+            ) { reduced = UIAccessibilityIsReduceMotionEnabled() }
+        onDispose { notifications.removeObserver(observer) }
+    }
+    return reduced
+}

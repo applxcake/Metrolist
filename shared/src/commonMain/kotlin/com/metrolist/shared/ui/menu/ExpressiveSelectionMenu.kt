@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.DropdownMenuPopup
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.RequestTvFocus
@@ -51,7 +51,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
     optionSupportingText: (@Composable (T) -> String?)? = null,
     optionEnabled: (T) -> Boolean = { true },
 ) {
-    val haptic = rememberHapticManager()
+    val haptic = rememberMetrolistHaptics()
     // Match the trigger's box without affecting its size; place the popup anchor in physical pixels.
     Box(
         Modifier.matchParentSize().layout { measurable, constraints ->
@@ -67,7 +67,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                 options.forEachIndexed { index, option ->
                     val shapes = MenuDefaults.itemShape(index, options.size)
                     val onClick = {
-                        haptic.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        haptic.perform(HapticEvent.PRESS)
                         onOptionSelected(option)
                         onDismissRequest()
                     }

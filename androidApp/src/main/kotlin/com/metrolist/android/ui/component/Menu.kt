@@ -25,8 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -70,7 +70,7 @@ fun Material3MenuGroup(
 
 @Composable
 private fun Material3MenuItemRow(item: Material3MenuItemData) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
 
     Row(
         modifier =
@@ -82,7 +82,7 @@ private fun Material3MenuItemRow(item: Material3MenuItemData) {
                     enabled = item.onClick != null,
                     onClick = {
                         Timber.tag("Haptics").d("Trigger Menu item click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         item.onClick?.invoke()
                     },
                 ).padding(horizontal = 20.dp, vertical = 16.dp),

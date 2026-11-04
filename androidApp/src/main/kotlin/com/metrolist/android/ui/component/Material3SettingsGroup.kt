@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.update_available_title
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
@@ -143,7 +143,7 @@ private fun Material3SettingsItemRow(
     val isPressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(isFocused) {
@@ -182,7 +182,7 @@ private fun Material3SettingsItemRow(
                             interactionSource = interactionSource,
                             indication = null,
                             onValueChange = {
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                hapticManager.toggle(it)
                                 item.onClick?.invoke()
                             },
                         )
@@ -194,7 +194,7 @@ private fun Material3SettingsItemRow(
                             onClickLabel = item.onClickLabel,
                             onClick = {
                                 Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                hapticManager.perform(HapticEvent.PRESS)
                                 item.onClick?.invoke()
                             },
                         )

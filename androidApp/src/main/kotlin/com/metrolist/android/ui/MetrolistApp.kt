@@ -298,8 +298,8 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.listentogether.ListenTogetherGlobalEvents
 import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
@@ -998,7 +998,7 @@ fun MetrolistApp(
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
                     val focusManager = LocalFocusManager.current
                     val keyboardController = LocalSoftwareKeyboardController.current
-                    val hapticManager = rememberHapticManager()
+                    val hapticManager = rememberMetrolistHaptics()
 
                     val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
@@ -1730,7 +1730,7 @@ fun MetrolistApp(
                             prepareDismissal = {
                                 val stopDismissedRequest = playerConnection.prepareDismissal()
                                 val onComplete: () -> Unit = {
-                                    hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                                    hapticManager.perform(HapticEvent.CONFIRM)
                                     stopDismissedRequest()
                                 }
                                 onComplete

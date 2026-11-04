@@ -87,6 +87,8 @@ import com.metrolist.shared.constants.WideNavigationRailExpandedWidth
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.drag_to_reorder_x
 import com.metrolist.shared.generated.resources.expand_sidebar
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
@@ -483,6 +485,7 @@ private fun <T> DesktopWideNavigationScaffold(
                             },
                     ) {
                         if (isEditing && onReorderFinished != null && onToggleVisibility != null) {
+                            val haptics = rememberMetrolistHaptics()
                             val itemKeys = items.map { it.key }
                             var itemOrder by remember(itemKeys) { mutableStateOf(itemKeys) }
                             var pendingReorder by remember { mutableStateOf(false) }
@@ -492,6 +495,7 @@ private fun <T> DesktopWideNavigationScaffold(
                                 rememberReorderableLazyListState(lazyListState) { from, to ->
                                     itemOrder = itemOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
                                     pendingReorder = true
+                                    haptics.perform(HapticEvent.DRAG_SNAP)
                                 }
                             LaunchedEffect(reorderableState.isAnyItemDragging) {
                                 if (!reorderableState.isAnyItemDragging && pendingReorder) {
@@ -510,7 +514,10 @@ private fun <T> DesktopWideNavigationScaffold(
                                             onToggleVisibility = { onToggleVisibility(item.key) },
                                             expanded = isSidebarExpanded,
                                             isDragging = isDragging,
-                                            modifier = Modifier.draggableHandle(),
+                                            modifier =
+                                                Modifier.draggableHandle(
+                                                    onDragStarted = { haptics.perform(HapticEvent.DRAG_START) },
+                                                ),
                                         )
                                     }
                                 }

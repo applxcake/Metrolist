@@ -27,11 +27,11 @@ import coil3.request.SuccessResult
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,15 +104,16 @@ fun MetrolistTheme(
             }
         }
 
-    val animatedColorScheme = animateColorScheme(colorScheme = colorScheme)
+    val motionScheme = remember { MotionScheme.expressive() }
+    val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
 
     IosAppearanceProvider {
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
             typography = MetrolistTypography(),
             shapes = MetrolistShapes,
-            motionScheme = MotionScheme.expressive(),
-            content = content,
+            motionScheme = motionScheme,
+            content = { MetrolistHapticsProvider(content) },
         )
     }
 }

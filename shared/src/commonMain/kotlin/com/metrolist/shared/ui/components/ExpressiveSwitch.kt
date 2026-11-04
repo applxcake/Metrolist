@@ -11,6 +11,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /** Material 3 switch with checked/unchecked icons using the component's state-aware colors. */
@@ -21,9 +23,16 @@ fun ExpressiveSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val haptics = rememberMetrolistHaptics()
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange =
+            onCheckedChange?.let { onChange ->
+                { value ->
+                    haptics.toggle(value)
+                    onChange(value)
+                }
+            },
         modifier = modifier,
         enabled = enabled,
         thumbContent = {

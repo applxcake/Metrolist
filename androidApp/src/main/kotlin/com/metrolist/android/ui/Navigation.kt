@@ -45,8 +45,8 @@ import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
@@ -143,7 +143,7 @@ fun MetrolistNavigationScaffold(
                 selectedIcon = screen.iconFilled ?: icon,
             )
         }
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)
@@ -158,7 +158,7 @@ fun MetrolistNavigationScaffold(
                     customActions =
                         listOf(
                             CustomAccessibilityAction(recognizeNearbyMusic) {
-                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                hapticManager.perform(HapticEvent.LONG_PRESS)
                                 onSearchLongClick()
                                 true
                             },
@@ -166,7 +166,7 @@ fun MetrolistNavigationScaffold(
                 }.navigationLongPress(
                     onLongPress = {
                         suppressSearchClick = true
-                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        hapticManager.perform(HapticEvent.LONG_PRESS)
                         onSearchLongClick()
                     },
                     onLongPressRelease = {
@@ -188,7 +188,7 @@ fun MetrolistNavigationScaffold(
             if (screen == Screen.Search && suppressSearchClick) {
                 suppressSearchClick = false
             } else {
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                hapticManager.perform(HapticEvent.PRESS)
                 val shouldScrollToTop =
                     navigationState.topLevelRoute == screen &&
                         (screen == Screen.Home || screen == Screen.Library)

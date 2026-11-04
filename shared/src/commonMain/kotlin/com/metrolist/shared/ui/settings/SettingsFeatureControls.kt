@@ -80,6 +80,8 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.parseThemeSeedColor
 import com.metrolist.shared.ui.theme.themeColorScheme
@@ -186,19 +188,24 @@ private fun canvasContentSourceLabel(source: CanvasContentSource): String =
 @Composable
 internal fun LyricsProviderOrderSetting() {
     val settings = Settings.shared
+    val haptics = rememberMetrolistHaptics()
     val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
     val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
 
     fun move(
         from: Int,
         to: Int,
+        feedback: Boolean = true,
     ) {
+        if (from == to) return
+        if (feedback) haptics.perform(HapticEvent.DRAG_SNAP)
         settings.lyricsProviderOrder = providerOrder.toMutableList().apply { add(to, removeAt(from)) }.joinToString(",") { it.name }
     }
 
     ReorderableColumn(
         list = providerOrder,
-        onSettle = ::move,
+        onSettle = { from, to -> move(from, to, feedback = false) },
+        onMove = { haptics.perform(HapticEvent.DRAG_SNAP) },
         modifier = Modifier.fillMaxWidth(),
     ) { index, provider, _ ->
         key(provider) {
@@ -214,7 +221,7 @@ internal fun LyricsProviderOrderSetting() {
                             onMoveDown = if (index < providerOrder.lastIndex) ({ move(index, index + 1) }) else null,
                             onMoveToTop = if (index > 0) ({ move(index, 0) }) else null,
                             onMoveToBottom = if (index < providerOrder.lastIndex) ({ move(index, providerOrder.lastIndex) }) else null,
-                            dragHandleModifier = Modifier.draggableHandle(),
+                            dragHandleModifier = Modifier.draggableHandle(onDragStarted = { haptics.perform(HapticEvent.DRAG_START) }),
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(label, style = MaterialTheme.typography.bodyLarge)
@@ -555,6 +562,7 @@ fun SettingsMainSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val haptics = rememberMetrolistHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val colors = MaterialTheme.colorScheme
@@ -579,7 +587,10 @@ fun SettingsMainSwitch(
                     role = Role.Switch,
                     interactionSource = interactionSource,
                     indication = ripple(),
-                    onValueChange = onCheckedChange,
+                    onValueChange = {
+                        haptics.toggle(it)
+                        onCheckedChange(it)
+                    },
                 ).padding(start = 32.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(23.dp),

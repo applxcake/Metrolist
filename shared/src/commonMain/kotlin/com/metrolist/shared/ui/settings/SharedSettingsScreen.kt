@@ -114,6 +114,7 @@ import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.SwipeBackLayout
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.equalizer.MetroEqScreen
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
@@ -1131,6 +1132,7 @@ private fun SettingsItemRow(
     onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
+    val haptics = rememberMetrolistHaptics()
     if (item.control == SettingsControl.MAIN_SWITCH) {
         SettingsMainSwitch(
             title = item.title,
@@ -1220,6 +1222,7 @@ private fun SettingsItemRow(
                                 interactionSource = interactionSource,
                                 indication = ripple(),
                                 onValueChange = {
+                                    haptics.toggle(it)
                                     item.onCheckedChange?.invoke(it)
                                     onSettingValueChanged()
                                 },

@@ -46,11 +46,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +69,8 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -113,6 +113,7 @@ fun PlayerPrimaryControls(
     nextText: String = stringResource(Res.string.next),
     showLoadingIndicator: Boolean = true,
 ) {
+    val haptics = rememberMetrolistHaptics()
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
     val playPauseInteractionSource = remember { MutableInteractionSource() }
@@ -217,7 +218,10 @@ fun PlayerPrimaryControls(
         Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
 
         FilledTonalButton(
-            onClick = onTogglePlay,
+            onClick = {
+                haptics.toggle(!isPlaying)
+                onTogglePlay()
+            },
             shapes = ButtonDefaults.shapes(shape = playShape),
             interactionSource = playPauseInteractionSource,
             colors =
@@ -322,7 +326,7 @@ fun PlayerLikeShareButtons(
 
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
-    val hapticFeedback = LocalHapticFeedback.current
+    val hapticFeedback = rememberMetrolistHaptics()
 
     val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
     val shareDesc = stringResource(Res.string.share)
@@ -340,7 +344,7 @@ fun PlayerLikeShareButtons(
     }
 
     val handleAltShareClick = {
-        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        hapticFeedback.perform(HapticEvent.LONG_PRESS)
         if (onAltShareClick != null) {
             onAltShareClick()
         } else {
@@ -403,6 +407,7 @@ fun PlayerLikeShareButtons(
                                     }
                                 }.clip(shareShape)
                                 .combinedClickable(
+                                    hapticFeedbackEnabled = false,
                                     interactionSource = shareInteractionSource,
                                     indication = ripple(),
                                     onClick = { handleShareClick() },

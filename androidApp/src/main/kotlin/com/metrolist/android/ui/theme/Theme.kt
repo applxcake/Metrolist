@@ -37,9 +37,11 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
+import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.animateColorScheme
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
@@ -119,15 +121,19 @@ fun MetrolistTheme(
             }
         }
 
-    // Use MaterialExpressiveTheme
+    val motionScheme = remember { MotionScheme.expressive() }
+    val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
+
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = animatedColorScheme,
         typography = getAppTypography(),
         shapes = MetrolistShapes,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = motionScheme,
     ) {
         CompositionLocalProvider(LocalIsTv provides isTv) {
-            FocusOutlineProvider(enabled = isTv, content = content)
+            MetrolistHapticsProvider {
+                FocusOutlineProvider(enabled = isTv, content = content)
+            }
         }
     }
 }
