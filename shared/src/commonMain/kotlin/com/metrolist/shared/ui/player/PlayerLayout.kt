@@ -490,23 +490,6 @@ internal fun TabletPlayerContent(
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
-                                            isShuffled = isShuffleOn,
-                                            onShuffleClick =
-                                                {
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                    onToggleShuffle()
-                                                }.takeIf { playerType == PlayerType.VINTAGE },
-                                            repeatMode =
-                                                when (repeatMode) {
-                                                    1 -> RepeatMode.ONE
-                                                    2 -> RepeatMode.ALL
-                                                    else -> RepeatMode.OFF
-                                                },
-                                            onRepeatClick =
-                                                {
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                    onToggleRepeat()
-                                                }.takeIf { playerType == PlayerType.VINTAGE },
                                             buttonSize = if (playerType == PlayerType.VINTAGE) 72.dp else 80.dp,
                                             iconSize = if (playerType == PlayerType.VINTAGE) 54.dp else 64.dp,
                                             isPlaying = isPlaying,
@@ -569,7 +552,6 @@ internal fun TabletPlayerContent(
 
                                 PlayerBottomControls(
                                     showQueueHandle = false,
-                                    showShuffleRepeat = playerType != PlayerType.VINTAGE || isListenTogetherGuest,
                                     sleepTimerState = sleepTimerState,
                                     onShowSleepTimerChange = onShowSleepTimerChange,
                                     isShuffleOn = isShuffleOn,
@@ -1327,21 +1309,6 @@ internal fun LandscapePlayerContent(
                                     VintagePlayerControls(
                                         playPauseFocusRequester = playPauseFocusRequester,
                                         text = vintagePlayerControlsText(),
-                                        isShuffled = isShuffleOn,
-                                        onShuffleClick = {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            onToggleShuffle()
-                                        },
-                                        repeatMode =
-                                            when (repeatMode) {
-                                                1 -> RepeatMode.ONE
-                                                2 -> RepeatMode.ALL
-                                                else -> RepeatMode.OFF
-                                            },
-                                        onRepeatClick = {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            onToggleRepeat()
-                                        },
                                         buttonSize = if (compactHeight) 48.dp else 72.dp,
                                         iconSize = if (compactHeight) 36.dp else 54.dp,
                                         isPlaying = isPlaying,
@@ -1466,7 +1433,7 @@ internal fun LandscapePlayerContent(
                                 volume = volume,
                                 onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
                                 onShuffleClick =
-                                    if (!isListenTogetherGuest && !isVintage) {
+                                    if (!isListenTogetherGuest) {
                                         {
                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                             onToggleShuffle()
@@ -1475,15 +1442,10 @@ internal fun LandscapePlayerContent(
                                         null
                                     },
                                 isShuffled = isShuffleOn,
-                                onRepeatClick =
-                                    if (!isVintage || isListenTogetherGuest) {
-                                        {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            onToggleRepeat()
-                                        }
-                                    } else {
-                                        null
-                                    },
+                                onRepeatClick = {
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    onToggleRepeat()
+                                },
                                 repeatMode =
                                     when (repeatMode) {
                                         1 -> RepeatMode.ONE

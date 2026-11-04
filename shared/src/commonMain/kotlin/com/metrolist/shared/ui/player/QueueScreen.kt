@@ -157,6 +157,7 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.queueVerticalBlur
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatQueueDuration
@@ -536,12 +537,17 @@ fun QueueScreen(
                                 ),
                             ),
                 ) {
-                    val listModifier =
+                    val baseListModifier =
                         if (nestedScrollConnection != null) {
                             Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)
                         } else {
                             Modifier.fillMaxSize()
                         }
+                    val listModifier =
+                        baseListModifier.queueVerticalBlur(
+                            blurHeight = 95.dp + navigationBarBottomPadding,
+                            enabled = !isTv,
+                        )
 
                     DragScrollableColumn(
                         state = lazyListState,
@@ -835,7 +841,7 @@ fun QueueScreen(
         ) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                 tonalElevation = 6.dp,
             ) {
                 Row(
@@ -926,7 +932,7 @@ private fun QueueBottomToolbar(
         Surface(
             modifier = Modifier.width(176.dp).height(72.dp),
             shape = RoundedCornerShape(36.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -988,7 +994,7 @@ private fun QueueBottomToolbar(
             onClick = { onEvent(QueueEvent.Dismiss) },
             modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp), scale = 1f),
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.tertiaryFixedDim,
+            color = MaterialTheme.colorScheme.tertiaryFixedDim.copy(alpha = 0.85f),
             contentColor = MaterialTheme.colorScheme.onTertiaryFixedVariant,
         ) {
             Box(contentAlignment = Alignment.Center) {

@@ -65,7 +65,6 @@ data class VintagePlayerControlsText(
 
 /**
  * Vintage player controls inspired by Navidrome/Navic player UI.
- * Mobile layouts include shuffle and repeat around the primary playback controls.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
