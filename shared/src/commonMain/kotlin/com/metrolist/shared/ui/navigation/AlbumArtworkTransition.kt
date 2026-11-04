@@ -6,13 +6,16 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateDp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -20,6 +23,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.CollectionPreviews
@@ -38,10 +42,18 @@ class AlbumArtworkSource(
         navigate()
     }
 
-    /** Draws and clips the artwork; the corner radius animates to the one of the album's other artwork. */
+    /**
+     * Draws and clips the artwork; the corner radius animates to the one of the album's other artwork.
+     * [carouselItem] makes the flight land on the carousel's mask instead of the unmasked card.
+     */
     @Composable
-    fun modifier(cornerRadius: Dp): Modifier =
-        Modifier.navigationPageSource(token).albumArtworkTransition(album.id, AlbumArtworkRole.Card, cornerRadius, token)
+    fun modifier(
+        cornerRadius: Dp,
+        carouselItem: CarouselItemDrawInfo? = null,
+    ): Modifier =
+        Modifier
+            .navigationPageSource(token)
+            .albumArtworkTransition(album.id, AlbumArtworkRole.Card, cornerRadius, token, carouselItem)
 }
 
 @Composable
@@ -69,6 +81,8 @@ private class ScrollContainerOverlayClip(
     private val overlay: NavOverlayCoordinates,
 ) : SharedTransitionScope.OverlayClip {
     var element: LayoutCoordinates? = null
+    var carouselItem: CarouselItemDrawInfo? = null
+    var cornerRadius: () -> Dp = { 0.dp }
 
     override fun getClipPath(
         sharedContentState: SharedTransitionScope.SharedContentState,
@@ -79,7 +93,11 @@ private class ScrollContainerOverlayClip(
         val root = overlay.coordinates?.takeIf { it.isAttached } ?: return null
         val resting = element?.takeIf { it.isAttached } ?: return null
         val full = root.localBoundingBoxOf(resting, clipBounds = false)
-        val visible = root.localBoundingBoxOf(resting)
+        val mask = carouselItem?.maskRect
+        val visible =
+            root.localBoundingBoxOf(resting).let { visible ->
+                if (mask == null) visible else visible.intersect(full.copy(left = full.left + mask.left, right = full.left + mask.right))
+            }
         val distance =
             maxOf(
                 abs(bounds.left - full.left),
@@ -89,7 +107,10 @@ private class ScrollContainerOverlayClip(
             )
         val content = overlay.contentCoordinates?.takeIf { it.isAttached }?.let { root.localBoundingBoxOf(it) }
         val clip = content?.let { visible.inflate(distance).intersect(it) } ?: visible.inflate(distance)
-        return Path().apply { if (!clip.isEmpty) addRect(clip) }
+        if (clip.isEmpty) return Path()
+        if (mask == null) return Path().apply { addRect(clip) }
+        val radius = with(density) { CornerRadius(cornerRadius().toPx()) }
+        return Path().apply { addRoundRect(RoundRect(clip, radius)) }
     }
 }
 
@@ -100,6 +121,7 @@ fun Modifier.albumArtworkTransition(
     role: AlbumArtworkRole,
     cornerRadius: Dp,
     source: String? = LocalAlbumArtworkSource.current,
+    carouselItem: CarouselItemDrawInfo? = null,
 ): Modifier {
     val scope = LocalNavSharedTransitionScope.current
     val visibility = LocalNavVisibilityScope.current
@@ -124,6 +146,8 @@ fun Modifier.albumArtworkTransition(
             label = "albumArtworkCorner",
         ) { state -> if (state == EnterExitState.Visible) cornerRadius else otherRadius }
     val overlayClip = remember(overlay) { ScrollContainerOverlayClip(overlay) }
+    overlayClip.carouselItem = carouselItem
+    overlayClip.cornerRadius = { radius.value }
     return onPlaced { overlayClip.element = it }
         .expressiveNavigationElement(key, RoundedCornerShape(cornerRadius), overlayClip)
         .graphicsLayer {
