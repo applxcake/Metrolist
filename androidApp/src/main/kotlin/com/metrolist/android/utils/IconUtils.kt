@@ -37,6 +37,7 @@ enum class AppIcon(
         aliasName = "MainActivityOriginal",
         labelRes = Res.string.app_icon_original,
         previewRes = R.drawable.app_icon_original_preview,
+        previewBackgroundRes = R.drawable.app_icon_original_background,
         enabledByDefault = true,
     ),
     ARCTIC_HAZE(
