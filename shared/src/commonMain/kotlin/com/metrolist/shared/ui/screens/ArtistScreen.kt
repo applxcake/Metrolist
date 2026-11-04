@@ -28,9 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -93,7 +91,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
@@ -1238,14 +1235,20 @@ private fun ArtistSectionContent(
             } else {
                 currentGridThumbnailHeight()
             }
-        val rowState = rememberLazyListState()
-        LazyRow(
-            state = rowState,
-            modifier = Modifier.fillMaxWidth().carouselScroll(rowState),
-            contentPadding = PaddingValues(horizontal = horizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else GridTileSpacing),
-        ) {
-            itemsIndexed(items, key = { index, item -> "${item.id}_$index" }) { index, item ->
+        val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
+        HorizontalMultiBrowseCarousel(
+            state = carouselState,
+            preferredItemWidth = imageSize,
+            itemSpacing = 12.dp,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
+        ) { index ->
+            if (index == items.size) {
+                Box(Modifier.fillMaxWidth().height(imageSize), contentAlignment = Alignment.Center) {
+                    continuationContent?.invoke()
+                }
+            } else {
+                val item = items[index]
                 if (item is SongItem) {
                     LaunchedEffect(item.id, item.duration) { onItemsVisible?.invoke(listOf(item)) }
                 }
@@ -1254,7 +1257,7 @@ private fun ArtistSectionContent(
                     (item as? AlbumItem)?.let { album ->
                         AlbumArtworkSource(album, token) { onAlbumArtworkClick?.invoke(album, token) ?: onItemClick(album) }
                     }
-                Box(Modifier.width(imageSize)) {
+                Box(Modifier.fillMaxWidth()) {
                     YTGridItem(
                         item = item,
                         onClick = {
@@ -1264,7 +1267,11 @@ private fun ArtistSectionContent(
                         onLongClick = { onItemLongClick(item) },
                         onShowMenu = onItemLongClick.takeIf { item is AlbumItem },
                         imageSize = imageSize,
-                        artworkAspectRatio = if (isVideo) 16f / 9f else null,
+                        fillWidth = true,
+                        squareArtwork = true,
+                        artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                        carouselItemDrawInfo = carouselItemDrawInfo,
+                        onAlbumPlay = onPlayItem?.let { play -> { play(item) } }.takeIf { item is AlbumItem },
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
                         isPlaying = isPlaying,
@@ -1293,13 +1300,6 @@ private fun ArtistSectionContent(
                             },
                         clickableMetadata = isSpacious,
                     )
-                }
-            }
-            if (continuationContent != null) {
-                item(key = "continuation") {
-                    Box(Modifier.width(imageSize).height(imageSize), contentAlignment = Alignment.Center) {
-                        continuationContent()
-                    }
                 }
             }
         }
