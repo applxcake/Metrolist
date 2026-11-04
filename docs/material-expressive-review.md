@@ -55,6 +55,8 @@ Check the changed dialogs at large font and display scales, with long translatio
 
 ## Motion and loading
 
+Speed Dial's dice tumbles with the theme's fast spatial spring, squash and stretch, and a Square-to-Cookie4Sided polygon morph. The selected tile comes into view and pulses with the fast effects spring before its existing action runs. The animation specs total about 498 ms with the Expressive scheme at normal system speed. With system animations disabled, the dice face uses only a crossfade and the system duration scale makes the transition immediate. Leaving Home or selecting another tile cancels a pending roll. Check repeated rolls, results on other pages, portrait and landscape grids, keyboard and context-menu actions, and system animations off on Android and desktop.
+
 Podcast pages use the panel's surface color for both the page and its pinned app bar. Episode cards use the shared segmented-list corners, including the first, last and single-item cases. Playback progress changes the tint and indicator without enlarging the corners. Check these states in light, dark and pure-black themes on desktop, Android and iOS.
 
 DEFAULT (Standard) must remain the stock Material 3 horizontal `Slider` in shared player controls and settings previews on Android, desktop and iOS. Do not replace or restyle its thumb or track or change its dimensions; only the player palette is passed through `colors`, and TV focus draws a ring around the whole slider. Custom thickness applies only to the other selectable styles.

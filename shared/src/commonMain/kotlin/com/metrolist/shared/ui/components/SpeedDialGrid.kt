@@ -1,13 +1,9 @@
 package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -40,26 +36,33 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
 import com.metrolist.shared.constants.GridThumbnailHeight
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.ThumbnailCornerRadius
@@ -108,10 +112,8 @@ import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.viewmodels.shouldShowSpeedDialSurprise
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -141,6 +143,43 @@ fun SpeedDialGrid(
     val contentCount = items.size + if (showSurprise) 1 else 0
     val gridItemSize = Settings.shared.gridItemSize
     val itemGap = GridTileSpacing
+    val rootActive = LocalRootContentActive.current
+    val currentRootActive by rememberUpdatedState(rootActive)
+    val currentItems by rememberUpdatedState(items)
+    val currentIsItemEnabled by rememberUpdatedState(isItemEnabled)
+    val currentOnItemClick by rememberUpdatedState(onItemClick)
+    val scheme = MaterialTheme.motionScheme
+    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val motion = remember(scheme, motionScale) { SpeedDialRollMotion(scheme, motionScale > 0f) }
+    val rollProgress = remember { Animatable(0f) }
+    val resultHighlight = remember { Animatable(0f) }
+    var pendingRoll by remember { mutableStateOf<SpeedDialRollRequest?>(null) }
+    var highlightedItemKey by remember { mutableStateOf<String?>(null) }
+    var diceFace by remember { mutableStateOf(5) }
+
+    // Keep the roll alive when revealing a result on another grid page disposes the dice.
+    LaunchedEffect(rootActive, isLandscape, pendingRoll) {
+        val request = pendingRoll ?: return@LaunchedEffect
+        try {
+            if (!rootActive) return@LaunchedEffect
+            rollProgress.snapTo(0f)
+            resultHighlight.snapTo(0f)
+            rollProgress.animateTo(1f, motion.spatialSpec)
+            diceFace = (1..6).filter { it != diceFace }.random()
+            val itemKey = canonicalHomeItemId(request.item)
+            val item = currentItems.firstOrNull { canonicalHomeItemId(it) == itemKey }
+            if (item == null || !currentIsItemEnabled(item)) return@LaunchedEffect
+            request.revealItem(item)
+            highlightedItemKey = itemKey
+            resultHighlight.animateTo(1f, motion.effectsSpec)
+            resultHighlight.animateTo(0f, motion.effectsSpec)
+            val currentItem = currentItems.firstOrNull { canonicalHomeItemId(it) == itemKey }
+            if (currentRootActive && currentItem != null && currentIsItemEnabled(currentItem)) currentOnItemClick(currentItem)
+        } finally {
+            pendingRoll = null
+            highlightedItemKey = null
+        }
+    }
 
     fun contentKey(
         index: Int,
@@ -156,15 +195,26 @@ fun SpeedDialGrid(
         contentIndex: Int,
         surpriseIndex: Int,
         itemModifier: Modifier,
+        revealItem: suspend (YTItem) -> Unit,
     ) {
         if (showSurprise && contentIndex == surpriseIndex) {
+            val currentRevealItem by rememberUpdatedState(revealItem)
             Dice(
-                items = enabledItems,
                 isPinned = surprisePinned,
                 onShowMenu = onShowSurpriseMenu,
                 onShowSecondaryMenu = onShowSurpriseSecondaryMenu,
                 modifier = itemModifier,
-                onItemClick = onItemClick,
+                face = diceFace,
+                rollFrame = motion.frame(rollProgress.value),
+                isRolling = pendingRoll != null,
+                motion = motion,
+                onRoll = {
+                    if (currentRootActive && pendingRoll == null) {
+                        enabledItems.randomOrNull()?.let { item ->
+                            pendingRoll = SpeedDialRollRequest(item) { currentRevealItem(it) }
+                        }
+                    }
+                },
             )
         } else {
             val itemIndex = if (!showSurprise || contentIndex < surpriseIndex) contentIndex else contentIndex - 1
@@ -174,13 +224,17 @@ fun SpeedDialGrid(
                 item = item,
                 isPinned = item.id in pinnedIds,
                 modifier = itemModifier,
-                onClick = { onItemClick(item) },
+                onClick = {
+                    pendingRoll = null
+                    onItemClick(item)
+                },
                 onShowMenu = onShowSpeedDialMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
                 onShowSecondaryMenu =
                     onShowSpeedDialSecondaryMenu?.takeIf { enabled }?.let { menu -> { menu(item) } },
                 isCurrent = item.id == currentSongId,
                 isPlaying = isPlaying,
                 enabled = enabled,
+                rollHighlight = if (canonicalHomeItemId(item) == highlightedItemKey) resultHighlight.value else 0f,
             )
         }
     }
@@ -212,7 +266,20 @@ fun SpeedDialGrid(
                 key = { index -> contentKey(index, surpriseIndex) },
                 contentType = { index -> if (showSurprise && index == surpriseIndex) "surprise" else "artwork" },
             ) { index ->
-                Cell(index, surpriseIndex, Modifier.size(landscapeItemSize))
+                Cell(index, surpriseIndex, Modifier.size(landscapeItemSize)) { item ->
+                    val itemIndex = currentItems.indexOfFirst { canonicalHomeItemId(it) == canonicalHomeItemId(item) }
+                    val contentIndex = itemIndex + if (showSurprise && itemIndex >= surpriseIndex) 1 else 0
+                    val layoutInfo = gridState.layoutInfo
+                    val fullyVisible =
+                        layoutInfo.visibleItemsInfo.any {
+                            it.index == contentIndex &&
+                                it.offset.x >= layoutInfo.viewportStartOffset &&
+                                it.offset.x + it.size.width <= layoutInfo.viewportEndOffset
+                        }
+                    if (!fullyVisible) {
+                        gridState.scrollToItem(contentIndex)
+                    }
+                }
             }
         }
     } else {
@@ -251,7 +318,15 @@ fun SpeedDialGrid(
                                     val contentIndex = page * itemsPerPage + col * layout.rows + row
                                     if (contentIndex < contentCount) {
                                         key(contentKey(contentIndex, surpriseIndex)) {
-                                            Cell(contentIndex, surpriseIndex, Modifier.weight(1f).fillMaxHeight())
+                                            Cell(contentIndex, surpriseIndex, Modifier.weight(1f).fillMaxHeight()) { item ->
+                                                val itemIndex =
+                                                    currentItems.indexOfFirst {
+                                                        canonicalHomeItemId(it) ==
+                                                            canonicalHomeItemId(item)
+                                                    }
+                                                val resultIndex = itemIndex + if (showSurprise && itemIndex >= surpriseIndex) 1 else 0
+                                                pagerState.scrollToPage(resultIndex / itemsPerPage)
+                                            }
                                         }
                                     } else {
                                         Spacer(Modifier.weight(1f).fillMaxHeight())
@@ -311,6 +386,7 @@ fun SpeedDialGridItem(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     enabled: Boolean = true,
+    rollHighlight: Float = 0f,
 ) {
     val source = rememberNavigationContainerSource(item.containerDestination())
     val shape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
@@ -421,72 +497,52 @@ fun SpeedDialGridItem(
         if (isPinned) {
             SpeedDialPinBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
+        if (rollHighlight > 0f) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = rollHighlight * 0.2f))
+                    .border(3.dp, MaterialTheme.colorScheme.primary.copy(alpha = rollHighlight), shape),
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+private data class SpeedDialRollRequest(
+    val item: YTItem,
+    val revealItem: suspend (YTItem) -> Unit,
+)
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Dice(
-    items: List<YTItem>,
+private fun Dice(
     isPinned: Boolean,
     onShowMenu: (() -> Unit)?,
     onShowSecondaryMenu: (() -> Unit)?,
-    onItemClick: (YTItem) -> Unit,
+    face: Int,
+    rollFrame: DiceRollFrame,
+    isRolling: Boolean,
+    motion: SpeedDialRollMotion,
+    onRoll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rootActive = LocalRootContentActive.current
-    val currentRootActive by rememberUpdatedState(rootActive)
-    val currentOnItemClick by rememberUpdatedState(onItemClick)
-    var pendingItem by remember { mutableStateOf<YTItem?>(null) }
-    val isRolling = pendingItem != null
-    var showRollLoading by remember { mutableStateOf(false) }
-    var dotsVisible by remember { mutableStateOf(true) }
-    var diceFace by remember { mutableStateOf(5) }
-    LaunchedEffect(rootActive, pendingItem) {
-        val item = pendingItem ?: return@LaunchedEffect
-        try {
-            if (!rootActive) return@LaunchedEffect
-            val nextFace = (1..6).filter { it != diceFace }.random()
-            dotsVisible = false
-            delay(260.milliseconds)
-            showRollLoading = true
-            delay(650.milliseconds)
-            diceFace = nextFace
-            showRollLoading = false
-            dotsVisible = true
-            delay(220.milliseconds)
-            if (currentRootActive) currentOnItemClick(item)
-        } finally {
-            pendingItem = null
-            showRollLoading = false
-            dotsVisible = true
+    val morph = remember { Morph(MaterialShapes.Square, MaterialShapes.Cookie4Sided) }
+    val shape =
+        remember(morph, rollFrame.morph) {
+            GenericShape { size, _ ->
+                addPath(morph.toPath(rollFrame.morph))
+                transform(Matrix().apply { scale(size.width, size.height) })
+            }
         }
-    }
-    val collapseProgress by animateFloatAsState(
-        targetValue = if (isRolling && !showRollLoading) 1f else 0f,
-        animationSpec = tween(durationMillis = 240),
-        label = "diceCollapse",
-    )
-
-    val animationProgress by animateFloatAsState(
-        targetValue = if (dotsVisible) 1f else 0f,
-        animationSpec =
-            tween(
-                durationMillis = 400,
-                easing = FastOutSlowInEasing,
-            ),
-        label = "diceAnimation",
-    )
-
     val surpriseLabel = stringResource(Res.string.speed_dial_surprise_action)
     val loadingLabel = stringResource(Res.string.loading)
 
     Box(
         modifier =
             modifier
-                .clip(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
-                .focusedItemBorder(RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp)))
+                .focusedItemBorder(shape)
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
                         (event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)) &&
@@ -503,10 +559,7 @@ fun Dice(
                 }.combinedClickable(
                     role = Role.Button,
                     onLongClick = { onShowMenu?.invoke() },
-                    onClick = onClick@{
-                        if (!currentRootActive || isRolling) return@onClick
-                        pendingItem = items.randomOrNull()
-                    },
+                    onClick = onRoll,
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),
         contentAlignment = Alignment.Center,
     ) {
@@ -514,50 +567,33 @@ fun Dice(
             SpeedDialPinBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         AnimatedContent(
-            targetState = showRollLoading,
+            targetState = face,
+            modifier =
+                Modifier.graphicsLayer {
+                    rotationZ = rollFrame.rotation
+                    scaleX = rollFrame.scaleX
+                    scaleY = rollFrame.scaleY
+                },
             transitionSpec = {
-                (
-                    fadeIn(animationSpec = tween(250)) +
-                        scaleIn(
-                            initialScale = 0.92f,
-                            animationSpec = tween(250),
-                        )
-                ).togetherWith(
-                    fadeOut(animationSpec = tween(250)) +
-                        scaleOut(
-                            targetScale = 0.92f,
-                            animationSpec = tween(250),
-                        ),
-                )
+                fadeIn(motion.effectsSpec).togetherWith(fadeOut(motion.effectsSpec))
             },
             contentAlignment = Alignment.Center,
-            label = "diceLoadingTransition",
-        ) { loading ->
-            if (loading) {
-                ContainedLoadingIndicator(
-                    modifier = Modifier.size(48.dp),
-                    indicatorColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            } else {
-                AnimatedDiceFace(
-                    face = diceFace,
-                    modifier = Modifier.fillMaxSize(),
-                    dotColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    animationProgress = animationProgress,
-                    collapseProgress = collapseProgress,
-                )
-            }
+            label = "diceFace",
+        ) { diceFace ->
+            DiceFace(
+                face = diceFace,
+                modifier = Modifier.fillMaxSize(),
+                dotColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }
 
 @Composable
-private fun AnimatedDiceFace(
+private fun DiceFace(
     face: Int,
     modifier: Modifier = Modifier,
     dotColor: Color,
-    animationProgress: Float,
-    collapseProgress: Float,
 ) {
     val dotPositions =
         remember(face) {
@@ -575,17 +611,15 @@ private fun AnimatedDiceFace(
     Canvas(modifier) {
         val dotSize = size.minDimension * (15f / 123f)
         val spacing = size.minDimension * (25f / 123f)
-        dotPositions.forEachIndexed { order, index ->
-            val dotDelay = (order * 50).coerceAtMost(250)
-            val scale = ((animationProgress * 1000 - dotDelay) / 200f).coerceIn(0f, 1f)
+        dotPositions.forEach { index ->
             drawCircle(
                 color = dotColor,
-                radius = dotSize * scale / 2,
+                radius = dotSize / 2,
                 center =
                     center +
                         Offset(
-                            (index % 3 - 1) * spacing * (1 - collapseProgress),
-                            (index / 3 - 1) * spacing * (1 - collapseProgress),
+                            (index % 3 - 1) * spacing,
+                            (index / 3 - 1) * spacing,
                         ),
             )
         }
