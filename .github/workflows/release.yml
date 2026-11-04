@@ -113,6 +113,7 @@ jobs:
     permissions:
       contents: read
     with:
+      x64-use-intel-runner: ${{ vars.MACOS_X64_USE_INTEL_RUNNER == 'true' }}
       upload-artifact: true
       artifact-prefix: release-
       upload-sentry: true

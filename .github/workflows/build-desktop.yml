@@ -1,6 +1,13 @@
 name: Verify Desktop
 
 on:
+  workflow_dispatch:
+    inputs:
+      macos-x64-use-intel-runner:
+        description: Build the x64 DMG on Intel instead of Apple Silicon with Rosetta
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -55,6 +62,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  macos:
+    name: macOS packages
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/reusable-desktop-macos.yml
+    permissions:
+      contents: read
+    with:
+      upload-artifact: true
+      artifact-prefix: verify-
+      cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      x64-use-intel-runner: ${{ inputs.macos-x64-use-intel-runner || vars.MACOS_X64_USE_INTEL_RUNNER == 'true' }}
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
+      LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
+
   build:
     name: Desktop
     uses: ./.github/workflows/reusable-desktop-verify.yml

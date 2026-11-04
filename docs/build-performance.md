@@ -27,7 +27,19 @@ Gradle User Home and Kotlin/Native caches restored successfully in rc8. Release 
 - iOS native cache keys include build and dependency metadata so dependency changes can save updated caches. Restores stay within the same OS, architecture, Kotlin, Xcode and test/package scope. The previous toolchain-only key seeds the first updated entry. Pull requests still cannot save caches.
 - Windows restores NuGet packages keyed by OS, architecture, the SDK configuration and project dependencies. It keeps the helper tests and publish command. It does not restore compiled helper outputs.
 
-Runner sizes, release task arguments, signing, Sentry uploads, checksums, asset names and `appVersion` stay unchanged. Configuration-cache persistence remains disabled for credential-bearing builds. Release packaging keeps `--no-configuration-cache`.
+Signing, Sentry uploads, checksums, asset names and `appVersion` stay unchanged. Configuration-cache persistence remains disabled for credential-bearing builds. Release packaging keeps `--no-configuration-cache`.
+
+## macOS x64 packaging on Apple Silicon
+
+The x64 DMG job now defaults to `blacksmith-6vcpu-macos-15`, the same Apple Silicon runner as the unchanged arm64 job. It installs Rosetta if needed and runs Temurin 25 x64. Gradle's JVM architecture selects the x64 Compose, FFmpeg, SQLite, JNA and WebView dependencies. The x64 job limits toolchain discovery to that JDK and asserts the daemon's architecture before configuring the build. [Gradle daemon criteria](https://docs.gradle.org/current/userguide/gradle_daemon.html#sec:daemon_jvm_criteria) take precedence over `JAVA_HOME`, so setting the environment alone is insufficient.
+
+Gradle User Home cache keys include the runner OS, runner architecture and job matrix, including the target architecture. The x64 job uses strict matching to prevent restoration from the arm64 matrix job on the same host architecture. Its configuration-cache scope remains `desktop-macos-x64`, with persistence disabled.
+
+CI mounts the final x64 DMG read-only and runs `file` and `lipo -archs` on its launcher, bundled `libjvm.dylib`, every loose `.dylib`/`.jnilib` and every such library inside packaged JARs. It rejects any architecture other than x86_64. Packaging still uses the existing DMG artwork and layout task and publishes `metrolist-desktop-macos-x64-<version>.dmg`.
+
+Set the repository variable `MACOS_X64_USE_INTEL_RUNNER=true` to restore `macos-15-intel` for tester and stable releases. The reusable workflow also accepts `x64-use-intel-runner`. [Manual desktop verification](desktop.md#macos-package-verification) offers the same fallback without publishing a release.
+
+No macOS build or hosted timing measurement ran locally. Compare cold and warm manual runs on both runners before claiming a speedup. Check the actual Finder layout and test launch, playback and login on an Intel Mac. Read-only Sentry searches found no unresolved rc8 reports for `macos`, `dylib` or `packaging`.
 
 ## Local measurements
 

@@ -86,6 +86,7 @@ python3 scripts/test_distribution.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
 python3 .github/tests/test_desktop_launcher.py
 python3 .github/tests/test_release_workflows.py
+python3 .github/tests/test_macos_packaging.py
 python3 .github/tests/test_repository_checks.py
 python3 scripts/test_metromem.py
 python3 -m unittest discover -s scripts -p 'test_collect_android_apks.py'

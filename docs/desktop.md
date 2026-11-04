@@ -179,6 +179,18 @@ On Windows 10 and 11, verify a fresh manager installation and an upgrade from a 
 
 A ZIP-only launch without a registered Start-menu shortcut still lacks shell application discovery for consumers that require it. Creating a shortcut for portable users and stamping both shortcuts at install time need a packaging decision and companion work in MetrolistManager; its pinned source is outside this repository. Check portable and Gradle launches separately from installed builds.
 
+### macOS package verification
+
+CI builds the x64 DMG with Temurin 25 x64 under Rosetta on `blacksmith-6vcpu-macos-15`. The arm64 job keeps its native JDK and runner. The x64 job mounts the finished DMG read-only and checks the launcher, JRE and all bundled `.dylib`/`.jnilib` files, including JAR resources, with `file` and `lipo -archs`. Every checked binary must contain only x86_64. Packages remain unsigned and unnotarized.
+
+`build-desktop.yml` supports manual verification. A manual run performs the usual Linux checks and builds both macOS DMGs as `verify-desktop-macos-arm64` and `verify-desktop-macos-x64` artifacts. It does not publish a release or upload Sentry source context. After the workflow change reaches the default branch and the selected ref is available remotely, run:
+
+```sh
+gh workflow run build-desktop.yml --repo metrolistgroup/metrolist-kmp --ref <ref>
+```
+
+To compare the Intel fallback, add `-f macos-x64-use-intel-runner=true`. The repository variable `MACOS_X64_USE_INTEL_RUNNER=true` also selects Intel. Compare cold and warm job/build-step timings, download both DMGs, check the Finder background, icon positions and volume/file icons, then verify launch, playback and login on an Intel Mac. A hosted build and hardware checks remain required; Linux cannot validate Rosetta or DMG packaging.
+
 ### macOS first launch
 
 Open the downloaded DMG and copy Metrolist to Applications. Try opening the app once. If macOS blocks it because the developer cannot be verified, and you trust the downloaded release, open System Settings → Privacy & Security, scroll to Security, click Open Anyway for Metrolist, then confirm Open. This creates an exception for this app without disabling Gatekeeper. See [Apple's instructions for unsigned apps](https://support.apple.com/en-us/102445).
