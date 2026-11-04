@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +61,7 @@ fun Modifier.popupMotion(): Modifier {
         scaleX = if (enabled) scale else 1f
         scaleY = if (enabled) scale else 1f
     }.then(if (acceptsInput) Modifier else Modifier.clearAndSetSemantics {})
+        .onPreviewKeyEvent { !acceptsInput }
         .pointerInput(acceptsInput) {
             // The closing window stays mounted for its fade and must not accept another action.
             if (!acceptsInput) {
