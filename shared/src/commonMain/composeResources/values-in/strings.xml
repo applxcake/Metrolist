@@ -216,7 +216,7 @@
     <string name="hide_explicit">Sembunyikan konten eksplisit</string>
     <string name="hide_explicit_desc">Sembunyikan lagu eksplisit dari penjelajahan, pencarian, dan pemutaran</string>
     <string name="explicit_only">Tampilkan lagu eksplisit saja</string>
-    <string name="explicit_only_desc">Sembunyikan lagu yang tidak ditandai eksplisit</string>
+    <string name="explicit_only_desc">Sembunyikan lagu non-eksplisit</string>
     <string name="action_backup">Cadangkan</string>
     <string name="action_restore">Pulihkan</string>
     <string name="backup_create_success">Cadangan berhasil dibuat</string>
@@ -968,7 +968,7 @@
     <string name="import_error_file_read_failed">File playlist tidak dapat dibaca. Pilih lagi dan berikan akses file.</string>
     <string name="settings_lyrics_description">Pengambilan dan penerjemahan lirik</string>
     <string name="appearance_app_icon_credit">Ikon alternatif dari Kayé (@thy_k on Discord)</string>
-    <string name="lyrics_show_on_player_desc">Tampilkan baris lirik aktif di bawah sampul album</string>
+    <string name="lyrics_show_on_player_desc">Tampilkan baris lirik di bawah sampul album</string>
     <string name="discord_rich_presence">Rich presence</string>
     <string name="theme_palette_vibrant">Cerah (Vibrant)</string>
     <string name="progress_bar">Bilah kemajuan</string>
@@ -1356,7 +1356,7 @@
     <string name="cast">Putar di TV dan pengeras suara</string>
     <string name="app_language_description">Bahasa yang digunakan dalam aplikasi</string>
     <string name="play_music_videos_description">Tampilkan video untuk lagu yang memilikinya (menggunakan lebih banyak data).</string>
-    <string name="cast_description">Putar musik di TV, Chromecast, atau pengeras suara Sonos yang terhubung ke Wi-Fi yang sama.</string>
+    <string name="cast_description">Putar musik di TV, Chromecast, atau speaker Sonos yang terhubung ke Wi-Fi yang sama</string>
     <string name="app_language">Bahasa aplikasi</string>
     <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Pemutaran</string>
@@ -1910,4 +1910,6 @@
     <string name="settings_rounded_play_button_description">Gunakan persegi panjang sudut bulat untuk tombol putar dan jeda utama</string>
     <string name="skip_silence_instant_desc">Setelah 2 detik tanpa suara, lewati hingga 15 detik ke depan. Audio pelan mungkin ikut terlewati.</string>
     <string name="token_login_sensitive_warning_generic">JANGAN bagikan token.</string>
+    <string name="settings_navigation_gestures">Navigasi dan gestur</string>
+    <string name="settings_navigation_gestures_description">Halaman awal, tab navigasi, dan usapan</string>
 </resources>
