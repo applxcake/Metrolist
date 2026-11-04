@@ -2,6 +2,14 @@ name: Prepare CI Gradle
 description: Configure JDK, Gradle caches, and CI-safe Gradle settings
 
 inputs:
+  java-architecture:
+    description: JDK architecture, or empty to use the runner architecture
+    required: false
+    default: ''
+  cache-strict-match:
+    description: Restore Gradle User Home only from the same job and matrix
+    required: false
+    default: 'false'
   cache-scope:
     description: >-
       Stable identifier for this job's Gradle caches. Jobs that build different task graphs
@@ -39,6 +47,7 @@ runs:
       with:
         distribution: temurin
         java-version: '25'
+        architecture: ${{ inputs.java-architecture }}
 
     # Gradle User Home (dependencies, the local build cache, and the wrapper distribution) is
     # cached by setup-gradle on every platform, backed by Blacksmith's colocated Actions cache.
@@ -50,6 +59,7 @@ runs:
       with:
         cache-read-only: ${{ inputs.cache-read-only }}
         cache-encryption-key: ${{ inputs.cache-encryption-key }}
+        gradle-home-cache-strict-match: ${{ inputs.cache-strict-match }}
 
     # Everything Gradle reads at configuration time. Any change to these invalidates the
     # configuration cache anyway, so they make a natural cache key.

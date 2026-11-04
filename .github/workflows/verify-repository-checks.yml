@@ -94,6 +94,7 @@ jobs:
           python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
           python3 .github/tests/test_desktop_launcher.py
           python3 .github/tests/test_release_workflows.py
+          python3 .github/tests/test_macos_packaging.py
           python3 scripts/test_tester_release_version.py
 
   flatpak:

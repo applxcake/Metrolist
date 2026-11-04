@@ -280,6 +280,7 @@ jobs:
     permissions:
       contents: write
     with:
+      x64-use-intel-runner: ${{ vars.MACOS_X64_USE_INTEL_RUNNER == 'true' }}
       staging-release-tag: ${{ needs.stage.outputs.tag }}
       upload-sentry: true
     secrets:
