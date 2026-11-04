@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.CarouselItemCornerRadius
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.model.SongItem
@@ -66,7 +67,7 @@ fun VideoShelf(
                 onAlbumClick = onAlbumClick.takeIf { enabled },
                 fillWidth = true,
                 artworkAspectRatio = 16f / 9f,
-                artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                artworkModifier = Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)),
                 carouselItemDrawInfo = carouselItemDrawInfo,
                 isCurrent = item.id == currentSongId,
                 isPlaying = isPlaying,

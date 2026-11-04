@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,6 +73,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,7 +83,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.rectangle
 import com.metrolist.shared.constants.GridThumbnailHeight
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.ThumbnailCornerRadius
@@ -499,6 +505,8 @@ fun SpeedDialGridItem(
     }
 }
 
+private val DiceCornerRadius = 12.dp
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Dice(
@@ -512,7 +520,14 @@ private fun Dice(
     onRoll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val morph = remember { Morph(MaterialShapes.Square, MaterialShapes.Cookie4Sided) }
+    var diceWidthPx by remember { mutableIntStateOf(0) }
+    val cornerPx = with(LocalDensity.current) { DiceCornerRadius.toPx() }
+    val morph =
+        remember(diceWidthPx, cornerPx) {
+            // The rectangle spans 2 units before normalizing, so the rounding is the corner's share of half the width.
+            val rounding = if (diceWidthPx > 0) (cornerPx * 2f / diceWidthPx).coerceAtMost(1f) else 0f
+            Morph(RoundedPolygon.rectangle(rounding = CornerRounding(rounding)).normalized(), MaterialShapes.Cookie4Sided)
+        }
     val shape =
         remember(morph, rollFrame.morph) {
             GenericShape { size, _ ->
@@ -526,6 +541,7 @@ private fun Dice(
     Box(
         modifier =
             modifier
+                .onSizeChanged { diceWidthPx = it.width }
                 .navigationPopupSource(shape)
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)

@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.constants.CarouselItemCornerRadius
+import com.metrolist.shared.constants.CarouselItemSize
+import com.metrolist.shared.constants.CarouselItemSpacing
 import com.metrolist.shared.constants.GridScreenPadding
 import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.currentGridThumbnailHeight
@@ -573,12 +576,12 @@ private fun HomeCarouselShelf(
     isItemEnabled: (YTItem) -> Boolean,
     isWide: Boolean = false,
 ) {
-    val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
+    val imageSize = CarouselItemSize
     val state = rememberCarouselState { shelf.items.size }
     HorizontalMultiBrowseCarousel(
         state = state,
         preferredItemWidth = imageSize,
-        itemSpacing = if (isWide) 12.dp else GridTileSpacing,
+        itemSpacing = CarouselItemSpacing,
         contentPadding = PaddingValues(0.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp).carouselScroll(state),
     ) { index ->
@@ -596,7 +599,7 @@ private fun HomeCarouselShelf(
             currentSongId,
             isPlaying,
             carouselItemDrawInfo,
-            Modifier.maskClip(MaterialTheme.shapes.large),
+            Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)),
         )
     }
 }
