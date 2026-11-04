@@ -13,6 +13,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
@@ -390,7 +391,7 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
-    fun heldCrossfadePreloadStaysPausedUntilFadeInAndUsesBothOutputGains() {
+    fun crossfadeKeepsBothPlayersRunningWithAudibleOutputUntilTheOutgoingTrackEnds() {
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
         ExoPlaybackPlayer::class.java
             .getDeclaredField("nextPlayer")
@@ -400,14 +401,19 @@ class ExoPlaybackPlayerTest {
         player.setSleepTimerGain(0.5f)
         underlyingPlayer().playWhenReady = true
         assertTrue(player.startNextPlayback())
-        player.holdNextPlaybackAtStart()
+        for (step in 1 until 20) {
+            val (outgoingGain, incomingGain) = playbackCrossfadeGains(step / 20f)
+            player.setCrossfadeVolumes(outgoingGain * 100f, incomingGain * 100f)
+            assertTrue(underlyingPlayer().playWhenReady)
+            assertTrue(incoming.playWhenReady)
+            assertEquals(0.4f * outgoingGain, underlyingPlayer().volume, 0.00001f)
+            assertEquals(0.4f * incomingGain, incoming.volume, 0.00001f)
+            assertTrue(underlyingPlayer().volume > 0f)
+            assertTrue(incoming.volume > 0f)
+        }
         player.pause()
-        player.resume()
         assertFalse(incoming.playWhenReady)
-        player.setCrossfadeVolumes(25f, 75f)
-        assertEquals(0.1f, underlyingPlayer().volume, 0.00001f)
-        assertEquals(0.3f, incoming.volume, 0.00001f)
-        player.resumeNextPlayback()
+        player.resume()
         assertTrue(incoming.playWhenReady)
     }
 
