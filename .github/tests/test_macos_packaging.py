@@ -81,6 +81,52 @@ class MacosArchitectureTest(unittest.TestCase):
                     self.verify()
                 path.write_text('x86_64')
 
+    def test_accepts_architecture_folders_with_matching_x64_libraries(self):
+        for arm in ('arm64', 'aarch64'):
+            for x64 in ('x86_64', 'x86-64', 'x64', 'amd64'):
+                for prefix in ('', 'darwin-', 'macos-', 'macosx-'):
+                    with self.subTest(arm=arm, x64=x64, prefix=prefix):
+                        with zipfile.ZipFile(self.jar, 'w') as archive:
+                            for architecture, contents in ((arm, 'arm64'), (x64, 'x86_64')):
+                                archive.writestr(f'composetray/native/{prefix}{architecture}/libMacTray.dylib', contents)
+                        _, output = self.verify()
+                        self.assertIn(f'{prefix}{x64}/libMacTray.dylib', output)
+
+    def test_foreign_library_requires_the_same_relative_path_in_the_same_jar(self):
+        foreign = 'composetray/native/darwin-aarch64/libMacTray.dylib'
+        for counterpart in (None, 'composetray/native/darwin-x86_64/libOther.dylib',
+                            'other/native/darwin-x86_64/libMacTray.dylib',
+                            'composetray/native/darwin-x86_64/libMacTray.dylib/'):
+            with self.subTest(counterpart=counterpart):
+                with zipfile.ZipFile(self.jar, 'w') as archive:
+                    archive.writestr(foreign, 'arm64')
+                    if counterpart:
+                        archive.writestr(counterpart, 'x86_64')
+                other_jar = self.jar.with_name('other.jar')
+                with zipfile.ZipFile(other_jar, 'w') as archive:
+                    archive.writestr(foreign.replace('aarch64', 'x86_64'), 'x86_64')
+                with self.assertRaisesRegex(ValueError, 'expected only x86_64'):
+                    self.verify()
+
+    def test_counterpart_must_contain_only_x64(self):
+        for architecture in ('arm64', 'x86_64 arm64'):
+            with self.subTest(architecture=architecture), zipfile.ZipFile(self.jar, 'w') as archive:
+                archive.writestr('darwin-aarch64/libMacTray.dylib', 'arm64')
+                archive.writestr('darwin-x86_64/libMacTray.dylib', architecture)
+            with self.assertRaisesRegex(ValueError, 'darwin-x86_64/libMacTray.dylib'):
+                self.verify()
+
+    def test_generic_paths_and_architecture_in_filenames_are_not_exempt(self):
+        for foreign, counterpart in (('native/libMacTray-arm64.dylib', 'native/libMacTray-x64.dylib'),
+                                     ('arm64-support/libMacTray.dylib', 'x64-support/libMacTray.dylib'),
+                                     ('native/libMacTray.dylib', 'x64/libMacTray.dylib')):
+            with self.subTest(foreign=foreign):
+                with zipfile.ZipFile(self.jar, 'w') as archive:
+                    archive.writestr(foreign, 'arm64')
+                    archive.writestr(counterpart, 'x86_64')
+                with self.assertRaisesRegex(ValueError, 'expected only x86_64'):
+                    self.verify()
+
     def test_tool_failure_and_corrupt_jar_fail_verification(self):
         for tool in ('file', 'lipo'):
             def inspect(command, text):
@@ -135,33 +181,34 @@ class MacosBuildTest(unittest.TestCase):
                 self.assertTrue(log[2].endswith('/Metrolist.app'))
                 self.assertEqual(['x86_64', 'detach'], log[3:])
 
-    def test_only_x64_restricts_toolchains_and_checks_the_gradle_jvm(self):
+    def test_x64_uses_native_gradle_and_a_separate_packaging_jdk(self):
         script = step_script('reusable-desktop-macos.yml', 'Build macOS DMG')
         for architecture in ('x64', 'arm64'):
             with self.subTest(architecture=architecture), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 gradlew = root / 'gradlew'
-                gradlew.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+                gradlew.write_text('#!/bin/bash\necho "$JAVA_HOME"\nprintf "%s\\n" "$@"\n')
                 gradlew.chmod(0o755)
                 result = subprocess.run(['bash', '-c', script], cwd=root, capture_output=True, text=True, env={
                     **os.environ, 'ARCH': architecture, 'RUNNER_TEMP': str(root), 'JAVA_HOME': '/test JDK/Contents/Home',
+                    'PACKAGING_JAVA_HOME': '/x64 JDK/Contents/Home',
                 })
                 self.assertEqual(0, result.returncode, result.stderr)
-                arguments = result.stdout.splitlines()
+                native_home, *arguments = result.stdout.splitlines()
+                self.assertEqual('/test JDK/Contents/Home', native_home)
                 self.assertEqual(':desktopApp:packageReleaseDmg', arguments[0])
                 self.assertIn('--no-configuration-cache', arguments)
-                init = root / 'verify-x64-jvm.gradle'
+                self.assertNotIn('--init-script', arguments)
                 if architecture == 'x64':
-                    self.assertIn('--init-script', arguments)
+                    self.assertIn('-Pmetrolist.desktop.arch=x86_64', arguments)
+                    self.assertIn('-Pmetrolist.desktop.javaHome=/x64 JDK/Contents/Home', arguments)
                     self.assertIn('-Dorg.gradle.java.installations.auto-detect=false', arguments)
                     self.assertIn('-Dorg.gradle.java.installations.auto-download=false', arguments)
                     self.assertIn('-Dorg.gradle.java.installations.paths=/test JDK/Contents/Home', arguments)
-                    self.assertIn("System.getProperty('os.arch') in ['x86_64', 'amd64']", init.read_text())
                 else:
                     self.assertEqual([
                         ':desktopApp:packageReleaseDmg', '--no-daemon', '--no-configuration-cache',
                     ], arguments)
-                    self.assertFalse(init.exists())
 
 
 if __name__ == '__main__':

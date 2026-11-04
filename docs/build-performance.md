@@ -31,15 +31,19 @@ Signing, Sentry uploads, checksums, asset names and `appVersion` stay unchanged.
 
 ## macOS x64 packaging on Apple Silicon
 
-The x64 DMG job now defaults to `blacksmith-6vcpu-macos-15`, the same Apple Silicon runner as the unchanged arm64 job. It installs Rosetta if needed and runs Temurin 25 x64. Gradle's JVM architecture selects the x64 Compose, FFmpeg, SQLite, JNA and WebView dependencies. The x64 job limits toolchain discovery to that JDK and asserts the daemon's architecture before configuring the build. [Gradle daemon criteria](https://docs.gradle.org/current/userguide/gradle_daemon.html#sec:daemon_jvm_criteria) take precedence over `JAVA_HOME`, so setting the environment alone is insufficient.
+The first Apple Silicon [hosted run](https://github.com/MetrolistGroup/Metrolist-KMP/actions/runs/41834318270), at `faae6fec0`, took 17m18s in "Build macOS DMG". It ran Gradle and Kotlin compilation on Temurin 25 x64 under Rosetta. The build succeeded, but verification rejected `ComposeNativeTray`'s `darwin-aarch64/libMacTray.dylib`, even though the same JAR contains its x86_64 counterpart. This result does not establish a speedup over the Intel runner.
+
+The x64 DMG job defaults to `blacksmith-6vcpu-macos-15`, the same Apple Silicon runner as the arm64 job. Gradle, Kotlin compilation and ProGuard use the runner's native Temurin 25 JDK. The job passes `-Pmetrolist.desktop.arch=x86_64` to select x64 SQLite, FFmpeg, JNA, WebView and Skiko natives, and `-Pmetrolist.desktop.javaHome=<x64 JDK>` to select the packaging JDK. Compose's [application `javaHome`](https://kotlinlang.org/docs/multiplatform/compose-native-distribution.html#specifying-jdk-version) supplies jlink, jpackage and the bundled runtime. ProGuard uses the native toolchain separately. The build validates the packaging JDK's architecture instead of requiring an x64 Gradle JVM.
+
+Compose also filters Skiko natives by the daemon's architecture. For macOS packages built on another architecture, the existing task that trims release JARs selects Skiko's target libraries and checksums. It preserves metadata and prefixes the JAR name with `metrolist-` so Compose packages those natives intact.
 
 Gradle User Home cache keys include the runner OS, runner architecture and job matrix, including the target architecture. The x64 job uses strict matching to prevent restoration from the arm64 matrix job on the same host architecture. Its configuration-cache scope remains `desktop-macos-x64`, with persistence disabled.
 
-CI mounts the final x64 DMG read-only and runs `file` and `lipo -archs` on its launcher, bundled `libjvm.dylib`, every loose `.dylib`/`.jnilib` and every such library inside packaged JARs. It rejects any architecture other than x86_64. Packaging still uses the existing DMG artwork and layout task and publishes `metrolist-desktop-macos-x64-<version>.dmg`.
+CI mounts the final x64 DMG read-only and runs `file` and `lipo -archs` on its launcher, bundled `libjvm.dylib`, every loose `.dylib`/`.jnilib` and every such library inside packaged JARs. The launcher, runtime and loose libraries must contain only x86_64. A JAR may retain an arm64 native in an explicit architecture folder only when the same JAR contains the matching x64 path and that counterpart passes verification. Packaging still uses the existing DMG artwork and layout task and publishes `metrolist-desktop-macos-x64-<version>.dmg`.
 
 Set the repository variable `MACOS_X64_USE_INTEL_RUNNER=true` to restore `macos-15-intel` for tester and stable releases. The reusable workflow also accepts `x64-use-intel-runner`. [Manual desktop verification](desktop.md#macos-package-verification) offers the same fallback without publishing a release.
 
-No macOS build or hosted timing measurement ran locally. Compare cold and warm manual runs on both runners before claiming a speedup. Check the actual Finder layout and test launch, playback and login on an Intel Mac. Read-only Sentry searches found no unresolved rc8 reports for `macos`, `dylib` or `packaging`.
+This follow-up has no hosted timing result yet. Compare cold and warm manual runs on both runners before claiming a speedup. Check the actual Finder layout and test launch, playback and login on an Intel Mac. Read-only Sentry searches found no unresolved rc8 reports for `macos`, `dylib` or `packaging`.
 
 ## Local measurements
 

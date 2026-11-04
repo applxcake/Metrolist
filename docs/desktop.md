@@ -181,7 +181,7 @@ A ZIP-only launch without a registered Start-menu shortcut still lacks shell app
 
 ### macOS package verification
 
-CI builds the x64 DMG with Temurin 25 x64 under Rosetta on `blacksmith-6vcpu-macos-15`. The arm64 job keeps its native JDK and runner. The x64 job mounts the finished DMG read-only and checks the launcher, JRE and all bundled `.dylib`/`.jnilib` files, including JAR resources, with `file` and `lipo -archs`. Every checked binary must contain only x86_64. Packages remain unsigned and unnotarized.
+CI builds the x64 DMG on `blacksmith-6vcpu-macos-15`. Gradle, Kotlin compilation and ProGuard use native Temurin 25. The x64 job passes `-Pmetrolist.desktop.arch=x86_64` for target natives and `-Pmetrolist.desktop.javaHome=<x64 JDK>` for jlink, jpackage and the bundled runtime under Rosetta. The arm64 job keeps its native JDK and runner. The x64 job mounts the finished DMG read-only and checks the launcher, JRE and bundled `.dylib`/`.jnilib` files with `file` and `lipo -archs`. Checked binaries must contain only x86_64. JAR resources in explicit arm64 folders are allowed only when the same JAR has a matching x64 library that passes verification. Packages remain unsigned and unnotarized.
 
 `build-desktop.yml` supports manual verification. A manual run performs the usual Linux checks and builds both macOS DMGs as `verify-desktop-macos-arm64` and `verify-desktop-macos-x64` artifacts. It does not publish a release or upload Sentry source context. After the workflow change reaches the default branch and the selected ref is available remotely, run:
 

@@ -101,7 +101,7 @@ Repository checks run for shared catalog and translation-validator changes, iOS 
 
 `test_generate_android_strings.py` compiles the production task and source filters in an isolated Gradle build, then checks scanning, missing keys, XML escaping and stale output removal. It runs in Android debug CI. Set `GRADLE` to a wrapper executable when builds need a shared lock.
 
-`test_dmg_packaging.py` runs the production DMG task in an isolated Gradle build with mocked macOS tools. It checks both artwork updates, a single conversion cycle, and cleanup after tool and detach failures. Set `GRADLE` to a wrapper executable when builds need a shared lock. Verify the real Finder layout and volume icon on macOS before release.
+`test_dmg_packaging.py` runs the production DMG task in an isolated Gradle build with mocked macOS tools. It checks both artwork updates, a single conversion cycle, and cleanup after tool and detach failures. It also checks target selection and trimming of release JARs for native arm64 and x64 builds on a simulated Apple Silicon host. Set `GRADLE` to a wrapper executable when builds need a shared lock. Verify the real Finder layout and volume icon on macOS before release.
 
 The escape check rejects Android-only `\'` and `%%`, which Compose renders literally. The Weblate workflow and pruning are described in [strings.md](strings.md). Dictionary verification commands are in [japanese-romanization.md](japanese-romanization.md#verification).
 

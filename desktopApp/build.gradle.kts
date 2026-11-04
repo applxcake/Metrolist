@@ -8,6 +8,7 @@ import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import org.jetbrains.compose.desktop.application.tasks.AbstractProguardTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
 import java.io.OutputStream
@@ -26,8 +27,14 @@ import java.util.zip.ZipOutputStream
 val currentOperatingSystem =
     org.gradle.internal.os.OperatingSystem
         .current()
-val currentArchitecture = System.getProperty("os.arch").lowercase()
-val isArm64 = currentArchitecture.contains("aarch64") || currentArchitecture.contains("arm64")
+val targetArchitecture =
+    providers
+        .gradleProperty("metrolist.desktop.arch")
+        .orElse(System.getProperty("os.arch"))
+        .get()
+        .lowercase()
+require(targetArchitecture in setOf("aarch64", "arm64", "x86_64", "amd64")) { "Unsupported desktop architecture: $targetArchitecture" }
+val isArm64 = targetArchitecture.contains("aarch64") || targetArchitecture.contains("arm64")
 val platformClassifier =
     when {
         currentOperatingSystem.isWindows -> "win"
@@ -127,7 +134,7 @@ val platformSqliteJdbc =
         }
     }
 
-// JNA and WRY bundle natives for every OS. Release jars keep only this platform's, whatever
+// JNA and WRY bundle natives for every OS. Release jars keep only the target platform's, whatever
 // library versions resolved; ProGuard output feeds every release package.
 val jnaPlatform =
     when (platform) {
@@ -136,6 +143,7 @@ val jnaPlatform =
         else -> if (isArm64) "linux-aarch64" else "linux-x86-64"
     }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
+    inputs.property("desktopArchitecture", targetArchitecture)
     // Jar name prefix -> the only native directory to keep. JNA and WRY share platform names.
     val keptNatives =
         mapOf(
@@ -146,22 +154,43 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     doLast {
         val nativeExtensions = setOf("so", "dll", "dylib", "jnilib")
         outputFiles.asFileTree.matching { include("*.jar") }.forEach { jar ->
-            val keep = keptNatives.entries.firstOrNull { jar.name.startsWith(it.key) }?.value ?: return@forEach
+            val isSkikoRuntime =
+                currentOperatingSystem.isMacOsX &&
+                    isArm64 != (System.getProperty("os.arch") in setOf("aarch64", "arm64")) &&
+                    jar.name.startsWith("skiko-") && jar.name.contains("-awt-runtime")
+            val keep = keptNatives.entries.firstOrNull { jar.name.startsWith(it.key) }?.value
+            if (keep == null && !isSkikoRuntime) return@forEach
+            val skikoPlatform = "macos-${if (isArm64) "arm64" else "x64"}"
             val stripped = File(jar.parentFile, "${jar.name}.tmp")
             ZipFile(jar).use { source ->
+                if (isSkikoRuntime) {
+                    check(source.getEntry("libskiko-$skikoPlatform.dylib")?.isDirectory == false) {
+                        "Skiko runtime is missing the $skikoPlatform native library"
+                    }
+                }
                 ZipOutputStream(stripped.outputStream().buffered()).use { destination ->
                     source
                         .entries()
                         .asSequence()
-                        .filter { it.name.substringAfterLast('.') !in nativeExtensions || it.name.startsWith(keep) }
-                        .forEach { entry ->
+                        .filter {
+                            if (isSkikoRuntime) {
+                                val nativeName = it.name.removeSuffix(".sha256")
+                                (nativeName.substringAfterLast('.') !in nativeExtensions && nativeName != "icudtl.dat") ||
+                                    it.name.contains(skikoPlatform)
+                            } else {
+                                it.name.substringAfterLast('.') !in nativeExtensions || it.name.startsWith(keep!!)
+                            }
+                        }.forEach { entry ->
                             destination.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
                             source.getInputStream(entry).use { it.copyTo(destination) }
                             destination.closeEntry()
                         }
                 }
             }
-            Files.move(stripped.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            // Compose filters skiko-* JARs by the daemon architecture; these natives already match the target.
+            val target = if (isSkikoRuntime) File(jar.parentFile, "metrolist-${jar.name}") else jar
+            Files.move(stripped.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            if (target != jar) jar.delete()
         }
     }
 }
@@ -650,7 +679,15 @@ compose.desktop {
 
         mainClass = "com.metrolist.desktop.MainKt"
         javaHome =
-            desktopJavaLauncher
+            providers.gradleProperty("metrolist.desktop.javaHome").orNull?.let { home ->
+                val release = Properties().apply { file("$home/release").inputStream().use(::load) }
+                val architecture = release.getProperty("OS_ARCH").trim('"')
+                val expectedArchitectures = if (isArm64) setOf("aarch64", "arm64") else setOf("x86_64", "amd64")
+                require(architecture in expectedArchitectures) {
+                    "Packaging JDK architecture $architecture does not match $targetArchitecture"
+                }
+                home
+            } ?: desktopJavaLauncher
                 .get()
                 .metadata.installationPath.asFile.absolutePath
         jvmArgs +=
@@ -778,6 +815,13 @@ val cdsCache =
     }
 // Compose assigns launcherJvmArgs while registering its tasks after project evaluation.
 afterEvaluate {
+    tasks.withType<AbstractProguardTask>().configureEach {
+        javaHome.set(
+            desktopJavaLauncher
+                .get()
+                .metadata.installationPath.asFile.absolutePath,
+        )
+    }
     tasks.withType<AbstractJPackageTask>().configureEach {
         if (name.startsWith("createReleaseDistributable") || name.startsWith("packageRelease")) {
             launcherJvmArgs.addAll(

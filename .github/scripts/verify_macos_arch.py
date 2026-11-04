@@ -15,6 +15,20 @@ def verify_binary(path, architecture, label):
         raise ValueError(f'{label}: expected only {architecture}, found {architectures}')
 
 
+def has_x64_counterpart(name, names):
+    parts = name.split('/')
+    for index, part in enumerate(parts[:-1]):
+        for arm in ('aarch64', 'arm64'):
+            for prefix in ('', 'darwin-', 'macos-', 'macosx-'):
+                if part != prefix + arm:
+                    continue
+                for x64 in ('x86_64', 'x86-64', 'x64', 'amd64'):
+                    counterpart = '/'.join([*parts[:index], prefix + x64, *parts[index + 1:]])
+                    if counterpart in names:
+                        return True
+    return False
+
+
 def verify_app(app, architecture):
     launcher = app / 'Contents/MacOS/Metrolist'
     if not launcher.is_file():
@@ -28,11 +42,15 @@ def verify_app(app, architecture):
     with tempfile.TemporaryDirectory(prefix='metrolist-macos-natives-') as directory:
         for jar in sorted(app.rglob('*.jar')):
             with zipfile.ZipFile(jar) as archive:
-                for entry in archive.infolist():
-                    if not entry.is_dir() and Path(entry.filename).suffix in ('.dylib', '.jnilib'):
-                        library = Path(directory) / ('native' + Path(entry.filename).suffix)
-                        library.write_bytes(archive.read(entry))
-                        verify_binary(library, architecture, f'{jar.relative_to(app)}!/{entry.filename}')
+                natives = [entry for entry in archive.infolist()
+                           if not entry.is_dir() and Path(entry.filename).suffix in ('.dylib', '.jnilib')]
+                names = {entry.filename for entry in natives}
+                for entry in natives:
+                    if architecture == 'x86_64' and has_x64_counterpart(entry.filename, names):
+                        continue
+                    library = Path(directory) / ('native' + Path(entry.filename).suffix)
+                    library.write_bytes(archive.read(entry))
+                    verify_binary(library, architecture, f'{jar.relative_to(app)}!/{entry.filename}')
 
 
 if __name__ == '__main__':

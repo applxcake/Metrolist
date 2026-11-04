@@ -46,7 +46,12 @@ val ffmpegVersion = "8.1.2-1.5.14"
 val javacppPlatform =
     System.getProperty("org.bytedeco.javacpp.platform") ?: run {
         val osName = System.getProperty("os.name").lowercase()
-        val osArch = System.getProperty("os.arch").lowercase()
+        val osArch =
+            providers
+                .gradleProperty("metrolist.desktop.arch")
+                .orElse(System.getProperty("os.arch"))
+                .get()
+                .lowercase()
         when {
             osName.contains("mac") -> if (osArch == "aarch64" || osArch == "arm64") "macosx-arm64" else "macosx-x86_64"
             osName.contains("win") -> "windows-x86_64"
