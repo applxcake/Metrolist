@@ -80,9 +80,9 @@ Standard Material 3 controls and compact progress indicators are not inherently 
 
 ## Verification
 
-The combined Gradle run passed Android debug assembly, Android lint, Android app/shared host tests, desktop build/tests, shared desktop/server tests, the Android/shared/protobuf ktlint checks, and Kotlin compilation for both iOS ARM64 targets. Desktop build includes its ktlint checks. Test reports recorded 4,138 passed and 6 skipped, with no failures. Android lint reported 34 warnings and 5 hints after baseline filtering.
+The earlier review's combined Gradle run passed Android debug assembly, Android lint, Android app/shared host tests, desktop build/tests, shared desktop/server tests, the Android/shared/protobuf ktlint checks, and Kotlin compilation for both iOS ARM64 targets. Desktop build includes its ktlint checks. Test reports recorded 4,138 passed and 6 skipped, with no failures. Android lint reported 34 warnings and 5 hints after baseline filtering.
 
-The Expressive component pass was verified with the same Gradle run plus Kotlin compilation for both iOS ARM64 targets; it passed with the same lint counts and no test failures. It was not rendered on a device.
+The earlier Expressive component pass was verified with the same Gradle run plus Kotlin compilation for both iOS ARM64 targets; it passed with the same lint counts and no test failures. It was not rendered on a device.
 
 Changed Kotlin was formatted with `ktlint --format`. The Compose resource escape check, documentation relative-link check and `git diff --check` passed.
 

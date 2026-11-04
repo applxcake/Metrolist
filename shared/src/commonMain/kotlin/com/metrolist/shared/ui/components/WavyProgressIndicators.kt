@@ -75,16 +75,10 @@ fun LoadingScreen(
     label: String = stringResource(Res.string.loading),
 ) {
     Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .semantics(mergeDescendants = true) {
-                    contentDescription = label
-                    liveRegion = LiveRegionMode.Polite
-                },
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        ContainedLoadingIndicator()
+        ContainedLoadingIndicator(label = label)
     }
 }
 
