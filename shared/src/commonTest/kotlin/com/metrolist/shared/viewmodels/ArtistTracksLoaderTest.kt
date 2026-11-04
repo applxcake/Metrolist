@@ -2,6 +2,7 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.viewmodels.ArtistViewModel.ArtistUiState
@@ -29,6 +30,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ArtistTracksLoaderTest {
@@ -54,7 +56,8 @@ class ArtistTracksLoaderTest {
             try {
                 val song = SongItem("song", "Displayed title", null, emptyList(), null)
                 val known = song.copy(id = "known", duration = 45)
-                val sections = mapOf("Songs" to listOf(song, known), "Videos" to listOf(song))
+                val otherSongs = listOf(known)
+                val sections = mapOf("Songs" to listOf(song, known), "Videos" to listOf(song), "Other" to otherSongs)
                 val state = MutableStateFlow(ArtistUiState(sections = sections, unfilteredSections = sections))
                 val repository = YouTubeRepository(InnerTube(client))
                 val loader = ArtistTracksLoader("artist", scope, state) { repository }
@@ -70,7 +73,8 @@ class ArtistTracksLoaderTest {
                     assertEquals(200L, updated.duration)
                     assertEquals("Displayed title", updated.title)
                 }
-                assertEquals(
+                assertSame(otherSongs, state.value.sections.getValue("Other"))
+                assertSame(
                     known,
                     state.value.sections
                         .getValue("Songs")
@@ -81,6 +85,31 @@ class ArtistTracksLoaderTest {
                 client.close()
             }
         }
+
+    @Test
+    fun durationUpdatesPreserveUnchangedSectionsAndUnknownResponses() {
+        val song = SongItem("song", "Title", null, emptyList(), null)
+        val known = song.copy(id = "known", duration = 45)
+        val album = AlbumItem("song", "Album", null, emptyList())
+        val albums = listOf(album)
+        val sections = mapOf("Songs" to listOf(song, known), "Albums" to albums)
+        assertSame(sections, updateArtistSongDurations(sections, emptyMap()))
+        assertSame(sections, updateArtistSongDurations(sections, mapOf("missing" to 90, "known" to 45)))
+        val updated = updateArtistSongDurations(sections, mapOf("song" to 200))
+        assertSame(albums, updated.getValue("Albums"))
+        assertSame(known, updated.getValue("Songs").last())
+        assertEquals(song.copy(duration = 200), updated.getValue("Songs").first())
+    }
+
+    @Test
+    fun loadedDurationsStillApplyTheShortSongFilter() {
+        val song = SongItem("song", "Title", null, emptyList(), null)
+        Settings.shared.hideShortSongs = true
+        Settings.shared.minimumSongDurationSeconds = 60
+        val sections = mapOf("Songs" to listOf(song))
+        assertEquals(sections, visibleArtistSections(sections, "artist"))
+        assertTrue(visibleArtistSections(updateArtistSongDurations(sections, mapOf("song" to 30)), "artist").isEmpty())
+    }
 
     @Test
     fun resetDiscardsInFlightMetadataFromThePreviousPage() =

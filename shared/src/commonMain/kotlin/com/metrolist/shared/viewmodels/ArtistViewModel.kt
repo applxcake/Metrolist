@@ -263,7 +263,7 @@ class ArtistViewModel(
         val appleMusicVideoUrl: String? = null,
         val isAppleMusicImageLookupComplete: Boolean = false,
     ) {
-        val loadableSections: Set<String> get() =
+        val loadableSections: Set<String> =
             sectionBrowseIds.keys.filterTo(mutableSetOf()) { title ->
                 sectionBrowseIds[title]?.first != null && (title !in sectionContinuations || sectionContinuations[title] != null)
             }

@@ -86,16 +86,13 @@ fun ArtistScreenHost() {
                     }
                 }
         }
-    val displayArtist =
-        artist?.copy(
-            banner = banner,
-            thumbnail =
-                artist.thumbnail.takeUnless {
-                    ArtistState.artistBannerSource == ArtistSource.ITUNES &&
-                        Settings.shared.enableAppleMusicArtistImages &&
-                        (!ArtistState.isAppleMusicImageLookupComplete || ArtistState.appleMusicArtworkUrl != null)
-                },
-        )
+    val thumbnail =
+        artist?.thumbnail.takeUnless {
+            ArtistState.artistBannerSource == ArtistSource.ITUNES &&
+                Settings.shared.enableAppleMusicArtistImages &&
+                (!ArtistState.isAppleMusicImageLookupComplete || ArtistState.appleMusicArtworkUrl != null)
+        }
+    val displayArtist = remember(artist, banner, thumbnail) { artist?.copy(banner = banner, thumbnail = thumbnail) }
     val listState = artist?.let { HomeState.rememberListState("artist_${it.id}") }
     val artistId = artist?.id
     val lastFmCache = LastFmArtistCache.shared

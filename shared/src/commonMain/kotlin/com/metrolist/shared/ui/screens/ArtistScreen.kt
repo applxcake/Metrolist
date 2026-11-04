@@ -63,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -388,6 +389,10 @@ private fun ArtistScreenContent(
     onAboutClick: (() -> Unit)? = null,
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
 ) {
+    val page = remember(sections, sectionBrowseIds) { ArtistPageResult(sections, sectionBrowseIds) }
+    val topTracksSection = remember(page) { page.topTracksSection }
+    val videoSections = remember(page) { page.videoSections }
+    val librarySection = remember(page) { page.librarySection }
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
@@ -403,7 +408,7 @@ private fun ArtistScreenContent(
             modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
             contentPadding = contentPadding,
         ) {
-            item(key = "artist_header") {
+            item(key = "artist_header", contentType = "header") {
                 ArtistHeader(
                     artist = artist,
                     isWide = isWide,
@@ -427,6 +432,9 @@ private fun ArtistScreenContent(
             }
 
             renderArtistSections(
+                topTracksSection = topTracksSection,
+                videoSections = videoSections,
+                librarySection = librarySection,
                 currentSongId = currentSongId,
                 isPlaying = isPlaying,
                 onItemsVisible = onItemsVisible,
@@ -446,7 +454,7 @@ private fun ArtistScreenContent(
                 about =
                     onAboutClick?.let { onClick ->
                         {
-                            item(key = "artist_about") {
+                            item(key = "artist_about", contentType = "about") {
                                 ArtistAboutCard(
                                     artist = artist,
                                     description = description,
@@ -460,7 +468,7 @@ private fun ArtistScreenContent(
                     },
             )
 
-            item(key = "artist_footer_space") { Spacer(Modifier.height(24.dp)) }
+            item(key = "artist_footer_space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
         }
         val density = LocalDensity.current
         val backButtonBottom = with(density) { 60.dp.roundToPx() } + headerWindowInsets.getTop(density)
@@ -484,6 +492,9 @@ private fun ArtistScreenContent(
 }
 
 private fun LazyListScope.renderArtistSections(
+    topTracksSection: String?,
+    videoSections: Set<String>,
+    librarySection: String?,
     currentSongId: String?,
     isPlaying: Boolean,
     onItemsVisible: ((List<YTItem>) -> Unit)?,
@@ -502,17 +513,14 @@ private fun LazyListScope.renderArtistSections(
     isMedium: Boolean = false,
     about: (LazyListScope.() -> Unit)? = null,
 ) {
-    val page = ArtistPageResult(sections, sectionBrowseIds)
-    val topTracksSection = page.topTracksSection
-    val videoSections = page.videoSections
     // "From your library" opens the library-artist page (MPLA browse ID); About sits above it, or last without it.
-    val aboutBefore = page.librarySection
+    val aboutBefore = librarySection
     sections.forEach { (title, items) ->
         if (title == aboutBefore) about?.invoke(this)
         if (items.isNotEmpty() && title != "header") {
             val browseTarget = sectionBrowseIds[title]
             val browseId = browseTarget?.first
-            item(key = "section_$title") {
+            item(key = "section_$title", contentType = "section") {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(modifier = Modifier.widthIn(max = 1400.dp).fillMaxWidth().padding(top = 15.dp)) {
                         val sectionTitle =
@@ -544,7 +552,7 @@ private fun LazyListScope.renderArtistSections(
                             isLatestRelease = title == "latest_release",
                             songRows = if (title == topTracksSection) 5 else 4,
                             isTopTracks = title == topTracksSection,
-                            isLibrary = title == page.librarySection,
+                            isLibrary = title == librarySection,
                             isVideo = title in videoSections,
                             onItemsVisible = onItemsVisible,
                             continuationContent =
@@ -688,18 +696,18 @@ private fun ArtistHeaderImage(
                     .widthIn(max = 1400.dp)
                     .fillMaxHeight()
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush =
-                                Brush.horizontalGradient(
-                                    0f to Color.Black,
-                                    0.12f to Color.Transparent,
-                                    0.88f to Color.Transparent,
-                                    1f to Color.Black,
-                                ),
-                            blendMode = BlendMode.DstOut,
-                        )
+                    .drawWithCache {
+                        val edgeMask =
+                            Brush.horizontalGradient(
+                                0f to Color.Black,
+                                0.12f to Color.Transparent,
+                                0.88f to Color.Transparent,
+                                1f to Color.Black,
+                            )
+                        onDrawWithContent {
+                            drawContent()
+                            drawRect(brush = edgeMask, blendMode = BlendMode.DstOut)
+                        }
                     },
         ) {
             AsyncImage(
@@ -1056,11 +1064,15 @@ private fun ArtistSectionContent(
     val isSpacious = isWide || isMedium
     val horizontalPadding = if (isWide) 24.dp else 16.dp
     val showReleaseType =
-        items
-            .filterIsInstance<AlbumItem>()
-            .mapNotNull { it.type }
-            .distinct()
-            .size > 1
+        remember(items) {
+            items
+                .filterIsInstance<AlbumItem>()
+                .mapNotNull { it.type }
+                .distinct()
+                .size > 1
+        }
+    val isVideoShelf = remember(items, isVideo) { items.isVideoShelf(allowUntypedSongs = isVideo) }
+    val isSongShelf = remember(items) { items.all { it is SongItem } }
     val release = (items.singleOrNull() as? AlbumItem)?.takeIf { isLatestRelease }
     if (release != null) {
         val menuLabel = stringResource(Res.string.more_options)
@@ -1126,7 +1138,7 @@ private fun ArtistSectionContent(
                 }
             }
         }
-    } else if (items.isVideoShelf(allowUntypedSongs = isVideo)) {
+    } else if (isVideoShelf) {
         VideoShelf(
             items = items,
             onItemClick = onItemClick,
@@ -1165,45 +1177,26 @@ private fun ArtistSectionContent(
                     artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
                     carouselItemDrawInfo = carouselItemDrawInfo,
                     isCurrent = item.id == currentSongId,
-                    isPlaying = isPlaying,
+                    isPlaying = isPlaying && item.id == currentSongId,
                     clickableMetadata = isSpacious,
                 )
             }
         }
-    } else if (!isVideo && items.all { it is SongItem }) {
-        @Composable
-        fun SongRows(songs: List<YTItem>) {
-            LaunchedEffect(songs.map { it.id to (it as? SongItem)?.duration }) { onItemsVisible?.invoke(songs) }
-            Column {
-                songs.forEach { item ->
-                    if (isWide) {
-                        val song = item as SongItem
-                        ArtistSongListItem(
-                            song = song,
-                            isCurrent = song.id == currentSongId,
-                            isPlaying = isPlaying,
-                            isLiked = isSongLiked?.invoke(song.id) == true,
-                            onClick = { onItemClick(song) },
-                            onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
-                            onMenuClick = { onItemLongClick(song) },
-                        )
-                    } else {
-                        YTListItem(
-                            item = item,
-                            onClick = { onItemClick(item) },
-                            onShowMenu = { onItemLongClick(item) },
-                            clickableMetadata = isSpacious,
-                            compactSongSubtitle = true,
-                            isCurrent = item.id == currentSongId,
-                            isPlaying = isPlaying,
-                        )
-                    }
-                }
-            }
-        }
+    } else if (!isVideo && isSongShelf) {
         if (isTopTracks) {
             Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
-                SongRows(items.take(5))
+                ArtistSongRows(
+                    songs = remember(items) { items.take(5) },
+                    isWide = isWide,
+                    isSpacious = isSpacious,
+                    currentSongId = currentSongId,
+                    isPlaying = isPlaying,
+                    onItemsVisible = onItemsVisible,
+                    onItemClick = onItemClick,
+                    onItemLongClick = onItemLongClick,
+                    isSongLiked = isSongLiked,
+                    onLikeSong = onLikeSong,
+                )
             }
         } else {
             val pages = remember(items, songRows) { items.chunked(songRows) }
@@ -1222,7 +1215,18 @@ private fun ArtistSectionContent(
                         continuationContent?.invoke()
                     }
                 } else {
-                    SongRows(pages[page])
+                    ArtistSongRows(
+                        songs = pages[page],
+                        isWide = isWide,
+                        isSpacious = isSpacious,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        onItemsVisible = onItemsVisible,
+                        onItemClick = onItemClick,
+                        onItemLongClick = onItemLongClick,
+                        isSongLiked = isSongLiked,
+                        onLikeSong = onLikeSong,
+                    )
                 }
             }
         }
@@ -1276,7 +1280,7 @@ private fun ArtistSectionContent(
                         onAlbumPlay = onPlayItem?.let { play -> { play(item) } }.takeIf { item is AlbumItem },
                         contentPadding = 0.dp,
                         isCurrent = item is SongItem && item.id == currentSongId,
-                        isPlaying = isPlaying,
+                        isPlaying = isPlaying && item.id == currentSongId,
                         subtitleOverride =
                             when (item) {
                                 is AlbumItem -> {
@@ -1301,6 +1305,50 @@ private fun ArtistSectionContent(
                                 }
                             },
                         clickableMetadata = isSpacious,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistSongRows(
+    songs: List<YTItem>,
+    isWide: Boolean,
+    isSpacious: Boolean,
+    currentSongId: String?,
+    isPlaying: Boolean,
+    onItemsVisible: ((List<YTItem>) -> Unit)?,
+    onItemClick: (YTItem) -> Unit,
+    onItemLongClick: (YTItem) -> Unit,
+    isSongLiked: ((String) -> Boolean)?,
+    onLikeSong: ((SongItem) -> Unit)?,
+) {
+    LaunchedEffect(songs) { onItemsVisible?.invoke(songs) }
+    Column {
+        songs.forEachIndexed { index, item ->
+            key(item.id, index) {
+                if (isWide) {
+                    val song = item as SongItem
+                    ArtistSongListItem(
+                        song = song,
+                        isCurrent = song.id == currentSongId,
+                        isPlaying = isPlaying && song.id == currentSongId,
+                        isLiked = isSongLiked?.invoke(song.id) == true,
+                        onClick = { onItemClick(song) },
+                        onLikeClick = onLikeSong?.let { onLike -> { onLike(song) } },
+                        onMenuClick = { onItemLongClick(song) },
+                    )
+                } else {
+                    YTListItem(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onShowMenu = { onItemLongClick(item) },
+                        clickableMetadata = isSpacious,
+                        compactSongSubtitle = true,
+                        isCurrent = item.id == currentSongId,
+                        isPlaying = isPlaying && item.id == currentSongId,
                     )
                 }
             }

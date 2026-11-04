@@ -136,7 +136,7 @@ object BlockedContent {
     fun filterItems(
         items: List<YTItem>,
         snapshot: SongBlockSnapshot = snapshot(),
-    ): List<YTItem> = items.filterNot { isBlocked(it, snapshot) }
+    ): List<YTItem> = items.filterNot { isBlocked(it, snapshot) }.let { if (it.size == items.size) items else it }
 
     suspend fun refreshAiSlopBlocklist(force: Boolean = false) {
         AiSlopBlocklist.refresh(force)
