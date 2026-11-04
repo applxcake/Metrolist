@@ -97,7 +97,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.constants.currentGridThumbnailHeight
+import com.metrolist.shared.constants.CarouselItemCornerRadius
+import com.metrolist.shared.constants.CarouselItemSize
+import com.metrolist.shared.constants.CarouselItemSpacing
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
 import com.metrolist.shared.generated.resources.action_like
@@ -1145,8 +1147,8 @@ private fun ArtistSectionContent(
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
         HorizontalMultiBrowseCarousel(
             state = carouselState,
-            preferredItemWidth = if (isSpacious) 200.dp else 160.dp,
-            itemSpacing = 12.dp,
+            preferredItemWidth = CarouselItemSize,
+            itemSpacing = CarouselItemSpacing,
             contentPadding = PaddingValues(0.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
         ) { index ->
@@ -1165,7 +1167,7 @@ private fun ArtistSectionContent(
                     onLongClick = { onItemLongClick(item) },
                     fillWidth = true,
                     squareArtwork = true,
-                    artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                    artworkModifier = Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)),
                     carouselItemDrawInfo = carouselItemDrawInfo,
                     isCurrent = item.id == currentSongId,
                     isPlaying = isPlaying && item.id == currentSongId,
@@ -1225,18 +1227,14 @@ private fun ArtistSectionContent(
         val imageSize =
             if (isVideo) {
                 if (isSpacious) 320.dp else 280.dp
-            } else if (isWide) {
-                200.dp
-            } else if (isMedium) {
-                150.dp
             } else {
-                currentGridThumbnailHeight()
+                CarouselItemSize
             }
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
         HorizontalMultiBrowseCarousel(
             state = carouselState,
             preferredItemWidth = imageSize,
-            itemSpacing = 12.dp,
+            itemSpacing = if (isVideo) 12.dp else CarouselItemSpacing,
             contentPadding = PaddingValues(0.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding).carouselScroll(carouselState),
         ) { index ->
@@ -1266,7 +1264,7 @@ private fun ArtistSectionContent(
                         imageSize = imageSize,
                         fillWidth = true,
                         squareArtwork = true,
-                        artworkModifier = Modifier.maskClip(MaterialTheme.shapes.large),
+                        artworkModifier = Modifier.maskClip(RoundedCornerShape(CarouselItemCornerRadius)),
                         carouselItemDrawInfo = carouselItemDrawInfo,
                         onAlbumPlay = onPlayItem?.let { play -> { play(item) } }.takeIf { item is AlbumItem },
                         contentPadding = 0.dp,

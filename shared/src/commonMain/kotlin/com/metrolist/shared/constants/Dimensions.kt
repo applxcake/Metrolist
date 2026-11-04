@@ -31,6 +31,11 @@ val SpeedDialTargetItemSize = 160.dp
 /** Horizontal gap between grid cells and carousel items; the same everywhere so every cell has one size. */
 val GridTileSpacing = 6.dp
 
+/** Square items in horizontal carousels: size, gap and the corner radius of their clipping mask. */
+val CarouselItemSize = 115.dp
+val CarouselItemSpacing = 5.dp
+val CarouselItemCornerRadius = 12.dp
+
 /** Vertical gap between grid rows (leaves room for the title and subtitle under each cell). */
 val GridRowSpacing = 12.dp
 
