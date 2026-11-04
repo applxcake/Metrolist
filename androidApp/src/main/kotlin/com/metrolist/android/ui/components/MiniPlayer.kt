@@ -257,7 +257,8 @@ fun MiniPlayer(
     val isVideoViewerVisible by playerConnection.isVideoViewerVisible.collectAsState()
 
     if (currentSong == null) return
-    val song = SongMetadataState.apply(currentSong!!)
+    val metadataRevision by SongMetadataState.revision.collectAsState()
+    val song = remember(currentSong, metadataRevision) { SongMetadataState.apply(currentSong!!) }
     val nextArtworkUrl by remember(crossfadeState, song.id) {
         derivedStateOf {
             val transition = crossfadeState.value ?: return@derivedStateOf null

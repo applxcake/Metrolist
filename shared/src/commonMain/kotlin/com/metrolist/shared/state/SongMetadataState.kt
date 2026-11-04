@@ -125,9 +125,9 @@ object SongMetadataState {
                     customTitle = song.customTitle.takeUnless { current.loaded },
                     customArtist = song.customArtist.takeUnless { current.loaded },
                 )
-        return song.withStoredMetadata(metadata).copy(
-            duration = song.duration?.takeIf { it > 0L } ?: current.durations[song.id],
-        )
+        val displayed = song.withStoredMetadata(metadata)
+        val duration = song.duration?.takeIf { it > 0L } ?: current.durations[song.id]
+        return if (displayed.duration == duration) displayed else displayed.copy(duration = duration)
     }
 }
 
@@ -173,12 +173,20 @@ internal fun SongItem.withStoredMetadata(metadata: SongDisplayMetadata): SongIte
 
 internal fun SongItem.withCustomMetadata(metadata: SongDisplayMetadata): SongItem {
     val artistName = metadata.customArtist?.takeIf(String::isNotBlank)
+    val title = metadata.customTitle?.takeIf(String::isNotBlank) ?: metadata.canonicalTitle
+    val artists =
+        artistName?.let { name ->
+            listOf(metadata.canonicalArtists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
+        } ?: metadata.canonicalArtists
+    if (this.title == title && this.artists == artists && customTitle == metadata.customTitle &&
+        customArtist == metadata.customArtist && canonicalTitle == metadata.canonicalTitle &&
+        canonicalArtists == metadata.canonicalArtists
+    ) {
+        return this
+    }
     return copy(
-        title = metadata.customTitle?.takeIf(String::isNotBlank) ?: metadata.canonicalTitle,
-        artists =
-            artistName?.let { name ->
-                listOf(metadata.canonicalArtists.firstOrNull()?.copy(name = name) ?: ArtistTiny(null, name))
-            } ?: metadata.canonicalArtists,
+        title = title,
+        artists = artists,
         customTitle = metadata.customTitle,
         customArtist = metadata.customArtist,
         canonicalTitle = metadata.canonicalTitle,

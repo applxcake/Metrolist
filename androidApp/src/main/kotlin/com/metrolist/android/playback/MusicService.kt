@@ -1146,6 +1146,7 @@ class MusicService :
                     now = Clock.System.now(),
                     action = decision.action,
                     currentResource = failedResource,
+                    failure = lastFailure,
                     videoId = videoId,
                     hints = hints,
                     sourceSong = song,
@@ -1179,6 +1180,7 @@ class MusicService :
                     recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             if (recovered) {
+                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo)
                 PlaybackEventLog.info(
                     kind = PlaybackEventKind.RECOVERY,
                     message = "Android playback recovered.",
@@ -1587,7 +1589,7 @@ class MusicService :
                         currentFailure.findMedia3HttpStatusCode() ?: currentFailure.findPlaybackHttpStatusCode()
                     val category =
                         httpStatusCode?.let(PlaybackFailureClassifier::fromHttpStatus)
-                            ?: PlaybackFailureClassifier.fromThrowable(currentFailure)
+                            ?: currentFailure.media3PlaybackFailureCategory()
                     val decision =
                         PlaybackRecoveryPolicy.decide(
                             category = category,
@@ -1625,6 +1627,7 @@ class MusicService :
                             now = Clock.System.now(),
                             action = action,
                             currentResource = resource,
+                            failure = currentFailure,
                             videoId = playbackSong.id,
                             hints = hints,
                             sourceSong = playbackSong,

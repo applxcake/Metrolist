@@ -1,10 +1,16 @@
 package com.metrolist.android.playback
 
 import android.os.Bundle
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.StuckPlayerException
+import androidx.media3.exoplayer.ExoPlaybackException
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.sabr.SabrBootstrap
+import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailure
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -27,10 +33,15 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [33])
 class AndroidPlaybackResourceRecoveryTest {
     private val now = Instant.fromEpochSeconds(1_000)
     private val current = PlaybackResource("song", "https://example.com/audio", emptyMap(), null, now + 6.hours)
@@ -146,6 +157,73 @@ class AndroidPlaybackResourceRecoveryTest {
                 assertSame(resource, result.resource)
                 assertEquals(budget, result.budget)
                 assertEquals(emptyList<String>(), resolver.calls)
+            }
+        }
+
+    @Test
+    fun videoDecoderFailureRetriesAudioWithoutResolvingAnotherStream() =
+        runBlocking {
+            val audio =
+                SabrBootstrap(
+                    videoId = song.id,
+                    serverAbrStreamingUrl = "https://example.com/sabr",
+                    videoPlaybackUstreamerConfig = byteArrayOf(1),
+                    clientName = 101,
+                    clientVersion = "test",
+                    audioFormat = SabrFormatId(251),
+                    discardVideoFormat = SabrFormatId(394),
+                    discardVideoHeight = 144,
+                    durationMs = 30_000L,
+                    contentLengthBytes = 1_000L,
+                    mimeType = "audio/webm",
+                )
+            val video = audio.copy(selectedVideoFormat = SabrFormatId(136))
+            for (resource in listOf(
+                current.copy(videoUrl = "https://example.com/video"),
+                current.copy(url = "sabr://song", sabrBootstrap = audio, sabrVideoBootstrap = video),
+                current.copy(videoUrl = current.url),
+            )) {
+                for (mime in listOf(MimeTypes.VIDEO_H264, MimeTypes.AUDIO_OPUS)) {
+                    val failure =
+                        ExoPlaybackException.createForRenderer(
+                            IllegalStateException("decoder failed"),
+                            "renderer",
+                            0,
+                            Format.Builder().setSampleMimeType(mime).build(),
+                            C.FORMAT_HANDLED,
+                            false,
+                            PlaybackException.ERROR_CODE_DECODING_FAILED,
+                        )
+                    val decision = PlaybackRecoveryPolicy.decide(failure.media3PlaybackFailureCategory(), budget, 0)
+                    val resolver = RecordingResolver()
+                    val recovered =
+                        recoverPlaybackResource(
+                            resolver,
+                            false,
+                            now,
+                            decision.action,
+                            resource,
+                            song.id,
+                            ContentHints(),
+                            song,
+                            decision.budget,
+                            failure = failure,
+                        )
+                    val result = requireNotNull(recovered.resource)
+                    assertTrue(resolver.calls.isEmpty())
+                    assertEquals(decision.budget, recovered.budget)
+                    if (mime == MimeTypes.VIDEO_H264) {
+                        assertFalse(result.hasVideo)
+                        assertEquals(resource.url, result.url)
+                        assertEquals(resource.headers, result.headers)
+                        assertEquals(resource.expiresAt, result.expiresAt)
+                        assertSame(resource.sabrBootstrap, result.sabrBootstrap)
+                        assertNull(result.sabrVideoBootstrap)
+                        assertNull(result.videoUrl)
+                    } else {
+                        assertSame(resource, result)
+                    }
+                }
             }
         }
 

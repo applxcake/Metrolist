@@ -1,5 +1,7 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.ExoPlaybackException
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackRecoveryAction
@@ -29,11 +31,30 @@ internal suspend fun recoverPlaybackResource(
     hints: ContentHints,
     sourceSong: SongItem,
     budget: PlaybackRecoveryBudget,
+    failure: Throwable? = null,
 ): RecoveryResourceResult {
     val localSong = sourceSong.isLocal || videoId.startsWith("local_")
     val failedLocalResource = !localSong && currentResource?.url?.let { it.startsWith("content://") || it.startsWith("file:") } == true
     if (action == PlaybackRecoveryAction.REBUILD_RENDERER || (!failedLocalResource && action == PlaybackRecoveryAction.RETRY_SAME_URL)) {
-        return RecoveryResourceResult(currentResource, budget)
+        val resource =
+            if (action == PlaybackRecoveryAction.REBUILD_RENDERER && currentResource?.hasVideo == true &&
+                failure?.isVideoRendererFailure() == true
+            ) {
+                currentResource.copy(
+                    videoUrl = null,
+                    videoWidth = null,
+                    videoHeight = null,
+                    videoMimeType = null,
+                    videoCodecs = null,
+                    videoBitrate = null,
+                    videoItag = null,
+                    videoContentLengthBytes = null,
+                    sabrVideoBootstrap = null,
+                )
+            } else {
+                currentResource
+            }
+        return RecoveryResourceResult(resource, budget)
     }
     if (budget.requestsRemaining <= 0) return RecoveryResourceResult(null, budget)
 
@@ -73,3 +94,8 @@ internal suspend fun recoverPlaybackResource(
         )
     }
 }
+
+private fun Throwable.isVideoRendererFailure(): Boolean =
+    generateSequence(this) { it.cause }
+        .filterIsInstance<ExoPlaybackException>()
+        .any { it.type == ExoPlaybackException.TYPE_RENDERER && MimeTypes.isVideo(it.rendererFormat?.sampleMimeType) }

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertSame
 
 class SongMetadataStateTest {
     @Test
@@ -37,6 +39,46 @@ class SongMetadataStateTest {
             )
             assertEquals(emptyMap(), emissions[3])
         }
+
+    @Test
+    fun unchangedMetadataReusesSongsAcrossRepeatedQueueRefreshes() {
+        for (customArtist in listOf(null, "Edited artist")) {
+            val metadata =
+                SongDisplayMetadata(
+                    canonicalTitle = "Title",
+                    canonicalArtists = listOf(ArtistTiny("artist", "Artist")),
+                    customTitle = "Edited title",
+                    customArtist = customArtist,
+                )
+            val songs =
+                List(1_000) { index ->
+                    SongItem("song-$index", "Title", null, metadata.canonicalArtists, null, duration = 120L)
+                        .withCustomMetadata(metadata)
+                }
+            repeat(10) {
+                for (song in songs) {
+                    assertSame(song, song.withCustomMetadata(metadata))
+                    assertSame(song.artists, song.withCustomMetadata(metadata).artists)
+                }
+            }
+            val edited = songs.first().withCustomMetadata(metadata.copy(customTitle = "New title"))
+            assertNotSame(songs.first(), edited)
+            assertEquals("New title", edited.title)
+            assertEquals("Title", edited.canonicalTitle)
+            val cleared = edited.withCustomMetadata(metadata.copy(customTitle = null, customArtist = null))
+            assertEquals("Title", cleared.title)
+            assertEquals(metadata.canonicalArtists, cleared.artists)
+        }
+    }
+
+    @Test
+    fun unchangedDurationDoesNotCopyTheMetadataResult() {
+        val song = SongItem("song", "Title", null, listOf(ArtistTiny("artist", "Artist")), null, duration = 120L)
+        val displayed = SongMetadataState.apply(song)
+        assertEquals(120L, displayed.duration)
+        assertSame(displayed, SongMetadataState.apply(displayed))
+        assertEquals(null, SongMetadataState.apply(song.copy(duration = 0L)).duration)
+    }
 
     @Test
     fun clearedOverrideBridgesStaleItemWithoutMaskingNewMetadata() {

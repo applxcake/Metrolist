@@ -198,5 +198,54 @@ class HistoryViewModelTest {
             }
         }
 
+    @Test
+    fun overlappingPagesKeepOneRowPerHistoryId() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var entries = (1L..250L).map(::entry)
+                val model =
+                    HistoryViewModel(
+                        { limit, offset, _, _, _ -> entries.drop(offset).take(limit) },
+                        { emptySet() },
+                        { _, _ -> },
+                        { _, _, _, _ -> },
+                        { false },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading }
+                entries = listOf(entry(251)) + entries
+                model.loadMore()
+                advanceUntilIdle()
+                model.uiState.first { it.entries.size == 199 }
+                assertEquals(
+                    (1L..199L).toList(),
+                    model.uiState.value.entries
+                        .map { it.id },
+                )
+                assertEquals(
+                    199,
+                    model.uiState.value.uiDisplayedEntries
+                        .map { it.id }
+                        .toSet()
+                        .size,
+                )
+                assertTrue(model.uiState.value.hasMore)
+
+                model.loadMore()
+                advanceUntilIdle()
+                model.uiState.first { !it.hasMore }
+                assertEquals(
+                    (1L..250L).toList(),
+                    model.uiState.value.entries
+                        .map { it.id },
+                )
+                assertEquals(250, model.uiState.value.uiDisplayedEntries.size)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     private fun entry(id: Long) = HistoryEntry(id, "song-$id", "Song", "", null, null, null, null, id, "LOCAL", "token")
 }
