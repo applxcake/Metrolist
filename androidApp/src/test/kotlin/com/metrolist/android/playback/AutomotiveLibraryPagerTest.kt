@@ -11,6 +11,16 @@ import org.junit.Before
 import org.junit.Test
 
 class AutomotiveLibraryPagerTest {
+    @Test
+    fun unavailableRowsDoNotEnterBrowsePagesOrLeavePagingGaps() =
+        runBlocking {
+            val songs = List(250) { SongItem("song-$it", "Song $it", null, emptyList(), null, isUnavailable = it < 150) }
+            val pager = AutomotiveLibraryPager { limit, offset -> songs.drop(offset).take(limit) }
+            assertEquals(songs.subList(150, 200), pager.page(0, 50, emptyList(), BlockedContent.snapshot()))
+            assertEquals(songs.subList(200, 250), pager.page(1, 50, emptyList(), BlockedContent.snapshot()))
+            assertEquals(emptyList<SongItem>(), pager.page(2, 50, emptyList(), BlockedContent.snapshot()))
+        }
+
     @Before
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))

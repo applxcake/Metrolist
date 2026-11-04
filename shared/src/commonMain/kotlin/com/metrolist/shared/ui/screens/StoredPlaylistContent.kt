@@ -220,7 +220,8 @@ fun StoredPlaylistContent(
                 } else {
                     displayedSongs
                 }
-            val queue = if (shuffle) complete.shuffled() else complete
+            val playable = complete.filterNot { it.isUnavailable }
+            val queue = if (shuffle) playable.shuffled() else playable
             (song ?: queue.firstOrNull())?.let { playback.play(it, queue) }
         }
     }
@@ -267,8 +268,8 @@ fun StoredPlaylistContent(
             SongSelectionControls(
                 selectedCount = selectedSongs.size,
                 selectedSongs = selectedSongs,
-                onPlay = { selectedSongs.firstOrNull()?.let { playback.play(it, selectedSongs) } },
-                onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playback.play(it, s) } } },
+                onPlay = { selectedSongs.firstOrNull { !it.isUnavailable }?.let { playback.play(it, selectedSongs) } },
+                onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull { !it.isUnavailable }?.let { playback.play(it, s) } } },
                 allSelected = selection.allSelected(displayedIds),
                 onDone = selection::exit,
                 onSelectAll = { selection.toggleAll(displayedIds) },

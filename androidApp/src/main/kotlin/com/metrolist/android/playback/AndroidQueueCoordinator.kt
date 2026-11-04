@@ -372,7 +372,7 @@ internal class AndroidQueueCoordinator(
                             return@launch
                         }
                         playlistPage = next
-                        val additions = BlockedContent.filterSongs(next.songs.drop(previous.songs.size))
+                        val additions = BlockedContent.filterPlayableSongs(next.songs.drop(previous.songs.size))
                         appendPlaylistSongs(additions)
                     } while (playlistPage?.hasMore == true &&
                         shouldLoadPlaylistPage(player.currentMediaItemIndex.value, player.songQueue.value.size)
@@ -386,7 +386,7 @@ internal class AndroidQueueCoordinator(
     }
 
     fun playMix(seed: SongItem) {
-        if (BlockedContent.isBlocked(seed)) return
+        if (seed.isUnavailable || BlockedContent.isBlocked(seed)) return
         val title = context.getString(R.string.song_mix_title, seed.title)
         val current = player.currentSong.value?.takeIf { it.id == seed.id }
         if (AndroidDeviceConnect.intercept(

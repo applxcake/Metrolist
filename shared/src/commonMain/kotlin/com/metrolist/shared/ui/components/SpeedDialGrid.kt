@@ -185,6 +185,7 @@ fun SpeedDialGrid(
                         .values
                         .flatten()
                         .filterIsInstance<SongItem>()
+                        .filterNot { it.isUnavailable }
                         .randomOrNull()
                 }
             if (seed != null) playbackController.startRadio(seed) else currentOnItemClick(currentItem)

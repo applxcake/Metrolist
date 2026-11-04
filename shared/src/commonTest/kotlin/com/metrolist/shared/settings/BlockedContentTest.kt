@@ -24,6 +24,21 @@ import kotlin.test.assertTrue
 
 class BlockedContentTest {
     @Test
+    fun unavailableRowsRemainVisibleWithoutContributingToContentFilterCounts() {
+        Settings.shared.hideVideoSongs = true
+        Settings.shared.explicitOnly = true
+        Settings.shared.blockedSongIds = "unavailable"
+        val unavailable = song("unavailable").copy(isUnavailable = true, musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+        val playable = song("playable").copy(isExplicit = true)
+        val hidden = song("hidden").copy(musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+        val songs = listOf(unavailable, hidden, playable)
+        assertEquals(listOf(unavailable, playable), BlockedContent.filterSongs(songs))
+        assertEquals(listOf(unavailable, playable), BlockedContent.filterItems(songs))
+        assertEquals(listOf(playable), BlockedContent.filterPlayableSongs(songs))
+        assertFalse(BlockedContent.isBlocked(unavailable))
+    }
+
+    @Test
     fun itemShelvesCanShareOneImmutableBlockSnapshot() {
         Settings.shared.blockedSongIds = "blocked"
         val snapshot = BlockedContent.snapshot()

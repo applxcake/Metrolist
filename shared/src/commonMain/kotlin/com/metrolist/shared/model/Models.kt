@@ -51,6 +51,7 @@ data class SongItem(
     val playlistLocalMappingId: Int? = null,
     val playbackPositionMs: Long? = null,
     val playbackProgressPercent: Int? = null,
+    val isUnavailable: Boolean = false,
 ) : YTItem()
 
 val SongItem.artworkExplicitness: Boolean?

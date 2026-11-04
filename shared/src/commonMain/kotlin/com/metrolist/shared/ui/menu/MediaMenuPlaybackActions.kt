@@ -13,13 +13,13 @@ class MediaMenuPlaybackActions(
     private val withSongs: ((List<SongItem>) -> Unit) -> Unit,
     private val resetArtistShuffle: Boolean = false,
 ) {
-    fun play() = withSongs { songs -> play(songs, shuffle = false) }
+    fun play() = withSongs { songs -> play(songs.filterNot { it.isUnavailable }, shuffle = false) }
 
-    fun shuffle() = withSongs { songs -> play(songs, shuffle = true) }
+    fun shuffle() = withSongs { songs -> play(songs.filterNot { it.isUnavailable }, shuffle = true) }
 
-    fun playNext() = withSongs { songs -> if (songs.isNotEmpty()) playback.playNext(songs) }
+    fun playNext() = withSongs { songs -> songs.filterNot { it.isUnavailable }.takeIf { it.isNotEmpty() }?.let(playback::playNext) }
 
-    fun addToQueue() = withSongs { songs -> if (songs.isNotEmpty()) playback.addToQueue(songs) }
+    fun addToQueue() = withSongs { songs -> songs.filterNot { it.isUnavailable }.takeIf { it.isNotEmpty() }?.let(playback::addToQueue) }
 
     private fun play(
         songs: List<SongItem>,

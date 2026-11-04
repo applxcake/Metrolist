@@ -2086,12 +2086,12 @@ object PlayerState {
     ) {
         val startSong = songs.getOrNull(startIndex)
         val blocked = BlockedContent.snapshot()
-        val filteredSongs = songs.filterNot(blocked::isBlocked)
+        val filteredSongs = BlockedContent.filterPlayableSongs(songs, blocked)
         if (filteredSongs.isEmpty()) return
         pendingResumePosition = null
         val adjustedStartIndex =
-            if (startSong != null && !blocked.isBlocked(startSong)) {
-                songs.take(startIndex).count { !blocked.isBlocked(it) }
+            if (startSong != null && !startSong.isUnavailable && !blocked.isBlocked(startSong)) {
+                songs.take(startIndex).count { !it.isUnavailable && !blocked.isBlocked(it) }
             } else {
                 startIndex.coerceIn(0, filteredSongs.lastIndex)
             }
@@ -2239,7 +2239,7 @@ object PlayerState {
     // Related songs for expanded player
     private val related =
         DesktopRelatedSongs(scope, { currentTrack?.id }) {
-            BlockedContent.filterSongs(GlobalYouTubeRepository.instance.startRadio(it)).drop(1).take(25)
+            BlockedContent.filterPlayableSongs(GlobalYouTubeRepository.instance.startRadio(it)).drop(1).take(25)
         }
     var relatedSongs: List<SongItem>
         get() = related.songs
@@ -2471,6 +2471,11 @@ object PlayerState {
         list: List<SongItem>? = null,
         songsOnly: Boolean = false,
     ) {
+        if (track.isUnavailable) return
+        if (list?.any { it.isUnavailable } == true) {
+            playTrack(track, list.filterNot { it.isUnavailable }, songsOnly)
+            return
+        }
         val songs = list?.takeIf { it.isNotEmpty() } ?: listOf(track)
         val index = songs.indexOfQueueOccurrence(track).coerceAtLeast(0)
         val action = if (list === queue.items.value) DcPlaybackAction.SELECT else DcPlaybackAction.REPLACE_QUEUE
@@ -3144,11 +3149,11 @@ object PlayerState {
     }
 
     fun addToQueue(songs: List<SongItem>) {
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.ADD, songs = BlockedContent.filterSongs(songs)))) return
+        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.ADD, songs = BlockedContent.filterPlayableSongs(songs)))) return
         // Guests in Listen Together cannot modify queue
         if (isListenTogetherGuest()) return
 
-        val filteredSongs = BlockedContent.filterSongs(songs)
+        val filteredSongs = BlockedContent.filterPlayableSongs(songs)
         if (filteredSongs.isEmpty()) return
 
         enqueueSongs(filteredSongs, playNext = false)
@@ -3246,11 +3251,16 @@ object PlayerState {
     fun fetchRelated(videoId: String) = related.fetch(videoId)
 
     fun playNext(songs: List<SongItem>) {
-        if (deviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY_NEXT, songs = BlockedContent.filterSongs(songs)))) return
+        if (deviceConnect.intercept(
+                DcPlaybackCommand(DcPlaybackAction.PLAY_NEXT, songs = BlockedContent.filterPlayableSongs(songs)),
+            )
+        ) {
+            return
+        }
         // Guests in Listen Together cannot modify queue
         if (isListenTogetherGuest()) return
 
-        val filteredSongs = BlockedContent.filterSongs(songs)
+        val filteredSongs = BlockedContent.filterPlayableSongs(songs)
         if (filteredSongs.isEmpty()) return
 
         enqueueSongs(filteredSongs, playNext = true)
@@ -3445,7 +3455,7 @@ object PlayerState {
         initialRecommendationsGeneration = null
         val blocked = BlockedContent.snapshot()
         val existing = queue.items.value.mapTo(mutableSetOf()) { it.id }
-        val additions = songs.filter { !blocked.isBlocked(it) && existing.add(it.id) }
+        val additions = songs.filter { !it.isUnavailable && !blocked.isBlocked(it) && existing.add(it.id) }
         if (additions.isNotEmpty()) {
             queue.addToQueue(additions)
             recommendationHistory.remember(additions)
@@ -3840,7 +3850,7 @@ object PlayerState {
             .takeUnless { it == PlaybackClientCatalog.AUTOMATIC_ID }
             ?.takeIf(PlaybackClientCatalog::isDevtoolsOverrideAllowed)
 
-    private fun isSongBlocked(song: SongItem): Boolean = BlockedContent.isBlocked(song)
+    private fun isSongBlocked(song: SongItem): Boolean = song.isUnavailable || BlockedContent.isBlocked(song)
 
     private fun autoSkipBlockedSong(songId: String) {
         val currentIsBlocked = currentTrack?.id == songId && currentTrack?.let(::isSongBlocked) == true

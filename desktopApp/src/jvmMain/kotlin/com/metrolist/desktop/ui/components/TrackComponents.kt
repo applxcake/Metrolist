@@ -254,6 +254,7 @@ fun YTListItem(
     onDeletePlaylist: ((PlaylistItem) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val enabled = (item as? SongItem)?.isUnavailable != true
     val shape = if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(ThumbnailCornerRadius)
     val contextMenu = rememberCursorContextMenuState()
     val hoverIS = remember { MutableInteractionSource() }
@@ -263,11 +264,13 @@ fun YTListItem(
     val iconAlpha by animateFloatAsState(if (showActions) 1f else 0f, label = "iconAlpha")
 
     val finalOnClick = {
-        when (item) {
-            is ArtistItem -> ArtistState.fetchArtistData(item.id)
-            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
-            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-            else -> onClick()
+        if (enabled) {
+            when (item) {
+                is ArtistItem -> ArtistState.fetchArtistData(item.id)
+                is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+                is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
+                else -> onClick()
+            }
         }
     }
 
@@ -300,6 +303,7 @@ fun YTListItem(
                 modifier
                     .fillMaxWidth()
                     .height(ListItemHeight)
+                    .alpha(if (enabled) 1f else 0.38f)
                     .clip(RoundedCornerShape(8.dp))
                     .hoverable(hoverIS)
                     .clickable(
@@ -320,7 +324,7 @@ fun YTListItem(
                     }
                 }
 
-                if (!isCurrentTrack && item is SongItem) {
+                if (enabled && !isCurrentTrack && item is SongItem) {
                     Box(
                         modifier =
                             Modifier

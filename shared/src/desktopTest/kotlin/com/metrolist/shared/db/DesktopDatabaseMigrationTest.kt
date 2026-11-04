@@ -25,7 +25,7 @@ class DesktopDatabaseMigrationTest {
         runBlocking {
             val directory = createTempDirectory("database-migration").toFile()
             try {
-                listOf(47, 52, 55, 56, 57, 58, 59).forEach { version ->
+                listOf(47, 52, 55, 56, 57, 58, 59, 60).forEach { version ->
                     val file = File(directory, "library-$version.db")
                     createLibrary(file, version)
                     val database = getDesktopDatabaseBuilder(file).build()
@@ -46,6 +46,13 @@ class DesktopDatabaseMigrationTest {
                                 .playlistSongs("playlist")
                                 .first()
                                 .map { it.song.id },
+                        )
+                        assertFalse(
+                            database
+                                .dao()
+                                .song("song")
+                                .first()!!
+                                .song.isUnavailable,
                         )
                         assertEquals(1, database.dao().eventCount().first())
                         assertTrue(database.pendingScrobbleDao().all().isEmpty())

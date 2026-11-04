@@ -345,7 +345,7 @@ class MediaSessionPlayer(
     private val mediaItemResolver: (MediaItem) -> SongItem? = { null },
     currentArtworkUri: (String?) -> Uri? = artworkUri,
     private val automotivePlaybackRequestGate: AutomotivePlaybackRequestGate? = null,
-    private val isAutomotiveSongBlocked: (SongItem) -> Boolean = BlockedContent::isBlocked,
+    private val isAutomotiveSongBlocked: (SongItem) -> Boolean = { it.isUnavailable || BlockedContent.isBlocked(it) },
     private val isDeviceConnectFollowing: () -> Boolean = { false },
     private val deviceConnectInterceptor: (DcPlaybackCommand, MusicQueueSnapshot?) -> Boolean = { _, _ -> false },
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),

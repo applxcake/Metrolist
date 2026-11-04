@@ -97,9 +97,10 @@ interface CacheDao {
         """
         SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
         JOIN playlist_song_map m ON m.playlistId = p.id
+        JOIN song s ON s.id = m.songId
         LEFT JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
         GROUP BY p.id
-        HAVING COUNT(*) = COUNT(c.songId)
+        HAVING COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
           AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
         UNION
         SELECT 'album:' || a.id FROM album a
@@ -113,7 +114,8 @@ interface CacheDao {
         JOIN song s ON s.id = tracks.songId
         LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
         GROUP BY a.id
-        HAVING a.songCount > 0 AND COUNT(c.songId) >= a.songCount AND COUNT(*) = COUNT(c.songId)
+        HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
+            AND COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
         """,
     )
     fun downloadedCollectionKeys(): Flow<List<String>>
@@ -132,8 +134,9 @@ interface CacheDao {
                 """
                 SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
                 JOIN playlist_song_map m ON m.playlistId = p.id
+                JOIN song s ON s.id = m.songId
                 GROUP BY p.id
-                HAVING COUNT(*) = SUM(m.songId IN ($available))
+                HAVING COUNT(*) = SUM(s.isUnavailable OR m.songId IN ($available)) AND SUM(NOT s.isUnavailable) > 0
                   AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
                 UNION
                 SELECT 'album:' || a.id FROM album a
@@ -146,7 +149,7 @@ interface CacheDao {
                 ) tracks ON tracks.albumId = a.id
                 JOIN song s ON s.id = tracks.songId
                 GROUP BY a.id
-                HAVING a.songCount > 0 AND COUNT(*) >= a.songCount AND COUNT(*) = SUM(s.id IN ($available))
+                HAVING a.songCount > 0 AND COUNT(*) >= a.songCount AND COUNT(*) = SUM(s.isUnavailable OR s.id IN ($available)) AND SUM(NOT s.isUnavailable) > 0
                 """.trimIndent(),
             ),
         )
@@ -156,10 +159,11 @@ interface CacheDao {
         """
         SELECT EXISTS(
             SELECT p.id FROM playlist p JOIN playlist_song_map m ON m.playlistId = p.id
+            JOIN song s ON s.id = m.songId
             LEFT JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
             WHERE p.id = :id OR p.browseId = :id OR p.browseId = 'VL' || :id
             GROUP BY p.id
-            HAVING COUNT(*) = COUNT(c.songId)
+            HAVING COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
             AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
         )
         """,
@@ -180,7 +184,8 @@ interface CacheDao {
             JOIN song s ON s.id = tracks.songId
             LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
             WHERE a.id = :id GROUP BY a.id
-            HAVING a.songCount > 0 AND COUNT(c.songId) >= a.songCount AND COUNT(*) = COUNT(c.songId)
+            HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
+            AND COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
         )
         """,
     )

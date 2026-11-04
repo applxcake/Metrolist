@@ -139,6 +139,7 @@ internal fun mergeHistorySong(
         isUploaded = base.isUploaded || played.isUploaded,
         isVideo = base.isVideo || played.isVideoSong,
         isEpisode = base.isEpisode || played.isPodcast,
+        isUnavailable = played.isUnavailable,
         uploadEntityId = base.uploadEntityId ?: played.uploadEntityId,
     )
 }

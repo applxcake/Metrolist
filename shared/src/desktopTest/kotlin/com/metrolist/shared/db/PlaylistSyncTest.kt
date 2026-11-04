@@ -40,6 +40,58 @@ import kotlin.test.assertTrue
 
 class PlaylistSyncTest {
     @Test
+    fun unavailableRowsRetainCachedMembershipCountsAndRemovalIds() =
+        runBlocking {
+            val path = Files.createTempFile("unavailable-playlist", ".db")
+            Files.delete(path)
+            val database = getDesktopDatabaseBuilder(path.toFile()).build()
+            try {
+                val songs =
+                    listOf(
+                        SongItem(
+                            "unavailable",
+                            "Private video",
+                            null,
+                            emptyList(),
+                            null,
+                            playlistSetVideoId = "private-row",
+                            isUnavailable = true,
+                        ),
+                        SongItem("playable", "Playable", null, emptyList(), null, playlistSetVideoId = "playable-row"),
+                    )
+                val playlist = PlaylistItem("PLtest", "Playlist", null, songCount = "2", isEditable = true)
+                database.cacheRemotePlaylist("PLtest", playlist, songs)
+                val cached = database.cachedRemotePlaylistSections("PLtest")!!
+                assertEquals(songs.map { it.playlistSetVideoId }, cached.playlistSongs().map { it.playlistSetVideoId })
+                assertEquals(listOf(true, false), cached.playlistSongs().map { it.isUnavailable })
+                assertEquals("2", (cached.getValue("header").single() as PlaylistItem).songCount)
+                assertEquals(2, database.dao().findPlaylistEntity("PLtest")!!.remoteSongCount)
+                assertFalse(database.dao().isPlaylistDownloaded("PLtest").first())
+                database.dao().upsert(
+                    CachedAudioEntity(
+                        songId = "playable",
+                        title = "Playable",
+                        artist = "",
+                        filePath = "/playable",
+                        fileSize = 10,
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "internal",
+                        kind = KIND_DOWNLOAD,
+                    ),
+                )
+                assertTrue(database.dao().isPlaylistDownloaded("PLtest").first())
+                assertEquals(listOf("playlist:PLtest"), database.dao().downloadedCollectionKeys(listOf("playable")).first())
+                database.cacheRemotePlaylist("PLtest", playlist, songs.map { it.copy(isUnavailable = false) })
+                assertTrue(database.cachedRemotePlaylistSections("PLtest")!!.playlistSongs().none { it.isUnavailable })
+                assertFalse(database.dao().isPlaylistDownloaded("PLtest").first())
+            } finally {
+                database.close()
+                Files.deleteIfExists(path)
+            }
+        }
+
+    @Test
     fun syncedPlaylistCompletesEveryPageBeforeReplacingStoredSongs() =
         runBlocking {
             val path = Files.createTempFile("synced-playlist-pages", ".db")

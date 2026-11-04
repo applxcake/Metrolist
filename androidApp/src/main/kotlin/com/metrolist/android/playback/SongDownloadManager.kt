@@ -614,7 +614,11 @@ private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
     downloadedIds: Set<String>,
-): List<SongItem> = songs.filter { !it.isLocal && it.id.isNotBlank() && it.id !in downloadedIds }.distinctBy(SongItem::id)
+): List<SongItem> =
+    songs
+        .filter {
+            !it.isUnavailable && !it.isLocal && it.id.isNotBlank() && it.id !in downloadedIds
+        }.distinctBy(SongItem::id)
 
 internal fun cancelDownloadQueue(
     queue: List<DownloadRequest>,
@@ -716,7 +720,7 @@ internal fun mergeDownloadQueue(
     val requests = queue.toMutableList()
     val indexes = mutableMapOf<String, Int>()
     requests.forEachIndexed { index, request -> indexes.putIfAbsent(request.song.id, index) }
-    songs.forEach { song ->
+    songs.filterNot { it.isUnavailable }.forEach { song ->
         val index = indexes[song.id]
         val request = DownloadRequest(song = song, enqueuedAt = enqueuedAt)
         if (index == null) {

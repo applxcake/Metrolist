@@ -1,5 +1,7 @@
 package com.metrolist.shared.api
 
+import com.metrolist.shared.api.YouTubeResponseParser.asArray
+import com.metrolist.shared.api.YouTubeResponseParser.asObject
 import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
 import com.metrolist.shared.api.YouTubeResponseParser.parseUploadedSongRenderer
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
@@ -92,13 +94,13 @@ internal object YouTubeItemParser {
 
     private fun parseRenderer(item: JsonObject): YTItem? {
         parseNavigationButton(item)?.let { return it }
-        if (item["onTap"]?.jsonObject?.watchEndpoint()?.string("videoId") != null &&
+        if (item["onTap"].asObject()?.watchEndpoint()?.string("videoId") != null &&
             item["title"] != null
         ) {
             parseMultiRow(item)?.let { return it }
         }
         if (item.containsKey("playbackProgress")) parseMultiRow(item)?.let { return it }
-        if (item["flexColumns"] != null) return parseResponsiveItem(item)
+        if (item["flexColumns"] != null || item["playlistItemData"] != null) return parseResponsiveItem(item)
         return parseTwoRowItem(item)
     }
 
@@ -211,9 +213,17 @@ internal object YouTubeItemParser {
         if (isUploadedType(item.musicVideoType()) || item.findFirstObject("musicDeletePrivatelyOwnedEntityCommand") != null) {
             return parseUploadedSongRenderer(item)
         }
-        val flexColumns = item["flexColumns"]?.jsonArray ?: return null
-        val title = flexColumns.getOrNull(0).flexColumnRuns().firstText() ?: return null
-        val endpoint = item["navigationEndpoint"]?.jsonObject ?: item["onTap"]?.jsonObject
+        val flexColumns = item["flexColumns"].asArray().orEmpty()
+        val title =
+            flexColumns
+                .getOrNull(0)
+                .asObject()
+                ?.get("musicResponsiveListItemFlexColumnRenderer")
+                .asObject()
+                ?.get("text")
+                .firstRunText()
+                ?: if (item["playlistItemData"] != null) "" else return null
+        val endpoint = item["navigationEndpoint"].asObject() ?: item["onTap"].asObject()
         val browseId = endpoint.browseId()
         val pageType = endpoint.browsePageType()
         val videoId =
@@ -392,6 +402,7 @@ internal object YouTubeItemParser {
             musicVideoType = renderer.musicVideoType() ?: title.inferredMusicVideoType(renderer.hasVideoThumbnail()),
             playCountText = playCountText,
             isNew = flags.newRelease,
+            isUnavailable = renderer.string("musicItemRendererDisplayPolicy") == "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT",
         )
     }
 
@@ -579,14 +590,14 @@ internal object YouTubeItemParser {
     }
 
     private fun JsonObject.musicThumbnail(): String? {
-        val thumbnailContainer = this["thumbnailRenderer"]?.jsonObject ?: this["thumbnail"]?.jsonObject
+        val thumbnailContainer = this["thumbnailRenderer"].asObject() ?: this["thumbnail"].asObject()
         return thumbnailContainer
             ?.get("musicThumbnailRenderer")
-            ?.jsonObject
+            .asObject()
             ?.get("thumbnail")
-            ?.jsonObject
+            .asObject()
             ?.get("thumbnails")
-            ?.jsonArray
+            .asArray()
             .largestThumbnailUrl()
             ?.replace(artworkSizeRegex, "=s0")
     }
@@ -633,16 +644,16 @@ internal object YouTubeItemParser {
 
     private fun JsonObject?.string(key: String): String? = this?.get(key)?.jsonPrimitive?.contentOrNull
 
-    private fun JsonElement?.runs(): JsonArray? = (this as? JsonObject)?.get("runs")?.jsonArray
+    private fun JsonElement?.runs(): JsonArray? = asObject()?.get("runs").asArray()
 
     private fun JsonObject.fixedColumnDuration(): Long? =
         parseDurationSeconds(
             this["fixedColumns"]
-                ?.jsonArray
+                .asArray()
                 ?.getOrNull(0)
-                ?.jsonObject
+                .asObject()
                 ?.get("musicResponsiveListItemFixedColumnRenderer")
-                ?.jsonObject
+                .asObject()
                 ?.get("text")
                 .textContent(),
         )
@@ -650,13 +661,13 @@ internal object YouTubeItemParser {
     private fun JsonElement?.firstRunText(): String? = runs().firstText() ?: (this as? JsonObject)?.string("simpleText")
 
     private fun JsonElement?.flexColumnRuns(): JsonArray? =
-        (this as? JsonObject)
+        asObject()
             ?.get("musicResponsiveListItemFlexColumnRenderer")
-            ?.jsonObject
+            .asObject()
             ?.get("text")
-            ?.jsonObject
+            .asObject()
             ?.get("runs")
-            ?.jsonArray
+            .asArray()
 
     private fun JsonArray?.firstText(): String? = this?.getOrNull(0)?.jsonObject?.string("text")
 

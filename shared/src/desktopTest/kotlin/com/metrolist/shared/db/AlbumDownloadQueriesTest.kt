@@ -62,6 +62,10 @@ class AlbumDownloadQueriesTest {
                 assertNull(dao.cachedAudio("video-1"))
                 dao.deleteCachedAudio("audio-2")
                 assertComplete(false)
+                dao.upsert(dao.getSongById("audio-2")!!.song.copy(isUnavailable = true))
+                assertComplete(true)
+                dao.upsert(dao.getSongById("audio-1")!!.song.copy(isUnavailable = true))
+                assertComplete(false)
             } finally {
                 database.close()
                 directory.toFile().deleteRecursively()

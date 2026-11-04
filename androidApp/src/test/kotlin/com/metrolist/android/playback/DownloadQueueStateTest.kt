@@ -26,6 +26,14 @@ import java.io.IOException
 
 class DownloadQueueStateTest {
     @Test
+    fun unavailableRowsAreExcludedFromDirectAndTrackedPlaylistDownloads() {
+        val unavailable = song("unavailable").copy(isUnavailable = true)
+        val playable = song("playable")
+        assertEquals(listOf(playable), pendingPlaylistDownloads(listOf(unavailable, playable), emptySet()))
+        assertEquals(listOf(playable), mergeDownloadQueue(emptyList(), listOf(unavailable, playable), 1L).map { it.song })
+    }
+
+    @Test
     fun completionSummaryTracksRetryPauseResumeCancelAndDismiss() {
         val failed = listOf("a", "b").map { DownloadRequest(song(it), DownloadQueueState.FAILED, enqueuedAt = 1L) }
         assertEquals(0 to 2, downloadCompletionSummary(failed))

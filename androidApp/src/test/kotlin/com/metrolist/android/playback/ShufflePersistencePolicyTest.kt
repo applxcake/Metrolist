@@ -17,6 +17,18 @@ import org.junit.Test
 
 class ShufflePersistencePolicyTest {
     @Test
+    fun unavailableRowsDoNotShiftTheSelectedNeighbourWhenContentFiltersAlsoApply() {
+        val unavailable = song("unavailable", QUEUE_SOURCE_ADDED_MANUALLY).copy(isUnavailable = true)
+        val blocked = song("blocked", QUEUE_SOURCE_ADDED_MANUALLY)
+        val duplicate = song("duplicate", QUEUE_SOURCE_ADDED_MANUALLY)
+        val songs = listOf(unavailable, blocked, duplicate, unavailable, duplicate)
+        val (queue, index) = filteredQueueSelection(songs, 4) { it.id == blocked.id }!!
+        assertEquals(listOf(duplicate, duplicate), queue)
+        assertEquals(1, index)
+        assertNull(filteredQueueSelection(listOf(unavailable), 0) { false })
+    }
+
+    @Test
     fun explicitShuffleShufflesCanonicalQueue() {
         assertTrue(newQueueShuffleEnabled(requestedShuffle = true, currentShuffle = false, persistentShuffle = false))
     }
