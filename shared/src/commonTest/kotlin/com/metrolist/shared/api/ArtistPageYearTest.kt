@@ -62,11 +62,15 @@ class ArtistPageYearTest {
             assertIs<AlbumItem>(album)
             assertEquals("Random Access Memories", album.title)
             assertEquals("2013", album.year)
+            assertEquals("UCtest", album.artists.single().id)
+            assertEquals("Daft Punk", album.artists.single().name)
+            assertEquals(artistHeader?.thumbnail, album.artists.single().thumbnail)
 
             val single = albums[1]
             assertIs<AlbumItem>(single)
             assertEquals("GLBTM (Studio Outtakes)", single.title)
             assertEquals("2023", single.year)
+            assertEquals("Daft Punk", single.artists.single().name)
             assertEquals(listOf(single), result.sections["latest_release"])
             assertEquals("latest_release", result.sections.keys.first())
 
@@ -135,6 +139,7 @@ class ArtistPageYearTest {
                 assertEquals("Newest album", release.title)
                 assertEquals("2026", release.year)
                 assertEquals(true, release.isExplicit)
+                assertEquals("Artist", release.artists.single().name)
             } finally {
                 client.close()
             }

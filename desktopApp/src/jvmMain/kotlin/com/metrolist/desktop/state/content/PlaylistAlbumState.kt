@@ -303,9 +303,10 @@ object PlaylistAlbumState {
     fun fetchAlbumData(
         id: String,
         addToHistory: Boolean = true,
+        artworkSource: String? = null,
     ) {
         PodcastState.clear()
-        if (addToHistory) DesktopNavigation.navigate(Screen.Album(id))
+        if (addToHistory) DesktopNavigation.navigate(Screen.Album(id, artworkSource = artworkSource))
         PlayerState.exitExpanded()
         selectedAlbumId = id
         albumPageData = null

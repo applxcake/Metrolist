@@ -241,6 +241,7 @@ private fun albumMetadataText(
     val minutes = albumTotalDuration(album, songs)?.div(60)?.toInt()
     val durationText = minutes?.let { pluralStringResource(Res.plurals.minutes_short, it, it) }
     return listOfNotNull(
+        album.type,
         songs.firstNotNullOfOrNull { it.genre?.takeIf(String::isNotBlank) },
         album.year,
         songsCountText,

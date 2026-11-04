@@ -28,7 +28,21 @@ object CollectionPreviews {
         if (item !is AlbumItem && item !is PlaylistItem) return
         val key = previewKey(item.id)
         val previous = items.remove(key)
-        items[key] = Preview(item, previous?.otherVersions.orEmpty())
+        val album = item as? AlbumItem
+        val knownAlbum = previous?.item as? AlbumItem
+        val preview =
+            if (album != null && knownAlbum != null) {
+                album.copy(
+                    artists = album.artists.ifEmpty { knownAlbum.artists },
+                    year = album.year ?: knownAlbum.year,
+                    type = album.type ?: knownAlbum.type,
+                    songCount = album.songCount ?: knownAlbum.songCount,
+                    duration = album.duration ?: knownAlbum.duration,
+                )
+            } else {
+                item
+            }
+        items[key] = Preview(preview, previous?.otherVersions.orEmpty())
         if (items.size > CAPACITY) items.remove(items.keys.first())
     }
 

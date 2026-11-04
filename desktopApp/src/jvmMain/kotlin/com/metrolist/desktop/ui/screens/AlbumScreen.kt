@@ -229,7 +229,7 @@ fun AlbumScreen(
             description = page.description,
             otherVersions = page.otherVersions,
             onAlbumClick = { PlaylistAlbumState.fetchAlbumData(it) },
-            onAlbumArtworkClick = { id, token -> navigator.navigate(Screen.Album(id, artworkSource = token)) },
+            onAlbumArtworkClick = { id, token -> PlaylistAlbumState.fetchAlbumData(id, artworkSource = token) },
         )
         if (loaded != null && selected && PlaylistAlbumState.isAlbumLoading) {
             ContainedLoadingIndicator(Modifier.align(Alignment.TopCenter))

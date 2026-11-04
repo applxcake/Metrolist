@@ -151,7 +151,7 @@ fun ArtistScreenHost() {
             artistId?.let { ArtistState.fetchArtistData(it, addToHistory = false) }
         },
         onItemClick = { openArtistItem(it) },
-        onAlbumArtworkClick = { album, token -> navigator.navigate(Screen.Album(album.id, artworkSource = token)) },
+        onAlbumArtworkClick = { album, token -> PlaylistAlbumState.fetchAlbumData(album.id, artworkSource = token) },
         onItemLongClick = { item ->
             if (item !is BrowseItem) {
                 selectedItem.value = item
