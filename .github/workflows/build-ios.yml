@@ -47,7 +47,8 @@ on:
       - 'gradlew.bat'
 
 concurrency:
-  group: ios-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Dispatched IPA builds get their own group so pushes to main cannot cancel them.
+  group: ios-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
