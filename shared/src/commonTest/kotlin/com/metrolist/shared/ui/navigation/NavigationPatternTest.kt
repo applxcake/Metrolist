@@ -1,5 +1,8 @@
 package com.metrolist.shared.ui.navigation
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -48,6 +51,26 @@ class NavigationPatternTest {
     }
 
     @Test
+    fun libraryArtistPopRetainsTheSelectedSource() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        NavigationContainerSource(Screen.Artist("artist"), "library-row", state.containers).select {
+            navigator.navigate(Screen.Artist("artist"))
+        }
+        val artist = state.currentRoute
+        assertTrue(navigator.goBack())
+        assertEquals(Screen.Library, state.currentRoute)
+        assertEquals("library-row", state.containers.sourceFor(artist))
+        assertEquals(NavigationDirection.BACK, state.containers.direction)
+        assertFalse(state.containers.topLevelSwitch)
+        assertEquals(
+            NavigationPattern.ContainerTransform,
+            navigationPattern(artist, state.currentRoute, state.containers.direction),
+        )
+    }
+
+    @Test
     fun aboutArtistKeepsItsPhotoTransformOnlyForTheSameArtist() {
         val artist = Screen.Artist("artist")
         val about = Screen.AboutArtist("artist", "Artist")
@@ -61,6 +84,7 @@ class NavigationPatternTest {
         listOf(
             Screen.Settings to Screen.Storage,
             Screen.Library to Screen.AutoPlaylist("liked"),
+            Screen.Library to Screen.Artist("deep-link"),
             Screen.Library to Screen.Album("deep-link"),
             Screen.Playlist("playlist") to Screen.Artist("metadata-link"),
         ).forEach { (parent, child) ->

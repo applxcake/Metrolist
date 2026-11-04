@@ -32,6 +32,7 @@ import androidx.compose.runtime.ProvidedValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,10 +111,11 @@ class NavigationMotion internal constructor(
     fun transition(
         pattern: NavigationPattern = NavigationPattern.FadeThrough,
         direction: NavigationDirection = NavigationDirection.FORWARD,
+        predictive: Boolean = false,
     ): ContentTransform {
         if (!enabled) return EnterTransition.None togetherWith ExitTransition.None
-        val enter = fadeIn(fadeInSpec)
-        val exit = fadeOut(fadeOutSpec)
+        val enter = fadeIn(if (predictive) predictiveFadeSpec else fadeInSpec)
+        val exit = fadeOut(if (predictive) predictiveFadeSpec else fadeOutSpec)
         return when (pattern) {
             NavigationPattern.ContainerTransform -> {
                 enter togetherWith exit
@@ -155,8 +157,10 @@ class NavigationMotion internal constructor(
         }
     }
 
-    fun predictiveBackTransition(): ContentTransform =
-        if (enabled) {
+    fun predictiveBackTransition(pattern: NavigationPattern? = null): ContentTransform =
+        if (pattern != null) {
+            transition(pattern, NavigationDirection.BACK, predictive = true)
+        } else if (enabled) {
             (scaleIn(scheme.fastSpatialSpec(), initialScale = FADE_THROUGH_SCALE) + fadeIn(predictiveFadeSpec))
                 .togetherWith(scaleOut(scheme.fastSpatialSpec(), targetScale = FADE_THROUGH_SCALE) + fadeOut(predictiveFadeSpec))
         } else {
@@ -208,6 +212,7 @@ fun NavigationTransition(
 ) {
     val motion = rememberNavigationMotion()
     val state = LocalNavigationContainerState.current
+    val savedState = rememberSaveableStateHolder()
     NavSharedTransitionLayout {
         AnimatedContent(
             targetState = route,
@@ -227,7 +232,9 @@ fun NavigationTransition(
             },
             label = "navigationTransition",
         ) { destination ->
-            NavigationDestination(destination, this) { content(destination) }
+            NavigationDestination(destination, this) {
+                savedState.SaveableStateProvider(destination.toString()) { content(destination) }
+            }
         }
     }
 }

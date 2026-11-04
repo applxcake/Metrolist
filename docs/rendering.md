@@ -26,7 +26,9 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 `NavigationMotion` takes spatial and effects specs from the theme's `MotionScheme`. Its fade-through phases derive their duration and easing from the effects specs. `PopupVisibility` and `PopupContent` retain dialog windows and nullable payloads while the exit fade runs. Motion follows Compose's system duration scale; disabled animations remove destination and shared-container transforms.
 
-Android predictive back retains simultaneous fades with the theme's fast effects spec. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
+Desktop retains destination saveable state so returning to Library restores the selected card or row token. Artist returns use the reverse container transform when the entry has a source, otherwise the reverse X shared axis.
+
+Android predictive back retains simultaneous fades with the theme's fast effects spec. Artist gestures use the same reverse pattern as completed pops. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. A shared-container resize can select a different variant between passes; Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path.
 
