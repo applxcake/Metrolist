@@ -184,6 +184,14 @@ When song artwork colors are off, a saved custom theme color takes precedence ov
 
 Refresh wallpaper colors on configuration changes and contrast through a lifecycle-scoped listener. Custom-seed and artwork themes also follow accessibility contrast. Apply pure-black surfaces after scheme generation.
 
+## Palette motion and haptics
+
+Android and the shared desktop/iOS theme use `animateColorScheme` at the theme root. One progress animation interpolates every `ColorScheme` role with the root's default effects spec. A new palette retargets from the displayed colors. Compose's disabled duration scale and iOS Reduce Motion apply the target scheme immediately.
+
+`MetrolistHaptics` gates semantic events through Appearance's existing **Haptic feedback** preference, which defaults to on. Android uses compatible platform feedback constants and respects the system touch-feedback setting. iOS uses UIKit impact, selection and notification generators. Desktop does nothing. The root provider routes Compose controls and gesture-library feedback through the same policy. Reorder handles report drag start and position changes; settings and tempo/pitch sliders report discrete detents rather than every pointer update.
+
+Check rapid artwork changes, light/dark and pure-black switches, wallpaper changes, and disabled animations. On Android and iOS, check switches, long-press menus, Library and lyrics-provider reordering, queue and playlist handles, the Speed Dial dice, and slider detents with haptics on and off. Android's system touch-feedback setting must also suppress feedback. These interactions need device verification.
+
 ## Lyrics source selection
 
 Explicit lyrics-source selections and local edits retain their text and provider across video/audio mode changes and cached reloads. Video timing adapts a selected synced audio-track source without replacing it; selected native-video lyrics keep their original video timeline, and plain lyrics remain untimed. Automatic selection still prefers video-specific lyrics, and explicit refetch retains the existing automatic lookup behavior. Keep the persisted raw source on its original timeline, separate from display retiming and per-video offsets. Native video songs use their own offset even when the video viewer is closed, so offset edits and reloads address the same timeline.

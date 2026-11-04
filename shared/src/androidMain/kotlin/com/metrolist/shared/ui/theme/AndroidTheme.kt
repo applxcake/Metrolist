@@ -40,3 +40,6 @@ actual class ThemeColorExtractor {
 
     actual fun isArtworkBright(image: Any): Boolean = false
 }
+
+@Composable
+internal actual fun rememberReducedMotion(): Boolean = false

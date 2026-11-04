@@ -41,6 +41,7 @@ import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.animateColorScheme
 import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.themeColorScheme
 import kotlinx.coroutines.Dispatchers
@@ -120,12 +121,14 @@ fun MetrolistTheme(
             }
         }
 
-    // Use MaterialExpressiveTheme
+    val motionScheme = remember { MotionScheme.expressive() }
+    val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
+
     MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = animatedColorScheme,
         typography = getAppTypography(),
         shapes = MetrolistShapes,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = motionScheme,
     ) {
         CompositionLocalProvider(LocalIsTv provides isTv) {
             MetrolistHapticsProvider {
