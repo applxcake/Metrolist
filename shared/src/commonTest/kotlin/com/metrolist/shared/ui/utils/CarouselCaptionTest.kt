@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class CarouselCaptionTest {
     @Test
     fun captionsFitInsideMasksAsItemsShrinkAndMoveInEitherDirection() {
-        for (width in listOf(160, 280, 320)) {
+        for (width in listOf(104, 128, 150, 160, 180, 200, 280, 320)) {
             for (visibleWidth in 0..width) {
                 for (left in listOf(0f, (width - visibleWidth) / 2f, (width - visibleWidth).toFloat())) {
                     val mask = Rect(left, 0f, left + visibleWidth, 160f)

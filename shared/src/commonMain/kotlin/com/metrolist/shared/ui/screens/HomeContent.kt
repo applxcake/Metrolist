@@ -40,6 +40,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.carousel.CarouselItemDrawInfo
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -61,7 +64,9 @@ import com.metrolist.shared.constants.gridCaptionHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.refreshing
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
@@ -569,13 +574,17 @@ private fun HomeCarouselShelf(
     isWide: Boolean = false,
 ) {
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
-    val itemWidth = imageSize
-    val itemHeight = imageSize + gridCaptionHeight(isWide)
-
-    HomeGallery(shelf, 1, itemWidth, itemHeight, if (isWide) 12.dp else GridTileSpacing, isWide = isWide) { _, item ->
+    val state = rememberCarouselState { shelf.items.size }
+    HorizontalMultiBrowseCarousel(
+        state = state,
+        preferredItemWidth = imageSize,
+        itemSpacing = if (isWide) 12.dp else GridTileSpacing,
+        contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp).carouselScroll(state),
+    ) { index ->
         CarouselItem(
-            item,
-            itemWidth,
+            shelf.items[index],
+            imageSize,
             imageSize,
             isWide,
             isItemEnabled,
@@ -586,6 +595,8 @@ private fun HomeCarouselShelf(
             onPlayAlbum,
             currentSongId,
             isPlaying,
+            carouselItemDrawInfo,
+            Modifier.maskClip(MaterialTheme.shapes.large),
         )
     }
 }
@@ -604,8 +615,10 @@ private fun CarouselItem(
     onPlayAlbum: ((AlbumItem) -> Unit)?,
     currentSongId: String? = null,
     isPlaying: Boolean = false,
+    carouselItemDrawInfo: CarouselItemDrawInfo? = null,
+    artworkModifier: Modifier = Modifier,
 ) {
-    Box(Modifier.width(itemWidth).clipToBounds()) {
+    Box((if (carouselItemDrawInfo == null) Modifier.width(itemWidth) else Modifier.fillMaxWidth()).clipToBounds()) {
         val enabled = isItemEnabled(item)
         YTGridItem(
             item = item,
@@ -619,6 +632,10 @@ private fun CarouselItem(
             isPlaying = isPlaying,
             enabled = enabled,
             imageSize = imageSize,
+            fillWidth = carouselItemDrawInfo != null,
+            squareArtwork = carouselItemDrawInfo != null,
+            artworkModifier = artworkModifier,
+            carouselItemDrawInfo = carouselItemDrawInfo,
             contentPadding = 0.dp,
             largeText = isWide,
             clickableMetadata = isWide && !LocalIsTv.current,
@@ -641,6 +658,21 @@ private fun HomeGridShelf(
 ) {
     val rows = shelf.rows ?: 2
     val useCards = rows == 2
+    if (useCards && shelf.items.any { it is AlbumItem || it is PlaylistItem || it is ArtistItem }) {
+        HomeCarouselShelf(
+            shelf,
+            onItemClick,
+            onItemLongClick,
+            onArtistClick,
+            onAlbumClick,
+            onPlayAlbum,
+            currentSongId,
+            isPlaying,
+            isItemEnabled,
+            isWide,
+        )
+        return
+    }
     val imageSize = if (isWide) 180.dp else currentGridThumbnailHeight()
     val rowHeight =
         if (useCards) {
