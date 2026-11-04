@@ -8,10 +8,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -71,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -127,6 +125,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavSharedTransitionScope
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.Logger
@@ -139,10 +138,6 @@ import org.jetbrains.compose.resources.stringResource
 private const val TAG = "ArtistPhotoViewer"
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
-private const val GRADIENT_FADE_MS = 320
-private const val TEXT_ENTER_DELAY_MS = 220
-private const val TEXT_ENTER_MS = 240
-private const val TEXT_EXIT_MS = 90
 internal const val GALLERY_RATIO = 3f / 4f
 internal const val ARTIST_PHOTO_REQUEST_PX = 1080
 
@@ -151,11 +146,15 @@ private val OnScrim = Color.White
 
 fun artistPhotoSharedKey(url: String) = "artist-photo-$url"
 
-// Critically damped and unhurried, so the photo glides between the gallery and the viewer without overshoot.
 @OptIn(ExperimentalSharedTransitionApi::class)
-val ArtistPhotoBoundsTransform = BoundsTransform { _, _ -> spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow) }
+@Composable
+internal fun rememberArtistPhotoBoundsTransform(): BoundsTransform {
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
+    return remember(spec) { BoundsTransform { _, _ -> spec } }
+}
 
-private fun <T> viewerSpec() = spring<T>(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
+@Composable
+private fun <T> viewerSpec() = MaterialTheme.motionScheme.defaultSpatialSpec<T>()
 
 /**
  * Morphs a photo between the Artist and About screens. The key is the URL, so it only runs when both show the same
@@ -167,13 +166,15 @@ internal fun Modifier.artistPhotoNavTransition(
     url: String,
     clip: Shape,
 ): Modifier {
+    if (!rememberNavigationMotion().enabled) return this
+    val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val transitions = LocalNavSharedTransitionScope.current ?: return this
     val visibility = LocalNavVisibilityScope.current ?: return this
     return with(transitions) {
         sharedElement(
             rememberSharedContentState(artistPhotoSharedKey(url)),
             animatedVisibilityScope = visibility,
-            boundsTransform = ArtistPhotoBoundsTransform,
+            boundsTransform = BoundsTransform { _, _ -> boundsSpec },
             clipInOverlayDuringTransition = OverlayClip(clip),
         )
     }
@@ -194,6 +195,8 @@ internal fun isNavTransitionRunning(): Boolean {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
+    val motion = rememberNavigationMotion()
+    if (!motion.enabled) return this
     val transitions = LocalNavSharedTransitionScope.current ?: return this
     val visibility = LocalNavVisibilityScope.current ?: return this
     return with(transitions) {
@@ -201,9 +204,9 @@ internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
             renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
                 .animateEnterExit(
                     enter =
-                        fadeIn(tween(TEXT_ENTER_MS, delayMillis = TEXT_ENTER_DELAY_MS)) +
-                            slideInVertically(tween(TEXT_ENTER_MS, delayMillis = TEXT_ENTER_DELAY_MS)) { it / 8 },
-                    exit = fadeOut(tween(TEXT_EXIT_MS)),
+                        fadeIn(motion.fadeInSpec) +
+                            slideInVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 8 },
+                    exit = fadeOut(motion.fadeOutSpec),
                 )
         }
     }
@@ -256,7 +259,8 @@ internal fun ArtistPhotoImage(
 internal fun navGradientStrength(settled: Float): State<Float> {
     val transition =
         LocalNavVisibilityScope.current?.transition ?: return remember(settled) { mutableFloatStateOf(settled) }
-    return transition.animateFloat({ tween(GRADIENT_FADE_MS) }, label = "artistPhotoGradient") { state ->
+    val spec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    return transition.animateFloat({ spec }, label = "artistPhotoGradient") { state ->
         if (state == EnterExitState.Visible) settled else 1f - settled
     }
 }
@@ -435,7 +439,13 @@ fun SharedTransitionScope.ArtistPhotoViewer(
                 position = pagerState.currentPage + 1,
                 count = photos.size,
                 onDismiss = onDismiss,
-                modifier = with(visibilityScope) { Modifier.animateEnterExit(enter = fadeIn(viewerSpec()), exit = fadeOut(viewerSpec())) },
+                modifier =
+                    with(visibilityScope) {
+                        Modifier.animateEnterExit(
+                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                        )
+                    },
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 key(photos) {
@@ -457,7 +467,7 @@ fun SharedTransitionScope.ArtistPhotoViewer(
                                     Modifier.sharedElement(
                                         rememberSharedContentState(artistPhotoSharedKey(pagePhoto.url)),
                                         animatedVisibilityScope = visibilityScope,
-                                        boundsTransform = ArtistPhotoBoundsTransform,
+                                        boundsTransform = rememberArtistPhotoBoundsTransform(),
                                     )
                                 } else {
                                     Modifier
@@ -484,13 +494,13 @@ fun SharedTransitionScope.ArtistPhotoViewer(
             }
             Crossfade(
                 targetState = photo,
-                animationSpec = tween(TEXT_ENTER_MS),
+                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                 label = "photoDetails",
                 modifier =
                     with(visibilityScope) {
                         Modifier.heightIn(max = detailsMaxHeight).animateContentSize(viewerSpec()).animateEnterExit(
-                            enter = slideInVertically(viewerSpec()) { it } + fadeIn(viewerSpec()),
-                            exit = slideOutVertically(viewerSpec()) { it } + fadeOut(viewerSpec()),
+                            enter = slideInVertically(viewerSpec()) { it } + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                            exit = slideOutVertically(viewerSpec()) { it } + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                         )
                     },
             ) { displayedPhoto ->
@@ -517,7 +527,12 @@ private fun ViewerPageButton(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    AnimatedVisibility(visible, modifier, enter = fadeIn(viewerSpec()), exit = fadeOut(viewerSpec())) {
+    AnimatedVisibility(
+        visible,
+        modifier,
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
         FilledTonalIconButton(onClick = onClick) { Icon(icon, label) }
     }
 }

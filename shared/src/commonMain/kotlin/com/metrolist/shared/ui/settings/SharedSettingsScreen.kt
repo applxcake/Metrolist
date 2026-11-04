@@ -17,7 +17,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -118,6 +117,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.NavigationDirection
+import com.metrolist.shared.ui.navigation.NavigationPattern
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -175,6 +176,8 @@ internal fun SharedSettingsRegistryScreen(
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     SideEffect { host.onPageChanged(selectedPageId) }
     val navigationMotion = rememberNavigationMotion()
+    var navigationDirection by remember { mutableStateOf(NavigationDirection.FORWARD) }
+    val backSettleSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val compactStateHolder = rememberSaveableStateHolder()
     // Predictive back and AnimatedContent must share the same saved scroll positions.
     val homeListState = rememberLazyListState()
@@ -196,12 +199,14 @@ internal fun SharedSettingsRegistryScreen(
             host.onOpenPage(pageId)
         } else {
             highlightedItemId = highlightedId
+            navigationDirection = NavigationDirection.FORWARD
             pageStack = nextStack
         }
     }
 
     fun closePage() {
         highlightedItemId = null
+        navigationDirection = NavigationDirection.BACK
         pageStack = pageStack.dropLast(1)
     }
 
@@ -215,13 +220,7 @@ internal fun SharedSettingsRegistryScreen(
             backSettleAnimation.snapTo(start)
             backSettleAnimation.animateTo(
                 targetValue = target,
-                animationSpec =
-                    tween(
-                        durationMillis =
-                            (200 * (target - start).absoluteValue)
-                                .roundToInt()
-                                .coerceAtLeast(1),
-                    ),
+                animationSpec = backSettleSpec,
             )
             onFinished()
             isBackSettling = false
@@ -286,7 +285,7 @@ internal fun SharedSettingsRegistryScreen(
                         }
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition() },
+                            transitionSpec = { navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection) },
                             contentAlignment = Alignment.CenterStart,
                             label = "desktopSettingsTitle",
                             modifier = Modifier.weight(1f),
@@ -310,7 +309,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition() },
+                            transitionSpec = { navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection) },
                             label = "desktopSettingsPage",
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
@@ -390,7 +389,7 @@ internal fun SharedSettingsRegistryScreen(
                         if (suppressNextTransition) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            navigationMotion.transition()
+                            navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection)
                         }
                     },
                     label = "settingsPage",

@@ -12,10 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.auth.AuthState
 import com.metrolist.shared.ui.TokenLoginScreen
+import com.metrolist.shared.ui.components.Dialog
 
 @Composable
 fun TokenLoginDialog(

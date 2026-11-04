@@ -52,6 +52,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlaylistChooser
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.theme.ComponentShapes
 import kotlinx.coroutines.CancellationException
@@ -123,7 +125,7 @@ internal fun MobilePlaylistActions(
     }
 
     workflow.duplicate?.let { playlist ->
-        workflow.song?.let { song ->
+        PopupContent(workflow.song) { song ->
             AlertDialog(
                 onDismissRequest = { workflow.skipDuplicate() },
                 title = { Text(stringResource(Res.string.duplicates)) },
@@ -147,7 +149,7 @@ internal fun MobilePlaylistActions(
         }
     }
 
-    if (workflow.creating) {
+    PopupVisibility(visible = workflow.creating) {
         AlertDialog(
             onDismissRequest = {
                 workflow.dismissCreate()

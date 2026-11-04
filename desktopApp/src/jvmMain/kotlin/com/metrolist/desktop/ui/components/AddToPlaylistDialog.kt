@@ -64,6 +64,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistPickerOrderControls
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -251,7 +252,7 @@ fun AddToPlaylistDialog() {
             }
         },
     )
-    if (creating) {
+    PopupVisibility(visible = creating) {
         PlaylistNameDialog(
             title = stringResource(Res.string.create_playlist_dialog_title),
             confirmActionLabel = stringResource(Res.string.playlist_create_action),

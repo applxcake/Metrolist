@@ -64,6 +64,7 @@ import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.disable
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.CapabilityStatusKey
 import com.metrolist.shared.ui.settings.ClientAccessKey
@@ -154,7 +155,7 @@ fun DevtoolsSettingsScreen(
                 Settings.shared.devtoolsPlaybackClient = clientId
             },
         )
-        if (showDisableConfirmation) {
+        PopupVisibility(visible = showDisableConfirmation) {
             AlertDialog(
                 onDismissRequest = { showDisableConfirmation = false },
                 title = { Text(stringResource(Res.string.devtools_disable_title)) },

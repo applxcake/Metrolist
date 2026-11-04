@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -56,6 +55,8 @@ import com.metrolist.shared.generated.resources.updates_release_notes_title
 import com.metrolist.shared.generated.resources.updates_retry
 import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.UpdateInfo
@@ -206,7 +207,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
             )
         }
     }
-    expandedRelease?.let { release ->
+    PopupContent(expandedRelease) { release ->
         AlertDialog(
             onDismissRequest = { expandedRelease = null },
             title = { Text(stringResource(Res.string.updates_release_notes_title, release.version)) },

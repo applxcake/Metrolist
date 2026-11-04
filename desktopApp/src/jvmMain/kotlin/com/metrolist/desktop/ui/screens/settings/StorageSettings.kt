@@ -69,6 +69,7 @@ import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
 import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.storage.storageUsageFraction
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSection
@@ -469,7 +470,7 @@ fun StorageSettingsScreen(
                 )
             }
         }
-        confirmation?.let { prompt ->
+        PopupContent(confirmation) { prompt ->
             StorageConfirmationDialog(
                 prompt.title,
                 prompt.message,
@@ -484,7 +485,7 @@ fun StorageSettingsScreen(
                 confirmLabel = prompt.confirmLabel ?: stringResource(Res.string.clear),
             )
         }
-        failureMessage?.let { message ->
+        PopupContent(failureMessage) { message ->
             StorageConfirmationDialog(
                 stringResource(Res.string.error_title),
                 stringResource(message),

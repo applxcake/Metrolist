@@ -104,6 +104,7 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -256,7 +257,7 @@ fun VideoFullscreenOverlay(
         }
     }
 
-    if (showDetailsDialog) {
+    PopupVisibility(visible = showDetailsDialog) {
         MediaDetailsDialog(
             song = PlayerState.currentTrack,
             onDismiss = { showDetailsDialog = false },

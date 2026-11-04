@@ -128,6 +128,8 @@ import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
@@ -135,6 +137,9 @@ import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.containerDestination
+import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.LibraryContent
@@ -341,6 +346,16 @@ internal fun MobileLibrary(
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
                 itemContainer = { hiddenItem, ytItem, onClick, content ->
+                    val source =
+                        rememberNavigationContainerSource(
+                            if (ytItem ==
+                                null
+                            ) {
+                                Screen.AutoPlaylist(hiddenItem.id)
+                            } else {
+                                ytItem.containerDestination()
+                            },
+                        )
                     var autoMenuExpanded by remember { mutableStateOf(false) }
                     val onMenuClick: (() -> Unit)? =
                         if (ytItem == null) {
@@ -351,8 +366,9 @@ internal fun MobileLibrary(
                     Box {
                         LibraryItemContainer(
                             isGridView = isGridView,
+                            navigationSource = source,
                             onMenuClick = onMenuClick,
-                            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
+                            modifier = Modifier.combinedClickable(onClick = { source.select(onClick) }, onLongClick = onMenuClick),
                             content = content,
                         )
                         DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
@@ -955,7 +971,7 @@ internal fun MobileSongCollectionScreen(
                 isPlaying = playbackState.isPlaying,
                 modifier = modifier.fillMaxSize(),
             )
-            if (confirmRemoveSelected) {
+            PopupVisibility(visible = confirmRemoveSelected) {
                 AlertDialog(
                     onDismissRequest = { confirmRemoveSelected = false },
                     title = {
@@ -982,7 +998,7 @@ internal fun MobileSongCollectionScreen(
                     },
                 )
             }
-            uploadToDelete?.let { song ->
+            PopupContent(uploadToDelete) { song ->
                 StorageConfirmationDialog(
                     title = stringResource(Res.string.delete_upload_question),
                     message = stringResource(Res.string.action_cannot_be_undone),

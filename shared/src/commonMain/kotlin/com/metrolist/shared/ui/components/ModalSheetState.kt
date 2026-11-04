@@ -1,7 +1,7 @@
 package com.metrolist.shared.ui.components
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DragScope
@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -31,6 +32,7 @@ class ModalSheetState internal constructor(
     initialValue: SheetValue,
     private val enabledValues: Set<SheetValue>,
     density: Float,
+    private val spatialSpec: AnimationSpec<Float>,
     private val confirmValueChange: (SheetValue) -> Boolean = { true },
 ) : DraggableState {
     internal val anchorsState =
@@ -38,7 +40,7 @@ class ModalSheetState internal constructor(
             initialValue = initialValue,
             positionalThreshold = { 56f * density },
             velocityThreshold = { 125f * density },
-            snapAnimationSpec = spring(),
+            snapAnimationSpec = spatialSpec,
             decayAnimationSpec = exponentialDecay(),
             confirmValueChange = confirmValueChange,
         )
@@ -151,7 +153,7 @@ class ModalSheetState internal constructor(
         val job = currentCoroutineContext()[Job]
         animation = job
         try {
-            anchorsState.animateTo(value, spring())
+            anchorsState.animateTo(value, spatialSpec)
         } finally {
             if (animation === job) {
                 animation = null
@@ -197,15 +199,17 @@ fun rememberModalSheetState(
     enabledValues: Set<SheetValue> = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
     confirmValueChange: (SheetValue) -> Boolean = { true },
 ): ModalSheetState {
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val density = LocalDensity.current.density
     val confirm = rememberUpdatedState(confirmValueChange)
     return rememberSaveable(
         density,
         enabledValues,
+        spatialSpec,
         saver =
             Saver(
                 save = { it.anchorsState.settledValue },
-                restore = { ModalSheetState(it, enabledValues, density) { value -> confirm.value(value) } },
+                restore = { ModalSheetState(it, enabledValues, density, spatialSpec) { value -> confirm.value(value) } },
             ),
-    ) { ModalSheetState(initialValue, enabledValues, density) { confirm.value(it) } }
+    ) { ModalSheetState(initialValue, enabledValues, density, spatialSpec) { confirm.value(it) } }
 }

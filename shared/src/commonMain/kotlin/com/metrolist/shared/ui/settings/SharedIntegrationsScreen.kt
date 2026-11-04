@@ -82,6 +82,7 @@ import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.MetrolistIconsBrand
@@ -212,7 +213,7 @@ fun SharedIntegrationsScreen(
         )
     }
 
-    loginProvider?.let { provider ->
+    PopupContent(loginProvider) { provider ->
         ScrobbleLoginDialog(
             provider = provider,
             onOpenUrl = host.onOpenUrl,

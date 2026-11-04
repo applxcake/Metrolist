@@ -24,7 +24,7 @@ fun BasicAlertDialog(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    MaterialBasicAlertDialog(onDismissRequest, modifier, properties) {
+    MaterialBasicAlertDialog(onDismissRequest, modifier.popupMotion(), properties) {
         WithDensity(density, content)
     }
 }
@@ -51,7 +51,7 @@ fun AlertDialog(
     MaterialAlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = scaled(confirmButton),
-        modifier = modifier,
+        modifier = modifier.popupMotion(),
         dismissButton = dismissButton?.let(scaled),
         icon = icon?.let(scaled),
         title = title?.let(scaled),

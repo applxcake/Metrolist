@@ -154,6 +154,8 @@ import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.haptics.HapticType
@@ -882,7 +884,7 @@ fun PlaylistScreen(
             }
         }
 
-        exportSongs?.let { collection ->
+        PopupContent(exportSongs) { collection ->
             CollectionExportDialog(
                 title = playlistInfo?.title.orEmpty(),
                 onDismiss = { exportSongs = null },
@@ -978,7 +980,7 @@ fun PlaylistScreen(
             )
         }
 
-        if (showDeleteDialog) {
+        PopupVisibility(visible = showDeleteDialog) {
             AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
                 title = {
@@ -1042,7 +1044,7 @@ fun PlaylistScreen(
             )
         }
 
-        if (showCoverNoteDialog) {
+        PopupVisibility(visible = showCoverNoteDialog) {
             AlertDialog(
                 onDismissRequest = { showCoverNoteDialog = false },
                 title = { Text(stringResource(Res.string.edit_playlist_cover)) },
@@ -1255,7 +1257,7 @@ private fun AddSongSheet(
             }
         }
     }
-    duplicateSong?.let { song ->
+    PopupContent(duplicateSong) { song ->
         AlertDialog(
             onDismissRequest = { duplicateSong = null },
             title = { Text(stringResource(Res.string.duplicate_song)) },

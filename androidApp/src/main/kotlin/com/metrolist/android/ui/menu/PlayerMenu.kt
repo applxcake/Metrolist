@@ -101,6 +101,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -175,7 +176,7 @@ fun PlayerMenu(
     val addToPlaylist = LocalPlaylistAdder.current
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
-    if (showEqualizer) {
+    PopupVisibility(visible = showEqualizer) {
         MetroEqDialog(
             onDismiss = { showEqualizer = false },
             rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },

@@ -53,6 +53,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_picker_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -90,8 +91,8 @@ fun DeviceConnectModalSideSheet(
     val windowSize = LocalWindowInfo.current.containerSize
     val windowWidth = with(density) { windowSize.width.toDp() }
     val windowHeight = with(density) { windowSize.height.toDp() }
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
-    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val motion = rememberNavigationMotion()
+    val effectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val closeLabel = stringResource(Res.string.close)
     val popupPositionProvider =
         remember {
@@ -151,8 +152,8 @@ fun DeviceConnectModalSideSheet(
                 AnimatedVisibility(
                     visibleState = visibility,
                     modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-                    enter = expandHorizontally(expandFrom = Alignment.End, animationSpec = spatialSpec) + fadeIn(effectsSpec),
-                    exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = spatialSpec) + fadeOut(effectsSpec),
+                    enter = motion.popupEnter,
+                    exit = motion.popupExit,
                 ) {
                     DeviceConnectPanelSurface(
                         panelWidth = panelWidth,

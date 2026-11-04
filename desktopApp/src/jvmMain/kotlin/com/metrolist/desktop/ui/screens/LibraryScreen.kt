@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -110,11 +109,17 @@ import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.initialLibraryFilter
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LibraryItemContainer
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.containerDestination
+import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
@@ -238,13 +243,24 @@ fun LibraryScreen(
                 onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
                 itemContainer = { hiddenItem, item, onClick, itemContent ->
+                    val source =
+                        rememberNavigationContainerSource(
+                            if (item ==
+                                null
+                            ) {
+                                Screen.AutoPlaylist(hiddenItem.id)
+                            } else {
+                                item.containerDestination()
+                            },
+                        )
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
                     LibraryItemContainer(
                         isGridView = isGridView,
+                        navigationSource = source,
                         onMenuClick = contextMenu::open,
-                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = onClick),
+                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = { source.select(onClick) }),
                     ) {
                         itemContent()
                     }
@@ -415,7 +431,7 @@ fun LibraryScreen(
         }
     }
 
-    if (showHiddenItems) {
+    PopupVisibility(visible = showHiddenItems) {
         AlertDialog(
             onDismissRequest = { showHiddenItems = false },
             title = { Text(stringResource(Res.string.hidden_library_items)) },
@@ -444,7 +460,7 @@ fun LibraryScreen(
         )
     }
 
-    if (showCreateDialog) {
+    PopupVisibility(visible = showCreateDialog) {
         PlaylistNameDialog(
             title = stringResource(Res.string.create_playlist_dialog_title),
             confirmActionLabel = stringResource(Res.string.playlist_create_action),
@@ -458,7 +474,7 @@ fun LibraryScreen(
             LibraryContentState.createPlaylist(name) { result -> result.onSuccess { PlaylistAlbumState.fetchPlaylistData(it) } }
         }
     }
-    playlistToRename?.let { playlist ->
+    PopupContent(playlistToRename) { playlist ->
         PlaylistNameDialog(
             title = stringResource(Res.string.rename_playlist_dialog_title),
             confirmActionLabel = stringResource(Res.string.playlist_rename_action),

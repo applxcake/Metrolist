@@ -74,6 +74,7 @@ import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.setText
@@ -113,7 +114,7 @@ fun LyricsMenu(
     }
 
     // --- Edit Dialog ---
-    if (showEditDialog) {
+    PopupVisibility(visible = showEditDialog) {
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text(stringResource(Res.string.edit_lyrics)) },
@@ -144,7 +145,7 @@ fun LyricsMenu(
         )
     }
 
-    if (showSearchDialog) {
+    PopupVisibility(visible = showSearchDialog) {
         LyricsSearchDialog(
             initialTitle = queryTitle,
             initialArtist = queryArtist,
@@ -158,7 +159,7 @@ fun LyricsMenu(
     }
 
     // --- Choose Provider Dialog ---
-    if (showProviderDialog) {
+    PopupVisibility(visible = showProviderDialog) {
         AlertDialog(
             onDismissRequest = { showProviderDialog = false },
             title = { Text(stringResource(Res.string.choose_lyrics)) },

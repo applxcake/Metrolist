@@ -7,7 +7,6 @@ package com.metrolist.shared.ui.mobile
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -178,6 +177,8 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.MiniPlayer
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
@@ -190,9 +191,19 @@ import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.LocalContentObscured
+import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
+import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
+import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.NavigationContainerState
+import com.metrolist.shared.ui.navigation.NavigationContentProvider
+import com.metrolist.shared.ui.navigation.NavigationDestination
+import com.metrolist.shared.ui.navigation.NavigationDirection
+import com.metrolist.shared.ui.navigation.containerSource
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationContainerTransform
+import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -370,6 +381,7 @@ fun MobileApp(
                 initialSettingsPage?.let { add(MobileRoute.Settings(initialPage = it)) }
             }
         }
+    val containers = remember { NavigationContainerState() }
     val currentRoute = routeStack.lastOrNull() ?: selectedTab
     var showPlayer by remember { mutableStateOf(false) }
     val latestVideoResolver = rememberUpdatedState(resolveAndPlayVideo)
@@ -482,7 +494,10 @@ fun MobileApp(
         if (route is MobileRoute.ListenTogether && !Settings.shared.listenTogetherEnabled) return
         setPlayerVisible(false)
         cancelVideoLookup()
-        if (routeStack.lastOrNull() != route) routeStack += route
+        containers.direction = NavigationDirection.FORWARD
+        containers.topLevelSwitch = false
+        val destination = route.withContainerSource(containers.attachSource(route.motionScreen).containerSource)
+        if (routeStack.lastOrNull() != destination) routeStack += destination
     }
 
     fun dismissKeyboard() {
@@ -493,6 +508,8 @@ fun MobileApp(
     fun back() {
         cancelVideoLookup()
         dismissKeyboard()
+        containers.direction = NavigationDirection.BACK
+        containers.topLevelSwitch = false
         if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
     }
 
@@ -517,6 +534,8 @@ fun MobileApp(
                 else -> {}
             }
         } else {
+            containers.direction = NavigationDirection.FORWARD
+            containers.topLevelSwitch = true
             routeStack.clear()
             selectedTab = route
         }
@@ -702,7 +721,8 @@ fun MobileApp(
         darkTheme = darkTheme,
         pureBlack = pureBlack,
     ) {
-        CompositionLocalProvider(
+        NavigationContentProvider(
+            LocalNavigationContainerState provides containers,
             LocalPlaybackController provides playbackController,
             LocalContentObscured provides
                 (playerVisibility.currentState && playerVisibility.targetState && playerVisibility.isIdle && playerSheetSettled),
@@ -802,7 +822,7 @@ fun MobileApp(
                                                 )
                                             }
                                         }
-                                        if (showAccountMenu) {
+                                        PopupVisibility(visible = showAccountMenu) {
                                             AccountPopupDialog(
                                                 isSignedIn = authManager.isLoggedIn,
                                                 accountName = authManager.accountName,
@@ -879,45 +899,59 @@ fun MobileApp(
                                 val isArtistSubscribed = rememberArtistSubscription(database, artistId)
                                 val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
                                 val subscriptionError = stringResource(Res.string.error_occurred)
-                                MiniPlayer(
-                                    isVisible = !showPlayer,
-                                    song = song,
-                                    isPlaying = playbackState.isPlaying,
-                                    isLoading = playbackState.isLoading,
-                                    positionMs = { positionMs.value },
-                                    durationMs = playbackState.durationMs,
-                                    isLiked = isLiked,
-                                    onLike = { SongLikeState.toggleLike(song) },
-                                    artistId = artistId,
-                                    isArtistSubscribed = isArtistSubscribed,
-                                    onSubscribeToggle =
-                                        if (artistId != null) {
-                                            {
-                                                toggleArtistSubscription(
-                                                    scope,
-                                                    database,
-                                                    GlobalYouTubeRepository.instance,
-                                                    artistId,
-                                                    artist.displayName,
-                                                    onSubscriptionChanged = { subscribed ->
-                                                        if (subscribed) onSwipeFeedback(subscribedMessage)
-                                                    },
-                                                    onError = { onSwipeFeedback(subscriptionError) },
-                                                )
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                    onAddToPlaylist = { playlistWorkflow.select(song) },
-                                    onTogglePlay = playbackController::togglePlayPause,
-                                    onSkipNext = playbackController::skipToNext,
-                                    onSkipPrevious = playbackController::skipToPrevious,
-                                    canSkipNext = !isListenTogetherGuest && playbackController.canSkipNext,
-                                    canSkipPrevious = !isListenTogetherGuest && playbackController.canSkipPrevious,
-                                    playbackEnabled = !isListenTogetherGuest,
-                                    error = playbackState.error?.let { stringResource(Res.string.playback_error_no_playable_stream) },
-                                    onExpand = { setPlayerVisible(true) },
-                                )
+                                AnimatedVisibility(
+                                    visible = !showPlayer,
+                                    enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+                                ) {
+                                    CompositionLocalProvider(LocalNavVisibilityScope provides this) {
+                                        MiniPlayer(
+                                            isVisible = true,
+                                            modifier = Modifier.navigationContainerTransform("player", MaterialTheme.shapes.large),
+                                            song = song,
+                                            isPlaying = playbackState.isPlaying,
+                                            isLoading = playbackState.isLoading,
+                                            positionMs = { positionMs.value },
+                                            durationMs = playbackState.durationMs,
+                                            isLiked = isLiked,
+                                            onLike = { SongLikeState.toggleLike(song) },
+                                            artistId = artistId,
+                                            isArtistSubscribed = isArtistSubscribed,
+                                            onSubscribeToggle =
+                                                if (artistId != null) {
+                                                    {
+                                                        toggleArtistSubscription(
+                                                            scope,
+                                                            database,
+                                                            GlobalYouTubeRepository.instance,
+                                                            artistId,
+                                                            artist.displayName,
+                                                            onSubscriptionChanged = { subscribed ->
+                                                                if (subscribed) onSwipeFeedback(subscribedMessage)
+                                                            },
+                                                            onError = { onSwipeFeedback(subscriptionError) },
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                            onAddToPlaylist = { playlistWorkflow.select(song) },
+                                            onTogglePlay = playbackController::togglePlayPause,
+                                            onSkipNext = playbackController::skipToNext,
+                                            onSkipPrevious = playbackController::skipToPrevious,
+                                            canSkipNext = !isListenTogetherGuest && playbackController.canSkipNext,
+                                            canSkipPrevious = !isListenTogetherGuest && playbackController.canSkipPrevious,
+                                            playbackEnabled = !isListenTogetherGuest,
+                                            error =
+                                                playbackState.error?.let {
+                                                    stringResource(
+                                                        Res.string.playback_error_no_playable_stream,
+                                                    )
+                                                },
+                                            onExpand = { setPlayerVisible(true) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     },
@@ -1664,12 +1698,35 @@ fun MobileApp(
                         previousContent = { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) },
                     ) {
                         val navigationMotion = rememberNavigationMotion()
-                        AnimatedContent(
-                            targetState = routeStack.size to currentRoute,
-                            transitionSpec = { navigationMotion.transition() },
-                            label = "mobileNavigation",
-                        ) { (_, route) ->
-                            RenderRoute(route)
+                        NavSharedTransitionLayout {
+                            AnimatedContent(
+                                targetState = routeStack.size to currentRoute,
+                                transitionSpec = {
+                                    val from = initialState.second.motionScreen
+                                    val to = targetState.second.motionScreen
+                                    navigationMotion.transition(
+                                        navigationPattern(
+                                            from,
+                                            to,
+                                            containers.direction,
+                                            containers.topLevelSwitch,
+                                            containers.sourceFor(
+                                                if (containers.direction ==
+                                                    NavigationDirection.BACK
+                                                ) {
+                                                    from
+                                                } else {
+                                                    to
+                                                },
+                                            ) != null,
+                                        ),
+                                        containers.direction,
+                                    )
+                                },
+                                label = "mobileNavigation",
+                            ) { (_, route) ->
+                                NavigationDestination(route.motionScreen, this) { RenderRoute(route) }
+                            }
                         }
                     }
                 }
@@ -1710,7 +1767,7 @@ fun MobileApp(
 
             MobilePlaylistEditDialog(playlistEditor)
 
-            videoLookup.failedVideoId?.let { videoId ->
+            PopupContent(videoLookup.failedVideoId) { videoId ->
                 AlertDialog(
                     onDismissRequest = videoLookup::dismissFailure,
                     title = { Text(stringResource(Res.string.error)) },
@@ -1734,7 +1791,7 @@ fun MobileApp(
                 MobilePlaylistActions(playlistWorkflow, database)
             }
 
-            if (YouTubeSessionState.showExpiredSessionNotice) {
+            PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
                     title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
@@ -1758,7 +1815,7 @@ fun MobileApp(
                 )
             }
 
-            if (showContinuePlaybackPrompt) {
+            PopupVisibility(visible = showContinuePlaybackPrompt) {
                 AlertDialog(
                     onDismissRequest = {
                         Settings.shared.pendingContinuePlayback = false
@@ -1803,78 +1860,89 @@ fun MobileApp(
 
             AnimatedVisibility(
                 visibleState = playerVisibility,
-                enter = slideInVertically(tween(260)) { it },
-                exit = slideOutVertically(tween(220)) { it },
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
-                val playerPlatform =
-                    remember(database, downloadSongs, removeDownloads, listenTogetherManager, touchExplorationEnabled, lyricsShareAction) {
-                        MobilePlayerPlatform(
-                            database,
-                            downloadSongs,
-                            removeDownloads,
-                            playlistWorkflow::select,
-                            listenTogetherManager,
-                            touchExplorationEnabled,
-                            lyricsShareAction,
+                CompositionLocalProvider(LocalNavVisibilityScope provides this) {
+                    Box(Modifier.fillMaxSize().navigationContainerTransform("player", MaterialTheme.shapes.large)) {
+                        val playerPlatform =
+                            remember(
+                                database,
+                                downloadSongs,
+                                removeDownloads,
+                                listenTogetherManager,
+                                touchExplorationEnabled,
+                                lyricsShareAction,
+                            ) {
+                                MobilePlayerPlatform(
+                                    database,
+                                    downloadSongs,
+                                    removeDownloads,
+                                    playlistWorkflow::select,
+                                    listenTogetherManager,
+                                    touchExplorationEnabled,
+                                    lyricsShareAction,
+                                )
+                            }
+                        val playerUiState by playerViewModel.uiState.collectAsState()
+                        IosPlayerVisibilityEffect(
+                            expandedPlayerVisible = true,
+                            lyricsVisible = playerUiState.isLyricsVisible,
+                            lyricsFullscreenVisible = playerUiState.isLyricsVisible && playerUiState.isLyricsExpanded,
+                            isPlaying = playerUiState.isPlaying,
                         )
-                    }
-                val playerUiState by playerViewModel.uiState.collectAsState()
-                IosPlayerVisibilityEffect(
-                    expandedPlayerVisible = true,
-                    lyricsVisible = playerUiState.isLyricsVisible,
-                    lyricsFullscreenVisible = playerUiState.isLyricsVisible && playerUiState.isLyricsExpanded,
-                    isPlaying = playerUiState.isPlaying,
-                )
-                BoxWithConstraints {
-                    val sheetState =
-                        rememberBottomSheetState(dismissedBound = 0.dp, expandedBound = maxHeight, initialAnchor = EXPANDED_ANCHOR)
-                    SideEffect { playerSheetSettled = sheetState.isSettledExpanded }
-                    DisposableEffect(Unit) { onDispose { playerSheetSettled = false } }
-                    CompositionLocalProvider(
-                        LocalContentObscured provides false,
-                        LocalPlayerSession provides playerSession,
-                        LocalPlayerPlatform provides playerPlatform,
-                    ) {
-                        // The sheet starts collapsed while it animates open, so only a collapse after expanding dismisses it.
-                        var hasExpanded by remember { mutableStateOf(false) }
-                        LaunchedEffect(sheetState.isExpanded, sheetState.isCollapsed) {
-                            if (sheetState.isExpanded) hasExpanded = true
-                            if (hasExpanded && sheetState.isCollapsed) setPlayerVisible(false)
-                        }
-                        BottomSheet(
-                            state = sheetState,
-                            collapsedContent = {},
-                        ) {
-                            PlayerScreen(
-                                viewModel = playerViewModel,
-                                bottomSheetState = sheetState,
-                                onClose = { setPlayerVisible(false) },
-                                onNavigateToListenTogether = {
-                                    showPlayer = false
-                                    open(MobileRoute.ListenTogether())
-                                },
-                                onNavigateToArtist = { artistId ->
-                                    showPlayer = false
-                                    open(
-                                        MobileRoute.Artist(
-                                            artistId,
-                                            playerState.currentSong
-                                                ?.artists
-                                                ?.firstOrNull { it.id == artistId }
-                                                ?.name ?: "",
-                                        ),
+                        BoxWithConstraints {
+                            val sheetState =
+                                rememberBottomSheetState(dismissedBound = 0.dp, expandedBound = maxHeight, initialAnchor = EXPANDED_ANCHOR)
+                            SideEffect { playerSheetSettled = sheetState.isSettledExpanded }
+                            DisposableEffect(Unit) { onDispose { playerSheetSettled = false } }
+                            CompositionLocalProvider(
+                                LocalContentObscured provides false,
+                                LocalPlayerSession provides playerSession,
+                                LocalPlayerPlatform provides playerPlatform,
+                            ) {
+                                // Only a collapse after expansion dismisses the player.
+                                var hasExpanded by remember { mutableStateOf(false) }
+                                LaunchedEffect(sheetState.isExpanded, sheetState.isCollapsed) {
+                                    if (sheetState.isExpanded) hasExpanded = true
+                                    if (hasExpanded && sheetState.isCollapsed) setPlayerVisible(false)
+                                }
+                                BottomSheet(
+                                    state = sheetState,
+                                    collapsedContent = {},
+                                ) {
+                                    PlayerScreen(
+                                        viewModel = playerViewModel,
+                                        bottomSheetState = sheetState,
+                                        onClose = { setPlayerVisible(false) },
+                                        onNavigateToListenTogether = {
+                                            showPlayer = false
+                                            open(MobileRoute.ListenTogether())
+                                        },
+                                        onNavigateToArtist = { artistId ->
+                                            showPlayer = false
+                                            open(
+                                                MobileRoute.Artist(
+                                                    artistId,
+                                                    playerState.currentSong
+                                                        ?.artists
+                                                        ?.firstOrNull { it.id == artistId }
+                                                        ?.name ?: "",
+                                                ),
+                                            )
+                                        },
+                                        onNavigateToAlbum = { albumId ->
+                                            showPlayer = false
+                                            open(
+                                                MobileRoute.Album(
+                                                    albumId,
+                                                    playerState.currentSong?.album?.name ?: (playerState.currentSong?.title ?: ""),
+                                                ),
+                                            )
+                                        },
                                     )
-                                },
-                                onNavigateToAlbum = { albumId ->
-                                    showPlayer = false
-                                    open(
-                                        MobileRoute.Album(
-                                            albumId,
-                                            playerState.currentSong?.album?.name ?: (playerState.currentSong?.title ?: ""),
-                                        ),
-                                    )
-                                },
-                            )
+                                }
+                            }
                         }
                     }
                 }

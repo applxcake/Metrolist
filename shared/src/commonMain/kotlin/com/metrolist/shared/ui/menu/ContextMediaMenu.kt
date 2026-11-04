@@ -1,13 +1,8 @@
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -42,7 +37,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,6 +92,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -246,6 +241,7 @@ fun CursorDropdownMenu(
         )
         return
     }
+    val motion = rememberNavigationMotion()
     val transition = updateTransition(targetState = expanded, label = "MenuTransition")
     if (!transition.currentState && !transition.targetState) return
 
@@ -285,14 +281,8 @@ fun CursorDropdownMenu(
     ) {
         transition.AnimatedVisibility(
             visible = { it },
-            enter =
-                fadeIn(animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
-                    scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)) +
-                    expandVertically(expandFrom = Alignment.Top, animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f)),
-            exit =
-                fadeOut(animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
-                    scaleOut(targetScale = 0.85f, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)) +
-                    shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f)),
+            enter = motion.popupEnter,
+            exit = motion.popupExit,
         ) {
             Surface(
                 shape = ComponentShapes.MenuExteriorShape,

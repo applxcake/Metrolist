@@ -80,6 +80,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.LyricsSearchDialog
@@ -120,7 +121,7 @@ fun LyricsMenu(
     var editText by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(text = rawLyrics.orEmpty())) }
     var showProviderDialog by rememberSaveable { mutableStateOf(false) }
 
-    if (showSearchDialog) {
+    PopupVisibility(visible = showSearchDialog) {
         LyricsSearchDialog(
             initialTitle = searchTitle,
             initialArtist = searchArtist,
@@ -138,7 +139,7 @@ fun LyricsMenu(
     var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
 
     // --- Edit Lyrics Dialog ---
-    if (showEditDialog) {
+    PopupVisibility(visible = showEditDialog) {
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text(songTitle) },
@@ -170,7 +171,7 @@ fun LyricsMenu(
     }
 
     // --- Choose Lyrics / Sources Dialog ---
-    if (showProviderDialog) {
+    PopupVisibility(visible = showProviderDialog) {
         AlertDialog(
             onDismissRequest = { showProviderDialog = false },
             title = { Text(stringResource(Res.string.choose_lyrics)) },

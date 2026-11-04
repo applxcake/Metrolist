@@ -21,6 +21,7 @@ import com.metrolist.shared.model.HistoryEntryUi
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.DeleteHistoryDialog
 import com.metrolist.shared.ui.screens.EditHistoryDialog
@@ -107,7 +108,7 @@ fun HistoryScreen(
                 ),
         )
     }
-    editEntry?.let { entry ->
+    PopupContent(editEntry) { entry ->
         EditHistoryDialog(
             entry = entry,
             onDismiss = { editEntry = null },
@@ -117,7 +118,7 @@ fun HistoryScreen(
             },
         )
     }
-    deleteEntry?.let { entry ->
+    PopupContent(deleteEntry) { entry ->
         DeleteHistoryDialog(
             entry = entry,
             canDeleteRemote = uiState.canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),

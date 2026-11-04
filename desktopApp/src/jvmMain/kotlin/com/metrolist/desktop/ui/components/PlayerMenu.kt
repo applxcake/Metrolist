@@ -9,10 +9,6 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -114,8 +109,10 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -130,6 +127,7 @@ import com.metrolist.shared.ui.menu.equalizerMenuAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
@@ -155,7 +153,7 @@ fun LyricsActionsMenuCard(
     // --- Edit Lyrics Dialog ---
     var showEditDialog by remember { mutableStateOf(false) }
     var editText by remember { mutableStateOf("") }
-    if (showEditDialog) {
+    PopupVisibility(visible = showEditDialog) {
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             title = { Text(PlayerState.currentTrack?.title ?: stringResource(Res.string.edit_lyrics)) },
@@ -207,7 +205,7 @@ fun LyricsActionsMenuCard(
         )
     }
 
-    if (showProviderDialog) {
+    PopupVisibility(visible = showProviderDialog) {
         AlertDialog(
             onDismissRequest = { showProviderDialog = false },
             title = { Text(stringResource(Res.string.choose_lyrics)) },
@@ -288,6 +286,7 @@ fun LyricsActionsMenuCard(
         )
     }
 
+    val motion = rememberNavigationMotion()
     val transition = updateTransition(targetState = expanded, label = "LyricsMenuTransition")
     if (!transition.currentState && !transition.targetState) return
 
@@ -299,36 +298,8 @@ fun LyricsActionsMenuCard(
     ) {
         transition.AnimatedVisibility(
             visible = { it },
-            enter =
-                fadeIn(
-                    animationSpec =
-                        androidx.compose.animation.core
-                            .spring(dampingRatio = 0.82f, stiffness = 400f),
-                ) +
-                    scaleIn(
-                        animationSpec =
-                            androidx.compose.animation.core
-                                .spring(dampingRatio = 0.75f, stiffness = 420f),
-                        initialScale = 0.70f,
-                        transformOrigin =
-                            androidx.compose.ui.graphics
-                                .TransformOrigin(1.0f, 0.0f),
-                    ),
-            exit =
-                fadeOut(
-                    animationSpec =
-                        androidx.compose.animation.core
-                            .spring(dampingRatio = 0.8f, stiffness = 600f),
-                ) +
-                    scaleOut(
-                        animationSpec =
-                            androidx.compose.animation.core
-                                .spring(dampingRatio = 0.8f, stiffness = 600f),
-                        targetScale = 0.70f,
-                        transformOrigin =
-                            androidx.compose.ui.graphics
-                                .TransformOrigin(1.0f, 0.0f),
-                    ),
+            enter = motion.popupEnter,
+            exit = motion.popupExit,
         ) {
             Surface(
                 modifier = modifier.width(320.dp),
@@ -644,7 +615,7 @@ fun PlayerMenuPanel(
             (isInListenTogetherRoom && listenTogetherRole == ListenTogetherRoomRole.GUEST)
     var showTempoPitch by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
-    if (showEqualizer) {
+    PopupVisibility(visible = showEqualizer) {
         MetroEqDialog(
             onDismiss = { showEqualizer = false },
             rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
@@ -653,7 +624,7 @@ fun PlayerMenuPanel(
     val speed by PlayerState.player.playbackSpeed.collectAsState()
     val pitch by PlayerState.player.playbackPitch.collectAsState()
     val varispeed = Settings.shared.varispeed
-    if (showTempoPitch) {
+    PopupVisibility(visible = showTempoPitch) {
         AlertDialog(
             onDismissRequest = { showTempoPitch = false },
             title = { Text(stringResource(if (varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch)) },

@@ -52,6 +52,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
 import com.metrolist.shared.ui.components.ModalBottomSheet
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.android.ui.component.DensityAwareDialog as Dialog
 import com.metrolist.shared.ui.components.ModalSheetState as SheetState
@@ -254,7 +255,7 @@ fun BottomSheetMenu(
     val isTv = LocalIsTv.current
 
     if (isTv) {
-        if (state.isVisible) {
+        PopupVisibility(visible = state.isVisible) {
             Dialog(onDismissRequest = state::dismiss) {
                 ApplyPlayerImmersiveMode()
                 val initialFocusRequester = remember { FocusRequester() }

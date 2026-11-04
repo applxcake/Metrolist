@@ -106,6 +106,8 @@ import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
 import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.SongSelectionMenuSheet
@@ -413,7 +415,7 @@ fun HistoryContent(
             }
         }
 
-        editingEntry?.let { entry ->
+        PopupContent(editingEntry) { entry ->
             EditHistoryDialog(
                 entry = entry,
                 onDismiss = { editingEntry = null },
@@ -423,7 +425,7 @@ fun HistoryContent(
                 },
             )
         }
-        deletingEntry?.let { entry ->
+        PopupContent(deletingEntry) { entry ->
             DeleteHistoryDialog(
                 entry = entry,
                 canDeleteRemote = canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
@@ -454,7 +456,7 @@ fun HistoryContent(
                 onDismiss = { showSelectionMenu = false },
             )
         }
-        if (showBulkDelete) {
+        PopupVisibility(visible = showBulkDelete) {
             BulkDeleteHistoryDialog(
                 count = selectedIds.size,
                 canDeleteRemote = canDeleteRemote && entries.any { it.id in selectedIds && !it.remoteFeedbackToken.isNullOrBlank() },
@@ -466,7 +468,7 @@ fun HistoryContent(
                 },
             )
         }
-        if (isDeleting) {
+        PopupVisibility(visible = isDeleting) {
             AlertDialog(
                 onDismissRequest = {},
                 title = { Text(stringResource(Res.string.history_deleting_title)) },

@@ -129,6 +129,8 @@ import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.screens.HomeContent
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.tv.RequestTvFocus
@@ -440,8 +442,10 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    val recognitionSource = rememberNavigationContainerSource(Screen.Recognition)
                     SmallFloatingActionButton(
-                        onClick = onNavigateToRecognition,
+                        onClick = { recognitionSource.select(onNavigateToRecognition) },
+                        modifier = recognitionSource.modifier(RoundedCornerShape(8.dp)),
                         shape = RoundedCornerShape(8.dp),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

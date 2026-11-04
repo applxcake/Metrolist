@@ -28,6 +28,7 @@ import com.metrolist.shared.generated.resources.clear_recognition_history_descri
 import com.metrolist.shared.generated.resources.clear_recognition_history_question
 import com.metrolist.shared.generated.resources.recognition_history
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (confirmClearHistory) {
+    PopupVisibility(visible = confirmClearHistory) {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
             title = { Text(stringResource(Res.string.clear_recognition_history_question)) },

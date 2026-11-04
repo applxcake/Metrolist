@@ -4,15 +4,8 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,6 +89,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.searchPresentation
@@ -129,6 +123,8 @@ fun FloatingSearchOverlay(
     // LaunchedEffect(isVisible) doesn't fire onDismiss on the initial frame
     // before LaunchedEffect(Unit) has had a chance to set isVisible = true.
     var hasBeenVisible by remember { mutableStateOf(false) }
+    val motion = rememberNavigationMotion()
+    val transition = updateTransition(targetState = isVisible, label = "floatingSearch")
 
     val items = SearchState.searchHistory
     val remoteSuggestions = SearchState.searchSuggestions
@@ -191,12 +187,10 @@ fun FloatingSearchOverlay(
         if (isVisible) {
             delay(100.milliseconds) // Small delay to ensure TextField is ready for focus
             focusRequester.requestFocus()
-        } else if (hasBeenVisible) {
-            // Only run the dismiss path after the overlay has actually appeared,
-            // preventing a phantom onDismiss() call on the initial frame.
-            delay(220.milliseconds) // Wait for scrim + card exit animations to fully complete
-            onDismiss()
         }
+    }
+    LaunchedEffect(transition.currentState, transition.targetState, transition.isRunning) {
+        if (hasBeenVisible && !transition.currentState && !transition.targetState && !transition.isRunning) onDismiss()
     }
 
     val animateDismiss = {
@@ -269,11 +263,8 @@ fun FloatingSearchOverlay(
         }
     }
 
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (isVisible) 0.5f else 0f,
-        animationSpec = tween(if (isVisible) 250 else 200),
-        label = "scrimAlpha",
-    )
+    val scrimSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val scrimAlpha by transition.animateFloat(transitionSpec = { scrimSpec }, label = "scrimAlpha") { if (it) 0.5f else 0f }
 
     var queryFocused by remember { mutableStateOf(false) }
     val searchPaneTitle = stringResource(Res.string.search)
@@ -303,19 +294,10 @@ fun FloatingSearchOverlay(
         )
 
         // Spotlight Card
-        AnimatedVisibility(
-            visible = isVisible,
-            enter =
-                fadeIn(animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f)) +
-                    scaleIn(
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
-                        initialScale = 0.90f,
-                    ) +
-                    slideInVertically(
-                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 400f),
-                        initialOffsetY = { -it / 10 },
-                    ),
-            exit = fadeOut(animationSpec = tween(180, easing = LinearOutSlowInEasing)),
+        transition.AnimatedVisibility(
+            visible = { it },
+            enter = motion.popupEnter,
+            exit = motion.popupExit,
         ) {
             Surface(
                 modifier =
@@ -377,7 +359,7 @@ fun FloatingSearchOverlay(
                 tonalElevation = 6.dp,
                 border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.2f)),
             ) {
-                Column(modifier = Modifier.animateContentSize(spring(stiffness = Spring.StiffnessLow))) {
+                Column(modifier = Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
                     // Search Bar Section
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),

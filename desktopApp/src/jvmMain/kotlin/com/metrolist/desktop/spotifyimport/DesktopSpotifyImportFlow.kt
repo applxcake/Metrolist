@@ -2,7 +2,6 @@
 
 package com.metrolist.desktop.spotifyimport
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
@@ -45,6 +44,8 @@ import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -305,7 +306,7 @@ internal fun DesktopSpotifyImportFlow(
         }
     }
 
-    errorMessage?.let { message ->
+    PopupContent(errorMessage) { message ->
         AlertDialog(
             onDismissRequest = { errorMessage = null },
             title = { Text(stringResource(Res.string.spotify_import_alert_title)) },

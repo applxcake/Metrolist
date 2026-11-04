@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -137,7 +136,10 @@ import com.metrolist.shared.generated.resources.saved
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.wizard_multiple_variants
 import com.metrolist.shared.generated.resources.wizard_no_models
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
@@ -444,7 +446,7 @@ private fun ProfilesPage(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
-    if (namingProfile) {
+    PopupVisibility(visible = namingProfile) {
         AlertDialog(
             onDismissRequest = { namingProfile = false },
             title = { Text(stringResource(if (saveAs) Res.string.metroeq_save_as else Res.string.save)) },
@@ -472,7 +474,7 @@ private fun ProfilesPage(
             },
         )
     }
-    pendingProfileChange?.let { action ->
+    PopupContent(pendingProfileChange) { action ->
         AlertDialog(
             onDismissRequest = { pendingProfileChange = null },
             title = { Text(stringResource(Res.string.metroeq_unsaved_changes)) },
