@@ -2287,4 +2287,6 @@
         <item quantity="other">Analisar %1$s playlists</item>
     </plurals>
     <string name="system_equalizer_unavailable">O equalizador do sistema está indisponível. Começe a reprodução local e certifique-se de que um app de equalizador está instalado.</string>
+    <string name="download_filter_in_playlist">Na playlist</string>
+    <string name="download_filter_not_in_playlist">Não está na playlist</string>
 </resources>
