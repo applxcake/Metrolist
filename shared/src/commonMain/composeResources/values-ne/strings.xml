@@ -1174,4 +1174,6 @@
     <string name="device_connect_confirm_pairing">जोडा बनाउने कार्य पुष्टि गर्नुहोस्</string>
     <string name="device_connect_pairing_code">कोड: %1$s</string>
     <string name="device_connect_confirm">कोडहरू मेल खान्छन्</string>
+    <string name="settings_reset_to_default">पूर्वनिर्धारितमा रिसेट गर्नुहोस्</string>
+    <string name="remove_all_downloads">सबै डाउनलोडहरू हटाउनुहोस्</string>
 </resources>
