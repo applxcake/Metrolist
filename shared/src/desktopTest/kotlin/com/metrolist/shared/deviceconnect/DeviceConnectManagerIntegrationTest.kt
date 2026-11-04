@@ -10,7 +10,9 @@ import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,6 +26,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeNotNull
 import java.io.IOException
@@ -932,8 +936,8 @@ class DeviceConnectManagerIntegrationTest {
                 left.awaitState { it.pairingRequests.isEmpty() }
                 right.awaitState { it.pairingRequests.isEmpty() }
                 // A session that has not processed its close yet still competes in the duplicate-link tie-break.
-                left.awaitState { !left.hasSessionForTest(RIGHT_ID) }
-                right.awaitState { !right.hasSessionForTest(LEFT_ID) }
+                left.awaitSessionClosed(RIGHT_ID)
+                right.awaitSessionClosed(LEFT_ID)
 
                 connect(left, right)
                 val currentRequest = left.awaitPairingRequest(RIGHT_ID, requiresApproval = true)
@@ -1227,7 +1231,8 @@ class DeviceConnectManagerIntegrationTest {
 
     @Test
     fun unresolvedAccountsRemainVisibleAndCanPairAfterIdentityRecovery() =
-        runBlocking {
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
             val resolved = signedIdentity("same-account")
             val unresolved = AccountIdentitySnapshot("unresolved", "", anonymous = false, resolved = false)
             for ((initialLeft, initialRight) in listOf(unresolved to resolved, resolved to unresolved, unresolved to unresolved)) {
@@ -1235,8 +1240,8 @@ class DeviceConnectManagerIntegrationTest {
                 var rightIdentity = initialRight
                 val leftSettings = Settings(MapSettings())
                 val rightSettings = Settings(MapSettings())
-                val left = manager(leftSettings, { leftIdentity }, LEFT_INFO)
-                val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO)
+                val left = manager(leftSettings, { leftIdentity }, LEFT_INFO, dispatcher = dispatcher)
+                val right = manager(rightSettings, { rightIdentity }, RIGHT_INFO, dispatcher = dispatcher)
                 try {
                     val link = MemoryLink(leftRemoteHost = "192.168.1.10", rightRemoteHost = "192.168.1.11")
                     val discoveryReady = CompletableDeferred<Unit>()
@@ -1254,8 +1259,8 @@ class DeviceConnectManagerIntegrationTest {
                     right.reportDiscoveredDeviceForTest(DiscoveredDevice("left-service", LEFT_ID, "Left", "192.168.1.11", 40_001))
                     discoveryReady.complete(Unit)
                     link.awaitClosed()
-                    left.awaitState { !left.hasSessionForTest(RIGHT_ID) }
-                    right.awaitState { !right.hasSessionForTest(LEFT_ID) }
+                    left.awaitSessionClosed(RIGHT_ID)
+                    right.awaitSessionClosed(LEFT_ID)
                     assertEquals(
                         DeviceConnectManager.PeerState.ACCOUNT_UNRESOLVED,
                         right.state.value.peers
@@ -1288,7 +1293,11 @@ class DeviceConnectManagerIntegrationTest {
                     right.refreshPairingState()
                     pairAndAwaitPlaybackLink(left, right)
                 } finally {
-                    release(left, right)
+                    try {
+                        left.release()
+                    } finally {
+                        right.release()
+                    }
                 }
             }
         }
@@ -1669,6 +1678,7 @@ private fun manager(
     supportsCodePairing: Boolean = true,
     supportsPlaybackClock: Boolean = true,
     supportsPlaybackPitch: Boolean = true,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ): DeviceConnectManager =
     DeviceConnectManager(
         settings = settings,
@@ -1677,6 +1687,7 @@ private fun manager(
         supportsCodePairing = supportsCodePairing,
         supportsPlaybackClock = supportsPlaybackClock,
         supportsPlaybackPitch = supportsPlaybackPitch,
+        dispatcher = dispatcher,
     )
 
 private suspend fun connect(
@@ -1737,6 +1748,11 @@ private suspend fun DeviceConnectManager.awaitConnectedAndPaired(peerId: String)
 private suspend fun DeviceConnectManager.awaitState(
     predicate: suspend (DeviceConnectManager.State) -> Boolean,
 ): DeviceConnectManager.State = withTimeout(TEST_TIMEOUT_MS.milliseconds) { state.first(predicate) }
+
+private suspend fun DeviceConnectManager.awaitSessionClosed(peerId: String) {
+    // Session removal need not change State, so state.first cannot observe its completion reliably.
+    withTimeout(TEST_TIMEOUT_MS.milliseconds) { awaitSessionClosedForTest(peerId) }
+}
 
 private fun DeviceConnectManager.isConnectedTo(peerId: String): Boolean = state.value.isConnectedTo(peerId)
 

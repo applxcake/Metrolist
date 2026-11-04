@@ -26,6 +26,7 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,7 @@ class DeviceConnectManager
         private val requestedServerPort: Int = 0,
         private val localAddressProvider: () -> Set<String> = { getLocalIpV4Addresses().toSet() },
         private val pairingTimeSource: TimeSource = TimeSource.Monotonic,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ) {
         constructor(
             serverPort: Int = 0,
@@ -154,7 +156,7 @@ class DeviceConnectManager
             val log: List<LogEntry> = emptyList(),
         )
 
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private val scope = CoroutineScope(SupervisorJob() + dispatcher)
         private val _state = MutableStateFlow(State())
         val state: StateFlow<State> = _state.asStateFlow()
 
@@ -811,8 +813,10 @@ class DeviceConnectManager
         internal suspend fun reportDiscoveredDeviceForTest(device: DiscoveredDevice): Boolean =
             onDeviceDiscovered(device, discoveryGeneration)
 
-        internal suspend fun hasSessionForTest(deviceId: String): Boolean =
-            stateMutex.withLock { connections.values.any { it.device.id == deviceId } }
+        internal suspend fun awaitSessionClosedForTest(deviceId: String) {
+            val sessions = stateMutex.withLock { connections.values.filter { it.device.id == deviceId } }
+            sessions.forEach { it.awaitClosed() }
+        }
 
         /** Starts a real protocol session without binding sockets or discovery. */
         internal suspend fun attachChannelForTest(
