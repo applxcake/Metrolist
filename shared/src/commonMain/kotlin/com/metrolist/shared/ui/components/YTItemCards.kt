@@ -46,11 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
@@ -427,6 +429,17 @@ fun YTGridItem(
             lineHeight = if (largeText) 16.sp else 12.sp,
             fontWeight = FontWeight.Medium,
         )
+    // Carousel artwork rests under the carousel's large mask, so the page transition lands on that radius.
+    val artworkCornerRadius =
+        if (carouselItemDrawInfo == null) {
+            uiEnhanced(ThumbnailCornerRadius, 12.dp)
+        } else {
+            with(LocalDensity.current) {
+                MaterialTheme.shapes.large.topStart
+                    .toPx(Size.Unspecified, this)
+                    .toDp()
+            }
+        }
     // The inset is carved out of the cell, not added to it, so the cell keeps the same outer size as the tile.
     val inset = if (carouselItemDrawInfo == null) gridCellInset() else 0.dp
     val artworkSize = (imageSize - inset * 2).coerceAtLeast(0.dp)
@@ -477,7 +490,7 @@ fun YTGridItem(
 
             Box(
                 modifier =
-                    (pageArtwork?.modifier(uiEnhanced(ThumbnailCornerRadius, 12.dp)) ?: Modifier)
+                    (pageArtwork?.modifier(artworkCornerRadius, carouselItemDrawInfo) ?: Modifier)
                         .then(imageModifier)
                         .clipToBounds()
                         .then(if (pageArtwork == null) Modifier.clip(shape) else Modifier)
