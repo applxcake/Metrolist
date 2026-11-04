@@ -437,8 +437,7 @@ fun LibraryContent(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    ContainedLoadingIndicator()
-                                    Text(text.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    ContainedLoadingIndicator(label = text.loading)
                                 }
                             } else {
                                 Text(

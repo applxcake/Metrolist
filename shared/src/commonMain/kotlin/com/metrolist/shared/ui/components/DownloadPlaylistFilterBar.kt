@@ -120,7 +120,7 @@ fun DownloadPlaylistFilterBar(
                 }
             }
         }
-        if (state.loading) Text(stringResource(Res.string.loading))
+        if (state.loading) ContainedLoadingIndicator()
         if (state.failed) Text(stringResource(Res.string.download_filter_unavailable), color = MaterialTheme.colorScheme.error)
     }
 }

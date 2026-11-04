@@ -245,20 +245,10 @@ fun PlayerPrimaryControls(
                 LoadingIndicator(
                     modifier =
                         Modifier.size(if (isCompact) 20.dp else 28.dp).semantics {
-                            if (!showLabels) contentDescription = loadingText
+                            contentDescription = loadingText
                         },
                     color = LocalContentColor.current,
                 )
-                if (showLabels) {
-                    Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
-                    Text(
-                        loadingText,
-                        style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             } else {
                 Row(
                     horizontalArrangement = Arrangement.Center,

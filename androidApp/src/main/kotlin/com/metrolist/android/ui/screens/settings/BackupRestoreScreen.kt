@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -194,7 +195,6 @@ import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
@@ -843,7 +843,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    ContainedLoadingIndicator()
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     Text(
                         stringResource(Res.string.restore_in_progress),
                         textAlign = TextAlign.Center,
@@ -1774,6 +1774,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         title = stringResource(Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
     ) {
+        if (isBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         SettingsSubScreenGroup(
             title = stringResource(Res.string.backup_restore_title),
             items =

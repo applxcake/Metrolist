@@ -24,6 +24,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -175,7 +176,6 @@ import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -603,6 +603,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (isBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             Material3SettingsGroup(
                 title = appData,
                 colorScheme = colorScheme,
@@ -867,7 +868,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    ContainedLoadingIndicator()
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     Text(stringResource(Res.string.restoring_backup), textAlign = TextAlign.Center)
                 }
             }

@@ -26,7 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -136,6 +135,7 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.wizard_multiple_variants
 import com.metrolist.shared.generated.resources.wizard_no_models
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PopupContent
@@ -1207,7 +1207,7 @@ private fun AutoEqRow(
         trailingContent =
             when {
                 loading -> {
-                    { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp) }
+                    { ContainedLoadingIndicator(Modifier.size(24.dp)) }
                 }
 
                 showChevron -> {
