@@ -95,38 +95,42 @@ class ArtistTracksLoader(
                 withContext(Dispatchers.Default) {
                     metadataRequests.withPermit {
                         val repository = repository()
-                        val durations =
-                            repository
-                                .getSongsMetadata(
-                                    pending.filterIsInstance<SongItem>().map { it.id },
-                                ).associateBy { it.id }
-                        pending
-                            .map { item ->
-                                when (item) {
-                                    is SongItem -> {
-                                        item.copy(duration = durations[item.id]?.duration ?: item.duration)
-                                    }
-
-                                    else -> {
-                                        item
-                                    }
-                                }
-                            }.associateBy { it.id }
+                        repository
+                            .getSongsMetadata(pending.filterIsInstance<SongItem>().map { it.id })
+                            .mapNotNull { song -> song.duration?.let { song.id to it } }
+                            .toMap()
                     }
                 }
             if (generation != loadGeneration) return@launch
             uiState.update { state ->
-                val sections =
-                    state.unfilteredSections.mapValues { (_, entries) ->
-                        entries.map { item ->
-                            when (item) {
-                                is SongItem -> item.copy(duration = (updates[item.id] as? SongItem)?.duration ?: item.duration)
-                                else -> item
-                            }
-                        }
-                    }
-                state.copy(unfilteredSections = sections, sections = visibleArtistSections(sections, artistId))
+                val sections = updateArtistSongDurations(state.unfilteredSections, updates)
+                if (sections ===
+                    state.unfilteredSections
+                ) {
+                    state
+                } else {
+                    state.copy(unfilteredSections = sections, sections = visibleArtistSections(sections, artistId))
+                }
             }
         }
     }
+}
+
+internal fun updateArtistSongDurations(
+    sections: Map<String, List<YTItem>>,
+    durations: Map<String, Long>,
+): Map<String, List<YTItem>> {
+    if (durations.isEmpty()) return sections
+    var updated: MutableMap<String, List<YTItem>>? = null
+    sections.forEach { (title, entries) ->
+        if (entries.none { it is SongItem && durations[it.id]?.let { duration -> duration != it.duration } == true }) return@forEach
+        val songs =
+            entries.map { item ->
+                val duration = durations[item.id]
+                if (item is SongItem && duration != null && duration != item.duration) item.copy(duration = duration) else item
+            }
+        val target = updated ?: sections.toMutableMap().also { updated = it }
+        target[title] = songs
+    }
+    return updated ?: sections
 }

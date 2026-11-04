@@ -1,6 +1,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album
 import com.metrolist.shared.generated.resources.albums
@@ -191,59 +192,61 @@ fun libraryContentText() =
 @Composable
 fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlaylist> {
     val newLabel = stringResource(Res.string.new_label)
-    return buildList {
-        if (Settings.shared.showLikedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "liked",
-                    stringResource(Res.string.liked),
-                    stringResource(Res.string.library_favorite_songs),
-                    MetrolistIcons.Rounded.FavoriteBorder,
-                ),
-            )
+    val playlists =
+        buildList {
+            if (Settings.shared.showLikedPlaylist) {
+                add(
+                    LibraryAutoPlaylist(
+                        "liked",
+                        stringResource(Res.string.liked),
+                        stringResource(Res.string.library_favorite_songs),
+                        MetrolistIcons.Rounded.FavoriteBorder,
+                    ),
+                )
+            }
+            if (Settings.shared.showDownloadedPlaylist) {
+                add(
+                    LibraryAutoPlaylist(
+                        "downloaded",
+                        stringResource(Res.string.filter_downloaded),
+                        stringResource(Res.string.library_offline_songs),
+                        MetrolistIcons.Outlined.Download,
+                    ),
+                )
+            }
+            if (Settings.shared.showTopPlaylist) {
+                add(
+                    LibraryAutoPlaylist(
+                        "top100",
+                        stringResource(Res.string.my_top_100),
+                        stringResource(Res.string.library_top_songs),
+                        MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
+                    ),
+                )
+            }
+            if (Settings.shared.showCachedPlaylist) {
+                add(
+                    LibraryAutoPlaylist(
+                        "cached",
+                        stringResource(Res.string.cached_playlist),
+                        stringResource(Res.string.library_cached_songs),
+                        MetrolistIcons.Outlined.Cached,
+                    ),
+                )
+            }
+            if (Settings.shared.showUploadedPlaylist) {
+                add(
+                    LibraryAutoPlaylist(
+                        "uploaded",
+                        stringResource(Res.string.uploaded_playlist_name),
+                        stringResource(Res.string.library_uploaded_songs),
+                        MetrolistIcons.Outlined.CloudUpload,
+                        badge = newLabel.takeIf { hasNewUploads },
+                    ),
+                )
+            }
         }
-        if (Settings.shared.showDownloadedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "downloaded",
-                    stringResource(Res.string.filter_downloaded),
-                    stringResource(Res.string.library_offline_songs),
-                    MetrolistIcons.Outlined.Download,
-                ),
-            )
-        }
-        if (Settings.shared.showTopPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "top100",
-                    stringResource(Res.string.my_top_100),
-                    stringResource(Res.string.library_top_songs),
-                    MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
-                ),
-            )
-        }
-        if (Settings.shared.showCachedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "cached",
-                    stringResource(Res.string.cached_playlist),
-                    stringResource(Res.string.library_cached_songs),
-                    MetrolistIcons.Outlined.Cached,
-                ),
-            )
-        }
-        if (Settings.shared.showUploadedPlaylist) {
-            add(
-                LibraryAutoPlaylist(
-                    "uploaded",
-                    stringResource(Res.string.uploaded_playlist_name),
-                    stringResource(Res.string.library_uploaded_songs),
-                    MetrolistIcons.Outlined.CloudUpload,
-                    badge = newLabel.takeIf { hasNewUploads },
-                ),
-            )
-        }
-    }
+    return remember(playlists) { playlists }
 }
 
 @Composable

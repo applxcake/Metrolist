@@ -102,15 +102,15 @@ fun ArtistScreenHost(
     var selectedMenuPlaylist by remember { mutableStateOf<PlaylistItem?>(null) }
     var selectedMenuArtist by remember { mutableStateOf<ArtistItem?>(null) }
     var showArtistMenu by remember(artistId) { mutableStateOf(false) }
+    val appleMusicImage = uiState.appleMusicArtworkUrl
+    val showYouTubeImage =
+        !Settings.shared.enableAppleMusicArtistImages ||
+            (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
     val displayArtist =
-        info?.let { artist ->
-            val appleMusicImage = uiState.appleMusicArtworkUrl
-            val showYouTubeImage =
-                !Settings.shared.enableAppleMusicArtistImages ||
-                    (uiState.isAppleMusicImageLookupComplete && appleMusicImage == null)
-            artist.copy(
-                banner = appleMusicImage ?: artist.banner.takeIf { showYouTubeImage },
-                thumbnail = appleMusicImage ?: artist.thumbnail.takeIf { showYouTubeImage },
+        remember(info, appleMusicImage, showYouTubeImage) {
+            info?.copy(
+                banner = appleMusicImage ?: info.banner.takeIf { showYouTubeImage },
+                thumbnail = appleMusicImage ?: info.thumbnail.takeIf { showYouTubeImage },
             )
         }
 

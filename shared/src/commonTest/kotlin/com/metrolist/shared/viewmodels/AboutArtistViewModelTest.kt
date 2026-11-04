@@ -30,7 +30,7 @@ class AboutArtistViewModelTest {
                         "Artist",
                         backgroundScope,
                         client,
-                        LastFmArtistCache({ "{}" }, {}, { now }, { language }),
+                        LastFmArtistCache({ "{}" }, {}, { now }, { language }, dispatcher = StandardTestDispatcher(testScheduler)),
                     )
                 viewModel.load(listOf("Song"))
                 runCurrent()
@@ -88,7 +88,7 @@ class AboutArtistViewModelTest {
                         "Artist",
                         backgroundScope,
                         client,
-                        LastFmArtistCache({ "{}" }, {}, contentLanguage = { language }),
+                        LastFmArtistCache({ "{}" }, {}, contentLanguage = { language }, dispatcher = StandardTestDispatcher(testScheduler)),
                     )
                 viewModel.load(listOf("Song"))
                 runCurrent()
@@ -121,7 +121,7 @@ class AboutArtistViewModelTest {
                         "Artist",
                         backgroundScope,
                         client,
-                        LastFmArtistCache({ "{}" }, {}, contentLanguage = { "en" }),
+                        LastFmArtistCache({ "{}" }, {}, contentLanguage = { "en" }, dispatcher = StandardTestDispatcher(testScheduler)),
                     )
                 viewModel.load(listOf("Song"))
                 runCurrent()

@@ -104,6 +104,7 @@ object LibraryContentState {
     }
 
     val contentSearchHasMore = libraryViewModel.contentSearchHasMore
+    val presentation = libraryViewModel.presentation
 
     fun loadMoreContentMatches() = libraryViewModel.loadMoreContentMatches()
 

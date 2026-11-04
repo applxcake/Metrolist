@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -157,6 +158,7 @@ enum class LibrarySortType {
     MANUAL,
 }
 
+@Immutable
 data class LibraryContentText(
     val filterLabels: Map<LibraryFilter, String>,
     val sortLabels: Map<LibrarySortType, String>,
@@ -246,7 +248,7 @@ fun LibraryContent(
     var reorderOrder by remember(manualOrder) { mutableStateOf(manualOrder) }
     val reorderEnabled = effectiveSortType == LibrarySortType.MANUAL && searchQuery.isBlank()
     val presentationInput =
-        LibraryPresentationInput(
+        remember(
             items,
             effectiveFilter,
             hiddenItemKeys,
@@ -256,8 +258,21 @@ fun LibraryContent(
             contentFilterVersion,
             searchQuery,
             contentMatchedSongs,
-        )
-    val preparedItems by produceState(presentation.cached(presentationInput), presentation, presentationInput, rootActive, isLoading) {
+        ) {
+            LibraryPresentationInput(
+                items,
+                effectiveFilter,
+                hiddenItemKeys,
+                effectiveSortType,
+                sortDirection,
+                manualOrder,
+                contentFilterVersion,
+                searchQuery,
+                contentMatchedSongs,
+            )
+        }
+    val cachedItems = remember(presentation, presentationInput) { presentation.cached(presentationInput) }
+    val preparedItems by produceState(cachedItems, presentation, presentationInput, rootActive, isLoading) {
         if (!rootActive || (isLoading && items.isEmpty())) return@produceState
 
         value = presentation.prepare(presentationInput)
@@ -389,7 +404,7 @@ fun LibraryContent(
                     )
                 }
                 if (onSearchQueryChange != null) {
-                    item(key = "library_search", span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
                         ExpandableSearchBar(
                             visible = isSearchOpen,
                             query = searchQuery,
@@ -401,7 +416,7 @@ fun LibraryContent(
                     }
                 }
                 if (!isLoading && error != null && items.isEmpty()) {
-                    item(key = "library_error", span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "library_error", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                         Column(Modifier.fillMaxWidth().padding(24.dp)) {
                             Text(stringResource(Res.string.library_load_failed), color = MaterialTheme.colorScheme.error)
                             onRetry?.let { retry ->
@@ -430,7 +445,7 @@ fun LibraryContent(
                     }
                 }
                 if (searchedItems.isEmpty() && searchedAutoPlaylists.isEmpty() && error == null) {
-                    item(key = "library_empty", span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "library_empty", contentType = "status", span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
                             if (isLoading) {
                                 Column(
@@ -477,11 +492,11 @@ fun LibraryContent(
                                 },
                             ) {
                                 LibraryItem(
-                                    text = text,
+                                    artistLabel = text.artist,
                                     item = item,
                                     isGridView = isGridView,
                                     isCurrent = item is SongItem && item.id == currentSongId,
-                                    isPlaying = isPlaying,
+                                    isPlaying = isPlaying && item.id == currentSongId,
                                     onAlbumPlay = (item as? AlbumItem)?.let { album -> onPlayAlbum?.let { play -> { play(album) } } },
                                     reorderHandle =
                                         if (reorderEnabled && searchedItems.size > 1) {
@@ -800,7 +815,7 @@ private fun AutoPlaylistBadge(
 
 @Composable
 private fun LibraryItem(
-    text: LibraryContentText,
+    artistLabel: String,
     item: YTItem,
     isGridView: Boolean,
     reorderHandle: (@Composable (Modifier) -> Unit)? = null,
@@ -831,7 +846,7 @@ private fun LibraryItem(
             }
 
             is ArtistItem -> {
-                text.artist
+                artistLabel
             }
 
             is PlaylistItem -> {
@@ -986,21 +1001,22 @@ internal fun sortLibraryItems(
         }
     }
 
-private fun <T : Comparable<T>> List<YTItem>.sortedByLibraryMetadata(
+internal fun <T : Comparable<T>> List<YTItem>.sortedByLibraryMetadata(
     direction: SortDirection,
     value: (YTItem) -> T?,
 ): List<YTItem> =
-    sortedWith { first, second ->
-        val left = value(first)
-        val right = value(second)
-        when {
-            left == null && right == null -> 0
-            left == null -> 1
-            right == null -> -1
-            direction == SortDirection.ASCENDING -> left.compareTo(right)
-            else -> right.compareTo(left)
-        }
-    }
+    map { it to value(it) }
+        .sortedWith { first, second ->
+            val left = first.second
+            val right = second.second
+            when {
+                left == null && right == null -> 0
+                left == null -> 1
+                right == null -> -1
+                direction == SortDirection.ASCENDING -> left.compareTo(right)
+                else -> right.compareTo(left)
+            }
+        }.map { it.first }
 
 internal val LibrarySortType.defaultDirection: SortDirection
     get() =

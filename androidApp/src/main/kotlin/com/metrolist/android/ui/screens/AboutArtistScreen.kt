@@ -49,7 +49,7 @@ fun AboutArtistScreen(
     val artistUiState by artistViewModel.shared.uiState.collectAsState()
     val info = artistUiState.artistInfo ?: initialInfo
     val uiState by aboutViewModel.shared.uiState.collectAsState()
-    val catalogTitles = artistCatalogTitles(artistUiState.sections)
+    val catalogTitles = remember(artistUiState.sections) { artistCatalogTitles(artistUiState.sections) }
     LaunchedEffect(info, catalogTitles, artistUiState.errorMessage, Settings.shared.lastResolvedContentLanguage) {
         if (info != null || artistUiState.errorMessage != null) {
             aboutViewModel.shared.load(catalogTitles)

@@ -4,7 +4,9 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.decode.DataSource
 import coil3.memory.MemoryCache
+import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.size.Size
 import com.metrolist.shared.ui.components.artworkBackdropRequest
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.Bitmap
@@ -13,6 +15,8 @@ import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 
 class ArtistPhotoRequestTest {
     @Test
@@ -30,12 +34,22 @@ class ArtistPhotoRequestTest {
                         .memoryCache { MemoryCache.Builder().maxSizeBytes(64L * 1024 * 1024).build() }
                         .build()
 
-                loader.execute(artistPhotoRequest(context, url))
+                val preview = loader.execute(artistPhotoRequest(context, url)) as SuccessResult
                 loader.execute(artworkBackdropRequest(context, url))
+                val original =
+                    loader.execute(
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(Size.ORIGINAL)
+                            .build(),
+                    ) as SuccessResult
+                assertNotEquals(preview.memoryCacheKey, original.memoryCacheKey)
 
                 repeat(2) {
                     val result = loader.execute(artistPhotoRequest(context, url)) as SuccessResult
                     assertEquals(DataSource.MEMORY_CACHE, result.dataSource)
+                    assertSame(preview.image, result.image)
                 }
             } finally {
                 file.delete()

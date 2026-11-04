@@ -179,12 +179,14 @@ fun LibraryScreen(
     val hiddenItemKeys = remember(hiddenItemVersion) { HiddenLibraryItems.keys() }
     val hiddenItems = remember(hiddenItemVersion) { HiddenLibraryItems.all() }
     val autoPlaylists = libraryAutoPlaylists()
+    val items = remember(sections) { sections.values.flatten() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             LibraryContent(
+                presentation = LibraryContentState.presentation,
                 text = libraryContentText(),
-                items = sections.values.flatten(),
+                items = items,
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
                 isLoading = LibraryContentState.isLibraryLoading,

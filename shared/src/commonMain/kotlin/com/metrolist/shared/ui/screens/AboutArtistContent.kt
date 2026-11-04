@@ -7,6 +7,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,10 +49,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.carousel.CarouselDefaults
+import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.request.SuccessResult
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
@@ -129,7 +134,10 @@ fun AboutArtistContent(
     photoActions: ArtistPhotoActions? = null,
     onBackClick: () -> Unit,
 ) {
-    val availablePhotos = artistGalleryPhotos(artistName, info?.thumbnail, uiState.lastFmData?.photos.orEmpty())
+    val availablePhotos =
+        remember(artistName, info?.thumbnail, uiState.lastFmData?.photos) {
+            artistGalleryPhotos(artistName, info?.thumbnail, uiState.lastFmData?.photos.orEmpty())
+        }
     val navigating = isNavTransitionRunning()
     var galleryPhotos by remember(info?.id) { mutableStateOf(availablePhotos) }
     LaunchedEffect(availablePhotos, navigating) {
@@ -152,7 +160,10 @@ fun AboutArtistContent(
     val galleryInteractive = viewerVisibility.isIdle && !viewerVisibility.currentState
     var viewerPhotoUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var viewerLastPage by rememberSaveable { mutableIntStateOf(0) }
-    val viewerPage = artistPhotoIndex(galleryPhotos, viewerPhotoUrl, viewerLastPage)
+    val viewerPage =
+        remember(galleryPhotos, viewerPhotoUrl, viewerLastPage) {
+            artistPhotoIndex(galleryPhotos, viewerPhotoUrl, viewerLastPage)
+        }
     var hadGalleryPhotos by remember { mutableStateOf(galleryPhotos.isNotEmpty()) }
     LaunchedEffect(galleryPhotos) {
         if (galleryPhotos.isEmpty() && hadGalleryPhotos) viewerOpen = false
@@ -188,12 +199,16 @@ fun AboutArtistContent(
             }
     }
 
-    LaunchedEffect(galleryPhotos, imageLoader, context) {
-        val prefetched = mutableSetOf<String>()
+    val prefetched = remember(galleryPhotos) { mutableSetOf<String>() }
+    LaunchedEffect(galleryPhotos, imageLoader, context, galleryInteractive, navigating) {
+        if (!galleryInteractive || navigating) return@LaunchedEffect
         snapshotFlow { galleryPhotos.drop(galleryState.currentItem + 1).take(GALLERY_PREFETCH_COUNT).map(ArtistPhoto::url) }
             .distinctUntilChanged()
             .collectLatest { urls ->
-                urls.filter(prefetched::add).forEach { imageLoader.enqueue(artistPhotoRequest(context, it)) }
+                urls.filterNot(prefetched::contains).forEach { url ->
+                    // Cancellation drops requests for photos the user has scrolled past or hidden behind the viewer.
+                    if (imageLoader.execute(artistPhotoRequest(context, url)) is SuccessResult) prefetched += url
+                }
             }
     }
     val uriHandler = LocalUriHandler.current
@@ -280,7 +295,7 @@ fun AboutArtistContent(
                 // elements can't see. A stand-in at the hero's on-screen bounds takes the morph instead. It stays
                 // composed but invisible at rest, because a shared element needs bounds before leaving.
                 var galleryCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                var heroBounds by remember { mutableStateOf<Rect?>(null) }
+                val heroBounds = remember { mutableStateOf<Rect?>(null) }
                 BoxWithConstraints(
                     modifier =
                         Modifier
@@ -309,14 +324,14 @@ fun AboutArtistContent(
                                 .height(focusedWidth / GALLERY_RATIO)
                                 .carouselScroll(galleryState, flingBehavior, enabled = galleryInteractive),
                     ) { index ->
-                        val isHero = index == galleryState.currentItem
+                        val isHero by remember(index, galleryState) { derivedStateOf { index == galleryState.currentItem } }
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     alpha =
                                         if (isHero && (navigating || !galleryInteractive) &&
-                                            heroBounds != null
+                                            heroBounds.value != null
                                         ) {
                                             0f
                                         } else {
@@ -327,49 +342,29 @@ fun AboutArtistContent(
                                     val gallery = galleryCoordinates?.takeIf { it.isAttached }
                                     if (isHero && gallery != null) {
                                         val itemBounds = gallery.localBoundingBoxOf(item, clipBounds = false)
-                                        heroBounds = carouselItemDrawInfo.maskRect.translate(itemBounds.topLeft)
+                                        heroBounds.value = carouselItemDrawInfo.maskRect.translate(itemBounds.topLeft)
                                     }
                                 },
                         ) {
                             GalleryPhoto(index)
                         }
                     }
-                    heroBounds?.takeUnless(Rect::isEmpty)?.let { bounds ->
-                        val url = galleryPhotos.getOrNull(galleryState.currentItem)?.url ?: return@let
-                        AnimatedVisibility(
-                            visible = !viewerOpen,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopStart)
-                                    .absoluteOffset { bounds.topLeft.round() }
-                                    .size(with(LocalDensity.current) { bounds.size.toDpSize() }),
-                        ) {
-                            // Shared elements use layout bounds, so the carousel mask needs a stand-in.
-                            ArtistAboutPhoto(
-                                url = url,
-                                gradient = { cardGradient },
-                                modifier =
-                                    Modifier
-                                        .artistPhotoNavTransition(url, MaterialTheme.shapes.large)
-                                        .sharedElement(
-                                            rememberSharedContentState(artistPhotoSharedKey(url)),
-                                            animatedVisibilityScope = this,
-                                            boundsTransform = rememberArtistPhotoBoundsTransform(),
-                                        ).fillMaxSize()
-                                        .graphicsLayer { alpha = if (navigating || !galleryInteractive) 1f else 0f }
-                                        .clip(MaterialTheme.shapes.large),
-                            )
-                        }
-                    }
+                    ArtistGalleryHero(
+                        bounds = heroBounds,
+                        photos = galleryPhotos,
+                        galleryState = galleryState,
+                        viewerOpen = viewerOpen,
+                        showPhoto = navigating || !galleryInteractive,
+                        gradient = { cardGradient },
+                        modifier = Modifier.align(Alignment.TopStart),
+                    )
                 }
             }
         }
 
         fun LazyListScope.details() {
             if (loading) {
-                item(key = "loading") {
+                item(key = "loading", contentType = "loading") {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -415,7 +410,7 @@ fun AboutArtistContent(
                     Res.string.subscribers to info?.subscribers,
                 ).filter { !it.second.isNullOrBlank() }
             if (stats.isNotEmpty()) {
-                item(key = "stats") {
+                item(key = "stats", contentType = "stats") {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -438,7 +433,7 @@ fun AboutArtistContent(
                 }
             }
             if (!data?.tags.isNullOrEmpty()) {
-                item(key = "tags") {
+                item(key = "tags", contentType = "tags") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(stringResource(Res.string.genres), style = MaterialTheme.typography.titleLargeEmphasized)
                         Spacer(Modifier.height(12.dp))
@@ -457,7 +452,7 @@ fun AboutArtistContent(
                 }
             }
             if (!data?.summary.isNullOrBlank()) {
-                item(key = "lastfm_bio") {
+                item(key = "lastfm_bio", contentType = "lastfm_bio") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.artist_lastfm_biography),
@@ -477,7 +472,7 @@ fun AboutArtistContent(
                 }
             }
             if (!info?.description.isNullOrBlank()) {
-                item(key = "description") {
+                item(key = "description", contentType = "description") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(stringResource(Res.string.about), style = MaterialTheme.typography.titleLargeEmphasized)
                         Spacer(Modifier.height(12.dp))
@@ -491,7 +486,7 @@ fun AboutArtistContent(
                 }
             }
             if (!data?.similarArtists.isNullOrEmpty()) {
-                item(key = "similar") {
+                item(key = "similar", contentType = "similar") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.artist_similar_artists),
@@ -505,7 +500,7 @@ fun AboutArtistContent(
                 }
             }
             if (!info?.viewCount.isNullOrBlank()) {
-                item(key = "views") {
+                item(key = "views", contentType = "views") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.total_views),
@@ -517,7 +512,7 @@ fun AboutArtistContent(
                 }
             }
             if (info?.description.isNullOrBlank() && data?.summary.isNullOrBlank()) {
-                item(key = "no_bio_hint") {
+                item(key = "no_bio_hint", contentType = "no_bio_hint") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         LastfmHintCard(
                             title = stringResource(if (uiState.hasError) Res.string.could_not_load_info else Res.string.no_bio_title),
@@ -562,7 +557,7 @@ fun AboutArtistContent(
                             contentPadding = PaddingValues(bottom = 32.dp),
                             userScrollEnabled = galleryInteractive,
                         ) {
-                            if (showGallery) item(key = "gallery") { Gallery(Dp.Infinity) }
+                            if (showGallery) item(key = "gallery", contentType = "gallery") { Gallery(Dp.Infinity) }
                             details()
                         }
                     }
@@ -589,8 +584,43 @@ fun AboutArtistContent(
     }
 }
 
+@Composable
+private fun SharedTransitionScope.ArtistGalleryHero(
+    bounds: State<Rect?>,
+    photos: List<ArtistPhoto>,
+    galleryState: CarouselState,
+    viewerOpen: Boolean,
+    showPhoto: Boolean,
+    gradient: () -> Float,
+    modifier: Modifier,
+) {
+    val hero = bounds.value?.takeUnless(Rect::isEmpty) ?: return
+    val url = photos.getOrNull(galleryState.currentItem)?.url ?: return
+    AnimatedVisibility(
+        visible = !viewerOpen,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier.absoluteOffset { hero.topLeft.round() }.size(with(LocalDensity.current) { hero.size.toDpSize() }),
+    ) {
+        // Keep the shared element's bounds at rest without drawing a second blurred photo.
+        Box(
+            Modifier
+                .artistPhotoNavTransition(url, MaterialTheme.shapes.large)
+                .sharedElement(
+                    rememberSharedContentState(artistPhotoSharedKey(url)),
+                    animatedVisibilityScope = this,
+                    boundsTransform = rememberArtistPhotoBoundsTransform(),
+                ).fillMaxSize()
+                .graphicsLayer { alpha = if (showPhoto) 1f else 0f }
+                .clip(MaterialTheme.shapes.large),
+        ) {
+            if (showPhoto) ArtistAboutPhoto(url = url, gradient = gradient, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
 private const val TAG = "AboutArtist"
-private const val GALLERY_PREFETCH_COUNT = 10
+private const val GALLERY_PREFETCH_COUNT = 2
 private val GALLERY_MAX_WIDTH = 520.dp
 private val WIDE_LAYOUT_WIDTH = 960.dp
 private val CAROUSEL_SMALL_ITEM = 32.dp

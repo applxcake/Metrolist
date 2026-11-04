@@ -99,10 +99,13 @@ class LastFmArtistCacheTest {
                     }
                 },
             ).use { client ->
-                val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
+                val cache =
+                    LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
                 cache.refresh("id", "Artist", listOf("Song"), client)
                 assertNull(cache.get("id"))
-                LastFmArtistCache({ stored }, {}, { 1L }, { "en" }).refresh("id", "Artist", listOf("Song"), client)
+                LastFmArtistCache({
+                    stored
+                }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler)).refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(4, requests)
             }
         }
@@ -115,7 +118,8 @@ class LastFmArtistCacheTest {
             var language = "en"
             var requests = 0
 
-            fun cache() = LastFmArtistCache({ stored }, { stored = it }, { now }, { language })
+            fun cache() =
+                LastFmArtistCache({ stored }, { stored = it }, { now }, { language }, dispatcher = StandardTestDispatcher(testScheduler))
             lastFmArtistClient(beforeRequest = { requests++ }).use { client ->
                 cache().refresh("id", "Artist", listOf("Song"), client)
                 val restored = cache()
@@ -150,7 +154,8 @@ class LastFmArtistCacheTest {
             var gallery = ARTIST_GALLERY
             var requests = 0
 
-            fun cache() = LastFmArtistCache({ stored }, { stored = it }, { now }, { "en" })
+            fun cache() =
+                LastFmArtistCache({ stored }, { stored = it }, { now }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
             lastFmArtistClient({ gallery }, { requests++ }).use { client ->
                 cache().refresh("id", "Artist", listOf("Song"), client)
                 for (emptyGallery in listOf("<title>Client Challenge</title>", "<html></html>")) {
@@ -175,7 +180,7 @@ class LastFmArtistCacheTest {
     @Test
     fun mismatchedArtistsStayUncachedAndOldArtistsAreEvicted() =
         runTest {
-            val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+            val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
             lastFmArtistClient().use { client ->
                 cache.refresh("unrelated", "Artist", listOf("Other"), client)
                 assertNull(cache.get("unrelated"))
@@ -191,7 +196,8 @@ class LastFmArtistCacheTest {
             var stored = "{}"
             var language = "en"
             var cancel = false
-            val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { language })
+            val cache =
+                LastFmArtistCache({ stored }, { stored = it }, { 1L }, { language }, dispatcher = StandardTestDispatcher(testScheduler))
             lastFmArtistClient({
                 if (cancel) throw CancellationException("Screen closed")
                 ARTIST_GALLERY
@@ -201,7 +207,7 @@ class LastFmArtistCacheTest {
                 cancel = true
                 assertFailsWith<CancellationException> { cache.refresh("id", "Artist", listOf("Song"), client) }
                 cancel = false
-                val restored = LastFmArtistCache({ stored }, {}, { 1L }, { language })
+                val restored = LastFmArtistCache({ stored }, {}, { 1L }, { language }, dispatcher = StandardTestDispatcher(testScheduler))
                 restored.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(listOf(ArtistPhoto(ARTIST_PHOTO)), restored.get("id")?.photos)
             }
@@ -223,7 +229,7 @@ class LastFmArtistCacheTest {
                     )
                 },
             ).use { client ->
-                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
                 assertTrue(urls.isEmpty())
                 cache.refresh("id", "Artist", listOf("Song"), client)
                 assertEquals(3, urls.size)
@@ -242,7 +248,8 @@ class LastFmArtistCacheTest {
             try {
                 val requests = mutableListOf<HttpRequestData>()
                 var stored = """{"artist":{"data":{},"fetchedAtMillis":1,"language":"en"}}"""
-                val cache = LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" })
+                val cache =
+                    LastFmArtistCache({ stored }, { stored = it }, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
                 lastFmScrapingClient(requests = requests).use { client ->
                     cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
                     val data = cache.get("artist")!!
@@ -257,7 +264,12 @@ class LastFmArtistCacheTest {
                     assertEquals(listOf("indie pop"), data.tags)
                     assertEquals("123", data.listeners)
                     assertEquals("456", data.scrobbles)
-                    assertEquals(data, LastFmArtistCache({ stored }, {}, contentLanguage = { "en" }).get("artist"))
+                    assertEquals(
+                        data,
+                        LastFmArtistCache({
+                            stored
+                        }, {}, contentLanguage = { "en" }, dispatcher = StandardTestDispatcher(testScheduler)).get("artist"),
+                    )
                     assertEquals(3, requests.size)
                     requests.forEach { request ->
                         assertNull(request.headers[HttpHeaders.Authorization])
@@ -283,7 +295,7 @@ class LastFmArtistCacheTest {
                             "Artist",
                             backgroundScope,
                             client,
-                            LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }),
+                            LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler)),
                         )
                     viewModel.load(listOf("Song", "Album"))
                     runCurrent()
@@ -309,7 +321,7 @@ class LastFmArtistCacheTest {
                     LastFmArtistFixtures.gallery
                 }
                 lastFmScrapingClient(gallery = "<title>Client Challenge</title>").use { client ->
-                    val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+                    val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
                     cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
                     assertEquals(
                         LastFmArtistFixtures.FIRST_PHOTO,
@@ -342,7 +354,7 @@ class LastFmArtistCacheTest {
                         "Artist",
                         backgroundScope,
                         client,
-                        LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }),
+                        LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler)),
                     )
                 viewModel.load(emptyList())
                 runCurrent()
@@ -391,7 +403,7 @@ class LastFmArtistCacheTest {
                     }
                 },
             ).use { client ->
-                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" })
+                val cache = LastFmArtistCache({ "{}" }, {}, { 1L }, { "en" }, dispatcher = StandardTestDispatcher(testScheduler))
                 cache.refresh("artist", "Artist", listOf("Song", "Album"), client)
                 assertEquals(
                     LastFmArtistFixtures.FIRST_PHOTO,

@@ -207,8 +207,7 @@ internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
 }
 
 /**
- * Coil's memory cache keeps one bitmap per URL and rejects it for any other exact size, so a photo requested at
- * layout-dependent sizes decodes again on every screen. One fixed, inexact request makes each reuse a memory hit.
+ * Keep previews at one size and separate from the viewer's original, so zooming cannot evict the gallery bitmap.
  */
 internal fun artistPhotoRequest(
     context: PlatformContext,
@@ -218,6 +217,7 @@ internal fun artistPhotoRequest(
         .Builder(context)
         .data(url)
         .size(ARTIST_PHOTO_REQUEST_PX, ARTIST_PHOTO_REQUEST_PX)
+        .memoryCacheKeyExtra("artist_photo_preview", ARTIST_PHOTO_REQUEST_PX.toString())
         .precision(Precision.INEXACT)
         .crossfade(true)
         .build()
