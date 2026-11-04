@@ -2,8 +2,21 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.core.snap
 import androidx.compose.material3.MotionScheme
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.canonicalHomeItemId
 import kotlin.math.PI
 import kotlin.math.sin
+
+internal class SpeedDialRollSelection(
+    item: YTItem,
+) {
+    val itemKey = canonicalHomeItemId(item)
+
+    fun resolve(
+        items: List<YTItem>,
+        isItemEnabled: (YTItem) -> Boolean,
+    ): YTItem? = items.firstOrNull { canonicalHomeItemId(it) == itemKey }?.takeIf(isItemEnabled)
+}
 
 internal class SpeedDialRollMotion(
     scheme: MotionScheme,
