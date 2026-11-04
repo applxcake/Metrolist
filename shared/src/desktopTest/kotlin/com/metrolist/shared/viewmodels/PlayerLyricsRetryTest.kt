@@ -37,6 +37,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -414,6 +416,7 @@ class PlayerLyricsRetryTest {
         }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun failedRequestCanRetryAndSuccessfulRequestStaysDeduplicated() =
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
@@ -473,11 +476,16 @@ class PlayerLyricsRetryTest {
                         .single()
                         .title,
                 )
-                withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
-                fetched.await()
-                vm.uiState.first { !it.isLyricsLoading }
-                available.set(true)
-                withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
+                withContext(UnconfinedTestDispatcher(testScheduler)) {
+                    vm.loadLyrics(song.id, song.title)
+                    vm.uiState.first { it.isLyricsLoading }
+                    fetched.await()
+                    val failed = vm.uiState.first { !it.isLyricsLoading }
+                    assertTrue(failed.lyrics.isEmpty())
+                    available.set(true)
+                    // Retry in the same turn that publishes the failed request's loading state.
+                    vm.loadLyrics(song.id, song.title)
+                }
                 vm.uiState.first { !it.isLyricsLoading && it.lyrics.isNotEmpty() }
                 val successfulCalls = calls.get()
                 withContext(dispatcher) { vm.loadLyrics(song.id, song.title) }
