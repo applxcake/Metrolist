@@ -26,13 +26,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -48,6 +45,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.NavigationPopupOrigin
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.resetPopupSource
@@ -124,23 +123,15 @@ fun Modifier.popupMotion(
         }
     val origin = if (session != null) session.origin else rememberPopupOrigin()
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val alpha by transition.animateFloat(transitionSpec = { effects }, label = "popupAlpha") { if (it) 1f else 0f }
     val progress by transition.animateFloat(transitionSpec = { spatial }, label = "popupBounds") { if (it) 1f else 0f }
-    val acceptsInput = transition.targetState && interactive
+    val acceptsInput = transition.acceptsInput(true) && interactive && (boundsProgress == null || boundsProgress >= 1f)
     val transform = origin != null && rememberNavigationMotion().enabled
     return navigationContainerTransform(origin, boundsProgress?.let { minOf(it, progress) } ?: progress, separateWindow, shape)
         .drawBehind { if (transform) drawOutline(shape.createOutline(size, layoutDirection, this), containerColor) }
         .graphicsLayer { this.alpha = alpha.coerceIn(0f, 1f) }
-        .then(if (acceptsInput) Modifier else Modifier.clearAndSetSemantics {})
-        .onPreviewKeyEvent { !acceptsInput }
-        .pointerInput(acceptsInput) {
-            if (!acceptsInput) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                }
-            }
-        }
+        .blockInput(!acceptsInput)
 }
 
 @Composable
@@ -167,7 +158,9 @@ internal fun Modifier.popupWindowBounds(
 ): Modifier {
     val origin = LocalPopupSession.current?.origin ?: return this
     var contentBounds by remember { mutableStateOf(Rect.Zero) }
-    return resetPopupSource(LocalNavigationContainerState.current)
+    val acceptsInput = LocalPopupSession.current?.transition?.acceptsInput(true) != false
+    return blockInput(!acceptsInput)
+        .resetPopupSource(LocalNavigationContainerState.current)
         .pointerInput(dismissOnClickOutside, onDismissRequest) {
             detectTapGestures { position ->
                 if (dismissOnClickOutside && !contentBounds.contains(position)) onDismissRequest()

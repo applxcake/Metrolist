@@ -45,13 +45,11 @@ internal sealed interface MobileRoute {
     data class Album(
         val id: String,
         val title: String,
-        val containerSource: String? = null,
     ) : MobileRoute
 
     data class Artist(
         val id: String,
         val name: String,
-        val containerSource: String? = null,
     ) : MobileRoute
 
     data class AboutArtist(
@@ -62,13 +60,11 @@ internal sealed interface MobileRoute {
     data class Playlist(
         val id: String,
         val title: String,
-        val containerSource: String? = null,
     ) : MobileRoute
 
     data class Podcast(
         val id: String,
         val title: String = "",
-        val containerSource: String? = null,
     ) : MobileRoute
 
     data class Browse(
@@ -84,7 +80,6 @@ internal sealed interface MobileRoute {
         val type: String,
         val title: String,
         val localPlaylistId: String? = null,
-        val containerSource: String? = null,
     ) : MobileRoute
 }
 
@@ -349,22 +344,12 @@ internal val MobileRoute.motionScreen: Screen
             is MobileRoute.Login -> if (isSwitchingChannel) Screen.SwitchChannel else Screen.Login
             MobileRoute.TokenLogin -> Screen.TokenLogin
             MobileRoute.About -> Screen.About
-            is MobileRoute.Album -> Screen.Album(id, containerSource = containerSource)
-            is MobileRoute.Artist -> Screen.Artist(id, containerSource = containerSource)
+            is MobileRoute.Album -> Screen.Album(id)
+            is MobileRoute.Artist -> Screen.Artist(id)
             is MobileRoute.AboutArtist -> Screen.AboutArtist(artist.id, artist.title, artist)
-            is MobileRoute.Playlist -> Screen.Playlist(id, containerSource = containerSource)
-            is MobileRoute.Podcast -> Screen.Podcast(id, containerSource = containerSource)
+            is MobileRoute.Playlist -> Screen.Playlist(id)
+            is MobileRoute.Podcast -> Screen.Podcast(id)
             is MobileRoute.Browse -> Screen.Browse(destination.id, destination.params, destination.title)
             is MobileRoute.LocalShelf -> Screen.HomeSection(title, title)
-            is MobileRoute.SongCollection -> Screen.AutoPlaylist(type, containerSource)
+            is MobileRoute.SongCollection -> Screen.AutoPlaylist(type)
         }
-
-internal fun MobileRoute.withContainerSource(source: String?): MobileRoute =
-    when (this) {
-        is MobileRoute.Album -> copy(containerSource = source)
-        is MobileRoute.Artist -> copy(containerSource = source)
-        is MobileRoute.Playlist -> copy(containerSource = source)
-        is MobileRoute.Podcast -> copy(containerSource = source)
-        is MobileRoute.SongCollection -> copy(containerSource = source)
-        else -> this
-    }

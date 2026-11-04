@@ -164,11 +164,12 @@ internal fun Modifier.navigationContainerTransform(
 fun Modifier.navigationPopupContainer(
     visible: Boolean,
     shape: Shape,
+    interactive: Boolean = true,
 ): Modifier {
     val containers = LocalNavigationContainerState.current
-    val origin = remember { containers?.takePopupSource() } ?: return this
-    SideEffect { origin.source.active = visible }
-    DisposableEffect(origin) { onDispose { origin.source.active = false } }
+    val origin = remember { containers?.takePopupSource() }
+    SideEffect { origin?.source?.active = visible }
+    DisposableEffect(origin) { onDispose { origin?.source?.active = false } }
     val transition = updateTransition(if (visible) EnterExitState.Visible else EnterExitState.PostExit, label = "persistentPopup")
     val visibility =
         remember(transition) {
@@ -176,23 +177,22 @@ fun Modifier.navigationPopupContainer(
                 override val transition = transition
             }
         }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val progress by transition.animateFloat(transitionSpec = { spec }, label = "persistentPopupShape") {
         if (it == EnterExitState.Visible) 1f else 0f
     }
-    return navigationContainerTransform(
-        origin.source.token,
-        PopupContainerShape(origin, shape, progress.coerceIn(0f, 1f), 1f, 1f),
-        visibility,
-        fadeContent = false,
-    ).onPreviewKeyEvent { !visible }
-        .pointerInput(visible) {
-            if (!visible) {
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                }
-            }
+    val container =
+        if (origin != null) {
+            navigationContainerTransform(
+                origin.source.token,
+                PopupContainerShape(origin, shape, progress.coerceIn(0f, 1f), 1f, 1f),
+                visibility,
+                fadeContent = false,
+            )
+        } else {
+            this
         }
+    return container.blockInput(!interactive || !transition.acceptsInput(EnterExitState.Visible))
 }
 
 internal fun containerCornerRadius(

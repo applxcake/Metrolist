@@ -1,6 +1,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -53,6 +54,8 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.device_connect_picker_title
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ConnectedDevicesContent
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -157,7 +160,7 @@ fun DeviceConnectModalSideSheet(
                 ) {
                     DeviceConnectPanelSurface(
                         panelWidth = panelWidth,
-                        modifier = Modifier.focusGroup(),
+                        modifier = Modifier.blockInput(!this.transition.acceptsInput(EnterExitState.Visible)).focusGroup(),
                         closeButtonModifier = Modifier.focusRequester(focusRequester),
                     )
                 }

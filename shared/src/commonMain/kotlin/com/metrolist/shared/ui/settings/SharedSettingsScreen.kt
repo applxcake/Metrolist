@@ -13,6 +13,7 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -119,8 +120,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.NavigationDirection
-import com.metrolist.shared.ui.navigation.NavigationPattern
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -187,7 +188,6 @@ internal fun SharedSettingsRegistryScreen(
     val selectedPageId = selectedPageName?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
     SideEffect { host.onPageChanged(selectedPageId) }
     val navigationMotion = rememberNavigationMotion()
-    var navigationDirection by remember { mutableStateOf(NavigationDirection.FORWARD) }
     val backSettleSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val compactStateHolder = rememberSaveableStateHolder()
     // Predictive back and AnimatedContent must share the same saved scroll positions.
@@ -210,14 +210,12 @@ internal fun SharedSettingsRegistryScreen(
             host.onOpenPage(pageId)
         } else {
             highlightedItemId = highlightedId
-            navigationDirection = NavigationDirection.FORWARD
             pageStack = nextStack
         }
     }
 
     fun closePage() {
         highlightedItemId = null
-        navigationDirection = NavigationDirection.BACK
         pageStack = pageStack.dropLast(1)
     }
 
@@ -296,7 +294,7 @@ internal fun SharedSettingsRegistryScreen(
                         }
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection) },
+                            transitionSpec = { navigationMotion.transition() },
                             contentAlignment = Alignment.CenterStart,
                             label = "desktopSettingsTitle",
                             modifier = Modifier.weight(1f),
@@ -319,20 +317,22 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         AnimatedContent(
                             targetState = detailPageId,
-                            transitionSpec = { navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection) },
+                            transitionSpec = { navigationMotion.transition() },
                             label = "desktopSettingsPage",
                             modifier = Modifier.fillMaxSize(),
                         ) { pageId ->
-                            pageId?.let(registry::get)?.let { page ->
-                                SettingsDetailPane(
-                                    page = page,
-                                    listState = pageListStates.getValue(page.id),
-                                    host = host,
-                                    onBack = ::closePage,
-                                    highlightedItemId = highlightedItemId,
-                                    onNavigate = { openPage(it, parentPageId = page.id) },
-                                    onSettingValueChanged = { settingsRevision++ },
-                                )
+                            Box(Modifier.fillMaxSize().blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                                pageId?.let(registry::get)?.let { page ->
+                                    SettingsDetailPane(
+                                        page = page,
+                                        listState = pageListStates.getValue(page.id),
+                                        host = host,
+                                        onBack = ::closePage,
+                                        highlightedItemId = highlightedItemId,
+                                        onNavigate = { openPage(it, parentPageId = page.id) },
+                                        onSettingValueChanged = { settingsRevision++ },
+                                    )
+                                }
                             }
                         }
                     }
@@ -382,6 +382,7 @@ internal fun SharedSettingsRegistryScreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
+                                .blockInput(true)
                                 .graphicsLayer {
                                     val progress = backProgress()
                                     alpha = progress
@@ -399,7 +400,7 @@ internal fun SharedSettingsRegistryScreen(
                         if (suppressNextTransition) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
-                            navigationMotion.transition(NavigationPattern.SharedAxisX, navigationDirection)
+                            navigationMotion.transition()
                         }
                     },
                     label = "settingsPage",
@@ -414,16 +415,22 @@ internal fun SharedSettingsRegistryScreen(
                                 scaleY = scale
                             },
                 ) { pageId ->
-                    compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
-                        if (pageId == null) {
-                            compactContent(null, highlightedItemId)
-                        } else {
-                            SwipeBackLayout(
-                                enabled = host.platform == SettingsPlatform.IOS,
-                                onBack = ::closePage,
-                                previousContent = previousContent,
-                            ) {
-                                compactContent(pageId, highlightedItemId)
+                    Box(
+                        Modifier.fillMaxSize().blockInput(
+                            !transition.acceptsInput(EnterExitState.Visible) || isBackSettling || gestureBackProgress > 0f,
+                        ),
+                    ) {
+                        compactStateHolder.SaveableStateProvider(pageId?.name ?: "settingsRoot") {
+                            if (pageId == null) {
+                                compactContent(null, highlightedItemId)
+                            } else {
+                                SwipeBackLayout(
+                                    enabled = host.platform == SettingsPlatform.IOS,
+                                    onBack = ::closePage,
+                                    previousContent = previousContent,
+                                ) {
+                                    compactContent(pageId, highlightedItemId)
+                                }
                             }
                         }
                     }

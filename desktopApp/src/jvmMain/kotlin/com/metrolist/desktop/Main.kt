@@ -15,6 +15,7 @@
 package com.metrolist.desktop
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -190,6 +191,8 @@ import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.NavigationContentProvider
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
@@ -553,7 +556,9 @@ private fun WindowScope.AppContent(
                 enter = motion.popupEnter,
                 exit = motion.popupExit,
             ) {
-                SettingsOverlay(colorScheme)
+                Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                    SettingsOverlay(colorScheme)
+                }
             }
             SnackbarHost(AppState.snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
         }
@@ -570,10 +575,12 @@ private fun WindowScope.AppContent(
             enter = motion.popupEnter,
             exit = motion.popupExit,
         ) {
-            ShortcutsOverlay(
-                colorScheme = colorScheme,
-                onDismiss = { UiState.showShortcutsDialog = false },
-            )
+            Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                ShortcutsOverlay(
+                    colorScheme = colorScheme,
+                    onDismiss = { UiState.showShortcutsDialog = false },
+                )
+            }
         }
     }
 }

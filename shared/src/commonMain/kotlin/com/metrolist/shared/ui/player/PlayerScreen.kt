@@ -2207,6 +2207,7 @@ fun PlayerScreen(
                                         Modifier.fillMaxSize().navigationPopupContainer(
                                             visible = queueSheetState.targetAnchor == EXPANDED_ANCHOR,
                                             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                                            interactive = queueSheetState.isSettledExpanded,
                                         ),
                                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,

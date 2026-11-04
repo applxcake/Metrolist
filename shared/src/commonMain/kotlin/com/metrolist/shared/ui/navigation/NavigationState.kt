@@ -121,11 +121,6 @@ fun rememberNavigationState(
     }
 }
 
-enum class NavigationDirection {
-    FORWARD,
-    BACK,
-}
-
 class NavigationState(
     startRoute: Screen,
     topLevelRoute: MutableState<Screen>,
@@ -134,8 +129,6 @@ class NavigationState(
     val containers = NavigationContainerState()
     var startRoute: Screen by mutableStateOf(startRoute)
     var topLevelRoute: Screen by topLevelRoute
-    var lastDirection by mutableStateOf(NavigationDirection.FORWARD)
-        internal set
 
     val currentRoute: Screen
         get() = backStacks.getValue(topLevelRoute).last() as Screen
@@ -176,23 +169,18 @@ class Navigator(
         if (!canGoBack) return false
         val currentStack = state.backStacks.getValue(state.topLevelRoute)
         forwardRoutes.add(state.currentRoute)
-        val previousRoute = state.currentRoute
-        val previousRoot = state.topLevelRoute
-        state.lastDirection = NavigationDirection.BACK
-        state.containers.direction = NavigationDirection.BACK
+        state.containers.pendingPopup = null
 
         if (currentStack.last() == state.topLevelRoute) {
             state.topLevelRoute = state.startRoute
         } else {
             currentStack.removeLastOrNull()
         }
-        state.containers.topLevelSwitch = previousRoot != state.topLevelRoute && state.containers.sourceFor(previousRoute) == null
         return true
     }
 
     fun goForward(): Boolean {
         val route = forwardRoutes.removeLastOrNull() ?: return false
-        state.lastDirection = NavigationDirection.FORWARD
         navigate(route, clearForwardRoutes = false)
         return true
     }
@@ -201,16 +189,8 @@ class Navigator(
         route: Screen,
         clearForwardRoutes: Boolean,
     ) {
-        val sourceTap = state.containers.pending?.first == route.containerDestinationKey
-        val destination = state.containers.attachSource(route)
-        state.containers.direction = NavigationDirection.FORWARD
-        state.containers.topLevelSwitch =
-            !sourceTap && (
-                (route in state.backStacks && route != state.topLevelRoute) ||
-                    (route.navigationId != null && route != state.currentRoute)
-            )
+        state.containers.pendingPopup = null
         if (clearForwardRoutes) forwardRoutes.clear()
-        state.lastDirection = NavigationDirection.FORWARD
         if (route in state.backStacks) {
             if (route == state.topLevelRoute) {
                 val stack = state.backStacks.getValue(route)
@@ -219,7 +199,7 @@ class Navigator(
             state.topLevelRoute = route
         } else {
             val stack = state.backStacks[state.topLevelRoute] ?: return
-            if ((stack.lastOrNull() as? Screen)?.hasSameDestination(destination) != true) stack.add(destination)
+            if (stack.lastOrNull() != route) stack.add(route)
         }
     }
 }
