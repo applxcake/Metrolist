@@ -56,6 +56,7 @@ import com.metrolist.shared.generated.resources.size_used
 import com.metrolist.shared.generated.resources.storage_in_total
 import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
@@ -158,6 +159,7 @@ private fun StorageTile(
     onClickLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val haptics = rememberMetrolistHaptics()
     val shape =
         RoundedCornerShape(
             topStart = if (isFirst) 24.dp else 4.dp,
@@ -169,9 +171,20 @@ private fun StorageTile(
         modifier =
             Modifier.fillMaxWidth().clip(shape).then(
                 when {
-                    onClick == null -> Modifier
-                    checked != null -> Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { onClick() }
-                    else -> Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+                    onClick == null -> {
+                        Modifier
+                    }
+
+                    checked != null -> {
+                        Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) {
+                            haptics.toggle(it)
+                            onClick()
+                        }
+                    }
+
+                    else -> {
+                        Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+                    }
                 },
             ),
         shape = shape,

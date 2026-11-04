@@ -72,8 +72,8 @@ import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.formatSleepTimerRemaining
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.utils.Logger
@@ -118,7 +118,7 @@ internal fun PlayerBottomControls(
     showShuffleRepeat: Boolean = true,
     showQueueHandle: Boolean = true,
 ) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
     val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
     var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
@@ -139,7 +139,7 @@ internal fun PlayerBottomControls(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onOpenQueue()
                     },
                 ).padding(bottom = navigationBarBottomPadding),
@@ -171,7 +171,7 @@ internal fun PlayerBottomControls(
                 onQueueClick = onOpenQueue,
                 onLyricsClick = {
                     Logger.d("Haptics", "Trigger PlayerScreen lyrics button click")
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.toggle(!isLyricsVisible)
                     onIsLyricsVisibleChange(!isLyricsVisible)
                 },
                 isLyricsActive = isLyricsVisible,
@@ -184,7 +184,7 @@ internal fun PlayerBottomControls(
                     if (showShuffle) {
                         {
                             Logger.d("Haptics", "Trigger PlayerScreen shuffle button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.toggle(!isShuffleOn)
                             onToggleShuffle()
                         }
                     } else {
@@ -195,7 +195,7 @@ internal fun PlayerBottomControls(
                     if (showRepeat) {
                         {
                             Logger.d("Haptics", "Trigger PlayerScreen repeat button click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             onToggleRepeat()
                         }
                     } else {
@@ -210,7 +210,7 @@ internal fun PlayerBottomControls(
                 onSleepTimerClick =
                     if (!isListenTogetherGuest) {
                         {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             onShowSleepTimerChange(true)
                         }
                     } else {
@@ -235,7 +235,7 @@ internal fun PlayerBottomControls(
                 if (isListenTogetherGuest) {
                     IconButton(
                         onClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             if (volume > 0.01f) {
                                 playerConnection?.setVolume(0f)
                             } else {
@@ -261,7 +261,7 @@ internal fun PlayerBottomControls(
 
                 FilledTonalIconButton(
                     onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onShowPlayerMenu()
                     },
                     shapes = IconButtonDefaults.shapes(shape = CircleShape),

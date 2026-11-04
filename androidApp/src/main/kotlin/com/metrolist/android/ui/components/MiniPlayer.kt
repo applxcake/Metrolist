@@ -149,9 +149,9 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
-import com.metrolist.shared.ui.haptics.HapticFeedbackManager
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.MetrolistHaptics
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
@@ -279,7 +279,7 @@ fun MiniPlayer(
         }
 
     val coroutineScope = rememberCoroutineScope()
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val context = LocalContext.current
 
     val layoutDirection = LocalLayoutDirection.current
@@ -362,15 +362,15 @@ fun MiniPlayer(
             arcAlpha = arcAlpha,
             dragOffset = dragOffset,
             onExpand = {
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                hapticManager.perform(HapticEvent.PRESS)
                 onExpand()
             },
             onDpadExpand = {
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                hapticManager.perform(HapticEvent.PRESS)
                 onDpadExpand()
             },
             onTogglePlayPause = {
-                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                hapticManager.toggle(if (isListenTogetherGuest) isMuted else !isPlaying)
                 if (isListenTogetherGuest) {
                     playerConnection.setVolume(if (volume > 0.01f) 0f else 1f)
                 } else {
@@ -381,13 +381,13 @@ fun MiniPlayer(
             onSkipPrevious = { playerConnection.skipToPrevious() },
             canSkipNext = canSkipNext && !isListenTogetherGuest,
             onSkipNext = {
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                hapticManager.perform(HapticEvent.PRESS)
                 playerConnection.skipToNext()
             },
             isListenTogetherGuest = isListenTogetherGuest,
             isMuted = isMuted,
             onLike = { songId ->
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                hapticManager.toggle(!SongLikeState.isLiked(songId))
                 SongLikeState.toggleLike(song)
             },
             videoPlayer = playerConnection.videoPlayer,
@@ -407,7 +407,7 @@ fun MiniPlayer(
 
 private fun Modifier.miniPlayerGestures(
     layoutDirection: LayoutDirection,
-    hapticManager: HapticFeedbackManager,
+    hapticManager: MetrolistHaptics,
     dragOffset: MutableState<Offset>,
     onDragStart: () -> Unit,
     onResetDragOffset: () -> Unit,
@@ -463,7 +463,7 @@ private fun Modifier.miniPlayerGestures(
 private fun onHorizontalDragEnd(
     currentOffset: Float,
     swipeThreshold: Float,
-    hapticManager: HapticFeedbackManager,
+    hapticManager: MetrolistHaptics,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
     onSkipNext: () -> Unit,
@@ -472,11 +472,11 @@ private fun onHorizontalDragEnd(
     if (currentOffset.absoluteValue > swipeThreshold) {
         if (currentOffset > 0 && canSkipPrevious) {
             Timber.tag("Haptics").d("Trigger MiniPlayer swipe previous")
-            hapticManager.performHapticFeedback(HapticType.MEDIUM)
+            hapticManager.perform(HapticEvent.CONFIRM)
             onSkipPrevious()
         } else if (currentOffset < 0 && canSkipNext) {
             Timber.tag("Haptics").d("Trigger MiniPlayer swipe next")
-            hapticManager.performHapticFeedback(HapticType.MEDIUM)
+            hapticManager.perform(HapticEvent.CONFIRM)
             onSkipNext()
         }
     }
@@ -692,7 +692,7 @@ internal fun MiniPlayerCard(
                     false
                 }
             val subscribeScope = rememberCoroutineScope()
-            val subscribeHaptics = rememberHapticManager()
+            val subscribeHaptics = rememberMetrolistHaptics()
             val subscribedMessage = stringResource(Res.string.subscribed_to_artist, subscribeArtist?.displayName.orEmpty())
             val subscriptionError = stringResource(Res.string.error_occurred)
             val addToPlaylist = LocalPlaylistAdder.current
@@ -734,7 +734,7 @@ internal fun MiniPlayerCard(
                 onSubscribeToggle =
                     if (subscribeArtistId != null) {
                         {
-                            subscribeHaptics.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            subscribeHaptics.toggle(!isArtistSubscribed)
                             toggleArtistSubscription(
                                 subscribeScope,
                                 subscribeDatabase,

@@ -37,6 +37,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
+import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
@@ -127,7 +128,9 @@ fun MetrolistTheme(
         motionScheme = MotionScheme.expressive(),
     ) {
         CompositionLocalProvider(LocalIsTv provides isTv) {
-            FocusOutlineProvider(enabled = isTv, content = content)
+            MetrolistHapticsProvider {
+                FocusOutlineProvider(enabled = isTv, content = content)
+            }
         }
     }
 }

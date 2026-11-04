@@ -34,9 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -179,7 +177,6 @@ private fun QueueMenuActionButton(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val hapticFeedback = LocalHapticFeedback.current
     val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
@@ -194,7 +191,6 @@ private fun QueueMenuActionButton(
                         Modifier.combinedClickable(
                             onClick = onClick,
                             onLongClick = {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onLongClick()
                             },
                         )

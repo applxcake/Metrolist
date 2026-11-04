@@ -39,8 +39,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -52,6 +50,8 @@ import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.shuffle
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -91,7 +91,7 @@ fun VintagePlayerControls(
     playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hasSecondaryControls = onShuffleClick != null || onRepeatClick != null
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberMetrolistHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = remember { Animatable(1f) }
@@ -119,9 +119,9 @@ fun VintagePlayerControls(
 
     val hapticType =
         if (!isPlaying) {
-            HapticFeedbackType.ToggleOn
+            HapticEvent.TOGGLE_ON
         } else {
-            HapticFeedbackType.ToggleOff
+            HapticEvent.TOGGLE_OFF
         }
 
     Column(
@@ -179,7 +179,7 @@ fun VintagePlayerControls(
             // Play/Pause button (larger, centered, icon-only)
             IconButton(
                 onClick = {
-                    haptic.performHapticFeedback(hapticType)
+                    haptic.perform(hapticType)
                     onTogglePlay()
                 },
                 modifier =

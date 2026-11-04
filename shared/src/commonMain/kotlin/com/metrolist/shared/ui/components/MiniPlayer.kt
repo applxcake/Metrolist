@@ -98,6 +98,7 @@ import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.theme.rememberArtworkSeedColor
@@ -131,6 +132,7 @@ fun MiniPlayer(
     isVisible: Boolean = true,
     playbackEnabled: Boolean = true,
 ) {
+    val haptics = rememberMetrolistHaptics()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isVisible && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
@@ -304,7 +306,10 @@ fun MiniPlayer(
                                     }
                                 }.clip(if (isVideoSong) RoundedCornerShape(6.dp) else CircleShape)
                                 .semantics { contentDescription = playbackAction }
-                                .clickable(enabled = playbackEnabled, role = Role.Button, onClick = onTogglePlay),
+                                .clickable(enabled = playbackEnabled, role = Role.Button, onClick = {
+                                    haptics.toggle(!isPlaying)
+                                    onTogglePlay()
+                                }),
                     ) {
                         AsyncImage(
                             url = song.previewThumbnailUrl,
@@ -433,7 +438,10 @@ fun MiniPlayer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(
-                            onClick = onTogglePlay,
+                            onClick = {
+                                haptics.toggle(!isPlaying)
+                                onTogglePlay()
+                            },
                             enabled = playbackEnabled,
                             shapes = IconButtonDefaults.shapes(),
                         ) {

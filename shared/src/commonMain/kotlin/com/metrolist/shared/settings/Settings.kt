@@ -60,6 +60,7 @@ import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
 import com.metrolist.shared.constants.DownloadQueueJsonKey
 import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
 import com.metrolist.shared.constants.DownloadedCollectionSortKey
+import com.metrolist.shared.constants.EnableHapticFeedbackKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
 import com.metrolist.shared.constants.EqualizerCurrentProfileJsonKey
@@ -278,7 +279,7 @@ class Settings(
     var iosCustomFontRevision by preference(IosCustomFontRevisionKey, 0L)
     var animatedGradient by preference(true)
     var appIcon by preference(AppIconKey, "ORIGINAL")
-    var enableHapticFeedback by preference(true)
+    var enableHapticFeedback by preference(EnableHapticFeedbackKey, true)
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)

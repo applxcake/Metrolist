@@ -155,8 +155,8 @@ import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.vintageOnButtonColor
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -219,7 +219,7 @@ internal fun TabletPlayerContent(
 ) {
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
@@ -290,7 +290,7 @@ internal fun TabletPlayerContent(
                                     textColor = textBackgroundColor,
                                     buttonSize = topButtonSize,
                                     onClick = {
-                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        hapticManager.perform(HapticEvent.PRESS)
                                         onClose()
                                     },
                                 )
@@ -303,11 +303,11 @@ internal fun TabletPlayerContent(
                                             isResolving = isVideoModeResolving,
                                             contentColor = textBackgroundColor,
                                             onSongClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(false)
                                             },
                                             onVideoClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(true)
                                             },
                                         )
@@ -318,11 +318,11 @@ internal fun TabletPlayerContent(
                                             textColor = textBackgroundColor,
                                             buttonHeight = topButtonSize,
                                             onSongClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(false)
                                             },
                                             onVideoClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(true)
                                             },
                                         )
@@ -334,7 +334,7 @@ internal fun TabletPlayerContent(
                                         textColor = textBackgroundColor,
                                         buttonSize = topButtonSize,
                                         onClick = {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             onOpenCast()
                                         },
                                     )
@@ -497,17 +497,16 @@ internal fun TabletPlayerContent(
                                             showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                             onSkipPrevious = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 viewModel.previous()
                                             },
                                             onTogglePlay = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 viewModel.togglePlayPause()
                                             },
                                             onSkipNext = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 viewModel.next()
                                             },
                                             sideButtonColor = textBackgroundColor,
@@ -522,17 +521,16 @@ internal fun TabletPlayerContent(
                                             pauseText = stringResource(Res.string.pause),
                                             onSkipPrevious = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 viewModel.previous()
                                             },
                                             onTogglePlay = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                 viewModel.togglePlayPause()
                                             },
                                             onSkipNext = {
                                                 Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 viewModel.next()
                                             },
                                             showLabels = true,
@@ -838,7 +836,7 @@ internal fun LandscapePlayerContent(
 ) {
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss = {})
     val isTv = LocalIsTv.current
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val platform = LocalPlayerPlatform.current
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerSession.current
@@ -874,7 +872,7 @@ internal fun LandscapePlayerContent(
                 textColor = textBackgroundColor,
                 buttonSize = topButtonSize,
                 onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     onClose()
                 },
             )
@@ -937,11 +935,11 @@ internal fun LandscapePlayerContent(
                         isResolving = isVideoModeResolving,
                         contentColor = textBackgroundColor,
                         onSongClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(false)
                         },
                         onVideoClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(true)
                         },
                     )
@@ -952,11 +950,11 @@ internal fun LandscapePlayerContent(
                         textColor = textBackgroundColor,
                         buttonHeight = topButtonSize,
                         onSongClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(false)
                         },
                         onVideoClick = {
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(true)
                         },
                     )
@@ -970,7 +968,7 @@ internal fun LandscapePlayerContent(
                 textColor = textBackgroundColor,
                 buttonSize = topButtonSize,
                 onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     onOpenCast()
                 },
                 modifier =
@@ -1190,15 +1188,15 @@ internal fun LandscapePlayerContent(
                                 moreLyricsDescription = stringResource(Res.string.more_lyrics_options),
                                 onToggleLyricsExpanded = {},
                                 onShowLyricsMenu = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onShowLyricsMenu()
                                 },
                                 onShareClick = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onShareSong()
                                 },
                                 onShowPlayerMenu = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onShowPlayerMenu()
                                 },
                                 buttonColor = textBackgroundColor,
@@ -1274,27 +1272,26 @@ internal fun LandscapePlayerContent(
                                         isLiked = isLiked,
                                         onToggleRepeat = {
                                             Logger.d("Haptics", "Trigger PlayerScreen repeat click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             onToggleRepeat()
                                         },
                                         onSkipPrevious = {
                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.previous()
                                         },
                                         onTogglePlay = {
                                             Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                             viewModel.togglePlayPause()
                                         },
                                         onSkipNext = {
                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.next()
                                         },
                                         onToggleLike = {
                                             Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             onToggleLike()
                                         },
                                         contentColor = textBackgroundColor,
@@ -1316,17 +1313,16 @@ internal fun LandscapePlayerContent(
                                         showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
                                         onSkipPrevious = {
                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.previous()
                                         },
                                         onTogglePlay = {
                                             Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                             viewModel.togglePlayPause()
                                         },
                                         onSkipNext = {
                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.next()
                                         },
                                         sideButtonColor = textBackgroundColor,
@@ -1343,17 +1339,16 @@ internal fun LandscapePlayerContent(
                                         pauseText = stringResource(Res.string.pause),
                                         onSkipPrevious = {
                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.previous()
                                         },
                                         onTogglePlay = {
                                             Logger.d("Haptics", "Trigger PlayerScreen play pause click isPlaying=$isPlaying")
-                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                             viewModel.togglePlayPause()
                                         },
                                         onSkipNext = {
                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             viewModel.next()
                                         },
                                         showLabels = true,
@@ -1389,11 +1384,11 @@ internal fun LandscapePlayerContent(
                                     ?.let(::formatSleepTimerRemaining),
                             isSleepTimerEnabled = sleepTimerState.isActive,
                             onQueueClick = {
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                hapticManager.perform(HapticEvent.PRESS)
                                 onOpenQueue()
                             },
                             onSleepTimerClick = {
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                hapticManager.perform(HapticEvent.PRESS)
                                 if (!isListenTogetherGuest) {
                                     if (sleepTimerState.isActive) {
                                         playerConnection?.cancelSleepTimer()
@@ -1403,7 +1398,7 @@ internal fun LandscapePlayerContent(
                                 }
                             },
                             onLyricsClick = {
-                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                hapticManager.perform(HapticEvent.PRESS)
                                 onIsLyricsVisibleChange(!uiState.isLyricsVisible)
                             },
                             contentColor = textBackgroundColor,
@@ -1423,7 +1418,7 @@ internal fun LandscapePlayerContent(
                             PlayerConnectedButtonGroup(
                                 onQueueClick = onOpenQueue,
                                 onLyricsClick = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onIsLyricsVisibleChange(!uiState.isLyricsVisible)
                                 },
                                 isLyricsActive = uiState.isLyricsVisible,
@@ -1435,7 +1430,7 @@ internal fun LandscapePlayerContent(
                                 onShuffleClick =
                                     if (!isListenTogetherGuest) {
                                         {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.toggle(!isShuffleOn)
                                             onToggleShuffle()
                                         }
                                     } else {
@@ -1443,7 +1438,7 @@ internal fun LandscapePlayerContent(
                                     },
                                 isShuffled = isShuffleOn,
                                 onRepeatClick = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onToggleRepeat()
                                 },
                                 repeatMode =
@@ -1455,7 +1450,7 @@ internal fun LandscapePlayerContent(
                                 onSleepTimerClick =
                                     if (!isListenTogetherGuest) {
                                         {
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                            hapticManager.perform(HapticEvent.PRESS)
                                             onShowSleepTimerChange(true)
                                         }
                                     } else {
@@ -1472,7 +1467,7 @@ internal fun LandscapePlayerContent(
 
                             FilledIconButton(
                                 onClick = {
-                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    hapticManager.perform(HapticEvent.PRESS)
                                     onShowPlayerMenu()
                                 },
                                 shapes = IconButtonDefaults.shapes(shape = CircleShape),
@@ -1506,13 +1501,13 @@ private fun PlayerActionButtons(
     onShowLyricsMenu: () -> Unit,
     onAltShareSong: (() -> Unit)? = null,
 ) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (uiState.isLyricsVisible) {
             FocusedPlayerActionIconButton(
                 onClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     onShowLyricsMenu()
                 },
                 shape = CircleShape,
@@ -1527,15 +1522,15 @@ private fun PlayerActionButtons(
             PlayerLikeShareButtons(
                 isLiked = isLiked,
                 onLikeClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     onToggleLike()
                 },
                 onShareClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     onShareSong()
                 },
                 onAltShareClick = {
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    hapticManager.perform(HapticEvent.PRESS)
                     (onAltShareSong ?: onShareSong).invoke()
                 },
                 groupHeight = 40.dp,

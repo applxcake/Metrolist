@@ -29,8 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
@@ -125,7 +125,7 @@ fun Material3CardsGroup(
 
 @Composable
 private fun Material3CardItemRow(item: Material3CardItem) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
 
     Row(
         modifier =
@@ -136,7 +136,7 @@ private fun Material3CardItemRow(item: Material3CardItem) {
                     enabled = item.enabled && item.onClick != null,
                     onClick = {
                         Timber.tag("Haptics").d("Trigger Material3CardsGroup item click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         item.onClick?.invoke()
                     },
                 ).padding(horizontal = 20.dp, vertical = 16.dp),

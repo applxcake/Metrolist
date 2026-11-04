@@ -114,6 +114,8 @@ import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.menuAnchorSemantics
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
@@ -318,6 +320,8 @@ fun LibraryContent(
                 if (reorderEnabled) orderLibraryItems(prepared, reorderOrder) else prepared
             }
 
+        val haptics = rememberMetrolistHaptics()
+
         fun moveItem(
             from: YTItem,
             to: YTItem,
@@ -330,6 +334,7 @@ fun LibraryContent(
                     HiddenLibraryItem.from(from).key,
                     HiddenLibraryItem.from(to).key,
                 )
+            haptics.perform(HapticEvent.DRAG_SNAP)
             onManualOrderChange(reorderOrder)
         }
         // Dispose the previous layout and its animations before measuring the new column widths.
@@ -465,7 +470,11 @@ fun LibraryContent(
                                 ?.takeIf { targetIndex != index }
                                 ?.let { { moveItem(item, it) } }
                         ReorderableItem(reorderState, key = item.libraryReorderKey, enabled = reorderEnabled) {
-                            val dragHandleModifier = Modifier.longPressDraggableHandle(enabled = reorderEnabled)
+                            val dragHandleModifier =
+                                Modifier.longPressDraggableHandle(
+                                    enabled = reorderEnabled,
+                                    onDragStarted = { haptics.perform(HapticEvent.DRAG_START) },
+                                )
                             itemContainer(
                                 HiddenLibraryItem.from(item),
                                 item,

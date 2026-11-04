@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 
 private val LightColors =
     lightColorScheme(
@@ -47,6 +48,6 @@ fun MetrolistTheme(
     MaterialExpressiveTheme(
         colorScheme = colors,
         typography = Typography(),
-        content = content,
+        content = { MetrolistHapticsProvider(content) },
     )
 }

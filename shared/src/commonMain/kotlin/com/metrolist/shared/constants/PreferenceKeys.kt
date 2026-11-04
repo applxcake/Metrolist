@@ -20,6 +20,7 @@ val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
 
 val ArtistNameAliasesJsonKey = "artistNameAliasesJson"
 
+val EnableHapticFeedbackKey = "enableHapticFeedback"
 val AppIconKey = "appIcon"
 val AutoPureBlackKey = "autoPureBlack"
 val AppLanguageKey = "appLanguage"

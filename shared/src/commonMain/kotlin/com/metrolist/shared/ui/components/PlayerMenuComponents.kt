@@ -27,8 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -126,8 +124,6 @@ fun PlayerMenuPrimaryActions(
 ) {
     if (actions.isEmpty()) return
 
-    val hapticFeedback = LocalHapticFeedback.current
-
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -158,7 +154,6 @@ fun PlayerMenuPrimaryActions(
                                     Modifier.combinedClickable(
                                         onClick = action.onClick,
                                         onLongClick = {
-                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                             action.onLongClick.invoke()
                                         },
                                     )

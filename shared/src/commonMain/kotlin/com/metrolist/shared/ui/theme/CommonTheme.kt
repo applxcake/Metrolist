@@ -32,6 +32,7 @@ import com.materialkolor.quantize.QuantizerCelebi
 import com.materialkolor.score.Score
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.settings.IosAppearanceProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,7 +113,7 @@ fun MetrolistTheme(
             typography = MetrolistTypography(),
             shapes = MetrolistShapes,
             motionScheme = MotionScheme.expressive(),
-            content = content,
+            content = { MetrolistHapticsProvider(content) },
         )
     }
 }

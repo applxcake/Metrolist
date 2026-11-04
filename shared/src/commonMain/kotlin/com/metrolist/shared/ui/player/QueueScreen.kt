@@ -150,8 +150,8 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -354,7 +354,7 @@ fun QueueScreen(
     headerActions: @Composable RowScope.() -> Unit = {},
 ) {
     val lazyListState = session?.listState ?: rememberLazyListState()
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
     var draggingEntryKey by remember { mutableStateOf<Long?>(null) }
     // Locked: taps play and swipes only scroll. Unlocked: taps select, handles reorder and swipes remove.
@@ -559,6 +559,7 @@ fun QueueScreen(
                         val fromTrack = allTracks.firstOrNull { it.uniqueKey == from.key }
                         val toTrack = state.tracks.firstOrNull { it.uniqueKey == to.key }
                         if (fromTrack != null && toTrack != null) {
+                            hapticManager.perform(HapticEvent.DRAG_SNAP)
                             onEvent(QueueEvent.ReorderTrack(fromTrack.entryKey, toTrack.entryKey))
                         }
                     }
@@ -667,7 +668,7 @@ fun QueueScreen(
                                                 enabled = reorderEnabled,
                                                 onDragStarted = {
                                                     draggingEntryKey = track.entryKey
-                                                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                                    hapticManager.perform(HapticEvent.DRAG_START)
                                                 },
                                                 onDragStopped = { draggingEntryKey = null },
                                             )
@@ -919,7 +920,7 @@ private fun QueueBottomToolbar(
     onEvent: (QueueEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     Row(
         modifier = modifier.width(240.dp).height(72.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -936,7 +937,7 @@ private fun QueueBottomToolbar(
             ) {
                 IconButton(
                     onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onEvent(QueueEvent.ToggleSleepTimer)
                     },
                     modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
@@ -950,7 +951,7 @@ private fun QueueBottomToolbar(
                 }
                 IconButton(
                     onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onEvent(QueueEvent.ToggleShuffle)
                     },
                     modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
@@ -964,7 +965,7 @@ private fun QueueBottomToolbar(
                 }
                 IconButton(
                     onClick = {
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onEvent(QueueEvent.CycleRepeat)
                     },
                     modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
@@ -1133,7 +1134,7 @@ private fun QueueTrackSwipeToDismissBox(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
     val dismissState =
         remember(trackKey) {
@@ -1146,7 +1147,7 @@ private fun QueueTrackSwipeToDismissBox(
     val isThresholdReached = dismissState.targetValue != SwipeToDismissBoxValue.Settled
     LaunchedEffect(isThresholdReached) {
         if (isThresholdReached) {
-            hapticManager.performHapticFeedback(HapticType.SELECTION)
+            hapticManager.perform(HapticEvent.DRAG_SNAP)
         }
     }
 
@@ -1245,7 +1246,7 @@ private fun TrackItem(
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
 ) {
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -1450,7 +1451,7 @@ private fun TrackItem(
                 IconButton(
                     onClick = {
                         Logger.d("Haptics", "Trigger QueueScreen track menu click index=$trackIndex")
-                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        hapticManager.perform(HapticEvent.PRESS)
                         onEvent(QueueEvent.OpenTrackMenu(track.entryKey, contextMenu.offset))
                     },
                     modifier = Modifier.size(40.dp).navigationPopupSource(),

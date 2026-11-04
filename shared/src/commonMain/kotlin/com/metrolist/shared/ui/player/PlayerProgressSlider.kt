@@ -41,8 +41,8 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -121,7 +121,7 @@ internal fun PlayerProgressSlider(
     }
     var sliderValue by remember(songId) { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember(songId) { mutableStateOf(false) }
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     val displayedSecond = if (isDraggingSlider) (sliderValue * duration).toLong() / 1_000L else currentSecond
     val elapsedText = remember(displayedSecond) { formatDuration(displayedSecond * 1_000L) }
     val durationText = remember(duration) { formatDuration(duration) }
@@ -163,7 +163,7 @@ internal fun PlayerProgressSlider(
             onValueChangeFinished = {
                 if (canSeek && !isLive) {
                     Logger.d("Haptics", "Trigger PlayerScreen slider release value=$sliderValue")
-                    hapticManager.performHapticFeedback(HapticType.SELECTION)
+                    hapticManager.perform(HapticEvent.CONFIRM)
                     viewModel.seekTo(sliderValue)
                     isDraggingSlider = false
                 }

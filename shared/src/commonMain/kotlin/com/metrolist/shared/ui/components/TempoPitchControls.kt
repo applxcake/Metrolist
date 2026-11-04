@@ -61,6 +61,9 @@ import com.metrolist.shared.generated.resources.tempo_pitch_preset_name
 import com.metrolist.shared.generated.resources.tempo_pitch_presets
 import com.metrolist.shared.generated.resources.tempo_pitch_save_preset
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.SliderDetents
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.utils.formatPlaybackPitch
@@ -216,6 +219,9 @@ private fun TempoPitchSlider(
     enabled: Boolean = true,
     onValueChange: (Float) -> Unit,
 ) {
+    val haptics = rememberMetrolistHaptics()
+    val detents = remember(range, steps) { SliderDetents(range, steps, value) }
+    detents.reset(value)
     var editing by rememberSaveable { mutableStateOf(false) }
     Text(label)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +249,11 @@ private fun TempoPitchSlider(
         sliderState.value = value.coerceIn(range)
         Slider(
             state = sliderState,
-            onValueChange = { onValueChange((it * 20).roundToInt() / 20f) },
+            onValueChange = {
+                val snapped = (it * 20).roundToInt() / 20f
+                if (detents.moved(snapped)) haptics.perform(HapticEvent.SEGMENT_TICK)
+                onValueChange(snapped)
+            },
             enabled = enabled,
             modifier = Modifier.weight(1f).semantics { contentDescription = label },
         )

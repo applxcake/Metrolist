@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -102,6 +103,7 @@ fun VintageClassicControls(
     buttonSize: Dp = 72.dp,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
+    val haptics = rememberMetrolistHaptics()
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) 24.dp else 36.dp,
         animationSpec = tween(durationMillis = 90, easing = LinearEasing),
@@ -162,7 +164,10 @@ fun VintageClassicControls(
                     .then(
                         if (playPauseFocusRequester != null) Modifier.focusRequester(playPauseFocusRequester) else Modifier,
                     ).semantics { contentDescription = playPauseDescription }
-                    .clickable(role = Role.Button, onClick = onTogglePlay),
+                    .clickable(role = Role.Button, onClick = {
+                        haptics.toggle(!isPlaying)
+                        onTogglePlay()
+                    }),
         ) {
             if (isLoading && showLoadingIndicator) {
                 val loadingText = stringResource(Res.string.loading)

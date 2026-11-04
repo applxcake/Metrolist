@@ -208,8 +208,8 @@ import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.vintageOnButtonColor
-import com.metrolist.shared.ui.haptics.HapticType
-import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -534,13 +534,13 @@ fun PlayerScreen(
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
-    val hapticManager = rememberHapticManager()
+    val hapticManager = rememberMetrolistHaptics()
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
     val onArtworkSeek: (Long) -> Unit = { deltaMs ->
         viewModel.seekBy(deltaMs)
-        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+        hapticManager.perform(HapticEvent.PRESS)
         seekFeedback = SeekFeedback(deltaMs = deltaMs, nonce = (seekFeedback?.nonce ?: 0) + 1)
     }
     LaunchedEffect(seekFeedback) {
@@ -1265,11 +1265,11 @@ fun PlayerScreen(
                                                             isResolving = isVideoResolving,
                                                             contentColor = textBackgroundColor,
                                                             onSongClick = {
-                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                hapticManager.perform(HapticEvent.PRESS)
                                                                 playerConnection?.setVideoMode(false)
                                                             },
                                                             onVideoClick = {
-                                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                hapticManager.perform(HapticEvent.PRESS)
                                                                 playerConnection?.setVideoMode(true)
                                                             },
                                                         )
@@ -1295,7 +1295,7 @@ fun PlayerScreen(
                                                                         checked = songSelected,
                                                                         enabled = !isVideoResolving,
                                                                         onCheckedChange = {
-                                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                            hapticManager.perform(HapticEvent.PRESS)
                                                                             playerConnection?.setVideoMode(false)
                                                                         },
                                                                         shapes = staticConnectedLeadingButtonShapes(),
@@ -1367,7 +1367,7 @@ fun PlayerScreen(
                                                                         text = { Text(songText) },
                                                                         enabled = !isVideoResolving,
                                                                         onClick = {
-                                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                            hapticManager.perform(HapticEvent.PRESS)
                                                                             playerConnection?.setVideoMode(false)
                                                                         },
                                                                     )
@@ -1382,7 +1382,7 @@ fun PlayerScreen(
                                                                         checked = isVideoActive,
                                                                         enabled = showVideoButton && !isVideoResolving,
                                                                         onCheckedChange = {
-                                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                            hapticManager.perform(HapticEvent.PRESS)
                                                                             playerConnection?.setVideoMode(true)
                                                                         },
                                                                         shapes = staticConnectedTrailingButtonShapes(),
@@ -1454,7 +1454,7 @@ fun PlayerScreen(
                                                                         text = { Text(videoText) },
                                                                         enabled = showVideoButton && !isVideoResolving,
                                                                         onClick = {
-                                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                            hapticManager.perform(HapticEvent.PRESS)
                                                                             playerConnection?.setVideoMode(true)
                                                                         },
                                                                     )
@@ -1494,7 +1494,7 @@ fun PlayerScreen(
                                                     // Down chevron on the left to close player
                                                     FilledIconButton(
                                                         onClick = {
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             onClose()
                                                         },
                                                         shapes = IconButtonDefaults.shapes(shape = CircleShape),
@@ -1526,7 +1526,7 @@ fun PlayerScreen(
                                                         ) {
                                                             FilledIconButton(
                                                                 onClick = {
-                                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                                    hapticManager.perform(HapticEvent.PRESS)
                                                                     openCastDialog()
                                                                 },
                                                                 shapes = IconButtonDefaults.shapes(shape = CircleShape),
@@ -1868,20 +1868,20 @@ fun PlayerScreen(
                                                         "Haptics",
                                                         "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
                                                     )
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
                                                 },
                                                 onShowLyricsMenu = {
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     showLyricsMenu = true
                                                 },
                                                 onShareClick = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen share click")
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.shareSong()
                                                 },
                                                 onShowPlayerMenu = {
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     showPlayerMenu = true
                                                 },
                                                 buttonColor = textBackgroundColor,
@@ -1896,24 +1896,24 @@ fun PlayerScreen(
                                                         "Haptics",
                                                         "Trigger PlayerScreen lyrics expand click expanded=${!uiState.isLyricsExpanded}",
                                                     )
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
                                                 },
                                                 onShowLyricsMenu = { showLyricsMenu = true },
                                                 isLiked = isLiked,
                                                 onLikeClick = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.toggle(!isLiked)
                                                     viewModel.toggleLike()
                                                 },
                                                 onShareClick = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen share click")
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.shareSong(false)
                                                 },
                                                 onAltShareClick = {
                                                     Logger.d("Haptics", "Trigger PlayerScreen alt share click")
-                                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                    hapticManager.perform(HapticEvent.PRESS)
                                                     viewModel.copySongLink(true)
                                                 },
                                             )
@@ -1990,12 +1990,12 @@ fun PlayerScreen(
                                                         isLiked = isLiked,
                                                         onToggleRepeat = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen repeat click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.toggleRepeat()
                                                         },
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.previous()
                                                         },
                                                         onTogglePlay = {
@@ -2003,17 +2003,16 @@ fun PlayerScreen(
                                                                 "Haptics",
                                                                 "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
                                                             )
-                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                             viewModel.togglePlayPause()
                                                         },
                                                         onSkipNext = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.next()
                                                         },
                                                         onToggleLike = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen like click liked=$isLiked")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.toggle(!isLiked)
                                                             viewModel.toggleLike()
                                                         },
                                                         contentColor = textBackgroundColor,
@@ -2034,7 +2033,7 @@ fun PlayerScreen(
                                                         showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.previous()
                                                         },
                                                         onTogglePlay = {
@@ -2042,12 +2041,11 @@ fun PlayerScreen(
                                                                 "Haptics",
                                                                 "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
                                                             )
-                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                             viewModel.togglePlayPause()
                                                         },
                                                         onSkipNext = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.next()
                                                         },
                                                         sideButtonColor = textBackgroundColor,
@@ -2064,7 +2062,7 @@ fun PlayerScreen(
                                                         pauseText = stringResource(Res.string.pause),
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.previous()
                                                         },
                                                         onTogglePlay = {
@@ -2072,12 +2070,11 @@ fun PlayerScreen(
                                                                 "Haptics",
                                                                 "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
                                                             )
-                                                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                                             viewModel.togglePlayPause()
                                                         },
                                                         onSkipNext = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                            hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.next()
                                                         },
                                                         showLabels = true,
@@ -2166,11 +2163,11 @@ fun PlayerScreen(
                                                     ?.let(::formatSleepTimerRemaining),
                                             isSleepTimerEnabled = sleepTimerState.isActive,
                                             onQueueClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 queueSheetState.expandSoft()
                                             },
                                             onSleepTimerClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.perform(HapticEvent.PRESS)
                                                 if (!isListenTogetherGuest) {
                                                     if (sleepTimerState.isActive) {
                                                         playerConnection?.cancelSleepTimer()
@@ -2180,7 +2177,7 @@ fun PlayerScreen(
                                                 }
                                             },
                                             onLyricsClick = {
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                                hapticManager.toggle(!uiState.isLyricsVisible)
                                                 viewModel.setLyricsVisible(!uiState.isLyricsVisible)
                                             },
                                             contentColor = textBackgroundColor,
