@@ -16,7 +16,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.File
 import java.net.InetSocketAddress
+import javax.sound.sampled.LineUnavailableException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -37,6 +39,33 @@ class MusicPlayerFailureTest {
     fun tearDown() {
         Settings.replaceSharedForTest(null)
     }
+
+    @Test
+    fun unavailableOutputRetainsTheTrackWithoutReportingOrRefetchingMedia() =
+        runBlocking {
+            val unavailable = LineUnavailableException()
+            val player = MusicPlayer(rendererFactory = { _, _ -> throw unavailable })
+            val failures = Channel<PlaybackFailure>(Channel.UNLIMITED)
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) { player.streamFailure.collect(failures::send) }
+            try {
+                val song = SongItem("audio-output", "Audio output", null, emptyList(), null)
+                val fixture = File(assertNotNull(javaClass.getResource("/ffmpeg/opus-251.webm")).toURI())
+                val resource = PlaybackResource(song.id, fixture.path, emptyMap(), null, null)
+                assertFalse(player.playPaused(song, resource))
+                val failure = withTimeout(5_000L) { failures.receive() }
+                assertSame(unavailable, failure.cause)
+                assertEquals(PlaybackFailureCategory.RENDERER, failure.category)
+                assertFalse(failure.isMediaSourceFailure)
+                assertFalse(failure.isReportable)
+                assertFalse(failure.shouldExcludePlaybackProfile)
+                assertSame(song, player.currentSong.value)
+                assertTrue(PlaybackRecoveryPolicy.canRecover(failure))
+            } finally {
+                player.release()
+                collector.cancelAndJoin()
+                failures.close()
+            }
+        }
 
     @Test
     fun rejectedHttpPreparationEmitsOneFailureWithTheOriginalStatus() =

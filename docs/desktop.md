@@ -2,7 +2,7 @@
 
 For a first build, follow [development.md](development.md). This page covers platform dependencies, packaging and support diagnostics. Desktop audio uses the FFmpeg libraries packaged by `shared`.
 
-On Linux, automatic audio output selection requires a playback-capable ALSA `default` mixer so playback follows the system audio route. If none is available, playback fails instead of letting Java Sound choose an arbitrary hardware, loopback or null output. An explicit `javax.sound.sampled.SourceDataLine` system property still delegates output selection to Java Sound. Verify audible playback and system-output switching on PipeWire/PulseAudio hosts.
+On Linux, automatic audio output selection tries ALSA `default` mixers first, then `pipewire` and `pulse` mixers so playback follows the system audio route. Busy or unsupported outputs retry after 100, 200 and 400 ms, with a fresh device list each time. If no system route opens, the player shows a retryable audio-output error and does not report the host setup failure to Sentry. It never selects arbitrary hardware, loopback or null outputs. An explicit `javax.sound.sampled.SourceDataLine` system property still delegates output selection to Java Sound. Verify audible playback and system-output switching on PipeWire/PulseAudio hosts.
 
 Inline search history supports arrow-key selection, Enter to submit and Delete to remove the selected entry. Inline search is disabled and its history hidden while the expanded player covers it; the search shortcut remains available for opening floating search over the player.
 

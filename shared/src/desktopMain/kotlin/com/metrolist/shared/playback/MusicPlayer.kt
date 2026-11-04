@@ -20,6 +20,7 @@ import com.metrolist.shared.playback.ffmpeg.Frame
 import com.metrolist.shared.playback.ffmpeg.HttpRangeInputStream
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.ffmpeg.directMediaHttpClient
+import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
 import com.metrolist.shared.playback.playbackFailureCategoryFromSabr
 import com.metrolist.shared.playback.sponsorblock.SponsorBlockClient
 import com.metrolist.shared.playback.sponsorblock.SponsorBlockSegment
@@ -1495,8 +1496,15 @@ class MusicPlayer(
                 videoId = videoId,
                 playbackInstanceId = playbackInstanceId,
                 resumePlayback = resumePlayback,
+                isReportable = cause?.isAudioOutputUnavailable() != true,
+                isMediaSourceFailure = cause?.isAudioOutputUnavailable() != true,
                 shouldExcludePlaybackProfile = cause?.isMediaTransportFailure() == true,
-                category = PlaybackFailureClassifier.fromThrowable(cause),
+                category =
+                    if (cause?.isAudioOutputUnavailable() == true) {
+                        PlaybackFailureCategory.RENDERER
+                    } else {
+                        PlaybackFailureClassifier.fromThrowable(cause)
+                    },
             )
         val (resource, logDetails) =
             synchronized(playerLock) {
@@ -1651,6 +1659,7 @@ class MusicPlayer(
                                 sabrFailureKind = error.findSabrProtocolException()?.kind,
                                 playbackPositionMs = failedPositionMs,
                                 resumePlayback = resumePlayback,
+                                isReportable = !error.isAudioOutputUnavailable(),
                                 isMediaSourceFailure = failedPlayer.failureSource != AudioPlayerFailureSource.RENDERER,
                                 shouldExcludePlaybackProfile = failedPlayer.failureSource == AudioPlayerFailureSource.STREAM,
                                 category =
