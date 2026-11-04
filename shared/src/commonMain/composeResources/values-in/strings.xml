@@ -1172,7 +1172,7 @@
     <string name="device_connect_picker_title">Hubungkan ke perangkat</string>
     <string name="device_connect_available">Tersedia</string>
     <string name="clear_section">Hapus %1$s</string>
-    <string name="compact_rounded">Padat dan membulat</string>
+    <string name="compact_rounded">Padat dan melengkung</string>
     <string name="configured">Dikonfigurasi</string>
     <string name="device_connect_title">Device Connect</string>
     <string name="import_notification_success">Berhasil mengimpor %1$d lagu ke \u0022%2$s\u0022</string>
@@ -1434,7 +1434,7 @@
     <string name="menu_file">File</string>
     <string name="settings_home_section_items">%1$d item</string>
     <string name="ui_enhancements">Peningkatan UI</string>
-    <string name="ui_enhancements_description">Artwork yang lebih bulat, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
+    <string name="ui_enhancements_description">Artwork yang lebih melengkung, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
     <string name="lyrics_provider_lyrics_plus_description">Sumber multi-backend dengan sinkronisasi per kata atau baris, peran penyanyi, vokal latar, dan transliterasi</string>
     <plurals name="download_queue_pending">
         <item quantity="other">%1$d lagu dalam antrean unduhan</item>
@@ -1450,7 +1450,7 @@
     <string name="app_icon_zenith_black">Zenith Black</string>
     <string name="app_icon_zenith_white">Zenith White</string>
     <string name="mysterious_fourth_tab">Tab keempat yang misterius</string>
-    <string name="lyrics_respect_agent_positioning_desc">Selaraskan lirik sesuai peran agen (misalnya vokal latar)</string>
+    <string name="lyrics_respect_agent_positioning_desc">Gunakan peran penyanyi untuk menyelaraskan baris lirik, termasuk vokal latar</string>
     <string name="lyrics_behavior">Perilaku lirik</string>
     <string name="android_auto_pinned_playlists">Playlist berkendara yang disematkan</string>
     <string name="android_auto_pinned_playlists_desc">Pilih hingga enam playlist untuk ditampilkan pertama kali di layar beranda mobil untuk pemutaran satu ketuk. Urutan pilihannya dipertahankan.</string>
@@ -1485,7 +1485,7 @@
     <string name="equalizer_autoeq_unavailable">Tidak dapat memuat profil AutoEQ</string>
     <string name="queue_current_playing">Lagu saat ini, sedang diputar</string>
     <string name="queue_current_paused">Lagu saat ini, dijeda</string>
-    <string name="use_rounded_rect_play_button">Gunakan tombol putar persegi panjang membulat</string>
+    <string name="use_rounded_rect_play_button">Tombol putar persegi panjang sudut melengkung</string>
     <string name="updates_installing_title">Memasang pembaruan</string>
     <string name="updates_installing_description">Mengunduh dan memasang pembaruan</string>
     <string name="updates_release_unavailable">Rilisan ini tidak menyertakan APK yang kompatibel.</string>
@@ -1891,4 +1891,21 @@
     <string name="tempo_pitch_delete_preset">Hapus preset “%1$s”?</string>
     <string name="statistics_period_summary">Dalam %1$s Anda mendengarkan %2$s selama %3$s.</string>
     <string name="statistics_share">Bagikan statistik mendengarkan</string>
+    <string name="statistics">Statistik</string>
+    <string name="skip_silence_desc">Maju cepat melalui bagian sunyi lagu</string>
+    <string name="skip_silence_instant">Lewati keheningan instan</string>
+    <string name="pause_music_when_media_is_muted">Jeda saat media dibisukan</string>
+    <string name="pause_music_when_media_is_muted_desc">Jeda pemutaran saat volume perangkat dibisukan dan lanjutkan saat volume dikembalikan</string>
+    <string name="crossfade_gapless_desc">Jangan crossfade jika album tanpa jeda</string>
+    <string name="seek_seconds_addup_desc">Tingkatkan jarak lompatan dengan setiap pencarian cepat</string>
+    <string name="persistent_shuffle_desc">Pertahankan acak tetap aktif saat memulai lagu baru atau daftar putar</string>
+    <string name="persistent_shuffle_title">Acak Tetap</string>
+    <string name="auto_download_on_like">Unduh otomatis saat disukai</string>
+    <string name="settings_more_options">Pengaturan lainnya</string>
+    <string name="global_lyrics_offset">Offset lirik global</string>
+    <string name="global_lyrics_offset_description">Berlaku untuk semua lagu selain penyesuaian masing-masing lagu. Nilai positif menampilkan lirik lebih awal; nilai negatif menampilkan lebih akhir.</string>
+    <string name="lyrics_provider_lrcred_description">Database lirik per-baris dan per-kata dengan timestamp atau sinkronisasi otomatis</string>
+    <string name="lyrics_respect_agent_positioning">Selaraskan lirik berdasarkan penyanyi</string>
+    <string name="follow_agent_positioning_hints">Ikuti petunjuk penempatan agen</string>
+    <string name="settings_rounded_play_button_description">Gunakan persegi panjang sudut melengkung untuk tombol putar dan jeda utama</string>
 </resources>
