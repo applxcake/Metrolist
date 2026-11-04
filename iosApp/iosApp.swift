@@ -109,6 +109,11 @@ private func startSentryReporting() {
             return breadcrumb
         }
         options.beforeSend = { event in
+            if event.exceptions?.contains(where: { $0.type == "HTTPClientError" }) == true,
+               let status = event.context?["response"]?["status_code"] as? NSNumber,
+               LyricsResponseKt.isExpectedLyricsServiceFailure(url: event.request?.url, statusCode: status.int32Value) {
+                return nil
+            }
             event.user = nil
             if let request = event.request {
                 request.url = request.url.map(redactDiagnostic)

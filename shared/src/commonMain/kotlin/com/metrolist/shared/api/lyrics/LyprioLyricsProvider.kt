@@ -144,7 +144,7 @@ class LyprioLyricsProvider internal constructor(
                 return result.also(request::complete)
             } catch (error: Throwable) {
                 request.completeExceptionally(error)
-                if (error !is CancellationException && error is Exception &&
+                if (error !is CancellationException && error !is LyricsHttpStatusException && error is Exception &&
                     (!sharedHttpTransportHandlesFailures || !error.hasHttpTransportFailureInCauseChain())
                 ) {
                     PlaybackEventLog.error(
@@ -253,6 +253,7 @@ class LyprioLyricsProvider internal constructor(
             totalWaitMs += waitMs
         }
         if (results.isEmpty()) {
+            if (response.status == HttpStatusCode.ServiceUnavailable) throw LyricsHttpStatusException(response.status.value)
             error("Lyprio polling budget exhausted after HTTP ${response.status.value}")
         }
         return accumulated(complete = false)
