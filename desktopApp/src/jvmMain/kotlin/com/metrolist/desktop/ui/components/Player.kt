@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -171,6 +172,7 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
+import com.metrolist.shared.ui.components.popupMotion
 import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
@@ -214,25 +216,20 @@ fun PersistentPlayerDrawer(
         animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
         label = "queueDrawerWidth",
     )
-    AnimatedVisibility(
-        visible = drawerOpen,
-        modifier = modifier.fillMaxHeight(),
-        enter =
-            expandHorizontally(
-                expandFrom = Alignment.End,
-                animationSpec = tween(durationMillis = 280, easing = EaseOutCubic),
-            ) + fadeIn(animationSpec = tween(200)),
-        exit =
-            shrinkHorizontally(
-                shrinkTowards = Alignment.End,
-                animationSpec = tween(durationMillis = 250, easing = EaseOutCubic),
-            ) + fadeOut(animationSpec = tween(150)),
-    ) {
-        DesktopQueueContent(
-            onDismiss = { UiState.showPersistentPlayerDrawer = false },
-            colorScheme = colorScheme,
-            modifier = Modifier.width(animatedDrawerWidth),
-        )
+    var containerWidth by remember { mutableStateOf(preferredWidth) }
+    if (drawerOpen) containerWidth = targetDrawerWidth
+    Box(modifier.fillMaxHeight().width(animatedDrawerWidth)) {
+        PopupVisibility(visible = drawerOpen) {
+            DesktopQueueContent(
+                onDismiss = { UiState.showPersistentPlayerDrawer = false },
+                colorScheme = colorScheme,
+                modifier =
+                    Modifier
+                        .fillMaxHeight()
+                        .requiredWidth(containerWidth)
+                        .popupMotion(RoundedCornerShape(16.dp), separateWindow = false, containerColor = colorScheme.surface),
+            )
+        }
     }
 }
 

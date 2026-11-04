@@ -58,6 +58,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.ArtistScreen
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.launch
@@ -272,7 +273,7 @@ fun ArtistScreenHost(
                 ?.let { url -> { modifier -> AnimatedCoverVideo(url = url, modifier = modifier) } },
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
         overlay = {
-            selectedMenuArtist?.let { artist ->
+            PopupContent(selectedMenuArtist) { artist ->
                 ArtistMenu(
                     artist = artist,
                     onDismiss = { selectedMenuArtist = null },
@@ -295,7 +296,7 @@ fun ArtistScreenHost(
                     },
                 )
             }
-            selectedMenuPlaylist?.let { playlist ->
+            PopupContent(selectedMenuPlaylist) { playlist ->
                 PlaylistMenu(
                     playlist = playlist,
                     onDismiss = { selectedMenuPlaylist = null },
@@ -314,7 +315,7 @@ fun ArtistScreenHost(
                     },
                 )
             }
-            if (showArtistMenu && displayArtist != null) {
+            PopupContent(displayArtist.takeIf { showArtistMenu }) { displayArtist ->
                 ArtistMenu(
                     artist = displayArtist.copy(description = displayArtist.description?.takeIf(String::isNotBlank) ?: uiState.lastFmBio),
                     onDismiss = { showArtistMenu = false },
@@ -333,7 +334,7 @@ fun ArtistScreenHost(
                     },
                 )
             }
-            selectedMenuAlbum?.let { album ->
+            PopupContent(selectedMenuAlbum) { album ->
                 AlbumMenu(
                     album = album,
                     onDismiss = { selectedMenuAlbum = null },
@@ -362,7 +363,7 @@ fun ArtistScreenHost(
                     onGoToArtist = onNavigateToArtist,
                 )
             }
-            selectedMenuSong?.let { song ->
+            PopupContent(selectedMenuSong) { song ->
                 SongMenu(
                     song = song,
                     isLiked = SongLikeState.isLiked(song.id),

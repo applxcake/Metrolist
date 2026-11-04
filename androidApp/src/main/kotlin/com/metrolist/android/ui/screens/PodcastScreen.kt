@@ -34,6 +34,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.PodcastContent
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.PodcastPager
@@ -172,7 +173,7 @@ fun PodcastScreen(
         )
         SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
 
-        if (showPodcastMenu && currentPage != null) {
+        PopupContent(currentPage.takeIf { showPodcastMenu }) { currentPage ->
             PodcastMenu(
                 podcast = currentPage.podcast,
                 onDismiss = { showPodcastMenu = false },

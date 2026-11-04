@@ -326,6 +326,7 @@ import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationPattern
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
@@ -874,7 +875,7 @@ fun MetrolistApp(
                                 CircleShape,
                                 scale = 1.08f,
                                 bringIntoView = false,
-                            ),
+                            ).navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         TopBarProfileAvatar(
@@ -883,7 +884,7 @@ fun MetrolistApp(
                             hasPendingUpdate = hasPendingUpdate,
                         )
                     }
-                    if (showAccountMenu) {
+                    PopupVisibility(visible = showAccountMenu) {
                         AccountMenu(
                             onClose = { showAccountMenu = false },
                             onNavigateToLogin = { navigator.navigate(Screen.Login) },

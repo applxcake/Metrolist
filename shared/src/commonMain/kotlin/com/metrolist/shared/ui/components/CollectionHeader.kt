@@ -20,6 +20,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
@@ -80,7 +81,7 @@ fun CollectionHeaderNavigation(
             if (onMoreOptions != null) {
                 IconButton(
                     onClick = onMoreOptions,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 8.dp).navigationPopupSource(),
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))

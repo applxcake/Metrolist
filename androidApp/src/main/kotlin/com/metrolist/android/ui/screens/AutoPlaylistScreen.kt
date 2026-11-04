@@ -173,6 +173,7 @@ import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.localizedErrorMessage
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.collectionFilterBarText
 import com.metrolist.shared.ui.screens.playlistContentText
@@ -696,6 +697,7 @@ fun AutoPlaylistScreen(
                             }
                         if (action != null) {
                             IconButton(
+                                modifier = Modifier.navigationPopupSource(),
                                 onClick = action,
                                 enabled = currentType != "uploaded" || !isUploading,
                                 shapes = IconButtonDefaults.shapes(),
@@ -808,7 +810,11 @@ fun AutoPlaylistScreen(
                             if (selection.active) {
                                 Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                             } else {
-                                IconButton(onClick = { selectedMenuSong = song }, shapes = IconButtonDefaults.shapes()) {
+                                IconButton(
+                                    modifier = Modifier.navigationPopupSource(),
+                                    onClick = { selectedMenuSong = song },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
                                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
                                 }
                             }
@@ -946,7 +952,7 @@ fun AutoPlaylistScreen(
         }
     }
 
-    selectedMenuSong?.let { song ->
+    PopupContent(selectedMenuSong) { song ->
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),

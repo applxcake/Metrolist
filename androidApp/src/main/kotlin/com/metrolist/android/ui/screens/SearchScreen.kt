@@ -148,6 +148,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.Navigator
@@ -697,7 +698,7 @@ fun SearchScreen(
         }
     }
 
-    showSongMenu?.let { song ->
+    PopupContent(showSongMenu) { song ->
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),
@@ -720,7 +721,7 @@ fun SearchScreen(
         )
     }
 
-    showAlbumMenu?.let { album ->
+    PopupContent(showAlbumMenu) { album ->
         AlbumMenu(
             album = album,
             onDismiss = { showAlbumMenu = null },

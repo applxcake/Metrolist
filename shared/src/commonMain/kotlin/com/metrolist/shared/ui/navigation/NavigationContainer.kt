@@ -33,6 +33,10 @@ import kotlin.uuid.Uuid
 /** A source is offered only during its click callback, so later navigation cannot consume a stale tap. */
 class NavigationContainerState {
     internal var pending: Pair<String, String>? = null
+    internal var pendingPopup: NavigationPopupOrigin? = null
+
+    internal fun takePopupSource(): NavigationPopupOrigin? = pendingPopup.also { pendingPopup = null }
+
     private val singletonSources = mutableStateMapOf<Screen, String>()
     var direction by mutableStateOf(NavigationDirection.FORWARD)
         internal set
@@ -40,6 +44,7 @@ class NavigationContainerState {
         internal set
 
     internal fun attachSource(route: Screen): Screen {
+        pendingPopup = null
         val offered = pending
         if (offered == null) {
             singletonSources.remove(route)
@@ -102,9 +107,11 @@ fun YTItem.containerDestination(): Screen? =
 fun Modifier.navigationContainerTransform(
     source: String?,
     shape: Shape,
+    visibilityScope: AnimatedVisibilityScope? = LocalNavVisibilityScope.current,
+    fadeContent: Boolean = true,
 ): Modifier {
     val scope = LocalNavSharedTransitionScope.current
-    val visibility = LocalNavVisibilityScope.current
+    val visibility = visibilityScope
     val motion = rememberNavigationMotion()
     if (source == null || scope == null || visibility == null || !motion.enabled) return this
     val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
@@ -114,8 +121,8 @@ fun Modifier.navigationContainerTransform(
             rememberSharedContentState("container:$source"),
             animatedVisibilityScope = visibility,
             boundsTransform = BoundsTransform { _, _ -> boundsSpec },
-            enter = fadeIn(effects),
-            exit = fadeOut(effects),
+            enter = if (fadeContent) fadeIn(effects) else EnterTransition.None,
+            exit = if (fadeContent) fadeOut(effects) else ExitTransition.None,
             clipInOverlayDuringTransition = OverlayClip(shape),
         )
     }

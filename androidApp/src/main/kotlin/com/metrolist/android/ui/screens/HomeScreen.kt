@@ -125,6 +125,8 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
@@ -517,7 +519,7 @@ fun HomeScreen(
         }
     }
 
-    selectedMenuItem?.takeIf { rootActive }?.let { item ->
+    PopupContent(selectedMenuItem?.takeIf { rootActive }) { item ->
         when (item) {
             is SongItem, is EpisodeItem -> {
                 val song = item as? SongItem ?: (item as EpisodeItem).toSongItem()
@@ -661,7 +663,7 @@ fun HomeScreen(
         )
     }
 
-    if (rootActive && showSpeedDialSurpriseMenu) {
+    PopupVisibility(visible = rootActive && showSpeedDialSurpriseMenu) {
         HomeSpeedDialSurpriseMenu(
             isPinned = uiState.speedDialSurprisePinned,
             onDismiss = { showSpeedDialSurpriseMenu = false },

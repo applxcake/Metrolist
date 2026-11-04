@@ -73,6 +73,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -522,7 +523,8 @@ fun PlayerLikeShareButtons(
                 modifier =
                     Modifier
                         .size(buttonWidth, groupHeight)
-                        .semantics { contentDescription = moreDesc },
+                        .semantics { contentDescription = moreDesc }
+                        .navigationPopupSource(),
             ) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,

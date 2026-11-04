@@ -115,6 +115,7 @@ import com.metrolist.shared.ui.menu.contextMenuAnchor
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -447,6 +448,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                         Checkbox(checked = selection.isSelected(key), onCheckedChange = { selection.toggle(key) })
                     } else {
                         IconButton(
+                            modifier = Modifier.navigationPopupSource(),
                             onClick = {
                                 menuSong = song
                                 playlistMenu.open()

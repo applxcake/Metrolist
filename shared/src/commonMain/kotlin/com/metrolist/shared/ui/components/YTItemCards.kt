@@ -114,6 +114,7 @@ import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.containerDestination
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -370,7 +371,7 @@ fun SongListItem(
         if (trailingContent != null) {
             trailingContent()
         } else {
-            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
+            IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
@@ -841,7 +842,7 @@ fun YTListItem(
         if (trailingContent != null) {
             trailingContent()
         } else if (onShowMenu != null) {
-            IconButton(onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
+            IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),

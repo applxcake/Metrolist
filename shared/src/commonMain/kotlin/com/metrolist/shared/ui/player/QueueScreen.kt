@@ -154,6 +154,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.segmentedGroupShape
@@ -466,7 +467,7 @@ fun QueueScreen(
                                     tvMenuEntryKey = null
                                     tvMenuOpen = true
                                 },
-                                modifier = Modifier.tvFocusHighlight(CircleShape),
+                                modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(MetrolistIcons.Rounded.MoreVert, stringResource(Res.string.more_options))
@@ -1448,7 +1449,7 @@ private fun TrackItem(
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                         onEvent(QueueEvent.OpenTrackMenu(track.entryKey, contextMenu.offset))
                     },
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(40.dp).navigationPopupSource(),
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(

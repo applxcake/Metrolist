@@ -80,6 +80,7 @@ import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.currentAppLocaleList
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -348,6 +349,7 @@ actual fun PlayerConnectedButtonGroup(
                                     contentPadding = PaddingValues(horizontal = if (action.text != null) 8.dp else 0.dp),
                                     modifier =
                                         Modifier
+                                            .navigationPopupSource()
                                             .height(height)
                                             .then(
                                                 if (action.text !=

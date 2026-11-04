@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
@@ -29,9 +28,11 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.DropdownMenuPopup
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.RequestTvFocus
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -119,7 +120,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
 fun Modifier.trackPressPosition(onPress: (Offset) -> Unit): Modifier =
     composed {
         val currentOnPress by rememberUpdatedState(onPress)
-        pointerInput(Unit) {
+        navigationPopupSource().pointerInput(Unit) {
             awaitEachGesture {
                 currentOnPress(awaitFirstDown(requireUnconsumed = false).position)
             }

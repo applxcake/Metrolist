@@ -52,6 +52,7 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_ellipsis
 import com.metrolist.shared.generated.resources.search_music
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -104,7 +105,7 @@ fun TopBarWithPlayer(
                 Box {
                     IconButton(
                         onClick = onShowAccountPanel,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(48.dp).navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(

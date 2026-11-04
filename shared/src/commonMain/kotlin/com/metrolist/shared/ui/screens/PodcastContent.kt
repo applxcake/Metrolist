@@ -33,7 +33,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -101,6 +100,7 @@ import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.DropdownMenuPopup
 import com.metrolist.shared.ui.components.EpisodePlayedIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ModalBottomSheet
@@ -110,6 +110,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -391,7 +392,11 @@ private fun PodcastHeader(
                     }
                 }
             }
-            FilledTonalIconButton(onClick = onMenuClick, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
+            FilledTonalIconButton(
+                onClick = onMenuClick,
+                modifier = Modifier.size(36.dp).navigationPopupSource(),
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }
@@ -509,7 +514,11 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Box {
-                    IconButton(onClick = { showMenu = true }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
+                    IconButton(
+                        onClick = { showMenu = true },
+                        modifier = Modifier.size(36.dp).navigationPopupSource(),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
                     DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {

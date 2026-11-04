@@ -115,7 +115,7 @@ fun artistNavigationMenuAction(
     val artistsLabel = stringResource(Res.string.artists)
     val artists = songArtists.filter { !it.id.isNullOrBlank() }.distinctBy { it.id }
     var choosingArtist by remember(artists) { mutableStateOf(false) }
-    if (choosingArtist && onGoToArtist != null) {
+    PopupVisibility(visible = choosingArtist && onGoToArtist != null) {
         AlertDialog(
             onDismissRequest = { choosingArtist = false },
             title = { Text(artistsLabel) },
@@ -127,7 +127,7 @@ fun artistNavigationMenuAction(
                                 title = { Text(artist.displayName) },
                                 onClick = {
                                     choosingArtist = false
-                                    onGoToArtist(requireNotNull(artist.id))
+                                    onGoToArtist?.invoke(requireNotNull(artist.id))
                                     onDismiss()
                                 },
                             )

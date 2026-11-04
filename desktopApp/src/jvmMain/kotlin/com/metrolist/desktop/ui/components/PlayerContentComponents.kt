@@ -87,6 +87,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.formatDuration
@@ -399,7 +400,7 @@ fun PlayerCoreContent(
                     ) {
                         IconButton(
                             onClick = playerMenu::openAnchored,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().navigationPopupSource(),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(

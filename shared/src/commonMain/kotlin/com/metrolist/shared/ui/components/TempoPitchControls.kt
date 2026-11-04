@@ -61,6 +61,7 @@ import com.metrolist.shared.generated.resources.tempo_pitch_presets
 import com.metrolist.shared.generated.resources.tempo_pitch_save_preset
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.utils.parseTempoPitchInput
@@ -160,7 +161,7 @@ fun TempoPitchControls(
                 onValueChange = { onPitchChange(semitonesToPlaybackPitch(it)) },
             )
         }
-        TextButton(onClick = {
+        TextButton(modifier = Modifier.navigationPopupSource(), onClick = {
             presetName = ""
             savingPreset = true
         }) { Text(stringResource(Res.string.tempo_pitch_save_preset)) }

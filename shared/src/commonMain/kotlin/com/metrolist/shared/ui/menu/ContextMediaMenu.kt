@@ -1,7 +1,5 @@
 package com.metrolist.shared.ui.menu
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -27,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -48,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -85,14 +84,16 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.Popup
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.navigation.rememberNavigationMotion
+import com.metrolist.shared.ui.components.popupMotion
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -228,65 +229,58 @@ fun CursorDropdownMenu(
     anchorOffset: DpOffset = DpOffset.Zero,
     animated: Boolean = true,
     modifier: Modifier = Modifier,
+    properties: PopupProperties = PopupProperties(focusable = true),
+    scrollContent: Boolean = true,
+    shape: Shape = ComponentShapes.MenuExteriorShape,
+    containerColor: Color = MenuDefaults.containerColor,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (offset == DpOffset.Zero && animated) {
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismissRequest,
-            offset = anchorOffset,
-            modifier = modifier.then(Modifier.heightIn(max = 720.dp)),
-            shape = ComponentShapes.MenuExteriorShape,
-            content = content,
-        )
-        return
-    }
-    val motion = rememberNavigationMotion()
-    val transition = updateTransition(targetState = expanded, label = "MenuTransition")
-    if (!transition.currentState && !transition.targetState) return
-
-    val density = LocalDensity.current
-    val cursor = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
-    val anchorDelta = with(density) { IntOffset(anchorOffset.x.roundToPx(), anchorOffset.y.roundToPx()) }
-    val positionProvider =
-        remember(cursor, anchorDelta, offset) {
-            object : PopupPositionProvider {
-                override fun calculatePosition(
-                    anchorBounds: IntRect,
-                    windowSize: IntSize,
-                    layoutDirection: LayoutDirection,
-                    popupContentSize: IntSize,
-                ): IntOffset {
-                    val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-                    val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                    return if (offset != DpOffset.Zero) {
-                        IntOffset(cursor.x.coerceIn(0, maxX), cursor.y.coerceIn(0, maxY))
-                    } else {
-                        val x =
-                            if (layoutDirection == LayoutDirection.Ltr) {
-                                anchorBounds.right - popupContentSize.width + anchorDelta.x
-                            } else {
-                                anchorBounds.left - anchorDelta.x
-                            }
-                        val y = anchorBounds.top - popupContentSize.height + anchorDelta.y
-                        IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+    PopupVisibility(expanded) {
+        val density = LocalDensity.current
+        val cursor = with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
+        val anchorDelta = with(density) { IntOffset(anchorOffset.x.roundToPx(), anchorOffset.y.roundToPx()) }
+        val positionProvider =
+            remember(cursor, anchorDelta, offset) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize,
+                    ): IntOffset {
+                        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+                        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+                        return if (offset != DpOffset.Zero) {
+                            IntOffset(cursor.x.coerceIn(0, maxX), cursor.y.coerceIn(0, maxY))
+                        } else {
+                            val x =
+                                when {
+                                    animated && layoutDirection == LayoutDirection.Ltr -> anchorBounds.left + anchorDelta.x
+                                    animated -> anchorBounds.right - popupContentSize.width - anchorDelta.x
+                                    layoutDirection == LayoutDirection.Ltr -> anchorBounds.right - popupContentSize.width + anchorDelta.x
+                                    else -> anchorBounds.left - anchorDelta.x
+                                }
+                            val below = anchorBounds.bottom + anchorDelta.y
+                            val y =
+                                if (animated && below + popupContentSize.height <= windowSize.height) {
+                                    below
+                                } else {
+                                    anchorBounds.top - popupContentSize.height + anchorDelta.y
+                                }
+                            IntOffset(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+                        }
                     }
                 }
             }
-        }
-    Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = onDismissRequest,
-        properties = PopupProperties(focusable = true),
-    ) {
-        transition.AnimatedVisibility(
-            visible = { it },
-            enter = motion.popupEnter,
-            exit = motion.popupExit,
+        Popup(
+            popupPositionProvider = positionProvider,
+            onDismissRequest = onDismissRequest,
+            properties = properties,
         ) {
             Surface(
-                shape = ComponentShapes.MenuExteriorShape,
-                color = MenuDefaults.containerColor,
+                modifier = Modifier.popupMotion(shape, containerColor = containerColor),
+                shape = shape,
+                color = containerColor,
                 tonalElevation = MenuDefaults.TonalElevation,
                 shadowElevation = MenuDefaults.ShadowElevation,
             ) {
@@ -295,7 +289,7 @@ fun CursorDropdownMenu(
                         modifier
                             .widthIn(min = 200.dp, max = 400.dp)
                             .heightIn(max = 720.dp)
-                            .verticalScrollWithDrag(rememberScrollState())
+                            .then(if (scrollContent) Modifier.verticalScrollWithDrag(rememberScrollState()) else Modifier)
                             .padding(vertical = 8.dp),
                     content = content,
                 )
@@ -586,6 +580,7 @@ fun ExpressiveMenuActionGroup(
         actions.forEachIndexed { index, action ->
             DropdownMenuItem(
                 onClick = action.onClick,
+                modifier = Modifier.navigationPopupSource(),
                 text = {
                     Text(action.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },

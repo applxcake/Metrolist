@@ -69,7 +69,7 @@ Loading states show the content's shape instead of a spinner. `HomeLoadingPlaceh
 
 Statistics keeps its existing content and scroll position during range changes and refreshes on Android, desktop and iOS. A wavy linear progress bar appears above the content in reserved space while the content gently dims, then fades back when loading completes or fails. Initial loading still uses the centered indicator until the first snapshot is available.
 
-The account menu opens with a spring scale from its anchor corner (centered when modal, from the top edge in the mobile dialog). Its profile hero morphs the avatar into a cookie shape and carries the close button only in the desktop popup; rows keep primary-tinted icons with connected-row press shapes, and groups enter with a stagger.
+Button-opened account menus, media menus, dialogs and sheets use the navigation container transform. Sources record their bounds before opening. Separate dialog and popup windows reserve transparent space across the parent window and interpolate screen bounds and corner radii. Same-window queue containers use the navigation shared-bounds host. Unanchored dialogs retain their fade, and disabled system animations remove the bounds transform. The account profile hero morphs the avatar into a cookie shape and carries the close button only in the desktop popup; rows keep primary-tinted icons with connected-row press shapes, and groups enter with a stagger.
 
 Standard Material 3 controls and compact progress indicators are not inherently violations. Existing custom player styles, artwork, user palette choices, dynamic colors and density preferences are preserved. Decorative icons remain unnamed when their parent already supplies the label.
 

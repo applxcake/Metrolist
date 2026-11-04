@@ -84,6 +84,7 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
@@ -208,6 +209,7 @@ fun AlbumScreen(
                         Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                     } else {
                         IconButton(
+                            modifier = Modifier.navigationPopupSource(),
                             onClick = {
                                 menuSong = song
                                 songMenu.open()

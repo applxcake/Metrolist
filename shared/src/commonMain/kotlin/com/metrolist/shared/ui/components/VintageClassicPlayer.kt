@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
@@ -292,10 +293,12 @@ private fun VintageCircleButton(
         modifier =
             Modifier
                 .size(40.dp)
+                .navigationPopupSource()
                 .clip(RoundedCornerShape(24.dp))
                 .background(buttonColor)
                 .tvFocusHighlight(CircleShape, color = onButtonColor)
                 .semantics { contentDescription = description }
+                .navigationPopupSource()
                 .clickable(role = Role.Button, onClick = onClick),
     ) {
         Icon(

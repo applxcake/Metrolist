@@ -197,7 +197,7 @@ fun NavSharedTransitionLayout(
             LocalNavOverlayCoordinates provides overlay,
         ) {
             Box(
-                Modifier.fillMaxSize().onPlaced { overlay.coordinates = it },
+                Modifier.fillMaxSize().resetPopupSource(LocalNavigationContainerState.current).onPlaced { overlay.coordinates = it },
                 contentAlignment = contentAlignment,
             ) { content() }
         }

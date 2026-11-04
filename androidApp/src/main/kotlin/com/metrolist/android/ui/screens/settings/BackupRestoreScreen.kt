@@ -198,6 +198,7 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -895,6 +896,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             },
             confirmButton = {
                 Button(
+                    modifier = Modifier.navigationPopupSource(),
                     enabled = inputDialogValue.isNotBlank(),
                     onClick = {
                         val callback = onInputSubmitted

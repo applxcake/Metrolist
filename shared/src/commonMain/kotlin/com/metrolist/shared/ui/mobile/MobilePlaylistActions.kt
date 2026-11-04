@@ -97,7 +97,7 @@ internal fun MobilePlaylistActions(
             }
         }
     }
-    workflow.song?.let { _ ->
+    PopupContent(workflow.song) { _ ->
         ModalBottomSheet(
             onDismissRequest = { workflow.dismissSong() },
             // Expanded only: the remote playlist refresh resizes the list, which would otherwise jump the sheet between anchors.

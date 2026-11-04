@@ -53,6 +53,7 @@ import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.fullscreen
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -160,7 +161,9 @@ private fun VideoPreview(modifier: Modifier = Modifier) {
         }
 
         Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(16.dp))) {
-            IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(32.dp), shapes = IconButtonDefaults.shapes()) {
+            IconButton(onClick = {
+                showContextMenu = true
+            }, modifier = Modifier.size(32.dp).navigationPopupSource(), shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options), tint = Color.White)
             }
             IconButton(
