@@ -521,7 +521,8 @@ internal fun MobilePlaylistScreen(
 
         else -> {
             val data = playlistData
-            val songs = remember(data, blockedVersion) { BlockedContent.filterSongs(data.playlistSongs()) }
+            val loadedSongs = remember(data) { data.playlistSongs() }
+            val songs = remember(loadedSongs, blockedVersion) { BlockedContent.filterSongs(loadedSongs) }
             val playlist =
                 remember(data, fallbackTitle, songs) {
                     (data["header"]?.firstOrNull() as? PlaylistItem)
@@ -556,6 +557,7 @@ internal fun MobilePlaylistScreen(
                 playlist = playlist,
                 songs = displayedSongs,
                 hasMoreSongs = page?.hasMore == true,
+                hiddenSongCount = loadedSongs.size - songs.size,
                 paginationContent = {
                     if (page?.hasMore == true) {
                         if (pageFailed) {

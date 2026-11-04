@@ -4153,6 +4153,13 @@
     <!-- Translators: Imperative action label for add to top of queue in the media item menu. -->
     <!-- Translators: Imperative action label for change playlist name; retained for translation compatibility but not currently referenced by app code. -->
 
+    <!-- Translators: Playlist header count. %1$s is the playlist's song count, such as "489 songs"; %2$s is the hidden count, such as "18 hidden". -->
+    <string name="song_count_with_hidden">%1$s, %2$s</string>
+    <!-- Translators: Number of playlist songs hidden by content filters such as Hide video songs. %1$d is the count. -->
+    <plurals name="n_hidden_song">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
     <!-- Translators: Pluralized count or status for song in the multiple app screens. %1$d is the song count. -->
     <plurals name="n_song">
         <item quantity="one">%1$d song</item>

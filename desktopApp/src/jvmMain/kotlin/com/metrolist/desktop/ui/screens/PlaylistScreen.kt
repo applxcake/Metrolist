@@ -375,6 +375,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             songs = displayedSongs,
             artworkSongs = songs,
             hasMoreSongs = PlaylistAlbumState.playlistHasMore,
+            hiddenSongCount = (PlaylistAlbumState.playlistTrackCount - songs.size).coerceAtLeast(0),
             reorderMode = reorderMode && !PlaylistAlbumState.isPlaylistReordering,
             onReorder = { from, to -> PlaylistAlbumState.moveDisplayedSong(from, to, selectedSongs) },
             onReorderFinished = PlaylistAlbumState::commitPendingReorder,
