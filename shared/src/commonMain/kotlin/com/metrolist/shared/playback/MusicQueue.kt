@@ -67,10 +67,20 @@ class MusicQueue {
         queueIdentity = snapshot.undoIdentity ?: Any()
         val normalized = snapshot.forRestore(true)
         recommendationsSongsOnly = normalized.recommendationsSongsOnly
-        originalEntries = normalized.originalItems.map { Entry(nextEntryKey++, it) }
-        displayedEntries = normalized.originalIndices.map(originalEntries::get)
+        val original = normalized.originalItems.map { Entry(nextEntryKey++, it) }
+        val displayed = normalized.originalIndices.map(original::get)
+        originalEntries = original.filterNot { it.song.isUnavailable }
+        displayedEntries = displayed.filterNot { it.song.isUnavailable }
         isShuffled = normalized.isShuffled
-        publishItems(normalized.currentIndex)
+        val playableIndex =
+            if (normalized.currentIndex <
+                0
+            ) {
+                -1
+            } else {
+                displayed.take(normalized.currentIndex).count { !it.song.isUnavailable }
+            }
+        publishItems(playableIndex.coerceAtMost(displayedEntries.lastIndex))
     }
 
     fun setQueue(
@@ -80,10 +90,13 @@ class MusicQueue {
     ) {
         queueIdentity = Any()
         this.recommendationsSongsOnly = recommendationsSongsOnly
-        originalEntries = songs.map { Entry(nextEntryKey++, it) }
+        val playableSongs = songs.filterNot { it.isUnavailable }
+        originalEntries = playableSongs.map { Entry(nextEntryKey++, it) }
         displayedEntries = originalEntries
         isShuffled = false
-        publishItems(startIndex.coerceIn(-1, songs.lastIndex))
+        val selectedIndex = startIndex.coerceIn(-1, songs.lastIndex)
+        val playableIndex = if (selectedIndex < 0) -1 else songs.take(selectedIndex).count { !it.isUnavailable }
+        publishItems(playableIndex.coerceAtMost(playableSongs.lastIndex))
     }
 
     internal fun syncQueue(
@@ -92,13 +105,15 @@ class MusicQueue {
         persistentShuffle: Boolean,
         legacyShuffle: Boolean = false,
     ) {
+        val playableSongs = songs.filterNot { it.isUnavailable }
+        val playableIndex = if (index < 0) -1 else songs.take(index).count { !it.isUnavailable }.coerceAtMost(playableSongs.lastIndex)
         val current = _items.value
-        if (songs.take(current.size) == current) {
-            addToQueue(songs.drop(current.size))
-            skipTo(index)
+        if (playableSongs.take(current.size) == current) {
+            addToQueue(playableSongs.drop(current.size))
+            skipTo(playableIndex)
         } else {
             val wasShuffled = isShuffled && persistentShuffle
-            setQueue(songs, index)
+            setQueue(playableSongs, playableIndex)
             if (wasShuffled && songs.isNotEmpty()) toggleShuffle(legacyShuffle = legacyShuffle)
         }
     }
@@ -154,7 +169,7 @@ class MusicQueue {
     /** Continuations retain occurrences and canonical order even while shuffled. */
     fun appendPage(songs: List<SongItem>) {
         if (songs.isEmpty()) return
-        val entries = songs.map { Entry(nextEntryKey++, it) }
+        val entries = songs.filterNot { it.isUnavailable }.map { Entry(nextEntryKey++, it) }
         originalEntries = originalEntries + entries
         displayedEntries = displayedEntries + if (isShuffled) entries.shuffled() else entries
         publishItems()
@@ -165,15 +180,16 @@ class MusicQueue {
         preventDuplicates: Boolean = false,
         insertIndex: Int? = null,
     ) {
+        val playableSongs = songs.filterNot { it.isUnavailable }
         var insertAt = (insertIndex ?: displayedEntries.size).coerceIn(0, displayedEntries.size)
         if (preventDuplicates) {
-            val songIds = songs.mapTo(mutableSetOf()) { it.id }
+            val songIds = playableSongs.mapTo(mutableSetOf()) { it.id }
             val current = displayedEntries.getOrNull(_currentIndex.value)
             insertAt -= displayedEntries.take(insertAt).count { it !== current && it.song.id in songIds }
             removeSongs(songIds, keepCurrent = true)
         }
         val currentId = currentItem()?.id
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == currentId } else songs
+        val newSongs = if (preventDuplicates) playableSongs.distinctBy { it.id }.filterNot { it.id == currentId } else playableSongs
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
         displayedEntries = displayedEntries.toMutableList().apply { addAll(insertAt, entries) }
@@ -191,9 +207,10 @@ class MusicQueue {
         songs: List<SongItem>,
         preventDuplicates: Boolean = false,
     ) {
-        if (preventDuplicates) removeSongs(songs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
+        val playableSongs = songs.filterNot { it.isUnavailable }
+        if (preventDuplicates) removeSongs(playableSongs.mapTo(mutableSetOf()) { it.id }, keepCurrent = true)
         val current = displayedEntries.getOrNull(_currentIndex.value)
-        val newSongs = if (preventDuplicates) songs.distinctBy { it.id }.filterNot { it.id == current?.song?.id } else songs
+        val newSongs = if (preventDuplicates) playableSongs.distinctBy { it.id }.filterNot { it.id == current?.song?.id } else playableSongs
         if (newSongs.isEmpty()) return
         val entries = newSongs.map { Entry(nextEntryKey++, it) }
         val insertAt = (_currentIndex.value + 1).coerceIn(0, displayedEntries.size)
@@ -240,7 +257,7 @@ class MusicQueue {
     fun replaceUpcomingQueue(songs: List<SongItem>) {
         val prefix = displayedEntries.take((_currentIndex.value + 1).coerceAtLeast(0))
         val retained = prefix.toSet()
-        val entries = songs.map { Entry(nextEntryKey++, it) }
+        val entries = songs.filterNot { it.isUnavailable }.map { Entry(nextEntryKey++, it) }
         displayedEntries = prefix + entries
         originalEntries = originalEntries.filter { it in retained } + entries
         publishItems()

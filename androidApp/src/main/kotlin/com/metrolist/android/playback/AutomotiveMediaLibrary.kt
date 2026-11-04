@@ -285,7 +285,7 @@ internal class AutomotiveLibraryPager(
             while (!complete && songs.size < required) {
                 val limit = maxOf(100, required - songs.size)
                 val batch = load(limit, offset)
-                songs += BlockedContent.filterSongs(batch, blocked)
+                songs += BlockedContent.filterPlayableSongs(batch, blocked)
                 offset += batch.size
                 complete = batch.size < limit
             }
@@ -1106,7 +1106,7 @@ internal class AutomotiveMediaLibrary(
                     ?.removePrefix("auto:search:")
                     ?.let { query -> searchSongs(query).firstOrNull { it.id == videoId } }
                 ?: return null
-        return local.takeUnless(BlockedContent::isBlocked)?.also { song(it) }
+        return local.takeUnless { it.isUnavailable || BlockedContent.isBlocked(it) }?.also { song(it) }
     }
 
     private suspend fun collectionChildren(
@@ -1346,7 +1346,7 @@ internal class AutomotiveMediaLibrary(
         }
     }
 
-    private fun filterSongs(songs: List<SongItem>): List<SongItem> = BlockedContent.filterSongs(songs)
+    private fun filterSongs(songs: List<SongItem>): List<SongItem> = BlockedContent.filterPlayableSongs(songs)
 
     private fun cacheMediaItem(item: MediaItem) =
         synchronized(mediaItems) {

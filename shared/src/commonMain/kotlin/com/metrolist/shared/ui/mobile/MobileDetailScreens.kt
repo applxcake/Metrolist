@@ -368,7 +368,7 @@ internal fun MobileArtistScreen(
                 onPlayAllClick = { playArtistSongs(false) },
                 onShuffleClick = { playArtistSongs(true) },
                 onMixClick = {
-                    allSongs.firstOrNull()?.let { playbackController.startRadio(it) }
+                    allSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.startRadio(it) }
                 },
                 contentPadding = PaddingValues(bottom = 88.dp),
                 modifier = modifier.fillMaxSize(),
@@ -596,12 +596,12 @@ internal fun MobilePlaylistScreen(
                 onSearchQueryChange = { selectionQuery = it },
                 text = playlistContentText(),
                 onPlayAll = {
-                    loadRemaining { complete -> complete.firstOrNull()?.let { playbackController.play(it, complete) } }
+                    loadRemaining { complete -> complete.firstOrNull { !it.isUnavailable }?.let { playbackController.play(it, complete) } }
                 },
                 onShuffle = {
                     loadRemaining { complete ->
                         val shuffled = complete.shuffled()
-                        shuffled.firstOrNull()?.let { playbackController.play(it, shuffled) }
+                        shuffled.firstOrNull { !it.isUnavailable }?.let { playbackController.play(it, shuffled) }
                     }
                 },
                 onMoreOptions = { onMoreOptions(playlist) },
@@ -622,8 +622,12 @@ internal fun MobilePlaylistScreen(
                     SongSelectionControls(
                         selectedCount = selectedSongs.size,
                         selectedSongs = selectedSongs,
-                        onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
-                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
+                        onPlay = { selectedSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.play(it, selectedSongs) } },
+                        onShuffle = {
+                            selectedSongs.shuffled().let { s ->
+                                s.firstOrNull { !it.isUnavailable }?.let { playbackController.play(it, s) }
+                            }
+                        },
                         allSelected = selection.allSelected(displayedKeys),
                         onDone = selection::exit,
                         onSelectAll = {

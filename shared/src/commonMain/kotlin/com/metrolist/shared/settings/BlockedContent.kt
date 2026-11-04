@@ -133,6 +133,11 @@ object BlockedContent {
         snapshot: SongBlockSnapshot = snapshot(),
     ): List<SongItem> = songs.filterNot(snapshot::isBlocked)
 
+    fun filterPlayableSongs(
+        songs: List<SongItem>,
+        snapshot: SongBlockSnapshot = snapshot(),
+    ): List<SongItem> = songs.filterNot { it.isUnavailable || snapshot.isBlocked(it) }
+
     fun filterItems(
         items: List<YTItem>,
         snapshot: SongBlockSnapshot = snapshot(),
@@ -271,8 +276,9 @@ data class SongBlockSnapshot internal constructor(
 ) {
     internal fun isArtistBlocked(artist: ArtistTiny): Boolean = artist.isBlockedBy(artistIds, artistNames)
 
-    fun isBlocked(song: SongItem): Boolean =
-        song.id in songIds ||
+    fun isBlocked(song: SongItem): Boolean {
+        if (song.isUnavailable) return false
+        return song.id in songIds ||
             song.artists.any { it.isBlockedBy(artistIds, artistNames) } ||
             (!explicitOnly && hideExplicit && song.isExplicit) ||
             (explicitOnly && !song.isExplicit) ||
@@ -285,6 +291,7 @@ data class SongBlockSnapshot internal constructor(
                         duration > 0L && duration < minimumSongDurationSeconds
                     } == true
             ) || aiSlopBlocklist.matches(song)
+    }
 }
 
 @Serializable

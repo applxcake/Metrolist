@@ -413,13 +413,13 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             onPlayAll = {
                 PlaylistAlbumState.withCompletePlaylist { all ->
                     val queue = all.sortedForPlaylist(sortMode, sortDirection).filterForPlaylistSearch(searchQuery)
-                    queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) }
+                    queue.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, queue) }
                 }
             },
             onShuffle = {
                 PlaylistAlbumState.withCompletePlaylist { all ->
                     val shuffled = all.filterForPlaylistSearch(searchQuery).shuffled()
-                    shuffled.firstOrNull()?.let { PlayerState.playTrack(it, shuffled) }
+                    shuffled.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, shuffled) }
                 }
             },
             isFavorite = PlaylistAlbumState.isPlaylistBookmarked,
@@ -509,8 +509,12 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                 SongSelectionControls(
                     selectedCount = selectedSongs.size,
                     selectedSongs = selectedSongs,
-                    onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
-                    onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } } },
+                    onPlay = { selectedSongs.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, selectedSongs) } },
+                    onShuffle = {
+                        selectedSongs.shuffled().let { s ->
+                            s.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, s) }
+                        }
+                    },
                     allSelected = selection.allSelected(displayedKeys),
                     onDone = selection::exit,
                     onSelectAll = { selection.toggleAll(displayedKeys) },

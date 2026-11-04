@@ -43,7 +43,10 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 60
+const val DATABASE_VERSION = 61
+
+internal val MIGRATION_60_61_SQL =
+    listOf("ALTER TABLE song ADD COLUMN isUnavailable INTEGER NOT NULL DEFAULT 0")
 
 internal val MIGRATION_59_60_SQL =
     listOf(

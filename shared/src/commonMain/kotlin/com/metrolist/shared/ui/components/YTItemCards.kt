@@ -253,6 +253,7 @@ fun SongListItem(
     showThumbnail: Boolean = false,
     showAlbum: Boolean = false,
     longClickEnabled: Boolean = true,
+    enabled: Boolean = !song.isUnavailable,
 ) {
     val effectiveSong = SongMetadataState.apply(song)
     val hasArtwork = song.thumbnail != null && (showThumbnail || leadingContent != null || index == null)
@@ -261,9 +262,10 @@ fun SongListItem(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .alpha(if (enabled) 1f else 0.38f)
                 .clip(RoundedCornerShape(8.dp))
                 .combinedClickable(
-                    onClick = onClick,
+                    onClick = { if (enabled) onClick() },
                     onLongClick = if (longClickEnabled) onLongClick ?: onShowMenu else null,
                 ).onSecondaryClick(onShowMenu)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -687,7 +689,7 @@ fun YTListItem(
     isPlaying: Boolean = false,
     trailingContent: @Composable (() -> Unit)? = null,
     clickableMetadata: Boolean = true,
-    enabled: Boolean = true,
+    enabled: Boolean = (item as? SongItem)?.isUnavailable != true,
     compactSongSubtitle: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
@@ -702,10 +704,12 @@ fun YTListItem(
                 .clip(RoundedCornerShape(4.dp))
                 .then(if (pageArtwork != null) Modifier.navigationPageSource(pageArtwork.token) else Modifier)
                 .combinedClickable(
-                    enabled = enabled,
+                    enabled = enabled || onLongClick != null || onShowMenu != null,
                     onClick = {
-                        CollectionPreviews.record(item)
-                        onClick()
+                        if (enabled) {
+                            CollectionPreviews.record(item)
+                            onClick()
+                        }
                     },
                     onLongClick = onLongClick ?: onShowMenu,
                 ).onSecondaryClick(onLongClick ?: onShowMenu)

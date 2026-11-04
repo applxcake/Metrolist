@@ -167,11 +167,11 @@ fun AlbumScreen(
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             onMoreOptions = { albumMenu.open() }.takeIf { loaded != null },
-            onPlayAll = { queue -> queue.firstOrNull()?.let { PlayerState.playTrack(it, queue) } },
+            onPlayAll = { queue -> queue.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, queue) } },
             onShuffle = { queue ->
                 if (queue.isNotEmpty()) {
                     val shuffled = queue.shuffled()
-                    PlayerState.playTrack(shuffled[0], shuffled)
+                    shuffled.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, shuffled) }
                 }
             },
             onArtistClick = { ArtistState.fetchArtistData(it) },
@@ -186,9 +186,9 @@ fun AlbumScreen(
                 SongSelectionControls(
                     selectedCount = selectedSongs.size,
                     selectedSongs = selectedSongs,
-                    onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                    onPlay = { selectedSongs.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, selectedSongs) } },
                     onShuffle = {
-                        selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } }
+                        selectedSongs.shuffled().let { s -> s.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, s) } }
                     },
                     allSelected = selection.allSelected(displayedIds),
                     onDone = selection::exit,

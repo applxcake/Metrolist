@@ -53,6 +53,12 @@ Open playlist views reload after successful song removal, metadata edits and cov
 
 Playlist loading preserves repeated videos when YouTube omits occurrence IDs. Only rows with the same known occurrence identity are deduplicated, including across continuation pages and stored playlist reloads.
 
+Playlist and album rows with `MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT` remain in the track list as unavailable songs. Parsing retains their video ID and playlist occurrence ID even when artwork, artists, duration, play controls or title are missing. The database stores availability and keeps these rows in playlist membership and counts. A later response can mark a song available again.
+
+Unavailable rows use the disabled appearance on Android and desktop. Their menus and playlist editing gestures remain available, while playback, queues, playlist mix seeds, downloads and Android Auto browse results exclude them. Content filters leave them visible, so they do not increase the playlist header's hidden count. Download completion checks require downloads only for available tracks.
+
+`UnavailablePlaylistTest` uses reduced public WEB_REMIX responses from `VLPL_9VDNdrlb8qexQEo8Wv6lsDj9y47WaK4_0.json` and `VLPLDCecPcalK_0_3.json`, supplied for the rc8 investigation. The fixtures keep one greyed-out row and one ordinary row from each response, without telemetry or menus. The two complete captured playlists contain 32 and 1 greyed-out rows. Private and deleted owner rows use synthetic missing-metadata variants in the test; they have not been verified with a signed-in owner response.
+
 `addPlaylistToPlaylist` copies a complete unchanged selection only when the source has no duplicates or destination overlap. If acknowledgement fails, refresh destination membership before a per-song fallback so an applied copy is not repeated.
 
 Content language and country follow user settings or the system locale. For System content language, send the system locale's primary language code as `hl`, including when iOS supplies a full tag such as `en-ID`; keep `gl` independent and preserve explicitly selected language codes. Country choices must be ISO countries, not locale macroregions. The selective JSON decoder must preserve continuations, menu tokens, occurrence IDs and unknown fields, and syntax-check skipped data. Use its existing decoder fallback for unsupported syntax.

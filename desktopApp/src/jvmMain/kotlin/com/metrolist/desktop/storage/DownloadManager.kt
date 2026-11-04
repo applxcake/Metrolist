@@ -688,7 +688,7 @@ object DownloadManager {
     }
 
     fun download(song: SongItem) {
-        if (song.isLocal || !isValidSongId(song.id) || isDownloaded(song.id)) return
+        if (song.isUnavailable || song.isLocal || !isValidSongId(song.id) || isDownloaded(song.id)) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 var audioPath: String? = null

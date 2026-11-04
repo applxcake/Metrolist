@@ -17,6 +17,24 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MediaMenuPlaybackActionsTest {
+    @Test
+    fun unavailableRowsCannotSeedCollectionPlaybackOrEnterSelectionQueues() {
+        val controller = MenuPlaybackController()
+        val unavailable = SongItem("private", "Private video", null, emptyList(), null, isUnavailable = true)
+        val playable = SongItem("playable", "Playable", null, emptyList(), null)
+        val actions =
+            MediaMenuPlaybackActions(PlaylistItem("playlist", "Playlist", null), controller, { it(listOf(unavailable, playable)) })
+        actions.play()
+        assertEquals(playable, controller.playedSong)
+        assertEquals(listOf(playable), controller.queue)
+        actions.shuffle()
+        assertEquals(listOf(playable), controller.queue)
+        actions.playNext()
+        assertEquals(listOf(playable), controller.nextSongs)
+        actions.addToQueue()
+        assertEquals(listOf(playable), controller.addedSongs)
+    }
+
     private val songs =
         listOf(
             SongItem("first", "First", null, emptyList(), null),

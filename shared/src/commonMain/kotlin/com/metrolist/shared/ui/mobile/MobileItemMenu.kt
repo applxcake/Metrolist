@@ -213,7 +213,11 @@ internal fun MobileItemMenu(
 
             suspend fun resolveSongs(): List<SongItem> = playlistSongs ?: loadPlaylistMenuSongs(item, database).also { playlistSongs = it }
             val playlistIsDownloaded =
-                playlistSongs?.let { songs -> songs.isNotEmpty() && songs.all { it.id in downloadedSongIds } } ?: item.isDownloaded
+                playlistSongs?.let { songs ->
+                    songs.any { !it.isUnavailable } &&
+                        songs.all { it.isUnavailable || it.id in downloadedSongIds }
+                }
+                    ?: item.isDownloaded
             val playlistDownloadState = if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
             val downloadPlaylistAction: () -> Unit = {
                 onDismiss()
@@ -295,7 +299,8 @@ internal fun MobileItemMenu(
 
             suspend fun resolveSongs(): List<SongItem> = albumSongs ?: loadMediaItemSongs(item).also { albumSongs = it }
             val albumIsDownloaded =
-                albumSongs?.let { songs -> songs.isNotEmpty() && songs.all { it.id in downloadedSongIds } } ?: item.isDownloaded
+                albumSongs?.let { songs -> songs.any { !it.isUnavailable } && songs.all { it.isUnavailable || it.id in downloadedSongIds } }
+                    ?: item.isDownloaded
             val downloadAlbumAction: () -> Unit = {
                 onDismiss()
                 scope.launch {

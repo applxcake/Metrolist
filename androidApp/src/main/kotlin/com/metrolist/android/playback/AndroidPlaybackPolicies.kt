@@ -713,7 +713,8 @@ internal fun filteredQueueSelection(
 ): Pair<List<SongItem>, Int>? {
     if (songs.isEmpty()) return null
     val queue = MusicQueue().apply { setQueue(songs, startIndex.coerceIn(songs.indices)) }
-    queue.removeAt(songs.indices.filterTo(mutableSetOf()) { isBlocked(songs[it]) })
+    val queued = queue.items.value
+    queue.removeAt(queued.indices.filterTo(mutableSetOf()) { isBlocked(queued[it]) })
     return queue.items.value
         .takeIf { it.isNotEmpty() }
         ?.let { it to queue.currentIndex.value }
@@ -729,7 +730,8 @@ internal fun PersistPlayerState.restoredPlaybackState(
     val queue = MusicQueue().apply { restore(persistedQueue) }
     val displayed = queue.items.value
     val blockedIndices = displayed.indices.filterTo(mutableSetOf()) { isBlocked(displayed[it]) }
-    val currentSurvives = persistedQueue.currentIndex in displayed.indices && persistedQueue.currentIndex !in blockedIndices
+    val currentSurvives =
+        persistedQueue.displayedItems.getOrNull(persistedQueue.currentIndex)?.let { !it.isUnavailable && !isBlocked(it) } == true
     queue.removeAt(blockedIndices)
     if (!rememberShuffleAndRepeat && queue.isShuffled) queue.toggleShuffle()
     val restoredQueue = queue.snapshot()

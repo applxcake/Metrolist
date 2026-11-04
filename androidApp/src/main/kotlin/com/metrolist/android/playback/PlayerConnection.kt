@@ -663,6 +663,7 @@ class PlayerConnection(
         url: String,
         startPositionMs: Long = 0L,
     ) {
+        if (song.isUnavailable) return
         cancelPlaylistRequest()
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
@@ -773,14 +774,14 @@ class PlayerConnection(
                     val page =
                         withContext(Dispatchers.IO) {
                             var loaded = load()
-                            while (loaded != null && loaded.hasMore && BlockedContent.filterSongs(loaded.songs).isEmpty()) {
+                            while (loaded != null && loaded.hasMore && BlockedContent.filterPlayableSongs(loaded.songs).isEmpty()) {
                                 loaded = GlobalYouTubeRepository.instance.continuePlaylistPage(loaded, applyContentFilters = false)
                             }
                             loaded
                         }
                     if (generation != playlistRequestGeneration) return@launch
                     playlistRequestJob = null
-                    val songs = page?.songs?.let(BlockedContent::filterSongs).orEmpty()
+                    val songs = page?.songs?.let(BlockedContent::filterPlayableSongs).orEmpty()
                     if (songs.isEmpty()) {
                         Toast.makeText(context, getString(Res.string.playlist_unavailable), Toast.LENGTH_SHORT).show()
                     } else if (shuffle) {
@@ -807,10 +808,11 @@ class PlayerConnection(
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
     ) {
-        if (songs.isEmpty()) return
+        val playableSongs = BlockedContent.filterPlayableSongs(songs)
+        if (playableSongs.isEmpty()) return
         playQueue(
-            songs,
-            songs.indices.random(),
+            playableSongs,
+            playableSongs.indices.random(),
             queueTitle,
             finite,
             shuffleModeEnabled = true,
@@ -828,6 +830,13 @@ class PlayerConnection(
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
     ) {
+        if (songs.any { it.isUnavailable }) {
+            val queue = MusicQueue().apply { setQueue(songs, startIndex) }
+            if (queue.items.value.isNotEmpty()) {
+                playQueue(queue.items.value, queue.currentIndex.value, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly)
+            }
+            return
+        }
         if (deferUntilConnected { playQueue(songs, startIndex, queueTitle, finite, shuffleModeEnabled, playlistPage, songsOnly) }) return
         cancelPlaylistRequest()
         val generation = playlistRequestGeneration
@@ -847,7 +856,7 @@ class PlayerConnection(
                             }
                         if (generation == playlistRequestGeneration) {
                             playlistRequestJob = null
-                            val additions = BlockedContent.filterSongs(complete.songs.drop(playlistPage.songs.size))
+                            val additions = BlockedContent.filterPlayableSongs(complete.songs.drop(playlistPage.songs.size))
                             playQueue(
                                 songs + additions,
                                 startIndex,
@@ -1139,6 +1148,7 @@ class PlayerConnection(
 
     override fun startRadio(song: SongItem) {
         if (deferUntilConnected { startRadio(song) }) return
+        if (song.isUnavailable) return
         cancelPlaylistRequest()
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) {
             listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
@@ -1199,7 +1209,7 @@ class PlayerConnection(
         if (AndroidListenTogetherManager.isGuestPlaybackLocked || songs.isEmpty()) return
         if (deferUntilConnected { addToQueue(songs, playNext) }) return
         val preparedSongs =
-            songs.map { song ->
+            BlockedContent.filterPlayableSongs(songs).map { song ->
                 if (song.queueSourceTitle.isRecommendationGeneratedQueueSource()) {
                     song.copy(queueSourceTitle = QUEUE_SOURCE_ADDED_MANUALLY)
                 } else {
