@@ -4,6 +4,7 @@ import com.metrolist.shared.equalizer.AudioSpectrumMeter
 import com.metrolist.shared.equalizer.EqualizerProfile
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.russhwolf.settings.MapSettings
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -58,6 +59,54 @@ class AudioRendererTest {
             assertTrue(audioLine.writtenBytes().isEmpty())
         } finally {
             player.close()
+        }
+    }
+
+    @Test
+    fun outputStarvationLogsTheDeviceBufferAndWriteGapWithoutChangingPlayback() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 2, line.line)
+        PlaybackEventLog.clear()
+        try {
+            val pcm = byteArrayOf(1, 2, 3, 4)
+            renderer.writePcmData(pcm)
+            assertTrue(PlaybackEventLog.events.value.isEmpty())
+            renderer.writePcmData(pcm)
+            val event = PlaybackEventLog.events.value.single()
+            assertEquals("Desktop audio output buffer emptied between writes.", event.message)
+            assertEquals("150", event.details["audioBufferMs"])
+            assertEquals("1", event.details["underrunCount"])
+            assertEquals("48000", event.details["sampleRate"])
+            assertTrue(event.details.getValue("lastAudioWriteMs").toLong() >= 0L)
+            assertTrue(renderer.isPlaying())
+            assertContentEquals(pcm + pcm, line.writtenBytes())
+            repeat(5) { renderer.writePcmData(pcm) }
+            assertEquals(1, PlaybackEventLog.events.value.size)
+        } finally {
+            renderer.close()
+            PlaybackEventLog.clear()
+        }
+    }
+
+    @Test
+    fun startupPauseSeekAndEndDrainDoNotReportOutputStarvation() {
+        val line = TestSourceDataLine().apply { availableBytes = Int.MAX_VALUE }
+        val renderer = AudioRenderer(48_000, 2, line.line)
+        PlaybackEventLog.clear()
+        try {
+            val pcm = byteArrayOf(1, 2, 3, 4)
+            renderer.writePcmData(pcm)
+            renderer.pause()
+            renderer.resume()
+            renderer.writePcmData(pcm)
+            renderer.flush()
+            renderer.writePcmData(pcm)
+            renderer.drain { true }
+            renderer.writePcmData(pcm)
+            assertTrue(PlaybackEventLog.events.value.isEmpty())
+        } finally {
+            renderer.close()
+            PlaybackEventLog.clear()
         }
     }
 

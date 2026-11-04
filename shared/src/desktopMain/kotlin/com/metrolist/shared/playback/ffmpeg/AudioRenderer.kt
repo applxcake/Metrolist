@@ -9,6 +9,8 @@ import com.metrolist.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import com.metrolist.shared.equalizer.ParametricEqualizer
 import com.metrolist.shared.playback.normalizationBoostPcm16
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.FloatControl
 import javax.sound.sampled.SourceDataLine
@@ -64,6 +66,10 @@ class AudioRenderer private constructor(
     private var processorPitch = 1f
     private var positionSpeed = 1f
     private var writtenFrameCount = 0L
+    private var expectingOutput = false
+    private var lastWriteAtNs = 0L
+    private var lastUnderrunAtNs = 0L
+    private var underrunCount = 0L
 
     @Volatile
     private var outputGeneration = 0L
@@ -128,6 +134,7 @@ class AudioRenderer private constructor(
                     }
                 Triple(chunks, outputGeneration, playbackSpeed)
             }
+        if (output.isNotEmpty()) recordOutputUnderrun(generation)
         for (chunk in output) {
             if (!writeOutput(chunk, generation, outputSpeed, isCurrent)) return
         }
@@ -181,6 +188,8 @@ class AudioRenderer private constructor(
                             if (writtenBytes > 0) {
                                 writtenFrameCount += writtenBytes / audioFormat.frameSize
                                 hasWrittenAudio = true
+                                expectingOutput = true
+                                lastWriteAtNs = System.nanoTime()
                             }
                         }
                     }
@@ -190,6 +199,35 @@ class AudioRenderer private constructor(
             }
         }
         return true
+    }
+
+    private fun recordOutputUnderrun(generation: Long) {
+        val details =
+            synchronized(safeLock) {
+                if (generation != outputGeneration || !line.isOpen || !isPlaying || !expectingOutput) return
+                val bufferBytes = line.bufferSize
+                if (bufferBytes <= 0 || line.available() < bufferBytes) return
+                expectingOutput = false
+                underrunCount++
+                val now = System.nanoTime()
+                if (lastUnderrunAtNs != 0L && now - lastUnderrunAtNs < 1_000_000_000L) return
+                lastUnderrunAtNs = now
+                mapOf(
+                    "rendererId" to System.identityHashCode(this).toString(),
+                    "underrunCount" to underrunCount.toString(),
+                    "audioBufferBytes" to bufferBytes.toString(),
+                    "audioBufferMs" to (bufferBytes * 1_000L / audioFormat.frameSize / sampleRate).toString(),
+                    "lastAudioWriteMs" to ((now - lastWriteAtNs) / 1_000_000L).toString(),
+                    "lineActive" to line.isActive.toString(),
+                    "lineRunning" to line.isRunning.toString(),
+                    "lineFramePosition" to line.longFramePosition.toString(),
+                    "writtenFrames" to writtenFrameCount.toString(),
+                    "sampleRate" to sampleRate.toString(),
+                    "channels" to channelCount.toString(),
+                    "renderThreadPriority" to Thread.currentThread().priority.toString(),
+                )
+            }
+        PlaybackEventLog.warn(PlaybackEventKind.PLAYER, "Desktop audio output buffer emptied between writes.", details = details)
     }
 
     private var equalizerSamples = ShortArray(0)
@@ -249,6 +287,7 @@ class AudioRenderer private constructor(
     fun resetPosition(mediaMs: Long) {
         synchronized(safeLock) {
             outputGeneration++
+            expectingOutput = false
             safeLock.notifyAll()
             val lineFrame = line.longFramePosition
             writtenFrameCount = lineFrame
@@ -273,6 +312,7 @@ class AudioRenderer private constructor(
     fun pause() {
         synchronized(safeLock) {
             isPlaying = false
+            expectingOutput = false
             safeLock.notifyAll()
             if (line.isOpen && line.isActive) {
                 try {
@@ -299,6 +339,7 @@ class AudioRenderer private constructor(
     fun flush() {
         synchronized(safeLock) {
             outputGeneration++
+            expectingOutput = false
             safeLock.notifyAll()
             tempoProcessor?.close()
             tempoProcessor = null
@@ -329,6 +370,7 @@ class AudioRenderer private constructor(
         val (pending, generation, outputSpeed) =
             synchronized(safeLock) {
                 if (!shouldContinue()) return false
+                expectingOutput = false
                 Triple(
                     buildList {
                         val tail = silenceSkipper.drain()
@@ -344,6 +386,7 @@ class AudioRenderer private constructor(
         }
         synchronized(safeLock) {
             if (generation != outputGeneration || !shouldContinue()) return false
+            expectingOutput = false
             positionClock.finishSilence(writtenFrameCount, silenceSkipper.outputFrames)
         }
         // SourceDataLine.drain() cannot be interrupted reliably on every mixer.
