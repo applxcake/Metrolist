@@ -578,7 +578,8 @@ fun YTGridItem(
                     }
 
                     is AlbumItem -> {
-                        item.artists.joinToString { it.displayName }
+                        // An artist's own release pages omit the artist, leaving the year as the only detail.
+                        item.artists.joinToString { it.displayName }.ifEmpty { item.year?.takeIf { showAlbumYear }.orEmpty() }
                     }
 
                     is ArtistItem -> {
@@ -619,7 +620,7 @@ fun YTGridItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                    } else if (item is SongItem || item is AlbumItem) {
+                    } else if ((item is SongItem || item is AlbumItem) && !(item is AlbumItem && item.artists.isEmpty())) {
                         val subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                         if (item is SongItem) {
