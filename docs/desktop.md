@@ -12,6 +12,8 @@ Clicking a content list, grid or horizontal shelf gives it keyboard focus, inclu
 
 Horizontal trackpad gestures scroll carousels on desktop. Shift plus vertical wheel scrolling also scrolls a carousel; unmodified vertical wheel scrolling remains available to the surrounding page.
 
+Main-window and mini-player render callbacks retain the previous frame time when Skiko supplies an older timestamp during resize. This prevents a negative spring-animation time from producing NaN color values. Verify artwork theme changes while resizing, maximizing, restoring and moving between monitors.
+
 The player volume popup shows the current percentage above its vertical slider, formatted for the app locale and updated while dragging. Scrolling over the volume icon or anywhere in the popup adjusts volume by five percentage points per wheel tick. These events cannot scroll the page, even at minimum or maximum volume. Check scrolling in both directions, zero, intermediate and full volume in the player bar, expanded player and fullscreen video, including locales with different digits or percent spacing.
 
 After songs are successfully added to an existing or newly created playlist, the picker closes and the bottom snackbar briefly shows the song count and playlist name. Failed or cancelled additions keep their existing in-dialog feedback.

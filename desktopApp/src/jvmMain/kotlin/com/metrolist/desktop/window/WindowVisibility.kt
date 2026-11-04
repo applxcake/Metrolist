@@ -48,6 +48,8 @@ internal fun WindowVisibility(
     val updateWorkspace = remember(visibility) { visibility::updateWorkspace }
     ObserveHyprlandRenderVisibility(window, updateWorkspace)
     DisposableEffect(window, visibility) {
+        val renderTimeGuard = window.findSkiaLayer()?.let(::guardRenderTime)
+
         fun updateWindow() {
             visibility.updateWindow(window.isVisible, window.extendedState and Frame.ICONIFIED != 0)
         }
@@ -62,6 +64,7 @@ internal fun WindowVisibility(
         window.addWindowStateListener(stateListener)
         updateWindow()
         onDispose {
+            renderTimeGuard?.close()
             visibility.updateWindow(shown = false, minimized = false)
             window.removeComponentListener(listener)
             window.removeWindowStateListener(stateListener)
