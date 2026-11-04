@@ -41,6 +41,7 @@ import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.ui.components.AlbumHeader
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
@@ -142,11 +143,7 @@ fun AlbumContent(
         }
     val displayedSongs =
         remember(sortedSongs, effectiveQuery) {
-            if (onSearchQueryChange == null && effectiveQuery.isNotBlank()) {
-                sortedSongs.filterForPlaylistSearch(effectiveQuery)
-            } else {
-                sortedSongs
-            }
+            sortedSongs.filterForPlaylistSearch(effectiveQuery)
         }
     val orderText =
         playlistOrderControlsText().let { base ->
@@ -292,7 +289,13 @@ fun AlbumContent(
                                                             isCurrent = song.id == currentSongId,
                                                             isPlaying = isPlaying,
                                                             isDownloaded = song.id in downloadedSongIds,
-                                                            onClick = { onTrackClick(song, displayedSongs, index) },
+                                                            onClick = {
+                                                                onTrackClick(
+                                                                    song,
+                                                                    sortedSongs,
+                                                                    sortedSongs.indexOfPlaylistOccurrence(song),
+                                                                )
+                                                            },
                                                             onShowMenu = { onTrackMenuClick(song) },
                                                             onArtistClick = onArtistClick,
                                                             onLongClick = onTrackLongClick?.let { { it(song) } },
@@ -451,7 +454,7 @@ fun AlbumContent(
                                                 isCurrent = song.id == currentSongId,
                                                 isPlaying = isPlaying,
                                                 isDownloaded = song.id in downloadedSongIds,
-                                                onClick = { onTrackClick(song, displayedSongs, index) },
+                                                onClick = { onTrackClick(song, sortedSongs, sortedSongs.indexOfPlaylistOccurrence(song)) },
                                                 onShowMenu = { onTrackMenuClick(song) },
                                                 onArtistClick = onArtistClick,
                                                 onLongClick = onTrackLongClick?.let { { it(song) } },

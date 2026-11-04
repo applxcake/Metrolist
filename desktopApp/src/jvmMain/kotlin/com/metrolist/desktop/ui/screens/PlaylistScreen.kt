@@ -436,7 +436,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     selection.toggle(occurrenceKey(song))
                 } else {
                     PlaylistAlbumState.withCompletePlaylist { all ->
-                        PlayerState.playTrack(song, all.sortedForPlaylist(sortMode, sortDirection).filterForPlaylistSearch(searchQuery))
+                        PlayerState.playTrack(song, if (reorderMode) all else all.sortedForPlaylist(sortMode, sortDirection))
                     }
                 }
             },

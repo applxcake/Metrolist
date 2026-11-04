@@ -141,6 +141,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.TopPlaylistPeriod
 import com.metrolist.shared.model.defaultDirection
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
@@ -800,7 +801,14 @@ fun AutoPlaylistScreen(
                         if (selection.active) {
                             selection.toggle(displayedSongs[index].id)
                         } else {
-                            playerConnection?.playQueue(displayedSongs, index, autoPlaylistTitle(currentType), finite = true)
+                            val song = displayedSongs[index]
+                            val input = presentationInput().copy(query = "")
+                            val title = autoPlaylistTitle(currentType)
+                            scope.launch {
+                                val queue = prepareAutoPlaylistSongs(input)
+                                val target = queue.indexOfPlaylistOccurrence(song)
+                                if (target >= 0) playerConnection?.playQueue(queue, target, title, finite = true)
+                            }
                         }
                     },
                     onTrackMenuClick = { song, _ -> selectedMenuSong = song },

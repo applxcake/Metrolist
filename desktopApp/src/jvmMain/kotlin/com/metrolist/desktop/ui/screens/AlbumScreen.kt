@@ -157,7 +157,7 @@ fun AlbumScreen(
             onBackClick = { navigator.goBack() },
             trackContainer = { song, content -> SongSwipeActions(song, content = content) },
             album = album,
-            songs = displayedSongs,
+            songs = songs,
             paginationContent = {
                 if (loaded == null && selected && PlaylistAlbumState.isAlbumLoading) {
                     CollectionSongsLoadingPlaceholder()
