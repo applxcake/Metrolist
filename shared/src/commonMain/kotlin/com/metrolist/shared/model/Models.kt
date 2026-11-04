@@ -134,6 +134,10 @@ data class PlaylistItem(
     override val libraryUpdatedAt: Long? = null,
     val isDownloaded: Boolean = false,
     val customThumbnail: String? = null,
+    val authorId: String? = null,
+    val authorThumbnail: String? = null,
+    val viewCount: String? = null,
+    val durationText: String? = null,
 ) : YTItem()
 
 fun PlaylistItem.withLocalArtwork(songs: List<SongItem>): PlaylistItem =

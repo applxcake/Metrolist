@@ -93,6 +93,8 @@ class PlaylistViewModel(
 
     private val _songs = mutableStateOf<List<SongItem>>(emptyList())
     val songs: State<List<SongItem>> = _songs
+    private val _durationSongs = mutableStateOf<List<SongItem>>(emptyList())
+    val durationSongs: State<List<SongItem>> = _durationSongs
 
     private val _page = mutableStateOf<PlaylistPage?>(null)
     val page: State<PlaylistPage?> = _page
@@ -160,6 +162,7 @@ class PlaylistViewModel(
             reorderOriginalSongs = null
             reorderMovingIndices = emptySet()
             _songs.value = loaded.songs
+            _durationSongs.value = songs
             _suggestions.value = loaded.suggestions
             if (presentationOptions.value == options) {
                 sourceIndices = loaded.sourceIndices
@@ -223,6 +226,7 @@ class PlaylistViewModel(
         if (_playlistId.value != playlistId) {
             _playlistInfo.value = null
             _songs.value = emptyList()
+            _durationSongs.value = emptyList()
             _suggestions.value = emptyList()
             _playlistTrackCount.intValue = 0
             _isFavorite.value = false
@@ -457,7 +461,8 @@ class PlaylistViewModel(
                     if (playlistId == "liked") {
                         SongLikeState.removeLikes(songs.map { it.id })
                         if (_playlistId.value == playlistId) {
-                            _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                            val liked = SongLikeState.likedSongs.toList()
+                            publishLoadedSongs(liked) { _playlistTrackCount.intValue = liked.size }
                         }
                     } else {
                         removeSongsFromStoredPlaylist(
@@ -477,7 +482,7 @@ class PlaylistViewModel(
                                 }
                             if (remoteId != null) {
                                 val removed = songs.toSet()
-                                val remaining = _songs.value.filterNot { it in removed }
+                                val remaining = _durationSongs.value.filterNot { it in removed }
                                 publishLoadedSongs(remaining, _suggestions.value, _page.value?.hasMore == true) {
                                     _playlistTrackCount.intValue = remaining.size
                                 }
@@ -544,7 +549,8 @@ class PlaylistViewModel(
                     if (playlistId == "liked") {
                         SongLikeState.addLike(song)
                         if (_playlistId.value == playlistId) {
-                            _songs.value = BlockedContent.filterSongs(SongLikeState.likedSongs)
+                            val liked = SongLikeState.likedSongs.toList()
+                            publishLoadedSongs(liked) { _playlistTrackCount.intValue = liked.size }
                         }
                     } else {
                         val playlist = localPlaylistFor(playlistId)
@@ -855,6 +861,7 @@ class PlaylistViewModel(
             result.onSuccess {
                 _playlistInfo.value = null
                 _songs.value = emptyList()
+                _durationSongs.value = emptyList()
                 _suggestions.value = emptyList()
             }
             onResult(result)

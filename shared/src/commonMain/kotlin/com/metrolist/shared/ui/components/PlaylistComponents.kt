@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
@@ -54,6 +55,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.edit_playlist
 import com.metrolist.shared.generated.resources.edit_playlist_cover
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.utils.highResolutionArtworkUrl
@@ -70,6 +72,7 @@ fun PlaylistHeader(
     isWide: Boolean,
     modifier: Modifier = Modifier,
     songCountLabel: String,
+    onAuthorClick: ((String) -> Unit)? = null,
     fallbackIcon: ImageVector? = null,
     isMedium: Boolean = false,
     onEditCover: (() -> Unit)? = null,
@@ -84,6 +87,7 @@ fun PlaylistHeader(
                     cover = cover,
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
+                    onAuthorClick = onAuthorClick,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
                     actions = actions,
@@ -97,6 +101,7 @@ fun PlaylistHeader(
                     cover = cover,
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
+                    onAuthorClick = onAuthorClick,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
                     actions = actions,
@@ -110,6 +115,7 @@ fun PlaylistHeader(
                     cover = cover,
                     previewThumbnail = previewThumbnail,
                     songCountLabel = songCountLabel,
+                    onAuthorClick = onAuthorClick,
                     fallbackIcon = fallbackIcon,
                     onEditCover = onEditCover,
                     actions = actions,
@@ -126,6 +132,7 @@ fun PlaylistHeaderMedium(
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     songCountLabel: String,
+    onAuthorClick: ((String) -> Unit)? = null,
     fallbackIcon: ImageVector?,
     modifier: Modifier = Modifier,
     onEditCover: (() -> Unit)? = null,
@@ -190,27 +197,13 @@ fun PlaylistHeaderMedium(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineSmallEmphasized, onEdit)
-
-                playlist?.author?.let { author ->
-                    Text(
-                        text = author,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                if (songCountLabel.isNotBlank()) {
-                    Text(
-                        text = songCountLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                PlaylistTitleAndDescription(
+                    playlist,
+                    MaterialTheme.typography.headlineSmallEmphasized,
+                    onEdit,
+                    songCountLabel,
+                    onAuthorClick,
+                )
             }
         }
         actions?.let {
@@ -227,6 +220,7 @@ private fun PlaylistHeaderCompact(
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     songCountLabel: String,
+    onAuthorClick: ((String) -> Unit)? = null,
     fallbackIcon: ImageVector?,
     onEditCover: (() -> Unit)? = null,
     actions: @Composable (() -> Unit)? = null,
@@ -294,18 +288,13 @@ private fun PlaylistHeaderCompact(
         Spacer(Modifier.height(if (hasCover) 16.dp else 8.dp))
 
         CollectionInfoCard {
-            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMediumEmphasized.copy(lineHeight = 32.sp), onEdit)
-
-            if (songCountLabel.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = songCountLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            PlaylistTitleAndDescription(
+                playlist,
+                MaterialTheme.typography.headlineMediumEmphasized.copy(lineHeight = 32.sp),
+                onEdit,
+                songCountLabel,
+                onAuthorClick,
+            )
         }
         actions?.let {
             Spacer(Modifier.height(16.dp))
@@ -321,6 +310,7 @@ private fun PlaylistHeaderWide(
     cover: DrawableResource? = null,
     previewThumbnail: String? = null,
     songCountLabel: String,
+    onAuthorClick: ((String) -> Unit)? = null,
     fallbackIcon: ImageVector?,
     onEditCover: (() -> Unit)? = null,
     actions: @Composable (() -> Unit)? = null,
@@ -382,27 +372,8 @@ private fun PlaylistHeaderWide(
 
         Spacer(Modifier.height(20.dp))
 
-        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.displaySmallEmphasized, onEdit)
+        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.displaySmallEmphasized, onEdit, songCountLabel, onAuthorClick)
 
-        playlist?.author?.let { author ->
-            Text(
-                text = author,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Text(
-            text = songCountLabel,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
         actions?.let {
             Spacer(Modifier.height(32.dp))
             it()
@@ -415,6 +386,8 @@ private fun PlaylistTitleAndDescription(
     playlist: PlaylistItem?,
     style: TextStyle,
     onEdit: (() -> Unit)?,
+    metadataLabel: String,
+    onAuthorClick: ((String) -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -429,6 +402,38 @@ private fun PlaylistTitleAndDescription(
                     Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
                 }
             }
+        }
+        playlist?.author?.takeIf(String::isNotBlank)?.let { author ->
+            val authorId = playlist.authorId
+            val clickable =
+                if (authorId != null && onAuthorClick != null) {
+                    Modifier.clickable(role = Role.Button) { onAuthorClick(authorId) }
+                } else {
+                    Modifier
+                }
+            Row(
+                modifier = clickable,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                playlist.authorThumbnail?.let { thumbnail ->
+                    AsyncImage(url = thumbnail, modifier = Modifier.size(24.dp).clip(CircleShape))
+                }
+                Text(
+                    text = author,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (metadataLabel.isNotBlank()) {
+            Text(
+                text = metadataLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         val description = playlist?.description
         // The description arrives after the header; grow into it instead of snapping the list down.

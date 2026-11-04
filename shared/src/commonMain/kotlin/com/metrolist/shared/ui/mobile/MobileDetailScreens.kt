@@ -556,6 +556,8 @@ internal fun MobilePlaylistScreen(
                 trackContainer = { song, _, content -> SongSwipeActions(song, onSwipeFeedback, content = content) },
                 playlist = playlist,
                 songs = displayedSongs,
+                artworkSongs = songs,
+                durationSongs = (syncedPage ?: page)?.takeUnless { it.isOffline }?.songs.orEmpty(),
                 hasMoreSongs = page?.hasMore == true,
                 hiddenSongCount = loadedSongs.size - songs.size,
                 paginationContent = {

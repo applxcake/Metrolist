@@ -242,6 +242,7 @@ fun StoredPlaylistContent(
                 isLocal = true,
             ),
         songs = displayedSongs,
+        artworkSongs = songs,
         text = playlistContentText(useTrackCount = id.removePrefix("local:") in setOf("podcasts", "SE")),
         hasMoreSongs = hasMoreSongs,
         isLoading = hasMoreSongs,
