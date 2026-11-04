@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 
 /**
  * Shared player seek bar and style previews.
@@ -100,6 +101,7 @@ fun PlaybackProgressSlider(
                 state = sliderState,
                 modifier =
                     modifier
+                        .retainPlaybackKeyFocus()
                         .fillMaxWidth()
                         .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
                 enabled = enabled,
@@ -115,6 +117,7 @@ fun PlaybackProgressSlider(
                 // The TV focus ring wraps the slider from outside so the stock thumb and track stay untouched.
                 modifier =
                     modifier
+                        .retainPlaybackKeyFocus()
                         .fillMaxWidth()
                         .then(if (isTv && focused) Modifier.border(3.dp, focusColor, RoundedCornerShape(8.dp)) else Modifier),
                 enabled = enabled,
@@ -138,6 +141,7 @@ fun PlaybackProgressSlider(
         state = sliderState,
         modifier =
             modifier
+                .retainPlaybackKeyFocus()
                 .fillMaxWidth()
                 .height(48.dp)
                 .then(if (focused && !isTv) Modifier.border(1.dp, activeColor) else Modifier)

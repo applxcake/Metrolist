@@ -66,6 +66,7 @@ import com.metrolist.shared.ui.haptics.SliderDetents
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.utils.formatPlaybackPitch
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.utils.parseTempoPitchInput
@@ -255,7 +256,7 @@ private fun TempoPitchSlider(
                 onValueChange(snapped)
             },
             enabled = enabled,
-            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+            modifier = Modifier.retainPlaybackKeyFocus().weight(1f).semantics { contentDescription = label },
         )
         IconButton(
             onClick = { onValueChange(stepTempoPitchValue(value, 0.05f, range)) },

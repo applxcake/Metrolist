@@ -50,6 +50,7 @@ import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.sleep_timer_start
 import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
@@ -99,6 +100,7 @@ fun SleepTimerDialog(
                     val sliderState = rememberSliderState(value = minutes.toFloat(), trackRange = 5f..120f, steps = 22)
                     sliderState.value = minutes.toFloat()
                     Slider(
+                        modifier = Modifier.retainPlaybackKeyFocus(),
                         state = sliderState,
                         onValueChange = { minutes = it.roundToInt() },
                     )

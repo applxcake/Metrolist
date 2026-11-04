@@ -488,6 +488,7 @@ private fun WindowScope.AppContent(
                         .background(colorScheme.background),
             ) {
                 DesktopShortcutLayer(
+                    clearPointerFocus = { rootFocusRequester.requestFocus() },
                     onForward = { navigator.goForward() },
                     modifier = Modifier.fillMaxSize(),
                     isPlaybackBackgroundFocused = {

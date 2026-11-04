@@ -58,6 +58,7 @@ import com.metrolist.shared.storage.storageUsageFraction
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
 
@@ -280,7 +281,7 @@ fun StorageSliderRow(
                     onValueChange = { draft = it },
                     onValueChangeFinished = { onValueChangeFinished(draft) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = title },
+                    modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth().semantics { contentDescription = title },
                 )
             }
         }

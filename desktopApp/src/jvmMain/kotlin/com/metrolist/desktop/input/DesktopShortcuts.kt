@@ -7,11 +7,15 @@ package com.metrolist.desktop.input
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import com.metrolist.desktop.deviceconnect.DesktopDeviceConnect
 import com.metrolist.desktop.state.app.DesktopNavigation
 import com.metrolist.desktop.state.app.UiState
@@ -19,6 +23,8 @@ import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.playback.LocalPlaybackKeyFocus
+import com.metrolist.shared.ui.playback.PlaybackKeyFocus
 import com.metrolist.shared.ui.utils.desktopScrollEvent
 import com.metrolist.shared.utils.OsUtil
 import java.awt.AWTEvent
@@ -28,6 +34,7 @@ import java.awt.EventQueue
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
 import java.awt.Toolkit
+import java.awt.Window
 import java.awt.event.MouseEvent
 import java.beans.PropertyChangeListener
 import javax.swing.text.JTextComponent
@@ -52,6 +59,7 @@ fun DesktopShortcutLayer(
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {},
     toggleWindowFullscreen: () -> Unit = {},
+    clearPointerFocus: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     // Compose gives popup/dialog handlers priority over this window-level fallback.
@@ -74,29 +82,76 @@ fun DesktopShortcutLayer(
     val refresh by rememberUpdatedState(onRefresh)
     val toggleFullscreen by rememberUpdatedState(toggleWindowFullscreen)
     val forward by rememberUpdatedState(onForward)
+    val clearFocus by rememberUpdatedState(clearPointerFocus)
+    val keyFocus = remember { PlaybackKeyFocus() }
+    val textInputInterceptor =
+        remember(keyFocus) {
+            PlatformTextInputInterceptor { request, next ->
+                val session = Any()
+                keyFocus.setTextInputActive(session, true)
+                try {
+                    next.startInputMethod(request)
+                } finally {
+                    keyFocus.setTextInputActive(session, false)
+                }
+            }
+        }
     DisposableEffect(Unit) {
-        val dispatcher = installGlobalShortcutDispatcher({ backgroundFocused() }, { refresh() }, { toggleFullscreen() }, { forward() })
+        val dispatcher =
+            installGlobalShortcutDispatcher(
+                keyFocus,
+                { backgroundFocused() },
+                { refresh() },
+                { toggleFullscreen() },
+                { forward() },
+                { clearFocus() },
+            )
         onDispose { dispatcher.close() }
     }
 
-    Box(modifier = modifier) {
-        content()
+    CompositionLocalProvider(LocalPlaybackKeyFocus provides keyFocus) {
+        InterceptPlatformTextInput(
+            interceptor = textInputInterceptor,
+        ) {
+            Box(modifier = modifier) { content() }
+        }
     }
 }
 
 private fun installGlobalShortcutDispatcher(
+    keyFocus: PlaybackKeyFocus,
     isPlaybackBackgroundFocused: () -> Boolean,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
     onForward: () -> Unit,
+    clearPointerFocus: () -> Unit,
 ): AutoCloseable {
     val keyboardFocusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val pressed = ShortcutPressTracker()
-    val focusListener = PropertyChangeListener { pressed.clear() }
+
+    fun restorePointerFocus() {
+        if (keyboardFocusManager.activeWindow != null && !keyFocus.keyboardNavigation && !keyFocus.retainsFocus &&
+            !editableInputActive(keyboardFocusManager.focusOwner) && !isPlaybackModalActive()
+        ) {
+            clearPointerFocus()
+        }
+    }
+    val focusListener =
+        PropertyChangeListener {
+            pressed.clear()
+            EventQueue.invokeLater { restorePointerFocus() }
+        }
     val dispatcher =
         KeyEventDispatcher { event ->
+            if (event.id == AwtKeyEvent.KEY_PRESSED && (
+                    event.keyCode == AwtKeyEvent.VK_TAB ||
+                        (event.keyCode in setOf(AwtKeyEvent.VK_UP, AwtKeyEvent.VK_DOWN) && !isPlaybackBackgroundFocused())
+                )
+            ) {
+                keyFocus.keyboardNavigation = true
+            }
             pressed.dispatch(event) {
-                handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), onRefresh, toggleWindowFullscreen)
+                handleAwtKeyEvent(event, isPlaybackBackgroundFocused(), keyFocus, onRefresh, toggleWindowFullscreen)
             }
         }
     val toolkit = Toolkit.getDefaultToolkit()
@@ -105,6 +160,9 @@ private fun installGlobalShortcutDispatcher(
     val mouseEventQueue =
         object : EventQueue() {
             override fun dispatchEvent(event: AWTEvent) {
+                if (event is MouseEvent && event.id == MouseEvent.MOUSE_PRESSED && event.button == MouseEvent.BUTTON1) {
+                    keyFocus.keyboardNavigation = false
+                }
                 if (event is MouseEvent) {
                     val scrollEvent = desktopScrollEvent(event, toolkit.javaClass.name) ?: return
                     if (scrollEvent !== event) {
@@ -125,6 +183,9 @@ private fun installGlobalShortcutDispatcher(
                     return
                 }
                 super.dispatchEvent(event)
+                if (event is MouseEvent && event.id == MouseEvent.MOUSE_RELEASED && event.button == MouseEvent.BUTTON1) {
+                    EventQueue.invokeLater { restorePointerFocus() }
+                }
             }
 
             fun close() = pop()
@@ -182,21 +243,21 @@ internal fun shouldDispatchGlobalShortcut(event: AwtKeyEvent): Boolean =
 private fun handleAwtKeyEvent(
     event: AwtKeyEvent,
     isPlaybackBackgroundFocused: Boolean,
+    keyFocus: PlaybackKeyFocus,
     onRefresh: () -> Unit,
     toggleWindowFullscreen: () -> Unit,
 ): Boolean {
     if (!shouldDispatchGlobalShortcut(event)) return false
     val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
     val owner = focusManager.focusOwner
-    val editableInputActive =
-        (owner as? JTextComponent)?.isEditable == true ||
-            owner?.inputMethodRequests != null ||
-            UiState.isTextInputFocused ||
-            UiState.isSearchFocused
+    val editableInputActive = editableInputActive(owner) || keyFocus.textInputActive
     val pairingApprovalPending =
         DesktopDeviceConnect.manager.state.value.pairingRequests
             .any { it.requiresApproval }
-    val modalActive = focusManager.activeWindow is Dialog || isComposeModalActive()
+    val mediaKey =
+        !event.isControlDown && !event.isMetaDown && !event.isAltDown && !event.isShiftDown &&
+            event.keyCode in setOf(AwtKeyEvent.VK_SPACE, AwtKeyEvent.VK_LEFT, AwtKeyEvent.VK_RIGHT)
+    val modalActive = if (mediaKey) isPlaybackModalActive() else focusManager.activeWindow is Dialog || isComposeModalActive()
     if (event.keyCode == AwtKeyEvent.VK_F5 && modalActive) return false
     return handleShortcut(
         ctrl = event.isControlDown,
@@ -209,9 +270,22 @@ private fun handleAwtKeyEvent(
         toggleWindowFullscreen = toggleWindowFullscreen,
         pairingApprovalPending = pairingApprovalPending,
         isPlaybackBackgroundFocused = isPlaybackBackgroundFocused,
+        mediaKeysAllowed = keyFocus.allowsMediaKeys(isPlaybackBackgroundFocused),
         alt = event.isAltDown,
         cancelLyricsSelection = LyricsState.cancelSelection.takeUnless { modalActive },
     )
+}
+
+private fun editableInputActive(owner: Component?): Boolean =
+    (owner as? JTextComponent)?.isEditable == true || owner?.inputMethodRequests != null ||
+        UiState.isTextInputFocused || UiState.isSearchFocused
+
+private fun isPlaybackModalActive(): Boolean {
+    val window = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+    return window is Dialog || window?.type == Window.Type.POPUP || UiState.showFloatingSearch || UiState.showShortcutsDialog ||
+        UiState.showSignIn || UiState.showSwitchChannel || UiState.showTokenLogin || UiState.showLogViewer ||
+        (UiState.showDeviceConnectPanel && UiState.isDeviceConnectPanelModal) || PlayerState.showAddToPlaylistSong != null ||
+        PlayerState.showPlayerError
 }
 
 private fun isPrimaryModifier(
@@ -229,6 +303,7 @@ internal fun handleShortcut(
     toggleWindowFullscreen: () -> Unit,
     pairingApprovalPending: Boolean = false,
     isPlaybackBackgroundFocused: Boolean = false,
+    mediaKeysAllowed: Boolean = isPlaybackBackgroundFocused,
     alt: Boolean = false,
     cancelLyricsSelection: (() -> Unit)? = null,
     modalActive: Boolean = isComposeModalActive(),
@@ -371,15 +446,15 @@ internal fun handleShortcut(
         shift && (keyCodeMatches(keyCode, Key.Equals, AwtKeyEvent.VK_EQUALS) || keyCodeMatches(keyCode, Key.Plus, AwtKeyEvent.VK_ADD))
     if (ctrl || meta || alt || (shift && !shiftedPlus)) return false
 
-    // AWT dispatch precedes Compose focus handling. Leave Space/arrows to focused controls,
-    // including at list boundaries; +/- remain available for volume outside text inputs.
-    val isBackgroundPlaybackKey =
+    val isMediaKey =
         keyCodeMatches(keyCode, Key.Spacebar, AwtKeyEvent.VK_SPACE) ||
             keyCodeMatches(keyCode, Key.DirectionLeft, AwtKeyEvent.VK_LEFT) ||
-            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT) ||
-            keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
+            keyCodeMatches(keyCode, Key.DirectionRight, AwtKeyEvent.VK_RIGHT)
+    if (isMediaKey && !mediaKeysAllowed) return false
+    val isVolumeArrow =
+        keyCodeMatches(keyCode, Key.DirectionUp, AwtKeyEvent.VK_UP) ||
             keyCodeMatches(keyCode, Key.DirectionDown, AwtKeyEvent.VK_DOWN)
-    if (isBackgroundPlaybackKey && !isPlaybackBackgroundFocused) return false
+    if (isVolumeArrow && !isPlaybackBackgroundFocused) return false
 
     return when {
         !ctrl && !meta && !shift && keyCodeMatches(keyCode, Key.D, AwtKeyEvent.VK_D) -> {
