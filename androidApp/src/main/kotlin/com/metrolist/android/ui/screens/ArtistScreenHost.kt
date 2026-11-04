@@ -7,7 +7,6 @@ package com.metrolist.android.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -177,8 +176,6 @@ fun ArtistScreenHost(
             if (claimed) SystemBarAppearance.imageOwners--
         }
     }
-
-    BackHandler(onBack = onBackClick)
 
     ArtistScreen(
         listState = listState,

@@ -11,20 +11,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
 class NavigationInputState {
-    private var cancelledBackRoute by mutableStateOf<Screen?>(null)
+    private var backInProgress by mutableStateOf(false)
 
     fun reset() {
-        cancelledBackRoute = null
+        backInProgress = false
     }
 
-    fun cancelBack(route: Screen) {
-        cancelledBackRoute = route
+    fun beginBack() {
+        backInProgress = true
     }
 
-    fun acceptsInput(
-        route: Screen,
-        transitionSettled: Boolean,
-    ): Boolean = route == cancelledBackRoute || transitionSettled
+    fun cancelBack() = reset()
+
+    fun acceptsInput(transitionSettled: Boolean): Boolean = !backInProgress && transitionSettled
 }
 
 internal fun <T> transitionAcceptsInput(
@@ -39,7 +38,8 @@ fun <T> Transition<T>.acceptsInput(visible: T): Boolean {
     // Seeking can leave a visibility child's running state behind after its parent snaps back.
     var parent = parentTransition
     while (parent?.parentTransition != null) parent = parent.parentTransition
-    val parentSettled = parent?.let { it.currentState == it.targetState && !it.isRunning }
+    // The root commits currentState after settling; a cancelled shared child can keep isRunning stale.
+    val parentSettled = parent?.let { it.currentState == it.targetState && !it.isSeeking }
     return transitionAcceptsInput(currentState, targetState, visible, isRunning, parentSettled)
 }
 

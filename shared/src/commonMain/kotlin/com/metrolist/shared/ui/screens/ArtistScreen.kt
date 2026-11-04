@@ -152,6 +152,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -1078,6 +1079,7 @@ private fun ArtistSectionContent(
                 modifier =
                     Modifier
                         .fillMaxWidth()
+                        .navigationPageSource(token)
                         .artworkMenuActions({ onItemLongClick(release) }, menuLabel)
                         .combinedClickable(
                             onClick = {
@@ -1437,7 +1439,7 @@ private fun ArtistAboutCard(
             Spacer(Modifier.height(10.dp))
             Surface(
                 onClick = onClick,
-                modifier = artistCardModifier(isWide),
+                modifier = artistCardModifier(isWide).navigationPageSource(),
                 shape = RoundedCornerShape(28.dp),
                 // With a photo the container lives inside the shared element, so nothing stays behind during the morph.
                 color = if (photoUrl.isNullOrBlank()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,

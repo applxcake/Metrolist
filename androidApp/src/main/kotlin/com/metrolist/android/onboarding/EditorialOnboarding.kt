@@ -68,6 +68,7 @@ internal fun OnboardingContent(
     accounts: List<OnboardingAccount>,
     onLogin: () -> Unit,
     onRestore: () -> Unit,
+    previousContent: OnboardingPageContent? = null,
 ) {
     val isTv = LocalIsTv.current
     val preferredActionFocusRequester = remember { FocusRequester() }
@@ -79,6 +80,7 @@ internal fun OnboardingContent(
     }
     SharedOnboardingContent(
         content = content,
+        previousContent = previousContent,
         preferredActionModifier =
             if (isTv) {
                 Modifier.focusRequester(preferredActionFocusRequester)

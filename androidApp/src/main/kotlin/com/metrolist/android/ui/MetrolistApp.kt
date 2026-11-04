@@ -329,6 +329,7 @@ import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
@@ -366,6 +367,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
 import coil3.compose.AsyncImage as CoilAsyncImage
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
+
+private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -1550,13 +1553,19 @@ fun MetrolistApp(
                                                                 )
                                                             val backState = rememberNavigationEventState(sceneState)
                                                             val input = navigationState.containers.input
-                                                            if (backState.transitionState is NavigationEventTransitionState.InProgress) {
-                                                                SideEffect { input.reset() }
+                                                            val backInProgress =
+                                                                backState.transitionState is NavigationEventTransitionState.InProgress
+                                                            SideEffect {
+                                                                if (backInProgress) {
+                                                                    input.beginBack()
+                                                                } else {
+                                                                    input.reset()
+                                                                }
                                                             }
                                                             NavigationBackHandler(
                                                                 sceneState = sceneState,
                                                                 state = backState,
-                                                                onBackCancelled = { input.cancelBack(navigationState.currentRoute) },
+                                                                onBackCancelled = { input.cancelBack() },
                                                                 onBackCompleted = onBack,
                                                             )
                                                             NavDisplay(
@@ -1571,10 +1580,48 @@ fun MetrolistApp(
                                                                     } else {
                                                                         Modifier
                                                                     },
-                                                                transitionSpec = { navigationMotion.transition() },
-                                                                popTransitionSpec = { navigationMotion.transition() },
+                                                                transitionSpec = {
+                                                                    val source =
+                                                                        initialState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    val destination =
+                                                                        targetState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    navigationMotion.transition(
+                                                                        navigationPattern(source, destination),
+                                                                        origin = navigationState.containers.pageOrigin(destination),
+                                                                    )
+                                                                },
+                                                                popTransitionSpec = {
+                                                                    val source =
+                                                                        targetState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    val destination =
+                                                                        initialState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    navigationMotion.transition(
+                                                                        navigationPattern(source, destination),
+                                                                        isPop = true,
+                                                                        origin = navigationState.containers.pageOrigin(destination),
+                                                                    )
+                                                                },
                                                                 predictivePopTransitionSpec = {
-                                                                    navigationMotion.predictiveBackTransition()
+                                                                    val source =
+                                                                        targetState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    val destination =
+                                                                        initialState.entries.lastOrNull()?.metadata?.get(
+                                                                            NAVIGATION_ROUTE_METADATA_KEY,
+                                                                        ) as? Screen
+                                                                    navigationMotion.predictiveBackTransition(
+                                                                        navigationPattern(source, destination),
+                                                                        navigationState.containers.pageOrigin(destination),
+                                                                    )
                                                                 },
                                                             )
                                                         }
@@ -2566,7 +2613,11 @@ fun getEntryProvider(
     }.let { provider ->
         { route ->
             val entry = provider(route)
-            NavEntry(navEntry = entry) {
+            NavEntry(
+                key = route,
+                contentKey = entry.contentKey,
+                metadata = entry.metadata + (NAVIGATION_ROUTE_METADATA_KEY to route),
+            ) {
                 TvNavigationFocus(
                     requestInitialFocus = !route.isVisibleNavigationScreen(),
                     hasFocusableContent = route != Screen.EasterEgg,

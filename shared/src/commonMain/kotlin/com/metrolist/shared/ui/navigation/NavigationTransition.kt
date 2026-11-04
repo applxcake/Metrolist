@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui.navigation
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -29,6 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Dp
@@ -65,15 +65,33 @@ class NavigationMotion internal constructor(
     val popupExit: ExitTransition
         get() = if (enabled) fadeOut(effectsSpec) else ExitTransition.None
 
-    fun transition(): ContentTransform =
+    fun transition(
+        pattern: NavigationPattern = NavigationPattern.Default,
+        isPop: Boolean = false,
+        origin: TransformOrigin = TransformOrigin.Center,
+    ): ContentTransform =
         if (enabled) {
-            (scaleIn(spatialSpec, initialScale = 0.96f) + fadeIn(effectsSpec))
-                .togetherWith(scaleOut(spatialSpec, targetScale = 0.96f) + fadeOut(effectsSpec))
+            val spatial =
+                if (pattern ==
+                    NavigationPattern.Expressive
+                ) {
+                    MotionScheme.expressive().defaultSpatialSpec<Float>()
+                } else {
+                    spatialSpec
+                }
+            val enterScale = if (pattern == NavigationPattern.Expressive && !isPop) 0.8f else 0.96f
+            val exitScale = if (pattern == NavigationPattern.Expressive && isPop) 0.8f else 0.96f
+            val pivot = if (pattern == NavigationPattern.Expressive) origin else TransformOrigin.Center
+            (scaleIn(spatial, initialScale = enterScale, transformOrigin = pivot) + fadeIn(effectsSpec))
+                .togetherWith(scaleOut(spatial, targetScale = exitScale, transformOrigin = pivot) + fadeOut(effectsSpec))
         } else {
             EnterTransition.None togetherWith ExitTransition.None
         }
 
-    fun predictiveBackTransition(): ContentTransform = transition()
+    fun predictiveBackTransition(
+        pattern: NavigationPattern = NavigationPattern.Default,
+        origin: TransformOrigin = TransformOrigin.Center,
+    ): ContentTransform = transition(pattern, isPop = true, origin = origin)
 }
 
 @Composable
@@ -116,14 +134,19 @@ fun NavigationTransition(
     route: Screen,
     content: @Composable (Screen) -> Unit,
 ) {
-    val motion = rememberNavigationMotion()
     val savedState = rememberSaveableStateHolder()
+    val containers = LocalNavigationContainerState.current
+    val navigator = LocalNavigator.current
     NavSharedTransitionLayout {
-        AnimatedContent(
+        PredictiveNavigationContent(
             targetState = route,
+            previousState = navigator.previousRoute ?: route,
+            backEnabled = navigator.canGoBack,
+            onBack = { navigator.goBack() },
             modifier = Modifier.fillMaxSize(),
-            transitionSpec = { motion.transition() },
-            label = "navigationTransition",
+            isPop = containers?.change?.isPop == true,
+            pattern = ::navigationPattern,
+            origin = { containers?.pageOrigin(it) ?: TransformOrigin.Center },
         ) { destination ->
             NavigationDestination(destination, this) {
                 savedState.SaveableStateProvider(destination.toString()) { content(destination) }

@@ -292,9 +292,7 @@ fun RecognitionScreen(
 
     // Back from a result, error, or an active session returns to the "Tap to recognize" state first
     // (stopping the microphone if needed); only from that state does it leave the screen.
-    BackHandler {
-        if (status is RecognitionStatus.Ready) onNavigateBack() else MusicRecognitionService.reset()
-    }
+    BackHandler(enabled = status !is RecognitionStatus.Ready) { MusicRecognitionService.reset() }
 
     // The blob sits at the vertical center of the screen; the texts and buttons flow below it.
     val screenHeight =

@@ -53,12 +53,20 @@ internal class NavigationPopupSource {
 /** The root clears the previous offer before a child identifies the control receiving this input. */
 internal fun Modifier.resetPopupSource(state: NavigationContainerState?): Modifier =
     onPreviewKeyEvent {
-        if (it.type == KeyEventType.KeyDown) state?.pendingPopup = null
+        if (it.type == KeyEventType.KeyDown) {
+            state?.pendingPopup = null
+            state?.pendingPageOrigin = null
+            state?.pendingAlbumArtworkSource = null
+        }
         false
     }.pointerInput(state) {
         awaitPointerEventScope {
             while (true) {
-                if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) state?.pendingPopup = null
+                if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) {
+                    state?.pendingPopup = null
+                    state?.pendingPageOrigin = null
+                    state?.pendingAlbumArtworkSource = null
+                }
             }
         }
     }

@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -47,8 +46,6 @@ fun AboutArtistScreen(
             parameters = { parametersOf(artistId, artistName) },
         ),
 ) {
-    BackHandler { onBackClick() }
-
     val artistUiState by artistViewModel.shared.uiState.collectAsState()
     val info = artistUiState.artistInfo ?: initialInfo
     val uiState by aboutViewModel.shared.uiState.collectAsState()

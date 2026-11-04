@@ -2,7 +2,6 @@
 
 package com.metrolist.shared.ui.onboarding
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,9 +11,6 @@ import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +90,7 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
 
@@ -125,15 +123,59 @@ data class OnboardingPageContent(
 )
 
 @Composable
+fun OnboardingTransition(
+    content: OnboardingPageContent,
+    previousContent: OnboardingPageContent?,
+    body: @Composable (OnboardingPageContent) -> Unit,
+) {
+    val history = remember { mutableMapOf<OnboardingPage, OnboardingPageContent>() }
+    SideEffect {
+        history[content.page] = content
+        previousContent?.let { history[it.page] = it }
+    }
+    PredictiveNavigationContent(
+        targetState = content.page,
+        previousState = previousContent?.page ?: content.page,
+        backEnabled = previousContent != null && content.onBack != null && !content.isWorking,
+        onBack = { checkNotNull(content.onBack).invoke() },
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
+        body(
+            when (page) {
+                content.page -> content
+                previousContent?.page -> checkNotNull(previousContent)
+                else -> history.getValue(page)
+            },
+        )
+    }
+}
+
+@Composable
 fun OnboardingContent(
     content: OnboardingPageContent,
     welcomeContent: @Composable (Modifier) -> Unit,
     featureContent: @Composable (OnboardingPage) -> Unit,
     modifier: Modifier = Modifier,
     preferredActionModifier: Modifier = Modifier,
+    previousContent: OnboardingPageContent? = null,
+) {
+    var paused by rememberSaveable { mutableStateOf(false) }
+    OnboardingTransition(content, previousContent) { page ->
+        OnboardingPageLayout(page, welcomeContent, featureContent, modifier, preferredActionModifier, paused) { paused = it }
+    }
+}
+
+@Composable
+private fun OnboardingPageLayout(
+    content: OnboardingPageContent,
+    welcomeContent: @Composable (Modifier) -> Unit,
+    featureContent: @Composable (OnboardingPage) -> Unit,
+    modifier: Modifier = Modifier,
+    preferredActionModifier: Modifier,
+    paused: Boolean,
+    onPausedChange: (Boolean) -> Unit,
 ) {
     val welcome = content.page == OnboardingPage.WELCOME
-    var paused by rememberSaveable { mutableStateOf(false) }
     val stepDescription = stringResource(Res.string.onboarding_step_of, content.step, content.stepCount)
 
     Box(
@@ -143,7 +185,7 @@ fun OnboardingContent(
         },
     ) {
         AnimatedVisibility(visible = welcome, enter = fadeIn(tween(320)), exit = fadeOut(tween(320))) {
-            WelcomeBackdrop(paused, onFinished = { paused = true })
+            WelcomeBackdrop(paused, onFinished = { onPausedChange(true) })
         }
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             val wide = maxWidth >= 840.dp && maxWidth > maxHeight
@@ -151,17 +193,8 @@ fun OnboardingContent(
             val stageWidth = minOf(maxWidth, 600.dp)
             val availableHeight = maxHeight
             Column(Modifier.width(stageWidth).fillMaxHeight().align(Alignment.Center)) {
-                AnimatedContent(
-                    targetState = content,
-                    contentKey = { it.step },
-                    modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
-                    transitionSpec = {
-                        val direction = if (targetState.step > initialState.step) 1 else -1
-                        slideInHorizontally(tween(320)) { direction * it } togetherWith
-                            slideOutHorizontally(tween(320)) { -direction * it }
-                    },
-                    label = "Onboarding page",
-                ) { pageContent ->
+                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                    val pageContent = content
                     val pageWelcome = pageContent.page == OnboardingPage.WELCOME
                     val scrollState = rememberScrollState()
                     Column(
@@ -176,7 +209,7 @@ fun OnboardingContent(
                                 welcomeContent(Modifier.size(24.dp))
                                 Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { paused = !paused }, shapes = IconButtonDefaults.shapes()) {
+                                IconButton(onClick = { onPausedChange(!paused) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
                                         if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
                                         contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),

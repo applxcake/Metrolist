@@ -145,6 +145,13 @@ class Navigator(
     val canGoBack: Boolean
         get() = state.currentRoute != state.topLevelRoute || state.topLevelRoute != state.startRoute
 
+    val previousRoute: Screen?
+        get() {
+            val stack = state.backStacks.getValue(state.topLevelRoute)
+            return stack.getOrNull(stack.lastIndex - 1) as? Screen
+                ?: if (state.topLevelRoute != state.startRoute) state.backStacks.getValue(state.startRoute).last() as Screen else null
+        }
+
     val canGoForward: Boolean
         get() = forwardRoutes.isNotEmpty()
 
@@ -167,16 +174,16 @@ class Navigator(
 
     fun goBack(): Boolean {
         if (!canGoBack) return false
+        val previous = state.currentRoute
         val currentStack = state.backStacks.getValue(state.topLevelRoute)
         forwardRoutes.add(state.currentRoute)
-        state.containers.input.reset()
-        state.containers.pendingPopup = null
 
         if (currentStack.last() == state.topLevelRoute) {
             state.topLevelRoute = state.startRoute
         } else {
             currentStack.removeLastOrNull()
         }
+        state.containers.navigate(NavigationChange(previous, state.currentRoute, isPop = true))
         return true
     }
 
@@ -187,11 +194,16 @@ class Navigator(
     }
 
     private fun navigate(
-        route: Screen,
+        requestedRoute: Screen,
         clearForwardRoutes: Boolean,
     ) {
-        state.containers.input.reset()
-        state.containers.pendingPopup = null
+        val previous = state.currentRoute
+        val route =
+            if (requestedRoute is Screen.Album && navigationPattern(previous, requestedRoute) == NavigationPattern.Expressive) {
+                requestedRoute.copy(artworkSource = requestedRoute.artworkSource ?: state.containers.pendingAlbumArtworkSource)
+            } else {
+                requestedRoute
+            }
         if (clearForwardRoutes) forwardRoutes.clear()
         if (route in state.backStacks) {
             if (route == state.topLevelRoute) {
@@ -203,6 +215,7 @@ class Navigator(
             val stack = state.backStacks[state.topLevelRoute] ?: return
             if (stack.lastOrNull() != route) stack.add(route)
         }
+        state.containers.navigate(NavigationChange(previous, state.currentRoute), reuseOrigin = !clearForwardRoutes)
     }
 }
 

@@ -128,7 +128,12 @@ import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalNavSharedTransitionScope
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
+import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.NavigationPattern
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
+import com.metrolist.shared.ui.navigation.expressiveNavigationElement
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -169,26 +174,13 @@ private fun <T> viewerSpec() = MaterialTheme.motionScheme.defaultSpatialSpec<T>(
 internal fun Modifier.artistPhotoNavTransition(
     url: String,
     clip: Shape,
-): Modifier {
-    if (!rememberNavigationMotion().enabled) return this
-    val boundsSpec = MaterialTheme.motionScheme.fastSpatialSpec<Rect>()
-    val transitions = LocalNavSharedTransitionScope.current ?: return this
-    val visibility = LocalNavVisibilityScope.current ?: return this
-    return with(transitions) {
-        sharedElement(
-            rememberSharedContentState(artistPhotoSharedKey(url)),
-            animatedVisibilityScope = visibility,
-            boundsTransform = BoundsTransform { _, _ -> boundsSpec },
-            clipInOverlayDuringTransition = OverlayClip(clip),
-        )
-    }
-}
+): Modifier = expressiveNavigationElement(artistPhotoSharedKey(url), clip)
 
 /** Whether this destination is entering or leaving. */
 @Composable
 internal fun isNavTransitionRunning(): Boolean {
     val transition = LocalNavVisibilityScope.current?.transition ?: return false
-    return transition.isRunning || transition.currentState != transition.targetState
+    return !transition.acceptsInput(EnterExitState.Visible)
 }
 
 /**
@@ -199,7 +191,7 @@ internal fun isNavTransitionRunning(): Boolean {
 @Composable
 internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
     val motion = rememberNavigationMotion()
-    if (!motion.enabled) return this
+    if (!motion.enabled || LocalNavigationContainerState.current?.change?.pattern != NavigationPattern.Expressive) return this
     val transitions = LocalNavSharedTransitionScope.current ?: return this
     val visibility = LocalNavVisibilityScope.current ?: return this
     return with(transitions) {
@@ -207,8 +199,7 @@ internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
             renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
                 .animateEnterExit(
                     enter =
-                        fadeIn(motion.effectsSpec) +
-                            slideInVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 8 },
+                        fadeIn(motion.effectsSpec),
                     exit = fadeOut(motion.effectsSpec),
                 )
         }
@@ -397,7 +388,7 @@ fun SharedTransitionScope.ArtistPhotoViewer(
         }
     }
     // Swiping waits for the opening morph to finish, so the shared element never jumps to another page mid-flight.
-    val settled = visibilityScope.transition.currentState == EnterExitState.Visible && !visibilityScope.transition.isRunning
+    val settled = visibilityScope.transition.acceptsInput(EnterExitState.Visible)
     LaunchedEffect(photos, pagerState.currentPage) { onPageChange(pagerState.currentPage) }
     val scope = rememberCoroutineScope()
     val savingPhotos = remember { mutableStateMapOf<String, Boolean>() }
@@ -427,7 +418,7 @@ fun SharedTransitionScope.ArtistPhotoViewer(
     val dragging by pagerState.interactionSource.collectIsDraggedAsState()
     val pageButtons = LocalMouseScrollFactors.current != null && settled && !zoomed && !dragging
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().blockInput(!settled)) {
         val detailsMaxHeight = maxHeight * 0.45f
         Box(
             Modifier

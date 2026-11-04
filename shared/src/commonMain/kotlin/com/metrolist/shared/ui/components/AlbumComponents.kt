@@ -53,6 +53,7 @@ import com.metrolist.shared.ui.menu.artistLinksText
 import com.metrolist.shared.ui.navigation.AlbumArtworkRole
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
 import com.metrolist.shared.ui.navigation.albumArtworkTransition
+import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.pluralStringResource
 
@@ -353,6 +354,7 @@ fun OtherVersionItem(
         modifier =
             modifier
                 .width(thumbnailSize)
+                .navigationPageSource()
                 .clip(RoundedCornerShape(8.dp))
                 .clickable {
                     artworkSource.select()

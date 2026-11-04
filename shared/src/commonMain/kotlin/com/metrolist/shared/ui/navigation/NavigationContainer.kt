@@ -13,20 +13,46 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 
 /** A popup offer lasts until a popup consumes it or navigation clears it. */
 class NavigationContainerState {
     val input = NavigationInputState()
+    var change by mutableStateOf<NavigationChange?>(null)
+        internal set
+    internal var pendingPageOrigin: TransformOrigin? = null
+    internal var pendingAlbumArtworkSource: String? = null
+    private val pageOrigins = mutableMapOf<Screen, TransformOrigin>()
     internal var pendingPopup: NavigationPopupOrigin? = null
 
     internal fun takePopupSource(): NavigationPopupOrigin? = pendingPopup.also { pendingPopup = null }
+
+    internal fun navigate(
+        change: NavigationChange,
+        reuseOrigin: Boolean = false,
+    ) {
+        input.reset()
+        if (!change.isPop && (!reuseOrigin || change.destination !in pageOrigins)) {
+            pageOrigins[change.destination] = pendingPageOrigin ?: TransformOrigin.Center
+        }
+        pendingPageOrigin = null
+        pendingAlbumArtworkSource = null
+        pendingPopup = null
+        this.change = change
+    }
+
+    fun pageOrigin(route: Screen?): TransformOrigin = pageOrigins[route] ?: TransformOrigin.Center
 }
 
 val LocalNavigationContainerState = staticCompositionLocalOf<NavigationContainerState?> { null }
+val LocalNavigationRoute = staticCompositionLocalOf<Screen?> { null }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -65,8 +91,9 @@ fun NavigationDestination(
     val settled = visibility.transition.acceptsInput(EnterExitState.Visible)
     CompositionLocalProvider(
         LocalNavVisibilityScope provides visibility,
+        LocalNavigationRoute provides route,
         LocalAlbumArtworkSource provides (route as? Screen.Album)?.artworkSource,
     ) {
-        Box(Modifier.fillMaxSize().blockInput(!(input?.acceptsInput(route, settled) ?: settled))) { content() }
+        Box(Modifier.fillMaxSize().blockInput(!(input?.acceptsInput(settled) ?: settled))) { content() }
     }
 }

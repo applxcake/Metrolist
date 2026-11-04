@@ -14,7 +14,6 @@ import android.content.Context
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -44,7 +43,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -64,9 +62,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +75,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -152,10 +147,9 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.Navigator
+import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
 import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.screens.SearchContent
 import com.metrolist.shared.ui.screens.SearchScreen
-import com.metrolist.shared.ui.screens.searchContentText
 import com.metrolist.shared.ui.screens.searchScreenText
 import com.metrolist.shared.utils.parseYouTubeUrl
 import kotlinx.coroutines.CancellationException
@@ -257,9 +251,6 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val voiceSearchEnabled = Settings.shared.voiceSearchEnabled
-    var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
-    var predictiveBackInProgress by remember { mutableStateOf(false) }
-    var suppressNextContentTransition by remember { mutableStateOf(false) }
     val isPlayerExpanded = LocalPlayerExpanded.current
     var showFloatingAction by remember { mutableStateOf(true) }
 
@@ -398,22 +389,6 @@ fun SearchScreen(
         }
     }
 
-    PredictiveBackHandler(enabled = isQuerySubmitted) { progress ->
-        try {
-            progress.collect { backEvent ->
-                predictiveBackInProgress = true
-                predictiveBackProgress = backEvent.progress
-            }
-            suppressNextContentTransition = true
-            returnToMainSearch()
-            predictiveBackProgress = 0f
-            predictiveBackInProgress = false
-        } catch (_: CancellationException) {
-            predictiveBackProgress = 0f
-            predictiveBackInProgress = false
-        }
-    }
-
     LaunchedEffect(isQuerySubmitted, initialQuery, isTv, isPlayerExpanded) {
         if (isTv || isPlayerExpanded) {
             keyboardController?.hide()
@@ -429,19 +404,6 @@ fun SearchScreen(
         if (isQuerySubmitted) {
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
-        } else {
-            predictiveBackProgress = 0f
-            predictiveBackInProgress = false
-        }
-    }
-
-    val showPredictivePreview by remember(isQuerySubmitted) {
-        derivedStateOf { isQuerySubmitted && predictiveBackInProgress && predictiveBackProgress > 0f }
-    }
-
-    LaunchedEffect(isQuerySubmitted, suppressNextContentTransition) {
-        if (!isQuerySubmitted && suppressNextContentTransition) {
-            suppressNextContentTransition = false
         }
     }
 
@@ -464,39 +426,73 @@ fun SearchScreen(
                 } else {
                     (fullWindowWidth - maxWidth).coerceAtLeast(0.dp)
                 }
-            if (showPredictivePreview) {
+
+            PredictiveNavigationContent(
+                targetState = isQuerySubmitted,
+                previousState = false,
+                backEnabled = isQuerySubmitted,
+                onBack = returnToMainSearch,
+                modifier = Modifier.fillMaxSize(),
+            ) { submitted ->
                 Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .widthIn(max = 1400.dp)
                             .windowInsetsPadding(WindowInsets.statusBars)
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .graphicsLayer {
-                                alpha = predictiveBackProgress
-                                val scale = 0.96f + (0.04f * predictiveBackProgress)
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                ) {
-                    val sharedText = searchContentText()
-                    SearchContent(
-                        uiState =
-                            searchUiState.copy(
-                                query = "",
-                                isQuerySubmitted = false,
-                                hasSearched = false,
-                                searchSuggestions = null,
+                            .then(
+                                if (isQuerySubmitted) {
+                                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                } else {
+                                    Modifier
+                                },
                             ),
-                        text = sharedText,
+                ) {
+                    SearchScreen(
+                        uiState =
+                            if (submitted || !isQuerySubmitted) {
+                                searchUiState
+                            } else {
+                                searchUiState.copy(
+                                    query = "",
+                                    isQuerySubmitted = false,
+                                    hasSearched = false,
+                                    searchSuggestions = null,
+                                )
+                            },
+                        text = searchScreenText(),
+                        onQueryChange = searchViewModel.shared::onQueryChange,
+                        onSearch = submitSearch,
+                        onBack = returnToMainSearch,
                         onItemClick = { item ->
                             dismissKeyboardAndFocus()
                             when (item) {
-                                is SongItem -> playSong(item, playerConnection, scope)
-                                is AlbumItem -> navigator.navigate(Screen.Album(item.id))
-                                is ArtistItem -> navigator.navigate(Screen.Artist(item.id))
-                                is PlaylistItem -> navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
-                                else -> Unit
+                                is SongItem -> {
+                                    searchViewModel.shared.addPlayedSearchSong(item)
+                                    playSong(item, playerConnection, scope)
+                                }
+
+                                is AlbumItem -> {
+                                    navigator.navigate(Screen.Album(item.id))
+                                }
+
+                                is ArtistItem -> {
+                                    navigator.navigate(Screen.Artist(item.id))
+                                }
+
+                                is PlaylistItem -> {
+                                    navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
+                                }
+
+                                is PodcastItem -> {
+                                    navigator.navigate(Screen.Podcast(item.id))
+                                }
+
+                                is EpisodeItem -> {
+                                    playSong(item.toSongItem(), playerConnection, scope)
+                                }
+
+                                else -> {}
                             }
                         },
                         onItemLongClick = { item ->
@@ -510,10 +506,7 @@ fun SearchScreen(
                             }
                         },
                         onSongSave = { addToPlaylist(listOf(it)) },
-                        onHistoryItemClick = { historyItem ->
-                            dismissKeyboardAndFocus()
-                            searchViewModel.shared.searchFromHistory(historyItem)
-                        },
+                        onHistoryItemClick = submitSearch,
                         onHistoryItemInsert = { historyItem ->
                             searchViewModel.shared.onQueryChange(historyItem)
                             focusRequester.requestFocus()
@@ -523,12 +516,14 @@ fun SearchScreen(
                         onClearHistory = searchViewModel.shared::clearSearchHistory,
                         onRemoveRecentItem = searchViewModel.shared::removeRecentPlayedSearchSong,
                         onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
-                        onFilterSelected = {},
-                        onLoadMore = {},
+                        onFilterSelected = { filter ->
+                            if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
+                        },
+                        onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
                         onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
                         currentSongId = currentSong?.id,
                         isPlaying = isPlaying,
-                        contentPadding = PaddingValues(bottom = bottomOverlayInset),
+                        contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
                         onArtistClick = { artistId ->
                             dismissKeyboardAndFocus()
                             navigator.navigate(Screen.Artist(artistId))
@@ -537,141 +532,38 @@ fun SearchScreen(
                             dismissKeyboardAndFocus()
                             navigator.navigate(Screen.Album(albumId))
                         },
-                        onAlbumPlay = { album -> playerConnection?.playAlbum(album.id, album.title) },
+                        onShuffleClick = { item ->
+                            dismissKeyboardAndFocus()
+                            if (item is ArtistItem) {
+                                scope.launch {
+                                    GlobalYouTubeRepository.instance.getArtistSongs(item.id).takeIf { it.isNotEmpty() }?.let {
+                                        playerConnection?.shuffleQueue(it, item.title, songsOnly = true)
+                                    }
+                                }
+                            }
+                        },
+                        onMixClick = { item ->
+                            dismissKeyboardAndFocus()
+                            if (item is ArtistItem) {
+                                scope.launch {
+                                    GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {
+                                        playerConnection?.playQueue(it, 0, "${item.title} Radio")
+                                    }
+                                }
+                            }
+                        },
                         itemContainer = itemContainer,
+                        onMicrophoneClick =
+                            if (voiceSearchEnabled) {
+                                launchVoiceSearch
+                            } else {
+                                { navigator.navigate(Screen.Recognition) }
+                            },
+                        focusRequester = focusRequester,
+                        searchBarEndPadding = searchBarEndPadding,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-            }
-
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .widthIn(max = 1400.dp)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .then(
-                            if (isQuerySubmitted) {
-                                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            } else {
-                                Modifier
-                            },
-                        ).graphicsLayer {
-                            if (isQuerySubmitted && predictiveBackInProgress) {
-                                val backProgress = predictiveBackProgress
-                                translationX = size.width * 0.32f * backProgress
-                                alpha = 1f - (0.28f * backProgress)
-                                val scale = 1f - (0.04f * backProgress)
-                                scaleX = scale
-                                scaleY = scale
-                            }
-                        },
-            ) {
-                SearchScreen(
-                    uiState = searchUiState,
-                    text = searchScreenText(),
-                    onQueryChange = searchViewModel.shared::onQueryChange,
-                    onSearch = submitSearch,
-                    onBack = returnToMainSearch,
-                    onItemClick = { item ->
-                        dismissKeyboardAndFocus()
-                        when (item) {
-                            is SongItem -> {
-                                searchViewModel.shared.addPlayedSearchSong(item)
-                                playSong(item, playerConnection, scope)
-                            }
-
-                            is AlbumItem -> {
-                                navigator.navigate(Screen.Album(item.id))
-                            }
-
-                            is ArtistItem -> {
-                                navigator.navigate(Screen.Artist(item.id))
-                            }
-
-                            is PlaylistItem -> {
-                                navigator.navigate(Screen.Playlist(item.id, thumbnailHint = item.thumbnail))
-                            }
-
-                            is PodcastItem -> {
-                                navigator.navigate(Screen.Podcast(item.id))
-                            }
-
-                            is EpisodeItem -> {
-                                playSong(item.toSongItem(), playerConnection, scope)
-                            }
-
-                            else -> {}
-                        }
-                    },
-                    onItemLongClick = { item ->
-                        when (item) {
-                            is SongItem -> showSongMenu = item
-                            is AlbumItem -> showAlbumMenu = item
-                            is ArtistItem -> showArtistMenu = item
-                            is PlaylistItem -> showPlaylistMenu = item
-                            is PodcastItem -> showPodcastMenu = item
-                            else -> Unit
-                        }
-                    },
-                    onSongSave = { addToPlaylist(listOf(it)) },
-                    onHistoryItemClick = submitSearch,
-                    onHistoryItemInsert = { historyItem ->
-                        searchViewModel.shared.onQueryChange(historyItem)
-                        focusRequester.requestFocus()
-                        keyboardController?.show()
-                    },
-                    onRemoveHistoryItem = searchViewModel.shared::removeSearchHistoryItem,
-                    onClearHistory = searchViewModel.shared::clearSearchHistory,
-                    onRemoveRecentItem = searchViewModel.shared::removeRecentPlayedSearchSong,
-                    onClearRecentItems = searchViewModel.shared::clearRecentPlayedSearchSongs,
-                    onFilterSelected = { filter ->
-                        if (filter == null) searchViewModel.shared.clearFilter() else searchViewModel.shared.searchFiltered(filter)
-                    },
-                    onLoadMore = searchViewModel.shared::loadMoreFilteredResults,
-                    onRetryLoadMore = searchViewModel.shared::retryLoadMoreFilteredResults,
-                    currentSongId = currentSong?.id,
-                    isPlaying = isPlaying,
-                    contentPadding = PaddingValues(bottom = bottomOverlayInset + 24.dp),
-                    onArtistClick = { artistId ->
-                        dismissKeyboardAndFocus()
-                        navigator.navigate(Screen.Artist(artistId))
-                    },
-                    onAlbumClick = { albumId ->
-                        dismissKeyboardAndFocus()
-                        navigator.navigate(Screen.Album(albumId))
-                    },
-                    onShuffleClick = { item ->
-                        dismissKeyboardAndFocus()
-                        if (item is ArtistItem) {
-                            scope.launch {
-                                GlobalYouTubeRepository.instance.getArtistSongs(item.id).takeIf { it.isNotEmpty() }?.let {
-                                    playerConnection?.shuffleQueue(it, item.title, songsOnly = true)
-                                }
-                            }
-                        }
-                    },
-                    onMixClick = { item ->
-                        dismissKeyboardAndFocus()
-                        if (item is ArtistItem) {
-                            scope.launch {
-                                GlobalYouTubeRepository.instance.startArtistRadio(item.id).takeIf { it.isNotEmpty() }?.let {
-                                    playerConnection?.playQueue(it, 0, "${item.title} Radio")
-                                }
-                            }
-                        }
-                    },
-                    itemContainer = itemContainer,
-                    onMicrophoneClick =
-                        if (voiceSearchEnabled) {
-                            launchVoiceSearch
-                        } else {
-                            { navigator.navigate(Screen.Recognition) }
-                        },
-                    focusRequester = focusRequester,
-                    searchBarEndPadding = searchBarEndPadding,
-                    modifier = Modifier.fillMaxSize(),
-                )
             }
 
             AnimatedVisibility(
