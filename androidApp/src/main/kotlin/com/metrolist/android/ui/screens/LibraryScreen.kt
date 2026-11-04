@@ -148,9 +148,6 @@ import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
@@ -535,17 +532,7 @@ fun LibraryScreen(
                 contentSearchHasMore = contentSearchHasMore,
                 onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
                 onSearchDescendingChange = viewModel::setSearchDescending,
-                itemContainer = { hiddenItem, item, onClick, itemContent ->
-                    val source =
-                        rememberNavigationContainerSource(
-                            if (item ==
-                                null
-                            ) {
-                                Screen.AutoPlaylist(hiddenItem.id)
-                            } else {
-                                item.containerDestination()
-                            },
-                        )
+                itemContainer = { hiddenItem, item, source, onClick, itemContent ->
                     val content: @Composable () -> Unit = {
                         LibraryItemContainer(
                             isGridView = isGridView,
@@ -553,7 +540,7 @@ fun LibraryScreen(
                             onMenuClick = { menuItem = hiddenItem to item },
                             modifier =
                                 Modifier.combinedClickable(
-                                    onClick = { source.select(onClick) },
+                                    onClick = onClick,
                                     onLongClickLabel = moreOptionsLabel,
                                     onLongClick = { menuItem = hiddenItem to item },
                                 ),

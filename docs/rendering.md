@@ -14,7 +14,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 | Navigation | Pattern |
 | --- | --- |
-| Media card or list row to album, playlist, artist or podcast | Container transform through shared bounds. The selected source token belongs to the destination entry. |
+| Media card or list row to album, playlist, artist or podcast, including Library auto playlists | Container transform through shared bounds. The selected source token belongs to the destination entry. |
 | Artist album artwork and other album versions to album header | Existing shared artwork transform, including its changing corners and scrolling clip. |
 | Artist About card to About Artist | Existing shared photo transform. |
 | Mini player to full player | Android's existing sheet container and clipping; shared bounds on desktop and shared mobile. |
@@ -28,7 +28,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 Desktop retains destination saveable state so returning to Library restores the selected card or row token. Artist returns use the reverse container transform when the entry has a source, otherwise the reverse X shared axis.
 
-Android predictive back retains simultaneous fades with the theme's fast effects spec. Artist gestures use the same reverse pattern as completed pops. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
+Android predictive back retains simultaneous fades with the theme's fast effects spec. Artist and Library auto-playlist gestures use the same reverse pattern as completed pops. Library registers each source and selects it around navigation in shared code, including Liked, Downloaded, Uploaded, Cached and Top playlists. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. A shared-container resize can select a different variant between passes; Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path.
 

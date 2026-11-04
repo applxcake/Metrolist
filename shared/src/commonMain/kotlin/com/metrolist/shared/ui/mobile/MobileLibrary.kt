@@ -137,9 +137,6 @@ import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.LibraryContent
@@ -345,17 +342,7 @@ internal fun MobileLibrary(
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
-                itemContainer = { hiddenItem, ytItem, onClick, content ->
-                    val source =
-                        rememberNavigationContainerSource(
-                            if (ytItem ==
-                                null
-                            ) {
-                                Screen.AutoPlaylist(hiddenItem.id)
-                            } else {
-                                ytItem.containerDestination()
-                            },
-                        )
+                itemContainer = { hiddenItem, ytItem, source, onClick, content ->
                     var autoMenuExpanded by remember { mutableStateOf(false) }
                     val onMenuClick: (() -> Unit)? =
                         if (ytItem == null) {
@@ -368,7 +355,7 @@ internal fun MobileLibrary(
                             isGridView = isGridView,
                             navigationSource = source,
                             onMenuClick = onMenuClick,
-                            modifier = Modifier.combinedClickable(onClick = { source.select(onClick) }, onLongClick = onMenuClick),
+                            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                             content = content,
                         )
                         DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {

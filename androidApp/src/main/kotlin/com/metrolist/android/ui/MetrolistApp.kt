@@ -1641,7 +1641,9 @@ fun MetrolistApp(
                                                                                 .toString(),
                                                                         ]
                                                                     navigationMotion.predictiveBackTransition(
-                                                                        if (from is Screen.Artist && to != null) {
+                                                                        if ((from is Screen.Artist || from is Screen.AutoPlaylist) &&
+                                                                            to != null
+                                                                        ) {
                                                                             navigationPattern(
                                                                                 from,
                                                                                 to,

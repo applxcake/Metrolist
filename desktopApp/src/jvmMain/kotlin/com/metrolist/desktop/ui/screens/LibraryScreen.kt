@@ -117,9 +117,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
@@ -242,17 +239,7 @@ fun LibraryScreen(
                 onLoadMoreContentMatches = LibraryContentState::loadMoreContentMatches,
                 onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
-                itemContainer = { hiddenItem, item, onClick, itemContent ->
-                    val source =
-                        rememberNavigationContainerSource(
-                            if (item ==
-                                null
-                            ) {
-                                Screen.AutoPlaylist(hiddenItem.id)
-                            } else {
-                                item.containerDestination()
-                            },
-                        )
+                itemContainer = { hiddenItem, item, source, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
@@ -260,7 +247,7 @@ fun LibraryScreen(
                         isGridView = isGridView,
                         navigationSource = source,
                         onMenuClick = contextMenu::open,
-                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = { source.select(onClick) }),
+                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = onClick),
                     ) {
                         itemContent()
                     }
