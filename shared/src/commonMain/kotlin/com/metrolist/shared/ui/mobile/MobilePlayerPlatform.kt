@@ -43,6 +43,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.equalizer.MetroEqDialog
@@ -168,16 +169,21 @@ internal class MobilePlayerPlatform(
         val inRoom by listenTogether.isInRoom.collectAsState()
         var showEqualizer by remember { mutableStateOf(false) }
         var showTempoPitch by remember { mutableStateOf(false) }
-        if (showEqualizer) {
+        PopupVisibility(visible = showEqualizer) {
             MetroEqDialog(
-                onDismiss = onDismiss,
+                onDismiss = {
+                    showEqualizer = false
+                    onDismiss()
+                },
                 isAudioProcessingAvailable = playbackState.isAudioProcessingAvailable,
             )
-            return
         }
-        if (showTempoPitch) {
+        PopupVisibility(visible = showTempoPitch) {
             AlertDialog(
-                onDismissRequest = onDismiss,
+                onDismissRequest = {
+                    showTempoPitch = false
+                    onDismiss()
+                },
                 title = { Text(stringResource(if (Settings.shared.varispeed) Res.string.playback_speed else Res.string.tempo_and_pitch)) },
                 text = {
                     Column {
@@ -192,25 +198,31 @@ internal class MobilePlayerPlatform(
                             onPitchChange = if (playbackState.isPitchProcessingAvailable) controller::setPlaybackPitch else null,
                             speedEnabled = !inRoom,
                             varispeed = Settings.shared.varispeed,
-                            onDone = onDismiss,
+                            onDone = {
+                                showTempoPitch = false
+                                onDismiss()
+                            },
                         )
                     }
                 },
                 confirmButton = {},
             )
-            return
         }
         var showSleepTimer by remember { mutableStateOf(false) }
-        if (showSleepTimer && playerSession != null) {
-            val timerState by playerSession.sleepTimerState.collectAsState()
-            SleepTimerDialog(
-                state = timerState,
-                onDismiss = onDismiss,
-                onStart = playerSession::startSleepTimer,
-                onStopAfterCurrentSong = playerSession::stopAfterCurrentSong,
-                onCancelTimer = playerSession::cancelSleepTimer,
-            )
-            return
+        if (playerSession != null) {
+            PopupVisibility(visible = showSleepTimer) {
+                val timerState by playerSession.sleepTimerState.collectAsState()
+                SleepTimerDialog(
+                    state = timerState,
+                    onDismiss = {
+                        showSleepTimer = false
+                        onDismiss()
+                    },
+                    onStart = playerSession::startSleepTimer,
+                    onStopAfterCurrentSong = playerSession::stopAfterCurrentSong,
+                    onCancelTimer = playerSession::cancelSleepTimer,
+                )
+            }
         }
         MenuSheet(onDismiss) {
             MediaMenuSheetContent(

@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -137,6 +136,7 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.wizard_multiple_variants
 import com.metrolist.shared.generated.resources.wizard_no_models
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -144,6 +144,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.LocalSettingsPageBottomPadding
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -379,7 +380,7 @@ private fun ProfilesPage(
                 }
                 Box {
                     var actionsExpanded by remember { mutableStateOf(false) }
-                    IconButton(onClick = { actionsExpanded = true }) {
+                    IconButton(modifier = Modifier.navigationPopupSource(), onClick = { actionsExpanded = true }) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                     }
                     DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {

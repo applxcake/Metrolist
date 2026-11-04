@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 
 private val FabScrollDistance = 48.dp
@@ -154,7 +155,11 @@ fun ScrollingAddButton(
                 expanded = expanded,
                 icon = { Icon(MetrolistIcons.Default.Add, contentDescription = label.takeUnless { expanded }) },
                 text = { Text(label) },
-                modifier = Modifier.tvFocusHighlight(FloatingActionButtonDefaults.shape),
+                modifier =
+                    Modifier
+                        .navigationPopupSource(
+                            FloatingActionButtonDefaults.shape,
+                        ).tvFocusHighlight(FloatingActionButtonDefaults.shape),
             )
             content()
         }

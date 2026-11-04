@@ -82,8 +82,11 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
 import com.metrolist.shared.ui.selection.rememberSelectionState
@@ -263,7 +266,11 @@ fun AlbumScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            modifier = Modifier.navigationPopupSource(),
+                            onClick = { showMenu = true },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
                         }
                     },
@@ -357,7 +364,11 @@ fun AlbumScreen(
                                     if (selection.active) {
                                         Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                                     } else {
-                                        IconButton(onClick = { selectedMenuSong = song }, shapes = IconButtonDefaults.shapes()) {
+                                        IconButton(
+                                            modifier = Modifier.navigationPopupSource(),
+                                            onClick = { selectedMenuSong = song },
+                                            shapes = IconButtonDefaults.shapes(),
+                                        ) {
                                             Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                         }
                                     }
@@ -412,7 +423,7 @@ fun AlbumScreen(
     }
 
     albumInfo?.let { album ->
-        if (showMenu) {
+        PopupVisibility(visible = showMenu) {
             AlbumMenu(
                 album = album,
                 isFavorite = isFavorite,
@@ -446,7 +457,7 @@ fun AlbumScreen(
         }
     }
 
-    selectedMenuSong?.let { song ->
+    PopupContent(selectedMenuSong) { song ->
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),

@@ -42,6 +42,7 @@ import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -187,9 +188,9 @@ actual fun PlayerConnectedButtonGroup(
                         colors = FilledTonalToggleButtonDefaults.colors(),
                         modifier =
                             if (action.text != null) {
-                                Modifier.widthIn(min = buttonWidth)
+                                Modifier.navigationPopupSource().widthIn(min = buttonWidth)
                             } else {
-                                Modifier.width(buttonWidth)
+                                Modifier.navigationPopupSource().width(buttonWidth)
                             },
                     ) {
                         if (action.text != null) {

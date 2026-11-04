@@ -140,6 +140,7 @@ import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -1451,7 +1452,11 @@ private fun TopResultCard(
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
+                                IconButton(
+                                    modifier = Modifier.navigationPopupSource(),
+                                    onClick = { onItemLongClick(mainItem) },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
                                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
@@ -1657,7 +1662,11 @@ private fun TopResultCard(
                                         }
                                     }
 
-                                    IconButton(onClick = { onItemLongClick(mainItem) }, shapes = IconButtonDefaults.shapes()) {
+                                    IconButton(
+                                        modifier = Modifier.navigationPopupSource(),
+                                        onClick = { onItemLongClick(mainItem) },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
                                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                     }
                                 }
@@ -1838,7 +1847,7 @@ private fun TopResultItem(
             }
         }
 
-        IconButton(onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
+        IconButton(modifier = Modifier.navigationPopupSource(), onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = stringResource(Res.string.more_options),

@@ -152,6 +152,7 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -766,7 +767,7 @@ private fun ArtistHeaderImage(
             if (onMenuClick != null) {
                 IconButton(
                     onClick = onMenuClick,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape).navigationPopupSource(),
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
@@ -1000,7 +1001,7 @@ private fun ArtistActionRow(
             if (!compact && onMenuClick != null) {
                 FilledTonalIconButton(
                     onClick = onMenuClick,
-                    modifier = Modifier.size(rowHeight),
+                    modifier = Modifier.size(rowHeight).navigationPopupSource(),
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
@@ -1394,7 +1395,7 @@ private fun ArtistSongListItem(
                 )
             }
         }
-        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp).navigationPopupSource(), shapes = IconButtonDefaults.shapes()) {
             Icon(
                 MetrolistIcons.Default.MoreVert,
                 stringResource(Res.string.artist_actions),

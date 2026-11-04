@@ -104,6 +104,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
@@ -432,7 +433,7 @@ fun YTListItem(
 
             IconButton(
                 onClick = contextMenu::open,
-                modifier = Modifier.alpha(iconAlpha).size(48.dp),
+                modifier = Modifier.alpha(iconAlpha).size(48.dp).navigationPopupSource(),
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(

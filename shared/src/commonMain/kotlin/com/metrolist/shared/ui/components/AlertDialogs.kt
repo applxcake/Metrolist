@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
@@ -24,7 +25,11 @@ fun BasicAlertDialog(
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    MaterialBasicAlertDialog(onDismissRequest, modifier.popupMotion(), properties) {
+    MaterialBasicAlertDialog(
+        onDismissRequest,
+        modifier.popupWindowBounds(LocalWindowInfo.current.containerSize, onDismissRequest, properties.dismissOnClickOutside).popupMotion(),
+        popupDialogProperties(properties),
+    ) {
         WithDensity(density, content)
     }
 }
@@ -51,7 +56,13 @@ fun AlertDialog(
     MaterialAlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = scaled(confirmButton),
-        modifier = modifier.popupMotion(),
+        modifier =
+            modifier
+                .popupWindowBounds(
+                    LocalWindowInfo.current.containerSize,
+                    onDismissRequest,
+                    properties.dismissOnClickOutside,
+                ).popupMotion(shape, containerColor = containerColor),
         dismissButton = dismissButton?.let(scaled),
         icon = icon?.let(scaled),
         title = title?.let(scaled),
@@ -62,7 +73,7 @@ fun AlertDialog(
         titleContentColor = titleContentColor,
         textContentColor = textContentColor,
         tonalElevation = tonalElevation,
-        properties = properties,
+        properties = popupDialogProperties(properties),
     )
 }
 

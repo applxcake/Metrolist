@@ -77,6 +77,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -251,7 +252,7 @@ fun HomeSectionScreen(
         }
     }
 
-    selectedMenuSong?.let { song ->
+    PopupContent(selectedMenuSong) { song ->
         SongMenu(
             song = song,
             isLiked = false,

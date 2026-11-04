@@ -20,6 +20,7 @@ import com.metrolist.shared.generated.resources.menu
 import com.metrolist.shared.generated.resources.n_selected
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -61,7 +62,12 @@ fun SelectionTopBar(
                     onCheckedChange = { onSelectAll() },
                 )
             }
-            IconButton(onClick = onMore, enabled = moreEnabled, shapes = IconButtonDefaults.shapes()) {
+            IconButton(
+                modifier = Modifier.navigationPopupSource(),
+                onClick = onMore,
+                enabled = moreEnabled,
+                shapes = IconButtonDefaults.shapes(),
+            ) {
                 Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.menu))
             }
         },

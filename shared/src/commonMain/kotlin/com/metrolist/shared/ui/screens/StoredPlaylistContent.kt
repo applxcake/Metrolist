@@ -63,11 +63,13 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.selection.rememberSelectionState
@@ -414,7 +416,11 @@ fun StoredPlaylistContent(
                                 onCheckedChange = { selection.toggle(song.id) },
                             )
                         } else {
-                            IconButton(onClick = { onTrackMenu(song) }, shapes = IconButtonDefaults.shapes()) {
+                            IconButton(
+                                modifier = Modifier.navigationPopupSource(),
+                                onClick = { onTrackMenu(song) },
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
                             }
                             if (selectionEnabled) {
@@ -435,7 +441,7 @@ fun StoredPlaylistContent(
     )
 
     val removalIds = pendingRemoval
-    if (removalIds != null) {
+    PopupContent(removalIds) { removalIds ->
         AlertDialog(
             onDismissRequest = { pendingRemoval = null },
             title = {

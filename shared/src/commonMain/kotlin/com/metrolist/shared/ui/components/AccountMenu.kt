@@ -2,13 +2,8 @@
 
 package com.metrolist.shared.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,11 +52,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +67,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.BuildConfig
@@ -98,6 +90,7 @@ import com.metrolist.shared.generated.resources.switch_youtube_channel
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.SettingsNavigationRow
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -130,7 +123,7 @@ fun AccountMenu(
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    var isVisible by remember { mutableStateOf(false) }
+    var isVisible by remember { mutableStateOf(true) }
     val density = LocalDensity.current
     val windowSize = LocalWindowInfo.current.containerSize
     val popupSpacing = with(density) { 4.dp.roundToPx() }
@@ -176,120 +169,99 @@ fun AccountMenu(
             }
         }
 
-    val menuTransition = updateTransition(targetState = isVisible, label = "accountMenu")
-    var hasOpened by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { isVisible = true }
-    LaunchedEffect(menuTransition.currentState, menuTransition.targetState, menuTransition.isRunning) {
-        // Only count the menu as open once the transition reached it; the first frame still reads false.
-        if (menuTransition.currentState) hasOpened = true
-        if (hasOpened && !menuTransition.currentState && !menuTransition.targetState && !menuTransition.isRunning) onDismiss()
-    }
     val animateDismiss = { isVisible = false }
-    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val layoutDirection = LocalLayoutDirection.current
-    // Grow out of the anchor's corner; the modal variant is centered.
-    val origin =
-        when {
-            modal -> TransformOrigin.Center
-            alignToAnchorEnd == (layoutDirection == LayoutDirection.Ltr) -> TransformOrigin(1f, 0f)
-            else -> TransformOrigin(0f, 0f)
-        }
     val menuContent: @Composable () -> Unit = {
-        menuTransition.AnimatedVisibility(
-            visible = { it },
-            enter = fadeIn(effects) + scaleIn(spatial, initialScale = 0.8f, transformOrigin = origin),
-            exit = fadeOut(effects),
+        Card(
+            modifier =
+                Modifier
+                    .width(menuWidth)
+                    .popupMotion(RoundedCornerShape(28.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                    .heightIn(max = maxMenuHeight)
+                    .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
-            Card(
-                modifier =
-                    Modifier
-                        .width(menuWidth)
-                        .heightIn(max = maxMenuHeight)
-                        .then(if (modal) Modifier.pointerInput(Unit) { detectTapGestures {} } else Modifier),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                AccountMenuContent(
-                    isSignedIn = isSignedIn,
-                    accountName = accountName,
-                    accountSubtitle = accountSubtitle,
-                    accountImageUrl = accountImageUrl,
-                    onDismiss = animateDismiss,
-                    onSignIn = {
-                        animateDismiss()
-                        onSignIn()
+            AccountMenuContent(
+                isSignedIn = isSignedIn,
+                accountName = accountName,
+                accountSubtitle = accountSubtitle,
+                accountImageUrl = accountImageUrl,
+                onDismiss = animateDismiss,
+                onSignIn = {
+                    animateDismiss()
+                    onSignIn()
+                },
+                onTokenLogin = {
+                    animateDismiss()
+                    onTokenLogin()
+                },
+                onSwitchChannel = {
+                    animateDismiss()
+                    onSwitchChannel()
+                },
+                onNavigateToStatistics =
+                    onNavigateToStatistics?.let { navigate ->
+                        {
+                            animateDismiss()
+                            navigate()
+                        }
                     },
-                    onTokenLogin = {
-                        animateDismiss()
-                        onTokenLogin()
-                    },
-                    onSwitchChannel = {
-                        animateDismiss()
-                        onSwitchChannel()
-                    },
-                    onNavigateToStatistics =
-                        onNavigateToStatistics?.let { navigate ->
-                            {
-                                animateDismiss()
-                                navigate()
-                            }
-                        },
-                    onNavigateToIntegrations = {
-                        animateDismiss()
-                        onNavigateToIntegrations()
-                    },
-                    onNavigateToSettings = {
-                        animateDismiss()
-                        onNavigateToSettings()
-                    },
-                    onNavigateToHistory = onNavigateToHistory,
-                    onLogout = { onLogout(animateDismiss) },
-                    isLoggingOut = isLoggingOut,
-                    showStatistics = showStatistics,
-                    showIntegrations = showIntegrations,
-                    modifier = Modifier.padding(14.dp),
-                    initialFocusRequester = initialFocusRequester,
-                    focusModifier = focusModifier,
-                    afterMenuContent = afterMenuContent,
-                    onClose = animateDismiss,
-                )
-            }
+                onNavigateToIntegrations = {
+                    animateDismiss()
+                    onNavigateToIntegrations()
+                },
+                onNavigateToSettings = {
+                    animateDismiss()
+                    onNavigateToSettings()
+                },
+                onNavigateToHistory = onNavigateToHistory,
+                onLogout = { onLogout(animateDismiss) },
+                isLoggingOut = isLoggingOut,
+                showStatistics = showStatistics,
+                showIntegrations = showIntegrations,
+                modifier = Modifier.padding(14.dp),
+                initialFocusRequester = initialFocusRequester,
+                focusModifier = focusModifier,
+                afterMenuContent = afterMenuContent,
+                onClose = animateDismiss,
+            )
         }
     }
     val dismissRequest = { if (!isLoggingOut) animateDismiss() }
-    if (modal) {
-        Popup(
-            popupPositionProvider = popupPositionProvider,
-            onDismissRequest = dismissRequest,
-            properties = PopupProperties(focusable = true),
-        ) {
-            Box(
-                modifier = Modifier.size(windowWidth, windowHeight),
-                contentAlignment = Alignment.Center,
+    PopupVisibility(isVisible, onHidden = onDismiss) {
+        if (modal) {
+            Popup(
+                popupPositionProvider = popupPositionProvider,
+                onDismissRequest = dismissRequest,
+                properties = PopupProperties(focusable = true),
             ) {
                 Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
-                        .focusProperties { canFocus = false }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = dismissRequest,
-                        ),
-                )
-                menuContent()
+                    modifier = Modifier.size(windowWidth, windowHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                            .focusProperties { canFocus = false }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = dismissRequest,
+                            ),
+                    )
+                    menuContent()
+                }
             }
+        } else {
+            Popup(
+                popupPositionProvider = popupPositionProvider,
+                onDismissRequest = dismissRequest,
+                properties = PopupProperties(focusable = true),
+                content = menuContent,
+            )
         }
-    } else {
-        Popup(
-            popupPositionProvider = popupPositionProvider,
-            onDismissRequest = dismissRequest,
-            properties = PopupProperties(focusable = true),
-            content = menuContent,
-        )
     }
 }
 
@@ -614,7 +586,7 @@ private fun AccountMenuHero(
             IconButton(
                 onClick = onLogout,
                 enabled = !isLoggingOut,
-                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)),
+                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)).navigationPopupSource(),
                 colors = IconButtonDefaults.iconButtonColors(contentColor = colorScheme.error),
                 shapes = IconButtonDefaults.shapes(),
             ) {

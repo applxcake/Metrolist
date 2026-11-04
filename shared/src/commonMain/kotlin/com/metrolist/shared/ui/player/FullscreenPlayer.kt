@@ -115,6 +115,7 @@ import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.utils.formatDuration
@@ -589,7 +590,7 @@ private fun FullscreenControlsOverlay(
                         // Right Actions: More menu
                         IconButton(
                             onClick = onShowPlayerMenu,
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(40.dp).navigationPopupSource(),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(

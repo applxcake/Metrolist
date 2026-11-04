@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,9 +40,11 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.ui.components.DropdownMenuPopup
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import org.jetbrains.compose.resources.stringResource
 
@@ -161,7 +162,11 @@ fun HistoryEntryRow(
             Spacer(Modifier.width(4.dp))
             if (showInlineMenu && !isSelectMode) {
                 Box {
-                    IconButton(onClick = { menuExpanded = true }, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(
+                        modifier = Modifier.navigationPopupSource(),
+                        onClick = { menuExpanded = true },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         Icon(
                             MetrolistIcons.Outlined.MoreVert,
                             contentDescription = stringResource(Res.string.more_options),
@@ -209,7 +214,7 @@ fun HistoryEntryRow(
                 }
             }
             onSongMenu?.takeUnless { isSelectMode }?.let { open ->
-                IconButton(onClick = open, shapes = IconButtonDefaults.shapes()) {
+                IconButton(modifier = Modifier.navigationPopupSource(), onClick = open, shapes = IconButtonDefaults.shapes()) {
                     Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }
             }

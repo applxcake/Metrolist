@@ -100,7 +100,7 @@ fun AccountPopupDialog(
                         // Cap the width so landscape screens don't get an edge-to-edge dialog.
                         .widthIn(max = AccountPopupMaxWidth)
                         .fillMaxWidth()
-                        .popupMotion()
+                        .popupMotion(RoundedCornerShape(28.dp), containerColor = MaterialTheme.colorScheme.surface)
                         .clip(RoundedCornerShape(28.dp)),
                 shape = MaterialTheme.shapes.large,
                 // Same background as the settings screen (colorScheme.surface). Rows inside

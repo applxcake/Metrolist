@@ -75,6 +75,7 @@ import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -264,7 +265,7 @@ internal fun PlayerBottomControls(
                         onShowPlayerMenu()
                     },
                     shape = CircleShape,
-                    modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape),
+                    modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape).navigationPopupSource(),
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,

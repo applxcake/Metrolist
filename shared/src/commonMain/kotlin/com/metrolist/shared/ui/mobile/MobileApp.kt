@@ -204,6 +204,7 @@ import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.navigationPattern
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -807,7 +808,11 @@ fun MobileApp(
                                         }
                                     }
                                     Box {
-                                        IconButton(onClick = { showAccountMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                                        IconButton(
+                                            modifier = Modifier.navigationPopupSource(),
+                                            onClick = { showAccountMenu = true },
+                                            shapes = IconButtonDefaults.shapes(),
+                                        ) {
                                             if (authManager.isLoggedIn && authManager.accountThumbnail.isNotBlank()) {
                                                 AsyncImage(
                                                     url = authManager.accountThumbnail,
@@ -1732,7 +1737,7 @@ fun MobileApp(
                 }
             }
 
-            menuItem?.let { (item, removeFromPlaylist) ->
+            PopupContent(menuItem) { (item, removeFromPlaylist) ->
                 MobileItemMenu(
                     item = item,
                     onError = onSwipeFeedback,

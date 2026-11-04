@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import timber.log.Timber
@@ -76,6 +77,7 @@ private fun Material3MenuItemRow(item: Material3MenuItemData) {
             Modifier
                 .fillMaxWidth()
                 .tvFocusHighlight(ComponentShapes.MenuItemShape)
+                .navigationPopupSource(ComponentShapes.MenuItemShape)
                 .clickable(
                     enabled = item.onClick != null,
                     onClick = {

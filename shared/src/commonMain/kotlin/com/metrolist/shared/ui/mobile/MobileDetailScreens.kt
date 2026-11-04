@@ -70,6 +70,7 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.AboutArtistContent
@@ -211,7 +212,11 @@ internal fun MobileAlbumScreen(
                         if (selection.active) {
                             Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                         } else {
-                            IconButton(onClick = { onSongMenu(song) }, shapes = IconButtonDefaults.shapes()) {
+                            IconButton(
+                                modifier = Modifier.navigationPopupSource(),
+                                onClick = { onSongMenu(song) },
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
@@ -663,7 +668,11 @@ internal fun MobilePlaylistScreen(
                             val occurrenceKey = displayedRows[index].second
                             Checkbox(checked = selection.isSelected(occurrenceKey), onCheckedChange = { selection.toggle(occurrenceKey) })
                         } else {
-                            IconButton(onClick = { onSongMenu(song) }, shapes = IconButtonDefaults.shapes()) {
+                            IconButton(
+                                modifier = Modifier.navigationPopupSource(),
+                                onClick = { onSongMenu(song) },
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                             }
                         }

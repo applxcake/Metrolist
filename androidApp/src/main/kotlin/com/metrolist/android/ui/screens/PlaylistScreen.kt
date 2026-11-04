@@ -161,6 +161,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
@@ -578,7 +579,11 @@ fun PlaylistScreen(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            modifier = Modifier.navigationPopupSource(),
+                            onClick = { showMenu = true },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
                         }
                     },
@@ -749,6 +754,7 @@ fun PlaylistScreen(
                         } else {
                             { song, _ ->
                                 IconButton(
+                                    modifier = Modifier.navigationPopupSource(),
                                     onClick = { if (!reorderMode) selectedSongForMenu = song },
                                     enabled = !reorderMode,
                                     shapes = IconButtonDefaults.shapes(),
@@ -804,7 +810,7 @@ fun PlaylistScreen(
         }
 
         playlistInfo?.let { playlist ->
-            if (showMenu) {
+            PopupVisibility(visible = showMenu) {
                 PlaylistMenu(
                     playlist = playlist,
                     isFavorite = isFavorite,
@@ -1076,7 +1082,7 @@ fun PlaylistScreen(
             )
         }
 
-        if (showAddSongSheet) {
+        PopupVisibility(visible = showAddSongSheet) {
             AddSongSheet(
                 existingSongIds = songs.mapTo(mutableSetOf()) { it.id },
                 onDismiss = { showAddSongSheet = false },
@@ -1086,7 +1092,7 @@ fun PlaylistScreen(
             )
         }
 
-        selectedSongForMenu?.let { song ->
+        PopupContent(selectedSongForMenu) { song ->
             SongMenu(
                 song = song,
                 isLiked = SongLikeState.isLiked(song.id),

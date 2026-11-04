@@ -27,6 +27,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.BrowseContent
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -110,7 +111,7 @@ fun BrowseScreen(
         }
     }
 
-    selectedMenuArtist?.let { artist ->
+    PopupContent(selectedMenuArtist) { artist ->
         ArtistMenu(
             artist = artist,
             onDismiss = { selectedMenuArtist = null },
@@ -125,7 +126,7 @@ fun BrowseScreen(
             },
         )
     }
-    selectedMenuPlaylist?.let { playlist ->
+    PopupContent(selectedMenuPlaylist) { playlist ->
         PlaylistMenu(
             playlist = playlist,
             onDismiss = { selectedMenuPlaylist = null },
@@ -133,7 +134,7 @@ fun BrowseScreen(
             onShuffle = { playerConnection?.playPlaylist(playlist.id, playlist.title, shuffle = true) },
         )
     }
-    selectedMenuAlbum?.let { album ->
+    PopupContent(selectedMenuAlbum) { album ->
         AlbumMenu(
             album = album,
             onDismiss = { selectedMenuAlbum = null },
@@ -158,7 +159,7 @@ fun BrowseScreen(
             onGoToArtist = onNavigateToArtist,
         )
     }
-    selectedMenuSong?.let { song ->
+    PopupContent(selectedMenuSong) { song ->
         SongMenu(
             song = song,
             isLiked = false,

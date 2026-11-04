@@ -159,6 +159,7 @@ import com.metrolist.shared.ui.haptics.HapticType
 import com.metrolist.shared.ui.haptics.rememberHapticManager
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artistNavigationMenuAction
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.Logger
@@ -1518,7 +1519,7 @@ internal fun LandscapePlayerContent(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                     ),
-                                modifier = Modifier.size(if (compactHeight) 36.dp else 40.dp),
+                                modifier = Modifier.size(if (compactHeight) 36.dp else 40.dp).navigationPopupSource(),
                             ) {
                                 Icon(
                                     MetrolistIcons.Default.MoreVert,
@@ -1686,7 +1687,8 @@ internal fun PlayerActionRow(
                         modifier =
                             Modifier
                                 .size(width = 48.dp, height = 40.dp)
-                                .semantics { contentDescription = moreLyricsOptionsDescription },
+                                .semantics { contentDescription = moreLyricsOptionsDescription }
+                                .navigationPopupSource(),
                     ) {
                         Icon(
                             MetrolistIcons.Default.MoreHoriz,
@@ -1697,6 +1699,7 @@ internal fun PlayerActionRow(
                 },
                 menuContent = { menuState ->
                     DropdownMenuItem(
+                        modifier = Modifier.navigationPopupSource(),
                         leadingIcon = { Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null) },
                         text = { Text(moreLyricsOptionsDescription) },
                         onClick = {

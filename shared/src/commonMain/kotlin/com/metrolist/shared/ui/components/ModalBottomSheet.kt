@@ -27,9 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -131,106 +133,128 @@ fun ModalBottomSheet(
     val visible = isVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
     val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
     val scale by animateFloatAsState(if (visible) 1f else 0.8f, MaterialTheme.motionScheme.fastSpatialSpec())
-    ModalSheetDialog(onDismissRequest = dismiss, properties = properties, contentColor = contentColor) {
-        CompositionLocalProvider(LocalDensity provides density) {
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha))
-                        .semantics { contentDescription = dismissLabel }
-                        .then(
-                            if (properties.shouldDismissOnClickOutside) {
-                                Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = dismiss,
-                                )
-                            } else {
-                                Modifier
-                            },
-                        ),
-                )
-                // Insets are independent of the sheet offset, so expanding cannot remeasure its anchors.
-                Layout(
-                    modifier =
-                        Modifier.fillMaxSize().windowInsetsPadding(
-                            contentWindowInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                        ),
-                    content = {
-                        Surface(
-                            modifier =
-                                modifier
-                                    .graphicsLayer {
-                                        alpha = scrimAlpha.coerceIn(0f, 1f)
-                                        scaleX = if (visible) scale else 1f
-                                        scaleY = if (visible) scale else 1f
-                                    }.widthIn(max = sheetMaxWidth)
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (gesturesEnabled) {
-                                            Modifier
-                                                .nestedScroll(nestedScrollConnection)
-                                                .mouseWheelScroll(horizontal = false) { delta ->
-                                                    sheetState.scrollWheelBy(delta, scope) { onDismiss.value() }
-                                                }.draggable(
-                                                    state = sheetState,
-                                                    orientation = Orientation.Vertical,
-                                                    startDragImmediately = sheetState.isAnimationRunning,
-                                                    onDragStopped = { velocity ->
-                                                        sheetState.settle(velocity)
-                                                        if (!sheetState.isVisible) onDismiss.value()
-                                                    },
-                                                )
-                                        } else {
-                                            Modifier
+    PopupSourceProvider { sourced ->
+        var restingValue by remember { mutableStateOf(SheetValue.PartiallyExpanded) }
+        val anchors = sheetState.anchorsState.anchors
+        val target = sheetState.anchorsState.targetValue
+        if (target != SheetValue.Hidden) restingValue = target
+        val restingOffset =
+            anchors.positionOf(restingValue).takeIf { it.isFinite() }
+                ?: anchors.positionOf(SheetValue.Expanded)
+        val hiddenOffset = anchors.positionOf(SheetValue.Hidden)
+        val boundsProgress =
+            if (sourced && restingOffset.isFinite() && hiddenOffset > restingOffset) {
+                ((hiddenOffset - sheetState.offset) / (hiddenOffset - restingOffset)).coerceIn(0f, 1f)
+            } else {
+                null
+            }
+        ModalSheetDialog(onDismissRequest = dismiss, properties = properties, contentColor = contentColor) {
+            CompositionLocalProvider(LocalDensity provides density) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha))
+                            .semantics { contentDescription = dismissLabel }
+                            .then(
+                                if (properties.shouldDismissOnClickOutside) {
+                                    Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = dismiss,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                    // Insets are independent of the sheet offset, so expanding cannot remeasure its anchors.
+                    Layout(
+                        modifier =
+                            Modifier.fillMaxSize().windowInsetsPadding(
+                                contentWindowInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                            ),
+                        content = {
+                            Surface(
+                                modifier =
+                                    modifier
+                                        .popupMotion(
+                                            shape,
+                                            boundsProgress = boundsProgress,
+                                            interactive = visible,
+                                            containerColor = containerColor,
+                                        ).graphicsLayer {
+                                            alpha = scrimAlpha.coerceIn(0f, 1f)
+                                            scaleX = if (!sourced && visible) scale else 1f
+                                            scaleY = if (!sourced && visible) scale else 1f
+                                        }.widthIn(max = sheetMaxWidth)
+                                        .fillMaxWidth()
+                                        .then(
+                                            if (gesturesEnabled) {
+                                                Modifier
+                                                    .nestedScroll(nestedScrollConnection)
+                                                    .mouseWheelScroll(horizontal = false) { delta ->
+                                                        sheetState.scrollWheelBy(delta, scope) { onDismiss.value() }
+                                                    }.draggable(
+                                                        state = sheetState,
+                                                        orientation = Orientation.Vertical,
+                                                        startDragImmediately = sheetState.isAnimationRunning,
+                                                        onDragStopped = { velocity ->
+                                                            sheetState.settle(velocity)
+                                                            if (!sheetState.isVisible) onDismiss.value()
+                                                        },
+                                                    )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ).semantics {
+                                            isTraversalGroup = true
+                                            paneTitle = sheetLabel
+                                            dismiss {
+                                                dismiss()
+                                                true
+                                            }
+                                            expand {
+                                                scope.launch { sheetState.expand() }
+                                                true
+                                            }
+                                            collapse {
+                                                scope.launch { sheetState.show() }
+                                                true
+                                            }
                                         },
-                                    ).semantics {
-                                        isTraversalGroup = true
-                                        paneTitle = sheetLabel
-                                        dismiss {
-                                            dismiss()
-                                            true
-                                        }
-                                        expand {
-                                            scope.launch { sheetState.expand() }
-                                            true
-                                        }
-                                        collapse {
-                                            scope.launch { sheetState.show() }
-                                            true
-                                        }
-                                    },
-                            shape = shape,
-                            color = containerColor,
-                            contentColor = contentColor,
-                            tonalElevation = tonalElevation,
-                        ) {
-                            Column(Modifier.windowInsetsPadding(contentWindowInsets().only(WindowInsetsSides.Bottom))) {
-                                if (dragHandle != null) {
-                                    val expanded = sheetState.anchorsState.settledValue == SheetValue.Expanded
-                                    Box(
-                                        Modifier.fillMaxWidth().clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClickLabel = if (expanded) dismissLabel else expandLabel,
+                                shape = shape,
+                                color = containerColor,
+                                contentColor = contentColor,
+                                tonalElevation = tonalElevation,
+                            ) {
+                                Column(Modifier.windowInsetsPadding(contentWindowInsets().only(WindowInsetsSides.Bottom))) {
+                                    if (dragHandle != null) {
+                                        val expanded = sheetState.anchorsState.settledValue == SheetValue.Expanded
+                                        Box(
+                                            Modifier.fillMaxWidth().clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClickLabel = if (expanded) dismissLabel else expandLabel,
+                                            ) {
+                                                if (expanded) dismiss() else scope.launch { sheetState.expand() }
+                                            },
+                                            contentAlignment = Alignment.Center,
                                         ) {
-                                            if (expanded) dismiss() else scope.launch { sheetState.expand() }
-                                        },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        dragHandle()
+                                            dragHandle()
+                                        }
                                     }
+                                    content()
                                 }
-                                content()
                             }
+                        },
+                    ) { measurables, constraints ->
+                        val sheet = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        sheetState.updateBounds(constraints.maxHeight.toFloat(), sheet.height.toFloat())
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            val y = if (sourced && restingOffset.isFinite()) restingOffset else sheetState.offset
+                            sheet.placeRelative((constraints.maxWidth - sheet.width) / 2, y.roundToInt())
                         }
-                    },
-                ) { measurables, constraints ->
-                    val sheet = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
-                    sheetState.updateBounds(constraints.maxHeight.toFloat(), sheet.height.toFloat())
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        sheet.placeRelative((constraints.maxWidth - sheet.width) / 2, sheetState.offset.roundToInt())
                     }
                 }
             }

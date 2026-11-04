@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.player.PlayerGradientBackground
 import com.metrolist.shared.ui.theme.getGradientColors
 import org.jetbrains.compose.resources.stringResource
@@ -167,7 +168,7 @@ internal fun DesktopLyricsContent(
                             Box {
                                 IconButton(
                                     onClick = { showLyricsMenu = !showLyricsMenu },
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(36.dp).navigationPopupSource(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(

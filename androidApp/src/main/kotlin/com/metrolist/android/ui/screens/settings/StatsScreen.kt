@@ -27,6 +27,7 @@ import com.metrolist.shared.generated.resources.statistics_play_count_duration
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.StatisticsDetail
 import com.metrolist.shared.ui.screens.StatisticsDetailScreen
 import com.metrolist.shared.ui.screens.StatisticsItem
@@ -185,7 +186,7 @@ private fun playCountDuration(
 private fun rememberStatisticsSongMenu(songs: Map<String, SongItem>): (StatisticsItem) -> Unit {
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     val player = LocalPlayerConnection.current
-    menuSong?.let { song ->
+    PopupContent(menuSong) { song ->
         SongMenu(
             song = song,
             isLiked = SongLikeState.isLiked(song.id),
