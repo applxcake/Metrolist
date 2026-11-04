@@ -40,6 +40,12 @@ Back, More and cover editing keep their existing positions. Like and Remove from
 Download, download progress, removal, editing and other collection actions remain in the existing menus. Collection margins remain 16 dp in single-column layouts and 24 dp at the outer edges of the wide layout. Background loading stays top-centered without shifting the header or tracks.
 
 
+## Selection toolbar
+
+Song selection uses the shared `SelectionToolbar` and Material 3 `FlexibleBottomAppBar` on Android, desktop and the shared mobile host. The toolbar docks above the player and navigation area. It reserves space below the content and enters and exits with the theme's spatial and effects motion specs. The screen header stays visible.
+
+Play, Play next, Add to playlist, Download and removal appear when the host supplies them. Add to queue, Shuffle and Like stay in overflow. Narrow panes move primary actions into overflow without changing their order. Close and Select all remain beside the selection count, including with no selected songs. Guest playback restrictions, download progress and removal confirmations still use the existing action callbacks. History keeps its deletion-only actions. Queue keeps its occurrence-based selection, play and removal rules, and TV keeps its remote-control menu.
+
 ## Verification
 
 `MediaMenuPlaybackActionsTest` covers ordered album/playlist playback, artist shuffle behavior, shuffled duplicate occurrences, queue insertion, empty loads, failures and cancellation. It exercises handlers without a UI harness.
@@ -49,3 +55,5 @@ Build Android and desktop and run shared and Android backend tests using the rep
 For desktop placement, open artist header overflow buttons, song and video row menus, and artwork-card right-click menus, including the latest-release card. Repeat after scrolling, with the navigation sidebar visible, and at different display scales. Check search results and playlist and podcast headers too; menus should start at the clicked position and stay inside the window.
 
 For collection headers, check Liked Music, an empty playlist, a remote playlist, an editable playlist and an album at phone, medium and two-pane widths. Album and playlist playback actions must appear below the header metadata, with Shuffle first and no playback FABs. Confirm that Add song still works with the player and navigation visible. On desktop, open the queue and lyrics panels and check that the buttons remain inside the content pane. Play all and Shuffle must use the current collection and preserve the existing search and sort behavior. Toggle Like in a remote playlist header, then open the menu to verify its state. Repeat through the top-bar menu and desktop header right-click menu, and check error feedback on a failed save. Verify Add song on editable playlists, including empty ones, and preserve cover editing. Repeat with a long Shuffle translation, large fonts, RTL, search, reordering and selection mode. Back and More must remain available after scrolling.
+
+For selection, check playlists with duplicate songs, albums, Liked Music, Downloads, Cache, History and Queue on Android and desktop. Enter selection, deselect every row, select all, invoke each available bulk action and close. Check removal cancellation and failures. Resize with the toolbar and overflow open, including a narrow queue pane. The final row must scroll above the dock, and the dock must stay above the mini-player, app navigation and system insets. Repeat with playback dismissed, long translations, large fonts, RTL and system animations disabled. Check TalkBack names, desktop Tab activation, Escape, existing playback shortcuts and keyboard queue reordering. The maintainer verifies devices; shared iOS rendering needs a Mac or device.

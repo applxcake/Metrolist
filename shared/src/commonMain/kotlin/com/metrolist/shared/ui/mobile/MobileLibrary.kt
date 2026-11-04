@@ -780,58 +780,57 @@ internal fun MobileSongCollectionScreen(
                     }
                 },
                 onTrackLongClick = { song -> selection.begin(key(song)) },
+                selectionActive = selection.active,
                 selectionControls = {
-                    if (selection.active) {
-                        SongSelectionControls(
-                            selectedCount = selectedSongs.size,
-                            selectedSongs = selectedSongs,
-                            onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
-                            onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
-                            allSelected = selection.allSelected(displayedKeys),
-                            onDone = selection::exit,
-                            onSelectAll = { selection.toggleAll(displayedKeys) },
-                            onPlayNext = { playbackController.playNext(selectedSongs) },
-                            onAddToQueue = { playbackController.addToQueue(selectedSongs) },
-                            onDownload = { onDownload(selectedSongs) },
-                            onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
-                            onRemove =
-                                when {
-                                    isLikedCollection -> {
-                                        { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
-                                    }
+                    SongSelectionControls(
+                        selectedCount = selectedSongs.size,
+                        selectedSongs = selectedSongs,
+                        onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
+                        allSelected = selection.allSelected(displayedKeys),
+                        onDone = selection::exit,
+                        onSelectAll = { selection.toggleAll(displayedKeys) },
+                        onPlayNext = { playbackController.playNext(selectedSongs) },
+                        onAddToQueue = { playbackController.addToQueue(selectedSongs) },
+                        onDownload = { onDownload(selectedSongs) },
+                        onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                        onRemove =
+                            when {
+                                isLikedCollection -> {
+                                    { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
+                                }
 
-                                    localPlaylistId != null -> {
-                                        {
-                                            val keys = selectedSongs.mapTo(mutableSetOf(), ::key)
-                                            val mappings = playlistEntries.filter { key(it.first) in keys }.map { it.second }
-                                            selection.exit()
-                                            scope.launch {
-                                                for (mapping in mappings) {
-                                                    if (removeSongFromLocalPlaylist(database, mapping).isFailure) {
-                                                        loadError = true
-                                                        break
-                                                    }
+                                localPlaylistId != null -> {
+                                    {
+                                        val keys = selectedSongs.mapTo(mutableSetOf(), ::key)
+                                        val mappings = playlistEntries.filter { key(it.first) in keys }.map { it.second }
+                                        selection.exit()
+                                        scope.launch {
+                                            for (mapping in mappings) {
+                                                if (removeSongFromLocalPlaylist(database, mapping).isFailure) {
+                                                    loadError = true
+                                                    break
                                                 }
                                             }
                                         }
                                     }
+                                }
 
-                                    type == "downloaded" -> {
-                                        { confirmRemoveSelected = true }
-                                    }
+                                type == "downloaded" -> {
+                                    { confirmRemoveSelected = true }
+                                }
 
-                                    else -> {
-                                        null
-                                    }
-                                },
-                            removeLabel =
-                                if (type == "downloaded") {
-                                    stringResource(Res.string.remove_selected_count, selectedSongs.size)
-                                } else {
+                                else -> {
                                     null
-                                },
-                        )
-                    }
+                                }
+                            },
+                        removeLabel =
+                            if (type == "downloaded") {
+                                stringResource(Res.string.remove_selected_count, selectedSongs.size)
+                            } else {
+                                null
+                            },
+                    )
                 },
                 trackTrailingContent = { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

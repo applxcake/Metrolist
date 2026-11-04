@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
@@ -106,14 +107,14 @@ import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
 import com.metrolist.shared.ui.components.HistoryEntryRow
 import com.metrolist.shared.ui.components.HistoryFilterBar
 import com.metrolist.shared.ui.components.HistoryFilterBarText
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.menu.SongSelectionMenuSheet
-import com.metrolist.shared.ui.menu.historySelectionMenuModel
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.selection.SelectionTopBar
+import com.metrolist.shared.ui.selection.SelectionToolbar
+import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.theme.MdSpacing
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -155,6 +156,7 @@ fun HistoryContent(
     onNavigateBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    selectionBottomPadding: Dp = contentPadding.calculateBottomPadding(),
     canRefresh: Boolean = true,
     onSongMenu: ((HistoryEntryUi) -> Unit)? = null,
     showInlineEntryMenu: Boolean = true,
@@ -164,7 +166,6 @@ fun HistoryContent(
     var deletingEntry by remember { mutableStateOf<HistoryEntryUi?>(null) }
     var showBulkDelete by remember { mutableStateOf(false) }
     var isSelectMode by remember { mutableStateOf(false) }
-    var showSelectionMenu by remember { mutableStateOf(false) }
     var nowMs by remember { mutableStateOf(currentTimeMillis()) }
     val displayedIds = remember(displayedEntries) { displayedEntries.mapTo(mutableSetOf()) { it.id } }
     val showFullScreenState = entries.isEmpty() && query.isEmpty()
@@ -200,20 +201,7 @@ fun HistoryContent(
     }
 
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        if (isSelectMode) {
-            SelectionTopBar(
-                count = selectedIds.size,
-                allSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                onClose = {
-                    isSelectMode = false
-                    if (selectedIds.isNotEmpty()) onSelectAll(emptySet())
-                },
-                onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
-                onMore = { showSelectionMenu = true },
-                moreEnabled = true,
-                showClose = false,
-            )
-        } else if (onNavigateBack != null) {
+        if (onNavigateBack != null) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -415,6 +403,27 @@ fun HistoryContent(
             }
         }
 
+        SelectionToolbarVisibility(isSelectMode, selectionBottomPadding) {
+            SelectionToolbar(
+                count = selectedIds.size,
+                allSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
+                onClose = {
+                    isSelectMode = false
+                    onSelectAll(emptySet())
+                },
+                onSelectAll = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
+                primaryActions =
+                    listOf(
+                        PlayerMenuAction(
+                            icon = MetrolistIcons.Outlined.Delete,
+                            title = stringResource(Res.string.delete_selected_count, selectedIds.size),
+                            enabled = !isDeleting,
+                            onClick = { showBulkDelete = true },
+                        ),
+                    ),
+            )
+        }
+
         PopupContent(editingEntry) { entry ->
             EditHistoryDialog(
                 entry = entry,
@@ -434,26 +443,6 @@ fun HistoryContent(
                     deletingEntry = null
                     onDelete(entry, it)
                 },
-            )
-        }
-        if (showSelectionMenu && isSelectMode) {
-            val deleteLabel = stringResource(Res.string.delete_selected_count, selectedIds.size)
-            SongSelectionMenuSheet(
-                model =
-                    historySelectionMenuModel(
-                        count = selectedIds.size,
-                        deleteLabel = deleteLabel,
-                        allDisplayedSelected = displayedIds.isNotEmpty() && displayedIds.all(selectedIds::contains),
-                        onDismiss = { showSelectionMenu = false },
-                        onToggleDisplayedSelection = { onSelectAll(toggleDisplayedHistorySelection(selectedIds, displayedIds)) },
-                        onCancel = {
-                            showSelectionMenu = false
-                            isSelectMode = false
-                            onSelectAll(emptySet())
-                        },
-                        onDelete = { showBulkDelete = true },
-                    ),
-                onDismiss = { showSelectionMenu = false },
             )
         }
         PopupVisibility(visible = showBulkDelete) {

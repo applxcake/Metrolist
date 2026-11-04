@@ -183,30 +183,26 @@ internal fun MobileAlbumScreen(
                     }
                 },
                 onTrackLongClick = { song -> selection.begin(song.id) },
-                selectionControls =
-                    if (selection.active) {
-                        {
-                            val selectedSongs = page.songs.filter { selection.isSelected(it.id) }
-                            val allIds = page.songs.mapTo(mutableSetOf()) { it.id }
-                            SongSelectionControls(
-                                selectedCount = selectedSongs.size,
-                                selectedSongs = selectedSongs,
-                                onPlay = { playbackController.playQueue(selectedSongs) },
-                                onShuffle = {
-                                    playbackController.playQueue(selectedSongs.shuffled())
-                                },
-                                allSelected = selection.allSelected(allIds),
-                                onDone = selection::exit,
-                                onSelectAll = { selection.toggleAll(allIds) },
-                                onPlayNext = { playbackController.playNext(selectedSongs) },
-                                onAddToQueue = { playbackController.addToQueue(selectedSongs) },
-                                onDownload = { onDownload(selectedSongs) },
-                                onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
-                            )
-                        }
-                    } else {
-                        null
-                    },
+                selectionActive = selection.active,
+                selectionControls = {
+                    val selectedSongs = page.songs.filter { selection.isSelected(it.id) }
+                    val allIds = page.songs.mapTo(mutableSetOf()) { it.id }
+                    SongSelectionControls(
+                        selectedCount = selectedSongs.size,
+                        selectedSongs = selectedSongs,
+                        onPlay = { playbackController.playQueue(selectedSongs) },
+                        onShuffle = {
+                            playbackController.playQueue(selectedSongs.shuffled())
+                        },
+                        allSelected = selection.allSelected(allIds),
+                        onDone = selection::exit,
+                        onSelectAll = { selection.toggleAll(allIds) },
+                        onPlayNext = { playbackController.playNext(selectedSongs) },
+                        onAddToQueue = { playbackController.addToQueue(selectedSongs) },
+                        onDownload = { onDownload(selectedSongs) },
+                        onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                    )
+                },
                 trackTrailingContent = { song, _ ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (selection.active) {
@@ -619,48 +615,47 @@ internal fun MobilePlaylistScreen(
                     }
                 },
                 onTrackLongClick = { song -> selection.begin(key(song)) },
+                selectionActive = selection.active,
                 selectionControls = {
-                    if (selection.active) {
-                        SongSelectionControls(
-                            selectedCount = selectedSongs.size,
-                            selectedSongs = selectedSongs,
-                            onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
-                            onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
-                            allSelected = selection.allSelected(displayedKeys),
-                            onDone = selection::exit,
-                            onSelectAll = {
-                                loadRemaining { complete ->
-                                    selection.toggleAll(
-                                        complete.playlistSearchIndices(selectionQuery).mapTo(mutableSetOf()) { index ->
-                                            complete[index].playlistOccurrenceKey(index)
-                                        },
-                                    )
-                                }
-                            },
-                            onPlayNext = { playbackController.playNext(selectedSongs) },
-                            onAddToQueue = { playbackController.addToQueue(selectedSongs) },
-                            onDownload = { onDownload(selectedSongs) },
-                            onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
-                            onRemove =
-                                if (playlist.isEditable) {
-                                    {
-                                        scope.launch {
-                                            removeSongsFromStoredPlaylist(
-                                                database,
-                                                GlobalYouTubeRepository.instance,
-                                                playlistId,
-                                                selectedSongs,
-                                            ).onSuccess {
-                                                selection.exit()
-                                                reloadKey++
-                                            }.onFailure { loadError = errorText }
-                                        }
+                    SongSelectionControls(
+                        selectedCount = selectedSongs.size,
+                        selectedSongs = selectedSongs,
+                        onPlay = { selectedSongs.firstOrNull()?.let { playbackController.play(it, selectedSongs) } },
+                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playbackController.play(it, s) } } },
+                        allSelected = selection.allSelected(displayedKeys),
+                        onDone = selection::exit,
+                        onSelectAll = {
+                            loadRemaining { complete ->
+                                selection.toggleAll(
+                                    complete.playlistSearchIndices(selectionQuery).mapTo(mutableSetOf()) { index ->
+                                        complete[index].playlistOccurrenceKey(index)
+                                    },
+                                )
+                            }
+                        },
+                        onPlayNext = { playbackController.playNext(selectedSongs) },
+                        onAddToQueue = { playbackController.addToQueue(selectedSongs) },
+                        onDownload = { onDownload(selectedSongs) },
+                        onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                        onRemove =
+                            if (playlist.isEditable) {
+                                {
+                                    scope.launch {
+                                        removeSongsFromStoredPlaylist(
+                                            database,
+                                            GlobalYouTubeRepository.instance,
+                                            playlistId,
+                                            selectedSongs,
+                                        ).onSuccess {
+                                            selection.exit()
+                                            reloadKey++
+                                        }.onFailure { loadError = errorText }
                                     }
-                                } else {
-                                    null
-                                },
-                        )
-                    }
+                                }
+                            } else {
+                                null
+                            },
+                    )
                 },
                 trackTrailingContent = { song, index ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

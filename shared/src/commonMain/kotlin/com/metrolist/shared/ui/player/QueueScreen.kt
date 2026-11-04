@@ -117,6 +117,7 @@ import com.metrolist.shared.generated.resources.lock_queue
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.n_selected
 import com.metrolist.shared.generated.resources.pause_track_by_artist
+import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_track_by_artist
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.queue_current_paused
@@ -144,6 +145,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.ReorderMenu
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.squareArtworkSlot
@@ -155,6 +157,8 @@ import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.selection.SelectionToolbar
+import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.queueVerticalBlur
@@ -429,6 +433,58 @@ fun QueueScreen(
                     modifier = Modifier.padding(bottom = navigationBarBottomPadding + 84.dp),
                 )
             },
+            bottomBar = {
+                SelectionToolbarVisibility(!isTv && hasSelection) {
+                    val firstSelected = state.tracks.firstOrNull { it.entryKey in state.selectedEntryKeys }
+                    val selectableKeys = state.tracks.filterNot { it.isSuggested }.map { it.entryKey }
+                    SelectionToolbar(
+                        count = state.selectedEntryKeys.size,
+                        allSelected = selectableKeys.isNotEmpty() && state.selectedEntryKeys.containsAll(selectableKeys),
+                        onClose = { onEvent(QueueEvent.ClearSelection) },
+                        onSelectAll = {
+                            onEvent(
+                                if (selectableKeys.isNotEmpty() && state.selectedEntryKeys.containsAll(selectableKeys)) {
+                                    QueueEvent.ClearSelection
+                                } else {
+                                    QueueEvent.SelectAll
+                                },
+                            )
+                        },
+                        primaryActions =
+                            listOfNotNull(
+                                firstSelected?.takeIf { canControlPlayback }?.let { track ->
+                                    PlayerMenuAction(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play)) {
+                                        onEvent(QueueEvent.PlayTrack(track.entryKey))
+                                    }
+                                },
+                                PlayerMenuAction(
+                                    MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                    stringResource(Res.string.add_to_playlist),
+                                ) {
+                                    onEvent(QueueEvent.AddSelectedToPlaylist)
+                                },
+                                PlayerMenuAction(MetrolistIcons.Outlined.Download, stringResource(Res.string.action_download)) {
+                                    onEvent(QueueEvent.DownloadSelected)
+                                },
+                                PlayerMenuAction(
+                                    MetrolistIcons.Outlined.Delete,
+                                    stringResource(Res.string.delete),
+                                    enabled =
+                                        canControlPlayback &&
+                                            allTracks.any {
+                                                it.canRemove && it.entryKey in state.selectedEntryKeys
+                                            },
+                                ) { onEvent(QueueEvent.DeleteSelected) },
+                            ),
+                        overflowActions =
+                            listOf(
+                                PlayerMenuAction(MetrolistIcons.Rounded.FavoriteBorder, stringResource(Res.string.action_like)) {
+                                    onEvent(QueueEvent.LikeSelected)
+                                },
+                            ),
+                    )
+                }
+            },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             modifier =
                 Modifier
@@ -445,7 +501,7 @@ fun QueueScreen(
                 PlaylistHeader(
                     playlist = state.playlist,
                     isQueueLoading = state.isQueueLoading,
-                    selectedCount = state.selectedEntryKeys.size,
+                    selectedCount = if (isTv) state.selectedEntryKeys.size else 0,
                     allSelected =
                         state.tracks.map { it.entryKey }.filter { it >= 0 }.let { keys ->
                             keys.isNotEmpty() && state.selectedEntryKeys.containsAll(keys)
@@ -546,7 +602,7 @@ fun QueueScreen(
                     val listModifier =
                         baseListModifier.queueVerticalBlur(
                             blurHeight = 95.dp + navigationBarBottomPadding,
-                            enabled = !isTv,
+                            enabled = !isTv && !hasSelection,
                         )
 
                     DragScrollableColumn(
@@ -570,7 +626,7 @@ fun QueueScreen(
                         contentPadding =
                             PaddingValues(
                                 top = 4.dp,
-                                bottom = (if (isTv) 8.dp else 90.dp) + navigationBarBottomPadding,
+                                bottom = if (!isTv && hasSelection) 8.dp else (if (isTv) 8.dp else 90.dp) + navigationBarBottomPadding,
                             ),
                     ) {
                         if (state.tracks.isNotEmpty()) {
@@ -829,67 +885,6 @@ fun QueueScreen(
                         .padding(bottom = navigationBarBottomPadding + 6.dp)
                         .focusGroup(),
             )
-        }
-
-        AnimatedVisibility(
-            visible = !isTv && hasSelection,
-            enter = fadeIn(tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = navigationBarBottomPadding + 6.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                tonalElevation = 6.dp,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { onEvent(QueueEvent.AddSelectedToPlaylist) }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist))
-                    }
-                    IconButton(
-                        onClick = { onEvent(QueueEvent.DeleteSelected) },
-                        enabled = canControlPlayback && allTracks.any { it.canRemove && it.entryKey in state.selectedEntryKeys },
-                        modifier = Modifier.size(48.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.Delete,
-                            contentDescription = stringResource(Res.string.delete),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onEvent(QueueEvent.DownloadSelected) },
-                        modifier = Modifier.size(48.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.Download,
-                            contentDescription = stringResource(Res.string.action_download),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onEvent(QueueEvent.LikeSelected) },
-                        modifier = Modifier.size(48.dp),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.FavoriteBorder,
-                            contentDescription = stringResource(Res.string.action_like),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
-            }
         }
     }
 }

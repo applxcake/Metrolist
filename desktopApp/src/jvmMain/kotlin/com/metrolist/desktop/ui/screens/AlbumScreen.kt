@@ -179,30 +179,26 @@ fun AlbumScreen(
                 if (selection.active) selection.toggle(song.id) else PlayerState.playTrack(song, queue)
             },
             onTrackLongClick = { song -> selection.begin(song.id) },
-            selectionControls =
-                if (selection.active) {
-                    {
-                        val selectedSongs = songs.filter { selection.isSelected(it.id) }
-                        val displayedIds = displayedSongs.mapTo(mutableSetOf()) { it.id }
-                        SongSelectionControls(
-                            selectedCount = selectedSongs.size,
-                            selectedSongs = selectedSongs,
-                            onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
-                            onShuffle = {
-                                selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } }
-                            },
-                            allSelected = selection.allSelected(displayedIds),
-                            onDone = selection::exit,
-                            onSelectAll = { selection.toggleAll(displayedIds) },
-                            onPlayNext = { PlayerState.playNext(selectedSongs) },
-                            onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
-                            onDownload = { DownloadManager.downloadAll(selectedSongs) },
-                            onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
-                        )
-                    }
-                } else {
-                    null
-                },
+            selectionActive = selection.active,
+            selectionControls = {
+                val selectedSongs = songs.filter { selection.isSelected(it.id) }
+                val displayedIds = displayedSongs.mapTo(mutableSetOf()) { it.id }
+                SongSelectionControls(
+                    selectedCount = selectedSongs.size,
+                    selectedSongs = selectedSongs,
+                    onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                    onShuffle = {
+                        selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } }
+                    },
+                    allSelected = selection.allSelected(displayedIds),
+                    onDone = selection::exit,
+                    onSelectAll = { selection.toggleAll(displayedIds) },
+                    onPlayNext = { PlayerState.playNext(selectedSongs) },
+                    onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
+                    onDownload = { DownloadManager.downloadAll(selectedSongs) },
+                    onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
+                )
+            },
             trackTrailingContent = { song, _ ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selection.active) {
@@ -226,6 +222,7 @@ fun AlbumScreen(
                 songMenu.open()
             },
             listState = listState,
+            selectionBottomPadding = 0.dp,
             contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
             currentSongId = PlayerState.currentTrack?.id,
             isPlaying = PlayerState.isPlaying,

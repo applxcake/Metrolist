@@ -89,6 +89,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.AlbumContent
 import com.metrolist.shared.ui.screens.albumContentText
+import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -220,6 +221,7 @@ fun AlbumScreen(
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val selectionBar: @Composable () -> Unit = {
         val selectedSongs = songs.filter { selection.isSelected(it.id) }
         val allIds = songs.mapTo(mutableSetOf()) { it.id }
@@ -245,47 +247,45 @@ fun AlbumScreen(
         modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            SelectionToolbarVisibility(selection.active, miniPlayerInset) { selectionBar() }
+        },
         topBar = {
-            if (selection.active) {
-                selectionBar()
-            } else {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = albumInfo?.title ?: "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+            TopAppBar(
+                title = {
+                    Text(
+                        text = albumInfo?.title ?: "",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            modifier = Modifier.navigationPopupSource(),
-                            onClick = { showMenu = true },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+                    }
+                },
+                actions = {
+                    IconButton(
+                        modifier = Modifier.navigationPopupSource(),
+                        onClick = { showMenu = true },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
         },
     ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
             when {
                 isLoading && albumInfo == null && preview == null -> {
                     CollectionLoadingPlaceholder(

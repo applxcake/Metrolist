@@ -502,37 +502,36 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             },
+            selectionActive = selection.active,
             selectionControls = {
-                if (selection.active) {
-                    val displayedKeys = displayedSongs.map(::occurrenceKey)
-                    SongSelectionControls(
-                        selectedCount = selectedSongs.size,
-                        selectedSongs = selectedSongs,
-                        onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
-                        onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } } },
-                        allSelected = selection.allSelected(displayedKeys),
-                        onDone = selection::exit,
-                        onSelectAll = { selection.toggleAll(displayedKeys) },
-                        onPlayNext = { PlayerState.playNext(selectedSongs) },
-                        onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
-                        onDownload = { DownloadManager.downloadAll(selectedSongs) },
-                        onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
-                        onRemove =
-                            if (isEditable) {
-                                {
-                                    if (!removingSongs) {
-                                        removingSongs = true
-                                        PlaylistAlbumState.removeSongs(selectedSongs) { result ->
-                                            removingSongs = false
-                                            if (result.isSuccess) selection.exit()
-                                        }
+                val displayedKeys = displayedSongs.map(::occurrenceKey)
+                SongSelectionControls(
+                    selectedCount = selectedSongs.size,
+                    selectedSongs = selectedSongs,
+                    onPlay = { selectedSongs.firstOrNull()?.let { PlayerState.playTrack(it, selectedSongs) } },
+                    onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { PlayerState.playTrack(it, s) } } },
+                    allSelected = selection.allSelected(displayedKeys),
+                    onDone = selection::exit,
+                    onSelectAll = { selection.toggleAll(displayedKeys) },
+                    onPlayNext = { PlayerState.playNext(selectedSongs) },
+                    onAddToQueue = { PlayerState.addToQueue(selectedSongs) },
+                    onDownload = { DownloadManager.downloadAll(selectedSongs) },
+                    onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
+                    onRemove =
+                        if (isEditable) {
+                            {
+                                if (!removingSongs) {
+                                    removingSongs = true
+                                    PlaylistAlbumState.removeSongs(selectedSongs) { result ->
+                                        removingSongs = false
+                                        if (result.isSuccess) selection.exit()
                                     }
                                 }
-                            } else {
-                                null
-                            },
-                    )
-                }
+                            }
+                        } else {
+                            null
+                        },
+                )
             },
         )
 

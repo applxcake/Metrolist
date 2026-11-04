@@ -62,6 +62,7 @@ import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.selection.SelectionToolbarLayout
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -111,6 +112,7 @@ fun PlaylistContent(
     onArtistClick: ((String) -> Unit)? = null,
     header: @Composable (() -> Unit)? = null,
     orderControls: @Composable (() -> Unit)? = null,
+    selectionActive: Boolean = false,
     selectionControls: @Composable (() -> Unit)? = null,
     emptyContent: @Composable (() -> Unit)? = null,
     reorderMode: Boolean = false,
@@ -192,7 +194,12 @@ fun PlaylistContent(
     val onAddToLibrary = onFavorite.takeUnless { playlist?.isEditable == true || playlist?.isLocal == true }
     val layoutDirection = LocalLayoutDirection.current
 
-    Box(modifier = modifier.fillMaxSize()) {
+    SelectionToolbarLayout(
+        modifier = modifier.fillMaxSize(),
+        visible = selectionActive && selectionControls != null,
+        bottomPadding = contentPadding.calculateBottomPadding(),
+        toolbar = { selectionControls?.invoke() },
+    ) {
         CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
@@ -597,7 +604,7 @@ fun PlaylistContent(
                 label = stringResource(Res.string.add_a_song),
                 onClick = onAddSong,
                 state = rememberScrollingFabState(listState),
-                visible = !isSearchOpen,
+                visible = !isSearchOpen && !selectionActive,
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -612,10 +619,6 @@ fun PlaylistContent(
             ContainedLoadingIndicator(
                 Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding()),
             )
-        }
-        // Selection replaces the screen's top bar so X, select-all and the menu look the same everywhere.
-        selectionControls?.let { bar ->
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
         }
     }
 }
