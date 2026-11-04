@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -33,10 +34,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.constants.GridThumbnailHeight
+import com.metrolist.shared.constants.GridTileSpacing
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
+import com.metrolist.shared.constants.speedDialLayout
+import com.metrolist.shared.constants.thumbnailHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.loading
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
@@ -44,7 +50,10 @@ private val ChipWidths = listOf(72.dp, 96.dp, 64.dp, 88.dp, 76.dp, 104.dp, 68.dp
 
 /** Home skeleton shown before any cached or fetched page exists; mirrors the chip row, speed dial and shelves. */
 @Composable
-fun HomeLoadingPlaceholder(modifier: Modifier = Modifier) {
+fun HomeLoadingPlaceholder(
+    modifier: Modifier = Modifier,
+    isLandscape: Boolean = false,
+) {
     val label = stringResource(Res.string.loading)
     BoxWithConstraints(
         modifier =
@@ -58,7 +67,11 @@ fun HomeLoadingPlaceholder(modifier: Modifier = Modifier) {
         val horizontalPadding = if (isWide) 24.dp else 16.dp
         val tile = currentGridThumbnailHeight()
         val tileShape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
-        val speedDialColumns = if (isWide) 6 else 3
+        val availableWidth = maxWidth.coerceAtMost(1400.dp) - horizontalPadding * 2
+        val speedDial = speedDialLayout(availableWidth, Settings.shared.gridItemSize)
+        val landscapeTile = (if (isWide) 170.dp else 136.dp) * (Settings.shared.gridItemSize.thumbnailHeight / GridThumbnailHeight)
+        val speedDialColumns = if (isLandscape) (availableWidth / (landscapeTile + GridTileSpacing)).toInt() + 1 else speedDial.columns
+        val speedDialRows = if (isLandscape) 3 else speedDial.rows
         val carouselCount = ((maxWidth - horizontalPadding) / (tile + 12.dp)).toInt().coerceAtLeast(2) + 1
         Column(
             modifier =
@@ -66,42 +79,51 @@ fun HomeLoadingPlaceholder(modifier: Modifier = Modifier) {
                     .then(if (isWide) Modifier.widthIn(max = 1400.dp) else Modifier)
                     .fillMaxWidth()
                     .loadingShimmer(),
-            verticalArrangement = Arrangement.spacedBy(if (isWide) 32.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isWide) 16.dp else 8.dp),
         ) {
             Row(
                 modifier =
                     Modifier
-                        .expressiveEntrance(0)
                         .fillMaxWidth()
+                        .height(48.dp)
                         .clipToBounds()
                         .wrapContentWidth(Alignment.Start, unbounded = true)
-                        .padding(start = horizontalPadding, top = 12.dp),
+                        .padding(start = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChipWidths.forEach { width -> SkeletonBlock(Modifier.width(width).height(32.dp), CircleShape) }
             }
 
-            Column(Modifier.expressiveEntrance(1).padding(horizontal = horizontalPadding)) {
-                ShelfTitlePlaceholder()
-                repeat(2) { row ->
+            Column(Modifier.padding(horizontal = horizontalPadding).padding(bottom = if (isWide) 24.dp else 16.dp).clipToBounds()) {
+                ShelfTitlePlaceholder(isWide)
+                repeat(speedDialRows) { row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = if (row == 0) 0.dp else 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .then(if (isLandscape) Modifier.wrapContentWidth(Alignment.Start, unbounded = true) else Modifier)
+                                .padding(top = if (row == 0) 0.dp else GridTileSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(GridTileSpacing),
                     ) {
                         repeat(speedDialColumns) {
-                            SkeletonBlock(Modifier.weight(1f).aspectRatio(1f), tileShape)
+                            SkeletonBlock(
+                                if (isLandscape) Modifier.size(landscapeTile) else Modifier.weight(1f).aspectRatio(1f),
+                                tileShape,
+                            )
                         }
                     }
                 }
+                if (!isLandscape) Spacer(Modifier.height(30.dp))
             }
 
-            repeat(3) { shelf ->
-                Column(Modifier.expressiveEntrance(shelf + 2).padding(start = horizontalPadding)) {
-                    ShelfTitlePlaceholder()
+            repeat(3) {
+                Column(Modifier.padding(start = horizontalPadding, bottom = if (isWide) 24.dp else 16.dp)) {
+                    ShelfTitlePlaceholder(isWide)
                     // Overflow past the edge like a real carousel instead of squeezing the last card.
                     Row(
                         modifier = Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isWide) 12.dp else GridTileSpacing),
                     ) {
                         repeat(carouselCount) { CarouselItemPlaceholder(tile, tileShape) }
                     }
@@ -112,9 +134,8 @@ fun HomeLoadingPlaceholder(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ShelfTitlePlaceholder() {
-    Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SkeletonBlock(Modifier.width(72.dp).height(12.dp), CircleShape)
+private fun ShelfTitlePlaceholder(isWide: Boolean) {
+    Column(Modifier.height(if (isWide) 60.dp else 50.dp), verticalArrangement = Arrangement.Center) {
         SkeletonBlock(Modifier.width(168.dp).height(22.dp), RoundedCornerShape(8.dp))
     }
 }

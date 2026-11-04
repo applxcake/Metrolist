@@ -67,9 +67,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
+import kotlin.time.TimeSource
 
 private const val HOME_CHIP_FRESHNESS_MS = 120_000L
 private const val HOME_CHIP_CACHE_SIZE = 6
@@ -195,7 +197,7 @@ class HomeViewModel(
 
     private val _uiState =
         MutableStateFlow(
-            HomeUiState(isLoading = true, speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
+            HomeUiState(isLoading = true, isRestoringCache = true, speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned),
         )
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -228,6 +230,7 @@ class HomeViewModel(
         AuthManager().restorePersistedSession()
         val restoreGeneration = contentLoadGeneration
         scope.launch {
+            val cacheStart = TimeSource.Monotonic.markNow()
             val restoredState = withContext(Dispatchers.Default) { loadLastHomePage() }
             if (restoredState != null && restoreGeneration == contentLoadGeneration &&
                 restoredState.sessionKey == GlobalYouTube.innerTube.sessionSnapshot().homeCacheSessionKey()
@@ -244,14 +247,17 @@ class HomeViewModel(
                         .associateBy { it.id }
                 val restored =
                     restoredState.copy(
-                        isLoading = false,
+                        isLoading = !restoredState.hasHomeFeedContent(),
                         isRefreshing = false,
                         isRevalidating = false,
                         isLoadingMore = false,
                         error = null,
                         speedDialSurprisePinned = Settings.shared.speedDialSurprisePinned,
                     )
-                _uiState.value = restored.withoutBlockedContent()
+                _uiState.value =
+                    restored.withoutBlockedContent().let {
+                        it.copy(isLoading = !it.hasHomeFeedContent(), isRestoringCache = true)
+                    }
                 if (restoredState.selectedChip != null) {
                     cachedSelectedChipContent = restored
                 } else if (!restoredState.isAllContentPending) {
@@ -284,6 +290,11 @@ class HomeViewModel(
                 }
             }
 
+            Logger.d(
+                HOME_LOG_TAG,
+                "startup cache restored=${restoredState != null} elapsedMs=${cacheStart.elapsedNow().inWholeMilliseconds}",
+            )
+
             scope.launch {
                 database.speedDialDao().getAll().collect { pinned ->
                     latestSpeedDialPins = pinned
@@ -311,13 +322,17 @@ class HomeViewModel(
                         HOME_LOG_TAG,
                         "speed dial metadata pins=${pinned.size} hydrated=${latestSpeedDialItemMetadata.size}",
                     )
-                    initialSpeedDialPins.complete(Unit)
                     _uiState.update { state ->
-                        if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
-                            state.withSpeedDialPins(pinned, speedDialRecommendationItems).withoutBlockedContent()
-                        } else {
-                            state
-                        }
+                        val withPins =
+                            if (shouldApplyGlobalSpeedDialPins(state.selectedChip)) {
+                                state.withSpeedDialPins(pinned, speedDialRecommendationItems).withoutBlockedContent()
+                            } else {
+                                state
+                            }
+                        withPins.copy(isRestoringCache = false)
+                    }
+                    if (initialSpeedDialPins.complete(Unit)) {
+                        Logger.d(HOME_LOG_TAG, "startup cache ready elapsedMs=${cacheStart.elapsedNow().inWholeMilliseconds}")
                     }
                     cachedAllContent =
                         cachedAllContent?.let { cached ->
@@ -433,7 +448,7 @@ class HomeViewModel(
                             speedDialRecommendationItems = emptyList()
                             latestSpeedDialItemMetadata = emptyMap()
                             Settings.shared.lastHomePageJson = ""
-                            _uiState.value = HomeUiState()
+                            _uiState.value = HomeUiState(isLoading = true)
                         }
                         previousSession = session
                         val selectedChip = _uiState.value.selectedChip?.takeUnless { Settings.shared.hidePodcasts && it.isPodcastChip }
@@ -499,7 +514,7 @@ class HomeViewModel(
                 }
                 _uiState.update { state ->
                     state.copy(
-                        isLoading = !isRefresh && (state.isContentLoading || state.hasNoHomeContent()),
+                        isLoading = state.isContentLoading || !state.hasHomeFeedContent(),
                         isRefreshing = isRefresh,
                         // Background fetch replacing a restored or in-memory page.
                         isRevalidating = !isRefresh && !state.isContentLoading && !state.hasNoHomeContent(),
@@ -1317,6 +1332,7 @@ class HomeViewModel(
 
     @Serializable
     data class HomeUiState(
+        @Transient val isRestoringCache: Boolean = false,
         val data: List<HomeSection>? = null,
         val discoverySections: List<HomeSection> = emptyList(),
         val contentLocaleSignature: String? = null,
@@ -1372,23 +1388,18 @@ class HomeViewModel(
             }.filterNot { it.isNonMusicalVideo || it.isPodcast }
                 .distinctBy(SongItem::id)
 
-        fun hasNoHomeContent(): Boolean =
-            chips.isEmpty() &&
-                trending.isEmpty() &&
-                albumCharts.isEmpty() &&
-                data.orEmpty().all { it.items.isEmpty() } &&
-                discoverySections.all { it.items.isEmpty() } &&
-                quickPicks.isEmpty() &&
-                speedDialItems.isEmpty() &&
-                newReleases.isEmpty() &&
-                keepListening.isEmpty() &&
-                forgottenFavorites.isEmpty() &&
-                communityPlaylist.isEmpty() &&
-                moodsAndGenres.isEmpty() &&
-                recapPlaylists.isEmpty() &&
-                podcasts.isEmpty() &&
-                similarRecommendations.isEmpty() &&
-                sections.isEmpty()
+        val showLoadingPlaceholder: Boolean
+            get() = (isRestoringCache || isLoading || isRefreshing || isContentLoading) && !hasHomeFeedContent()
+
+        fun hasNoHomeContent(): Boolean = chips.isEmpty() && !hasHomeFeedContent()
+
+        fun hasHomeFeedContent(): Boolean =
+            trending.isNotEmpty() || albumCharts.isNotEmpty() ||
+                data.orEmpty().any { it.items.isNotEmpty() } || discoverySections.any { it.items.isNotEmpty() } ||
+                quickPicks.isNotEmpty() || speedDialItems.isNotEmpty() || newReleases.isNotEmpty() ||
+                keepListening.isNotEmpty() || forgottenFavorites.isNotEmpty() || communityPlaylist.isNotEmpty() ||
+                moodsAndGenres.isNotEmpty() || recapPlaylists.isNotEmpty() || podcasts.isNotEmpty() ||
+                similarRecommendations.any { it.items.isNotEmpty() } || sections.any { it.items.isNotEmpty() }
     }
 
     @Serializable

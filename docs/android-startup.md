@@ -22,6 +22,16 @@ Last.fm API credentials are initialized by `App` before settings can open, indep
 
 The default-network monitor allows online requests when Android reports an internet-capable network that is not blocked. It does not require successful system validation probes, which can fail while YouTube remains reachable. Network loss, missing internet capability and blocked access still mark the app offline; individual requests handle unreachable services and captive portals.
 
+## First content frame
+
+The launcher retains the system splash until startup completes and Compose lays out its first themed frame. Home also waits for the shared viewmodel to read its saved, session- and locale-validated Home snapshot and the first database Speed Dial pins. The avatar reports its image request result before release. Cache and avatar preparation share a 1,200 ms deadline measured from Activity creation; a slow request then yields to the Home skeleton. This deadline never bypasses database startup or the first layout. Recovery and pending backup restore bypass the presentation wait, and onboarding and other startup destinations do not wait for Home.
+
+The splash and post-splash window use the same background resource. Compose replaces the window background with its resolved surface color before the first layout. Cached sections stay visible during refresh. Without a usable feed, Android, desktop and the shared mobile host show the shared chips, Speed Dial and shelf skeleton immediately. Its grid uses the same size preference and column/row calculation as Speed Dial. It has no entrance fade, and fetched content replaces it without a page entrance animation.
+
+`MetrolistStartup` logs the splash-release elapsed time, cache and avatar readiness, and recovery/restore state. The shared `HomeViewModel` logs `startup cache restored` with the snapshot-read elapsed time and `startup cache ready` after loading database pins. Android 10 and newer also record the async trace section `Metrolist.startup.firstFrame`, from Activity creation to splash release. These intervals exclude process and Application creation; they measure preparation, not cold-start latency or display presentation. Device measurements and visual verification belong to the maintainer.
+
+Verify cached and cleared-cache cold launches, slow/offline avatar requests, light/dark/pure-black themes, both grid sizes and portrait/landscape layouts. Check onboarding, non-Home default tabs, incoming links, backup restore and the startup recovery handoff. Compare a recorded launch before and after, including the first visible Home frame, to confirm the grey window and empty shell no longer appear.
+
 ## Android Auto discovery
 
 For an app missing from the car launcher, first check the [Android Auto installation steps](install/android.md#android-auto). `App.setPlaybackServicesEnabled` disables `MusicService` and `DownloadService` until onboarding completes, then enables both. Open the phone app after installation or a force stop before testing discovery.
