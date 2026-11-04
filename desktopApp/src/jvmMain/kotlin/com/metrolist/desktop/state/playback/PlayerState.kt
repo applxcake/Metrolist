@@ -65,6 +65,7 @@ import com.metrolist.shared.model.MUSIC_VIDEO_TYPE_VIDEO
 import com.metrolist.shared.model.RadioRecommendationHistory
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isVideoSong
@@ -2507,7 +2508,7 @@ object PlayerState {
             return
         }
         val songs = list?.takeIf { it.isNotEmpty() } ?: listOf(track)
-        val index = songs.indexOfQueueOccurrence(track).coerceAtLeast(0)
+        val index = songs.indexOfPlaylistOccurrence(track).coerceAtLeast(0)
         val action = if (list === queue.items.value) DcPlaybackAction.SELECT else DcPlaybackAction.REPLACE_QUEUE
         if (deviceConnect.intercept(
                 DcPlaybackCommand(action, songs = songs, index = index, finite = list != null),
@@ -2673,7 +2674,7 @@ object PlayerState {
                 val playableTrack: SongItem
                 // Set up queue if list is provided (like Android app)
                 if (!list.isNullOrEmpty()) {
-                    val startIndex = list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
+                    val startIndex = list.indexOfPlaylistOccurrence(track).takeIf { it >= 0 } ?: 0
                     if (list === queue.items.value) {
                         queue.skipTo(startIndex)
                     } else {
@@ -2798,17 +2799,6 @@ object PlayerState {
             }
     }
 
-    private fun List<SongItem>.indexOfQueueOccurrence(song: SongItem): Int {
-        indexOfFirst { it === song }.takeIf { it >= 0 }?.let { return it }
-        song.playlistSetVideoId?.let { setVideoId ->
-            indexOfFirst { it.id == song.id && it.playlistSetVideoId == setVideoId }
-                .takeIf { it >= 0 }
-                ?.let { return it }
-        }
-        indexOf(song).takeIf { it >= 0 }?.let { return it }
-        return indexOfFirst { it.id == song.id }
-    }
-
     /**
      * Suspend version of playTrackInternal for sync operations.
      * Fetches URL on IO dispatcher, then plays on Main.
@@ -2831,7 +2821,7 @@ object PlayerState {
                     if (!isCurrent()) return@withContext null
                     // Set up queue if list is provided (like Android app)
                     if (!list.isNullOrEmpty()) {
-                        val queueIndex = startIndex ?: list.indexOfQueueOccurrence(track).takeIf { it >= 0 } ?: 0
+                        val queueIndex = startIndex ?: list.indexOfPlaylistOccurrence(track).takeIf { it >= 0 } ?: 0
                         replaceQueue(list, queueIndex)
                         Logger.i("PlayerState", "Set up queue with ${list.size} songs, starting at index $queueIndex (suspend)")
                         queue

@@ -53,6 +53,7 @@ import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.toSongItem
@@ -612,9 +613,8 @@ internal fun MobilePlaylistScreen(
                         selection.toggle(displayedRows[index].second)
                     } else {
                         loadRemaining { complete ->
-                            val queue = complete.filterForPlaylistSearch(selectionQuery)
-                            val target = queue.indexOfFirst { it.id == song.id && it.playlistSetVideoId == song.playlistSetVideoId }
-                            if (target >= 0) playbackController.playQueue(queue, target)
+                            val target = complete.indexOfPlaylistOccurrence(song)
+                            if (target >= 0) playbackController.playQueue(complete, target)
                         }
                     }
                 },

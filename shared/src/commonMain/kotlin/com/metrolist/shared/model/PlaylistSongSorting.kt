@@ -92,6 +92,22 @@ fun List<SongItem>.filterForPlaylistSearch(query: String): List<SongItem> {
     }
 }
 
+fun List<SongItem>.indexOfPlaylistOccurrence(song: SongItem): Int {
+    indexOfFirst { it === song }.takeIf { it >= 0 }?.let { return it }
+    song.playlistSetVideoId?.let { setVideoId ->
+        indexOfFirst { it.id == song.id && it.playlistSetVideoId == setVideoId }
+            .takeIf { it >= 0 }
+            ?.let { return it }
+    }
+    song.playlistLocalMappingId?.let { mappingId ->
+        indexOfFirst { it.playlistLocalMappingId == mappingId }
+            .takeIf { it >= 0 }
+            ?.let { return it }
+    }
+    indexOf(song).takeIf { it >= 0 }?.let { return it }
+    return indexOfFirst { it.id == song.id }
+}
+
 fun List<SongItem>.playlistSearchIndices(query: String): List<Int> {
     val matches = filterForPlaylistSearch(query).toSet()
     return indices.filter { this[it] in matches }

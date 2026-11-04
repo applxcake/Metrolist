@@ -138,6 +138,7 @@ import com.metrolist.shared.model.PlaylistPresentationOptions
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.preparePlaylistPresentation
 import com.metrolist.shared.model.sortedForPlaylist
@@ -669,13 +670,22 @@ fun PlaylistScreen(
                             playerConnection?.playQueue(suggestions, suggestionIndex, suggestionsTitle)
                         } else if (selection.active) {
                             selection.toggle(occurrenceKey(displayedSongs[index]))
+                        } else if (searchQuery.isNotBlank()) {
+                            val song = displayedSongs[index]
+                            val options = presentationOptions.copy(query = "")
+                            val title = playlistInfo?.title
+                            viewModel.withAllSongs { all ->
+                                val queue = withContext(Dispatchers.Default) { preparePlaylistPresentation(all, options).songs }
+                                val startIndex = queue.indexOfPlaylistOccurrence(song)
+                                if (startIndex >= 0) playerConnection?.playQueue(queue, startIndex, title, finite = true)
+                            }
                         } else {
                             playerConnection?.playQueue(
                                 displayedSongs,
                                 index,
                                 playlistInfo?.title,
                                 finite = true,
-                                playlistPage = page.takeIf { searchQuery.isBlank() },
+                                playlistPage = page,
                             )
                         }
                     },

@@ -51,6 +51,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
@@ -152,7 +153,7 @@ fun StoredPlaylistContent(
     var confirmClear by remember { mutableStateOf(false) }
     val metadataRevision by SongMetadataState.revision.collectAsState()
     val likedSongRecency = SongLikeState.likedSongRecency
-    val displayedSongs =
+    val orderedSongs =
         remember(
             songs,
             likedSongRecency,
@@ -161,7 +162,6 @@ fun StoredPlaylistContent(
             collectionMetadata,
             playCounts,
             collectionDirection,
-            query,
             collectionSort,
             playlistSort,
             playlistSortDirection,
@@ -170,7 +170,7 @@ fun StoredPlaylistContent(
         ) {
             when {
                 collectionMetadata != null -> {
-                    (downloadFilterState?.apply(songs) ?: songs).presentCollection(query, collectionSort, collectionDirection) { song ->
+                    (downloadFilterState?.apply(songs) ?: songs).presentCollection("", collectionSort, collectionDirection) { song ->
                         collectionMetadata[song.id]?.copy(playCount = playCounts[song.id] ?: 0)
                     }
                 }
@@ -181,14 +181,15 @@ fun StoredPlaylistContent(
                             playlistSort,
                             playlistSortDirection,
                             likedSongRecency,
-                        ).filterForPlaylistSearch(query)
+                        )
                 }
 
                 else -> {
-                    songs.filterForPlaylistSearch(query)
+                    songs
                 }
             }
         }
+    val displayedSongs = remember(orderedSongs, query) { orderedSongs.filterForPlaylistSearch(query) }
     val displayedIds = remember(displayedSongs) { displayedSongs.mapTo(mutableSetOf()) { it.id } }
     val selectedSongs =
         remember(displayedSongs, selection.active, selection.selectedIds) {
@@ -215,14 +216,14 @@ fun StoredPlaylistContent(
                             playlistSort,
                             playlistSortDirection,
                             SongLikeState.likedSongRecency,
-                        )?.filterForPlaylistSearch(query)
-                        ?: return@launch
+                        ) ?: return@launch
                 } else {
-                    displayedSongs
+                    orderedSongs
                 }
-            val playable = complete.filterNot { it.isUnavailable }
+            val playable = (if (song == null) complete.filterForPlaylistSearch(query) else complete).filterNot { it.isUnavailable }
             val queue = if (shuffle) playable.shuffled() else playable
-            (song ?: queue.firstOrNull())?.let { playback.play(it, queue) }
+            val target = song?.let { queue.indexOfPlaylistOccurrence(it) } ?: 0
+            if (target in queue.indices) playback.playQueue(queue, target)
         }
     }
 

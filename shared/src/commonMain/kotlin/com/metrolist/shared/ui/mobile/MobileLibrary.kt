@@ -96,6 +96,7 @@ import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
+import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
@@ -771,11 +772,12 @@ internal fun MobileSongCollectionScreen(
                             null
                         }
                     },
-                onTrackClick = { _, index ->
+                onTrackClick = { song, index ->
                     if (selection.active) {
                         selection.toggle(displayedRows[index].second)
                     } else {
-                        playbackController.playQueue(displayedSongs, index)
+                        val target = songs.indexOfPlaylistOccurrence(song)
+                        if (target >= 0) playbackController.playQueue(songs, target)
                     }
                 },
                 onTrackLongClick = { song -> selection.begin(key(song)) },
