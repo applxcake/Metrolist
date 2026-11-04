@@ -28,7 +28,7 @@ fun AboutArtistScreenHost(
     val scope = rememberCoroutineScope()
     val viewModel = remember(artistId, artistName) { AboutArtistViewModel(artistId, artistName, scope) }
     val uiState by viewModel.uiState.collectAsState()
-    val catalogTitles = artistCatalogTitles(ArtistState.artistData)
+    val catalogTitles = remember(ArtistState.artistData) { artistCatalogTitles(ArtistState.artistData) }
     LaunchedEffect(viewModel, catalogTitles, ArtistState.isArtistLoading, Settings.shared.lastResolvedContentLanguage) {
         if (!ArtistState.isArtistLoading) viewModel.load(catalogTitles)
     }
