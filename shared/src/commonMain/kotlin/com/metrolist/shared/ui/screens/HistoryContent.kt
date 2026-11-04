@@ -315,7 +315,7 @@ fun HistoryContent(
                                         )
                                     }
                                 }
-                                itemsIndexed(sectionEntries, key = { _, entry -> "${entry.id}_${entry.playedAt}" }) { index, entry ->
+                                itemsIndexed(sectionEntries, key = { _, entry -> entry.id }) { index, entry ->
                                     val groupPosition =
                                         when {
                                             sectionEntries.size == 1 -> HistoryEntryGroupPosition.SINGLE

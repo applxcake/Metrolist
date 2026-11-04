@@ -76,9 +76,11 @@ class HistoryViewModel internal constructor(
         entries: List<HistoryEntry>,
         hasMore: Boolean,
     ) {
+        // Offset pages can overlap when playback inserts a newer history row.
+        val uniqueEntries = entries.distinctBy(HistoryEntry::id)
         val rows =
             withContext(Dispatchers.Default) {
-                entries.map { entry ->
+                uniqueEntries.map { entry ->
                     HistoryEntryUi(
                         entry.id.toString(),
                         entry.songId,
@@ -97,8 +99,8 @@ class HistoryViewModel internal constructor(
             }
         _uiState.value =
             _uiState.value.copy(
-                entries = entries,
-                displayedEntries = entries,
+                entries = uniqueEntries,
+                displayedEntries = uniqueEntries,
                 uiEntries = rows,
                 uiDisplayedEntries = rows,
                 hasMore = hasMore,
