@@ -955,4 +955,8 @@
     <string name="device_connect_confirm_pairing">Potvrdiť párovanie</string>
     <string name="device_connect_pairing_code">Kód: %1$s</string>
     <string name="device_connect_confirm">Kódy sa zhodujú</string>
+    <string name="keep_paused_on_song_change">Pri zmene skladieb ponechať pozastavené</string>
+    <string name="playback_reconnecting">Opätovné pripájanie...</string>
+    <string name="token_login_saved">Token overený a uložený.</string>
+    <string name="token_login_save_failed">Token sa nepodarilo overiť a uložiť. Skontrolujte svoje pripojenie a token, potom to skúste znova.</string>
 </resources>
