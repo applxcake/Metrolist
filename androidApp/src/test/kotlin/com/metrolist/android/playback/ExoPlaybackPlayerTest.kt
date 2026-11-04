@@ -15,6 +15,7 @@ import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.playbackCrossfadeGains
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
@@ -330,6 +331,36 @@ class ExoPlaybackPlayerTest {
     }
 
     @Test
+    fun pausedSurfaceAttachmentKeepsBothPlayersPausedAndExportsTheirIntent() {
+        val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("nextPlayer")
+            .apply { isAccessible = true }
+            .set(player, incoming)
+        underlyingPlayer().playWhenReady = true
+        assertTrue(player.startNextPlayback())
+        player.pause()
+        shadowOf(Looper.getMainLooper()).idle()
+        PlaybackEventLog.clear()
+
+        player.setVideoSurface(null)
+        player.clearVideoSurface(null)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(player.wantsPlayback)
+        assertFalse(player.isPlaying.value)
+        assertFalse(incoming.playWhenReady)
+        val state =
+            PlaybackEventLog.events.value
+                .single { it.message == "Android playback surface changed." }
+                .details
+        assertEquals("false", state["playWhenReady"])
+        assertEquals("false", state["publishedPlaying"])
+        assertEquals("false", state["nextWantsPlayback"])
+        assertEquals("false", state["transitionPending"])
+    }
+
+    @Test
     fun disconnectPauseStopsBothPlayersAndCancelsPendingFocusRecovery() {
         shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
         val incoming = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
@@ -354,6 +385,36 @@ class ExoPlaybackPlayerTest {
         assertFalse(underlyingPlayer().playWhenReady)
         assertFalse(incoming.playWhenReady)
         assertEquals(null, focusRecovery.get(player))
+    }
+
+    @Test
+    fun delayedFocusRecoveryCannotResumeAReplacementPlayer() {
+        shadowOf(RuntimeEnvironment.getApplication().getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        val interrupted = underlyingPlayer()
+        interrupted.playWhenReady = true
+        shadowOf(Looper.getMainLooper()).idle()
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("playbackListener").let {
+                it.isAccessible = true
+                it.get(player) as Player.Listener
+            }
+        listener.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        val replacement = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("exo")
+            .apply { isAccessible = true }
+            .set(player, replacement)
+        try {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            assertFalse(replacement.playWhenReady)
+            assertFalse(player.wantsPlayback)
+        } finally {
+            ExoPlaybackPlayer::class.java
+                .getDeclaredField("exo")
+                .apply { isAccessible = true }
+                .set(player, interrupted)
+            replacement.release()
+        }
     }
 
     @Test
