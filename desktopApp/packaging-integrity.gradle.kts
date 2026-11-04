@@ -19,7 +19,10 @@ import java.util.zip.ZipFile
 val currentOperatingSystem =
     org.gradle.internal.os.OperatingSystem
         .current()
-val isArm64 = System.getProperty("os.arch").lowercase().let { it.contains("aarch64") || it.contains("arm64") }
+val isArm64 =
+    providers.gradleProperty("metrolist.desktop.arch").orElse(System.getProperty("os.arch")).get().lowercase().let {
+        it.contains("aarch64") || it.contains("arm64")
+    }
 val platform =
     when {
         currentOperatingSystem.isWindows -> "win"

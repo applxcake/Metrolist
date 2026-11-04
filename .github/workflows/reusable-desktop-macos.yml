@@ -78,6 +78,15 @@ jobs:
             sudo softwareupdate --install-rosetta --agree-to-license
           fi
 
+      - name: Set up x64 packaging JDK
+        if: matrix.arch == 'x64'
+        id: packaging-jdk
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          architecture: x64
+
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
         with:
@@ -85,7 +94,6 @@ jobs:
           persist-configuration-cache: 'false'
           cache-read-only: ${{ inputs.cache-read-only }}
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          java-architecture: ${{ matrix.arch == 'x64' && 'x64' || '' }}
           cache-strict-match: ${{ matrix.arch == 'x64' }}
 
       - name: Generate installer icons
@@ -102,6 +110,7 @@ jobs:
         shell: bash
         env:
           ARCH: ${{ matrix.arch }}
+          PACKAGING_JAVA_HOME: ${{ steps.packaging-jdk.outputs.path }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
@@ -115,12 +124,9 @@ jobs:
             --no-configuration-cache
           )
           if [[ "$ARCH" == 'x64' ]]; then
-            # Daemon criteria and packaging toolchains must not select a host ARM JDK.
-            cat > "$RUNNER_TEMP/verify-x64-jvm.gradle" <<'GRADLE'
-          assert System.getProperty('os.arch') in ['x86_64', 'amd64'] : 'x64 packaging requires an x64 Gradle JVM'
-          GRADLE
             args+=(
-              --init-script "$RUNNER_TEMP/verify-x64-jvm.gradle"
+              -Pmetrolist.desktop.arch=x86_64
+              "-Pmetrolist.desktop.javaHome=$PACKAGING_JAVA_HOME"
               -Dorg.gradle.java.installations.auto-detect=false
               -Dorg.gradle.java.installations.auto-download=false
               "-Dorg.gradle.java.installations.paths=$JAVA_HOME"

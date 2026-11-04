@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ('success', 'detach-failure', 'background-failure', 'swift-failure')
@@ -140,6 +141,87 @@ tasks.register<PatchDmgAppearanceTask>("patch{index}") {{
         self.assertEqual('original image', (case / 'Metrolist.dmg').read_text())
         self.assertEqual(['Metrolist.dmg'], [p.name for p in case.iterdir()])
         self.assertNotEqual(0, self.result.returncode)
+
+
+class MacosTargetNativesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.root = Path(temporary.name)
+        source = (ROOT / 'desktopApp/build.gradle.kts').read_text()
+        selection = 'val targetArchitecture =' + source.split('val targetArchitecture =', 1)[1].split('val localProperties =', 1)[0]
+        trimming = 'val jnaPlatform =' + source.split('val jnaPlatform =', 1)[1].split('val linuxArm64WebViewJar =', 1)[0]
+        # Model an Apple Silicon host without changing the JVM that runs this test.
+        production = (selection + trimming).replace('System.getProperty("os.arch")', '"aarch64"')
+        imports = """
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+class TestOperatingSystem {
+    val isMacOsX = true
+    val isWindows = false
+    val isLinux = false
+}
+val currentOperatingSystem = TestOperatingSystem()
+"""
+        setup = """
+tasks.register("proguardReleaseJars") {
+    outputs.dir(layout.projectDirectory.dir("jars"))
+}
+"""
+        cls.results = {}
+        for name, arguments in (('native', []), ('cross', ['-Pmetrolist.desktop.arch=x86_64'])):
+            jars = cls.root / name / 'jars'
+            jars.mkdir(parents=True)
+            for jar, entries in {
+                'skiko-awt-runtime-all-test.jar': ('META-INF/MANIFEST.MF', 'META-INF/LICENSE',
+                    'libskiko-macos-arm64.dylib', 'libskiko-macos-arm64.dylib.sha256',
+                    'libskiko-macos-x64.dylib', 'libskiko-macos-x64.dylib.sha256', 'libskiko-linux-x64.so'),
+                'jna-5-test.jar': ('example.class', 'com/sun/jna/darwin-aarch64/libjnidispatch.jnilib',
+                                 'com/sun/jna/darwin-x86-64/libjnidispatch.jnilib'),
+                'wrywebview-test.jar': ('example.class', 'darwin-aarch64/libcomposewebview_wry.dylib',
+                                       'darwin-x86-64/libcomposewebview_wry.dylib'),
+            }.items():
+                with zipfile.ZipFile(jars / jar, 'w') as archive:
+                    for entry in entries:
+                        archive.writestr(entry, entry)
+            project = jars.parent
+            (project / 'settings.gradle.kts').write_text('rootProject.name = "macos-natives-test"\n')
+            (project / 'build.gradle.kts').write_text(imports + setup + production)
+            cls.results[name] = subprocess.run(
+                [os.environ.get('GRADLE', str(ROOT / 'gradlew')), '-p', str(project),
+                 'proguardReleaseJars', '--no-configuration-cache', '--console=plain', *arguments],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+
+    def entries(self, mode, name):
+        result = self.results[mode]
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        with zipfile.ZipFile(self.root / mode / 'jars' / name) as archive:
+            return set(archive.namelist())
+
+    def test_cross_package_keeps_x64_skiko_and_metadata(self):
+        self.assertEqual({'META-INF/MANIFEST.MF', 'META-INF/LICENSE', 'libskiko-macos-x64.dylib',
+                          'libskiko-macos-x64.dylib.sha256'},
+                         self.entries('cross', 'metrolist-skiko-awt-runtime-all-test.jar'))
+        self.assertFalse((self.root / 'cross/jars/skiko-awt-runtime-all-test.jar').exists())
+
+    def test_native_package_leaves_skiko_for_compose_to_filter(self):
+        entries = self.entries('native', 'skiko-awt-runtime-all-test.jar')
+        self.assertIn('libskiko-macos-arm64.dylib', entries)
+        self.assertIn('libskiko-macos-x64.dylib', entries)
+
+    def test_jna_and_webview_follow_the_target(self):
+        for mode, architecture in (('native', 'aarch64'), ('cross', 'x86-64')):
+            with self.subTest(mode=mode):
+                self.assertEqual({'example.class', f'com/sun/jna/darwin-{architecture}/libjnidispatch.jnilib'},
+                                 self.entries(mode, 'jna-5-test.jar'))
+                self.assertEqual({'example.class', f'darwin-{architecture}/libcomposewebview_wry.dylib'},
+                                 self.entries(mode, 'wrywebview-test.jar'))
 
 
 if __name__ == '__main__':
