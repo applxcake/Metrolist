@@ -911,8 +911,10 @@ private fun SuffixedSubtitle(
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
+        // Lookahead and the final measure pass can select different suffixes, so both must be measured.
+        val compact = measurables[2].measure(loose)
         val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
-        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else measurables[2].measure(loose)
+        val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else compact
         val artist = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - suffix.width).coerceAtLeast(0)))
         val width = constraints.constrainWidth(artist.width + suffix.width)
         val height = constraints.constrainHeight(maxOf(artist.height, suffix.height))

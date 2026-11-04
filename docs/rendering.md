@@ -28,6 +28,8 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 Android predictive back retains simultaneous fades with the theme's fast effects spec. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
 
+Subtitle layouts measure both suffix variants during lookahead and the final pass. A shared-container resize can select a different variant between passes; Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path.
+
 `NavigationPatternTest` covers source-backed taps, hierarchy, top-level switches, forward/back selection and source ownership. `NavigationMotionTest` checks the non-overlapping fade-through phases for both Material motion schemes, predictive crossfades and disabled motion. On devices, check source and return geometry, rapid navigation, repeated media visits, slow image loading, RTL and disabled animations. Pause a Back gesture midway, then complete or cancel it. Check both desktop player placements and the shared mobile player. These backend tests do not verify native rendering or gesture behavior.
 
 The mapping follows the [Material transition patterns](https://m3.material.io/styles/motion/transitions/transition-patterns).
