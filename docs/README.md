@@ -28,6 +28,7 @@ Read these when working on the corresponding feature. They are not prerequisites
 ## Maintainer references
 
 - [Releasing](releasing.md) covers version changes, tester builds and stable releases.
+- [Build performance](build-performance.md) records release bottlenecks, cache changes and local before/after measurements.
 - [Running without kotlin-reflect](kotlin-reflect.md) lists restrictions on the embedded server.
 - [Test fixtures](test-fixtures.md) records provenance and regeneration commands.
 - [Japanese romanization](japanese-romanization.md) and [Android and desktop Mandarin data](desktop-mandarin.md) cover dictionary sources, packaging and compatibility.
