@@ -145,7 +145,8 @@ jobs:
   pixeldrain:
     name: Upload IPA to Pixeldrain
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.pixeldrain
+    # The skipped change-detection ancestor would otherwise skip this job through the implicit success().
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.pixeldrain }}
     runs-on: blacksmith-2vcpu-ubuntu-2604
     timeout-minutes: 15
     permissions:
