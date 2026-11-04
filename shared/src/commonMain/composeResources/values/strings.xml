@@ -5333,4 +5333,5 @@
     <string name="crash_updates_size" translatable="false">Update size</string>
     <string name="crash_updates_version" translatable="false">Metrolist version</string>
     <string name="crash_upload" translatable="false">Upload</string>
+    <string name="error_audio_output_unavailable">The audio output is unavailable. Check your system audio settings, then try playing again.</string>
 </resources>

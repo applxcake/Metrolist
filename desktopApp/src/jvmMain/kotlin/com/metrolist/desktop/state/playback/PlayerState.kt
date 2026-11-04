@@ -47,6 +47,7 @@ import com.metrolist.shared.deviceconnect.DcScrobbleSession
 import com.metrolist.shared.deviceconnect.DeviceConnectPlaybackPort
 import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.error_audio_output_unavailable
 import com.metrolist.shared.generated.resources.music_video_unavailable
 import com.metrolist.shared.generated.resources.playback_error_age_restricted
 import com.metrolist.shared.generated.resources.playback_error_explicit_sign_in
@@ -88,6 +89,7 @@ import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.playback.VideoFrame
 import com.metrolist.shared.playback.VideoPlayerStats
 import com.metrolist.shared.playback.enqueueOrStartQueue
+import com.metrolist.shared.playback.ffmpeg.isAudioOutputUnavailable
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasSameStructure
 import com.metrolist.shared.playback.isRecommendationGeneratedQueueSource
@@ -1232,7 +1234,17 @@ object PlayerState {
                                 recovered = false,
                             ),
                     )
-                    reportPlayerError(failure.message, failure.cause, failure)
+                    reportPlayerError(
+                        if (failure.cause?.isAudioOutputUnavailable() ==
+                            true
+                        ) {
+                            getString(Res.string.error_audio_output_unavailable)
+                        } else {
+                            failure.message
+                        },
+                        failure.cause,
+                        failure,
+                    )
                     PlaybackEventLog.error(
                         PlaybackEventKind.PLAYER,
                         "Terminal load failure (${failure.stage}): ${failure.message}. ${PlaybackErrorMessages.describe(failure.cause)}",
@@ -1545,7 +1557,17 @@ object PlayerState {
                             ),
                     )
                     streamRecoveryBudgets.remove(videoId)
-                    reportPlayerError(failure.message, recoveryError, failure)
+                    reportPlayerError(
+                        if (recoveryError.isAudioOutputUnavailable()) {
+                            getString(
+                                Res.string.error_audio_output_unavailable,
+                            )
+                        } else {
+                            failure.message
+                        },
+                        recoveryError,
+                        failure,
+                    )
                     if (networkFailure) interruptedNetworkPlaybackInstanceId = failedPlaybackInstanceId
                     val position = player.currentPlaybackPositionMs()
                     pendingResumePosition = videoId to position

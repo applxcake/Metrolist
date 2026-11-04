@@ -10,31 +10,62 @@ import javax.sound.sampled.SourceDataLine
 internal fun openAudioLine(
     format: AudioFormat,
     bufferSize: Int,
+): SourceDataLine =
+    openAudioLine(
+        format,
+        bufferSize,
+        System.getProperty("os.name"),
+        System.getProperty(SourceDataLine::class.java.name),
+        { AudioSystem.getMixerInfo().toList() },
+        { mixer, info ->
+            (if (mixer == null) AudioSystem.getLine(info) else AudioSystem.getMixer(mixer).getLine(info)) as SourceDataLine
+        },
+        Thread::sleep,
+    )
+
+internal fun openAudioLine(
+    format: AudioFormat,
+    bufferSize: Int,
+    osName: String,
+    configuredLine: String?,
+    mixers: () -> List<Mixer.Info>,
+    getLine: (Mixer.Info?, DataLine.Info) -> SourceDataLine,
+    sleep: (Long) -> Unit,
 ): SourceDataLine {
-    val lineInfo = DataLine.Info(SourceDataLine::class.java, format)
-    val mixer =
-        systemDefaultAudioMixer(
-            System.getProperty("os.name"),
-            System.getProperty(SourceDataLine::class.java.name),
-            AudioSystem.getMixerInfo().toList(),
-        ) { AudioSystem.getMixer(it).isLineSupported(lineInfo) }
-    val line =
-        if (mixer != null) {
-            AudioSystem.getMixer(mixer).getLine(lineInfo) as SourceDataLine
-        } else {
-            AudioSystem.getLine(lineInfo) as SourceDataLine
+    val info = DataLine.Info(SourceDataLine::class.java, format)
+    var failure: Exception? = null
+    for (attempt in 0..3) {
+        if (attempt > 0) sleep(100L shl (attempt - 1))
+        for (mixer in audioOutputMixers(osName, configuredLine, mixers())) {
+            var line: SourceDataLine? = null
+            var opened = false
+            try {
+                line = getLine(mixer, info)
+                line.open(format, bufferSize)
+                opened = true
+                return line
+            } catch (error: Exception) {
+                if (error !is LineUnavailableException && error !is IllegalArgumentException) throw error
+                failure = error
+            } finally {
+                if (!opened) runCatching { line?.close() }
+            }
         }
-    return line.apply { open(format, bufferSize) }
+    }
+    throw LineUnavailableException().apply { failure?.let(::initCause) }
 }
 
-internal fun systemDefaultAudioMixer(
+internal fun audioOutputMixers(
     osName: String,
     configuredLine: String?,
     mixers: List<Mixer.Info>,
-    supportsPlayback: (Mixer.Info) -> Boolean,
-): Mixer.Info? {
-    if (!osName.equals("Linux", ignoreCase = true) || !configuredLine.isNullOrBlank()) return null
-    // Unrestricted Java Sound fallback can select a loopback or null sink on Linux.
-    return mixers.firstOrNull { it.name.endsWith(" [default]") && supportsPlayback(it) }
-        ?: throw LineUnavailableException()
+): List<Mixer.Info?> {
+    if (!configuredLine.isNullOrBlank()) return listOf(null)
+    if (!osName.equals("Linux", ignoreCase = true)) return listOf(null) + mixers
+    // Stay on the system audio server; hardware, loopback and null outputs can silently lose audio.
+    return mixers.filter { it.name.endsWith(" [default]") } +
+        mixers.filter { it.name.endsWith(" [pipewire]") || it.name.endsWith(" [pulse]") }
 }
+
+fun Throwable.isAudioOutputUnavailable(): Boolean =
+    generateSequence(this) { it.cause?.takeUnless { cause -> cause === it } }.any { it is LineUnavailableException }

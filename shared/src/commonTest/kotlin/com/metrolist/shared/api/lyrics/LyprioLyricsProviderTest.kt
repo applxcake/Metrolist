@@ -73,7 +73,7 @@ class LyprioLyricsProviderTest {
         }
 
     @Test
-    fun exhaustedUnavailablePollingLogsOneTerminalFailure() =
+    fun exhaustedUnavailablePollingDoesNotLogExpectedServiceFailure() =
         runBlocking {
             PlaybackEventLog.clear()
             val client =
@@ -88,10 +88,8 @@ class LyprioLyricsProviderTest {
                 ) { install(HttpFailureLog) }
 
             client.use {
-                assertFailsWith<IllegalStateException> { provider(client).getLyrics("Song", "Artist", null) }
-                assertEquals(1, PlaybackEventLog.events.value.size)
-                val event = PlaybackEventLog.events.value.single()
-                assertTrue(event.message.contains("[Lyprio]"))
+                assertFailsWith<LyricsHttpStatusException> { provider(client).getLyrics("Song", "Artist", null) }
+                assertTrue(PlaybackEventLog.events.value.isEmpty())
             }
         }
 
