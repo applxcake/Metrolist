@@ -3,6 +3,7 @@
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -35,7 +36,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -64,6 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -84,6 +87,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -209,6 +214,7 @@ fun ArtistScreen(
     aboutImageUrl: String? = artist?.banner ?: artist?.thumbnail,
     onAboutClick: (() -> Unit)? = null,
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
+    onAppBarVisibleChange: (Boolean) -> Unit = {},
     overlay: @Composable () -> Unit = {},
 ) {
     Box(modifier.fillMaxSize()) {
@@ -254,6 +260,7 @@ fun ArtistScreen(
                 aboutImageUrl = aboutImageUrl,
                 onAboutClick = onAboutClick,
                 headerVideoLayer = headerVideoLayer,
+                onAppBarVisibleChange = onAppBarVisibleChange,
             )
         }
         overlay()
@@ -388,6 +395,7 @@ private fun ArtistScreenContent(
     aboutImageUrl: String? = artist.banner ?: artist.thumbnail,
     onAboutClick: (() -> Unit)? = null,
     headerVideoLayer: (@Composable (Modifier) -> Unit)? = null,
+    onAppBarVisibleChange: (Boolean) -> Unit = {},
 ) {
     val page = remember(sections, sectionBrowseIds) { ArtistPageResult(sections, sectionBrowseIds) }
     val topTracksSection = remember(page) { page.topTracksSection }
@@ -403,6 +411,7 @@ private fun ArtistScreenContent(
                 else -> ArtistActionSize.Compact
             }
 
+        val titleBottom = remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
         DragScrollableColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().desktopArrowScroll(listState),
@@ -417,16 +426,14 @@ private fun ArtistScreenContent(
                     isSubscribed = isSubscribed,
                     subscribeSuccessCount = subscribeSuccessCount,
                     showSubscribe = showSubscribe,
-                    onBackClick = onBackClick,
                     onMenuClick = onMenuClick,
-                    onRefreshClick = onRefreshClick,
+                    onTitleBottom = { titleBottom.floatValue = it },
                     onPlayAllClick = onPlayAllClick,
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
                     onSubscribeClick = onSubscribeClick,
                     onUnblockClick = onUnblockClick,
                     description = description.takeIf { onAboutClick == null },
-                    windowInsets = headerWindowInsets,
                     headerVideoLayer = headerVideoLayer,
                 )
             }
@@ -470,21 +477,55 @@ private fun ArtistScreenContent(
 
             item(key = "artist_footer_space", contentType = "spacer") { Spacer(Modifier.height(24.dp)) }
         }
-        val density = LocalDensity.current
-        val backButtonBottom = with(density) { 60.dp.roundToPx() } + headerWindowInsets.getTop(density)
-        val showAppBar by remember(listState, backButtonBottom) {
-            derivedStateOf {
-                listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset >= backButtonBottom
+        val barMenuClick = onMenuClick.takeIf { actionSize == ArtistActionSize.Compact }
+        if (onBackClick != null || barMenuClick != null || onRefreshClick != null) {
+            // The bar's buttons stay put over the header; its surface and title appear once the name scrolls under it.
+            val appBarBottom = remember { mutableFloatStateOf(0f) }
+            val showAppBar by remember(listState) {
+                derivedStateOf { listState.firstVisibleItemIndex > 0 || titleBottom.floatValue <= appBarBottom.floatValue }
             }
-        }
-        if (showAppBar && onBackClick != null) {
+            LaunchedEffect(showAppBar) { onAppBarVisibleChange(showAppBar) }
+            val progress by animateFloatAsState(if (showAppBar) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
+            val surface = MaterialTheme.colorScheme.surface
+            val iconColor = lerp(Color.White, MaterialTheme.colorScheme.onSurface, progress)
+            val buttonModifier = Modifier.drawBehind { drawCircle(Color.Black, alpha = 0.4f * (1f - progress)) }
             TopAppBar(
-                title = { Text(artist.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        artist.displayTitle,
+                        modifier = Modifier.graphicsLayer { alpha = progress },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                    if (onBackClick != null) {
+                        IconButton(onClick = onBackClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = iconColor)
+                        }
                     }
                 },
+                actions = {
+                    if (onRefreshClick != null) {
+                        IconButton(onClick = onRefreshClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
+                            Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = iconColor)
+                        }
+                    }
+                    if (barMenuClick != null) {
+                        IconButton(
+                            onClick = barMenuClick,
+                            modifier = buttonModifier.navigationPopupSource(),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), tint = iconColor)
+                        }
+                    }
+                },
+                modifier =
+                    Modifier
+                        .onGloballyPositioned { appBarBottom.floatValue = it.boundsInWindow().bottom }
+                        .drawBehind { drawRect(surface, alpha = progress) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 windowInsets = headerWindowInsets,
             )
         }
@@ -587,16 +628,14 @@ private fun ArtistHeader(
     isSubscribed: Boolean,
     subscribeSuccessCount: Int,
     showSubscribe: Boolean,
-    onBackClick: (() -> Unit)?,
     onMenuClick: (() -> Unit)?,
-    onRefreshClick: (() -> Unit)?,
+    onTitleBottom: (Float) -> Unit,
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
     onSubscribeClick: () -> Unit,
     onUnblockClick: () -> Unit,
     description: String?,
-    windowInsets: WindowInsets,
     headerVideoLayer: (@Composable (Modifier) -> Unit)?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -605,11 +644,6 @@ private fun ArtistHeader(
         ) {
             ArtistHeaderImage(
                 imageUrl = artist.banner ?: artist.thumbnail,
-                onBackClick = onBackClick,
-                // The action row carries the menu once it is wide enough.
-                onMenuClick = if (actionSize == ArtistActionSize.Compact) onMenuClick else null,
-                onRefreshClick = onRefreshClick,
-                windowInsets = windowInsets,
                 headerVideoLayer = headerVideoLayer,
                 modifier = Modifier.matchParentSize(),
             )
@@ -640,7 +674,9 @@ private fun ArtistHeader(
                         onMixClick = onMixClick,
                         onSubscribeClick = onSubscribeClick,
                         onUnblockClick = onUnblockClick,
-                        onMenuClick = onMenuClick,
+                        // The app bar carries the menu until the action row is wide enough.
+                        onMenuClick = onMenuClick.takeUnless { actionSize == ArtistActionSize.Compact },
+                        onTitleBottom = onTitleBottom,
                         modifier = Modifier.padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 24.dp else 16.dp),
                     )
                 }
@@ -662,10 +698,6 @@ private fun ArtistHeader(
 @Composable
 private fun ArtistHeaderImage(
     imageUrl: String?,
-    onBackClick: (() -> Unit)?,
-    onMenuClick: (() -> Unit)?,
-    onRefreshClick: (() -> Unit)?,
-    windowInsets: WindowInsets,
     headerVideoLayer: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
@@ -744,49 +776,6 @@ private fun ArtistHeaderImage(
                     ),
                 ),
         )
-        Row(
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(windowInsets)
-                    .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBackClick != null) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = Color.White)
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (onRefreshClick != null) {
-                IconButton(
-                    onClick = onRefreshClick,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = Color.White)
-                }
-            }
-            if (onMenuClick != null) {
-                IconButton(
-                    onClick = onMenuClick,
-                    modifier = Modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape).navigationPopupSource(),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.MoreVert,
-                        stringResource(Res.string.artist_actions),
-                        tint = Color.White,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -806,11 +795,13 @@ private fun ArtistHeaderDetails(
     onSubscribeClick: () -> Unit,
     onUnblockClick: () -> Unit,
     onMenuClick: (() -> Unit)?,
+    onTitleBottom: (Float) -> Unit,
     modifier: Modifier,
 ) {
     Column(modifier) {
         Text(
             text = artist.displayTitle,
+            modifier = Modifier.onGloballyPositioned { onTitleBottom(it.boundsInWindow().bottom) },
             style = MaterialTheme.typography.headlineLargeEmphasized,
             fontSize =
                 if (isWide) {
