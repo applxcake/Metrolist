@@ -251,6 +251,7 @@
 					"STATIC",
 					"ZENITH_BLACK",
 					"ZENITH_WHITE",
+					"GRADIENT",
 				);
 				CODE_SIGN_STYLE = Automatic;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -282,6 +283,7 @@
 					"STATIC",
 					"ZENITH_BLACK",
 					"ZENITH_WHITE",
+					"GRADIENT",
 				);
 				CODE_SIGN_STYLE = Automatic;
 				FRAMEWORK_SEARCH_PATHS = (

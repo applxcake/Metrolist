@@ -5,4 +5,5 @@
     <string name="artist_photo_uploaded">Uploaded %1$s</string>
     <string name="artist_photo_view_author">View uploader's Last.fm profile</string>
     <string name="artist_photo_details_unavailable">Image details unavailable</string>
+    <string name="app_icon_gradient">Gradient</string>
 </resources>

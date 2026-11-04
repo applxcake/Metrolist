@@ -995,6 +995,7 @@
     <string name="app_icon_zenith_black">Zenith Black</string>
     <!-- Translators: Label for app icon zenith white in the Android app. -->
     <string name="app_icon_zenith_white">Zenith White</string>
+    <string name="app_icon_gradient">Gradient</string>
     <!-- Translators: Imperative action label for choose in the font settings. -->
     <string name="app_font_choose">Choose font file</string>
     <!-- Translators: Supporting text beneath the picker option; retained for translation compatibility but not currently referenced by app code. -->

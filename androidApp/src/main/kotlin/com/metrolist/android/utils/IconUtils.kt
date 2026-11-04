@@ -12,6 +12,7 @@ import androidx.annotation.DrawableRes
 import com.metrolist.android.R
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_icon_arctic_haze
+import com.metrolist.shared.generated.resources.app_icon_gradient
 import com.metrolist.shared.generated.resources.app_icon_lavender_leap
 import com.metrolist.shared.generated.resources.app_icon_metromallow
 import com.metrolist.shared.generated.resources.app_icon_original
@@ -77,6 +78,11 @@ enum class AppIcon(
         aliasName = "MainActivityZenithWhite",
         labelRes = Res.string.app_icon_zenith_white,
         previewRes = R.drawable.app_icon_zenith_white_full,
+    ),
+    GRADIENT(
+        aliasName = "MainActivityGradient",
+        labelRes = Res.string.app_icon_gradient,
+        previewRes = R.drawable.app_icon_gradient_full,
     ),
     ;
 
