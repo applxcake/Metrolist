@@ -130,6 +130,8 @@ import com.metrolist.shared.ui.components.ArtistSubtitle
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTListItem
@@ -377,7 +379,7 @@ private fun SearchEmptyState(
     var confirmClearHistory by remember { mutableStateOf(false) }
     var confirmClearRecent by remember { mutableStateOf(false) }
 
-    historyItemToRemove?.let { item ->
+    PopupContent(historyItemToRemove) { item ->
         ConfirmDeleteDialog(
             title = text.removeRecentSearchQuestion,
             text = text.removeRecentSearchDescription(item),
@@ -390,7 +392,7 @@ private fun SearchEmptyState(
         )
     }
 
-    recentItemToRemove?.let { item ->
+    PopupContent(recentItemToRemove) { item ->
         ConfirmDeleteDialog(
             title = text.removeFromRecentQuestion,
             text = text.removeRecentItemDescription(item.displayTitle),
@@ -403,7 +405,7 @@ private fun SearchEmptyState(
         )
     }
 
-    if (confirmClearHistory) {
+    PopupVisibility(visible = confirmClearHistory) {
         ConfirmDeleteDialog(
             title = text.clearRecentSearchesQuestion,
             text = text.deleteAllRecentSearchesQuestion,
@@ -416,7 +418,7 @@ private fun SearchEmptyState(
         )
     }
 
-    if (confirmClearRecent) {
+    PopupVisibility(visible = confirmClearRecent) {
         ConfirmDeleteDialog(
             title = text.clearRecentFromSearchesQuestion,
             text = text.deleteAllRecentFromSearchesQuestion,

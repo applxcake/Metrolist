@@ -23,6 +23,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.saveBookmarkedAlbum
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ internal fun rememberAlbumSaveToAccountAction(albumId: String): PlayerMenuAction
     var saving by remember(albumId) { mutableStateOf(false) }
     var succeeded by remember(albumId) { mutableStateOf<Boolean?>(null) }
     val label = stringResource(Res.string.album_save_to_account)
-    succeeded?.let { success ->
+    PopupContent(succeeded) { success ->
         AlertDialog(
             onDismissRequest = { succeeded = null },
             title = { Text(label) },

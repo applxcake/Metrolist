@@ -63,6 +63,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
@@ -460,7 +461,7 @@ fun StoredPlaylistContent(
             },
         )
     }
-    if (confirmClear) {
+    PopupVisibility(visible = confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(Res.string.clear_collection_confirm, title)) },

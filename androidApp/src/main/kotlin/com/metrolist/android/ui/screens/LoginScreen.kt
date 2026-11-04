@@ -92,6 +92,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AccountPickerList
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.sanitizeDataSyncId
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -617,7 +618,7 @@ fun LoginScreen(
                 }
             }
 
-            if (!tvWarningAccepted) {
+            PopupVisibility(visible = !tvWarningAccepted) {
                 AlertDialog(
                     onDismissRequest = onNavigateBack,
                     title = { Text(stringResource(Res.string.sign_in_on_tv)) },

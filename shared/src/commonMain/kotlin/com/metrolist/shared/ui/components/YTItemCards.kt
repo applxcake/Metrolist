@@ -113,6 +113,8 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
+import com.metrolist.shared.ui.navigation.containerDestination
+import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -416,6 +418,7 @@ fun YTGridItem(
     menuActionLabel: String = stringResource(Res.string.more_options),
     artwork: AlbumArtworkSource? = null,
 ) {
+    val container = rememberNavigationContainerSource(item.containerDestination().takeIf { artwork == null })
     val onMenuClick = onShowMenu?.let { show -> { show(item) } } ?: onLongClick
     val subtitleStyle =
         MaterialTheme.typography.labelSmall.copy(
@@ -437,6 +440,7 @@ fun YTGridItem(
     Column(
         modifier =
             modifier
+                .then(container.modifier(gridCellShape()))
                 .alpha(if (enabled) 1f else 0.38f)
                 .clip(gridCellShape())
                 .artworkMenuActions(onMenuClick, menuActionLabel)
@@ -446,7 +450,7 @@ fun YTGridItem(
                     onClick = {
                         if (enabled && onClick != null) {
                             CollectionPreviews.record(item)
-                            onClick()
+                            container.select(onClick)
                         }
                     },
                     onLongClick = onLongClick ?: onMenuClick,
@@ -674,9 +678,11 @@ fun YTListItem(
     contentPadding: PaddingValues = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val container = rememberNavigationContainerSource(item.containerDestination())
     Row(
         modifier =
             modifier
+                .then(container.modifier(RoundedCornerShape(4.dp)))
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .alpha(if (enabled) 1f else 0.38f)
@@ -685,7 +691,7 @@ fun YTListItem(
                     enabled = enabled,
                     onClick = {
                         CollectionPreviews.record(item)
-                        onClick()
+                        container.select(onClick)
                     },
                     onLongClick = onLongClick ?: onShowMenu,
                 ).onSecondaryClick(onLongClick ?: onShowMenu)

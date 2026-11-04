@@ -8,8 +8,6 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -27,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.mandatorySystemGestures
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -307,6 +306,7 @@ class BottomSheetState(
     private val onAnchorChanged: (Int) -> Unit,
     initialCollapsedBound: Dp,
     initialAnchor: Int = DISMISSED_ANCHOR,
+    private val spatialSpec: AnimationSpec<Dp>,
 ) : DraggableState by draggableState {
     var collapsedBound by mutableStateOf(initialCollapsedBound)
         private set
@@ -384,7 +384,7 @@ class BottomSheetState(
         animatable.snapTo(resizedValue)
         if (wasAnimating) {
             coroutineScope.launch {
-                animatable.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity)
+                animatable.animateTo(target, spatialSpec, initialVelocity = velocity)
                 if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
             }
         }
@@ -432,19 +432,19 @@ class BottomSheetState(
     }
 
     private fun collapse() {
-        collapse(SpringSpec())
+        collapse(spatialSpec)
     }
 
     private fun expand() {
-        expand(SpringSpec())
+        expand(spatialSpec)
     }
 
     fun collapseSoft() {
-        collapse(spring(stiffness = Spring.StiffnessMediumLow))
+        collapse(spatialSpec)
     }
 
     fun expandSoft() {
-        expand(spring(stiffness = Spring.StiffnessMediumLow))
+        expand(spatialSpec)
     }
 
     fun dismiss(onComplete: (() -> Unit)? = null) {
@@ -452,7 +452,7 @@ class BottomSheetState(
         changeAnchor(DISMISSED_ANCHOR)
         coroutineScope.launch {
             animatable.lowerBound?.let {
-                animatable.animateTo(it)
+                animatable.animateTo(it, spatialSpec)
                 completeDismissal()
             }
         }
@@ -468,7 +468,7 @@ class BottomSheetState(
                     DISMISSED_ANCHOR -> dismissedBound
                     else -> error("Unknown BottomSheet anchor")
                 }
-            animatable.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow))
+            animatable.animateTo(target, spatialSpec)
             if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
         }
     }
@@ -609,8 +609,9 @@ fun rememberBottomSheetState(
             }
         }
     val currentDensity by rememberUpdatedState(density)
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
     val state =
-        remember(coroutineScope) {
+        remember(coroutineScope, spatialSpec) {
             BottomSheetState(
                 draggableState =
                     DraggableState { delta ->
@@ -623,6 +624,7 @@ fun rememberBottomSheetState(
                 animatable = animatable,
                 initialCollapsedBound = collapsedBound,
                 initialAnchor = previousAnchor,
+                spatialSpec = spatialSpec,
             )
         }
     LaunchedEffect(dismissedBound, expandedBound, collapsedBound) {

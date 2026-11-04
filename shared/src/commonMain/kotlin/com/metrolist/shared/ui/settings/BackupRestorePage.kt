@@ -45,6 +45,7 @@ import com.metrolist.shared.generated.resources.restore_confirm_message
 import com.metrolist.shared.generated.resources.restore_confirm_title
 import com.metrolist.shared.generated.resources.restore_failed
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupVisibility
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -142,7 +143,7 @@ fun BackupRestorePage(
         }
     }
 
-    if (showRestoreWarning) {
+    PopupVisibility(visible = showRestoreWarning) {
         AlertDialog(
             onDismissRequest = { showRestoreWarning = false },
             title = { Text(stringResource(Res.string.restore_confirm_title)) },
@@ -164,7 +165,7 @@ fun BackupRestorePage(
         )
     }
 
-    if (showBackupWarning) {
+    PopupVisibility(visible = showBackupWarning) {
         AlertDialog(
             onDismissRequest = { showBackupWarning = false },
             title = { Text(stringResource(Res.string.backup_sensitive_title)) },

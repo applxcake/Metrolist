@@ -76,6 +76,7 @@ import com.metrolist.shared.settings.setAutomotivePinnedPlaylists
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -164,7 +165,7 @@ fun AndroidAutoScreen(onNavigateBack: () -> Unit) {
             )
         }"
 
-    if (showPlaylistDialog) {
+    PopupVisibility(visible = showPlaylistDialog) {
         PinnedPlaylistDialog(
             playlists = (draftPins + availablePlaylists).distinctBy { it.source to it.id },
             selected = draftPins,

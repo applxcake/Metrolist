@@ -96,7 +96,7 @@ fun TempoPitchControls(
     var savingPreset by rememberSaveable { mutableStateOf(false) }
     var presetName by rememberSaveable { mutableStateOf("") }
     var deletingPresetId by rememberSaveable { mutableStateOf<String?>(null) }
-    if (savingPreset) {
+    PopupVisibility(visible = savingPreset) {
         AlertDialog(
             onDismissRequest = { savingPreset = false },
             title = { Text(stringResource(Res.string.tempo_pitch_save_preset)) },

@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -127,7 +128,9 @@ fun ModalBottomSheet(
     val dismissLabel = stringResource(Res.string.dismiss)
     val sheetLabel = stringResource(Res.string.bottom_sheet_pane_title)
     val expandLabel = stringResource(Res.string.expand)
-    val scrimAlpha by animateFloatAsState(if (isVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden) 1f else 0f)
+    val visible = isVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
+    val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
+    val scale by animateFloatAsState(if (visible) 1f else 0.8f, MaterialTheme.motionScheme.fastSpatialSpec())
     ModalSheetDialog(onDismissRequest = dismiss, properties = properties, contentColor = contentColor) {
         CompositionLocalProvider(LocalDensity provides density) {
             Box(Modifier.fillMaxSize()) {
@@ -158,7 +161,11 @@ fun ModalBottomSheet(
                         Surface(
                             modifier =
                                 modifier
-                                    .widthIn(max = sheetMaxWidth)
+                                    .graphicsLayer {
+                                        alpha = scrimAlpha.coerceIn(0f, 1f)
+                                        scaleX = if (visible) scale else 1f
+                                        scaleY = if (visible) scale else 1f
+                                    }.widthIn(max = sheetMaxWidth)
                                     .fillMaxWidth()
                                     .then(
                                         if (gesturesEnabled) {

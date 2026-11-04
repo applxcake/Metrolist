@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -102,10 +101,13 @@ import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.SavedPlaylistSongSorting
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionHeaderNavigation
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PlaylistOrderControlsText
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -750,7 +752,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showAddSongDialog) {
+    PopupVisibility(visible = showAddSongDialog) {
         AddSongDialog(
             existingSongIds = songs.mapTo(mutableSetOf()) { it.id },
             onDismiss = { showAddSongDialog = false },
@@ -772,7 +774,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         )
     }
 
-    editError?.let { error ->
+    PopupContent(editError) { error ->
         AlertDialog(
             onDismissRequest = { editError = null },
             confirmButton = {
@@ -791,7 +793,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             },
         )
     }
-    if (coverError) {
+    PopupVisibility(visible = coverError) {
         AlertDialog(
             onDismissRequest = { coverError = false },
             title = { Text(stringResource(Res.string.edit_playlist_cover)) },

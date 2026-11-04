@@ -13,7 +13,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -293,6 +292,8 @@ import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.haptics.HapticType
@@ -310,13 +311,18 @@ import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
 import com.metrolist.shared.ui.navigation.LocalAlbumArtworkSource
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
+import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
+import com.metrolist.shared.ui.navigation.NavigationContainerControl
+import com.metrolist.shared.ui.navigation.NavigationDestination
+import com.metrolist.shared.ui.navigation.NavigationDirection
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
@@ -489,7 +495,7 @@ fun MetrolistApp(
                 else -> Unit
             }
         }
-        if (YouTubeSessionState.showExpiredSessionNotice) {
+        PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice) {
             AlertDialog(
                 onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
                 title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
@@ -568,7 +574,7 @@ fun MetrolistApp(
             }
         }
 
-        updatePrompt?.let { release ->
+        PopupContent(updatePrompt) { release ->
             AlertDialog(
                 onDismissRequest = { updatePrompt = null },
                 title = { Text(stringResource(Res.string.updates_available_title, release.version)) },
@@ -819,7 +825,6 @@ fun MetrolistApp(
         val menuState = remember { MenuState() }
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
-        val navigationTransition = navigationMotion.transition()
         val predictiveNavigationTransition = navigationMotion.predictiveBackTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
@@ -834,6 +839,7 @@ fun MetrolistApp(
             },
             LocalOverscrollFactory provides overscrollFactory,
             LocalNavigator provides navigator,
+            LocalNavigationContainerState provides navigator.state.containers,
             LocalPlaybackController provides playbackController,
             LocalDownloadedSongIds provides downloadedSongIds,
             LocalPlayerConnection provides playerConnection,
@@ -925,27 +931,30 @@ fun MetrolistApp(
                     val captionSize = with(LocalDensity.current) { captionHeight.toDp() }
                     appAccountButton(Modifier.size(captionSize).systemGestureExclusion())
                     BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (maxWidth < 240.dp) {
-                            IconButton(
-                                onClick = { navigator.navigateToRoot(Screen.Search) },
-                                modifier = Modifier.size(captionSize).systemGestureExclusion(),
-                            ) {
-                                Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
-                            }
-                        } else {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth(0.6f)
-                                        .height(captionSize)
-                                        .systemGestureExclusion()
-                                        .clickable { navigator.navigateToRoot(Screen.Search) }
-                                        .padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        NavigationContainerControl(Screen.Search, currentRoute != Screen.Search) { source ->
+                            if (maxWidth < 240.dp) {
+                                IconButton(
+                                    onClick = { source.select { navigator.navigateToRoot(Screen.Search) } },
+                                    modifier = source.modifier(MaterialTheme.shapes.large).size(captionSize).systemGestureExclusion(),
+                                ) {
+                                    Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
+                                }
+                            } else {
+                                Row(
+                                    modifier =
+                                        source
+                                            .modifier(MaterialTheme.shapes.large)
+                                            .fillMaxWidth(0.6f)
+                                            .height(captionSize)
+                                            .systemGestureExclusion()
+                                            .clickable { source.select { navigator.navigateToRoot(Screen.Search) } }
+                                            .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -1545,8 +1554,34 @@ fun MetrolistApp(
                                                                     }
                                                                 },
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                transitionSpec = { navigationTransition },
-                                                                popTransitionSpec = { navigationTransition },
+                                                                transitionSpec = {
+                                                                    val from = initialState.entries.last().contentKey as Screen
+                                                                    val to = targetState.entries.last().contentKey as Screen
+                                                                    navigationMotion.transition(
+                                                                        navigationPattern(
+                                                                            from,
+                                                                            to,
+                                                                            NavigationDirection.FORWARD,
+                                                                            navigationState.containers.topLevelSwitch,
+                                                                            navigationState.containers.sourceFor(to) != null,
+                                                                        ),
+                                                                        NavigationDirection.FORWARD,
+                                                                    )
+                                                                },
+                                                                popTransitionSpec = {
+                                                                    val from = initialState.entries.last().contentKey as Screen
+                                                                    val to = targetState.entries.last().contentKey as Screen
+                                                                    navigationMotion.transition(
+                                                                        navigationPattern(
+                                                                            from,
+                                                                            to,
+                                                                            NavigationDirection.BACK,
+                                                                            navigationState.containers.topLevelSwitch,
+                                                                            navigationState.containers.sourceFor(from) != null,
+                                                                        ),
+                                                                        NavigationDirection.BACK,
+                                                                    )
+                                                                },
                                                                 predictivePopTransitionSpec = { predictiveNavigationTransition },
                                                             )
                                                         }
@@ -1706,7 +1741,7 @@ fun MetrolistApp(
                                 .zIndex(100f),
                     )
 
-                    if (showContinuePlaybackPrompt) {
+                    PopupVisibility(visible = showContinuePlaybackPrompt) {
                         AlertDialog(
                             onDismissRequest = {
                                 Settings.shared.pendingContinuePlayback = false
@@ -1797,7 +1832,7 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
         playerConnection.listenTogetherPlaybackRequests.collect { request = it }
     }
 
-    request?.let { pending ->
+    PopupContent(request) { pending ->
         AlertDialog(
             onDismissRequest = { request = null },
             icon = {
@@ -2504,7 +2539,7 @@ fun getEntryProvider(
                     requestInitialFocus = !route.isVisibleNavigationScreen(),
                     hasFocusableContent = route != Screen.EasterEgg,
                 ) {
-                    entry.Content()
+                    NavigationDestination(route as Screen, LocalNavAnimatedContentScope.current) { entry.Content() }
                 }
             }
         }
@@ -2516,7 +2551,10 @@ private fun NavigationContentProvider(
     vararg values: ProvidedValue<*>,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalMiniPlayerBottomInset provides miniPlayerInset(), *values, content = content)
+    CompositionLocalProvider(
+        LocalMiniPlayerBottomInset provides miniPlayerInset(),
+        *values,
+    ) { NavSharedTransitionLayout(content = content) }
 }
 
 /** Set while a screen shows full-screen media; the player sheet then drops behind the content so it is covered. */

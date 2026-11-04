@@ -110,6 +110,7 @@ import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
 import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.StorageConfirmationDialog
 import com.metrolist.shared.ui.settings.StorageSliderRow
@@ -379,7 +380,7 @@ fun StorageSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    if (clearSongCacheDialog) {
+    PopupVisibility(visible = clearSongCacheDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_song_cache),
             message = stringResource(Res.string.clear_song_cache_dialog),
@@ -398,7 +399,7 @@ fun StorageSettingsScreen(
             },
         )
     }
-    if (clearImageCacheDialog) {
+    PopupVisibility(visible = clearImageCacheDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_image_cache),
             message = stringResource(Res.string.clear_image_cache_dialog),
@@ -415,7 +416,7 @@ fun StorageSettingsScreen(
             },
         )
     }
-    if (clearDownloadsDialog) {
+    PopupVisibility(visible = clearDownloadsDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_all_downloads),
             message = stringResource(Res.string.clear_all_downloads_dialog),
@@ -434,7 +435,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (clearAnimatedCoverCacheDialog) {
+    PopupVisibility(visible = clearAnimatedCoverCacheDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_animated_artwork_cache),
             message = stringResource(Res.string.clear_animated_artwork_cache_dialog),
@@ -459,7 +460,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (clearMusicVideoCacheDialog) {
+    PopupVisibility(visible = clearMusicVideoCacheDialog) {
         AlertDialog(
             onDismissRequest = { clearMusicVideoCacheDialog = false },
             title = { Text(stringResource(Res.string.clear_music_video_cache)) },
@@ -492,7 +493,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (showCacheWarningDialog) {
+    PopupVisibility(visible = showCacheWarningDialog) {
         AlertDialog(
             onDismissRequest = {
                 showCacheWarningDialog = false
@@ -550,7 +551,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (migrationFailed || folderAccessFailed) {
+    PopupVisibility(visible = migrationFailed || folderAccessFailed) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.error_title),
             message =
@@ -573,7 +574,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (storageOperationFailed) {
+    PopupVisibility(visible = storageOperationFailed) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.error_title),
             message = stringResource(Res.string.error_unknown),
@@ -583,7 +584,7 @@ fun StorageSettingsScreen(
         )
     }
 
-    if (showCacheDirectory) {
+    PopupVisibility(visible = showCacheDirectory) {
         AlertDialog(
             onDismissRequest = { showCacheDirectory = false },
             title = { Text(stringResource(Res.string.song_cache_directory)) },

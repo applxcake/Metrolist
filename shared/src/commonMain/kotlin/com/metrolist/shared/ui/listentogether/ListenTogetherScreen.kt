@@ -120,7 +120,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.account
 import com.metrolist.shared.generated.resources.add
@@ -245,6 +244,8 @@ import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.SettingsChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
@@ -558,7 +559,7 @@ fun ListenTogetherSettingsScreen(
         onNavigateBack = onNavigateBack,
         bottomContentPadding = bottomInset,
     )
-    if (showHelp && settingsEnabled) {
+    PopupVisibility(visible = showHelp && settingsEnabled) {
         AlertDialog(
             onDismissRequest = { showHelp = false },
             title = { Text(stringResource(Res.string.listen_together_how_it_works)) },
@@ -635,7 +636,7 @@ fun ListenTogetherServerScreen(
         }
     }
 
-    if (showCustomServerDialog) {
+    PopupVisibility(visible = showCustomServerDialog) {
         ListenTogetherTextDialog(
             title = stringResource(Res.string.listen_together_add_custom_server),
             label = stringResource(Res.string.listen_together_server_url),
@@ -707,7 +708,7 @@ fun ListenTogetherBlockedUsersScreen(
         }
     }
 
-    if (showBlockDialog) {
+    PopupVisibility(visible = showBlockDialog) {
         ListenTogetherTextDialog(
             title = stringResource(Res.string.block),
             label = stringResource(Res.string.username_to_block),
@@ -828,7 +829,7 @@ private fun ListenTogetherCreateJoinScreen(
     var joinMode by remember(initialJoinMode) { mutableStateOf(initialJoinMode) }
     var showUsernameDialog by remember { mutableStateOf(false) }
 
-    if (showUsernameDialog) {
+    PopupVisibility(visible = showUsernameDialog) {
         ListenTogetherTextDialog(
             title = stringResource(Res.string.username),
             label = stringResource(Res.string.username),

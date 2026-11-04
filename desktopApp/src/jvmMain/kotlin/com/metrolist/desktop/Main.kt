@@ -15,16 +15,8 @@
 package com.metrolist.desktop
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +34,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -189,11 +180,18 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
+import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
+import com.metrolist.shared.ui.navigation.NavigationContentProvider
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
+import com.metrolist.shared.ui.navigation.navigationContainerTransform
+import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -248,8 +246,9 @@ fun WindowScope.App(
     val playbackController = remember { DesktopPlaybackController(AppState.scope) }
     val downloadStates = LibraryState.downloadStates
     val downloadedSongIds = remember(downloadStates) { downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys }
-    CompositionLocalProvider(
+    NavigationContentProvider(
         LocalNavigator provides navigator,
+        LocalNavigationContainerState provides navigator.state.containers,
         LocalPlaybackController provides playbackController,
         LocalDownloadedSongIds provides downloadedSongIds,
         LocalMouseScrollFactors provides desktopMouseScrollFactors(LocalDensity.current),
@@ -271,6 +270,7 @@ private fun WindowScope.AppContent(
             resolveDesktopSeedColor(UiState.seedColor),
     ) {
         val colorScheme = MaterialTheme.colorScheme
+        val motion = rememberNavigationMotion()
         val isExpandedPlayerVisible = PlayerState.currentTrack != null && PlayerState.isExpanded
         checkDarkMode(
             if (isExpandedPlayerVisible && !UiState.showSettings && !UiState.isRefreshingApp) {
@@ -377,10 +377,10 @@ private fun WindowScope.AppContent(
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
-            if (UiState.showLogViewer) {
+            PopupVisibility(visible = UiState.showLogViewer) {
                 ApplicationLogsDialog(onDismiss = { UiState.showLogViewer = false })
             }
-            if (UiState.showTokenLogin) {
+            PopupVisibility(visible = UiState.showTokenLogin) {
                 TokenLoginDialog(
                     onDismiss = { UiState.showTokenLogin = false },
                     onSaved = {
@@ -411,7 +411,7 @@ private fun WindowScope.AppContent(
                     isSwitchingChannel = isSwitchingChannel,
                 )
             }
-            if (YouTubeSessionState.showExpiredSessionNotice) {
+            PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice) {
                 AlertDialog(
                     onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
                     title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
@@ -439,7 +439,7 @@ private fun WindowScope.AppContent(
                     },
                 )
             }
-            if (PlayerState.showPlayerError) {
+            PopupVisibility(visible = PlayerState.showPlayerError) {
                 AlertDialog(
                     onDismissRequest = { PlayerState.showPlayerError = false },
                     title = { Text(stringResource(Res.string.playback_error)) },
@@ -523,26 +523,20 @@ private fun WindowScope.AppContent(
             }
             AnimatedVisibility(
                 visible = isExpandedPlayerVisible,
-                enter =
-                    slideInVertically(
-                        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)),
-                        initialOffsetY = { fullHeight -> fullHeight },
-                    ) + fadeIn(animationSpec = tween(250, easing = LinearEasing)),
-                exit =
-                    slideOutVertically(
-                        animationSpec = tween(300, easing = CubicBezierEasing(0.4f, 0.0f, 1.0f, 1.0f)),
-                        targetOffsetY = { fullHeight -> fullHeight },
-                    ) + fadeOut(animationSpec = tween(200, easing = LinearEasing)),
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    FullscreenPlayerView(
-                        seedColor = UiState.seedColor,
-                        toggleFullscreen = { toggleWindowFullscreen() },
-                        onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
-                        onFocus = {
-                            window.requestFocus()
-                        },
-                    )
+                CompositionLocalProvider(LocalNavVisibilityScope provides this) {
+                    Box(modifier = Modifier.fillMaxSize().navigationContainerTransform("player", MaterialTheme.shapes.large)) {
+                        FullscreenPlayerView(
+                            seedColor = UiState.seedColor,
+                            toggleFullscreen = { toggleWindowFullscreen() },
+                            onBackgroundFocusChanged = { isPlayerBackgroundFocused = it },
+                            onFocus = {
+                                window.requestFocus()
+                            },
+                        )
+                    }
                 }
             }
             VideoFullscreenOverlay(colorScheme, toggleWindowFullscreen)
@@ -556,10 +550,8 @@ private fun WindowScope.AppContent(
             }
             AnimatedVisibility(
                 visible = UiState.showSettings,
-                enter =
-                    fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                        scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+                enter = motion.popupEnter,
+                exit = motion.popupExit,
             ) {
                 SettingsOverlay(colorScheme)
             }
@@ -575,10 +567,8 @@ private fun WindowScope.AppContent(
 
         AnimatedVisibility(
             visible = UiState.showShortcutsDialog,
-            enter =
-                fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+            enter = motion.popupEnter,
+            exit = motion.popupExit,
         ) {
             ShortcutsOverlay(
                 colorScheme = colorScheme,

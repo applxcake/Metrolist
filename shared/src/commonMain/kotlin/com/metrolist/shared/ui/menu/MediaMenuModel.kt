@@ -78,6 +78,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.monthlyAudienceText
@@ -421,7 +422,7 @@ fun artistMediaMenuModel(
     val unblockLabel = stringResource(Res.string.unblock)
     val blockArtistLabel = stringResource(Res.string.block_artist)
     var editingAlias by remember(artist.id) { mutableStateOf(false) }
-    if (editingAlias) {
+    PopupVisibility(visible = editingAlias) {
         ArtistNameAliasDialog(artist, onDismiss = { editingAlias = false })
     }
     val editArtistLabel = stringResource(Res.string.edit_artist)

@@ -195,6 +195,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -746,7 +748,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    if (showBackupWarning) {
+    PopupVisibility(visible = showBackupWarning) {
         AlertDialog(
             onDismissRequest = { showBackupWarning = false },
             title = { Text(stringResource(Res.string.backup_sensitive_title)) },
@@ -782,7 +784,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    restoreUri?.let { uri ->
+    PopupContent(restoreUri) { uri ->
         AlertDialog(
             onDismissRequest = { restoreUri = null },
             title = { Text(stringResource(Res.string.restore_confirm_title)) },
@@ -816,7 +818,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    restoreError?.let { message ->
+    PopupContent(restoreError) { message ->
         AlertDialog(
             onDismissRequest = { restoreError = null },
             title = { Text(stringResource(Res.string.restore_failed)) },
@@ -829,7 +831,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (isRestoring) {
+    PopupVisibility(visible = isRestoring) {
         Dialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -919,7 +921,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (showSpotifyProviderDialog) {
+    PopupVisibility(visible = showSpotifyProviderDialog) {
         ProviderChoiceDialog(
             titleRes = Res.string.import_provider_spotify,
             accountActionRes =
@@ -949,7 +951,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (showAppleMusicProviderDialog) {
+    PopupVisibility(visible = showAppleMusicProviderDialog) {
         ProviderChoiceDialog(
             titleRes = Res.string.import_provider_apple_music,
             accountActionRes =
@@ -1222,7 +1224,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    duplicateWarning?.let { dup ->
+    PopupContent(duplicateWarning) { dup ->
         AlertDialog(
             onDismissRequest = {
                 duplicateWarning = null
@@ -1334,7 +1336,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    spotifyLoadWarning?.let { warning ->
+    PopupContent(spotifyLoadWarning) { warning ->
         AlertDialog(
             onDismissRequest = { spotifyLoadWarning = null },
             title = { Text(stringResource(Res.string.import_error_details_title)) },
@@ -1511,7 +1513,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         }
     }
 
-    accountPlaylists?.let { preparation ->
+    PopupContent(accountPlaylists) { preparation ->
         AlertDialog(
             onDismissRequest = {
                 accountPlaylists = null
@@ -1556,7 +1558,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (showDeezerProviderDialog) {
+    PopupVisibility(visible = showDeezerProviderDialog) {
         ProviderChoiceDialog(
             titleRes = Res.string.import_provider_deezer,
             accountActionRes = Res.string.import_connect_deezer_account,
@@ -1626,7 +1628,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (showTidalProviderDialog) {
+    PopupVisibility(visible = showTidalProviderDialog) {
         ProviderChoiceDialog(
             titleRes = Res.string.import_provider_tidal,
             accountActionRes = Res.string.import_connect_tidal_account,
@@ -1696,7 +1698,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
-    if (showAmazonProviderDialog) {
+    PopupVisibility(visible = showAmazonProviderDialog) {
         ProviderChoiceDialog(
             titleRes = Res.string.import_provider_amazon,
             accountActionRes = Res.string.import_connect_amazon_music_account,

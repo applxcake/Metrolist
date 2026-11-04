@@ -65,6 +65,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -330,7 +331,7 @@ class AndroidPlayerPlatform(
         val context = LocalContext.current
         var selectedText by remember(song.id) { mutableStateOf<String?>(null) }
         val shareTitle = stringResource(Res.string.share_lyrics)
-        selectedText?.let { text ->
+        PopupContent(selectedText) { text ->
             LyricsShareDialog(
                 text = text,
                 songId = song.id,

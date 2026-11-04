@@ -38,6 +38,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
@@ -197,7 +198,7 @@ internal fun rememberMediaDownloadAction(
         },
         isConfirming = { preparingRemoval || awaitingPermission || pendingRemovalIds != null },
         confirmationDialog = { onConfirmed ->
-            pendingRemovalIds?.let { ids ->
+            PopupContent(pendingRemovalIds) { ids ->
                 AlertDialog(
                     onDismissRequest = { pendingRemovalIds = null },
                     title = { Text(pluralStringResource(Res.plurals.stored_remove_selected_title, ids.size, ids.size)) },

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,7 +45,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.backup.DesktopBackupRestoreManager
 import com.metrolist.desktop.spotifyimport.DesktopAmazonMusicImportFlow
@@ -176,7 +174,11 @@ import com.metrolist.shared.playlistimport.UnifiedPlaylistImporter
 import com.metrolist.shared.playlistimport.UniversalPlaylistParser
 import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -772,7 +774,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         }
     }
 
-    if (showBackupWarning) {
+    PopupVisibility(visible = showBackupWarning) {
         AlertDialog(
             onDismissRequest = { showBackupWarning = false },
             title = { Text(stringResource(Res.string.sensitive_backup)) },
@@ -822,7 +824,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    restoreFile?.let { file ->
+    PopupContent(restoreFile) { file ->
         AlertDialog(
             onDismissRequest = { restoreFile = null },
             title = { Text(stringResource(Res.string.restore_backup_confirm)) },
@@ -854,7 +856,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (isRestoring) {
+    PopupVisibility(visible = isRestoring) {
         Dialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -872,7 +874,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         }
     }
 
-    if (showSpotifyProviderDialog) {
+    PopupVisibility(visible = showSpotifyProviderDialog) {
         ProviderImportDialog(
             title = Res.string.import_provider_spotify,
             accountTitle = Res.string.import_connect_spotify_account,
@@ -899,7 +901,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showAppleMusicProviderDialog) {
+    PopupVisibility(visible = showAppleMusicProviderDialog) {
         ProviderImportDialog(
             title = Res.string.import_provider_apple_music,
             accountTitle = Res.string.import_connect_apple_music_account,
@@ -926,7 +928,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showDeezerProviderDialog) {
+    PopupVisibility(visible = showDeezerProviderDialog) {
         ProviderImportDialog(
             title = Res.string.import_provider_deezer,
             accountTitle = Res.string.import_connect_deezer_account,
@@ -953,7 +955,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showTidalProviderDialog) {
+    PopupVisibility(visible = showTidalProviderDialog) {
         ProviderImportDialog(
             title = Res.string.import_provider_tidal,
             accountTitle = Res.string.import_connect_tidal_account,
@@ -980,7 +982,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    if (showAmazonProviderDialog) {
+    PopupVisibility(visible = showAmazonProviderDialog) {
         ProviderImportDialog(
             title = Res.string.import_provider_amazon,
             accountTitle = Res.string.import_connect_amazon_music_account,
@@ -1007,7 +1009,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    inputDialogTitle?.let { title ->
+    PopupContent(inputDialogTitle) { title ->
         AlertDialog(
             onDismissRequest = {
                 inputDialogTitle = null
@@ -1060,7 +1062,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
     }
 
     pendingImportData?.let { data ->
-        data.csv?.let { csv ->
+        PopupContent(data.csv) { csv ->
             CsvColumnMappingDialog(
                 csv = csv,
                 onDismiss = {
@@ -1260,7 +1262,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    duplicateWarning?.let { dup ->
+    PopupContent(duplicateWarning) { dup ->
         AlertDialog(
             onDismissRequest = {
                 duplicateWarning = null

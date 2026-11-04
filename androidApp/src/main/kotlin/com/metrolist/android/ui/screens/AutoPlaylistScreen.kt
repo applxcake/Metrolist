@@ -162,6 +162,8 @@ import com.metrolist.shared.ui.components.DetailArtGallery
 import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
+import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.TopPlaylistOrderControls
@@ -975,7 +977,7 @@ fun AutoPlaylistScreen(
         )
     }
 
-    uploadToDelete?.let { song ->
+    PopupContent(uploadToDelete) { song ->
         StorageConfirmationDialog(
             title = stringResource(Res.string.delete_upload_question),
             message = stringResource(Res.string.action_cannot_be_undone),
@@ -1012,7 +1014,7 @@ fun AutoPlaylistScreen(
             showSpeedDialAction = false,
         )
     }
-    if (showExportDialog) {
+    PopupVisibility(visible = showExportDialog) {
         CollectionExportDialog(
             title = autoPlaylistTitle(currentType),
             onDismiss = { showExportDialog = false },
@@ -1020,7 +1022,7 @@ fun AutoPlaylistScreen(
         )
     }
 
-    if (showClearConfirmation) {
+    PopupVisibility(visible = showClearConfirmation) {
         AlertDialog(
             onDismissRequest = { showClearConfirmation = false },
             title = {
@@ -1065,7 +1067,7 @@ fun AutoPlaylistScreen(
         )
     }
 
-    if (showSelectedRemovalConfirmation) {
+    PopupVisibility(visible = showSelectedRemovalConfirmation) {
         AlertDialog(
             onDismissRequest = { showSelectedRemovalConfirmation = false },
             title = {

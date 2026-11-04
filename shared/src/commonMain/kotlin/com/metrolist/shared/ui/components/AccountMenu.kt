@@ -5,10 +5,10 @@ package com.metrolist.shared.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -176,19 +176,18 @@ fun AccountMenu(
             }
         }
 
-    LaunchedEffect(Unit) { isVisible = true }
-    LaunchedEffect(isVisible) {
-        if (!isVisible) {
-            delay(200.milliseconds)
-            onDismiss()
-        }
+    val menuTransition = updateTransition(targetState = isVisible, label = "accountMenu")
+    var hasOpened by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        isVisible = true
+        hasOpened = true
     }
-
+    LaunchedEffect(menuTransition.currentState, menuTransition.targetState, menuTransition.isRunning) {
+        if (hasOpened && !menuTransition.currentState && !menuTransition.targetState && !menuTransition.isRunning) onDismiss()
+    }
     val animateDismiss = { isVisible = false }
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val layoutDirection = LocalLayoutDirection.current
     // Grow out of the anchor's corner; the modal variant is centered.
     val origin =
@@ -198,10 +197,10 @@ fun AccountMenu(
             else -> TransformOrigin(0f, 0f)
         }
     val menuContent: @Composable () -> Unit = {
-        AnimatedVisibility(
-            visible = isVisible,
+        menuTransition.AnimatedVisibility(
+            visible = { it },
             enter = fadeIn(effects) + scaleIn(spatial, initialScale = 0.8f, transformOrigin = origin),
-            exit = fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f, transformOrigin = origin),
+            exit = fadeOut(effects),
         ) {
             Card(
                 modifier =
@@ -475,7 +474,7 @@ internal fun AccountMenuContent(
         }
     }
 
-    if (showLogoutDialog) {
+    PopupVisibility(visible = showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text(stringResource(Res.string.action_logout)) },

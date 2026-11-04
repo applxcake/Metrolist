@@ -1,12 +1,12 @@
 package com.metrolist.shared.ui.navigation
 
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -71,7 +71,9 @@ private class ScrollContainerOverlayClip(
                 abs(bounds.right - full.right),
                 abs(bounds.bottom - full.bottom),
             )
-        return Path().apply { if (!visible.isEmpty) addRect(visible.inflate(distance)) }
+        val content = overlay.contentCoordinates?.takeIf { it.isAttached }?.let { root.localBoundingBoxOf(it) }
+        val clip = content?.let { visible.inflate(distance).intersect(it) } ?: visible.inflate(distance)
+        return Path().apply { if (!clip.isEmpty) addRect(clip) }
     }
 }
 
@@ -86,7 +88,11 @@ fun Modifier.albumArtworkTransition(
     val scope = LocalNavSharedTransitionScope.current
     val visibility = LocalNavVisibilityScope.current
     val overlay = LocalNavOverlayCoordinates.current
-    if (source == null || scope == null || visibility == null || overlay == null) return clip(RoundedCornerShape(cornerRadius))
+    if (source == null || scope == null || visibility == null || overlay == null ||
+        !rememberNavigationMotion().enabled
+    ) {
+        return clip(RoundedCornerShape(cornerRadius))
+    }
     val key = "album-artwork-$albumId:$source"
     val other = if (role == AlbumArtworkRole.Card) AlbumArtworkRole.Header else AlbumArtworkRole.Card
     DisposableEffect(overlay, key, role, cornerRadius) {
@@ -95,9 +101,11 @@ fun Modifier.albumArtworkTransition(
     }
     val otherRadius = overlay.radii["$key/$other"] ?: cornerRadius
     // Corners follow the screen transition: the shared artwork starts with the other side's radius and ends with its own.
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
+    val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val radius =
         visibility.transition.animateDp(
-            transitionSpec = { spring(stiffness = Spring.StiffnessMediumLow) },
+            transitionSpec = { spatialSpec },
             label = "albumArtworkCorner",
         ) { state -> if (state == EnterExitState.Visible) cornerRadius else otherRadius }
     val overlayClip = remember(overlay) { ScrollContainerOverlayClip(overlay) }
@@ -107,6 +115,7 @@ fun Modifier.albumArtworkTransition(
             .sharedElement(
                 contentState,
                 animatedVisibilityScope = visibility,
+                boundsTransform = BoundsTransform { _, _ -> boundsSpec },
                 clipInOverlayDuringTransition = overlayClip,
             ).graphicsLayer {
                 shape = RoundedCornerShape(radius.value)

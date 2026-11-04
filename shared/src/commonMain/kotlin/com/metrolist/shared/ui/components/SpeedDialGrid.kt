@@ -101,6 +101,8 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.ui.navigation.containerDestination
+import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -310,6 +312,7 @@ fun SpeedDialGridItem(
     isPlaying: Boolean = false,
     enabled: Boolean = true,
 ) {
+    val source = rememberNavigationContainerSource(item.containerDestination())
     val shape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
     val artworkShape =
         when (item) {
@@ -326,6 +329,7 @@ fun SpeedDialGridItem(
     Box(
         modifier =
             modifier
+                .then(source.modifier(shape))
                 .graphicsLayer { alpha = if (enabled) 1f else 0.38f }
                 .clip(shape)
                 .focusedItemBorder(shape)
@@ -343,7 +347,7 @@ fun SpeedDialGridItem(
                     enabled = enabled,
                     onClick = {
                         CollectionPreviews.record(item)
-                        onClick()
+                        source.select(onClick)
                     },
                     onLongClick = onShowMenu,
                 ).onSecondaryClick(onShowSecondaryMenu ?: onShowMenu),

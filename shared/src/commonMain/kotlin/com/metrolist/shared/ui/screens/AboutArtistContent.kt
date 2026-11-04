@@ -220,7 +220,7 @@ fun AboutArtistContent(
                             Modifier.sharedElement(
                                 rememberSharedContentState(artistPhotoSharedKey(photo.url)),
                                 animatedVisibilityScope = this,
-                                boundsTransform = ArtistPhotoBoundsTransform,
+                                boundsTransform = rememberArtistPhotoBoundsTransform(),
                             )
                         } else {
                             Modifier
@@ -353,7 +353,7 @@ fun AboutArtistContent(
                                         .sharedElement(
                                             rememberSharedContentState(artistPhotoSharedKey(url)),
                                             animatedVisibilityScope = this,
-                                            boundsTransform = ArtistPhotoBoundsTransform,
+                                            boundsTransform = rememberArtistPhotoBoundsTransform(),
                                         ).fillMaxSize()
                                         .graphicsLayer { alpha = if (navigating || !galleryInteractive) 1f else 0f }
                                         .clip(MaterialTheme.shapes.large),

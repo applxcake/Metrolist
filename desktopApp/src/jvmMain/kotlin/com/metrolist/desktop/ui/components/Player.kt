@@ -53,7 +53,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -163,10 +162,12 @@ import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.displayName
+import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
@@ -1274,17 +1275,17 @@ fun StandardBottomPlayer(
         }
     }
 
-    if (showCastDialog) {
+    PopupVisibility(visible = showCastDialog) {
         DesktopCastDialog(onDismiss = { showCastDialog = false })
     }
 
     // Sleep Timer Dialog
-    if (showSleepDialog) {
+    PopupVisibility(visible = showSleepDialog) {
         SleepTimerDialog(onDismiss = { showSleepDialog = false })
     }
 
     // Media Details Dialog
-    if (showDetailsDialog) {
+    PopupVisibility(visible = showDetailsDialog) {
         MediaDetailsDialog(
             song = PlayerState.currentTrack,
             onDismiss = { showDetailsDialog = false },

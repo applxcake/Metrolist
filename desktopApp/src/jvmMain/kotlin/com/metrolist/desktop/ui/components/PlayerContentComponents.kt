@@ -79,6 +79,7 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
 import com.metrolist.shared.ui.components.lyrics.rememberSmoothLyricsPositionState
@@ -435,15 +436,15 @@ fun PlayerCoreContent(
             }
         }
     }
-    if (showCastDialog) {
+    PopupVisibility(visible = showCastDialog) {
         DesktopCastDialog(onDismiss = { showCastDialog = false })
     }
 
-    if (showSleepDialog) {
+    PopupVisibility(visible = showSleepDialog) {
         SleepTimerDialog(onDismiss = { showSleepDialog = false })
     }
 
-    if (showDetailsDialog) {
+    PopupVisibility(visible = showDetailsDialog) {
         MediaDetailsDialog(
             song = PlayerState.currentTrack,
             onDismiss = { showDetailsDialog = false },

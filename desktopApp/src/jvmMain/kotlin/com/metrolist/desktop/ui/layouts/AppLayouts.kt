@@ -56,6 +56,7 @@ import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -110,10 +111,12 @@ import com.metrolist.shared.ui.navigation.AdaptiveLayout
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationItem
 import com.metrolist.shared.ui.navigation.AdaptiveNavigationScaffold
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
+import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
+import com.metrolist.shared.ui.navigation.navigationContainerTransform
 import com.metrolist.shared.ui.navigation.navigationId
 import com.metrolist.shared.ui.navigation.screenForNavigationId
 import org.jetbrains.compose.resources.stringResource
@@ -461,8 +464,18 @@ private fun WindowScope.AdaptiveDesktopLayout(
             }
         }
 
-        if (!playerInTopBar && PlayerState.currentTrack != null && !PlayerState.isExpanded) {
-            StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
+        if (!playerInTopBar && PlayerState.currentTrack != null) {
+            AnimatedVisibility(
+                visible = !PlayerState.isExpanded,
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+            ) {
+                CompositionLocalProvider(LocalNavVisibilityScope provides this) {
+                    Box(Modifier.fillMaxWidth().navigationContainerTransform("player", MaterialTheme.shapes.large)) {
+                        StandardBottomPlayer(colorScheme, toggleWindowFullscreen)
+                    }
+                }
+            }
         }
     }
 }

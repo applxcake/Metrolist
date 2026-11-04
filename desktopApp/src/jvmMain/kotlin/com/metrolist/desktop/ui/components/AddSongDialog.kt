@@ -57,6 +57,7 @@ import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.MdSpacing
@@ -178,7 +179,7 @@ fun AddSongDialog(
         },
     )
 
-    duplicateSong?.let { song ->
+    PopupContent(duplicateSong) { song ->
         AlertDialog(
             onDismissRequest = { duplicateSong = null },
             title = { Text(stringResource(Res.string.duplicate_song)) },

@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.app.UiState
@@ -33,6 +32,8 @@ import com.metrolist.desktop.ui.screens.DiscordLoginDialog
 import com.metrolist.shared.discord.DiscordAuthSession
 import com.metrolist.shared.discord.openDiscordUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.settings.IntegrationPlaybackState
 import com.metrolist.shared.ui.settings.SettingsPlatform
 import com.metrolist.shared.ui.settings.SharedIntegrationsHost
@@ -92,7 +93,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         }
     }
 
-    discordSession?.let { session ->
+    PopupContent(discordSession) { session ->
         DiscordLoginDialog(
             session = session,
             onDismissRequest = { discordSession = null },
