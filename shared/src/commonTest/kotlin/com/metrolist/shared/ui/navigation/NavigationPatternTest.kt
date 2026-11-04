@@ -10,6 +10,25 @@ import kotlin.test.assertTrue
 
 class NavigationPatternTest {
     @Test
+    fun navigationInterruptionsClearCancelledBackInput() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        val album = Screen.Album("album")
+        navigator.navigate(album)
+        val input = state.containers.input
+        input.cancelBack(album)
+        assertTrue(input.acceptsInput(album, transitionSettled = false))
+
+        navigator.navigate(Screen.Artist("artist"))
+        assertFalse(input.acceptsInput(album, transitionSettled = false))
+        input.cancelBack(state.currentRoute)
+        assertTrue(navigator.goBack())
+        assertFalse(input.acceptsInput(Screen.Artist("artist"), transitionSettled = false))
+        assertTrue(input.acceptsInput(album, transitionSettled = true))
+    }
+
+    @Test
     fun poppedArtistCannotOpenAnAlbumDuringItsReturnAnimation() {
         val stack = NavBackStack<NavKey>(Screen.Library)
         val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))

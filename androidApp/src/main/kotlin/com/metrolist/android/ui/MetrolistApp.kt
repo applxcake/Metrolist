@@ -71,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LocalHostDefaultProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidedValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -143,8 +144,12 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.scene.NavigationBackHandler
+import androidx.navigation3.scene.rememberNavigationEventState
+import androidx.navigation3.scene.rememberSceneState
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.metrolist.android.App
@@ -1529,7 +1534,35 @@ fun MetrolistApp(
                                                             onExit = onExitApp,
                                                         )
                                                         NavSharedTransitionLayout(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                                                            val onBack: () -> Unit = {
+                                                                if (navigator.goBack() &&
+                                                                    !navigationState.topLevelRoute.isVisibleNavigationScreen()
+                                                                ) {
+                                                                    val target = resolveAndPersistStartupScreen()
+                                                                    navigationState.startRoute = target
+                                                                    navigator.navigate(target)
+                                                                }
+                                                            }
+                                                            val sceneState =
+                                                                rememberSceneState(
+                                                                    entries = navigationState.toEntries(navEntryProvider),
+                                                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                                                    onBack = onBack,
+                                                                )
+                                                            val backState = rememberNavigationEventState(sceneState)
+                                                            val input = navigationState.containers.input
+                                                            if (backState.transitionState is NavigationEventTransitionState.InProgress) {
+                                                                SideEffect { input.reset() }
+                                                            }
+                                                            NavigationBackHandler(
+                                                                sceneState = sceneState,
+                                                                state = backState,
+                                                                onBackCancelled = { input.cancelBack(navigationState.currentRoute) },
+                                                                onBackCompleted = onBack,
+                                                            )
                                                             NavDisplay(
+                                                                sceneState = sceneState,
+                                                                navigationEventState = backState,
                                                                 modifier =
                                                                     if (useDesktopUi) {
                                                                         Modifier
@@ -1539,20 +1572,6 @@ fun MetrolistApp(
                                                                     } else {
                                                                         Modifier
                                                                     },
-                                                                entries =
-                                                                    navigationState.toEntries(
-                                                                        navEntryProvider,
-                                                                    ),
-                                                                onBack = {
-                                                                    if (navigator.goBack() &&
-                                                                        !navigationState.topLevelRoute.isVisibleNavigationScreen()
-                                                                    ) {
-                                                                        val target = resolveAndPersistStartupScreen()
-                                                                        navigationState.startRoute = target
-                                                                        navigator.navigate(target)
-                                                                    }
-                                                                },
-                                                                sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                                                                 transitionSpec = { navigationMotion.transition() },
                                                                 popTransitionSpec = { navigationMotion.transition() },
                                                                 predictivePopTransitionSpec = {
