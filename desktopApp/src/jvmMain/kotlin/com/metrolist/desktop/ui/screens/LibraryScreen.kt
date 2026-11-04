@@ -108,7 +108,7 @@ import com.metrolist.shared.settings.LibraryViewType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.DropdownMenuPopup
+import com.metrolist.shared.ui.components.FabMenuPopup
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -385,7 +385,7 @@ fun LibraryScreen(
             state = rememberScrollingFabState(libraryGridState),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
         ) {
-            DropdownMenuPopup(
+            FabMenuPopup(
                 expanded = showNewPlaylistMenu,
                 onDismissRequest = { showNewPlaylistMenu = false },
             ) {

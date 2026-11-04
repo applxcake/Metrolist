@@ -131,7 +131,7 @@ import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ChipShelf
-import com.metrolist.shared.ui.components.DropdownMenuPopup
+import com.metrolist.shared.ui.components.FabMenuPopup
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
@@ -784,7 +784,7 @@ fun LibraryScreen(
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
         ) {
-            DropdownMenuPopup(
+            FabMenuPopup(
                 expanded = rootActive && showNewPlaylistMenu,
                 onDismissRequest = { showNewPlaylistMenu = false },
             ) {

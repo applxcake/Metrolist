@@ -157,11 +157,10 @@ fun SpeedDialGrid(
     val motion = remember(scheme, motionScale) { SpeedDialRollMotion(scheme, motionScale > 0f) }
     val rollProgress = remember { Animatable(0f) }
     val resultHighlight = remember { Animatable(0f) }
-    var pendingRoll by remember { mutableStateOf<SpeedDialRollRequest?>(null) }
+    var pendingRoll by remember { mutableStateOf<SpeedDialRollSelection?>(null) }
     var highlightedItemKey by remember { mutableStateOf<String?>(null) }
     var diceFace by remember { mutableStateOf(5) }
 
-    // Keep the roll alive when revealing a result on another grid page disposes the dice.
     LaunchedEffect(rootActive, isLandscape, pendingRoll) {
         val request = pendingRoll ?: return@LaunchedEffect
         try {
@@ -170,15 +169,12 @@ fun SpeedDialGrid(
             resultHighlight.snapTo(0f)
             rollProgress.animateTo(1f, motion.spatialSpec)
             diceFace = (1..6).filter { it != diceFace }.random()
-            val itemKey = canonicalHomeItemId(request.item)
-            val item = currentItems.firstOrNull { canonicalHomeItemId(it) == itemKey }
-            if (item == null || !currentIsItemEnabled(item)) return@LaunchedEffect
-            request.revealItem(item)
-            highlightedItemKey = itemKey
+            if (request.resolve(currentItems, currentIsItemEnabled) == null) return@LaunchedEffect
+            highlightedItemKey = request.itemKey
             resultHighlight.animateTo(1f, motion.effectsSpec)
             resultHighlight.animateTo(0f, motion.effectsSpec)
-            val currentItem = currentItems.firstOrNull { canonicalHomeItemId(it) == itemKey }
-            if (currentRootActive && currentItem != null && currentIsItemEnabled(currentItem)) currentOnItemClick(currentItem)
+            val currentItem = request.resolve(currentItems, currentIsItemEnabled)
+            if (currentRootActive && currentItem != null) currentOnItemClick(currentItem)
         } finally {
             pendingRoll = null
             highlightedItemKey = null
@@ -199,10 +195,8 @@ fun SpeedDialGrid(
         contentIndex: Int,
         surpriseIndex: Int,
         itemModifier: Modifier,
-        revealItem: suspend (YTItem) -> Unit,
     ) {
         if (showSurprise && contentIndex == surpriseIndex) {
-            val currentRevealItem by rememberUpdatedState(revealItem)
             Dice(
                 isPinned = surprisePinned,
                 onShowMenu = onShowSurpriseMenu,
@@ -216,7 +210,7 @@ fun SpeedDialGrid(
                     if (currentRootActive && pendingRoll == null) {
                         enabledItems.randomOrNull()?.let { item ->
                             haptics.perform(HapticEvent.DICE_ROLL)
-                            pendingRoll = SpeedDialRollRequest(item) { currentRevealItem(it) }
+                            pendingRoll = SpeedDialRollSelection(item)
                         }
                     }
                 },
@@ -271,20 +265,7 @@ fun SpeedDialGrid(
                 key = { index -> contentKey(index, surpriseIndex) },
                 contentType = { index -> if (showSurprise && index == surpriseIndex) "surprise" else "artwork" },
             ) { index ->
-                Cell(index, surpriseIndex, Modifier.size(landscapeItemSize)) { item ->
-                    val itemIndex = currentItems.indexOfFirst { canonicalHomeItemId(it) == canonicalHomeItemId(item) }
-                    val contentIndex = itemIndex + if (showSurprise && itemIndex >= surpriseIndex) 1 else 0
-                    val layoutInfo = gridState.layoutInfo
-                    val fullyVisible =
-                        layoutInfo.visibleItemsInfo.any {
-                            it.index == contentIndex &&
-                                it.offset.x >= layoutInfo.viewportStartOffset &&
-                                it.offset.x + it.size.width <= layoutInfo.viewportEndOffset
-                        }
-                    if (!fullyVisible) {
-                        gridState.scrollToItem(contentIndex)
-                    }
-                }
+                Cell(index, surpriseIndex, Modifier.size(landscapeItemSize))
             }
         }
     } else {
@@ -323,15 +304,7 @@ fun SpeedDialGrid(
                                     val contentIndex = page * itemsPerPage + col * layout.rows + row
                                     if (contentIndex < contentCount) {
                                         key(contentKey(contentIndex, surpriseIndex)) {
-                                            Cell(contentIndex, surpriseIndex, Modifier.weight(1f).fillMaxHeight()) { item ->
-                                                val itemIndex =
-                                                    currentItems.indexOfFirst {
-                                                        canonicalHomeItemId(it) ==
-                                                            canonicalHomeItemId(item)
-                                                    }
-                                                val resultIndex = itemIndex + if (showSurprise && itemIndex >= surpriseIndex) 1 else 0
-                                                pagerState.scrollToPage(resultIndex / itemsPerPage)
-                                            }
+                                            Cell(contentIndex, surpriseIndex, Modifier.weight(1f).fillMaxHeight())
                                         }
                                     } else {
                                         Spacer(Modifier.weight(1f).fillMaxHeight())
@@ -513,11 +486,6 @@ fun SpeedDialGridItem(
         }
     }
 }
-
-private data class SpeedDialRollRequest(
-    val item: YTItem,
-    val revealItem: suspend (YTItem) -> Unit,
-)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
