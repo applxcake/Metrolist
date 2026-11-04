@@ -1172,7 +1172,7 @@
     <string name="device_connect_picker_title">Hubungkan ke perangkat</string>
     <string name="device_connect_available">Tersedia</string>
     <string name="clear_section">Hapus %1$s</string>
-    <string name="compact_rounded">Padat dan melengkung</string>
+    <string name="compact_rounded">Padat dan bulat</string>
     <string name="configured">Dikonfigurasi</string>
     <string name="device_connect_title">Device Connect</string>
     <string name="import_notification_success">Berhasil mengimpor %1$d lagu ke \u0022%2$s\u0022</string>
@@ -1434,7 +1434,7 @@
     <string name="menu_file">File</string>
     <string name="settings_home_section_items">%1$d item</string>
     <string name="ui_enhancements">Peningkatan UI</string>
-    <string name="ui_enhancements_description">Artwork yang lebih melengkung, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
+    <string name="ui_enhancements_description">Artwork yang lebih bulat, bentuk artis yang ekspresif, dan indikator pemutaran sebagai pengganti tombol putar</string>
     <string name="lyrics_provider_lyrics_plus_description">Sumber multi-backend dengan sinkronisasi per kata atau baris, peran penyanyi, vokal latar, dan transliterasi</string>
     <plurals name="download_queue_pending">
         <item quantity="other">%1$d lagu dalam antrean unduhan</item>
@@ -1485,7 +1485,7 @@
     <string name="equalizer_autoeq_unavailable">Tidak dapat memuat profil AutoEQ</string>
     <string name="queue_current_playing">Lagu saat ini, sedang diputar</string>
     <string name="queue_current_paused">Lagu saat ini, dijeda</string>
-    <string name="use_rounded_rect_play_button">Tombol putar persegi panjang sudut melengkung</string>
+    <string name="use_rounded_rect_play_button">Tombol putar persegi panjang sudut bulat</string>
     <string name="updates_installing_title">Memasang pembaruan</string>
     <string name="updates_installing_description">Mengunduh dan memasang pembaruan</string>
     <string name="updates_release_unavailable">Rilisan ini tidak menyertakan APK yang kompatibel.</string>
@@ -1874,7 +1874,7 @@
     <string name="integration_on">Aktif</string>
     <string name="device_connect_direct_title">Hubungkan melalui alamat IP</string>
     <string name="advanced">Lanjutan</string>
-    <string name="token_adv_login_description">Ini adalah metode login lanjutan. Sebagai alternatif portal web, Anda dapat langsung memasukkan atau memperbarui token login di sini.\nSebagai contoh, ini dapat mempercepat proses masuk di beberapa perangkat.\nPerlu dicatat bahwa format token tidak valid yang gagal diproses oleh aplikasi tidak akan diterima.\n\nJangan bagikan token ini.</string>
+    <string name="token_adv_login_description">Ini adalah metode login lanjutan. Sebagai alternatif portal web, Anda bisa langsung memasukkan atau memperbarui token login di sini.\nCara ini dapat mempercepat proses login di beberapa perangkat.\nPerlu dipahami, aplikasi tidak akan menerima token dengan format tidak valid atau token yang gagal diproses.\n\nJangan bagikan token ini.</string>
     <string name="credits_multiplatform_developer">Pengembang Multiplatform</string>
     <string name="lyrics_offset">Offset lirik</string>
     <string name="lyrics_offset_earlier">%1$d ms lebih awal</string>
@@ -1892,7 +1892,7 @@
     <string name="statistics_period_summary">Dalam %1$s Anda mendengarkan %2$s selama %3$s.</string>
     <string name="statistics_share">Bagikan statistik mendengarkan</string>
     <string name="statistics">Statistik</string>
-    <string name="skip_silence_desc">Maju cepat melalui bagian sunyi lagu</string>
+    <string name="skip_silence_desc">Percepat pemutaran saat lagu hening</string>
     <string name="skip_silence_instant">Lewati keheningan instan</string>
     <string name="pause_music_when_media_is_muted">Jeda saat media dibisukan</string>
     <string name="pause_music_when_media_is_muted_desc">Jeda pemutaran saat volume perangkat dibisukan dan lanjutkan saat volume dikembalikan</string>
@@ -1907,5 +1907,7 @@
     <string name="lyrics_provider_lrcred_description">Database lirik per-baris dan per-kata dengan timestamp atau sinkronisasi otomatis</string>
     <string name="lyrics_respect_agent_positioning">Selaraskan lirik berdasarkan penyanyi</string>
     <string name="follow_agent_positioning_hints">Ikuti petunjuk penempatan agen</string>
-    <string name="settings_rounded_play_button_description">Gunakan persegi panjang sudut melengkung untuk tombol putar dan jeda utama</string>
+    <string name="settings_rounded_play_button_description">Gunakan persegi panjang sudut bulat untuk tombol putar dan jeda utama</string>
+    <string name="skip_silence_instant_desc">Setelah 2 detik tanpa suara, lewati hingga 15 detik ke depan. Audio pelan mungkin ikut terlewati.</string>
+    <string name="token_login_sensitive_warning_generic">JANGAN bagikan token.</string>
 </resources>
