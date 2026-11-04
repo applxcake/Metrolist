@@ -160,9 +160,9 @@
     <string name="audio_quality_high">उच्च</string>
     <string name="audio_quality_low">कम</string>
     <string name="queue">क्यु</string>
-    <string name="persistent_queue">स्थायी क्यु</string>
+    <string name="persistent_queue">स्टार्टअपमा क्यु पुनर्स्थापना गर्नुहोस्</string>
     <string name="persistent_queue_desc">एप सुरु हुँदा आफ्नो पछिल्लो क्यु पुनर्स्थापना गर्नुहोस्</string>
-    <string name="auto_load_more">स्वचालित थप गीतहरू</string>
+    <string name="auto_load_more">समान गीतहरू स्वचालित रूपमा थप्नुहोस्</string>
     <string name="auto_load_more_desc">रेडियो र मिक्स क्यु सकिन लाग्दा मिल्दाजुल्दा गीतहरू स्वचालित रूपमा थप्नुहोस्</string>
     <string name="skip_silence">मौन भागहरू छोड्नुहोस्</string>
     <string name="audio_normalization">अडियो सामान्यीकरण</string>
@@ -184,7 +184,7 @@
     <string name="song_cache">गीत क्यास</string>
     <string name="unlimited">असीमित</string>
     <string name="clear_all_downloads">सबै डाउनलोडहरू हटाउनुहोस्</string>
-    <string name="clear_all_downloads_dialog">के तपाईं सबै डाउनलोड गरिएका अडियो फाइलहरू हटाउन निश्चित हुनुहुन्छ?</string>
+    <string name="clear_all_downloads_dialog">डाउनलोड गरिएका सबै अडियो फाइलहरू हटाउने हो?</string>
     <string name="max_image_cache_size">अधिकतम इमेज क्यास आकार</string>
     <string name="clear_image_cache">इमेज क्यास हटाउनुहोस्</string>
     <string name="max_song_cache_size">अधिकतम गीत क्यास आकार</string>
@@ -195,7 +195,7 @@
     <string name="song_cache_location_shared_media">साझा मिडिया फोल्डर</string>
     <string name="song_cache_location_shared_media_desc">फाइल म्यानेजर र मिडिया स्क्यानरहरूका लागि Android/media अन्तर्गत देखिने</string>
     <string name="song_cache_location_custom">अनुकूलित फोल्डर</string>
-    <string name="song_cache_location_custom_desc">Storage Access Framework मार्फत चयन गरिएको अनुकूलित फोल्डर</string>
+    <string name="song_cache_location_custom_desc">Storage Access Framework मार्फत चयन गरिएको फोल्डर</string>
     <string name="song_cache_directory">गीत क्यास डाइरेक्टरी</string>
     <string name="size_used">%1$s प्रयोगमा</string>
     <string name="storage_in_total">%1$s जम्मा</string>
@@ -208,7 +208,7 @@
     <string name="animated_cover_resolution_medium">मध्यम (720p)</string>
     <string name="animated_cover_resolution_high">उच्च (1080p)</string>
     <string name="animated_cover_resolution_original">मूल</string>
-    <string name="enable_animated_covers">एनिमेटेड कभरहरू अन गर्नुहोस्</string>
+    <string name="enable_animated_covers">एनिमेटेड कभरहरू</string>
     <string name="enable_animated_covers_desc">उपलब्ध हुँदा Apple Music बाट अनिमेटेड एल्बम आर्टवर्क देखाउनुहोस्। यसले बढी स्टोरेज र मोबाइल डेटा प्रयोग गर्छ।</string>
     <string name="pause_listen_history">सुन्ने इतिहास रोक्नुहोस्</string>
     <string name="queue_youtube_history_when_offline">अफलाइन हुँदा YouTube इतिहास क्युमा राख्नुहोस्</string>
@@ -1176,4 +1176,6 @@
     <string name="device_connect_confirm">कोडहरू मेल खान्छन्</string>
     <string name="settings_reset_to_default">पूर्वनिर्धारितमा रिसेट गर्नुहोस्</string>
     <string name="remove_all_downloads">सबै डाउनलोडहरू हटाउनुहोस्</string>
+    <string name="disable_animated_artwork_on_mobile_data">मोबाइल डेटामा एनिमेटेड कलाकृति असक्षम पार्नुहोस्</string>
+    <string name="disable_animated_artwork_on_mobile_data_desc">एनिमेसनहरू क्यास हुँदा पनि मोबाइल डेटामा स्थिर कलाकृति देखाउनुहोस्</string>
 </resources>
