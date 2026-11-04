@@ -275,6 +275,20 @@ internal class AndroidVideoModeController(
             player.isPlaying.value,
             player.wantsPlayback,
         )
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Android video mode requested.",
+            videoId = sourceSong.id,
+            details =
+                mapOf(
+                    "wantVideo" to wantVideo.toString(),
+                    "videoModeActive" to wasVideoModeActive.toString(),
+                    "videoViewerVisible" to _isVideoViewerVisible.value.toString(),
+                    "playbackInstanceId" to target.playbackInstanceId.toString(),
+                    "queueRequestId" to target.queueRequestId.toString(),
+                    "playbackPositionMs" to player.getRealtimePositionMs().toString(),
+                ),
+        )
         videoModeJob =
             scope.launch {
                 try {
@@ -464,6 +478,19 @@ internal class AndroidVideoModeController(
                         }
                     _isVideoModeActive.value = wantVideo
                     setVideoViewerVisible(wantVideo)
+                    PlaybackEventLog.info(
+                        PlaybackEventKind.PLAYER,
+                        "Android video mode committed.",
+                        videoId = playbackSong.id,
+                        details =
+                            mapOf(
+                                "sourceSongId" to sourceSong.id,
+                                "wantVideo" to wantVideo.toString(),
+                                "playbackInstanceId" to player.currentPlaybackInstanceId.toString(),
+                                "queueRequestId" to target.queueRequestId.toString(),
+                                "playbackPositionMs" to player.getRealtimePositionMs().toString(),
+                            ),
+                    )
                     Timber.tag(MUSIC_VIDEO_TAG).d(
                         "mode committed generation=%d videoId=%s enabled=%s viewerVisible=%s instance=%d",
                         generation,

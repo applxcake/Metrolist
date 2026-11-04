@@ -65,6 +65,8 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ShareUrls
 import com.metrolist.shared.utils.collectLatestWhileVisible
+import com.metrolist.shared.youtube.playback.PlaybackEventKind
+import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
@@ -787,6 +789,19 @@ class PlayerViewModel(
             } else {
                 withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(resolved.videoId) }
             } ?: return null
+        PlaybackEventLog.info(
+            PlaybackEventKind.RESOLVE,
+            "Canvas resource requested.",
+            videoId = target.id,
+            details =
+                mapOf(
+                    "queueSongId" to songId,
+                    "counterpartPositionMap" to (resolved.positionMap != null).toString(),
+                    "canvasMode" to mode.name,
+                    "refresh" to refresh.toString(),
+                    "preload" to preload.toString(),
+                ),
+        )
         // Resolver failures propagate so retryCanvasLookup can retry them; null means no video.
         val resource =
             withContext(Dispatchers.IO) {

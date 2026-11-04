@@ -13,8 +13,11 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.shared.api.musicvideo.CounterpartResolutionSource
 import com.metrolist.shared.api.musicvideo.MusicVideoCounterpart
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.api.musicvideo.MusicVideoResult
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackFailureCategory
@@ -883,6 +886,83 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun searchMatchedCanvasVideoCannotReplaceSongAudioDuringResolutionOrRecovery() =
+        runBlocking {
+            val song =
+                SongItem(
+                    "album-audio",
+                    "Track",
+                    null,
+                    listOf(ArtistTiny(null, "Artist")),
+                    null,
+                    duration = 160,
+                    musicVideoType = "MUSIC_VIDEO_TYPE_ATV",
+                )
+            val video = song.copy(id = "search-video", duration = 173, musicVideoType = "MUSIC_VIDEO_TYPE_OMV")
+            var counterpartLookups = 0
+            val counterparts =
+                MusicVideoResolver(
+                    search = { _, _ -> SearchResultPage(listOf(video), null) },
+                    counterpartLookup = {
+                        counterpartLookups++
+                        null
+                    },
+                    albumLookup = { null },
+                    songLookup = { null },
+                    settings = Settings(MapSettings()),
+                )
+            val extractor = RecordingStreamExtractor(includeVideo = true)
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    musicVideoResolver = counterparts,
+                    networkStateFlow = null,
+                )
+            try {
+                val audioHints = ContentHints(wantVideo = false)
+                val canvasHints =
+                    ContentHints(wantVideo = true)
+                        .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
+                val original = resolver.resolve(song.id, audioHints, sourceSong = song)
+                val match = counterparts.resolveMusicVideo(song) as MusicVideoResult.Found
+                assertEquals(video.id, match.videoId)
+                assertEquals(CounterpartResolutionSource.HEURISTIC, match.source)
+                val lookupsBeforeRecovery = counterpartLookups
+
+                // Cover both the Canvas target lookup and the resolver's internal counterpart path.
+                val canvas = resolver.resolve(video.id, canvasHints, sourceSong = video)
+                assertEquals(true, canvas.hasVideo)
+                val redirected = resolver.resolve(song.id, canvasHints, sourceSong = song)
+                assertEquals(video.id, redirected.musicVideoId)
+                assertEquals(true, redirected.hasVideo)
+                assertEquals(original, resolver.resolve(song.id, audioHints, sourceSong = song))
+
+                val refreshed = resolver.refresh(song.id, audioHints, sourceSong = song)
+                val remote =
+                    resolver.resolveRemote(
+                        song.id,
+                        audioHints,
+                        AudioQuality.AUTO,
+                        song,
+                        refresh = true,
+                        excludedProfiles = setOf("VISIONOS_SABR__nopo"),
+                    )
+                for (audio in listOf(original, refreshed, remote)) {
+                    assertEquals(song.id, audio.videoId)
+                    assertEquals(null, audio.musicVideoId)
+                    assertEquals(false, audio.hasVideo)
+                    assertEquals("https://example.test/${song.id}/AUTO/profile", audio.url)
+                }
+                assertEquals(song.id, extractor.lastVideoId)
+                assertEquals(false, extractor.lastHints?.wantVideo)
+                assertEquals(lookupsBeforeRecovery, counterpartLookups)
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun videoResolutionFallsBackToAudioWhenCounterpartNotFound() =
         runBlocking {
             val extractor = RecordingStreamExtractor()
@@ -990,6 +1070,7 @@ class DefaultStreamResolverTest {
 
     private class RecordingStreamExtractor(
         private val profiles: List<Pair<String, String>> = listOf("client" to "profile"),
+        private val includeVideo: Boolean = false,
     ) : StreamExtractor {
         var lastExcludedClients: Set<String>? = null
         var lastVideoId: String? = null
@@ -1012,6 +1093,7 @@ class DefaultStreamResolverTest {
             return ExtractedStream(
                 videoId = videoId,
                 audioUrl = "https://example.test/$videoId/${audioQuality.name}/$profileId",
+                videoUrl = "https://example.test/$videoId/video".takeIf { includeVideo && hints.wantVideo },
                 headers = emptyMap(),
                 loudnessDb = null,
                 expiresAt = null,
