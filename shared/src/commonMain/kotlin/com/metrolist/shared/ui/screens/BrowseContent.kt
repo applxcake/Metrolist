@@ -320,6 +320,7 @@ fun BrowseContent(
                                         onShowMenu = onItemLongClick?.takeIf { item is AlbumItem },
                                         modifier = Modifier.fillMaxWidth(),
                                         fillWidth = true,
+                                        showAlbumYear = true,
                                     )
                                 }
                             }

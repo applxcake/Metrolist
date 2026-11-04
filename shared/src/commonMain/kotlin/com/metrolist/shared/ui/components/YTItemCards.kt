@@ -420,6 +420,8 @@ fun YTGridItem(
     enabled: Boolean = true,
     onAlbumPlay: (() -> Unit)? = null,
     menuActionLabel: String = stringResource(Res.string.more_options),
+    // Album release years fit narrow cells better than the release type.
+    showAlbumYear: Boolean = false,
     artwork: AlbumArtworkSource? = null,
 ) {
     val pageArtwork = artwork ?: rememberAlbumArtworkSource(item, onClick)
@@ -630,10 +632,12 @@ fun YTGridItem(
                             )
                         } else if (item is AlbumItem) {
                             val type = item.type ?: stringResource(Res.string.album_type)
-                            val detail = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) } ?: item.year
+                            val trackCount = item.songCount?.let { pluralStringResource(Res.plurals.n_track, it, it) }
+                            val year = item.year?.takeIf { showAlbumYear }
+                            val detail = if (year != null) listOfNotNull(year, trackCount).joinToString(" • ") else trackCount ?: item.year
                             SuffixedSubtitle(
                                 fullSuffix = listOfNotNull(type, detail).joinToString(" • "),
-                                compactSuffix = type,
+                                compactSuffix = year ?: type,
                                 style = subtitleStyle,
                                 color = subtitleColor,
                                 modifier = Modifier.weight(1f),
