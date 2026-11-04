@@ -23,6 +23,8 @@ Android unit tests include the generated shared Compose catalog on their runtime
 
 Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.
 
+For the Android mini player, dismiss it slowly and restore it with the bottom navigation visible. The player must pass behind the bar throughout both animations, and the tab icons must stay visible. Check Modern and Vintage styles, gesture and three-button system navigation, hidden app navigation and rail layouts. Resting spacing and full-screen player expansion must stay unchanged. On the shared mobile host, check that mini-player transitions stay within the content area above bottom navigation.
+
 Live YouTube tests are opt-in and never run in CI. See [InnerTube live tests](innertube.md#live-tests).
 
 For the desktop YouTube channel picker, check Portuguese, long translated labels and large font scales with two channels and a long channel list. Cancel and Continue must remain visible while the channel list scrolls. Check the validation-error prompt's Close button too. Android's channel picker uses the standard alert dialog; verify its Continue label with the same locales and font scales.
