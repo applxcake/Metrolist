@@ -89,6 +89,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -99,6 +100,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -1682,7 +1684,20 @@ fun MetrolistApp(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .then(
+                                    .drawWithContent {
+                                        val bottomInset =
+                                            if (hasBottomNavigation && shouldShowNavigationBar &&
+                                                playerBottomSheetState.progress <= 0f
+                                            ) {
+                                                navigationBarContentInset.toPx()
+                                            } else {
+                                                0f
+                                            }
+                                        // Clip before the sheet translates so the mini player passes behind the bar.
+                                        clipRect(bottom = (size.height - bottomInset).coerceAtLeast(0f)) {
+                                            this@drawWithContent.drawContent()
+                                        }
+                                    }.then(
                                         if (Settings.shared.immersivePlayer && isLandscape) {
                                             Modifier
                                         } else {
