@@ -151,16 +151,19 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
             "wrywebview-" to "$jnaPlatform/",
         )
     val outputFiles = outputs.files
+    // doLast must not read script-level values; the configuration cache cannot store the script object.
+    val macHost = currentOperatingSystem.isMacOsX
+    val targetArm64 = isArm64
     doLast {
         val nativeExtensions = setOf("so", "dll", "dylib", "jnilib")
         outputFiles.asFileTree.matching { include("*.jar") }.forEach { jar ->
             val isSkikoRuntime =
-                currentOperatingSystem.isMacOsX &&
-                    isArm64 != (System.getProperty("os.arch") in setOf("aarch64", "arm64")) &&
+                macHost &&
+                    targetArm64 != (System.getProperty("os.arch") in setOf("aarch64", "arm64")) &&
                     jar.name.startsWith("skiko-") && jar.name.contains("-awt-runtime")
             val keep = keptNatives.entries.firstOrNull { jar.name.startsWith(it.key) }?.value
             if (keep == null && !isSkikoRuntime) return@forEach
-            val skikoPlatform = "macos-${if (isArm64) "arm64" else "x64"}"
+            val skikoPlatform = "macos-${if (targetArm64) "arm64" else "x64"}"
             val stripped = File(jar.parentFile, "${jar.name}.tmp")
             ZipFile(jar).use { source ->
                 if (isSkikoRuntime) {
