@@ -16,11 +16,6 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -38,7 +33,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -66,15 +60,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -145,6 +135,8 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
+import com.metrolist.shared.ui.components.ScrollingAddButton
+import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
@@ -750,28 +742,7 @@ fun LibraryScreen(
         )
     }
 
-    var showFloatingActions by remember { mutableStateOf(true) }
-    val fabNestedScrollConnection =
-        remember {
-            object : NestedScrollConnection {
-                override fun onPreScroll(
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source == NestedScrollSource.UserInput) {
-                        when {
-                            available.y < -1f -> showFloatingActions = false
-                            available.y > 1f -> showFloatingActions = true
-                        }
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-
-    Box(
-        modifier = Modifier.fillMaxSize().nestedScroll(fabNestedScrollConnection),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         if (LocalIsTv.current) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
@@ -803,42 +774,34 @@ fun LibraryScreen(
             ) { content() }
         }
 
-        AnimatedVisibility(
-            visible = (LocalIsTv.current || showFloatingActions),
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
+        ScrollingAddButton(
+            label = stringResource(Res.string.new_playlist),
+            onClick = { showNewPlaylistMenu = true },
+            state = rememberScrollingFabState(libraryGridState),
             modifier =
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = floatingActionsBottomInset.value + 16.dp),
         ) {
-            Box {
-                ExtendedFloatingActionButton(
-                    onClick = { showNewPlaylistMenu = true },
-                    icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(Res.string.new_playlist)) },
-                    modifier = Modifier.tvFocusHighlight(CircleShape),
-                )
-                DropdownMenuPopup(
-                    expanded = rootActive && showNewPlaylistMenu,
-                    onDismissRequest = { showNewPlaylistMenu = false },
-                ) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.create_playlist)) },
-                            onClick = {
-                                showNewPlaylistMenu = false
-                                showCreateDialog = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.import_playlist)) },
-                            onClick = {
-                                showNewPlaylistMenu = false
-                                onNavigateToPlaylistImport()
-                            },
-                        )
-                    }
+            DropdownMenuPopup(
+                expanded = rootActive && showNewPlaylistMenu,
+                onDismissRequest = { showNewPlaylistMenu = false },
+            ) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.create_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            showCreateDialog = true
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.import_playlist)) },
+                        onClick = {
+                            showNewPlaylistMenu = false
+                            onNavigateToPlaylistImport()
+                        },
+                    )
                 }
             }
         }
