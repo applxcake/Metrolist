@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -180,6 +182,7 @@ actual fun PlayerConnectedButtonGroup(
         actions.forEachIndexed { index, action ->
             customItem(
                 buttonGroupContent = {
+                    val interactionSource = remember { MutableInteractionSource() }
                     val shapes =
                         when (index) {
                             0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -188,6 +191,7 @@ actual fun PlayerConnectedButtonGroup(
                         }
                     ToggleButton(
                         checked = action.checked == true,
+                        interactionSource = interactionSource,
                         onCheckedChange = { action.onClick() },
                         enabled = action.enabled,
                         shapes = shapes.withStaticCorners(),
@@ -206,9 +210,9 @@ actual fun PlayerConnectedButtonGroup(
                             ),
                         modifier =
                             if (action.text != null) {
-                                Modifier.navigationPopupSource().widthIn(min = buttonWidth)
+                                Modifier.animateWidth(interactionSource, 12.dp).navigationPopupSource().widthIn(min = buttonWidth)
                             } else {
-                                Modifier.navigationPopupSource().width(buttonWidth)
+                                Modifier.animateWidth(interactionSource, 12.dp).navigationPopupSource().width(buttonWidth)
                             },
                     ) {
                         if (action.text != null) {

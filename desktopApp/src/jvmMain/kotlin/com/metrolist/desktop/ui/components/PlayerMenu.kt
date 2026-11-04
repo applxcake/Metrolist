@@ -28,7 +28,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -110,6 +109,7 @@ import com.metrolist.shared.model.LyricsTimingKind
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -217,8 +217,7 @@ fun LyricsActionsMenuCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            LoadingIndicator(modifier = Modifier.size(20.dp))
-                            Text(stringResource(Res.string.loading_provider_results), style = MaterialTheme.typography.bodyMedium)
+                            ContainedLoadingIndicator(Modifier.size(20.dp), label = stringResource(Res.string.loading_provider_results))
                         }
                     }
 
@@ -237,11 +236,9 @@ fun LyricsActionsMenuCard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    LoadingIndicator(modifier = Modifier.size(16.dp))
-                                    Text(
-                                        text = stringResource(Res.string.loading_provider_results),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
+                                    ContainedLoadingIndicator(
+                                        Modifier.size(16.dp),
+                                        label = stringResource(Res.string.loading_provider_results),
                                     )
                                 }
                             }

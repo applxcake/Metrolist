@@ -68,7 +68,6 @@ import com.metrolist.shared.generated.resources.information
 import com.metrolist.shared.generated.resources.itag
 import com.metrolist.shared.generated.resources.likes
 import com.metrolist.shared.generated.resources.listening_times
-import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.local_file
 import com.metrolist.shared.generated.resources.loudness
 import com.metrolist.shared.generated.resources.loudness_value
@@ -96,6 +95,7 @@ import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.formatDuration
@@ -350,7 +350,7 @@ private fun SongDetailsHeader(
 @Composable
 private fun SongDetailsSection(
     title: String,
-    rows: List<Pair<String, String>>,
+    rows: List<Pair<String, String?>>,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -382,7 +382,7 @@ private fun SongDetailsSection(
 @Composable
 private fun SongDetailsRow(
     label: String,
-    value: String,
+    value: String?,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -391,11 +391,15 @@ private fun SongDetailsRow(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium,
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (value == null) {
+            ContainedLoadingIndicator(Modifier.size(24.dp))
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -403,10 +407,10 @@ private fun SongDetailsRow(
 private fun detailValue(
     value: String?,
     loading: Boolean,
-): String =
+): String? =
     when {
         !value.isNullOrBlank() -> value
-        loading -> stringResource(Res.string.loading)
+        loading -> null
         else -> stringResource(Res.string.unavailable)
     }
 
@@ -414,7 +418,7 @@ private fun detailValue(
 private fun detailCount(
     value: Long?,
     loading: Boolean,
-): String = detailValue(value?.let(::formatDetailCount), loading)
+): String? = detailValue(value?.let(::formatDetailCount), loading)
 
 private fun formatDetailCount(value: Long): String =
     DecimalFormat("#,###")

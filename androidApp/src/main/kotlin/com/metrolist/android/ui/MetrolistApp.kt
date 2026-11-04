@@ -939,6 +939,7 @@ fun MetrolistApp(
                                 IconButton(
                                     onClick = { source.select { navigator.navigateToRoot(Screen.Search) } },
                                     modifier = source.modifier(MaterialTheme.shapes.large).size(captionSize).systemGestureExclusion(),
+                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
                                 }
@@ -2036,8 +2037,7 @@ private fun AppTitleWithUpdateWarning(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLargeEmphasized,
         )
         if (showWarning) {
             Text(

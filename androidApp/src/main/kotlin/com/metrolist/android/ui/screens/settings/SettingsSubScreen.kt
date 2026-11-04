@@ -124,6 +124,7 @@ fun SettingsSubScreen(
                     title = {
                         Text(
                             text = title,
+                            fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
                         )
                     },
                     navigationIcon = {

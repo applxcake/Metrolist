@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.crash
 
 import androidx.compose.foundation.layout.Column
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,27 +50,39 @@ fun CrashLogsScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)) {
         Text(stringResource(Res.string.crash_logs), style = MaterialTheme.typography.headlineSmall)
         Row {
-            TextButton(onClick = { if (selected != null) selected = null else onClose() }) { Text(stringResource(Res.string.crash_close)) }
+            TextButton(onClick = {
+                if (selected !=
+                    null
+                ) {
+                    selected = null
+                } else {
+                    onClose()
+                }
+            }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.crash_close)) }
             TextButton(onClick = {
                 store.clear()
                 reports = store.list()
                 selected = null
-            }) { Text(stringResource(Res.string.crash_clear)) }
+            }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.crash_clear)) }
         }
         val report = selected
         if (report != null) {
             Row {
                 TextButton(
                     onClick = { clipboard.setText(AnnotatedString(report.text)) },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.crash_copy_logs)) }
-                TextButton(onClick = { onShare(report.text) }) { Text(stringResource(Res.string.crash_share_logs)) }
+                TextButton(
+                    onClick = { onShare(report.text) },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.crash_share_logs)) }
             }
             DragScrollableColumn { item { SelectionContainer { Text(report.text) } } }
         } else {
             if (reports.isEmpty()) Text(stringResource(Res.string.crash_no_log))
             DragScrollableColumn {
                 items(reports, key = { it.id }) { entry ->
-                    TextButton(onClick = { selected = entry }) {
+                    TextButton(onClick = { selected = entry }, shapes = ButtonDefaults.shapes()) {
                         Text("${Instant.fromEpochMilliseconds(entry.timestamp)} ·\u00a0${entry.version}")
                     }
                 }

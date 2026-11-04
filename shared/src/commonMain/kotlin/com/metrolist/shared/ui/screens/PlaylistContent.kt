@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_a_song
@@ -377,8 +376,7 @@ fun PlaylistContent(
                                                 item(key = "suggestions_title") {
                                                     Text(
                                                         text = text.suggestions,
-                                                        style = MaterialTheme.typography.titleLarge,
-                                                        fontWeight = FontWeight.Bold,
+                                                        style = MaterialTheme.typography.titleLargeEmphasized,
                                                         modifier = Modifier.padding(16.dp),
                                                     )
                                                 }
@@ -558,8 +556,7 @@ fun PlaylistContent(
                                     Box(itemModifier) {
                                         Text(
                                             text = text.suggestions,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleLargeEmphasized,
                                             modifier = Modifier.padding(16.dp),
                                         )
                                     }

@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -202,11 +202,10 @@ private fun SongDownloadBadge(
                         .background(colorScheme.primaryContainer.copy(alpha = 0.7f))
                         .padding(horizontal = 4.dp, vertical = 1.dp),
             ) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = { animatedProgress },
-                    modifier = Modifier.size(10.dp),
+                    modifier = Modifier.size(24.dp),
                     color = colorScheme.primary,
-                    strokeWidth = 1.5.dp,
                     trackColor = colorScheme.primary.copy(alpha = 0.2f),
                 )
                 Text(

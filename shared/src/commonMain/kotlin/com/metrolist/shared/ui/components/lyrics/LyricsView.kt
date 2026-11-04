@@ -1512,7 +1512,7 @@ fun LyricsView(
                     pendingSeekLineIndex = null
                     isAutoScrollEnabled = true
                 },
-                shape = RoundedCornerShape(24.dp),
+                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(24.dp)),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Sync,

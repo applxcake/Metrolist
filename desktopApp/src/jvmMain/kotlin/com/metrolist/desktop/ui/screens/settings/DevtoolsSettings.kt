@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -5,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -115,7 +119,7 @@ fun DevtoolsSettingsScreen(colorScheme: ColorScheme) {
             )
         }
         item {
-            TextButton(onClick = { showCrashLogs = true }) { Text(stringResource(Res.string.crash_logs)) }
+            TextButton(onClick = { showCrashLogs = true }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.crash_logs)) }
         }
         if (!devtoolsEnabled) return@DragScrollableColumn
         item {

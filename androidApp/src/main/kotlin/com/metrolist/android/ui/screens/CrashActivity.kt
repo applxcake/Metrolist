@@ -559,7 +559,7 @@ private fun CrashUpdateButton(onUpdate: () -> Unit) {
             is AppUpdateState.Downloaded -> value.release
             else -> null
         }
-    TextButton(onClick = onUpdate) {
+    TextButton(onClick = onUpdate, shapes = ButtonDefaults.shapes()) {
         Text(
             when {
                 release != null -> "${stringResource(Res.string.crash_updates_action)} ·\u00a0${release.version}"

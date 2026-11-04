@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.metrolist.shared.ui.screens
 
@@ -34,9 +34,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -437,7 +440,7 @@ fun AboutArtistContent(
             if (!data?.tags.isNullOrEmpty()) {
                 item(key = "tags") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
-                        Text(stringResource(Res.string.genres), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.genres), style = MaterialTheme.typography.titleLargeEmphasized)
                         Spacer(Modifier.height(12.dp))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(data.tags) { tag ->
@@ -458,8 +461,7 @@ fun AboutArtistContent(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.artist_lastfm_biography),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                         )
                         Spacer(Modifier.height(12.dp))
                         ExpandableText(
@@ -468,14 +470,16 @@ fun AboutArtistContent(
                             showMoreText = stringResource(Res.string.show_more),
                             showLessText = stringResource(Res.string.show_less),
                         )
-                        TextButton(onClick = { openLastFm(artistName) }) { Text(stringResource(Res.string.artist_lastfm_read_more)) }
+                        TextButton(onClick = {
+                            openLastFm(artistName)
+                        }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.artist_lastfm_read_more)) }
                     }
                 }
             }
             if (!info?.description.isNullOrBlank()) {
                 item(key = "description") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
-                        Text(stringResource(Res.string.about), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.about), style = MaterialTheme.typography.titleLargeEmphasized)
                         Spacer(Modifier.height(12.dp))
                         ExpandableText(
                             text = info.description,
@@ -491,12 +495,11 @@ fun AboutArtistContent(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.artist_similar_artists),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                         )
                         Spacer(Modifier.height(12.dp))
                         data.similarArtists.forEach { name ->
-                            TextButton(onClick = { openLastFm(name) }) { Text(name) }
+                            TextButton(onClick = { openLastFm(name) }, shapes = ButtonDefaults.shapes()) { Text(name) }
                         }
                     }
                 }
@@ -506,8 +509,7 @@ fun AboutArtistContent(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 24.dp)) {
                         Text(
                             stringResource(Res.string.total_views),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLargeEmphasized,
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(info.viewCount, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -532,7 +534,7 @@ fun AboutArtistContent(
                     TopAppBar(
                         title = { Text(artistName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
-                            IconButton(onClick = onBackClick) {
+                            IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                             }
                         },
@@ -626,6 +628,7 @@ private fun LastfmHintCard(
                         .onFailure { Logger.w(TAG, "unable to open Last.fm profile", it) }
                 },
                 modifier = Modifier.align(Alignment.End),
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(Res.string.lastfm_link_text))
             }

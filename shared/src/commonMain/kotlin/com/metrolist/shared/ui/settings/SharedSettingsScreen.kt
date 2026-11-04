@@ -302,8 +302,7 @@ internal fun SharedSettingsRegistryScreen(
                         ) { pageId ->
                             Text(
                                 text = pageId?.let(registry::get)?.title.orEmpty(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.headlineMediumEmphasized,
                                 maxLines = 1,
                                 modifier = Modifier.singleLineMarquee(),
                             )
@@ -451,9 +450,20 @@ private fun CompactSettingsHome(
             LargeFlexibleTopAppBar(
                 title = {
                     when {
-                        host.title != null -> Text(host.title)
-                        host.platform != SettingsPlatform.DESKTOP -> Text(stringResource(Res.string.settings))
-                        else -> Unit
+                        host.title != null -> {
+                            Text(host.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight)
+                        }
+
+                        host.platform != SettingsPlatform.DESKTOP -> {
+                            Text(
+                                stringResource(Res.string.settings),
+                                fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
+                            )
+                        }
+
+                        else -> {
+                            Unit
+                        }
                     }
                 },
                 navigationIcon = {
@@ -541,7 +551,7 @@ private fun CompactSettingsDetail(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text(page.title) },
+                title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,

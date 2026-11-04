@@ -27,7 +27,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +65,7 @@ import com.metrolist.shared.generated.resources.spotify_preview_summary
 import com.metrolist.shared.generated.resources.spotify_selected_playlist_count
 import com.metrolist.shared.generated.resources.spotify_track_limit_warning
 import com.metrolist.shared.spotifyimport.SpotifyImportManager
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import meow.nyx.spotlib.PlaylistMeta
@@ -266,7 +266,7 @@ internal fun SpotifyPlaylistPreviewSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(playlists, key = SpotifyImportManager.LoadedPlaylist::uri) { playlist ->
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = playlist.uri == selectedPlaylist.uri,
                             onClick = { onPlaylistSelected(playlist.uri) },
                             label = {

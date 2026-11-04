@@ -266,7 +266,11 @@ private fun PinnedPlaylistDialog(
                 )
                 if (loadFailed) {
                     Text(stringResource(Res.string.android_auto_playlists_load_failed), color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onRetry, enabled = !loading) { Text(stringResource(Res.string.retry)) }
+                    TextButton(
+                        onClick = onRetry,
+                        enabled = !loading,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.retry)) }
                 }
                 if (loading) {
                     Row(

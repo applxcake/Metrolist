@@ -4,9 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
@@ -304,6 +306,7 @@ fun StorageSettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             StorageSummary(
                 usedBytes = usage?.let { it.songs + it.images + it.animatedArtwork } ?: 0L,
                 totalBytes = maxSongMb?.let { cacheAllocationBytes(it.toInt(), maxImageMb, maxAnimatedMb) },

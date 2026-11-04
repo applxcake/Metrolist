@@ -69,6 +69,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -253,7 +254,7 @@ fun WindowScope.CustomTitleBar(
                 contentAlignment = Alignment.Center,
             ) {
                 if (hideSearch) {
-                    IconButton(onClick = { UiState.showFloatingSearch = true }) {
+                    IconButton(onClick = { UiState.showFloatingSearch = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.Default.Search, contentDescription = stringResource(Res.string.search))
                     }
                 } else {
@@ -402,7 +403,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.skipPrevious() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = backInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(
@@ -423,7 +424,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.togglePlay() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = playPauseInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(
@@ -442,7 +443,7 @@ fun WindowScope.TopBarWithPlayer(
                                         LoadingIndicator(
                                             modifier =
                                                 Modifier.size(18.dp).semantics {
-                                                    if (isWindowTight) contentDescription = loadingText
+                                                    contentDescription = loadingText
                                                 },
                                             color = LocalContentColor.current,
                                         )
@@ -459,12 +460,10 @@ fun WindowScope.TopBarWithPlayer(
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
-                                    if (!isWindowTight) {
+                                    if (!isWindowTight && !PlayerState.isPlaybackLoading) {
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            if (PlayerState.isPlaybackLoading) {
-                                                loadingText
-                                            } else if (isPlaying) {
+                                            if (isPlaying) {
                                                 stringResource(Res.string.pause)
                                             } else {
                                                 stringResource(Res.string.play)
@@ -481,7 +480,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.skipNext() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = nextInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(
@@ -1275,23 +1274,12 @@ fun ExpressiveDownloadIndicatorPill(
                         tint = colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(14.dp),
                     )
-                    Box(
-                        modifier =
-                            Modifier
-                                .width(48.dp)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(animatedProgress)
-                                    .clip(CircleShape)
-                                    .background(colorScheme.primary),
-                        )
-                    }
+                    LinearWavyProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier.width(48.dp),
+                        color = colorScheme.primary,
+                        trackColor = colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                    )
                     Text(
                         text = "$completedCount/$sessionTotal",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
@@ -1388,23 +1376,12 @@ fun ExpressiveDownloadIndicatorPill(
                                     )
                                 }
                                 if (state == DownloadState.DOWNLOADING) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(4.dp)
-                                                .clip(CircleShape)
-                                                .background(colorScheme.primary.copy(alpha = 0.2f)),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxHeight()
-                                                    .fillMaxWidth(animatedItemProgress)
-                                                    .clip(CircleShape)
-                                                    .background(colorScheme.primary),
-                                        )
-                                    }
+                                    LinearWavyProgressIndicator(
+                                        progress = { animatedItemProgress },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = colorScheme.primary,
+                                        trackColor = colorScheme.primary.copy(alpha = 0.2f),
+                                    )
                                 }
                             }
                         }

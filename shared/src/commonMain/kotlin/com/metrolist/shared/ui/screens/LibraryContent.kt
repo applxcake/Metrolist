@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -437,8 +438,7 @@ fun LibraryContent(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    ContainedLoadingIndicator()
-                                    Text(text.loading, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    ContainedLoadingIndicator(label = text.loading)
                                 }
                             } else {
                                 Text(
@@ -686,10 +686,12 @@ private fun LibraryHeader(
                     val label = if (grid) text.grid else text.list
                     customItem(
                         buttonGroupContent = {
+                            val interactionSource = remember { MutableInteractionSource() }
                             ToggleButton(
                                 checked = isGridView == grid,
+                                interactionSource = interactionSource,
                                 onCheckedChange = { onGridViewChange(grid) },
-                                modifier = Modifier.size(48.dp),
+                                modifier = Modifier.size(48.dp).animateWidth(interactionSource, 12.dp),
                                 shapes =
                                     if (index ==
                                         0

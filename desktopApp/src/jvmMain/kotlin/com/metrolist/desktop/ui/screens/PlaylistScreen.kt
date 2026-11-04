@@ -779,7 +779,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
         AlertDialog(
             onDismissRequest = { editError = null },
             confirmButton = {
-                TextButton(onClick = { editError = null }) { Text(stringResource(Res.string.ok)) }
+                TextButton(onClick = { editError = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.ok)) }
             },
             text = {
                 Text(

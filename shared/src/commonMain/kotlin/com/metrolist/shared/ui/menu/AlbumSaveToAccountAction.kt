@@ -16,7 +16,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_save_to_account
 import com.metrolist.shared.generated.resources.album_saved_to_account
 import com.metrolist.shared.generated.resources.error_occurred
-import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -55,7 +54,7 @@ internal fun rememberAlbumSaveToAccountAction(albumId: String): PlayerMenuAction
     return PlayerMenuAction(
         icon = MetrolistIcons.Outlined.CloudUpload,
         title = label,
-        description = if (saving) stringResource(Res.string.loading) else null,
+        isLoading = saving,
         enabled = !saving,
         onClick = {
             if (!saving) {

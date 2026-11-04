@@ -21,7 +21,8 @@ The source review covered theme entry points and overrides, font selection, navi
 - Reuse the shared Expressive `ContainedLoadingIndicator` for desktop sign-in, iOS playlist pagination, the Android auto-playlist loading state and the lyrics share preview, matching their existing counterparts.
 
 - Give Material buttons and icon buttons that set no custom shape the Expressive press morph through `ButtonDefaults.shapes()` and `IconButtonDefaults.shapes()`.
-- Replace indeterminate `CircularProgressIndicator` with `LoadingIndicator` and `LinearProgressIndicator` with `LinearWavyProgressIndicator`. Storage meters and the 10 dp desktop download ring keep their flat indicators, and the player seek bar keeps the user's slider style.
+- Replace indeterminate circular spinners and plain loading text with `LoadingIndicator` or the shared `ContainedLoadingIndicator`. The shared indicator supplies a localized accessibility description. Player controls retain their loading description without repeating it as visible text.
+- Use wavy progress for active downloads, playlist imports, cache clearing and backup/restore. The desktop download badge uses a 24 dp wavy ring; its download popup and summary pill use wavy bars. Storage meters and saved episode-listening fractions keep flat indicators. Update downloads already use wavy bars.
 - Use `PullToRefreshDefaults.LoadingIndicator` in the shared `RefreshIndicator`.
 - Use `LargeFlexibleTopAppBar` for collapsing large app bars.
 - Render simple overflow and sort menus with `DropdownMenuPopup` and `DropdownMenuGroup`, matching `ExpressiveSelectionMenu`. Search-history dropdowns and the context media menu keep their custom containers.
@@ -32,7 +33,9 @@ The source review covered theme entry points and overrides, font selection, navi
 - Use the play/pause content color and selected Like's `onPrimary` color for TV focus rings so they contrast with primary-filled controls. The primary-filled lyrics-menu button uses a 3 dp `onPrimary` focus ring for keyboard and TV navigation. D-pad traversal still needs an Android TV retest.
 - Show offline state in the Home app bar's `subtitle` slot instead of appending it to the title.
 - Hide Android's floating recognition button while a search query is submitted so it cannot cover result-row menus above the mini player. Recognition remains available from the main search screen and Home.
-- Emphasized type roles are not adopted: the app's baseline display and headline roles are already bold, so the default Emphasized weights would render lighter.
+- Page titles and section headings on Home, Library, Search, Artist, Album, Playlist and settings use emphasized typography roles. These roles supply their own weight, which can be lighter than the previous bold overrides. Collapsing settings app bars retain their inherited sizing and use the emphasized title weight.
+
+Native buttons with custom resting shapes also use the Expressive shapes APIs. Filter chips reuse the shared shelf chip's toggle-button implementation for pressed and checked shapes, including import destinations and lyrics sharing. Connected player and library groups use `animateWidth` with the button's interaction source. The existing static-corner safeguards remain in connected controls because spring interpolation can produce negative corners during rapid toggles and resizing.
 
 ## Dialog and typography consistency
 
@@ -52,6 +55,8 @@ This source pass leaves these findings for the owning lanes or a later focused c
 - The unused `useDarkTheme` overload in `shared/.../ui/theme/Theme.kt` supplies default typography and shapes. Current app roots use the configured overload in `CommonTheme.kt`.
 
 Check the changed dialogs at large font and display scales, with long translations and RTL. Verify duplicate-song cancellation, active-timer dismissal, fade-option keyboard and screen-reader behavior, and the cast picker's width and scrolling. Source and build checks do not establish rendered conformance on Android, desktop or iOS.
+
+Check the emphasized headings with the selected system or app font, long titles and large text. Press connected controls repeatedly while resizing the player, then check selected and disabled chips in import and lyrics dialogs. During loading, verify the localized accessibility descriptions and transitions back to content. Check download badges in compact rows and the download popup, cache clearing, and backup/restore progress. Device verification belongs to the maintainer.
 
 ## Motion and loading
 
@@ -75,9 +80,9 @@ Standard Material 3 controls and compact progress indicators are not inherently 
 
 ## Verification
 
-The combined Gradle run passed Android debug assembly, Android lint, Android app/shared host tests, desktop build/tests, shared desktop/server tests, the Android/shared/protobuf ktlint checks, and Kotlin compilation for both iOS ARM64 targets. Desktop build includes its ktlint checks. Test reports recorded 4,138 passed and 6 skipped, with no failures. Android lint reported 34 warnings and 5 hints after baseline filtering.
+The earlier review's combined Gradle run passed Android debug assembly, Android lint, Android app/shared host tests, desktop build/tests, shared desktop/server tests, the Android/shared/protobuf ktlint checks, and Kotlin compilation for both iOS ARM64 targets. Desktop build includes its ktlint checks. Test reports recorded 4,138 passed and 6 skipped, with no failures. Android lint reported 34 warnings and 5 hints after baseline filtering.
 
-The Expressive component pass was verified with the same Gradle run plus Kotlin compilation for both iOS ARM64 targets; it passed with the same lint counts and no test failures. It was not rendered on a device.
+The earlier Expressive component pass was verified with the same Gradle run plus Kotlin compilation for both iOS ARM64 targets; it passed with the same lint counts and no test failures. It was not rendered on a device.
 
 Changed Kotlin was formatted with `ktlint --format`. The Compose resource escape check, documentation relative-link check and `git diff --check` passed.
 

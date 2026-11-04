@@ -42,7 +42,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.GridRowSpacing
@@ -105,8 +104,12 @@ fun BrowseContent(
                 title = { expanded ->
                     Text(
                         title.orEmpty().ifBlank { stringResource(Res.string.browse) },
-                        style = if (expanded) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Normal,
+                        style =
+                            if (expanded) {
+                                MaterialTheme.typography.headlineMediumEmphasized
+                            } else {
+                                MaterialTheme.typography.titleLargeEmphasized
+                            },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier =
@@ -241,8 +244,7 @@ fun BrowseContent(
                             item(key = "section_${sectionIndex}_title", span = { GridItemSpan(maxLineSpan) }) {
                                 Text(
                                     section.title,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Normal,
+                                    style = MaterialTheme.typography.headlineSmallEmphasized,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier =
                                         Modifier

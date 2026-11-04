@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.equalizer
 
 import androidx.compose.animation.AnimatedContent
@@ -26,12 +28,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -136,6 +140,7 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.wizard_multiple_variants
 import com.metrolist.shared.generated.resources.wizard_no_models
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.DropdownMenu
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.PopupContent
@@ -332,7 +337,7 @@ private fun ProfilesPage(
                     }
                 }
                 if (savedProfile) {
-                    IconButton(onClick = { confirmingProfileDelete = true }) {
+                    IconButton(onClick = { confirmingProfileDelete = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             MetrolistIcons.Outlined.Delete,
                             contentDescription = stringResource(Res.string.delete),
@@ -375,12 +380,20 @@ private fun ProfilesPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
-                TextButton(onClick = { requestSave(false) }, enabled = EqualizerProfiles.hasUnsavedChanges) {
+                TextButton(
+                    onClick = { requestSave(false) },
+                    enabled = EqualizerProfiles.hasUnsavedChanges,
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(Res.string.save))
                 }
                 Box {
                     var actionsExpanded by remember { mutableStateOf(false) }
-                    IconButton(modifier = Modifier.navigationPopupSource(), onClick = { actionsExpanded = true }) {
+                    IconButton(
+                        modifier = Modifier.navigationPopupSource(),
+                        onClick = { actionsExpanded = true },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                     }
                     DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
@@ -468,10 +481,14 @@ private fun ProfilesPage(
                         EqualizerProfiles.saveCurrent(profileName, saveAs = saveAs)
                         namingProfile = false
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { namingProfile = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { namingProfile = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -487,6 +504,7 @@ private fun ProfilesPage(
                         pendingProfileChange = null
                         action()
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
@@ -494,8 +512,11 @@ private fun ProfilesPage(
                     TextButton(onClick = {
                         pendingProfileChange = null
                         action()
-                    }) { Text(stringResource(Res.string.metroeq_discard_changes)) }
-                    TextButton(onClick = { pendingProfileChange = null }) { Text(stringResource(Res.string.cancel)) }
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.metroeq_discard_changes)) }
+                    TextButton(
+                        onClick = { pendingProfileChange = null },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                 }
             },
         )
@@ -512,10 +533,11 @@ private fun ProfilesPage(
                         EqualizerProfiles.delete(activeProfile.id)
                         confirmingProfileDelete = false
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingProfileDelete = false }) {
+                TextButton(onClick = { confirmingProfileDelete = false }, shapes = ButtonDefaults.shapes()) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -780,6 +802,7 @@ private fun EqualizerGraph(
                             EqualizerProfiles.addBand(20.0, maxFrequency)
                             selectedBand = profile.bands.size
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.add)) }
                     TextButton(
                         enabled = selectedBand in profile.bands.indices,
@@ -787,10 +810,12 @@ private fun EqualizerGraph(
                             EqualizerProfiles.removeBand(selectedBand)
                             selectedBand = (selectedBand - 1).coerceAtLeast(0)
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.remove)) }
                     TextButton(
                         enabled = EqualizerProfiles.bandHasChanges(selectedBand),
                         onClick = { EqualizerProfiles.resetBand(selectedBand) },
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.reset)) }
                 }
                 Row(
@@ -904,7 +929,7 @@ private fun EqualizerGraph(
                     }
                 }
                 if (editableBand(selectedBand)) {
-                    TextButton(onClick = { editingQ = true }) {
+                    TextButton(onClick = { editingQ = true }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.metroeq_q_value, (round(band.q * 100) / 100).toString()))
                     }
                 }
@@ -927,10 +952,10 @@ private fun EqualizerGraph(
                     TextButton(onClick = {
                         updateQ(selectedBand, qValue.toDouble())
                         editingQ = false
-                    }) { Text(stringResource(Res.string.save)) }
+                    }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.save)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { editingQ = false }) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(onClick = { editingQ = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }
@@ -1110,7 +1135,7 @@ private fun AutoEqPage(
                         null
                     } else {
                         {
-                            IconButton(onClick = { query = "" }) {
+                            IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
                             }
                         }
@@ -1207,7 +1232,7 @@ private fun AutoEqRow(
         trailingContent =
             when {
                 loading -> {
-                    { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp) }
+                    { ContainedLoadingIndicator(Modifier.size(24.dp)) }
                 }
 
                 showChevron -> {
@@ -1248,7 +1273,7 @@ private fun AutoEqError(onRetry: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        FilledTonalButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+        FilledTonalButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
     }
 }
 
@@ -1264,7 +1289,7 @@ private fun DialogHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         onBack?.let {
-            IconButton(onClick = it) {
+            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
@@ -1274,7 +1299,7 @@ private fun DialogHeader(
                 Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onClick = onDismiss) {
+        IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
         }
     }

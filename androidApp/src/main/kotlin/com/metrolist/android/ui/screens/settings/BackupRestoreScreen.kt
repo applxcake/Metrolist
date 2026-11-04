@@ -31,8 +31,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -194,7 +194,7 @@ import com.metrolist.shared.spotifyimport.SpotifyImportManager
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.tidalimport.TidalImportManager
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
@@ -843,7 +843,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    ContainedLoadingIndicator()
+                    LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                     Text(
                         stringResource(Res.string.restore_in_progress),
                         textAlign = TextAlign.Center,
@@ -1079,7 +1079,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                         }
                         item {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(
+                                ExpressiveFilterChip(
                                     selected = selectedDestinationPlaylist == null && destinationType == DestinationType.LOCAL,
                                     onClick = {
                                         selectedDestinationPlaylist = null
@@ -1087,7 +1087,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     },
                                     label = { Text(stringResource(Res.string.local_playlist)) },
                                 )
-                                FilterChip(
+                                ExpressiveFilterChip(
                                     selected = selectedDestinationPlaylist == null && destinationType == DestinationType.FAVORITES,
                                     onClick = {
                                         selectedDestinationPlaylist = null
@@ -1096,7 +1096,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                     label = { Text(stringResource(Res.string.import_destination_favorites)) },
                                 )
                                 if (canManagePlaylists) {
-                                    FilterChip(
+                                    ExpressiveFilterChip(
                                         selected = selectedDestinationPlaylist == null && destinationType == DestinationType.SYNCED,
                                         onClick = {
                                             selectedDestinationPlaylist = null
@@ -1343,7 +1343,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             onDismissRequest = { spotifyLoadWarning = null },
             title = { Text(stringResource(Res.string.import_error_details_title)) },
             text = { Text(warning) },
-            confirmButton = { TextButton(onClick = { spotifyLoadWarning = null }) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { spotifyLoadWarning = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     }
 
@@ -1546,6 +1551,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                                 )
                                 accountPlaylists = null
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) { Text(playlist.title) }
                     }
                 }
@@ -1555,7 +1561,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                 TextButton(onClick = {
                     accountPlaylists = null
                     clearRetainedPreparationResult()
-                }) { Text(stringResource(Res.string.close)) }
+                }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.close)) }
             },
         )
     }
@@ -1774,6 +1780,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         title = stringResource(Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
     ) {
+        if (isBusy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         SettingsSubScreenGroup(
             title = stringResource(Res.string.backup_restore_title),
             items =

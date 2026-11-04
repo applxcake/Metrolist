@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -198,7 +197,7 @@ fun PlayerPrimaryControls(
         FilledTonalButton(
             onClick = { onSkipPrevious?.invoke() },
             enabled = onSkipPrevious != null,
-            shape = sideShape,
+            shapes = ButtonDefaults.shapes(shape = sideShape),
             interactionSource = prevInteractionSource,
             colors =
                 ButtonDefaults.filledTonalButtonColors(
@@ -219,7 +218,7 @@ fun PlayerPrimaryControls(
 
         FilledTonalButton(
             onClick = onTogglePlay,
-            shape = playShape,
+            shapes = ButtonDefaults.shapes(shape = playShape),
             interactionSource = playPauseInteractionSource,
             colors =
                 ButtonDefaults.filledTonalButtonColors(
@@ -245,20 +244,10 @@ fun PlayerPrimaryControls(
                 LoadingIndicator(
                     modifier =
                         Modifier.size(if (isCompact) 20.dp else 28.dp).semantics {
-                            if (!showLabels) contentDescription = loadingText
+                            contentDescription = loadingText
                         },
                     color = LocalContentColor.current,
                 )
-                if (showLabels) {
-                    Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
-                    Text(
-                        loadingText,
-                        style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             } else {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -294,7 +283,7 @@ fun PlayerPrimaryControls(
         FilledTonalButton(
             onClick = { onSkipNext?.invoke() },
             enabled = onSkipNext != null,
-            shape = sideShape,
+            shapes = ButtonDefaults.shapes(shape = sideShape),
             interactionSource = nextInteractionSource,
             colors =
                 ButtonDefaults.filledTonalButtonColors(
@@ -404,6 +393,7 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
+                                .animateWidth(shareInteractionSource, 12.dp)
                                 .pointerInput(Unit) {
                                     awaitPointerEventScope {
                                         while (true) {
@@ -476,6 +466,7 @@ fun PlayerLikeShareButtons(
                         modifier =
                             Modifier
                                 .size(width = buttonWidth, height = groupHeight)
+                                .animateWidth(likeInteractionSource, 12.dp)
                                 .tvFocusHighlight(
                                     ButtonGroupDefaults.connectedTrailingButtonShape,
                                     scale = 1f,
@@ -513,11 +504,7 @@ fun PlayerLikeShareButtons(
                 checked = isMoreActive,
                 onCheckedChange = { onMoreClick() },
                 shapes =
-                    ButtonGroupDefaults.connectedLeadingButtonShapes(
-                        shape = CircleShape,
-                        pressedShape = CircleShape,
-                        checkedShape = CircleShape,
-                    ),
+                    ToggleButtonDefaults.shapesFor(groupHeight),
                 contentPadding = PaddingValues(0.dp),
                 colors = buttonColors,
                 modifier =

@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -166,6 +167,19 @@ fun StorageSettingsScreen(
     var folderAccessFailed by remember { mutableStateOf(false) }
     var migrationInProgress by remember { mutableStateOf(false) }
     var storageOperationFailed by remember { mutableStateOf(false) }
+    var activeStorageOperations by remember { mutableIntStateOf(0) }
+
+    fun launchStorageOperation(action: suspend () -> Unit) {
+        activeStorageOperations++
+        coroutineScope.launch {
+            try {
+                action()
+            } finally {
+                activeStorageOperations--
+            }
+        }
+    }
+
     var cacheSliderRevision by remember { mutableIntStateOf(0) }
 
     // Cache directories - legacy compatible paths
@@ -387,7 +401,7 @@ fun StorageSettingsScreen(
             onDismiss = { clearSongCacheDialog = false },
             onConfirm = {
                 clearSongCacheDialog = false
-                coroutineScope.launch {
+                launchStorageOperation {
                     storageOperationFailed =
                         !withContext(Dispatchers.IO) {
                             exoplayerDir.deleteRecursively()
@@ -406,7 +420,7 @@ fun StorageSettingsScreen(
             onDismiss = { clearImageCacheDialog = false },
             onConfirm = {
                 clearImageCacheDialog = false
-                coroutineScope.launch {
+                launchStorageOperation {
                     withContext(Dispatchers.IO) {
                         imageDiskCache?.clear()
                         context.imageLoader.memoryCache?.clear()
@@ -423,7 +437,7 @@ fun StorageSettingsScreen(
             onDismiss = { clearDownloadsDialog = false },
             onConfirm = {
                 clearDownloadsDialog = false
-                coroutineScope.launch {
+                launchStorageOperation {
                     storageOperationFailed =
                         !withContext(Dispatchers.IO) {
                             songDownloadManager.cancelAll().join()
@@ -442,7 +456,7 @@ fun StorageSettingsScreen(
             onDismiss = { clearAnimatedCoverCacheDialog = false },
             onConfirm = {
                 clearAnimatedCoverCacheDialog = false
-                coroutineScope.launch {
+                launchStorageOperation {
                     try {
                         withContext(Dispatchers.IO) {
                             CanvasCache.get(context).clear()
@@ -468,7 +482,7 @@ fun StorageSettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch {
+                        launchStorageOperation {
                             withContext(Dispatchers.IO) {
                                 musicVideoResolver.clearCache()
                             }
@@ -589,7 +603,12 @@ fun StorageSettingsScreen(
             onDismissRequest = { showCacheDirectory = false },
             title = { Text(stringResource(Res.string.song_cache_directory)) },
             text = { SelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
-            confirmButton = { TextButton(onClick = { showCacheDirectory = false }) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { showCacheDirectory = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     }
 
@@ -597,6 +616,9 @@ fun StorageSettingsScreen(
         title = stringResource(Res.string.storage),
         onNavigateBack = onNavigateBack,
     ) {
+        if (activeStorageOperations > 0 || migrationInProgress) {
+            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        }
         Column(
             modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

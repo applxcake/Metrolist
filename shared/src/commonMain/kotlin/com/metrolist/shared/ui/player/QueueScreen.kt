@@ -144,6 +144,7 @@ import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.ReorderMenu
@@ -1047,32 +1048,34 @@ private fun PlaylistHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        text =
-                            if (selectedCount > 0) {
-                                pluralStringResource(Res.plurals.n_selected, selectedCount, selectedCount)
-                            } else if (isQueueLoading) {
-                                stringResource(Res.string.queue_loading)
-                            } else {
-                                playlist?.let {
-                                    pluralStringResource(
-                                        Res.plurals.queue_track_count_duration,
-                                        it.trackCount,
-                                        it.trackCount,
-                                        it.totalDuration,
-                                    )
-                                } ?: ""
-                            },
-                        style =
-                            MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 16.sp,
-                                letterSpacing = 0.5.sp,
-                            ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                    )
+                    if (selectedCount == 0 && isQueueLoading) {
+                        ContainedLoadingIndicator(Modifier.size(24.dp), label = stringResource(Res.string.queue_loading))
+                    } else {
+                        Text(
+                            text =
+                                if (selectedCount > 0) {
+                                    pluralStringResource(Res.plurals.n_selected, selectedCount, selectedCount)
+                                } else {
+                                    playlist?.let {
+                                        pluralStringResource(
+                                            Res.plurals.queue_track_count_duration,
+                                            it.trackCount,
+                                            it.trackCount,
+                                            it.totalDuration,
+                                        )
+                                    } ?: ""
+                                },
+                            style =
+                                MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = 16.sp,
+                                    letterSpacing = 0.5.sp,
+                                ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
                 }
 
                 if (selectedCount > 0) {

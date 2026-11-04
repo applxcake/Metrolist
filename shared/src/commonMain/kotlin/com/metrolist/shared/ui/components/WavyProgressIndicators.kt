@@ -32,9 +32,14 @@ fun ContainedLoadingIndicator(
     modifier: Modifier = Modifier,
     containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
     indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
+    label: String = stringResource(Res.string.loading),
 ) {
     MaterialContainedLoadingIndicator(
-        modifier = modifier,
+        modifier =
+            modifier.semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
         containerColor = containerColor,
         indicatorColor = indicatorColor,
     )
@@ -47,10 +52,15 @@ fun ContainedLoadingIndicator(
     modifier: Modifier = Modifier,
     containerColor: Color = LoadingIndicatorDefaults.containedContainerColor,
     indicatorColor: Color = LoadingIndicatorDefaults.containedIndicatorColor,
+    label: String = stringResource(Res.string.loading),
 ) {
     MaterialContainedLoadingIndicator(
         progress = progress,
-        modifier = modifier,
+        modifier =
+            modifier.semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
         containerColor = containerColor,
         indicatorColor = indicatorColor,
     )
@@ -65,16 +75,10 @@ fun LoadingScreen(
     label: String = stringResource(Res.string.loading),
 ) {
     Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .semantics(mergeDescendants = true) {
-                    contentDescription = label
-                    liveRegion = LiveRegionMode.Polite
-                },
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        ContainedLoadingIndicator()
+        ContainedLoadingIndicator(label = label)
     }
 }
 

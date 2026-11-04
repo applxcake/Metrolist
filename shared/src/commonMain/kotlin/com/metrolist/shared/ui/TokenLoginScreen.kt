@@ -447,7 +447,7 @@ fun TokenLoginScreen(
                                     showTokenFocus.requestFocus()
                                 },
                                 modifier = Modifier.align(Alignment.End).tvFocusHighlight(),
-                                shape = RoundedCornerShape(50),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(50)),
                                 colors =
                                     ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.error,
@@ -573,7 +573,10 @@ fun TokenLoginScreen(
                             },
                             enabled = !isSaving,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).tvFocusHighlight(),
-                            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                            shapes =
+                                ButtonDefaults.shapes(
+                                    shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                                ),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
                         ) {
                             Row(

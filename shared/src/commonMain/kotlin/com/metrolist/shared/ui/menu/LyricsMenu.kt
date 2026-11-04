@@ -17,7 +17,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -68,6 +67,7 @@ import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpressiveSwitch
 import com.metrolist.shared.ui.components.Material3MenuGroup
 import com.metrolist.shared.ui.components.Material3MenuItemData
@@ -174,11 +174,7 @@ fun LyricsMenu(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            LoadingIndicator(modifier = Modifier.size(20.dp))
-                            Text(
-                                text = stringResource(Res.string.lyrics_providers_loading),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            ContainedLoadingIndicator(Modifier.size(20.dp), label = stringResource(Res.string.lyrics_providers_loading))
                         }
                     } else if (lyricsUiState.providerResults.isEmpty()) {
                         Text(
@@ -194,12 +190,7 @@ fun LyricsMenu(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                LoadingIndicator(modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = stringResource(Res.string.loading_provider_results),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                ContainedLoadingIndicator(Modifier.size(16.dp), label = stringResource(Res.string.loading_provider_results))
                             }
                         }
                         lyricsUiState.providerResults.forEach { result ->
