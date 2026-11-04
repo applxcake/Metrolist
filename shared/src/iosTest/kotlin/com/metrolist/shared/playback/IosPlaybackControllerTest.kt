@@ -1700,6 +1700,8 @@ class IosPlaybackControllerTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             val settings = Settings.shared
             val songs = listOf(song("first"), song("second"), song("third"), song("fourth"))
+            // This round trip asserts the KMP shuffle order; legacy shuffle has its own coverage.
+            settings.useLegacyShuffle = false
             settings.persistentQueue = true
             settings.rememberShuffleAndRepeat = rememberModes
             settings.promptContinuePlayback = rememberModes
