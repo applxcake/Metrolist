@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.navigation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -10,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +25,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -102,6 +105,8 @@ fun YTItem.containerDestination(): Screen? =
         else -> null
     }
 
+private val ExitingLayoutClip = GenericShape { _, _ -> }
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.navigationContainerTransform(
@@ -109,6 +114,7 @@ fun Modifier.navigationContainerTransform(
     shape: Shape,
     visibilityScope: AnimatedVisibilityScope? = LocalNavVisibilityScope.current,
     fadeContent: Boolean = true,
+    releaseInputOnExit: Boolean = false,
 ): Modifier {
     val scope = LocalNavSharedTransitionScope.current
     val visibility = visibilityScope
@@ -117,8 +123,19 @@ fun Modifier.navigationContainerTransform(
     val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     return with(scope) {
-        sharedBounds(
-            rememberSharedContentState("container:$source"),
+        val contentState = rememberSharedContentState("container:$source")
+        // The overlay draws the exiting container. Clip its full-size layout so taps reach the page underneath.
+        val layout =
+            if (releaseInputOnExit) {
+                graphicsLayer {
+                    clip = contentState.isMatchFound && visibility.transition.targetState == EnterExitState.PostExit
+                    this.shape = ExitingLayoutClip
+                }
+            } else {
+                this@navigationContainerTransform
+            }
+        layout.sharedBounds(
+            contentState,
             animatedVisibilityScope = visibility,
             boundsTransform = BoundsTransform { _, _ -> boundsSpec },
             enter = if (fadeContent) fadeIn(effects) else EnterTransition.None,
@@ -139,7 +156,9 @@ fun NavigationDestination(
         LocalAlbumArtworkSource provides (route as? Screen.Album)?.artworkSource,
     ) {
         val source = LocalNavigationContainerState.current?.sourceFor(route) ?: route.containerSource
-        Box(Modifier.fillMaxSize().navigationContainerTransform(source, MaterialTheme.shapes.large)) { content() }
+        Box(
+            Modifier.fillMaxSize().navigationContainerTransform(source, MaterialTheme.shapes.large, releaseInputOnExit = true),
+        ) { content() }
     }
 }
 

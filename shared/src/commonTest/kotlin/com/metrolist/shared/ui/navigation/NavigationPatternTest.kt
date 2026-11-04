@@ -71,6 +71,48 @@ class NavigationPatternTest {
     }
 
     @Test
+    fun poppedArtistCannotOpenAnAlbumDuringItsReturnAnimation() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        val artistCard = NavigationContainerSource(Screen.Artist("artist"), "artist-card", state.containers)
+        artistCard.select { navigator.navigate(Screen.Artist("artist")) }
+        val artist = state.currentRoute
+        val albumTap = { navigator.navigateFrom(artist, Screen.Album("last-album")) }
+
+        assertTrue(navigator.goBack())
+        albumTap()
+        assertEquals(Screen.Library, state.currentRoute)
+        assertTrue(navigator.canGoForward)
+
+        artistCard.select { navigator.navigate(Screen.Artist("artist")) }
+        assertEquals(artist, state.currentRoute)
+        albumTap()
+        assertEquals(Screen.Album("last-album"), state.currentRoute)
+    }
+
+    @Test
+    fun anotherLibraryTapImmediatelyReplacesAPoppedContainer() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        val artist = Screen.Artist("artist")
+        val album = Screen.Album("album")
+        NavigationContainerSource(artist, "artist-card", state.containers).select { navigator.navigate(artist) }
+        val popped = state.currentRoute
+        assertTrue(navigator.goBack())
+
+        NavigationContainerSource(album, "album-card", state.containers).select { navigator.navigate(album) }
+        assertEquals(album.copy(containerSource = "album-card"), state.currentRoute)
+        assertEquals("artist-card", state.containers.sourceFor(popped))
+        assertEquals(NavigationDirection.FORWARD, state.containers.direction)
+        assertFalse(navigator.canGoForward)
+        assertNull(state.containers.pending)
+        assertTrue(navigator.goBack())
+        assertEquals(Screen.Library, state.currentRoute)
+    }
+
+    @Test
     fun everyLibraryAutoPlaylistRetainsItsContainerInBothDirections() {
         val stack = NavBackStack<NavKey>(Screen.Library)
         val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))

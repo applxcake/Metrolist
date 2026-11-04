@@ -28,6 +28,8 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 Desktop retains destination saveable state so returning to Library restores the selected card or row token. Artist returns use the reverse container transform when the entry has a source, otherwise the reverse X shared axis.
 
+Library album taps record the card preview before navigation. The album header uses its cached thumbnail while the full artwork loads. During a return container transform, the overlay draws the outgoing page and its full-size layout stops receiving input. Tapping Library can immediately start another navigation. Android artist callbacks also check that their entry is still current before opening another page.
+
 Android predictive back retains simultaneous fades with the theme's fast effects spec. Artist and Library auto-playlist gestures use the same reverse pattern as completed pops. Library registers each source and selects it around navigation in shared code, including Liked, Downloaded, Uploaded, Cached and Top playlists. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. A shared-container resize can select a different variant between passes; Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path.

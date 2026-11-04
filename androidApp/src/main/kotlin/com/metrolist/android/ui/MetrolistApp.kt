@@ -2420,7 +2420,8 @@ fun getEntryProvider(
                     artistId = artist.id,
                     onBackClick = { navigator.goBack() },
                     onNavigateToAlbum = { albumId, albums, token ->
-                        navigator.navigate(
+                        navigator.navigateFrom(
+                            artist,
                             Screen.Album(
                                 id = albumId,
                                 gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
@@ -2429,15 +2430,15 @@ fun getEntryProvider(
                         )
                     },
                     onNavigateToPlaylist = { id, thumbnail ->
-                        navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail))
+                        navigator.navigateFrom(artist, Screen.Playlist(id, thumbnailHint = thumbnail))
                     },
-                    onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                    onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                    onNavigateToArtist = { artistId -> navigator.navigateFrom(artist, Screen.Artist(artistId)) },
+                    onNavigateToPodcast = { podcastId -> navigator.navigateFrom(artist, Screen.Podcast(podcastId)) },
                     onNavigateToBrowse = { browseId, params, title ->
-                        navigator.navigate(Screen.Browse(browseId, params, title))
+                        navigator.navigateFrom(artist, Screen.Browse(browseId, params, title))
                     },
-                    onNavigateToAboutArtist = { artist ->
-                        navigator.navigate(Screen.AboutArtist(artist.id, artist.title, artist))
+                    onNavigateToAboutArtist = { item ->
+                        navigator.navigateFrom(artist, Screen.AboutArtist(item.id, item.title, item))
                     },
                 )
             }

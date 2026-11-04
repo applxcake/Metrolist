@@ -159,6 +159,13 @@ class Navigator(
         navigate(route, clearForwardRoutes = true)
     }
 
+    fun navigateFrom(
+        origin: Screen,
+        route: Screen,
+    ) {
+        if (state.currentRoute == origin) navigate(route)
+    }
+
     fun navigateToRoot(route: Screen) {
         val stack = state.backStacks.getValue(route)
         while (stack.size > 1) stack.removeLastOrNull()

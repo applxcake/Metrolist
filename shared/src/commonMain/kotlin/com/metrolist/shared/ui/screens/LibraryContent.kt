@@ -105,6 +105,7 @@ import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.settings.moveLibraryItems
 import com.metrolist.shared.settings.orderLibraryItems
 import com.metrolist.shared.ui.components.ChipShelf
+import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
@@ -1077,6 +1078,7 @@ internal fun dispatchLibraryItemClick(
         val songs = displayedItems.filterIsInstance<SongItem>()
         onPlaySongs(songs, songs.indexOf(item))
     } else {
+        CollectionPreviews.record(item)
         onOpenItem(item)
     }
 }

@@ -1,14 +1,30 @@
 package com.metrolist.shared.ui.screens
 
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.settings.HiddenLibraryItem
+import com.metrolist.shared.ui.components.CollectionPreviews
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.fail
 
 class LibraryPlaybackTest {
+    @Test
+    fun albumTapProvidesTheCardPreviewBeforeNavigation() {
+        val album = AlbumItem("library-preview", "Album", "https://example.com/card.jpg", emptyList())
+        dispatchLibraryItemClick(
+            listOf(album),
+            0,
+            onPlaySongs = { _, _ -> fail("An album tap must navigate") },
+            onOpenItem = {
+                assertEquals(album, CollectionPreviews.album(album.id))
+                assertEquals(album.thumbnail, CollectionPreviews.albumPage(album.id)?.album?.thumbnail)
+            },
+        )
+    }
+
     @Test
     fun tracksPlaybackKeepsDisplayedOrderAndSelectedPositionAfterFiltering() {
         val alpha = SongItem("a", "Alpha", null, emptyList(), null)
