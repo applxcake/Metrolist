@@ -94,12 +94,14 @@ import com.metrolist.shared.generated.resources.view_podcast
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.canonicalHomeItemId
 import com.metrolist.shared.model.displayThumbnailUrl
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -108,6 +110,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.playback.LocalPlaybackController
 import com.metrolist.shared.ui.theme.uiEnhanced
 import com.metrolist.shared.ui.utils.artistArtworkShape
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -158,6 +161,7 @@ fun SpeedDialGrid(
     var pendingRoll by remember { mutableStateOf<SpeedDialRollSelection?>(null) }
     var highlightedItemKey by remember { mutableStateOf<String?>(null) }
     var diceFace by remember { mutableStateOf(5) }
+    val playbackController = LocalPlaybackController.current
 
     LaunchedEffect(rootActive, isLandscape, pendingRoll) {
         val request = pendingRoll ?: return@LaunchedEffect
@@ -172,7 +176,18 @@ fun SpeedDialGrid(
             resultHighlight.animateTo(1f, motion.effectsSpec)
             resultHighlight.animateTo(0f, motion.effectsSpec)
             val currentItem = request.resolve(currentItems, currentIsItemEnabled)
-            if (currentRootActive && currentItem != null) currentOnItemClick(currentItem)
+            if (!currentRootActive || currentItem == null) return@LaunchedEffect
+            // A rolled playlist starts a mix from one of its songs; the dice keeps rolling while the playlist loads.
+            val seed =
+                (currentItem as? PlaylistItem)?.let { playlist ->
+                    GlobalYouTubeRepository.instance
+                        .getPlaylist(playlist.id)
+                        .values
+                        .flatten()
+                        .filterIsInstance<SongItem>()
+                        .randomOrNull()
+                }
+            if (seed != null) playbackController.startRadio(seed) else currentOnItemClick(currentItem)
         } finally {
             pendingRoll = null
             highlightedItemKey = null
