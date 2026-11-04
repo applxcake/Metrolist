@@ -1,6 +1,13 @@
 name: Verify Android
 
 on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: APK variant to build and upload as an artifact
+        type: choice
+        options: [release, debug]
+        default: release
   push:
     branches: [ main ]
     paths:
@@ -49,7 +56,8 @@ on:
       - 'opusDecoder/**'
 
 concurrency:
-  group: android-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # Dispatched APK builds get their own group so pushes to main cannot cancel them.
+  group: android-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,9 +67,17 @@ jobs:
     permissions:
       contents: read
     with:
-      variant: debug
+      variant: ${{ inputs.variant || 'debug' }}
+      upload-artifact: ${{ github.event_name == 'workflow_dispatch' }}
+      require-signing: ${{ inputs.variant == 'release' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       LYPRIO_BASE_URL: ${{ secrets.LYPRIO_BASE_URL }}
       LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
