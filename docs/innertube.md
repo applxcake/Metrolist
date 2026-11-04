@@ -93,6 +93,10 @@ Android reads the audio-quality setting for fresh playback, video-to-audio fallb
 
 InnerTubeX selects High by bitrate among usable original/default audio tracks in the chosen response. Auto prefers WebM; Low prefers the lowest-bitrate MP4. High is not a promise of a particular itag or bitrate, and extraction does not exhaust every client to compare all their formats. A returned, usable itag 774 is eligible: there is no 251-only allowlist. The offline `PlaybackAudioQualityTest` covers synthetic 774/251 responses and High versus Auto ranking; these are not captured YouTube responses.
 
+### Video audio diagnostics
+
+Canvas and artwork video players never output audio: Android's artwork players disable audio tracks and desktop's `VideoPlayer` disables audio decoding. Playback event logs include each event's media ID, the video viewer and Canvas settings, and the target, queue request and position of Canvas lookups, video-mode requests and main/next player preparation and commits. A stream opening without a matching main-player commit does not mean its audio became audible. InnerTubeX logs the bootstrap's audio MIME type for SABR video tracks, so `sabrMime=audio/webm` on a video track is a logging artifact.
+
 ### Tokenless stream renewal
 
 Automatic resolution tries full-length candidates before `VISIONOS_0_1__nopo` and `VISIONOS_SABR__nopo`, including SABR-first selection. Cooling full-length clients precede these tokenless fallbacks. The preferred pass has a 20-second bound so slow alternatives leave time for VISIONOS within the existing overall resolve deadline. Explicit Devtools overrides and local audio retain their existing behavior. Both tokenless VISIONOS profiles remain eligible when other clients cannot play the track.

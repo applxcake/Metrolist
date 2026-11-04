@@ -1336,6 +1336,18 @@ class ExoPlaybackPlayer(
             ) {
                 return@withContext null
             }
+            PlaybackEventLog.info(
+                PlaybackEventKind.PLAYER,
+                "Android next player preparation started.",
+                videoId = resource.videoId,
+                details =
+                    mapOf(
+                        "queueSongId" to queueSongId,
+                        "audioVideoId" to (resource.sabrBootstrap?.videoId ?: resource.musicVideoId ?: resource.videoId),
+                        "currentPlaybackInstanceId" to expectedCurrentPlaybackInstanceId.toString(),
+                        "playbackPositionMs" to positionMs.toString(),
+                    ),
+            )
             cancelNextInternal(preserveTransitionGain = !nextStarted && transitionGain < 1f)
             val candidate =
                 createPlayer(
@@ -1864,6 +1876,18 @@ class ExoPlaybackPlayer(
         currentSongValue = effectiveSong
         _currentSong.value = effectiveSong
         _loadError.value = null
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Android next player promoted to main.",
+            videoId = resource.videoId,
+            details =
+                mapOf(
+                    "queueSongId" to effectiveSong.id,
+                    "playbackInstanceId" to currentInstance.toString(),
+                    "playbackPositionMs" to getRealtimePositionMs().toString(),
+                    "playWhenReady" to candidate.playWhenReady.toString(),
+                ),
+        )
         if (previousInstance > 0L) previousReporter.onPlaybackStopped(previousInstance, previousPosition)
         retirePlaybackReporter(previousReporter)
         return true
@@ -2016,6 +2040,29 @@ class ExoPlaybackPlayer(
                 preparedResource.hasDirectVideo,
                 preparedResource.hasSabrVideo,
                 prepareInBackground,
+            )
+            val preparationDetails =
+                mapOf(
+                    "queueSongId" to (queueSongAtPreparation?.id ?: "none"),
+                    "targetSongId" to song.id,
+                    "audioVideoId" to (
+                        preparedResource.sabrBootstrap?.videoId ?: preparedResource.musicVideoId ?: preparedResource.videoId
+                    ),
+                    "previousResourceId" to (currentResource?.videoId ?: "none"),
+                    "previousPlaybackInstanceId" to previousInstance.toString(),
+                    "queueRequestId" to latestQueuePlaybackRequestId.toString(),
+                    "recoveryPlaybackInstanceId" to (recoveryPlaybackInstanceId?.toString() ?: "none"),
+                    "replaceCurrentQueueItem" to replaceCurrentQueueItem.toString(),
+                    "prepareInBackground" to prepareInBackground.toString(),
+                    "hasVideo" to preparedResource.hasVideo.toString(),
+                )
+            PlaybackEventLog.info(
+                PlaybackEventKind.PLAYER,
+                "Android main player preparation started.",
+                videoId = preparedResource.videoId,
+                clientName = preparedResource.clientName,
+                profileId = preparedResource.profileId,
+                details = preparationDetails + mapOf("playbackPositionMs" to initialTargetPosition.toString()),
             )
             val cachedAudioSource =
                 (previousAudioSource as? SabrInputStream)?.takeIf {
@@ -2389,6 +2436,21 @@ class ExoPlaybackPlayer(
                         0L
                     }
                 liveSessionAccumulatedMs = 0L
+                PlaybackEventLog.info(
+                    PlaybackEventKind.PLAYER,
+                    "Android main player preparation committed.",
+                    videoId = preparedResource.videoId,
+                    clientName = preparedResource.clientName,
+                    profileId = preparedResource.profileId,
+                    details =
+                        preparationDetails +
+                            mapOf(
+                                "playbackInstanceId" to currentInstance.toString(),
+                                "playbackPositionMs" to committedPosition.toString(),
+                                "playWhenReady" to candidate.playWhenReady.toString(),
+                                "volume" to candidate.volume.toString(),
+                            ),
+                )
                 queueTrackChangePending = false
                 if (prepareInBackground) {
                     _isPlaying.value = candidate.isPlaying

@@ -19,6 +19,23 @@ class PlaybackEventLogTest {
     }
 
     @Test
+    fun exportCorrelatesStreamOpensWithPlayerCommits() {
+        PlaybackEventLog.info(PlaybackEventKind.SABR, "Opened audio stream.", videoId = "search-video")
+        PlaybackEventLog.info(
+            PlaybackEventKind.PLAYER,
+            "Android main player preparation committed.",
+            videoId = "album-audio",
+            details = mapOf("audioVideoId" to "album-audio", "playbackInstanceId" to "42"),
+        )
+
+        val exported = PlaybackEventLog.exportText()
+        assertContains(exported, "SABR videoId=search-video")
+        assertContains(exported, "PLAYER videoId=album-audio")
+        assertContains(exported, "audioVideoId=album-audio")
+        assertContains(exported, "playbackInstanceId=42")
+    }
+
+    @Test
     fun redactsEntireMediaUrl() {
         val url =
             "https://rr1---sn-abc.googlevideo.com/videoplayback" +

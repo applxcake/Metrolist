@@ -1406,6 +1406,19 @@ class MusicService :
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
             )
+        PlaybackEventLog.info(
+            PlaybackEventKind.QUEUE,
+            "Android queue playback requested.",
+            videoId = request.song.id,
+            details =
+                request.song.toPlaybackLogDetails() +
+                    mapOf(
+                        "wantVideo" to wantVideo.toString(),
+                        "videoViewerVisible" to Settings.shared.videoViewerVisible.toString(),
+                        "queueRequestId" to request.requestId.toString(),
+                        "playbackPositionMs" to targetPosition.toString(),
+                    ),
+        )
         val sourceSong = SongMetadataState.apply(request.song)
         val sync = AndroidDeviceConnect.manager.remote
         val syncSessionId = sync.state.value.sessionId
