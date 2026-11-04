@@ -169,6 +169,7 @@ class Navigator(
         if (!canGoBack) return false
         val currentStack = state.backStacks.getValue(state.topLevelRoute)
         forwardRoutes.add(state.currentRoute)
+        state.containers.input.reset()
         state.containers.pendingPopup = null
 
         if (currentStack.last() == state.topLevelRoute) {
@@ -189,6 +190,7 @@ class Navigator(
         route: Screen,
         clearForwardRoutes: Boolean,
     ) {
+        state.containers.input.reset()
         state.containers.pendingPopup = null
         if (clearForwardRoutes) forwardRoutes.clear()
         if (route in state.backStacks) {

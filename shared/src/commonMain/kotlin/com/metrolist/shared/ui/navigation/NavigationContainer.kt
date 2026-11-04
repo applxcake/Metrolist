@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Shape
 
 /** A popup offer lasts until a popup consumes it or navigation clears it. */
 class NavigationContainerState {
+    val input = NavigationInputState()
     internal var pendingPopup: NavigationPopupOrigin? = null
 
     internal fun takePopupSource(): NavigationPopupOrigin? = pendingPopup.also { pendingPopup = null }
@@ -60,10 +61,12 @@ fun NavigationDestination(
     visibility: AnimatedVisibilityScope,
     content: @Composable () -> Unit,
 ) {
+    val input = LocalNavigationContainerState.current?.input
+    val settled = visibility.transition.acceptsInput(EnterExitState.Visible)
     CompositionLocalProvider(
         LocalNavVisibilityScope provides visibility,
         LocalAlbumArtworkSource provides (route as? Screen.Album)?.artworkSource,
     ) {
-        Box(Modifier.fillMaxSize().blockInput(!visibility.transition.acceptsInput(EnterExitState.Visible))) { content() }
+        Box(Modifier.fillMaxSize().blockInput(!(input?.acceptsInput(route, settled) ?: settled))) { content() }
     }
 }

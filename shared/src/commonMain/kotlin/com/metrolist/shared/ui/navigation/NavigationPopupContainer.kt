@@ -2,13 +2,9 @@ package com.metrolist.shared.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -157,42 +153,6 @@ internal fun Modifier.navigationContainerTransform(
             this.shape = PopupContainerShape(origin, shape, progress.coerceIn(0f, 1f), frame.scaleX, frame.scaleY)
         }
     }
-}
-
-/** A persistent sheet keeps its drag and back state while sharing bounds with the button that opened it. */
-@Composable
-fun Modifier.navigationPopupContainer(
-    visible: Boolean,
-    shape: Shape,
-    interactive: Boolean = true,
-): Modifier {
-    val containers = LocalNavigationContainerState.current
-    val origin = remember { containers?.takePopupSource() }
-    SideEffect { origin?.source?.active = visible }
-    DisposableEffect(origin) { onDispose { origin?.source?.active = false } }
-    val transition = updateTransition(if (visible) EnterExitState.Visible else EnterExitState.PostExit, label = "persistentPopup")
-    val visibility =
-        remember(transition) {
-            object : AnimatedVisibilityScope {
-                override val transition = transition
-            }
-        }
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val progress by transition.animateFloat(transitionSpec = { spec }, label = "persistentPopupShape") {
-        if (it == EnterExitState.Visible) 1f else 0f
-    }
-    val container =
-        if (origin != null) {
-            navigationContainerTransform(
-                origin.source.token,
-                PopupContainerShape(origin, shape, progress.coerceIn(0f, 1f), 1f, 1f),
-                visibility,
-                fadeContent = false,
-            )
-        } else {
-            this
-        }
-    return container.blockInput(!interactive || !transition.acceptsInput(EnterExitState.Visible))
 }
 
 internal fun containerCornerRadius(

@@ -68,7 +68,7 @@ class NavigationMotionTest {
     }
 
     @Test
-    fun pageInputWaitsForEnterExitAndCancelledBackToSettle() {
+    fun standaloneInputWaitsForEnterAndExitToSettle() {
         val visible = EnterExitState.Visible
         assertFalse(transitionAcceptsInput(EnterExitState.PreEnter, visible, visible, running = false))
         assertFalse(transitionAcceptsInput(EnterExitState.PreEnter, visible, visible, running = true))
@@ -89,5 +89,52 @@ class NavigationMotionTest {
         assertFalse(transitionAcceptsInput(true, false, true, running = false))
         assertFalse(transitionAcceptsInput(false, false, true, running = false))
         assertFalse(transitionAcceptsInput(false, true, true, running = true))
+    }
+
+    @Test
+    fun cancelledPredictiveBackReleasesInputEvenWithAStaleChild() {
+        val visible = EnterExitState.Visible
+        assertTrue(transitionAcceptsInput(visible, visible, visible, running = false, parentSettled = true))
+        // The parent blocks from the first seek, even before the child's first frame.
+        assertFalse(transitionAcceptsInput(visible, visible, visible, running = false, parentSettled = false))
+        assertFalse(transitionAcceptsInput(visible, EnterExitState.PostExit, visible, running = true, parentSettled = false))
+        // Cancel snaps the parent back; the child can retain both its old current state and running flag.
+        assertTrue(transitionAcceptsInput(EnterExitState.PostExit, visible, visible, running = true, parentSettled = true))
+        assertTrue(transitionAcceptsInput(visible, visible, visible, running = false, parentSettled = true))
+    }
+
+    @Test
+    fun completedOrInterruptedBackReleasesOnlyTheSettledDestination() {
+        val visible = EnterExitState.Visible
+        assertFalse(transitionAcceptsInput(EnterExitState.PreEnter, visible, visible, running = false, parentSettled = false))
+        assertFalse(transitionAcceptsInput(visible, visible, visible, running = true, parentSettled = false))
+        assertTrue(transitionAcceptsInput(EnterExitState.PreEnter, visible, visible, running = true, parentSettled = true))
+        assertFalse(transitionAcceptsInput(visible, EnterExitState.PostExit, visible, running = true, parentSettled = true))
+        assertFalse(
+            transitionAcceptsInput(EnterExitState.PostExit, EnterExitState.PostExit, visible, running = false, parentSettled = true),
+        )
+        // A replacement transition blocks again, then releases without depending on the interrupted child.
+        assertFalse(transitionAcceptsInput(visible, visible, visible, running = true, parentSettled = false))
+        assertTrue(transitionAcceptsInput(visible, visible, visible, running = true, parentSettled = true))
+    }
+
+    @Test
+    fun backCancellationReleasesTheOriginalPageBeforeTheReturnAnimationSettles() {
+        val input = NavigationInputState()
+        val page = Screen.Album("album")
+        assertTrue(input.acceptsInput(page, transitionSettled = true))
+        input.reset()
+        repeat(3) { assertFalse(input.acceptsInput(page, transitionSettled = false)) }
+
+        input.cancelBack(page)
+        assertTrue(input.acceptsInput(page, transitionSettled = false))
+        assertFalse(input.acceptsInput(Screen.Library, transitionSettled = false))
+        assertTrue(input.acceptsInput(page, transitionSettled = true))
+
+        // A new gesture or navigation interruption clears the cancelled gesture's exemption.
+        input.reset()
+        assertFalse(input.acceptsInput(page, transitionSettled = false))
+        assertFalse(input.acceptsInput(Screen.Library, transitionSettled = false))
+        assertTrue(input.acceptsInput(Screen.Library, transitionSettled = true))
     }
 }
