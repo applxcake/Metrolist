@@ -147,12 +147,12 @@ internal fun OnboardingScreen(
     }
     val accounts = savedAccounts()
     BackHandler(enabled = working) {}
-    BackHandler(enabled = safePageIndex > 0 && !working) {
-        error = null
-        currentPageName = pages[safePageIndex - 1].name
-    }
-    val content =
-        OnboardingPageContent(
+
+    @Composable
+    fun pageContent(index: Int): OnboardingPageContent {
+        val page = pages[index]
+        val pageError = error.takeIf { index == safePageIndex }
+        return OnboardingPageContent(
             page = page,
             title =
                 if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
@@ -161,7 +161,7 @@ internal fun OnboardingScreen(
                     page.title()
                 },
             description =
-                if (page == OnboardingPage.MIGRATION && error != null) {
+                if (page == OnboardingPage.MIGRATION && pageError != null) {
                     stringResource(Res.string.onboarding_migration_recovery_description)
                 } else if (page == OnboardingPage.MIGRATION_COMPLETE && accounts.isEmpty()) {
                     stringResource(Res.string.onboarding_library_migrated_description)
@@ -179,7 +179,7 @@ internal fun OnboardingScreen(
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
-            step = safePageIndex + 1,
+            step = index + 1,
             stepCount = pages.size,
             primaryLabel =
                 when (page) {
@@ -218,7 +218,7 @@ internal fun OnboardingScreen(
                     }
 
                     OnboardingPage.MIGRATION -> {
-                        if (error != null) stringResource(Res.string.onboarding_continue_without_migration) else null
+                        if (pageError != null) stringResource(Res.string.onboarding_continue_without_migration) else null
                     }
 
                     OnboardingPage.MIGRATION_COMPLETE -> {
@@ -242,7 +242,7 @@ internal fun OnboardingScreen(
                     }
                 },
             isWorking = working,
-            error = error,
+            error = pageError,
             backLabel = stringResource(Res.string.back),
             onPrimary = {
                 when (page) {
@@ -332,20 +332,24 @@ internal fun OnboardingScreen(
                 },
             onBack =
                 when {
-                    safePageIndex > 0 -> (
+                    index > 0 -> (
                         {
                             error = null
-                            currentPageName = pages[safePageIndex - 1].name
+                            currentPageName = pages[index - 1].name
                         }
                     )
 
                     else -> null
                 },
         )
+    }
+    val content = pageContent(safePageIndex)
+    val previousContent = if (safePageIndex > 0) pageContent(safePageIndex - 1) else null
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         OnboardingContent(
             content = content,
+            previousContent = previousContent,
             preferences = { targetPage ->
                 OnboardingPreferences(
                     page = targetPage,

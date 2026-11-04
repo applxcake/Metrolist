@@ -2,11 +2,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +89,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.onboarding.OnboardingPage
 import com.metrolist.shared.ui.onboarding.OnboardingPageContent
 import com.metrolist.shared.ui.onboarding.OnboardingPreferences
+import com.metrolist.shared.ui.onboarding.OnboardingTransition
 import com.metrolist.shared.ui.settings.SettingsHostChoice
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.settings.SettingsPlatform
@@ -129,7 +125,6 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
     var isWorking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val page = pages[pageIndex]
 
     val restorePickerTitle = stringResource(Res.string.onboarding_backup_picker_title)
 
@@ -176,8 +171,10 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
         }
     }
 
-    val content =
-        OnboardingPageContent(
+    @Composable
+    fun pageContent(index: Int): OnboardingPageContent {
+        val page = pages[index]
+        return OnboardingPageContent(
             page = page,
             title =
                 when (page) {
@@ -218,7 +215,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
                     OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
                 },
-            step = pageIndex + 1,
+            step = index + 1,
             stepCount = pages.size,
             primaryLabel =
                 when (page) {
@@ -229,7 +226,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                 },
             secondaryLabel = if (page == OnboardingPage.CRASH_REPORTS) stringResource(Res.string.no) else null,
             isWorking = isWorking,
-            error = error,
+            error = error.takeIf { index == pageIndex },
             backLabel = stringResource(Res.string.back),
             onPrimary = {
                 if (page == OnboardingPage.CRASH_REPORTS) sendCrashReports = true
@@ -245,7 +242,7 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     null
                 },
             onBack =
-                if (pageIndex > 0) {
+                if (index > 0) {
                     {
                         error = null
                         pageIndex--
@@ -254,8 +251,11 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
                     null
                 },
         )
+    }
+    val content = pageContent(pageIndex)
+    val previousContent = if (pageIndex > 0) pageContent(pageIndex - 1) else null
 
-    DesktopOnboardingCard(content) { targetPage ->
+    DesktopOnboardingCard(content, previousContent) { targetPage ->
         if (targetPage == OnboardingPage.LANGUAGE_LYRICS || targetPage == OnboardingPage.PLAYBACK) {
             OnboardingPreferences(
                 page = targetPage,
@@ -293,6 +293,17 @@ fun DesktopOnboarding(onComplete: (sendCrashReports: Boolean, openLogin: Boolean
 @Composable
 private fun DesktopOnboardingCard(
     content: OnboardingPageContent,
+    previousContent: OnboardingPageContent?,
+    featureContent: @Composable (OnboardingPage) -> Unit,
+) {
+    OnboardingTransition(content, previousContent) { page ->
+        DesktopOnboardingPage(page, featureContent)
+    }
+}
+
+@Composable
+private fun DesktopOnboardingPage(
+    content: OnboardingPageContent,
     featureContent: @Composable (OnboardingPage) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -327,13 +338,8 @@ private fun DesktopOnboardingCard(
                     StepIndicator(step = content.step, stepCount = content.stepCount)
                 }
                 HorizontalDivider(color = colors.outlineVariant)
-                AnimatedContent(
-                    targetState = content,
-                    contentKey = { it.step },
-                    modifier = Modifier.weight(1f),
-                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                    label = "Desktop onboarding page",
-                ) { page ->
+                Box(Modifier.weight(1f)) {
+                    val page = content
                     Column(Modifier.fillMaxWidth().verticalScrollWithDrag(rememberScrollState()).padding(32.dp)) {
                         Icon(page.icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
                         Text(
