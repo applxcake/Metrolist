@@ -27,7 +27,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.hasSameDestination
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.ArtistTracksLoader
@@ -141,8 +140,7 @@ object ArtistState {
     ) {
         PlayerState.exitExpanded()
         if (addToHistory && selectedArtistId == id &&
-            DesktopNavigation.navigator.state.currentRoute
-                .hasSameDestination(Screen.Artist(id))
+            DesktopNavigation.navigator.state.currentRoute == Screen.Artist(id)
         ) {
             return
         }

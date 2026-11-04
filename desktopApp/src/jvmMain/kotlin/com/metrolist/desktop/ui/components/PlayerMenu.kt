@@ -8,6 +8,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -127,6 +128,8 @@ import com.metrolist.shared.ui.menu.equalizerMenuAction
 import com.metrolist.shared.ui.menu.songPrimaryActions
 import com.metrolist.shared.ui.menu.suggestToHostMenuAction
 import com.metrolist.shared.ui.menu.tempoPitchMenuAction
+import com.metrolist.shared.ui.navigation.acceptsInput
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -299,7 +302,7 @@ fun LyricsActionsMenuCard(
             exit = motion.popupExit,
         ) {
             Surface(
-                modifier = modifier.width(320.dp),
+                modifier = modifier.blockInput(!this.transition.acceptsInput(EnterExitState.Visible)).width(320.dp),
                 shape = ComponentShapes.MenuExteriorShape,
                 color = colorScheme.surfaceContainerLow,
                 shadowElevation = 4.dp,

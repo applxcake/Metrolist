@@ -525,11 +525,10 @@ fun LibraryScreen(
                 contentSearchHasMore = contentSearchHasMore,
                 onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
                 onSearchDescendingChange = viewModel::setSearchDescending,
-                itemContainer = { hiddenItem, item, source, onClick, itemContent ->
+                itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val content: @Composable () -> Unit = {
                         LibraryItemContainer(
                             isGridView = isGridView,
-                            navigationSource = source,
                             onMenuClick = { menuItem = hiddenItem to item },
                             modifier =
                                 Modifier.combinedClickable(

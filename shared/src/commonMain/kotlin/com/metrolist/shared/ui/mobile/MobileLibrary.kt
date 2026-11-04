@@ -317,7 +317,7 @@ internal fun MobileLibrary(
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
-                itemContainer = { hiddenItem, ytItem, source, onClick, content ->
+                itemContainer = { hiddenItem, ytItem, onClick, content ->
                     var autoMenuExpanded by remember { mutableStateOf(false) }
                     val onMenuClick: (() -> Unit)? =
                         if (ytItem == null) {
@@ -328,7 +328,6 @@ internal fun MobileLibrary(
                     Box {
                         LibraryItemContainer(
                             isGridView = isGridView,
-                            navigationSource = source,
                             onMenuClick = onMenuClick,
                             modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                             content = content,

@@ -241,13 +241,12 @@ fun LibraryScreen(
                 onLoadMoreContentMatches = LibraryContentState::loadMoreContentMatches,
                 onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
-                itemContainer = { hiddenItem, item, source, onClick, itemContent ->
+                itemContainer = { hiddenItem, item, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
                     LibraryItemContainer(
                         isGridView = isGridView,
-                        navigationSource = source,
                         onMenuClick = contextMenu::open,
                         modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = onClick),
                     ) {

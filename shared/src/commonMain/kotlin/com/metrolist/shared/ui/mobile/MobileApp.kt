@@ -197,12 +197,9 @@ import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.NavigationContainerState
 import com.metrolist.shared.ui.navigation.NavigationContentProvider
 import com.metrolist.shared.ui.navigation.NavigationDestination
-import com.metrolist.shared.ui.navigation.NavigationDirection
-import com.metrolist.shared.ui.navigation.containerSource
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationContainerTransform
-import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -494,10 +491,8 @@ fun MobileApp(
         if (route is MobileRoute.ListenTogether && !Settings.shared.listenTogetherEnabled) return
         setPlayerVisible(false)
         cancelVideoLookup()
-        containers.direction = NavigationDirection.FORWARD
-        containers.topLevelSwitch = false
-        val destination = route.withContainerSource(containers.attachSource(route.motionScreen).containerSource)
-        if (routeStack.lastOrNull() != destination) routeStack += destination
+        containers.pendingPopup = null
+        if (routeStack.lastOrNull() != route) routeStack += route
     }
 
     fun dismissKeyboard() {
@@ -508,8 +503,7 @@ fun MobileApp(
     fun back() {
         cancelVideoLookup()
         dismissKeyboard()
-        containers.direction = NavigationDirection.BACK
-        containers.topLevelSwitch = false
+        containers.pendingPopup = null
         if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
     }
 
@@ -534,8 +528,7 @@ fun MobileApp(
                 else -> {}
             }
         } else {
-            containers.direction = NavigationDirection.FORWARD
-            containers.topLevelSwitch = true
+            containers.pendingPopup = null
             routeStack.clear()
             selectedTab = route
         }
@@ -1705,28 +1698,7 @@ fun MobileApp(
                         NavSharedTransitionLayout {
                             AnimatedContent(
                                 targetState = routeStack.size to currentRoute,
-                                transitionSpec = {
-                                    val from = initialState.second.motionScreen
-                                    val to = targetState.second.motionScreen
-                                    navigationMotion.transition(
-                                        navigationPattern(
-                                            from,
-                                            to,
-                                            containers.direction,
-                                            containers.topLevelSwitch,
-                                            containers.sourceFor(
-                                                if (containers.direction ==
-                                                    NavigationDirection.BACK
-                                                ) {
-                                                    from
-                                                } else {
-                                                    to
-                                                },
-                                            ) != null,
-                                        ),
-                                        containers.direction,
-                                    )
-                                },
+                                transitionSpec = { navigationMotion.transition() },
                                 label = "mobileNavigation",
                             ) { (_, route) ->
                                 NavigationDestination(route.motionScreen, this) { RenderRoute(route) }

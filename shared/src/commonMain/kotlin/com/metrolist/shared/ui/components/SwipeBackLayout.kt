@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.navigation.blockInput
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -85,6 +86,7 @@ fun SwipeBackLayout(
                     val velocityTracker = VelocityTracker()
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        if (animatable.isRunning) return@awaitEachGesture
                         val width = size.width.toFloat()
                         if (width <= 0f) return@awaitEachGesture
 
@@ -195,6 +197,7 @@ fun SwipeBackLayout(
                 modifier =
                     Modifier
                         .fillMaxSize()
+                        .blockInput(true)
                         .offset { IntOffset(((if (isRtl) 1f else -1f) * widthPx * 0.25f * (1f - progress())).roundToInt(), 0) },
             ) {
                 previousContent()
@@ -258,6 +261,7 @@ fun SwipeBackLayout(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .blockInput(animatable.isRunning)
                     .offset { IntOffset(dragOffset.roundToInt(), 0) }
                     .background(MaterialTheme.colorScheme.surface),
         ) {

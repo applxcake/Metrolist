@@ -101,8 +101,8 @@ fun Modifier.albumArtworkTransition(
     }
     val otherRadius = overlay.radii["$key/$other"] ?: cornerRadius
     // Corners follow the screen transition: the shared artwork starts with the other side's radius and ends with its own.
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
-    val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
+    val spatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val boundsSpec = MaterialTheme.motionScheme.fastSpatialSpec<Rect>()
     val radius =
         visibility.transition.animateDp(
             transitionSpec = { spatialSpec },

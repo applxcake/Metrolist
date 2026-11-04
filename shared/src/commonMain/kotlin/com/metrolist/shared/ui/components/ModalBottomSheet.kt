@@ -57,6 +57,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.bottom_sheet_pane_title
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.expand
+import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.utils.mouseWheelScroll
 import kotlinx.coroutines.launch
@@ -150,7 +151,7 @@ fun ModalBottomSheet(
             }
         ModalSheetDialog(onDismissRequest = dismiss, properties = properties, contentColor = contentColor) {
             CompositionLocalProvider(LocalDensity provides density) {
-                Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().blockInput(!visible || sheetState.isAnimationRunning)) {
                     Box(
                         Modifier
                             .fillMaxSize()
@@ -181,7 +182,7 @@ fun ModalBottomSheet(
                                         .popupMotion(
                                             shape,
                                             boundsProgress = boundsProgress,
-                                            interactive = visible,
+                                            interactive = visible && !sheetState.isAnimationRunning,
                                             containerColor = containerColor,
                                         ).graphicsLayer {
                                             alpha = scrimAlpha.coerceIn(0f, 1f)

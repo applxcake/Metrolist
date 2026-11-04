@@ -171,7 +171,7 @@ internal fun Modifier.artistPhotoNavTransition(
     clip: Shape,
 ): Modifier {
     if (!rememberNavigationMotion().enabled) return this
-    val boundsSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>()
+    val boundsSpec = MaterialTheme.motionScheme.fastSpatialSpec<Rect>()
     val transitions = LocalNavSharedTransitionScope.current ?: return this
     val visibility = LocalNavVisibilityScope.current ?: return this
     return with(transitions) {
@@ -193,8 +193,7 @@ internal fun isNavTransitionRunning(): Boolean {
 
 /**
  * For content on top of a morphing photo. The morph draws in the shared overlay, above the screen, so this content joins
- * it to stay visible. The overlay ignores the screen's fade, so it fades itself: out at once, and back in once the photo
- * has almost landed.
+ * it to stay visible. The overlay ignores the screen's fade, so its content uses the same simultaneous fades.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -208,9 +207,9 @@ internal fun Modifier.artistPhotoNavOverlayContent(): Modifier {
             renderInSharedTransitionScopeOverlay(zIndexInOverlay = 1f)
                 .animateEnterExit(
                     enter =
-                        fadeIn(motion.fadeInSpec) +
+                        fadeIn(motion.effectsSpec) +
                             slideInVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 8 },
-                    exit = fadeOut(motion.fadeOutSpec),
+                    exit = fadeOut(motion.effectsSpec),
                 )
         }
     }

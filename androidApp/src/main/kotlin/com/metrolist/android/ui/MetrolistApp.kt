@@ -317,15 +317,11 @@ import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.LocalNavigator
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
 import com.metrolist.shared.ui.navigation.NavSharedTransitionLayout
-import com.metrolist.shared.ui.navigation.NavigationContainerControl
 import com.metrolist.shared.ui.navigation.NavigationDestination
-import com.metrolist.shared.ui.navigation.NavigationDirection
-import com.metrolist.shared.ui.navigation.NavigationPattern
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
 import com.metrolist.shared.ui.navigation.isNavigationBar
-import com.metrolist.shared.ui.navigation.navigationPattern
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
@@ -934,11 +930,11 @@ fun MetrolistApp(
                     val captionSize = with(LocalDensity.current) { captionHeight.toDp() }
                     appAccountButton(Modifier.size(captionSize).systemGestureExclusion())
                     BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        NavigationContainerControl(Screen.Search, currentRoute != Screen.Search) { source ->
+                        if (currentRoute != Screen.Search) {
                             if (maxWidth < 240.dp) {
                                 IconButton(
-                                    onClick = { source.select { navigator.navigateToRoot(Screen.Search) } },
-                                    modifier = source.modifier(MaterialTheme.shapes.large).size(captionSize).systemGestureExclusion(),
+                                    onClick = { navigator.navigateToRoot(Screen.Search) },
+                                    modifier = Modifier.size(captionSize).systemGestureExclusion(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
@@ -946,12 +942,11 @@ fun MetrolistApp(
                             } else {
                                 Row(
                                     modifier =
-                                        source
-                                            .modifier(MaterialTheme.shapes.large)
+                                        Modifier
                                             .fillMaxWidth(0.6f)
                                             .height(captionSize)
                                             .systemGestureExclusion()
-                                            .clickable { source.select { navigator.navigateToRoot(Screen.Search) } }
+                                            .clickable { navigator.navigateToRoot(Screen.Search) }
                                             .padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1499,8 +1494,6 @@ fun MetrolistApp(
                                                                 },
                                                             ).focusGroup(),
                                                 ) {
-                                                    // Nav3 content keys are strings; motion needs the screen they were built from.
-                                                    val screensByContentKey = remember { mutableMapOf<String, Screen>() }
                                                     val navEntryProvider =
                                                         remember(
                                                             navigator,
@@ -1526,16 +1519,7 @@ fun MetrolistApp(
                                                                 libraryScrollToTopEvents,
                                                                 libraryViewModel,
                                                                 onSearchResultsVisible = { searchResultsVisible = it },
-                                                            ).let { provider ->
-                                                                { key: NavKey ->
-                                                                    provider(key).also { entry ->
-                                                                        (key as? Screen)?.let {
-                                                                            screensByContentKey[entry.contentKey.toString()] =
-                                                                                it
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
+                                                            )
                                                         }
                                                     // Scope the host default so dialogs can still resolve their own back dispatcher.
                                                     CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
@@ -1569,96 +1553,10 @@ fun MetrolistApp(
                                                                     }
                                                                 },
                                                                 sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                transitionSpec = {
-                                                                    val from =
-                                                                        screensByContentKey[
-                                                                            initialState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    val to =
-                                                                        screensByContentKey[
-                                                                            targetState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    navigationMotion.transition(
-                                                                        if (from == null || to == null) {
-                                                                            NavigationPattern.FadeThrough
-                                                                        } else {
-                                                                            navigationPattern(
-                                                                                from,
-                                                                                to,
-                                                                                NavigationDirection.FORWARD,
-                                                                                navigationState.containers.topLevelSwitch,
-                                                                                navigationState.containers.sourceFor(to) != null,
-                                                                            )
-                                                                        },
-                                                                        NavigationDirection.FORWARD,
-                                                                    )
-                                                                },
-                                                                popTransitionSpec = {
-                                                                    val from =
-                                                                        screensByContentKey[
-                                                                            initialState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    val to =
-                                                                        screensByContentKey[
-                                                                            targetState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    navigationMotion.transition(
-                                                                        if (from == null || to == null) {
-                                                                            NavigationPattern.FadeThrough
-                                                                        } else {
-                                                                            navigationPattern(
-                                                                                from,
-                                                                                to,
-                                                                                NavigationDirection.BACK,
-                                                                                navigationState.containers.topLevelSwitch,
-                                                                                navigationState.containers.sourceFor(from) != null,
-                                                                            )
-                                                                        },
-                                                                        NavigationDirection.BACK,
-                                                                    )
-                                                                },
+                                                                transitionSpec = { navigationMotion.transition() },
+                                                                popTransitionSpec = { navigationMotion.transition() },
                                                                 predictivePopTransitionSpec = {
-                                                                    val from =
-                                                                        screensByContentKey[
-                                                                            initialState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    val to =
-                                                                        screensByContentKey[
-                                                                            targetState.entries
-                                                                                .last()
-                                                                                .contentKey
-                                                                                .toString(),
-                                                                        ]
-                                                                    navigationMotion.predictiveBackTransition(
-                                                                        if ((from is Screen.Artist || from is Screen.AutoPlaylist) &&
-                                                                            to != null
-                                                                        ) {
-                                                                            navigationPattern(
-                                                                                from,
-                                                                                to,
-                                                                                NavigationDirection.BACK,
-                                                                                hasContainer =
-                                                                                    navigationState.containers.sourceFor(from) != null,
-                                                                            )
-                                                                        } else {
-                                                                            null
-                                                                        },
-                                                                    )
+                                                                    navigationMotion.predictiveBackTransition()
                                                                 },
                                                             )
                                                         }

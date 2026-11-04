@@ -23,7 +23,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.onSecondaryClick
-import com.metrolist.shared.ui.navigation.NavigationContainerSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -34,7 +33,6 @@ fun LibraryItemContainer(
     isGridView: Boolean,
     onMenuClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    navigationSource: NavigationContainerSource? = null,
     content: @Composable () -> Unit,
 ) {
     // Clip before the caller's click handling so the press ripple follows the cell's rounded corners.
@@ -43,7 +41,6 @@ fun LibraryItemContainer(
     val shape = if (isGridView) gridCellShape() else RoundedCornerShape(ThumbnailCornerRadius)
     Row(
         Modifier
-            .then(navigationSource?.modifier(shape) ?: Modifier)
             .clip(shape)
             .onSecondaryClick(onMenuClick)
             .then(modifier)

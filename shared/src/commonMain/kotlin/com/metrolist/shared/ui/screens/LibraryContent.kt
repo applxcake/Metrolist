@@ -123,10 +123,6 @@ import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.menu.trackPressPosition
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.navigation.LocalUseDesktopUi
-import com.metrolist.shared.ui.navigation.NavigationContainerSource
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
 import com.metrolist.shared.ui.utils.DragScrollableGrid
@@ -206,7 +202,7 @@ fun LibraryContent(
     currentSongId: String?,
     isPlaying: Boolean,
     onAutoPlaylistClick: (String) -> Unit,
-    itemContainer: @Composable (HiddenLibraryItem, YTItem?, NavigationContainerSource, () -> Unit, @Composable () -> Unit) -> Unit,
+    itemContainer: @Composable (HiddenLibraryItem, YTItem?, () -> Unit, @Composable () -> Unit) -> Unit,
     bottomPadding: Dp = 0.dp,
     extraBottomPadding: Dp = 96.dp,
     scrollState: LazyGridState,
@@ -423,13 +419,11 @@ fun LibraryContent(
                     span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                 ) { index ->
                     val playlist = searchedAutoPlaylists[index]
-                    val source = rememberNavigationContainerSource(Screen.AutoPlaylist(playlist.type))
                     Box(Modifier.animateItem()) {
                         itemContainer(
                             HiddenLibraryItem(HiddenLibraryItemType.AUTO, playlist.type, playlist.title, subtitle = playlist.subtitle),
                             null,
-                            source,
-                            { source.select { onAutoPlaylistClick(playlist.type) } },
+                            { onAutoPlaylistClick(playlist.type) },
                         ) {
                             AutoPlaylistItem(playlist, isGridView)
                         }
@@ -463,7 +457,6 @@ fun LibraryContent(
                         span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                     ) { index ->
                         val item = searchedItems[index]
-                        val source = rememberNavigationContainerSource(item.containerDestination())
 
                         fun moveTo(targetIndex: Int): (() -> Unit)? =
                             searchedItems
@@ -479,8 +472,9 @@ fun LibraryContent(
                             itemContainer(
                                 HiddenLibraryItem.from(item),
                                 item,
-                                source,
-                                { source.select { dispatchLibraryItemClick(searchedItems, index, onPlaySongs, onItemClick) } },
+                                {
+                                    dispatchLibraryItemClick(searchedItems, index, onPlaySongs, onItemClick)
+                                },
                             ) {
                                 LibraryItem(
                                     text = text,
