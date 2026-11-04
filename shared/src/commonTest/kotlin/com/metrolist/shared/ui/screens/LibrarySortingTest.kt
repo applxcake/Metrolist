@@ -12,6 +12,24 @@ import kotlin.test.assertNotEquals
 
 class LibrarySortingTest {
     @Test
+    fun metadataSortComputesEachKeyOnceAndKeepsTiesAndUnknownValuesLast() {
+        val items = listOf(playlist("a", "beta"), playlist("b", "Alpha"), playlist("c", "alpha"), playlist("d", ""))
+        for (direction in SortDirection.entries) {
+            val evaluated = mutableListOf<String>()
+            val sorted =
+                items.sortedByLibraryMetadata(direction) {
+                    evaluated += it.id
+                    it.title.lowercase().takeIf(String::isNotBlank)
+                }
+            assertEquals(items.map { it.id }, evaluated)
+            assertEquals(
+                if (direction == SortDirection.ASCENDING) listOf("b", "c", "a", "d") else listOf("a", "b", "c", "d"),
+                sorted.map { it.id },
+            )
+        }
+    }
+
+    @Test
     fun manualTrackOrderRetainsCollectionOrder() {
         val first = SongItem("first", "First", null, emptyList(), null)
         val second = first.copy(id = "second", title = "Second")

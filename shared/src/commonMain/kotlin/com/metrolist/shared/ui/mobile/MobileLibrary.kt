@@ -237,8 +237,7 @@ internal fun MobileLibrary(
     var manualOrder by remember { mutableStateOf(Settings.shared.libraryManualOrder) }
     val autoPlaylists = libraryAutoPlaylists()
 
-    @Suppress("UNUSED_EXPRESSION")
-    hiddenVersion
+    val hiddenItemKeys = remember(hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) { HiddenLibraryItems.keys() }
     var userRefreshing by remember { mutableStateOf(false) }
     val isLoadingNow by rememberUpdatedState(uiState.isLoading)
     // Show the indicator only for a refresh the user requested by pulling, not for automatic loads.
@@ -268,6 +267,7 @@ internal fun MobileLibrary(
             modifier = Modifier.fillMaxSize(),
         ) {
             LibraryContent(
+                presentation = viewModel.presentation,
                 text = libraryContentText(),
                 items = uiState.items,
                 searchQuery = searchQuery,
@@ -282,7 +282,7 @@ internal fun MobileLibrary(
                 onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
                 onSearchDescendingChange = viewModel::setSearchDescending,
                 autoPlaylists = autoPlaylists,
-                hiddenItemKeys = HiddenLibraryItems.keys(),
+                hiddenItemKeys = hiddenItemKeys,
                 isLoading = uiState.isLoading,
                 isGridView = isGridView,
                 selectedFilter = selectedFilter,
