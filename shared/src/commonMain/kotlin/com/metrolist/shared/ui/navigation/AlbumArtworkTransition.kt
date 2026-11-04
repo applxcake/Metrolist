@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -71,6 +72,11 @@ fun rememberAlbumArtworkSource(
 }
 
 enum class AlbumArtworkRole { Card, Header }
+
+internal fun albumArtworkKey(
+    albumId: String,
+    source: String,
+): String = "album-artwork-$albumId:$source"
 
 /**
  * Artwork in the overlay escapes its scrolling container, so a card cut off by a row's edge would land whole, over its
@@ -126,12 +132,41 @@ fun Modifier.albumArtworkTransition(
     val scope = LocalNavSharedTransitionScope.current
     val visibility = LocalNavVisibilityScope.current
     val overlay = LocalNavOverlayCoordinates.current
+    val containers = LocalNavigationContainerState.current
+    val route = LocalNavigationRoute.current
     if (source == null || scope == null || visibility == null || overlay == null ||
         !rememberNavigationMotion().enabled
     ) {
         return clip(RoundedCornerShape(cornerRadius))
     }
-    val key = "album-artwork-$albumId:$source"
+    val key = albumArtworkKey(albumId, source)
+    DisposableEffect(containers, key, role, route) {
+        onDispose {
+            if (role == AlbumArtworkRole.Card && containers != null) {
+                val openingAlbum = containers.change?.takeUnless { it.isPop }?.destination as? Screen.Album
+                val openingKey = openingAlbum?.artworkSource?.let { albumArtworkKey(openingAlbum.id, it) }
+                if (containers.change?.destination == route || openingKey != key) {
+                    containers.albumArtworkVisibility.remove(key)
+                }
+            }
+        }
+    }
+    val visibilityModifier =
+        if (role == AlbumArtworkRole.Card) {
+            Modifier.onGloballyPositioned { coordinates ->
+                // Keep the last resting bounds while the source page leaves the viewport.
+                if (containers != null && (containers.change == null || containers.change?.destination == route)) {
+                    val root = overlay.contentCoordinates?.takeIf { it.isAttached } ?: overlay.coordinates?.takeIf { it.isAttached }
+                    val bounds = root?.localBoundingBoxOf(coordinates)
+                    containers.albumArtworkVisibility[key] = bounds != null && !bounds.isEmpty && carouselItem?.maskRect?.isEmpty != true
+                }
+            }
+        } else {
+            Modifier
+        }
+    if (containers?.elementPattern != NavigationPattern.Expressive) {
+        return then(visibilityModifier).clip(RoundedCornerShape(cornerRadius))
+    }
     val other = if (role == AlbumArtworkRole.Card) AlbumArtworkRole.Header else AlbumArtworkRole.Card
     DisposableEffect(overlay, key, role, cornerRadius) {
         overlay.radii["$key/$role"] = cornerRadius
@@ -148,7 +183,8 @@ fun Modifier.albumArtworkTransition(
     val overlayClip = remember(overlay) { ScrollContainerOverlayClip(overlay) }
     overlayClip.carouselItem = carouselItem
     overlayClip.cornerRadius = { radius.value }
-    return onPlaced { overlayClip.element = it }
+    return then(visibilityModifier)
+        .onPlaced { overlayClip.element = it }
         .expressiveNavigationElement(key, RoundedCornerShape(cornerRadius), overlayClip)
         .graphicsLayer {
             shape = RoundedCornerShape(radius.value)

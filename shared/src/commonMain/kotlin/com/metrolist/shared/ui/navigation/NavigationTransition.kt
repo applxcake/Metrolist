@@ -145,7 +145,7 @@ fun NavigationTransition(
             onBack = { navigator.goBack() },
             modifier = Modifier.fillMaxSize(),
             isPop = containers?.change?.isPop == true,
-            pattern = ::navigationPattern,
+            pattern = { source, destination -> containers?.pagePattern(source, destination) ?: navigationPattern(source, destination) },
             origin = { containers?.pageOrigin(it) ?: TransformOrigin.Center },
         ) { destination ->
             NavigationDestination(destination, this) {

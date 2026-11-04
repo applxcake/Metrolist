@@ -66,7 +66,7 @@ internal fun Modifier.expressiveNavigationElement(
     val scope = LocalNavSharedTransitionScope.current ?: return this
     val visibility = LocalNavVisibilityScope.current ?: return this
     val state = LocalNavigationContainerState.current
-    if (state?.change?.pattern != NavigationPattern.Expressive || !rememberNavigationMotion().enabled) return this
+    if (state?.elementPattern != NavigationPattern.Expressive || !rememberNavigationMotion().enabled) return this
     val spatial = MotionScheme.expressive().defaultSpatialSpec<Rect>()
     return with(scope) {
         sharedElement(

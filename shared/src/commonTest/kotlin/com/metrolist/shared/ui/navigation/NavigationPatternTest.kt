@@ -11,6 +11,36 @@ import kotlin.test.assertTrue
 
 class NavigationPatternTest {
     @Test
+    fun albumPagesKeepFastMotionAndShareOnlyTheVisibleSourceInBothDirections() {
+        val containers = NavigationContainerState()
+        val artist = Screen.Artist("artist")
+        val album = Screen.Album("album", artworkSource = "card")
+        val key = albumArtworkKey(album.id, "card")
+        for (visible in listOf(false, true, false)) {
+            containers.albumArtworkVisibility[key] = visible
+            val expected = if (visible) NavigationPattern.Expressive else NavigationPattern.Default
+            assertEquals(NavigationPattern.Default, containers.pagePattern(artist, album))
+            containers.navigate(NavigationChange(artist, album))
+            assertEquals(expected, containers.elementPattern)
+            containers.navigate(NavigationChange(album, artist, isPop = true))
+            assertEquals(NavigationPattern.Default, containers.elementPattern)
+            // The returning page must lay out the matching card before sharing its artwork.
+            containers.albumArtworkVisibility[key] = visible
+            assertEquals(expected, containers.elementPattern)
+        }
+        containers.albumArtworkVisibility[key] = true
+        for ((source, destination, expected) in listOf(
+            Triple(artist, album.copy(artworkSource = "other"), NavigationPattern.Default),
+            Triple(artist, album.copy(artworkSource = null), NavigationPattern.Default),
+            Triple(Screen.Library, album, NavigationPattern.Default),
+            Triple(artist, Screen.AboutArtist("artist", "name"), NavigationPattern.Expressive),
+        )) {
+            containers.navigate(NavigationChange(source, destination))
+            assertEquals(expected, containers.elementPattern)
+        }
+    }
+
+    @Test
     fun navigationInterruptionsReleaseOnlyAfterTheNewTransitionSettles() {
         val stack = NavBackStack<NavKey>(Screen.Library)
         val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))

@@ -441,6 +441,7 @@ private fun ArtistScreenContent(
             }
 
             renderArtistSections(
+                artistId = artist.id,
                 topTracksSection = topTracksSection,
                 videoSections = videoSections,
                 librarySection = librarySection,
@@ -535,6 +536,7 @@ private fun ArtistScreenContent(
 }
 
 private fun LazyListScope.renderArtistSections(
+    artistId: String,
     topTracksSection: String?,
     videoSections: Set<String>,
     librarySection: String?,
@@ -588,7 +590,7 @@ private fun LazyListScope.renderArtistSections(
                         Spacer(Modifier.height(10.dp))
 
                         ArtistSectionContent(
-                            sectionKey = title,
+                            sectionKey = "$artistId:$title",
                             items = items,
                             currentSongId = currentSongId,
                             isPlaying = isPlaying,
