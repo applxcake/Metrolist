@@ -778,6 +778,7 @@ fun AutoPlaylistScreen(
                             null
                         },
                     songs = displayedSongs,
+                    artworkSongs = songs,
                     downloadedSongIds = downloadedSongIds,
                     text = playlistContentText(useTrackCount = currentType in setOf("podcasts", "SE")),
                     onPlayAll = {

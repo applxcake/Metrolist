@@ -374,6 +374,7 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
+            durationSongs = PlaylistAlbumState.playlistDurationSongs,
             hasMoreSongs = PlaylistAlbumState.playlistHasMore,
             hiddenSongCount = (PlaylistAlbumState.playlistTrackCount - songs.size).coerceAtLeast(0),
             reorderMode = reorderMode && !PlaylistAlbumState.isPlaylistReordering,

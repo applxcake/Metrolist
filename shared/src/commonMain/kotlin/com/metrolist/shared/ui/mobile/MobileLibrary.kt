@@ -744,6 +744,7 @@ internal fun MobileSongCollectionScreen(
                 },
                 playlist = playlist,
                 songs = displayedSongs,
+                artworkSongs = songs,
                 searchQuery = selectionQuery,
                 onSearchQueryChange = { selectionQuery = it },
                 text = playlistContentText(useTrackCount = localPlaylistId == null && type in setOf("podcasts", "SE")),

@@ -1,14 +1,19 @@
 package com.metrolist.shared.api
 
 import com.metrolist.innertubex.models.response.BrowseResponse
+import com.metrolist.shared.api.YouTubeResponseParser.asArray
+import com.metrolist.shared.api.YouTubeResponseParser.asObject
+import com.metrolist.shared.api.YouTubeResponseParser.bestChannelThumbnailUrl
 import com.metrolist.shared.api.YouTubeResponseParser.descriptionText
+import com.metrolist.shared.api.YouTubeResponseParser.findAllObjects
+import com.metrolist.shared.api.YouTubeResponseParser.findFirstObject
+import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
 import com.metrolist.shared.api.YouTubeResponseParser.textContent
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.YTItem
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 internal object YouTubePlaylistParser {
     fun parsePlaylistSections(
@@ -17,249 +22,42 @@ internal object YouTubePlaylistParser {
         playlistId: String,
     ): Map<String, List<YTItem>> {
         val header = response.header
-        var title: String? = null
-        var thumbnail: String? = null
-        var author: String? = null
-        var description: String? = null
-        var songCount: String? = null
-
-        var isEditable = response.hasPlaylistEditControls()
-        val detailHeader = header?.musicDetailHeaderRenderer
-        if (detailHeader != null) {
-            songCount = detailHeader["secondSubtitle"].textContent()?.substringBefore(" • ")?.takeIf { it.any(Char::isDigit) }
-            title =
-                detailHeader["title"]
-                    ?.jsonObject
-                    ?.get(
-                        "runs",
-                    )?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?: detailHeader["title"]
-                        ?.jsonObject
-                        ?.get("simpleText")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-            thumbnail =
-                detailHeader["thumbnail"]
-                    ?.jsonObject
-                    ?.get(
-                        "croppedSquareThumbnailRenderer",
-                    )?.jsonObject
-                    ?.get(
-                        "thumbnail",
-                    )?.jsonObject
-                    ?.get("thumbnails")
-                    ?.jsonArray
-                    ?.lastOrNull()
-                    ?.jsonObject
-                    ?.get("url")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            author =
-                detailHeader["subtitle"]
-                    ?.jsonObject
-                    ?.get(
-                        "runs",
-                    )?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            description = detailHeader["description"].descriptionText()
-        } else {
-            val editableHeader = header?.musicEditablePlaylistDetailHeaderRenderer
-            if (editableHeader != null) {
-                isEditable = true
-                val h = editableHeader["header"]?.jsonObject?.get("musicResponsiveHeaderRenderer")?.jsonObject
-                songCount =
-                    h
-                        ?.get("secondSubtitle")
-                        .textContent()
-                        ?.substringBefore(" • ")
-                        ?.takeIf { it.any(Char::isDigit) }
-                title =
-                    h
-                        ?.get(
-                            "title",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                // Try thumbnail from inner musicResponsiveHeaderRenderer first, then root of editableHeader
-                thumbnail =
-                    h
-                        ?.get(
-                            "thumbnail",
-                        )?.jsonObject
-                        ?.get(
-                            "musicThumbnailRenderer",
-                        )?.jsonObject
-                        ?.get(
-                            "thumbnail",
-                        )?.jsonObject
-                        ?.get("thumbnails")
-                        ?.jsonArray
-                        ?.lastOrNull()
-                        ?.jsonObject
-                        ?.get("url")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                        ?: editableHeader["thumbnail"]
-                            ?.jsonObject
-                            ?.get(
-                                "musicThumbnailRenderer",
-                            )?.jsonObject
-                            ?.get(
-                                "thumbnail",
-                            )?.jsonObject
-                            ?.get("thumbnails")
-                            ?.jsonArray
-                            ?.lastOrNull()
-                            ?.jsonObject
-                            ?.get("url")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                        ?: editableHeader["thumbnail"]
-                            ?.jsonObject
-                            ?.get(
-                                "croppedSquareThumbnailRenderer",
-                            )?.jsonObject
-                            ?.get(
-                                "thumbnail",
-                            )?.jsonObject
-                            ?.get("thumbnails")
-                            ?.jsonArray
-                            ?.lastOrNull()
-                            ?.jsonObject
-                            ?.get("url")
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                author =
-                    h
-                        ?.get(
-                            "straplineTextOne",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                description =
-                    h?.get("description").descriptionText()
-                        ?: editableHeader["description"].descriptionText()
-            }
-        }
-
-        if (title == null || thumbnail == null || author == null || description == null || songCount == null) {
-            val contents = response.contents
-            val h =
-                header?.musicResponsiveHeaderRenderer
-                    ?: (contents?.singleColumnBrowseResultsRenderer ?: contents?.twoColumnBrowseResultsRenderer)
-                        ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
-                        ?.get("tabRenderer")
-                        ?.jsonObject
-                        ?.get("content")
-                        ?.jsonObject
-                        ?.get("sectionListRenderer")
-                        ?.jsonObject
-                        ?.get("contents")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
+        val editable = header?.musicEditablePlaylistDetailHeaderRenderer
+        val detailHeaders =
+            listOfNotNull(
+                header?.musicDetailHeaderRenderer,
+                editable
+                    ?.get("header")
+                    .asObject()
+                    ?.get("musicDetailHeaderRenderer")
+                    .asObject(),
+            )
+        val headers =
+            detailHeaders +
+                listOfNotNull(
+                    editable
+                        ?.get("header")
+                        .asObject()
                         ?.get("musicResponsiveHeaderRenderer")
-                        ?.jsonObject
-
-            if (songCount == null) {
-                songCount =
-                    h
-                        ?.get("secondSubtitle")
-                        .textContent()
-                        ?.substringBefore(" • ")
-                        ?.takeIf { it.any(Char::isDigit) }
-            }
-            if (title == null) {
-                title =
-                    h
-                        ?.get("title")
-                        ?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-            }
-            if (thumbnail == null) {
-                thumbnail =
-                    h
-                        ?.get("thumbnail")
-                        ?.jsonObject
-                        ?.get("musicThumbnailRenderer")
-                        ?.jsonObject
-                        ?.get("thumbnail")
-                        ?.jsonObject
-                        ?.get("thumbnails")
-                        ?.jsonArray
-                        ?.lastOrNull()
-                        ?.jsonObject
-                        ?.get("url")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-            }
-            if (author == null) {
-                author =
-                    h
-                        ?.get("straplineTextOne")
-                        ?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("text")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-            }
-            if (description == null) {
-                description = h?.get("description").descriptionText()
-            }
-        }
-
-        // Fallback to microformat for metadata omitted by renderer headers.
-        if (title == null || thumbnail == null || description == null) {
-            val microformat =
-                response.microformat?.get("microformatDataRenderer")?.jsonObject
-            if (title == null) {
-                title = microformat?.get("title")?.jsonPrimitive?.contentOrNull
-            }
-            if (thumbnail == null) {
-                thumbnail =
-                    microformat
-                        ?.get("thumbnail")
-                        ?.jsonObject
-                        ?.get("thumbnails")
-                        ?.jsonArray
-                        ?.lastOrNull()
-                        ?.jsonObject
-                        ?.get("url")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-            }
-            if (description == null) {
-                description = microformat?.get("description").descriptionText()
-            }
-        }
+                        .asObject(),
+                    header?.musicResponsiveHeaderRenderer,
+                ) +
+                listOfNotNull(
+                    response.contents?.singleColumnBrowseResultsRenderer,
+                    response.contents?.twoColumnBrowseResultsRenderer,
+                ).flatMap { it.findAllObjects("musicResponsiveHeaderRenderer") }
+        val microformat = response.microformat?.get("microformatDataRenderer").asObject()
+        val title = headers.firstNotNullOfOrNull { it["title"].textContent() } ?: microformat?.get("title").primitiveText()
+        val thumbnail =
+            headers.firstNotNullOfOrNull { it["thumbnail"].thumbnailUrl() }
+                ?: editable?.get("thumbnail").thumbnailUrl()
+                ?: microformat?.get("thumbnail").thumbnailUrl()
+        val description =
+            headers.firstNotNullOfOrNull { it["description"].descriptionText() }
+                ?: editable?.get("description").descriptionText()
+                ?: microformat?.get("description").descriptionText()
+        val author = headers.firstNotNullOfOrNull { author(it, it in detailHeaders) }
+        val statistics = headers.map { statistics(it, author?.name) }.maxByOrNull { it.size }.orEmpty()
 
         if (title == null && parsed.sections.values.all(List<YTItem>::isEmpty) && parsed.continuationBranches.isEmpty()) {
             return emptyMap()
@@ -270,14 +68,94 @@ internal object YouTubePlaylistParser {
                 id = playlistId,
                 title = title ?: "Playlist",
                 thumbnail = thumbnail,
-                author = author,
-                songCount = songCount,
-                isEditable = isEditable,
+                author = author?.name,
+                authorId = author?.browseId,
+                authorThumbnail = author?.thumbnail,
+                viewCount = statistics.getOrNull(statistics.size - 3),
+                songCount = statistics.getOrNull(if (statistics.size > 1) statistics.size - 2 else 0),
+                durationText = statistics.lastOrNull()?.takeIf { statistics.size > 1 },
+                isEditable = editable != null || response.hasPlaylistEditControls(),
                 description = description,
             )
 
-        val sections = parsed.sections.toMutableMap()
-        sections["header"] = listOf(playlistInfo)
-        return sections
+        return parsed.sections + ("header" to listOf(playlistInfo))
     }
+
+    private data class Author(
+        val name: String,
+        val browseId: String?,
+        val thumbnail: String?,
+    )
+
+    private fun author(
+        header: JsonObject,
+        isDetailHeader: Boolean,
+    ): Author? {
+        val facepile = header["facepile"].asObject()?.get("avatarStackViewModel").asObject()
+        val strapline = header["straplineTextOne"].asObject()
+        val subtitle = header["subtitle"].asObject()
+        val linkedAuthor = subtitle?.get("runs").asArray()?.firstOrNull { it.asObject()?.findFirstObject("browseEndpoint") != null }
+        val name =
+            facepile?.get("text").textContent()
+                ?: strapline.textContent()
+                ?: linkedAuthor?.asObject()?.get("text").primitiveText()
+                ?: subtitle.metadataParts().let { parts ->
+                    // Legacy detail headers put the creator between the type and year, or in the only run.
+                    if (!isDetailHeader) {
+                        null
+                    } else {
+                        (if (parts.size > 1) parts.getOrNull(1) else parts.firstOrNull())?.takeUnless { it.all(Char::isDigit) }
+                    }
+                }
+        return name?.takeIf(String::isNotBlank)?.let {
+            val source = facepile ?: strapline ?: linkedAuthor.asObject()
+            Author(
+                name = it,
+                browseId = source?.findFirstObject("browseEndpoint")?.get("browseId").primitiveText(),
+                thumbnail = facepile?.bestChannelThumbnailUrl() ?: header["straplineThumbnail"].asObject()?.bestChannelThumbnailUrl(),
+            )
+        }
+    }
+
+    private fun statistics(
+        header: JsonObject,
+        authorName: String?,
+    ): List<String> {
+        val subtitle =
+            (
+                header["subtitle"]
+                    .asObject()
+                    ?.get("runs")
+                    .asArray()
+                    ?.filter { it.asObject()?.findFirstObject("browseEndpoint") == null }
+                    ?.joinToString("") {
+                        it
+                            .asObject()
+                            ?.get("text")
+                            .primitiveText()
+                            .orEmpty()
+                    }?.let { JsonPrimitive(it) } ?: header["subtitle"]
+            ).metadataParts().filter { part ->
+                part != authorName && part.any(Char::isDigit) && !part.all(Char::isDigit)
+            }
+        // Both header versions order statistics as optional views, track count, then duration.
+        return subtitle + header["secondSubtitle"].metadataParts()
+    }
+
+    private fun JsonElement?.thumbnailUrl(): String? {
+        val obj = asObject() ?: return null
+        val thumbnails = obj["thumbnails"].asArray() ?: obj.findFirstObject("thumbnail")?.get("thumbnails").asArray()
+        return thumbnails
+            ?.lastOrNull()
+            .asObject()
+            ?.get("url")
+            .primitiveText()
+    }
+
+    private fun JsonElement?.metadataParts(): List<String> =
+        textContent()
+            ?.split('•', '·')
+            ?.map(String::trim)
+            ?.filter(String::isNotEmpty)
+            .orEmpty()
 }

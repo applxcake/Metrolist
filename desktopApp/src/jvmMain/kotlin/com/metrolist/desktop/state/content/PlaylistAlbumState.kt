@@ -14,7 +14,7 @@ import com.metrolist.desktop.state.playback.PlayerState
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
-import com.metrolist.shared.db.loadAndCachePlaylist
+import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.AlbumPage
@@ -57,6 +57,8 @@ object PlaylistAlbumState {
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     private var unfilteredPlaylistData: Map<String, List<YTItem>> = emptyMap()
+    private var playlistDurationComplete by mutableStateOf(false)
+    val playlistDurationSongs: List<SongItem> get() = if (playlistDurationComplete) unfilteredPlaylistData.playlistSongs() else emptyList()
 
     private data class PendingPlaylistReorder(
         val playlistId: String,
@@ -166,6 +168,7 @@ object PlaylistAlbumState {
                             }
                         if (selectedPlaylistId == id) {
                             playlistHasMore = !hasCompleteStoredPlaylist(localPlaylist.playlist, songItems.size)
+                            playlistDurationComplete = !playlistHasMore
                             playlistTrackCount = songItems.size
                             isPlaylistBookmarked = localPlaylist.playlist.bookmarkedAt != null
                             unfilteredPlaylistData = mapOf("header" to listOf(headerItem), "songs" to songItems)
@@ -175,9 +178,9 @@ object PlaylistAlbumState {
                     }
 
                     val targetFetchId = localPlaylist?.playlist?.browseId ?: id
-                    val unfilteredResult =
+                    val loadedPage =
                         withContext(Dispatchers.IO) {
-                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, targetFetchId) { firstPage ->
+                            database.loadAndCachePlaylistPage(GlobalYouTubeRepository.instance, targetFetchId) { firstPage ->
                                 val customCover = database.dao().findPlaylistEntity(id)?.customThumbnailUrl
                                 val header = firstPage.sections["header"]?.firstOrNull() as? PlaylistItem
                                 val sections =
@@ -191,6 +194,7 @@ object PlaylistAlbumState {
                                     if (selectedPlaylistId == id) {
                                         if (playlistHasMore || unfilteredPlaylistData.playlistSongs().isEmpty()) {
                                             playlistHasMore = firstPage.hasMore
+                                            playlistDurationComplete = !firstPage.hasMore && !firstPage.isOffline
                                             playlistTrackCount = firstPage.songs.size
                                             unfilteredPlaylistData = sections
                                             playlistData = unfilteredPlaylistData.withoutBlockedContent()
@@ -199,6 +203,7 @@ object PlaylistAlbumState {
                                 }
                             }
                         }
+                    val unfilteredResult = loadedPage.sections
                     val playlist = unfilteredResult["header"]?.firstOrNull() as? PlaylistItem
                     val storedCustom =
                         withContext(Dispatchers.IO) {
@@ -240,6 +245,7 @@ object PlaylistAlbumState {
                         }
                     if (selectedPlaylistId == id) {
                         playlistHasMore = false
+                        playlistDurationComplete = !loadedPage.hasMore && !loadedPage.isOffline
                         playlistTrackCount = unfilteredResult.playlistSongs().size
                         isPlaylistBookmarked = isBookmarked
                         unfilteredPlaylistData =

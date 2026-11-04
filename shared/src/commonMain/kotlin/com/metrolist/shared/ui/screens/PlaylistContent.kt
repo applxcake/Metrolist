@@ -39,14 +39,17 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_a_song
+import com.metrolist.shared.generated.resources.minutes_short
 import com.metrolist.shared.generated.resources.n_hidden_song
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
+import com.metrolist.shared.generated.resources.seconds_short
 import com.metrolist.shared.generated.resources.song_count_with_hidden
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
 import com.metrolist.shared.model.playlistSearchIndices
+import com.metrolist.shared.model.playlistTotalDuration
 import com.metrolist.shared.model.withLocalArtwork
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.CollectionHeaderHorizontalPadding
@@ -89,6 +92,7 @@ fun PlaylistContent(
     playlist: PlaylistItem?,
     songs: List<SongItem>,
     artworkSongs: List<SongItem> = songs,
+    durationSongs: List<SongItem> = artworkSongs,
     hasMoreSongs: Boolean = false,
     // Loaded tracks removed by content filters such as Hide video songs; the header still counts them.
     hiddenSongCount: Int = 0,
@@ -150,7 +154,7 @@ fun PlaylistContent(
             } else {
                 text.songCount(loadedSongCount)
             }
-    val songCountLabel =
+    val songCountWithHidden =
         if (hiddenSongCount > 0) {
             stringResource(
                 Res.string.song_count_with_hidden,
@@ -160,6 +164,21 @@ fun PlaylistContent(
         } else {
             totalSongLabel
         }
+
+    val duration =
+        remember(durationSongs, hasMoreSongs, loadedSongCount) {
+            playlistTotalDuration(durationSongs, hasMoreSongs, loadedSongCount)
+        }
+    val durationText =
+        playlist?.durationText?.takeIf(String::isNotBlank) ?: duration?.let {
+            if (it < 60) {
+                pluralStringResource(Res.plurals.seconds_short, it.toInt(), it.toInt())
+            } else {
+                val minutes = (it / 60).toInt()
+                pluralStringResource(Res.plurals.minutes_short, minutes, minutes)
+            }
+        }
+    val songCountLabel = listOfNotNull(playlist?.viewCount, songCountWithHidden, durationText).joinToString(" • ")
 
     var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     val isSearchOpen = searchOpen ?: internalSearchOpen
@@ -297,6 +316,7 @@ fun PlaylistContent(
                                         previewThumbnail = previewThumbnail,
                                         isWide = true,
                                         songCountLabel = songCountLabel,
+                                        onAuthorClick = onArtistClick,
                                         fallbackIcon = fallbackIcon,
                                         onEditCover = onEditCover,
                                         actions =
@@ -479,6 +499,7 @@ fun PlaylistContent(
                                             previewThumbnail = previewThumbnail,
                                             isWide = false,
                                             songCountLabel = songCountLabel,
+                                            onAuthorClick = onArtistClick,
                                             fallbackIcon = fallbackIcon,
                                             isMedium = isMedium,
                                             onEditCover = onEditCover,

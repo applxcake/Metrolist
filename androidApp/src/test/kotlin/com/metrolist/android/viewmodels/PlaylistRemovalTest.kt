@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.playlistTotalDuration
 import com.metrolist.shared.settings.Settings
 import com.russhwolf.settings.MapSettings
 import io.ktor.client.HttpClient
@@ -55,6 +56,53 @@ class PlaylistRemovalTest {
 
     @Test
     fun rejectedRemovalPreservesBothOccurrencesAndAllowsRetry() = checkRemoval(removalFails = true)
+
+    @Test
+    fun headerRuntimeIncludesTracksHiddenByContentSettings() =
+        runTest {
+            Settings.replaceSharedForTest(Settings(MapSettings()).apply { hideVideoSongs = true })
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+            val store = ViewModelStore()
+            val rows =
+                listOf("MUSIC_VIDEO_TYPE_ATV", "MUSIC_VIDEO_TYPE_OMV")
+                    .mapIndexed { index, type ->
+                        """{"musicResponsiveListItemRenderer":{
+                "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"simpleText":"Song"}}}],
+                "fixedColumns":[{"musicResponsiveListItemFixedColumnRenderer":{"text":{"simpleText":"2:00"}}}],
+                "navigationEndpoint":{"watchEndpoint":{"videoId":"song-$index","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"$type"}}}},
+                "playlistItemData":{"videoId":"song-$index","playlistSetVideoId":"occurrence-$index"}
+            }}"""
+                    }.joinToString(",")
+            val client =
+                HttpClient(
+                    MockEngine {
+                        respond(
+                            """{"header":{"musicResponsiveHeaderRenderer":{"title":{"simpleText":"Playlist"}}},"contents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"contents":[$rows]}}]}}}""",
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json() } }
+            try {
+                val model =
+                    PlaylistViewModel(
+                        playlistId = "PLremote",
+                        database = database,
+                        repositoryProvider = { YouTubeRepository(InnerTube(client)) },
+                    )
+                store.put("playlist", model)
+                awaitPlaylistState { model.playlistTrackCount.value == 2 && !model.isLoading.value }
+                assertEquals(1, model.songs.value.size)
+                assertEquals(2, model.durationSongs.value.size)
+                assertEquals(240L, playlistTotalDuration(model.durationSongs.value, hasMoreSongs = model.page.value!!.hasMore))
+            } finally {
+                store.clear()
+                client.close()
+                database.close()
+                Dispatchers.resetMain()
+                Settings.replaceSharedForTest(null)
+            }
+        }
 
     private fun checkRemoval(
         refreshFails: Boolean = false,
