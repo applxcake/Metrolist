@@ -39,8 +39,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add_a_song
+import com.metrolist.shared.generated.resources.n_hidden_song
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
+import com.metrolist.shared.generated.resources.song_count_with_hidden
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistLazyItemKeys
@@ -69,6 +71,7 @@ import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.isDesktop
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -87,6 +90,8 @@ fun PlaylistContent(
     songs: List<SongItem>,
     artworkSongs: List<SongItem> = songs,
     hasMoreSongs: Boolean = false,
+    // Loaded tracks removed by content filters such as Hide video songs; the header still counts them.
+    hiddenSongCount: Int = 0,
     isLoading: Boolean = false,
     previewThumbnail: String? = null,
     loadingHeader: (@Composable () -> Unit)? = null,
@@ -136,14 +141,25 @@ fun PlaylistContent(
 ) {
     val headerPlaylist = remember(playlist, artworkSongs) { playlist?.withLocalArtwork(artworkSongs) }
     val reportedSongCount = playlist?.songCount?.takeIf { it.isNotBlank() }
-    val songCountLabel =
+    val loadedSongCount = artworkSongs.size + hiddenSongCount
+    val totalSongLabel =
         reportedSongCount?.toIntOrNull()?.let { text.songCount(it) }
             ?: reportedSongCount
             ?: if (hasMoreSongs) {
-                stringResource(Res.string.partial_song_count, text.songCount(artworkSongs.size))
+                stringResource(Res.string.partial_song_count, text.songCount(loadedSongCount))
             } else {
-                text.songCount(artworkSongs.size)
+                text.songCount(loadedSongCount)
             }
+    val songCountLabel =
+        if (hiddenSongCount > 0) {
+            stringResource(
+                Res.string.song_count_with_hidden,
+                totalSongLabel,
+                pluralStringResource(Res.plurals.n_hidden_song, hiddenSongCount, hiddenSongCount),
+            )
+        } else {
+            totalSongLabel
+        }
 
     var internalSearchOpen by remember(playlist?.id) { mutableStateOf(searchQuery.isNotBlank()) }
     val isSearchOpen = searchOpen ?: internalSearchOpen

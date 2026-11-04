@@ -201,6 +201,7 @@ fun PlaylistScreen(
     // The tapped item already knows the cover and title; show them while the full page loads.
     val preview = remember(playlistId) { CollectionPreviews.playlist(playlistId) }
     val songs by viewModel.songs
+    val playlistTrackCount by viewModel.playlistTrackCount
     val suggestions by viewModel.suggestions
     val downloadedSongIds by viewModel.downloadedSongIds
     val isFavorite by viewModel.isFavorite
@@ -618,6 +619,7 @@ fun PlaylistScreen(
                     emptyContent = if (playlistInfo == null) ({ CollectionSongsLoadingPlaceholder() }) else null,
                     artworkSongs = songs,
                     hasMoreSongs = page?.hasMore == true,
+                    hiddenSongCount = (playlistTrackCount - songs.size).coerceAtLeast(0),
                     onEdit = null,
                     onEditCover = if (canEditSingle) ({ openFullEdit() }) else null,
                     previewThumbnail = thumbnailHint ?: preview?.thumbnail,
