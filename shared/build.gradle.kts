@@ -479,6 +479,11 @@ compose.resources {
     customDirectory("commonMain", layout.dir(prepareComposeResourceAliases.map { it.destinationDir }))
 }
 
+// Reuse catalog accessors on fresh CI checkouts with unchanged resources.
+tasks.matching { it.name == "generateResourceAccessorsForCommonMain" }.configureEach {
+    outputs.cacheIf { true }
+}
+
 val localPropertiesFile = rootProject.file("local.properties")
 val localProperties = Properties()
 if (localPropertiesFile.exists()) {

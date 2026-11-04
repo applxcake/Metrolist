@@ -85,6 +85,20 @@ jobs:
         with:
           global-json-file: metro-wv2-helper/global.json
 
+      - name: Cache NuGet packages
+        if: ${{ !inputs.cache-read-only }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('metro-wv2-helper/global.json', 'metro-wv2-helper/**/*.csproj') }}
+
+      - name: Restore NuGet packages (read-only)
+        if: inputs.cache-read-only
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('metro-wv2-helper/global.json', 'metro-wv2-helper/**/*.csproj') }}
+
       - name: Build Windows login helper
         shell: pwsh
         working-directory: metro-wv2-helper

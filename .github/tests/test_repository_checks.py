@@ -19,6 +19,16 @@ class RepositoryChecksTest(unittest.TestCase):
         reusable = (WORKFLOW.parent / 'reusable-android-build.yml').read_text()
         self.assertIn('run: python3 scripts/test_generate_android_strings.py', reusable)
 
+    def test_dmg_packaging_changes_trigger_desktop_checks(self):
+        workflow = (WORKFLOW.parent / 'build-desktop.yml').read_text()
+        for event in ('push', 'pull_request'):
+            block = re.search(rf'(?ms)^  {event}:\n(.*?)(?=^  \w|^\w|\Z)', workflow)[1]
+            patterns = re.findall(r"^      - '([^']+)'$", block, re.MULTILINE)
+            for path in ('desktopApp/packaging-integrity.gradle.kts', 'scripts/test_dmg_packaging.py'):
+                self.assertTrue(any(fnmatchcase(path, pattern) for pattern in patterns), path)
+        reusable = (WORKFLOW.parent / 'reusable-desktop-verify.yml').read_text()
+        self.assertIn('python3 scripts/test_dmg_packaging.py', reusable)
+
     def test_checks_and_tooling_inputs_trigger_both_events(self):
         workflow = WORKFLOW.read_text()
         commands = set(re.findall(r'^          python3 (\S+)\s*$', workflow, re.MULTILINE))

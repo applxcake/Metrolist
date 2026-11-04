@@ -81,6 +81,7 @@ python3 scripts/test_deps.py
 python3 scripts/test_build_ios.py
 python3 scripts/test_deps.py
 python3 scripts/test_build_appimage.py
+python3 scripts/test_dmg_packaging.py
 python3 scripts/test_distribution.py
 python3 .github/actions/upload-desktop-sentry/test_verify_metadata.py
 python3 .github/tests/test_desktop_launcher.py
@@ -98,6 +99,8 @@ python3 -m unittest scripts/test_tester_release_version.py
 Repository checks run for shared catalog and translation-validator changes, iOS version-script changes, and profiler changes. The workflow-trigger test ensures every Python check can trigger its own workflow and covers these script inputs.
 
 `test_generate_android_strings.py` compiles the production task and source filters in an isolated Gradle build, then checks scanning, missing keys, XML escaping and stale output removal. It runs in Android debug CI. Set `GRADLE` to a wrapper executable when builds need a shared lock.
+
+`test_dmg_packaging.py` runs the production DMG task in an isolated Gradle build with mocked macOS tools. It checks both artwork updates, a single conversion cycle, and cleanup after tool and detach failures. Set `GRADLE` to a wrapper executable when builds need a shared lock. Verify the real Finder layout and volume icon on macOS before release.
 
 The escape check rejects Android-only `\'` and `%%`, which Compose renders literally. The Weblate workflow and pruning are described in [strings.md](strings.md). Dictionary verification commands are in [japanese-romanization.md](japanese-romanization.md#verification).
 
@@ -134,7 +137,7 @@ Preserve these rules when changing workflows:
 - Verification builds use `-Pmetrolist.sourceRevision=` to avoid invalidating Kotlin compilation on every commit. Published packages retain the real revision. On iOS, clear it only for backend tests, not the Xcode archive.
 - Give each distinct task graph its own `prepare-ci-gradle` cache scope. Android debug and release, and iOS tests and packaging, must not overwrite each other's caches.
 - Do not persist the configuration cache for builds that read credentials during configuration, including Android debug and iOS jobs. Release Android and desktop packaging use `--no-configuration-cache` to avoid serializing secrets into a cache entry.
-- Pull requests may restore caches but must not save them. Keep native cache keys specific to runner architecture, OS and toolchain. iOS caches `~/.konan` separately; test and packaging jobs must both pass.
+- Pull requests may restore caches but must not save them. Keep native cache keys specific to runner architecture, OS and toolchain. iOS caches `~/.konan` separately for tests and packaging, with a dependency fingerprint so changed dependencies can save an updated cache. Fallback restores must retain the full OS, architecture, Kotlin, Xcode and task-graph prefix. Test and packaging jobs must both pass. Windows caches NuGet packages by SDK and project dependencies, without caching build outputs.
 - Release Android skips `lintVitalRelease` with `-x` because debug verification already runs lint. Do not replace this with `checkReleaseBuilds = false`, which unregisters the task.
 
 Measure cache changes on hosted runners with cold and repeated warm runs. Local timings do not establish CI speedups.

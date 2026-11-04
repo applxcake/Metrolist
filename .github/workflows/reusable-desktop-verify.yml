@@ -82,6 +82,7 @@ jobs:
         shell: bash
         run: |
           python3 scripts/test_build_appimage.py
+          python3 scripts/test_dmg_packaging.py
           python3 scripts/test_hooks.py
           python3 scripts/test_compose_resource_escapes.py
 

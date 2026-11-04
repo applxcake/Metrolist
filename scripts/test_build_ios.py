@@ -98,7 +98,13 @@ def main():
             assert "path: ~/.konan" in cache
             assert "steps.native-toolchain.outputs.xcode" in cache
             assert f"-{kind}" in cache
-            assert "restore-keys:" not in cache, "Native caches must match their toolchain"
+            key, prefix = cache.split("key: ", 1)[1].split("\n          restore-keys: |\n")
+            assert "hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'shared/src/iosMain/cinterop/**')" in key
+            prefixes = [line.strip() for line in prefix.splitlines() if line.strip()]
+            assert len(prefixes) == 2
+            assert key.startswith(prefixes[0]), "Fallbacks must match OS, architecture, Kotlin, Xcode and task graph"
+            assert prefixes[0].endswith(f"-{kind}-")
+            assert prefixes[1] == prefixes[0].removesuffix("-"), "Retain the previous toolchain-only cache for migration"
         assert native_cache.split("key: ")[1].strip() == native_restore.split("key: ")[1].strip()
     tests = test_job.split("      - name: Run iOS backend tests\n", 1)[1].split("      - name:", 1)[0]
     package = package_job.split("      - name: Build iOS IPA\n", 1)[1].split("      - name:", 1)[0]

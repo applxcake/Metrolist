@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -61,10 +62,10 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
 
-    def generate(self, succeeds=True):
+    def generate(self, succeeds=True, extra_args=()):
         result = subprocess.run(
             [os.environ.get('GRADLE', str(ROOT / 'gradlew')), '-p', str(self.root),
-             'generateAndroidStrings', '--no-configuration-cache', '--console=plain'],
+             'generateAndroidStrings', '--no-configuration-cache', '--console=plain', *extra_args],
             cwd=ROOT, capture_output=True, text=True,
         )
         self.assertEqual(succeeds, result.returncode == 0, result.stdout + result.stderr)
@@ -89,6 +90,22 @@ val frameworkCount = android.R.plurals.unknown_framework_plural
         self.assertEqual(['title'], [entry.attrib['name'] for entry in localized])
         self.assertEqual('C\\u0027est l\\u0027artiste', ''.join(localized[0].itertext()))
         self.assertEqual(original, (self.catalog / 'values/strings.xml').read_bytes())
+
+    def test_cache_restores_identical_catalog_in_another_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory) / 'cache'
+            settings = self.root / 'settings.gradle.kts'
+            settings.write_text(settings.read_text() + f'buildCache {{ local {{ directory = file("{cache.as_posix()}") }} }}\n')
+            self.generate(extra_args=('--build-cache',))
+            expected = {p.relative_to(self.output): p.read_bytes() for p in self.output.rglob('*') if p.is_file()}
+            relocated = Path(directory) / 'checkout'
+            shutil.copytree(self.root, relocated, ignore=shutil.ignore_patterns('build', '.gradle'))
+            self.root = relocated
+            self.output = relocated / 'build/generated/androidStrings/res'
+            output = self.generate(extra_args=('--build-cache',))
+            self.assertIn(':generateAndroidStrings FROM-CACHE', output)
+            actual = {p.relative_to(self.output): p.read_bytes() for p in self.output.rglob('*') if p.is_file()}
+            self.assertEqual(expected, actual)
 
     def test_missing_base_keys_fail_before_deleting_previous_output(self):
         self.write('src/main/kotlin/Missing.kt', 'val x = R.string.missing\nval y = R.plurals.missing_count')
