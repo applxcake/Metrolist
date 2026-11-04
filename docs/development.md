@@ -67,7 +67,7 @@ See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable 
 
 The maintainer-supplied Gradient app icon sources live in `assets/app-icons/gradient/`. Its foreground and monochrome SVGs center the glyph in a 66dp box on the 108dp adaptive canvas. Android uses lossless 512px WebP renders, and iOS uses a 1024px RGB PNG of `full.svg`. Gradient is an optional Android and iOS icon; desktop has no alternate-icon selector. The default icon and Kayé's existing alternates are unchanged.
 
-Android's Original icon picker and legacy launcher icon share `app_icon_original_background.xml` and `app_icon_original_preview.xml`. The latter contains the outlined glyph. Adaptive foreground and monochrome layers inset that glyph by one sixth on each side to preserve the preview's proportions inside the visible 72dp region of the 108dp canvas. All Android build types use these resources. Desktop's `logo.*` files and iOS's `AppIcon.appiconset` use separate artwork.
+Android's Original icon matches the README icon (`fastlane/metadata/android/en-US/images/icon.png`). The picker, the adaptive icon and the legacy launcher icon share `ic_launcher_foreground.xml` and `app_icon_original_background.xml`, and themed icons use `ic_launcher_monochrome.xml`. Below API 31 it is a white glyph on black. On API 31+ `values-v31/colors.xml` takes the wallpaper's primary container and on-primary-container colors, like the About screen logo. Desktop's `logo.*` files and iOS's `AppIcon.appiconset` use separate artwork.
 
 | Change | Start here |
 | --- | --- |

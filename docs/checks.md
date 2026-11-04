@@ -23,7 +23,7 @@ Android unit tests include the generated shared Compose catalog on their runtime
 
 Android lint uses `androidApp/lint-baseline.xml`. Translation and resource checks cannot see all shared Compose accessors, so lint disables `MissingTranslation`, `MissingQuantity`, `PluralsCandidate` and `UnusedResources`.
 
-For Android's Original app icon, compare Appearance's picker preview with the launcher in release, debug and benchmark builds. Check the black background, outlined glyph, stroke weight and padding on API 23 to 25 and adaptive launchers on API 26+, including API 31+. Check different launcher masks and the monochrome glyph with themed icons enabled. Other icon choices and the default selection must retain their behavior.
+For Android's Original app icon, compare Appearance's picker preview and the launcher with the README icon in release, debug and benchmark builds. Check the black background and white glyph on API 23 to 30, wallpaper colors in light and dark mode on API 31+, different launcher masks and the monochrome glyph with themed icons enabled. Other icon choices and the default selection must retain their behavior.
 
 For the Android mini player, dismiss it slowly and restore it with the bottom navigation visible. The player must pass behind the bar throughout both animations, and the tab icons must stay visible. Check Modern and Vintage styles, gesture and three-button system navigation, hidden app navigation and rail layouts. Resting spacing and full-screen player expansion must stay unchanged. On the shared mobile host, check that mini-player transitions stay within the content area above bottom navigation.
 
