@@ -62,8 +62,16 @@ class PlayerPreparationTest {
         assertFalse(isCurrentPreparedQueueReplacement(true, true, 4L, 5L))
     }
 
+    @Test
+    fun playingReplacementCatchesUpWithoutRepeatedSeeksBeforeHandoff() {
+        assertEquals(WarmReplacementAction.RETARGET, warmReplacementAction(69_000L, 68_000L, true, true, true, true, 0))
+        assertEquals(WarmReplacementAction.CATCH_UP, warmReplacementAction(70_000L, 69_000L, true, true, true, true, 1))
+        assertEquals(WarmReplacementAction.COMMIT, warmReplacementAction(71_000L, 71_000L, true, true, true, true, 1))
+        assertEquals(WarmReplacementAction.WAIT, warmReplacementAction(71_000L, 71_000L, true, true, true, false, 1))
+    }
+
     @Test(timeout = 5_000)
-    fun streamRenewalCommitsReadinessWithoutRunningASecondAudioClock() {
+    fun stalledReplacementCommitsReadinessWithoutRunningASecondAudioClock() {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
             runBlocking {
                 val player = withContext(dispatcher) { ThreadBoundPlayer() }

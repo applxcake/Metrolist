@@ -1955,7 +1955,7 @@ class ExoPlaybackPlayer(
                         previousPosition,
                         previousPlayer.currentPosition,
                     )
-            val sourceRenewal = recoveryPlaybackInstanceId != null
+            val stalledSourceReplacement = recoveryPlaybackInstanceId != null && !previousPlayer.isPlaying
             var nextAudioSource: SeekableMediaSource? = null
             var nextVideoSource: SeekableMediaSource? = null
             Timber.tag(MUSIC_VIDEO_TAG).d(
@@ -2042,9 +2042,9 @@ class ExoPlaybackPlayer(
                     setPlaybackParameters(candidate, currentTempoPitch())
                     candidate.setPreferredAudioDevice(preferredAudioDevice)
                     previousPlayer.audioSessionId.takeIf { it > 0 }?.let(candidate::setAudioSessionId)
-                    candidate.playWhenReady = !sourceRenewal && warmingPlayback()
+                    candidate.playWhenReady = !stalledSourceReplacement && warmingPlayback()
                     val preparation =
-                        if (sourceRenewal) {
+                        if (stalledSourceReplacement) {
                             prepareStreamReplacement(candidate) {
                                 candidate.setMediaSource(mediaSource, initialTargetPosition)
                                 candidate.prepare()
@@ -2195,7 +2195,7 @@ class ExoPlaybackPlayer(
                     }
                 val continuePlaying = targetPlaying()
                 if (
-                    prepareInBackground && !sourceRenewal &&
+                    prepareInBackground && !stalledSourceReplacement &&
                     shouldRetargetWarmedReplacement(targetPosition, candidate.currentPosition, warmingPlayback())
                 ) {
                     onPrepareFailure(IOException("Media3 replacement lost position convergence"))
@@ -2203,7 +2203,7 @@ class ExoPlaybackPlayer(
                 }
                 val previousStopPosition = previousPlayer.currentPosition.coerceAtLeast(0L)
                 val committedPosition =
-                    if (prepareInBackground && !sourceRenewal) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
+                    if (prepareInBackground && !stalledSourceReplacement) candidate.currentPosition.coerceAtLeast(0L) else targetPosition
 
                 if (prepareInBackground) {
                     setPlaybackParameters(candidate, currentTempoPitch())
@@ -2211,7 +2211,7 @@ class ExoPlaybackPlayer(
                     nextAudioSource?.updatePlaybackPosition(committedPosition)
                     nextVideoSource?.updatePlaybackPosition(committedPosition)
                     // Publish the seek target before Media3 can reopen an uncached SABR range.
-                    if (sourceRenewal) candidate.seekTo(committedPosition)
+                    if (stalledSourceReplacement) candidate.seekTo(committedPosition)
                     candidate.playWhenReady = continuePlaying
                     val surface = activeVideoSurface
                     removeVideoSurface(previousPlayer, surface)
@@ -2624,8 +2624,11 @@ class ExoPlaybackPlayer(
         val httpStatusCode = error.findMedia3HttpStatusCode()
         val category = error.media3PlaybackFailureCategory()
         val mediaSourceFailure =
-            (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
-                ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
+            (category == PlaybackFailureCategory.TIMEOUT && error.stuckPlayerCause() != null) ||
+                (
+                    (error as? PlaybackException)?.errorCode?.let { it in 2000..2999 }
+                        ?: (category != PlaybackFailureCategory.DECODER && category != PlaybackFailureCategory.RENDERER)
+                )
         return PlaybackFailure(
             stage = stage,
             message = "Media3 playback failed",
@@ -3303,7 +3306,15 @@ internal fun Throwable.media3PlaybackFailureCategory(): PlaybackFailureCategory 
     findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
         ?: findMedia3HttpStatusCode()?.let(PlaybackFailureClassifier::fromHttpStatus)
         // Media3 wraps stuck playback in ERROR_CODE_TIMEOUT, outside its source-error range.
-        ?: stuckPlayerCause()?.let { PlaybackFailureCategory.RENDERER }
+        ?: stuckPlayerCause()?.let {
+            when (it.stuckType) {
+                StuckPlayerException.STUCK_BUFFERING_NOT_LOADING,
+                StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS,
+                -> PlaybackFailureCategory.TIMEOUT
+
+                else -> PlaybackFailureCategory.RENDERER
+            }
+        }
         ?: when ((this as? PlaybackException)?.errorCode) {
             PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
             PlaybackException.ERROR_CODE_DECODING_FAILED,

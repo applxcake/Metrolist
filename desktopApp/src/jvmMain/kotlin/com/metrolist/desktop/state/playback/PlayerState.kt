@@ -1347,6 +1347,7 @@ object PlayerState {
                     (streamRecoveryBudgets[videoId] ?: PlaybackRecoveryBudget.starting(System.nanoTime() / 1_000_000L))
                         .forPlaybackFailure(failure.playbackPositionMs, System.nanoTime() / 1_000_000L)
                 var resource = player.currentPlaybackResource.value
+                val excludedProfiles = TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
                 var recoveryError = failure.cause ?: IllegalStateException(failure.message)
                 var category =
                     failure.category.takeUnless { it == PlaybackFailureCategory.UNKNOWN }
@@ -1366,6 +1367,8 @@ object PlayerState {
                             category = category,
                             budget = budget,
                             nowMs = recoveryNowMs,
+                            resource = resource,
+                            positionMs = failure.playbackPositionMs,
                         )
                     budget = decision.budget
                     val attestationScope =
@@ -1439,7 +1442,20 @@ object PlayerState {
                             val retryHints = desktopStreamRecoveryHints(hints, resource, category, action)
                             try {
                                 withContext(Dispatchers.IO) {
-                                    resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)
+                                    val excluded =
+                                        excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
+                                    if (excluded.isEmpty()) {
+                                        resolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = track)
+                                    } else {
+                                        resolver.resolveRemote(
+                                            videoId,
+                                            retryHints.copy(playbackClientOverrideId = null),
+                                            playbackAudioQuality(),
+                                            sourceSong = track,
+                                            refresh = true,
+                                            excludedProfiles = excluded,
+                                        )
+                                    }
                                 }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -1500,7 +1516,21 @@ object PlayerState {
                                     resolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
                                     val fresh =
                                         withContext(Dispatchers.IO) {
-                                            resolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = track)
+                                            val excluded =
+                                                excludedProfiles +
+                                                    TokenlessStreamRenewal.recoveryExclusions(resource, failure.playbackPositionMs)
+                                            if (excluded.isEmpty()) {
+                                                resolver.refresh(videoId, hints, playbackAudioQuality(), sourceSong = track)
+                                            } else {
+                                                resolver.resolveRemote(
+                                                    videoId,
+                                                    hints.copy(playbackClientOverrideId = null),
+                                                    playbackAudioQuality(),
+                                                    sourceSong = track,
+                                                    refresh = true,
+                                                    excludedProfiles = excluded,
+                                                )
+                                            }
                                         }
                                     withContext(Dispatchers.IO) {
                                         player.playRecovered(
