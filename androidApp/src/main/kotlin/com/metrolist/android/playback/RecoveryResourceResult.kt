@@ -7,6 +7,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolver
@@ -32,6 +33,8 @@ internal suspend fun recoverPlaybackResource(
     sourceSong: SongItem,
     budget: PlaybackRecoveryBudget,
     failure: Throwable? = null,
+    positionMs: Long = 0L,
+    excludedProfiles: Set<String> = emptySet(),
 ): RecoveryResourceResult {
     val localSong = sourceSong.isLocal || videoId.startsWith("local_")
     val failedLocalResource = !localSong && currentResource?.url?.let { it.startsWith("content://") || it.startsWith("file:") } == true
@@ -73,14 +76,29 @@ internal suspend fun recoverPlaybackResource(
     }
 
     val nextBudget = budget.consumeRequest()
-    val retryHints = if (action == PlaybackRecoveryAction.RETRY_CLIENT) hints.copy(playbackClientOverrideId = null) else hints
+    val excluded = excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(currentResource, positionMs)
+    val retryHints =
+        if (action == PlaybackRecoveryAction.RETRY_CLIENT ||
+            excluded.isNotEmpty()
+        ) {
+            hints.copy(playbackClientOverrideId = null)
+        } else {
+            hints
+        }
     return try {
         val resource =
             withContext(Dispatchers.IO) {
                 if (localSong) {
                     streamResolver.refresh(videoId, retryHints, playbackAudioQuality(), sourceSong = sourceSong)
                 } else {
-                    streamResolver.resolveRemote(videoId, retryHints, playbackAudioQuality(), sourceSong = sourceSong, refresh = true)
+                    streamResolver.resolveRemote(
+                        videoId,
+                        retryHints,
+                        playbackAudioQuality(),
+                        sourceSong = sourceSong,
+                        refresh = true,
+                        excludedProfiles = excluded,
+                    )
                 }
             }
         RecoveryResourceResult(resource, nextBudget)

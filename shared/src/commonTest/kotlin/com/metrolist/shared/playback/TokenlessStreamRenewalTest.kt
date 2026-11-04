@@ -1,6 +1,5 @@
 package com.metrolist.shared.playback
 
-import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,7 +30,7 @@ class TokenlessStreamRenewalTest {
         )
 
     @Test
-    fun renewalTracksMediaWindowsPauseSeekAndNewResource() =
+    fun renewalWaitsForMediaProgressAndRunsOncePerResource() =
         runTest {
             val resources = MutableStateFlow<PlaybackResource?>(tokenless)
             val positions = MutableStateFlow(0L)
@@ -58,17 +57,17 @@ class TokenlessStreamRenewalTest {
             assertEquals(1, renewals)
             positions.value = 90_001L
             runCurrent()
-            assertEquals(2, renewals)
+            assertEquals(1, renewals)
             positions.value = 10_000L
             runCurrent()
             positions.value = 55_000L
             runCurrent()
-            assertEquals(3, renewals)
-            resources.value = tokenless.copy(profileId = "WEB_REMIX__po")
+            assertEquals(1, renewals)
+            resources.value = tokenless.copy(clientName = "WEB_REMIX", profileId = "WEB_REMIX__po")
             runCurrent()
             positions.value = 200_000L
             runCurrent()
-            assertEquals(3, renewals)
+            assertEquals(1, renewals)
             job.cancelAndJoin()
             assertFalse(TokenlessStreamRenewal.needsRenewal(tokenless.copy(clientName = "local")))
             assertFalse(TokenlessStreamRenewal.needsRenewal(tokenless.copy(url = "https://example.test/live/1")))
@@ -99,7 +98,26 @@ class TokenlessStreamRenewalTest {
         }
 
     @Test
-    fun successfulAlternativeStopsFallbackAndFailedAttemptsKeepPlayback() =
+    fun restoredPositionBeyondTheRenewalThresholdDoesNotWaitForAnotherWindow() =
+        runTest {
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(69_000L)
+            var renewals = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }) {
+                        renewals++
+                        true
+                    }
+                }
+            runCurrent()
+            assertEquals(1, renewals)
+            assertEquals(69_000L, positions.value)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun successfulAlternativeReplacesPlaybackAndFailedPreparationKeepsIt() =
         runTest {
             for (succeeds in listOf(true, false)) {
                 var resolves = 0
@@ -110,12 +128,12 @@ class TokenlessStreamRenewalTest {
                         { true },
                         resolve = { _, _ ->
                             resolves++
-                            tokenless.copy(profileId = "WEB_REMIX__po")
+                            tokenless.copy(clientName = "WEB_REMIX", profileId = "WEB_REMIX__po")
                         },
                         replace = { succeeds },
                     )
                 assertEquals(succeeds, result)
-                assertEquals(if (succeeds) 1 else 2, resolves)
+                assertEquals(1, resolves)
             }
         }
 
@@ -175,49 +193,101 @@ class TokenlessStreamRenewalTest {
         }
 
     @Test
-    fun triesOtherClientsBeforeFreshTokenlessAndPreservesCurrentPosition() =
+    fun sameCutoffRenewalsNeverReplacePlaybackAndStopAfterTheAttemptLimit() =
         runTest {
-            for (failPreparation in listOf(false, true)) {
-                PlaybackEventLog.clear()
-                val overrides = mutableListOf<String?>()
-                val replacements = mutableListOf<PlaybackResource>()
-                var position = 45_000L
-                val fresh = tokenless.copy(url = "https://example.test/fresh")
-                assertTrue(
-                    TokenlessStreamRenewal.renew(
-                        tokenless,
-                        { position },
-                        { true },
-                        resolve = { override, excluded ->
-                            assertEquals(if (override == null) setOf(tokenless.profileId) else emptySet(), excluded)
-                            overrides += override
-                            if (override == null) {
-                                if (failPreparation) {
-                                    tokenless.copy(profileId = "WEB_REMIX__po")
-                                } else {
-                                    delay(TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS + 1)
-                                    error("must time out")
-                                }
-                            } else {
-                                fresh
-                            }
-                        },
-                        replace = { replacement ->
-                            replacements += replacement
-                            position = 51_000L
-                            replacement === fresh
-                        },
-                    ),
-                )
-                assertEquals(listOf(null, "VISIONOS_0_1"), overrides)
-                assertEquals(fresh, replacements.last())
-                assertEquals(51_000L, position)
-                val events = PlaybackEventLog.events.value
-                assertEquals(2, events.count { it.message == "Proactive tokenless stream re-resolution started." })
-                assertEquals(fresh.profileId, events.last().profileId)
-                assertEquals("51000", events.last().details["positionMs"])
-                PlaybackEventLog.clear()
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(0L)
+            var resolutions = 0
+            var replacements = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }) { current ->
+                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { override, excluded ->
+                            assertEquals(null, override)
+                            assertTrue("VISIONOS_0_1__nopo" in excluded)
+                            assertTrue("VISIONOS_SABR__nopo" in excluded)
+                            resolutions++
+                            // Both fresh profiles can prepare at 69 seconds but cannot serve beyond 70.
+                            current.copy(url = "https://example.test/fresh/$resolutions", profileId = "VISIONOS_SABR__nopo")
+                        }, replace = {
+                            replacements++
+                            positions.value = 69_000L
+                            true
+                        })
+                    }
+                }
+            runCurrent()
+            positions.value = 69_000L
+            runCurrent()
+            repeat(TokenlessStreamRenewal.MAX_ATTEMPTS) {
+                advanceTimeBy(TokenlessStreamRenewal.RETRY_DELAY_MS)
+                runCurrent()
             }
+            assertEquals(TokenlessStreamRenewal.MAX_ATTEMPTS, resolutions)
+            assertEquals(0, replacements)
+            assertEquals(69_000L, positions.value)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun fullLengthReplacementPassesTheCutoffWithoutAnotherRenewalOrRewind() =
+        runTest {
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(0L)
+            var attempts = 0
+            var replacements = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }) { current ->
+                        TokenlessStreamRenewal.renew(current, { positions.value }, { true }, resolve = { _, excluded ->
+                            assertTrue(current.profileId in excluded)
+                            attempts++
+                            if (attempts == 1) {
+                                current.copy(url = "https://example.test/same-cutoff")
+                            } else {
+                                current.copy(clientName = "WEB_REMIX", profileId = "WEB_REMIX__po")
+                            }
+                        }, replace = { fresh ->
+                            replacements++
+                            resources.value = fresh
+                            true
+                        })
+                    }
+                }
+            runCurrent()
+            positions.value = 69_000L
+            runCurrent()
+            assertEquals(0, replacements)
+            advanceTimeBy(TokenlessStreamRenewal.RETRY_DELAY_MS)
+            runCurrent()
+            assertEquals(69_000L, positions.value)
+            for (position in 70_000L..180_000L step 1_000L) {
+                val cutoff = if (TokenlessStreamRenewal.needsRenewal(resources.value!!)) 70_000L else 580_000L
+                positions.value = position.coerceAtMost(cutoff)
+                runCurrent()
+                advanceTimeBy(1_000L)
+            }
+            assertEquals(180_000L, positions.value)
+            assertEquals("song", resources.value?.videoId)
+            assertEquals(2, attempts)
+            assertEquals(1, replacements)
+            assertEquals("WEB_REMIX__po", resources.value?.profileId)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun resolutionTimeoutRetainsPlaybackWithoutRetryingTheTokenlessManifest() =
+        runTest {
+            var calls = 0
+            assertFalse(
+                TokenlessStreamRenewal.renew(tokenless, { 45_000L }, { true }, resolve = { override, _ ->
+                    assertEquals(null, override)
+                    calls++
+                    delay(TokenlessStreamRenewal.RESOLVE_TIMEOUT_MS + 1)
+                    error("must time out")
+                }, replace = { error("unresolved") }),
+            )
+            assertEquals(1, calls)
         }
 
     @Test

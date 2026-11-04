@@ -1072,6 +1072,7 @@ class MusicService :
 
         val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
         var failedResource = player.currentPlaybackResource.value
+        val excludedProfiles = TokenlessStreamRenewal.recoveryExclusions(failedResource, failure.playbackPositionMs)
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var lastHttpStatusCode = failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode()
         var failureCategory =
@@ -1103,6 +1104,8 @@ class MusicService :
                     category = failureCategory,
                     budget = budget,
                     nowMs = SystemClock.elapsedRealtime(),
+                    resource = failedResource,
+                    positionMs = failure.playbackPositionMs,
                 )
             budget = decision.budget
             if (decision.action == PlaybackRecoveryAction.NONE) break
@@ -1151,6 +1154,8 @@ class MusicService :
                     hints = hints,
                     sourceSong = song,
                     budget = budget,
+                    positionMs = failure.playbackPositionMs,
+                    excludedProfiles = excludedProfiles,
                 )
             if (decision.action == PlaybackRecoveryAction.INVALIDATE_NETWORK) retryNetworkResource = false
             budget = recoveryResource.budget
@@ -1221,9 +1226,18 @@ class MusicService :
                     val recoveryContext = currentCoroutineContext()
                     try {
                         streamResolver.invalidateNetworkScope(PlaybackNetworkStateStore.current)
+                        val excluded =
+                            excludedProfiles + TokenlessStreamRenewal.recoveryExclusions(failedResource, failure.playbackPositionMs)
                         val fresh =
                             withContext(Dispatchers.IO) {
-                                streamResolver.resolveRemote(videoId, hints, playbackAudioQuality(), sourceSong = song, refresh = true)
+                                streamResolver.resolveRemote(
+                                    videoId,
+                                    if (excluded.isEmpty()) hints else hints.copy(playbackClientOverrideId = null),
+                                    playbackAudioQuality(),
+                                    sourceSong = song,
+                                    refresh = true,
+                                    excludedProfiles = excluded,
+                                )
                             }
                         player.prepareAndPlay(
                             song = song,

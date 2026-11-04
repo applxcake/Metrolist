@@ -1,5 +1,7 @@
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.youtube.playback.PlaybackResource
+
 enum class PlaybackRecoveryAction {
     NONE,
     RETRY_SAME_URL,
@@ -63,9 +65,18 @@ object PlaybackRecoveryPolicy {
         category: PlaybackFailureCategory,
         budget: PlaybackRecoveryBudget,
         nowMs: Long,
+        resource: PlaybackResource? = null,
+        positionMs: Long = 0L,
     ): PlaybackRecoveryDecision {
         if (!budget.canStart(nowMs)) return PlaybackRecoveryDecision(PlaybackRecoveryAction.NONE, budget)
-        val timeoutAction = if (budget.sameUrlRetried) PlaybackRecoveryAction.RETRY_CLIENT else PlaybackRecoveryAction.RETRY_SAME_URL
+        val timeoutAction =
+            if (budget.sameUrlRetried ||
+                TokenlessStreamRenewal.recoveryExclusions(resource, positionMs).isNotEmpty()
+            ) {
+                PlaybackRecoveryAction.RETRY_CLIENT
+            } else {
+                PlaybackRecoveryAction.RETRY_SAME_URL
+            }
         val action =
             when (category) {
                 PlaybackFailureCategory.CDN_FORBIDDEN -> PlaybackRecoveryAction.REFRESH_URL

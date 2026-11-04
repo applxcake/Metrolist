@@ -2,6 +2,7 @@ package com.metrolist.shared.playback
 
 import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.SabrProtocolException
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -107,6 +108,57 @@ class PlaybackRecoveryPolicyTest {
             PlaybackRecoveryAction.NONE,
             PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 1_000L).action,
         )
+    }
+
+    @Test
+    fun cutoffRecoverySkipsTokenlessRetriesButPreservesOutputAndLocalRecovery() {
+        val resource =
+            PlaybackResource(
+                "song",
+                "https://example.test/audio",
+                emptyMap(),
+                null,
+                null,
+                clientName = "VISIONOS",
+                profileId = "VISIONOS_SABR__nopo",
+            )
+        var budget = PlaybackRecoveryBudget.starting(0L)
+        repeat(2) { attempt ->
+            budget = budget.forPlaybackFailure(69_000L, attempt * 1_000L)
+            val decision = PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, attempt * 1_000L, resource, 69_000L)
+            assertEquals(PlaybackRecoveryAction.RETRY_CLIENT, decision.action)
+            budget = decision.budget.consumeRequest()
+        }
+        assertEquals(
+            PlaybackRecoveryAction.NONE,
+            PlaybackRecoveryPolicy.decide(PlaybackFailureCategory.TIMEOUT, budget, 2_000L, resource, 69_000L).action,
+        )
+        for (other in listOf(resource.copy(clientName = "local"), resource.copy(profileId = "WEB_REMIX__po"))) {
+            assertEquals(
+                PlaybackRecoveryAction.RETRY_SAME_URL,
+                PlaybackRecoveryPolicy
+                    .decide(
+                        PlaybackFailureCategory.TIMEOUT,
+                        PlaybackRecoveryBudget.starting(0L),
+                        0L,
+                        other,
+                        69_000L,
+                    ).action,
+            )
+            assertTrue(TokenlessStreamRenewal.recoveryExclusions(other, 69_000L).isEmpty())
+        }
+        assertEquals(
+            PlaybackRecoveryAction.REBUILD_RENDERER,
+            PlaybackRecoveryPolicy
+                .decide(
+                    PlaybackFailureCategory.RENDERER,
+                    PlaybackRecoveryBudget.starting(0L),
+                    0L,
+                    resource,
+                    69_000L,
+                ).action,
+        )
+        assertTrue(TokenlessStreamRenewal.recoveryExclusions(resource, 10_000L).isEmpty())
     }
 
     @Test

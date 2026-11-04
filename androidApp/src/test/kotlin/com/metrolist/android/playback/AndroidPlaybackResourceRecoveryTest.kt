@@ -17,6 +17,7 @@ import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackRecoveryAction
 import com.metrolist.shared.playback.PlaybackRecoveryBudget
 import com.metrolist.shared.playback.PlaybackRecoveryPolicy
+import com.metrolist.shared.playback.TokenlessStreamRenewal
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackNetworkState
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -129,6 +130,52 @@ class AndroidPlaybackResourceRecoveryTest {
             TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, IllegalStateException("unrelated")).media3PlaybackFailureCategory(),
         )
     }
+
+    @Test
+    fun bufferingStallsChangeClientInsteadOfRebuildingTheSameCutoff() =
+        runBlocking {
+            for (type in listOf(StuckPlayerException.STUCK_BUFFERING_NOT_LOADING, StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS)) {
+                val error = TestPlaybackException(PlaybackException.ERROR_CODE_TIMEOUT, StuckPlayerException(type, 60_000))
+                val category = error.media3PlaybackFailureCategory()
+                assertEquals(PlaybackFailureCategory.TIMEOUT, category)
+                val tokenless = current.copy(clientName = "VISIONOS", profileId = "VISIONOS_0_1__nopo")
+                val decision = PlaybackRecoveryPolicy.decide(category, budget, 0L, tokenless, 69_000L)
+                assertEquals(PlaybackRecoveryAction.RETRY_CLIENT, decision.action)
+                val resolver = RecordingResolver()
+                val result =
+                    recoverPlaybackResource(
+                        resolver,
+                        false,
+                        now,
+                        decision.action,
+                        tokenless,
+                        song.id,
+                        ContentHints(playbackClientOverrideId = "VISIONOS_0_1"),
+                        song,
+                        decision.budget,
+                        positionMs = 69_000L,
+                    )
+                assertSame(resolver.fresh, result.resource)
+                assertTrue("VISIONOS_0_1__nopo" in resolver.lastExclusions)
+                assertTrue("VISIONOS_SABR__nopo" in resolver.lastExclusions)
+                assertNull(resolver.lastHints?.playbackClientOverrideId)
+                val exclusions = TokenlessStreamRenewal.recoveryExclusions(tokenless, 69_000L)
+                recoverPlaybackResource(
+                    resolver,
+                    false,
+                    now,
+                    PlaybackRecoveryAction.RETRY_CLIENT,
+                    current.copy(profileId = "WEB_REMIX__po"),
+                    song.id,
+                    ContentHints(),
+                    song,
+                    decision.budget,
+                    positionMs = 69_000L,
+                    excludedProfiles = exclusions,
+                )
+                assertEquals(exclusions, resolver.lastExclusions)
+            }
+        }
 
     @Test
     fun onlyConfirmedStuckEndingsCompleteTheCurrentPlaybackInstance() {
@@ -352,6 +399,7 @@ class AndroidPlaybackResourceRecoveryTest {
         val calls = mutableListOf<String>()
         val qualities = mutableListOf<AudioQuality>()
         var lastHints: ContentHints? = null
+        var lastExclusions: Set<String> = emptySet()
         val fresh = current.copy(url = "https://example.com/refreshed")
 
         override suspend fun resolve(
@@ -374,6 +422,7 @@ class AndroidPlaybackResourceRecoveryTest {
             excludedProfiles: Set<String>,
         ): PlaybackResource {
             assertEquals(true, refresh)
+            lastExclusions = excludedProfiles
             return refresh(videoId, hints, audioQuality, sourceSong)
         }
 
