@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.PlaybackBenchmarkViewModel
@@ -141,6 +142,9 @@ fun PlaybackBenchmarkSettingsScreen(onNavigateBack: () -> Unit) {
                     override fun <T : ViewModel> create(modelClass: Class<T>): T = PlaybackBenchmarkViewModel(runner, context) as T
                 },
         )
+    LifecycleStartEffect(viewModel) {
+        onStopOrDispose { viewModel.cancel() }
+    }
     val progress by viewModel.progress.collectAsState()
     val report by viewModel.report.collectAsState()
     val benchmarkCaseCount = (selectedIds.size + 1) * BENCHMARK_SAMPLES.size

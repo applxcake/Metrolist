@@ -9,6 +9,7 @@ import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkProgress
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkReport
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,10 +32,12 @@ class PlaybackBenchmarkViewModel(
         config: PlaybackBenchmarkConfig,
         onFinished: (PlaybackBenchmarkReport) -> Unit = {},
     ) {
-        runJob?.cancel()
+        val previous = runJob
+        previous?.cancel()
         _report.value = null
         runJob =
             viewModelScope.launch {
+                previous?.cancelAndJoin()
                 val caseBudgetMs =
                     config.playbackWindowPerCaseMs +
                         2 * config.seekSettleTimeoutMs +
@@ -53,10 +56,10 @@ class PlaybackBenchmarkViewModel(
 
     fun cancel() {
         runJob?.cancel()
-        runJob = null
     }
 
     override fun onCleared() {
+        cancel()
         if (wakeLock.isHeld) wakeLock.release()
     }
 }

@@ -117,6 +117,7 @@ import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.PodcastPlaybackProgress
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
+import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
@@ -236,6 +237,7 @@ class MusicService :
 
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val playbackBenchmark: PlaybackBenchmarkRunner by inject()
     private val streamResolver: StreamResolver by inject()
     private val tokenProvider: TokenProvider by inject()
     private val audioCacheManager: AudioCacheManager by inject()
@@ -390,7 +392,7 @@ class MusicService :
                 localAddresses = ::castNetworkAddresses,
                 appVersion = BuildConfig.APP_VERSION,
             )
-        player = ExoPlaybackPlayer(this) { castManager.state.value.isConnected }
+        player = ExoPlaybackPlayer(this, onPlaybackCommand = playbackBenchmark::cancel) { castManager.state.value.isConnected }
         queueCoordinator =
             AndroidQueueCoordinator(
                 context = this,
@@ -1318,6 +1320,7 @@ class MusicService :
     }
 
     private suspend fun playQueueRequest(request: QueuePlaybackRequest) {
+        playbackBenchmark.cancel()
         (media3Player as? MediaSessionPlayer)?.setTerminalError(null)
         transitions.cancelAndroidCrossfade()
         transitions.cancelNextTrackPreload()
@@ -2149,22 +2152,28 @@ class MusicService :
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
         startPlaying: Boolean = true,
-    ) = queueCoordinator.playQueue(
-        songs,
-        startIndex,
-        queueTitle,
-        finite,
-        fromRemote,
-        shuffleModeEnabled,
-        playlistPage,
-        songsOnly,
-        startPositionMs,
-        startPlaying,
-    )
+    ) {
+        playbackBenchmark.cancel()
+        queueCoordinator.playQueue(
+            songs,
+            startIndex,
+            queueTitle,
+            finite,
+            fromRemote,
+            shuffleModeEnabled,
+            playlistPage,
+            songsOnly,
+            startPositionMs,
+            startPlaying,
+        )
+    }
 
     fun extendPlaylistBeforeSkip(resumePlayback: Boolean? = null): Boolean = queueCoordinator.extendPlaylistBeforeSkip(resumePlayback)
 
-    fun playMix(seed: SongItem) = queueCoordinator.playMix(seed)
+    fun playMix(seed: SongItem) {
+        playbackBenchmark.cancel()
+        queueCoordinator.playMix(seed)
+    }
 
     fun updatePendingRestorePosition(position: Long) = queueCoordinator.updatePendingRestorePosition(position)
 
@@ -2376,6 +2385,7 @@ class MusicService :
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        playbackBenchmark.cancel()
         super.onTaskRemoved(rootIntent)
         if (!::player.isInitialized) return
         val checkpoint = saveFinalPlaybackState()
@@ -2389,6 +2399,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        playbackBenchmark.cancel()
         if (!::player.isInitialized) {
             podcastWriterScope.cancel()
             serviceScope.cancel()
@@ -2535,6 +2546,11 @@ class MusicService :
         ): Int {
             if (AndroidListenTogetherManager.isGuestPlaybackLocked && isGuestRestrictedPlayerCommand(playerCommand)) {
                 return SessionError.ERROR_PERMISSION_DENIED
+            }
+            if (playerCommand in
+                setOf(Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            ) {
+                playbackBenchmark.cancel()
             }
             return super.onPlayerCommandRequest(session, controller, playerCommand)
         }

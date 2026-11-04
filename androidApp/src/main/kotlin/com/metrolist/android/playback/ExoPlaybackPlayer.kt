@@ -299,6 +299,7 @@ internal fun shouldRecoverPlaybackAfterScreenOffFocusLoss(
 @OptIn(ExperimentalSabrApi::class)
 class ExoPlaybackPlayer(
     context: Context,
+    private val onPlaybackCommand: () -> Unit = {},
     private val isCasting: () -> Boolean = { false },
 ) : AndroidPlaybackPlayer {
     private val context = context.applicationContext
@@ -696,6 +697,7 @@ class ExoPlaybackPlayer(
         resource: PlaybackResource,
         startPlaying: Boolean,
     ) {
+        onPlaybackCommand()
         cancelScreenOffFocusRecovery()
         requestCounter++
         playbackTransitions.clear()
@@ -744,6 +746,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun pause() {
+        onPlaybackCommand()
         cancelScreenOffFocusRecovery()
         logCommand("pause")
         exo.pause()
@@ -751,6 +754,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun resume() {
+        onPlaybackCommand()
         cancelScreenOffFocusRecovery()
         logCommand("resume")
         if (currentResource == null && retryPendingQueuePlayback()) return
@@ -763,6 +767,7 @@ class ExoPlaybackPlayer(
     }
 
     override fun stop() {
+        onPlaybackCommand()
         cancelScreenOffFocusRecovery()
         controllerClock = null
         displayVolumeState.value = _volume.value

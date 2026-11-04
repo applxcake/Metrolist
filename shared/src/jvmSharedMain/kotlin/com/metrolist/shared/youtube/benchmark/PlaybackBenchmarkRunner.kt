@@ -17,17 +17,24 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -45,7 +52,25 @@ class PlaybackBenchmarkRunner(
     private val _progress = MutableStateFlow(PlaybackBenchmarkProgress())
     val progress: StateFlow<PlaybackBenchmarkProgress> = _progress.asStateFlow()
 
+    private val runMutex = Mutex()
+    private val runJob = AtomicReference<Job?>()
+
+    fun cancel() {
+        runJob.get()?.cancel()
+    }
+
     suspend fun run(config: PlaybackBenchmarkConfig): PlaybackBenchmarkReport =
+        coroutineScope {
+            val job = currentCoroutineContext().job
+            runJob.getAndSet(job)?.cancel()
+            try {
+                runMutex.withLock { runBenchmark(config) }
+            } finally {
+                runJob.compareAndSet(job, null)
+            }
+        }
+
+    private suspend fun runBenchmark(config: PlaybackBenchmarkConfig): PlaybackBenchmarkReport =
         withContext(Dispatchers.Default) {
             val results = mutableListOf<PlaybackBenchmarkCaseResult>()
             val profiles =
@@ -56,9 +81,8 @@ class PlaybackBenchmarkRunner(
             val totalCases = profiles.size * config.samples.size
             val windowPerCase = config.playbackWindowPerCaseMs
             _progress.value = PlaybackBenchmarkProgress(totalCases = totalCases, running = true)
-            val environment = environmentFor(config.anonymousSession)
-
             try {
+                val environment = environmentFor(config.anonymousSession)
                 for (profile in profiles) {
                     for (sample in config.samples) {
                         coroutineContext.ensureActive()
@@ -365,8 +389,13 @@ class PlaybackBenchmarkRunner(
             )
         } finally {
             reporterScope?.cancel()
-            player?.close()
-            resolver.close()
+            withContext(NonCancellable) {
+                try {
+                    player?.close()
+                } finally {
+                    resolver.close()
+                }
+            }
         }
     }
 

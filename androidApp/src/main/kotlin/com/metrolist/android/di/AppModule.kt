@@ -103,7 +103,7 @@ val appModule =
             )
         }
 
-        factory {
+        single {
             val innerTube = get<InnerTube>()
             val tokenProvider = get<TokenProvider>()
             val cipherService = get<YouTubeCipherService>()
