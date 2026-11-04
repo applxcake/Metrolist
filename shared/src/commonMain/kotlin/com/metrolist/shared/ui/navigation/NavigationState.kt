@@ -131,6 +131,7 @@ class NavigationState(
     topLevelRoute: MutableState<Screen>,
     val backStacks: Map<Screen, NavBackStack<NavKey>>,
 ) {
+    val containers = NavigationContainerState()
     var startRoute: Screen by mutableStateOf(startRoute)
     var topLevelRoute: Screen by topLevelRoute
     var lastDirection by mutableStateOf(NavigationDirection.FORWARD)
@@ -168,13 +169,17 @@ class Navigator(
         if (!canGoBack) return false
         val currentStack = state.backStacks.getValue(state.topLevelRoute)
         forwardRoutes.add(state.currentRoute)
+        val previousRoute = state.currentRoute
+        val previousRoot = state.topLevelRoute
         state.lastDirection = NavigationDirection.BACK
+        state.containers.direction = NavigationDirection.BACK
 
         if (currentStack.last() == state.topLevelRoute) {
             state.topLevelRoute = state.startRoute
         } else {
             currentStack.removeLastOrNull()
         }
+        state.containers.topLevelSwitch = previousRoot != state.topLevelRoute && state.containers.sourceFor(previousRoute) == null
         return true
     }
 
@@ -189,6 +194,14 @@ class Navigator(
         route: Screen,
         clearForwardRoutes: Boolean,
     ) {
+        val sourceTap = state.containers.pending?.first == route.containerDestinationKey
+        val destination = state.containers.attachSource(route)
+        state.containers.direction = NavigationDirection.FORWARD
+        state.containers.topLevelSwitch =
+            !sourceTap && (
+                (route in state.backStacks && route != state.topLevelRoute) ||
+                    (route.navigationId != null && route != state.currentRoute)
+            )
         if (clearForwardRoutes) forwardRoutes.clear()
         state.lastDirection = NavigationDirection.FORWARD
         if (route in state.backStacks) {
@@ -199,7 +212,7 @@ class Navigator(
             state.topLevelRoute = route
         } else {
             val stack = state.backStacks[state.topLevelRoute] ?: return
-            if (stack.lastOrNull() != route) stack.add(route)
+            if ((stack.lastOrNull() as? Screen)?.hasSameDestination(destination) != true) stack.add(destination)
         }
     }
 }

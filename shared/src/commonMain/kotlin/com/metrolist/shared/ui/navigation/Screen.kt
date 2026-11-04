@@ -62,11 +62,13 @@ sealed class Screen : NavKey {
         val id: String,
         val gallery: List<AlbumSeed> = emptyList(),
         val artworkSource: String? = null,
+        val containerSource: String? = null,
     ) : Screen()
 
     @Serializable
     data class Artist(
         val id: String,
+        val containerSource: String? = null,
     ) : Screen()
 
     @Serializable
@@ -81,11 +83,13 @@ sealed class Screen : NavKey {
         val id: String,
         val galleryEnabled: Boolean = false,
         val thumbnailHint: String? = null,
+        val containerSource: String? = null,
     ) : Screen()
 
     @Serializable
     data class Podcast(
         val id: String,
+        val containerSource: String? = null,
     ) : Screen()
 
     @Serializable
@@ -165,6 +169,7 @@ sealed class Screen : NavKey {
     @Serializable
     data class AutoPlaylist(
         val type: String,
+        val containerSource: String? = null,
     ) : Screen()
 }
 
