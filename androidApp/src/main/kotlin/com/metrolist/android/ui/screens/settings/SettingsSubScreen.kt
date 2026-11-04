@@ -70,6 +70,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
+import com.metrolist.shared.ui.settings.rememberSettingsPageScrollBehavior
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -95,12 +96,11 @@ fun SettingsSubScreen(
     compactTopBar: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = rememberSettingsPageScrollBehavior(compactTopBar)
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = scrollBehavior?.let { modifier.nestedScroll(it.nestedScrollConnection) } ?: modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (LocalSettingsPageHasTopBar.current) {

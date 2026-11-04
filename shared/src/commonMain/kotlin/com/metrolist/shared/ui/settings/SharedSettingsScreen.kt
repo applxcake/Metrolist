@@ -63,6 +63,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -159,6 +160,15 @@ val LocalSettingsPageBottomPadding = compositionLocalOf { 0.dp }
 
 /** The settings shell supplies the page title and back navigation. */
 val LocalSettingsPageHasTopBar = compositionLocalOf { false }
+
+@Composable
+fun rememberSettingsPageScrollBehavior(compactTopBar: Boolean = false): TopAppBarScrollBehavior? =
+    if (LocalSettingsPageHasTopBar.current || compactTopBar) {
+        // A hidden or fixed toolbar must not consume the page's scroll gestures.
+        null
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    }
 
 @Composable
 internal fun SharedSettingsRegistryScreen(
