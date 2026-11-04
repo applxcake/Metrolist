@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -32,11 +31,11 @@ import com.metrolist.shared.generated.resources.all
 import com.metrolist.shared.generated.resources.download_filter_in_playlist
 import com.metrolist.shared.generated.resources.download_filter_not_in_playlist
 import com.metrolist.shared.generated.resources.download_filter_unavailable
-import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.refresh
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveSelectionMenu
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -83,7 +82,7 @@ fun DownloadPlaylistFilterBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
-                FilterChip(
+                ExpressiveFilterChip(
                     selected = state.playlist != null,
                     onClick = { expanded = true },
                     modifier = Modifier.menuAnchorSemantics(expanded),
@@ -105,12 +104,12 @@ fun DownloadPlaylistFilterBar(
                 )
             }
             if (state.playlist != null) {
-                FilterChip(
+                ExpressiveFilterChip(
                     selected = state.songIds != null && !state.exclude,
                     onClick = { filter.setExcluded(false) },
                     label = { Text(stringResource(Res.string.download_filter_in_playlist)) },
                 )
-                FilterChip(
+                ExpressiveFilterChip(
                     selected = state.songIds != null && state.exclude,
                     onClick = { filter.setExcluded(true) },
                     label = { Text(stringResource(Res.string.download_filter_not_in_playlist)) },

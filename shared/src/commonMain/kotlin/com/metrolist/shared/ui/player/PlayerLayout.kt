@@ -725,7 +725,7 @@ private fun LandscapePlayerCollapseButton(
 ) {
     FilledIconButton(
         onClick = onClick,
-        shape = CircleShape,
+        shapes = IconButtonDefaults.shapes(shape = CircleShape),
         colors =
             IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -751,7 +751,7 @@ private fun LandscapePlayerCastButton(
 ) {
     FilledIconButton(
         onClick = onClick,
-        shape = CircleShape,
+        shapes = IconButtonDefaults.shapes(shape = CircleShape),
         colors =
             IconButtonDefaults.filledIconButtonColors(
                 containerColor =
@@ -1475,7 +1475,7 @@ internal fun LandscapePlayerContent(
                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                     onShowPlayerMenu()
                                 },
-                                shape = CircleShape,
+                                shapes = IconButtonDefaults.shapes(shape = CircleShape),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1556,7 +1556,7 @@ private fun FocusedPlayerActionIconButton(
 
     FilledIconButton(
         onClick = onClick,
-        shape = shape,
+        shapes = IconButtonDefaults.shapes(shape = shape),
         interactionSource = interactionSource,
         colors =
             IconButtonDefaults.filledIconButtonColors(
@@ -1609,6 +1609,7 @@ internal fun PlayerActionRow(
                         interactionSource = expandInteractionSource,
                         modifier =
                             Modifier
+                                .animateWidth(expandInteractionSource, 12.dp)
                                 .size(width = 48.dp, height = 40.dp)
                                 .semantics {
                                     contentDescription = if (isLyricsExpanded) collapseDescription else expandDescription
@@ -1648,6 +1649,7 @@ internal fun PlayerActionRow(
                         interactionSource = menuInteractionSource,
                         modifier =
                             Modifier
+                                .animateWidth(menuInteractionSource, 12.dp)
                                 .size(width = 48.dp, height = 40.dp)
                                 .semantics { contentDescription = moreLyricsOptionsDescription }
                                 .navigationPopupSource(),

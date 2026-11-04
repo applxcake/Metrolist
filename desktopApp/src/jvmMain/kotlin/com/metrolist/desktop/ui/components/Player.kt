@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -62,6 +63,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -95,6 +97,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -362,15 +366,21 @@ fun MetrolistPlayPauseButton(
     val width by animateDpAsState(if (isWide) 120.dp else 56.dp)
     val height = 48.dp
     val shapeRadius = 24.dp
+    val loadingDescription = stringResource(Res.string.loading)
 
-    Surface(
+    FilledTonalButton(
         modifier =
             modifier
                 .size(width = width, height = height)
                 .scale(scale)
                 .hoverable(interactionSource),
-        shape = RoundedCornerShape(shapeRadius),
-        color = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
+        shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(shapeRadius)),
+        colors =
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+            ),
+        contentPadding = PaddingValues(0.dp),
         onClick = onClick,
         interactionSource = interactionSource,
     ) {
@@ -389,7 +399,7 @@ fun MetrolistPlayPauseButton(
             ) { playing ->
                 if (playing == null) {
                     LoadingIndicator(
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(24.dp).semantics { contentDescription = loadingDescription },
                         color = colorScheme.onPrimaryContainer,
                     )
                 } else {
@@ -401,14 +411,12 @@ fun MetrolistPlayPauseButton(
                     )
                 }
             }
-            if (isWide) {
+            if (isWide && !isLoading) {
                 Spacer(Modifier.width(8.dp))
                 AnimatedContent(
                     targetState =
                         stringResource(
-                            if (isLoading) {
-                                Res.string.loading
-                            } else if (isPlaying) {
+                            if (isPlaying) {
                                 Res.string.pause
                             } else {
                                 Res.string.play

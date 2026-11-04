@@ -254,7 +254,7 @@ fun WindowScope.CustomTitleBar(
                 contentAlignment = Alignment.Center,
             ) {
                 if (hideSearch) {
-                    IconButton(onClick = { UiState.showFloatingSearch = true }) {
+                    IconButton(onClick = { UiState.showFloatingSearch = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.Default.Search, contentDescription = stringResource(Res.string.search))
                     }
                 } else {
@@ -403,7 +403,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.skipPrevious() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = backInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(
@@ -424,7 +424,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.togglePlay() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = playPauseInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(
@@ -480,7 +480,7 @@ fun WindowScope.TopBarWithPlayer(
 
                             FilledTonalButton(
                                 onClick = { PlayerState.skipNext() },
-                                shape = RoundedCornerShape(18.dp),
+                                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(18.dp)),
                                 interactionSource = nextInteractionSource,
                                 colors =
                                     ButtonDefaults.filledTonalButtonColors(

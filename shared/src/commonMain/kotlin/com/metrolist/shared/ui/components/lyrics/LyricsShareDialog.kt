@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -89,6 +88,7 @@ import com.metrolist.shared.generated.resources.text_color
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -274,7 +274,7 @@ fun LyricsShareDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 LyricsImageBackground.entries.forEach { background ->
-                                    FilterChip(
+                                    ExpressiveFilterChip(
                                         selected = style.background == background,
                                         enabled = !busy && (background == LyricsImageBackground.SOLID || artwork != null),
                                         onClick = { style = style.copy(background = background) },

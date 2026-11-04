@@ -3,6 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -153,7 +156,10 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                     LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 if (UiState.isDownloadingUpdate && !UiState.updateManagerStarted) {
-                    TextButton(onClick = AppState::cancelUpdateDownload) { Text(stringResource(Res.string.cancel)) }
+                    TextButton(
+                        onClick = AppState::cancelUpdateDownload,
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.cancel)) }
                 }
             }
         }
@@ -230,10 +236,15 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { expandedRelease = null }) { Text(stringResource(Res.string.close)) }
+                TextButton(
+                    onClick = { expandedRelease = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
             },
             dismissButton = {
-                TextButton(onClick = { AppState.openUpdateRelease(release) }) { Text(stringResource(Res.string.action_download)) }
+                TextButton(onClick = {
+                    AppState.openUpdateRelease(release)
+                }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.action_download)) }
             },
         )
     }

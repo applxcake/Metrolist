@@ -86,7 +86,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
@@ -777,7 +776,7 @@ fun MobileApp(
                                                     ""
                                                 }
                                             },
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleLargeEmphasized,
                                     )
                                 },
                                 subtitle = {

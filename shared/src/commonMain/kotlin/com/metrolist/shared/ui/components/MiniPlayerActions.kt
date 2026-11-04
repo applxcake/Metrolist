@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.BorderStroke
@@ -5,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +85,7 @@ private fun MiniPlayerActionButton(
     OutlinedIconButton(
         onClick = onClick,
         modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1.08f, borderWidth = 4.dp),
-        shape = CircleShape,
+        shapes = IconButtonDefaults.shapes(shape = CircleShape),
         border = BorderStroke(1.dp, borderColor),
         colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = contentColor),
     ) {

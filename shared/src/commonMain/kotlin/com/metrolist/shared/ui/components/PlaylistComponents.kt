@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -191,7 +190,7 @@ fun PlaylistHeaderMedium(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineSmall, onEdit)
+                PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineSmallEmphasized, onEdit)
 
                 playlist?.author?.let { author ->
                     Text(
@@ -295,7 +294,7 @@ private fun PlaylistHeaderCompact(
         Spacer(Modifier.height(if (hasCover) 16.dp else 8.dp))
 
         CollectionInfoCard {
-            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp), onEdit)
+            PlaylistTitleAndDescription(playlist, MaterialTheme.typography.headlineMediumEmphasized.copy(lineHeight = 32.sp), onEdit)
 
             if (songCountLabel.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
@@ -383,7 +382,7 @@ private fun PlaylistHeaderWide(
 
         Spacer(Modifier.height(20.dp))
 
-        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.displaySmall, onEdit)
+        PlaylistTitleAndDescription(playlist, MaterialTheme.typography.displaySmallEmphasized, onEdit)
 
         playlist?.author?.let { author ->
             Text(
@@ -465,7 +464,6 @@ private fun ExpandablePlaylistTitle(
     Text(
         text = title,
         style = style,
-        fontWeight = FontWeight.Bold,
         maxLines = if (isExpanded) Int.MAX_VALUE else collapsedMaxLines,
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { layoutResult ->

@@ -125,7 +125,10 @@ fun DevtoolsSettingsScreen(
         onNavigateBack = onNavigateBack,
     ) {
         TextButton(
-            onClick = { crashContext.startActivity(Intent(crashContext, CrashActivity::class.java).setAction(CrashHandler.ACTION_LOGS)) },
+            onClick = {
+                crashContext.startActivity(Intent(crashContext, CrashActivity::class.java).setAction(CrashHandler.ACTION_LOGS))
+            },
+            shapes = ButtonDefaults.shapes(),
         ) {
             Text(stringResource(Res.string.crash_logs))
         }

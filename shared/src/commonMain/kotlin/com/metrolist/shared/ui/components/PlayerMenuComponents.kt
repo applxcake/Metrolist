@@ -45,6 +45,7 @@ data class PlayerMenuAction(
     val selected: Boolean? = null,
     val prominent: Boolean = false,
     val onLongClick: (() -> Unit)? = null,
+    val isLoading: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -91,11 +92,7 @@ fun PlayerMenuActionGroup(
                             .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    PlayerMenuActionIcon(action, Modifier.size(24.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -178,7 +175,7 @@ fun PlayerMenuPrimaryActions(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                    PlayerMenuActionIcon(action, Modifier.size(28.dp))
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = action.title,
@@ -189,5 +186,17 @@ fun PlayerMenuPrimaryActions(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun PlayerMenuActionIcon(
+    action: PlayerMenuAction,
+    modifier: Modifier = Modifier,
+) {
+    if (action.isLoading) {
+        ContainedLoadingIndicator(modifier)
+    } else {
+        Icon(action.icon, contentDescription = null, modifier = modifier)
     }
 }

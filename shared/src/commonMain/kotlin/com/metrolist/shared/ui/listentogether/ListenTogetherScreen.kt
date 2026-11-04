@@ -941,7 +941,7 @@ private fun ListenTogetherCreateJoinScreen(
                 }
                 if (joinRequestPending) {
                     item {
-                        TextButton(onClick = onCancelJoin, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = onCancelJoin, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
                             Text(stringResource(Res.string.cancel))
                         }
                     }
@@ -1580,7 +1580,10 @@ private fun ListenTogetherRoomScreen(
                     item {
                         Column {
                             if (!isHost) Text(stringResource(Res.string.listen_together_connection_lost_guest))
-                            TextButton(onClick = manager::retryConnection) { Text(stringResource(Res.string.retry)) }
+                            TextButton(
+                                onClick = manager::retryConnection,
+                                shapes = ButtonDefaults.shapes(),
+                            ) { Text(stringResource(Res.string.retry)) }
                         }
                     }
                 }
@@ -1597,7 +1600,7 @@ private fun ListenTogetherRoomScreen(
                         Column {
                             Text(track.title, style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(Res.string.listen_together_track_load_failed))
-                            TextButton(onClick = manager::retryRoomTrack, enabled = authenticated) {
+                            TextButton(onClick = manager::retryRoomTrack, enabled = authenticated, shapes = ButtonDefaults.shapes()) {
                                 Text(stringResource(Res.string.retry))
                             }
                         }

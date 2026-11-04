@@ -802,7 +802,7 @@ private fun ArtistHeaderDetails(
     Column(modifier) {
         Text(
             text = artist.displayTitle,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineLargeEmphasized,
             fontSize =
                 if (isWide) {
                     44.sp
@@ -811,7 +811,6 @@ private fun ArtistHeaderDetails(
                 } else {
                     26.sp
                 },
-            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         artist.subscribers?.takeIf { it.isNotBlank() }?.let { count ->
@@ -1482,10 +1481,9 @@ private fun ArtistAboutCardText(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             artist.displayTitle,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMediumEmphasized,
             fontSize = 30.sp,
             lineHeight = 33.sp,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

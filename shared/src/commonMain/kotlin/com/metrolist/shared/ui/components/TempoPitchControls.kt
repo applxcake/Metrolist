@@ -19,6 +19,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -116,10 +117,11 @@ fun TempoPitchControls(
                         Settings.shared.saveTempoPitchPreset(presetName, speed, pitch)
                         savingPreset = false
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { savingPreset = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { savingPreset = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -131,10 +133,13 @@ fun TempoPitchControls(
                 TextButton(onClick = {
                     Settings.shared.deleteTempoPitchPreset(preset.id)
                     deletingPresetId = null
-                }) { Text(stringResource(Res.string.delete)) }
+                }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingPresetId = null }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    onClick = { deletingPresetId = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }
@@ -164,7 +169,7 @@ fun TempoPitchControls(
         TextButton(modifier = Modifier.navigationPopupSource(), onClick = {
             presetName = ""
             savingPreset = true
-        }) { Text(stringResource(Res.string.tempo_pitch_save_preset)) }
+        }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.tempo_pitch_save_preset)) }
         if (presets.isNotEmpty()) {
             Text(stringResource(Res.string.tempo_pitch_presets))
             presets.forEach { preset ->
@@ -173,8 +178,12 @@ fun TempoPitchControls(
                         onClick = { preset.apply(speedEnabled, varispeed, onSpeedChange, onPitchChange) },
                         enabled = preset.canApply(speedEnabled, varispeed, onPitchChange != null),
                         modifier = Modifier.weight(1f),
+                        shapes = ButtonDefaults.shapes(),
                     ) { Text(preset.name) }
-                    TextButton(onClick = { deletingPresetId = preset.id }) { Text(stringResource(Res.string.delete)) }
+                    TextButton(
+                        onClick = { deletingPresetId = preset.id },
+                        shapes = ButtonDefaults.shapes(),
+                    ) { Text(stringResource(Res.string.delete)) }
                 }
             }
         }
@@ -210,9 +219,13 @@ private fun TempoPitchSlider(
     var editing by rememberSaveable { mutableStateOf(false) }
     Text(label)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { editing = true }, enabled = enabled) { Text(valueText) }
+        TextButton(onClick = { editing = true }, enabled = enabled, shapes = ButtonDefaults.shapes()) { Text(valueText) }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { onValueChange(defaultValue) }, enabled = enabled && value != defaultValue) {
+        TextButton(
+            onClick = { onValueChange(defaultValue) },
+            enabled = enabled && value != defaultValue,
+            shapes = ButtonDefaults.shapes(),
+        ) {
             Text(stringResource(Res.string.reset))
         }
     }
@@ -220,6 +233,7 @@ private fun TempoPitchSlider(
         IconButton(
             onClick = { onValueChange(stepTempoPitchValue(value, -0.05f, range)) },
             enabled = enabled && value > range.start,
+            shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.tempo_pitch_decrease, label))
         }
@@ -236,6 +250,7 @@ private fun TempoPitchSlider(
         IconButton(
             onClick = { onValueChange(stepTempoPitchValue(value, 0.05f, range)) },
             enabled = enabled && value < range.endInclusive,
+            shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(MetrolistIcons.Filled.Add, stringResource(Res.string.tempo_pitch_increase, label))
         }
@@ -286,10 +301,14 @@ private fun TempoPitchSlider(
                 LaunchedEffect(Unit) { focusRequester.requestFocus() }
             },
             confirmButton = {
-                TextButton(onClick = confirm, enabled = parsed != null) { Text(stringResource(Res.string.done)) }
+                TextButton(
+                    onClick = confirm,
+                    enabled = parsed != null,
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.done)) }
             },
             dismissButton = {
-                TextButton(onClick = { editing = false }) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = { editing = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
             },
         )
     }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.statistics
 
 import androidx.compose.foundation.layout.Column
@@ -5,12 +7,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -59,7 +63,7 @@ internal fun StatisticsDateRangePicker(
     onSelected: (StatisticsDateRange) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) {
+    TextButton(onClick = { open = true }, shapes = ButtonDefaults.shapes()) {
         Text(selected?.let { statisticsDateRangeLabel(it) } ?: stringResource(Res.string.statistics_choose_dates))
     }
     if (!open) return
@@ -95,10 +99,10 @@ internal fun StatisticsDateRangePicker(
             TextButton(enabled = selection != null, onClick = {
                 selection?.let(onSelected)
                 open = false
-            }) { Text(stringResource(Res.string.apply)) }
+            }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.apply)) }
         },
         dismissButton = {
-            TextButton(onClick = { open = false }) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = { open = false }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
         },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {

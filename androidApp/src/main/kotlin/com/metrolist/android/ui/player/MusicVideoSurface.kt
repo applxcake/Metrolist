@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.android.ui.player
 
 import android.graphics.Outline
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -326,7 +329,7 @@ fun MusicVideoSurface(
                                 contentColor = Color.White,
                             ),
                         modifier = Modifier.size(40.dp, 32.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Filled.PictureInPicture,
@@ -345,7 +348,7 @@ fun MusicVideoSurface(
                                 contentColor = Color.White,
                             ),
                         modifier = Modifier.size(40.dp, 32.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Default.Fullscreen,

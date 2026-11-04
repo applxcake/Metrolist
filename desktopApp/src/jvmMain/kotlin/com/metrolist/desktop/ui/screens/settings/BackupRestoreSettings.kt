@@ -22,7 +22,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -177,6 +176,7 @@ import com.metrolist.shared.playlistimport.readPlaylistText
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.ExpressiveFilterChip
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
@@ -1137,7 +1137,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.LOCAL,
                             onClick = {
                                 selectedDestinationPlaylist = null
@@ -1145,7 +1145,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             },
                             label = { Text(stringResource(Res.string.local_playlist)) },
                         )
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.FAVORITES,
                             onClick = {
                                 selectedDestinationPlaylist = null
@@ -1154,7 +1154,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             label = { Text(stringResource(Res.string.import_destination_favorites)) },
                         )
                         if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                            FilterChip(
+                            ExpressiveFilterChip(
                                 selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.SYNCED,
                                 onClick = {
                                     selectedDestinationPlaylist = null

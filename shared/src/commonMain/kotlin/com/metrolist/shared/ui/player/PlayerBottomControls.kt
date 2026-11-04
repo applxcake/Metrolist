@@ -264,7 +264,7 @@ internal fun PlayerBottomControls(
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         onShowPlayerMenu()
                     },
-                    shape = CircleShape,
+                    shapes = IconButtonDefaults.shapes(shape = CircleShape),
                     modifier = Modifier.size(touchTarget).focusedPlayerBorder(CircleShape).navigationPopupSource(),
                     colors =
                         IconButtonDefaults.filledTonalIconButtonColors(

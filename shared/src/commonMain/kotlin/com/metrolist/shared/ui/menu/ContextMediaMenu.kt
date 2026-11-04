@@ -89,6 +89,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.components.PlayerMenuActionIcon
 import com.metrolist.shared.ui.components.Popup
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.images.AsyncImage
@@ -549,7 +550,7 @@ private fun ExpressiveMenuPrimaryActions(actions: List<PlayerMenuAction>) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                    PlayerMenuActionIcon(action, Modifier.size(24.dp))
                     Spacer(Modifier.height(6.dp))
                     Text(
                         action.title,
@@ -597,7 +598,7 @@ fun ExpressiveMenuActionGroup(
                     },
                 shape = MenuDefaults.itemShape(index, actions.size).shape,
                 leadingIcon = {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                    PlayerMenuActionIcon(action, Modifier.size(22.dp))
                 },
                 enabled = action.enabled,
             )

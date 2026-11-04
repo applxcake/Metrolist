@@ -173,6 +173,7 @@ fun PlaylistImportProgressIndicator(modifier: Modifier = Modifier) {
                     if (terminal) PlaylistImportStatusManager.dismiss(importInfo.id) else PlaylistImportStatusManager.cancel(importInfo.id)
                 },
                 modifier = Modifier.size(24.dp),
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     MetrolistIcons.Filled.Close,

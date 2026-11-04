@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
@@ -42,10 +44,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -533,7 +537,7 @@ private fun ViewerPageButton(
         enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
         exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
     ) {
-        FilledTonalIconButton(onClick = onClick) { Icon(icon, label) }
+        FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) { Icon(icon, label) }
     }
 }
 
@@ -547,7 +551,7 @@ private fun ViewerTopBar(
 ) {
     val uriHandler = LocalUriHandler.current
     Box(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart)) {
+        FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterStart), shapes = IconButtonDefaults.shapes()) {
             Icon(MetrolistIcons.Outlined.Close, stringResource(Res.string.close))
         }
         if (count > 1) {
@@ -561,6 +565,7 @@ private fun ViewerTopBar(
         FilledTonalIconButton(
             onClick = { runCatching { uriHandler.openUri(photo.url) } },
             modifier = Modifier.align(Alignment.CenterEnd),
+            shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(MetrolistIcons.Outlined.Image, stringResource(Res.string.artist_photo_open_original))
         }
@@ -705,7 +710,7 @@ private fun PhotoDetailsSheet(
                 }
                 if (loading) ContainedLoadingIndicator(Modifier.size(24.dp))
                 photo.pageUrl?.let { pageUrl ->
-                    IconButton(onClick = { runCatching { uriHandler.openUri(pageUrl) } }) {
+                    IconButton(onClick = { runCatching { uriHandler.openUri(pageUrl) } }, shapes = IconButtonDefaults.shapes()) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.artist_photo_view_on_lastfm))
                     }
                 }
@@ -743,6 +748,7 @@ private fun PhotoDetailsSheet(
                 FilledTonalIconButton(
                     onClick = { actions.share(photo.pageUrl ?: photo.url) },
                     modifier = Modifier.size(56.dp),
+                    shapes = IconButtonDefaults.shapes(),
                 ) { Icon(MetrolistIcons.Outlined.Share, stringResource(Res.string.share)) }
                 FilledTonalButton(
                     onClick = onSave,
@@ -754,6 +760,7 @@ private fun PhotoDetailsSheet(
                         ),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     modifier = Modifier.height(56.dp),
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     if (saving) {
                         ContainedLoadingIndicator(Modifier.size(ButtonDefaults.IconSize))

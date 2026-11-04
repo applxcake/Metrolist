@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -314,8 +313,7 @@ fun AlbumContent(
                                             item(key = "other_versions_title") {
                                                 Text(
                                                     text = text.otherVersions,
-                                                    style = MaterialTheme.typography.titleLarge,
-                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.titleLargeEmphasized,
                                                     modifier = Modifier.padding(16.dp),
                                                 )
                                             }
@@ -475,8 +473,7 @@ fun AlbumContent(
                                     Box(itemModifier) {
                                         Text(
                                             text = text.otherVersions,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.titleLargeEmphasized,
                                             modifier = Modifier.padding(16.dp),
                                         )
                                     }

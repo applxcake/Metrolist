@@ -650,7 +650,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
         FilledIconButton(
             onClick = { PlayerState.skipPrevious() },
             enabled = PlayerState.canSkipPrevious,
-            shape = RoundedCornerShape(50),
+            shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(50)),
             interactionSource = backInteractionSource,
             colors =
                 IconButtonDefaults.filledIconButtonColors(
@@ -696,7 +696,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
 
         FilledIconButton(
             onClick = { PlayerState.skipNext() },
-            shape = RoundedCornerShape(50),
+            shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(50)),
             interactionSource = nextInteractionSource,
             colors =
                 IconButtonDefaults.filledIconButtonColors(

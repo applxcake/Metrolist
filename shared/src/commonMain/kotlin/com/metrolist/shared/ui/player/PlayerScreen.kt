@@ -1289,7 +1289,9 @@ fun PlayerScreen(
                                                             val songSelected = !isVideoActive
                                                             customItem(
                                                                 buttonGroupContent = {
+                                                                    val interactionSource = remember { MutableInteractionSource() }
                                                                     ToggleButton(
+                                                                        interactionSource = interactionSource,
                                                                         checked = songSelected,
                                                                         enabled = !isVideoResolving,
                                                                         onCheckedChange = {
@@ -1316,7 +1318,12 @@ fun PlayerScreen(
                                                                                         alpha = 0.25f,
                                                                                     ),
                                                                             ),
-                                                                        modifier = Modifier.size(width = 46.dp, height = 40.dp),
+                                                                        modifier =
+                                                                            Modifier
+                                                                                .size(
+                                                                                    width = 46.dp,
+                                                                                    height = 40.dp,
+                                                                                ).animateWidth(interactionSource, 12.dp),
                                                                     ) {
                                                                         if (isResolvingToSong && LocalPlayerContentActive.current) {
                                                                             LoadingIndicator(
@@ -1369,7 +1376,9 @@ fun PlayerScreen(
 
                                                             customItem(
                                                                 buttonGroupContent = {
+                                                                    val interactionSource = remember { MutableInteractionSource() }
                                                                     ToggleButton(
+                                                                        interactionSource = interactionSource,
                                                                         checked = isVideoActive,
                                                                         enabled = showVideoButton && !isVideoResolving,
                                                                         onCheckedChange = {
@@ -1396,7 +1405,12 @@ fun PlayerScreen(
                                                                                         alpha = 0.25f,
                                                                                     ),
                                                                             ),
-                                                                        modifier = Modifier.size(width = 46.dp, height = 40.dp),
+                                                                        modifier =
+                                                                            Modifier
+                                                                                .size(
+                                                                                    width = 46.dp,
+                                                                                    height = 40.dp,
+                                                                                ).animateWidth(interactionSource, 12.dp),
                                                                     ) {
                                                                         if (isResolvingToVideo && LocalPlayerContentActive.current) {
                                                                             LoadingIndicator(
@@ -1483,7 +1497,7 @@ fun PlayerScreen(
                                                             hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                             onClose()
                                                         },
-                                                        shape = CircleShape,
+                                                        shapes = IconButtonDefaults.shapes(shape = CircleShape),
                                                         colors =
                                                             IconButtonDefaults.filledIconButtonColors(
                                                                 containerColor =
@@ -1515,7 +1529,7 @@ fun PlayerScreen(
                                                                     hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                                                     openCastDialog()
                                                                 },
-                                                                shape = CircleShape,
+                                                                shapes = IconButtonDefaults.shapes(shape = CircleShape),
                                                                 colors =
                                                                     IconButtonDefaults.filledIconButtonColors(
                                                                         containerColor =

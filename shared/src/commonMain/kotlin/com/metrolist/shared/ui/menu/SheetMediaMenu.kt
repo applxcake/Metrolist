@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.menu
 
 import androidx.compose.foundation.background
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -36,6 +39,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.show_less
 import com.metrolist.shared.generated.resources.show_more
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.PlayerMenuActionGroup
 import com.metrolist.shared.ui.components.PlayerMenuPrimaryActions
@@ -67,6 +71,7 @@ fun MediaMenuSheetContent(model: MediaMenuModel) {
                     isPrimary = action.prominent,
                     isToggle = action.selected != null,
                     isChecked = action.selected == true,
+                    isLoading = action.isLoading,
                 )
             },
     )
@@ -213,11 +218,15 @@ fun ExpressiveMediaMenuHeader(
                                         checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                     ),
                             ) {
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = action.contentDescription,
-                                    modifier = Modifier.size(28.dp),
-                                )
+                                if (action.isLoading) {
+                                    ContainedLoadingIndicator(Modifier.size(28.dp), label = action.contentDescription)
+                                } else {
+                                    Icon(
+                                        imageVector = action.icon,
+                                        contentDescription = action.contentDescription,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -225,13 +234,17 @@ fun ExpressiveMediaMenuHeader(
                             FilledIconButton(
                                 onClick = action.onClick,
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
+                                shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = action.contentDescription,
-                                    modifier = Modifier.size(32.dp),
-                                )
+                                if (action.isLoading) {
+                                    ContainedLoadingIndicator(Modifier.size(32.dp), label = action.contentDescription)
+                                } else {
+                                    Icon(
+                                        imageVector = action.icon,
+                                        contentDescription = action.contentDescription,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                }
                             }
                         }
 
@@ -239,13 +252,17 @@ fun ExpressiveMediaMenuHeader(
                             FilledTonalIconButton(
                                 onClick = action.onClick,
                                 modifier = Modifier.size(56.dp).tvFocusHighlight(RoundedCornerShape(16.dp)),
-                                shape = RoundedCornerShape(16.dp),
+                                shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                             ) {
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = action.contentDescription,
-                                    modifier = Modifier.size(28.dp),
-                                )
+                                if (action.isLoading) {
+                                    ContainedLoadingIndicator(Modifier.size(28.dp), label = action.contentDescription)
+                                } else {
+                                    Icon(
+                                        imageVector = action.icon,
+                                        contentDescription = action.contentDescription,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -263,4 +280,5 @@ data class MediaMenuHeaderAction(
     val isPrimary: Boolean = false,
     val isToggle: Boolean = false,
     val isChecked: Boolean = false,
+    val isLoading: Boolean = false,
 )

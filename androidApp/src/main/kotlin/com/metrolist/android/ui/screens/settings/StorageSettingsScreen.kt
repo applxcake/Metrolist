@@ -603,7 +603,12 @@ fun StorageSettingsScreen(
             onDismissRequest = { showCacheDirectory = false },
             title = { Text(stringResource(Res.string.song_cache_directory)) },
             text = { SelectionContainer { Text(audioCacheManager.cacheDirectoryLabel()) } },
-            confirmButton = { TextButton(onClick = { showCacheDirectory = false }) { Text(stringResource(Res.string.close)) } },
+            confirmButton = {
+                TextButton(
+                    onClick = { showCacheDirectory = false },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text(stringResource(Res.string.close)) }
+            },
         )
     }
 

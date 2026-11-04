@@ -318,9 +318,11 @@ actual fun PlayerConnectedButtonGroup(
                 actions.forEachIndexed { index, action ->
                     customItem(
                         buttonGroupContent = {
-                            Box {
+                            val interactionSource = remember { MutableInteractionSource() }
+                            Box(Modifier.animateWidth(interactionSource, 12.dp)) {
                                 ToggleButton(
                                     checked = action.checked == true,
+                                    interactionSource = interactionSource,
                                     onCheckedChange = { action.onClick() },
                                     enabled = action.enabled,
                                     shapes =
@@ -328,7 +330,7 @@ actual fun PlayerConnectedButtonGroup(
                                             index == 0 && lastVisibleIndex == 0 -> {
                                                 ButtonGroupDefaults.connectedLeadingButtonShapes(
                                                     shape = CircleShape,
-                                                    pressedShape = CircleShape,
+                                                    pressedShape = ToggleButtonDefaults.shapesFor(height).pressedShape,
                                                     checkedShape = CircleShape,
                                                 )
                                             }
