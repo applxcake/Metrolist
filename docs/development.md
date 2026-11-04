@@ -67,6 +67,8 @@ See [AGENTS.md](../AGENTS.md#modules) for modules and source sets. Put reusable 
 
 The maintainer-supplied Gradient app icon sources live in `assets/app-icons/gradient/`. Its foreground and monochrome SVGs center the glyph in a 66dp box on the 108dp adaptive canvas. Android uses lossless 512px WebP renders, and iOS uses a 1024px RGB PNG of `full.svg`. Gradient is an optional Android and iOS icon; desktop has no alternate-icon selector. The default icon and Kayé's existing alternates are unchanged.
 
+Android's Original icon picker and legacy launcher icon share `app_icon_original_background.xml` and `app_icon_original_preview.xml`. The latter contains the outlined glyph. Adaptive foreground and monochrome layers inset that glyph by one sixth on each side to preserve the preview's proportions inside the visible 72dp region of the 108dp canvas. All Android build types use these resources. Desktop's `logo.*` files and iOS's `AppIcon.appiconset` use separate artwork.
+
 | Change | Start here |
 | --- | --- |
 | Screens and components | `androidApp/src/main/kotlin/com/metrolist/android/ui/`, `desktopApp/src/jvmMain/kotlin/com/metrolist/desktop/ui/`, and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/` |
