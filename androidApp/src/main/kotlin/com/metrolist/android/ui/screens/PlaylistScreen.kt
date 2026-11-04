@@ -165,6 +165,7 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
 import com.metrolist.shared.ui.screens.playlistContentText
 import com.metrolist.shared.ui.screens.playlistOrderControlsText
+import com.metrolist.shared.ui.selection.SelectionToolbarVisibility
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.ui.theme.uiEnhanced
 import kotlinx.coroutines.Dispatchers
@@ -556,48 +557,47 @@ fun PlaylistScreen(
         modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            SelectionToolbarVisibility(selection.active, miniPlayerInset) { selectionBar() }
+        },
         topBar = {
-            if (selection.active) {
-                selectionBar()
-            } else {
-                TopAppBar(
-                    title = {
-                        if (isTopBarCollapsed) {
-                            Text(
-                                text = playlistInfo?.title ?: "",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            modifier = Modifier.navigationPopupSource(),
-                            onClick = { showMenu = true },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+            TopAppBar(
+                title = {
+                    if (isTopBarCollapsed) {
+                        Text(
+                            text = playlistInfo?.title ?: "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back),
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        modifier = Modifier.navigationPopupSource(),
+                        onClick = { showMenu = true },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                        scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
             if (playlistInfo == null && preview == null && (isLoading || errorMessage == null)) {
                 CollectionLoadingPlaceholder(Modifier.padding(top = paddingValues.calculateTopPadding()))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
@@ -610,6 +610,7 @@ fun PlaylistScreen(
                 }
             } else {
                 PlaylistContent(
+                    selectionActive = selection.active,
                     playlist = playlistInfo ?: preview,
                     loadingHeader =
                         if (playlistInfo == null && preview == null) {

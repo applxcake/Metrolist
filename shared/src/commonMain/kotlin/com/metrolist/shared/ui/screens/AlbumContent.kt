@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.search_no_results
@@ -54,6 +55,7 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.selection.SelectionToolbarLayout
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
@@ -88,6 +90,7 @@ fun AlbumContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    selectionBottomPadding: Dp = contentPadding.calculateBottomPadding(),
     currentSongId: String? = null,
     isPlaying: Boolean = false,
     downloadedSongIds: Set<String> = emptySet(),
@@ -103,6 +106,7 @@ fun AlbumContent(
     // Shows the shared sort row (sort split button and search toggle) above the tracks.
     sortAvailable: Boolean = true,
     onTrackLongClick: ((SongItem) -> Unit)? = null,
+    selectionActive: Boolean = false,
     selectionControls: @Composable (() -> Unit)? = null,
     trackTrailingContent: @Composable ((SongItem, Int) -> Unit)? = null,
     isTrackSelected: (SongItem) -> Boolean = { false },
@@ -152,7 +156,12 @@ fun AlbumContent(
 
     val showPlayback = displayedSongs.isNotEmpty()
 
-    Box(modifier = modifier.fillMaxSize()) {
+    SelectionToolbarLayout(
+        modifier = modifier.fillMaxSize(),
+        visible = selectionActive,
+        bottomPadding = selectionBottomPadding,
+        toolbar = { selectionControls?.invoke() },
+    ) {
         CollectionHeaderNavigation(if (isSearchOpen) toggleSearch else onBackClick, onMoreOptions) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val isWide = maxWidth >= 960.dp
@@ -507,9 +516,6 @@ fun AlbumContent(
                     }
                 }
             }
-        }
-        selectionControls?.let { bar ->
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth()) { bar() }
         }
     }
 }

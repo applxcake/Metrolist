@@ -262,42 +262,41 @@ fun StoredPlaylistContent(
                 selection.begin(song.id)
             }
         },
+        selectionActive = selection.active,
         selectionControls = {
-            if (selection.active) {
-                SongSelectionControls(
-                    selectedCount = selectedSongs.size,
-                    selectedSongs = selectedSongs,
-                    onPlay = { selectedSongs.firstOrNull()?.let { playback.play(it, selectedSongs) } },
-                    onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playback.play(it, s) } } },
-                    allSelected = selection.allSelected(displayedIds),
-                    onDone = selection::exit,
-                    onSelectAll = { selection.toggleAll(displayedIds) },
-                    onPlayNext = { playback.playNext(selectedSongs) },
-                    onAddToQueue = { playback.addToQueue(selectedSongs) },
-                    onDownload = { onDownload(selectedSongs) },
-                    onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
-                    onRemove =
-                        when {
-                            id == "local:liked" -> {
-                                { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
-                            }
+            SongSelectionControls(
+                selectedCount = selectedSongs.size,
+                selectedSongs = selectedSongs,
+                onPlay = { selectedSongs.firstOrNull()?.let { playback.play(it, selectedSongs) } },
+                onShuffle = { selectedSongs.shuffled().let { s -> s.firstOrNull()?.let { playback.play(it, s) } } },
+                allSelected = selection.allSelected(displayedIds),
+                onDone = selection::exit,
+                onSelectAll = { selection.toggleAll(displayedIds) },
+                onPlayNext = { playback.playNext(selectedSongs) },
+                onAddToQueue = { playback.addToQueue(selectedSongs) },
+                onDownload = { onDownload(selectedSongs) },
+                onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
+                onRemove =
+                    when {
+                        id == "local:liked" -> {
+                            { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
+                        }
 
-                            selectionEnabled -> {
-                                { pendingRemoval = selectedSongs.mapTo(mutableSetOf()) { it.id } }
-                            }
+                        selectionEnabled -> {
+                            { pendingRemoval = selectedSongs.mapTo(mutableSetOf()) { it.id } }
+                        }
 
-                            else -> {
-                                null
-                            }
-                        },
-                    removeLabel =
-                        if (id != "local:liked" && selectionEnabled) {
-                            stringResource(Res.string.remove_selected_count, selectedSongs.size)
-                        } else {
+                        else -> {
                             null
-                        },
-                )
-            }
+                        }
+                    },
+                removeLabel =
+                    if (id != "local:liked" && selectionEnabled) {
+                        stringResource(Res.string.remove_selected_count, selectedSongs.size)
+                    } else {
+                        null
+                    },
+            )
         },
         onArtistClick = onArtistClick,
         onBackClick = onBackClick,
