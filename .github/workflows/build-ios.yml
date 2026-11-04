@@ -2,6 +2,11 @@ name: Verify iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      pixeldrain:
+        description: Upload the IPA to Pixeldrain and print the link
+        type: boolean
+        default: false
   push:
     branches: [ main ]
     paths:
@@ -135,3 +140,38 @@ jobs:
       LYPRIO_HMAC_KEY: ${{ secrets.LYPRIO_HMAC_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+
+  pixeldrain:
+    name: Upload IPA to Pixeldrain
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.pixeldrain
+    runs-on: blacksmith-2vcpu-ubuntu-2604
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out upload action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/upload-pixeldrain
+
+      - name: Download IPA
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Metrolist-iOS-IPA
+          path: dist
+
+      - name: Upload IPA
+        id: upload
+        uses: ./.github/actions/upload-pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        with:
+          file-path: dist/Metrolist.ipa
+          upload-filename: metrolist-ios-${{ github.sha }}.ipa
+
+      - name: Link IPA in summary
+        env:
+          URL: ${{ steps.upload.outputs.pixeldrain_url }}
+        run: echo "IPA on Pixeldrain - $URL" >> "$GITHUB_STEP_SUMMARY"
