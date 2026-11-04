@@ -42,6 +42,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
@@ -70,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.tabContentTopPadding
@@ -182,6 +185,8 @@ fun HomeScreen(
     val rootLifecycle = LocalLifecycleOwner.current.lifecycle
     val context = LocalContext.current
     val uiState by viewModel.shared.uiState.collectAsStateWithLifecycle()
+    val startupPresentation = LocalStartupPresentation.current
+    SideEffect { startupPresentation?.homeCacheReady = !uiState.isRestoringCache }
     val playerConnection = LocalPlayerConnection.current
     val currentSong by playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
@@ -331,7 +336,9 @@ fun HomeScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .focusGroup()
+                    .onGloballyPositioned {
+                        startupPresentation?.homeLaidOut = true
+                    }.focusGroup()
                     .focusRestorer(),
             header = {
                 if (isTv) {
@@ -354,9 +361,9 @@ fun HomeScreen(
                     }
                 }
                 when {
-                    uiState.isLoading || uiState.isContentLoading -> {
+                    uiState.showLoadingPlaceholder -> {
                         item(key = "home_loading") {
-                            HomeLoadingPlaceholder()
+                            HomeLoadingPlaceholder(isLandscape = isLandscape)
                         }
                     }
 

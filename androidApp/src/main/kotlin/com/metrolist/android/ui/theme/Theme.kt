@@ -8,6 +8,7 @@ package com.metrolist.android.ui.theme
 import android.app.UiModeManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -26,6 +27,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -123,6 +125,11 @@ fun MetrolistTheme(
 
     val motionScheme = remember { MotionScheme.expressive() }
     val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
+    val background = colorScheme.surface.toArgb()
+    DisposableEffect(context, background) {
+        context.findActivity()?.window?.setBackgroundDrawable(ColorDrawable(background))
+        onDispose { }
+    }
 
     MaterialExpressiveTheme(
         colorScheme = animatedColorScheme,

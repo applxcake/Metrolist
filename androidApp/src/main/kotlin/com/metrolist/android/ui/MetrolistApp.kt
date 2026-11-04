@@ -132,7 +132,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
-import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -152,6 +151,8 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEventTransitionState
 import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaultKey
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
@@ -159,6 +160,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlayerExpanded
 import com.metrolist.android.LocalPlayerExpandedOrExpanding
 import com.metrolist.android.LocalPlaylistAdder
+import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
@@ -362,6 +364,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.milliseconds
+import coil3.compose.AsyncImage as CoilAsyncImage
 import com.metrolist.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
@@ -444,12 +447,6 @@ fun MetrolistApp(
             ),
         pureBlack = pureBlack,
     ) {
-        val composeView = LocalView.current
-        DisposableEffect(composeView) {
-            // Onboarding and the splash keep the window background until the app can paint itself.
-            val listener = composeView.doOnPreDraw { context.findActivity()?.window?.setBackgroundDrawable(null) }
-            onDispose { listener.removeListener() }
-        }
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         // Side system bars plus the camera cutout, so landscape content never sits under the punch hole.
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
@@ -472,6 +469,8 @@ fun MetrolistApp(
             }
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
+        val startupPresentation = LocalStartupPresentation.current
+        SideEffect { startupPresentation?.homeRequired = currentRoute == Screen.Home }
         val navigator = remember(navigationState) { Navigator(navigationState) }
         val homeScrollToTopEvents =
             remember {
@@ -1912,9 +1911,35 @@ private fun TopBarProfileAvatar(
             contentAlignment = Alignment.Center,
         ) {
             if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                AsyncImage(
-                    url = accountThumbnail,
+                val context = LocalContext.current
+                val startupPresentation = LocalStartupPresentation.current
+                var avatarReady by remember(accountThumbnail) { mutableStateOf(false) }
+                var avatarLoaded by remember(accountThumbnail) { mutableStateOf(false) }
+                SideEffect { startupPresentation?.avatarReady = avatarReady }
+                val request =
+                    remember(context, accountThumbnail) {
+                        ImageRequest
+                            .Builder(context)
+                            .data(accountThumbnail)
+                            .crossfade(false)
+                            .build()
+                    }
+                if (!avatarLoaded) {
+                    Icon(
+                        MetrolistIcons.Outlined.AccountCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                CoilAsyncImage(
+                    model = request,
                     contentDescription = stringResource(Res.string.profile),
+                    onSuccess = {
+                        avatarLoaded = true
+                        avatarReady = true
+                    },
+                    onError = { avatarReady = true },
                     modifier = Modifier.fillMaxSize().clip(CircleShape),
                 )
             } else {

@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,6 @@ import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaContextMenu
 import com.metrolist.shared.ui.menu.contextMenuAnchor
@@ -82,10 +80,7 @@ fun HomeScreen() {
         showSurpriseMenu = false
     }
 
-    // Fade the first real page in only when it replaces the skeleton, not when a cached page is shown.
-    var replacedSkeleton by remember { mutableStateOf(false) }
-    if (uiState.chips.isEmpty() && (uiState.isLoading || uiState.isRefreshing) && uiState.hasNoHomeContent()) {
-        SideEffect { replacedSkeleton = true }
+    if (uiState.showLoadingPlaceholder) {
         HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(top = MdSpacing.sm))
         return
     }
@@ -118,7 +113,6 @@ fun HomeScreen() {
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (replacedSkeleton) Modifier.expressiveEntrance() else Modifier)
             .contextMenuAnchor(contextMenu),
     ) {
         HomeContent(

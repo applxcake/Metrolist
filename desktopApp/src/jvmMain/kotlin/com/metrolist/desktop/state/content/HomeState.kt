@@ -40,7 +40,7 @@ object HomeState {
     private val database: MusicDatabase by lazy { GlobalContext.get().get() }
     private val musicVideoResolver: MusicVideoResolver by lazy { GlobalContext.get().get() }
     private val homeViewModel = HomeViewModel(database, AppState.scope, likedSongsName = "Liked Songs")
-    var uiState by mutableStateOf(HomeViewModel.HomeUiState())
+    var uiState by mutableStateOf(homeViewModel.uiState.value.forDesktopDiscovery())
         private set
     var isHomeLoading by mutableStateOf(false)
     var isLoadingMore by mutableStateOf(false)

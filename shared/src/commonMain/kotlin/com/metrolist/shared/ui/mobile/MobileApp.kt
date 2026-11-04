@@ -181,7 +181,6 @@ import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.SwipeBackLayout
-import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -993,9 +992,7 @@ fun MobileApp(
                                         }
                                     }
 
-                                var replacedHomeSkeleton by remember { mutableStateOf(false) }
-                                if (homeState.isContentLoading || (homeState.isLoading && homeState.hasNoHomeContent())) {
-                                    SideEffect { replacedHomeSkeleton = true }
+                                if (homeState.showLoadingPlaceholder) {
                                     HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(padding))
                                 } else {
                                     Box(
@@ -1003,7 +1000,6 @@ fun MobileApp(
                                             Modifier
                                                 .fillMaxSize()
                                                 .padding(padding)
-                                                .then(if (replacedHomeSkeleton) Modifier.expressiveEntrance() else Modifier)
                                                 .nestedScroll(fabNestedScrollConnection),
                                     ) {
                                         val pullToRefreshState = rememberPullToRefreshState()
