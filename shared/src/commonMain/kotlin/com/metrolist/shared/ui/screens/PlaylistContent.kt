@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.add_a_song
 import com.metrolist.shared.generated.resources.partial_song_count
 import com.metrolist.shared.generated.resources.search_no_results
 import com.metrolist.shared.model.PlaylistItem
@@ -53,11 +54,12 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GroupedListItem
 import com.metrolist.shared.ui.components.InlineSearchRow
 import com.metrolist.shared.ui.components.LazyListScrollbar
-import com.metrolist.shared.ui.components.MediaPlaybackButtons
 import com.metrolist.shared.ui.components.PlaylistHeader
 import com.metrolist.shared.ui.components.PlaylistHeaderActions
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.SongListItem
+import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.DragScrollableColumn
@@ -591,15 +593,11 @@ fun PlaylistContent(
             }
         }
         if (onAddSong != null) {
-            MediaPlaybackButtons(
-                listState = listState,
-                hidden = isSearchOpen,
-                onPlayAllClick = onPlayAll,
-                onShuffleClick = onShuffle,
-                playLabel = text.play,
-                shuffleLabel = text.shuffle,
-                showPlayback = false,
-                onAddSong = onAddSong,
+            ScrollingAddButton(
+                label = stringResource(Res.string.add_a_song),
+                onClick = onAddSong,
+                state = rememberScrollingFabState(listState),
+                visible = !isSearchOpen,
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)

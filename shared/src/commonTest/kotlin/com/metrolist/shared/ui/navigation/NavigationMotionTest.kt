@@ -4,10 +4,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material3.MotionScheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class NavigationMotionTest {
@@ -47,6 +50,20 @@ class NavigationMotionTest {
         assertEquals(ExitTransition.None, motion.predictiveBackTransition().initialContentExit)
         assertEquals(EnterTransition.None, motion.popupEnter)
         assertEquals(ExitTransition.None, motion.popupExit)
+    }
+
+    @Test
+    fun predictiveBackUsesTheReversePattern() {
+        val motion = NavigationMotion(MotionScheme.expressive())
+        val container = motion.predictiveBackTransition(NavigationPattern.ContainerTransform)
+        assertEquals(fadeIn(motion.predictiveFadeSpec), container.targetContentEnter)
+        assertEquals(fadeOut(motion.predictiveFadeSpec), container.initialContentExit)
+        val axis = motion.predictiveBackTransition(NavigationPattern.SharedAxisX)
+        assertNotEquals(container.targetContentEnter, axis.targetContentEnter)
+        assertNotEquals(container.initialContentExit, axis.initialContentExit)
+        val disabled = NavigationMotion(MotionScheme.expressive(), enabled = false)
+        assertEquals(EnterTransition.None, disabled.predictiveBackTransition(NavigationPattern.SharedAxisX).targetContentEnter)
+        assertEquals(ExitTransition.None, disabled.predictiveBackTransition(NavigationPattern.ContainerTransform).initialContentExit)
     }
 
     @Test

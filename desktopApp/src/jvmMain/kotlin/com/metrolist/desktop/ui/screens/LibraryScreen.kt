@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -113,13 +112,12 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryContentText
@@ -242,17 +240,7 @@ fun LibraryScreen(
                 onLoadMoreContentMatches = LibraryContentState::loadMoreContentMatches,
                 onSearchDescendingChange = LibraryContentState::setSearchDescending,
                 scrollState = libraryGridState,
-                itemContainer = { hiddenItem, item, onClick, itemContent ->
-                    val source =
-                        rememberNavigationContainerSource(
-                            if (item ==
-                                null
-                            ) {
-                                Screen.AutoPlaylist(hiddenItem.id)
-                            } else {
-                                item.containerDestination()
-                            },
-                        )
+                itemContainer = { hiddenItem, item, source, onClick, itemContent ->
                     val playlist = item as? PlaylistItem
                     val contextMenu = rememberCursorContextMenuState()
                     val pinnedId = playlist?.id ?: "auto:${hiddenItem.id}"
@@ -260,7 +248,7 @@ fun LibraryScreen(
                         isGridView = isGridView,
                         navigationSource = source,
                         onMenuClick = contextMenu::open,
-                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = { source.select(onClick) }),
+                        modifier = Modifier.cursorContextMenu(contextMenu).clickable(onClick = onClick),
                     ) {
                         itemContent()
                     }
@@ -390,13 +378,12 @@ fun LibraryScreen(
                     hoverColor = colorScheme.onSurfaceVariant,
                 ),
         )
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)) {
-            ExtendedFloatingActionButton(
-                expanded = libraryGridState.firstVisibleItemIndex == 0 && libraryGridState.firstVisibleItemScrollOffset == 0,
-                onClick = { showNewPlaylistMenu = true },
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
-                text = { Text(stringResource(Res.string.new_playlist)) },
-            )
+        ScrollingAddButton(
+            label = stringResource(Res.string.new_playlist),
+            onClick = { showNewPlaylistMenu = true },
+            state = rememberScrollingFabState(libraryGridState),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
+        ) {
             DropdownMenuPopup(
                 expanded = showNewPlaylistMenu,
                 onDismissRequest = { showNewPlaylistMenu = false },

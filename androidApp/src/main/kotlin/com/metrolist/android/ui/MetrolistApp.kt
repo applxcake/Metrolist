@@ -826,7 +826,6 @@ fun MetrolistApp(
         val menuState = remember { MenuState() }
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
-        val predictiveNavigationTransition = navigationMotion.predictiveBackTransition()
         // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
@@ -1626,7 +1625,37 @@ fun MetrolistApp(
                                                                         NavigationDirection.BACK,
                                                                     )
                                                                 },
-                                                                predictivePopTransitionSpec = { predictiveNavigationTransition },
+                                                                predictivePopTransitionSpec = {
+                                                                    val from =
+                                                                        screensByContentKey[
+                                                                            initialState.entries
+                                                                                .last()
+                                                                                .contentKey
+                                                                                .toString(),
+                                                                        ]
+                                                                    val to =
+                                                                        screensByContentKey[
+                                                                            targetState.entries
+                                                                                .last()
+                                                                                .contentKey
+                                                                                .toString(),
+                                                                        ]
+                                                                    navigationMotion.predictiveBackTransition(
+                                                                        if ((from is Screen.Artist || from is Screen.AutoPlaylist) &&
+                                                                            to != null
+                                                                        ) {
+                                                                            navigationPattern(
+                                                                                from,
+                                                                                to,
+                                                                                NavigationDirection.BACK,
+                                                                                hasContainer =
+                                                                                    navigationState.containers.sourceFor(from) != null,
+                                                                            )
+                                                                        } else {
+                                                                            null
+                                                                        },
+                                                                    )
+                                                                },
                                                             )
                                                         }
                                                     }

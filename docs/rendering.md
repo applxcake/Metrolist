@@ -14,7 +14,7 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 | Navigation | Pattern |
 | --- | --- |
-| Media card or list row to album, playlist, artist or podcast | Container transform through shared bounds. The selected source token belongs to the destination entry. |
+| Media card or list row to album, playlist, artist or podcast, including Library auto playlists | Container transform through shared bounds. The selected source token belongs to the destination entry. |
 | Artist album artwork and other album versions to album header | Existing shared artwork transform, including its changing corners and scrolling clip. |
 | Artist About card to About Artist | Existing shared photo transform. |
 | Mini player to full player | Android's existing sheet container and clipping; shared bounds on desktop and shared mobile. |
@@ -26,11 +26,15 @@ Android, desktop and the shared mobile host use one `NavSharedTransitionLayout` 
 
 `NavigationMotion` takes spatial and effects specs from the theme's `MotionScheme`. Its fade-through phases derive their duration and easing from the effects specs. `PopupVisibility` and `PopupContent` retain dialog windows and nullable payloads while the exit fade runs. Motion follows Compose's system duration scale; disabled animations remove destination and shared-container transforms.
 
-Android predictive back retains simultaneous fades with the theme's fast effects spec. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
+Desktop retains destination saveable state so returning to Library restores the selected card or row token. Artist returns use the reverse container transform when the entry has a source, otherwise the reverse X shared axis.
+
+Android predictive back retains simultaneous fades with the theme's fast effects spec. Artist and Library auto-playlist gestures use the same reverse pattern as completed pops. Library registers each source and selects it around navigation in shared code, including Liked, Downloaded, Uploaded, Cached and Top playlists. Navigation3 keeps that transform while completing or cancelling the gesture, so scrubbing has no black interval. Settings retain their existing predictive-back preview and scroll state.
 
 Subtitle layouts measure both suffix variants during lookahead and the final pass. A shared-container resize can select a different variant between passes; Sentry `METROLIST-KMP-FE` reports an unmeasured lookahead delegate on this placement path.
 
 `NavigationPatternTest` covers source-backed taps, hierarchy, top-level switches, forward/back selection and source ownership. `NavigationMotionTest` checks the non-overlapping fade-through phases for both Material motion schemes, predictive crossfades and disabled motion. On devices, check source and return geometry, rapid navigation, repeated media visits, slow image loading, RTL and disabled animations. Pause a Back gesture midway, then complete or cancel it. Check both desktop player placements and the shared mobile player. These backend tests do not verify native rendering or gesture behavior.
+
+Library New playlist and playlist Add song share a stock extended FAB. After 48 dp of downward scrolling they collapse to the plus icon. Near the final row they fade and slide out; upward scrolling shows the icon again, then restores the label after 48 dp. Short lists and the top of a list keep the label visible. Both controls retain their host's player and bottom insets. Check both directions in library grid/list views and editable playlists, including short or empty lists, search, TV focus, resizing and active playback. `FabScrollTrackerTest` covers the state changes without UI tests.
 
 The mapping follows the [Material transition patterns](https://m3.material.io/styles/motion/transitions/transition-patterns).
 

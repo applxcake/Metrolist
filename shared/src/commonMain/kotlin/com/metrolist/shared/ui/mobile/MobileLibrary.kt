@@ -4,11 +4,6 @@
 
 package com.metrolist.shared.ui.mobile
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -33,7 +28,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -58,10 +52,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
@@ -131,15 +121,14 @@ import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
+import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.libraryCover
+import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
-import com.metrolist.shared.ui.navigation.Screen
-import com.metrolist.shared.ui.navigation.containerDestination
-import com.metrolist.shared.ui.navigation.rememberNavigationContainerSource
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.playback.listState
 import com.metrolist.shared.ui.screens.LibraryContent
@@ -260,25 +249,8 @@ internal fun MobileLibrary(
         userRefreshing = false
     }
     val pullToRefreshState = rememberPullToRefreshState()
-    var showCreatePlaylist by remember { mutableStateOf(true) }
-    val createPlaylistScrollConnection =
-        remember {
-            object : NestedScrollConnection {
-                override fun onPreScroll(
-                    available: Offset,
-                    source: NestedScrollSource,
-                ): Offset {
-                    if (source == NestedScrollSource.UserInput) {
-                        when {
-                            available.y < -1f -> showCreatePlaylist = false
-                            available.y > 1f -> showCreatePlaylist = true
-                        }
-                    }
-                    return Offset.Zero
-                }
-            }
-        }
-    Box(modifier = modifier.fillMaxSize().nestedScroll(createPlaylistScrollConnection)) {
+    val libraryGridState = rememberLazyGridState()
+    Box(modifier = modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = userRefreshing,
             onRefresh = {
@@ -345,17 +317,7 @@ internal fun MobileLibrary(
                 onAutoPlaylistClick = { type ->
                     autoPlaylists.firstOrNull { it.type == type }?.let { onAutoPlaylistClick(type, it.title) }
                 },
-                itemContainer = { hiddenItem, ytItem, onClick, content ->
-                    val source =
-                        rememberNavigationContainerSource(
-                            if (ytItem ==
-                                null
-                            ) {
-                                Screen.AutoPlaylist(hiddenItem.id)
-                            } else {
-                                ytItem.containerDestination()
-                            },
-                        )
+                itemContainer = { hiddenItem, ytItem, source, onClick, content ->
                     var autoMenuExpanded by remember { mutableStateOf(false) }
                     val onMenuClick: (() -> Unit)? =
                         if (ytItem == null) {
@@ -368,7 +330,7 @@ internal fun MobileLibrary(
                             isGridView = isGridView,
                             navigationSource = source,
                             onMenuClick = onMenuClick,
-                            modifier = Modifier.combinedClickable(onClick = { source.select(onClick) }, onLongClick = onMenuClick),
+                            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onMenuClick),
                             content = content,
                         )
                         DropdownMenuPopup(expanded = autoMenuExpanded, onDismissRequest = { autoMenuExpanded = false }) {
@@ -384,24 +346,18 @@ internal fun MobileLibrary(
                         }
                     }
                 },
-                scrollState = rememberLazyGridState(),
+                scrollState = libraryGridState,
                 onPlayAlbum = onPlayAlbum,
                 modifier = Modifier.fillMaxSize(),
             )
         }
         if (onCreatePlaylist != null) {
-            AnimatedVisibility(
-                visible = showCreatePlaylist,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
+            ScrollingAddButton(
+                label = stringResource(Res.string.new_playlist),
+                onClick = onCreatePlaylist,
+                state = rememberScrollingFabState(libraryGridState),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            ) {
-                ExtendedFloatingActionButton(
-                    onClick = onCreatePlaylist,
-                    icon = { Icon(MetrolistIcons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(Res.string.new_playlist)) },
-                )
-            }
+            )
         }
     }
 }

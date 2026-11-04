@@ -1,5 +1,8 @@
 package com.metrolist.shared.ui.navigation
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.EpisodeItem
@@ -48,6 +51,50 @@ class NavigationPatternTest {
     }
 
     @Test
+    fun libraryArtistPopRetainsTheSelectedSource() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        NavigationContainerSource(Screen.Artist("artist"), "library-row", state.containers).select {
+            navigator.navigate(Screen.Artist("artist"))
+        }
+        val artist = state.currentRoute
+        assertTrue(navigator.goBack())
+        assertEquals(Screen.Library, state.currentRoute)
+        assertEquals("library-row", state.containers.sourceFor(artist))
+        assertEquals(NavigationDirection.BACK, state.containers.direction)
+        assertFalse(state.containers.topLevelSwitch)
+        assertEquals(
+            NavigationPattern.ContainerTransform,
+            navigationPattern(artist, state.currentRoute, state.containers.direction),
+        )
+    }
+
+    @Test
+    fun everyLibraryAutoPlaylistRetainsItsContainerInBothDirections() {
+        val stack = NavBackStack<NavKey>(Screen.Library)
+        val state = NavigationState(Screen.Library, mutableStateOf(Screen.Library), mapOf(Screen.Library to stack))
+        val navigator = Navigator(state)
+        for (type in listOf("liked", "downloaded", "uploaded", "cached", "top100")) {
+            val route = Screen.AutoPlaylist(type)
+            NavigationContainerSource(route, "library:$type", state.containers).select { navigator.navigate(route) }
+            val destination = state.currentRoute
+            assertEquals("library:$type", state.containers.sourceFor(destination))
+            assertFalse(state.containers.topLevelSwitch)
+            assertEquals(NavigationPattern.ContainerTransform, navigationPattern(Screen.Library, destination, NavigationDirection.FORWARD))
+            assertTrue(navigator.goBack())
+            assertEquals(NavigationPattern.ContainerTransform, navigationPattern(destination, Screen.Library, NavigationDirection.BACK))
+            assertTrue(navigator.goForward())
+            assertEquals("library:$type", state.containers.sourceFor(state.currentRoute))
+            navigator.goBack()
+            navigator.navigate(route)
+            assertNull(state.containers.sourceFor(state.currentRoute))
+            assertEquals(NavigationPattern.SharedAxisX, navigationPattern(state.currentRoute, Screen.Library, NavigationDirection.BACK))
+            navigator.goBack()
+        }
+    }
+
+    @Test
     fun aboutArtistKeepsItsPhotoTransformOnlyForTheSameArtist() {
         val artist = Screen.Artist("artist")
         val about = Screen.AboutArtist("artist", "Artist")
@@ -61,6 +108,7 @@ class NavigationPatternTest {
         listOf(
             Screen.Settings to Screen.Storage,
             Screen.Library to Screen.AutoPlaylist("liked"),
+            Screen.Library to Screen.Artist("deep-link"),
             Screen.Library to Screen.Album("deep-link"),
             Screen.Playlist("playlist") to Screen.Artist("metadata-link"),
         ).forEach { (parent, child) ->
