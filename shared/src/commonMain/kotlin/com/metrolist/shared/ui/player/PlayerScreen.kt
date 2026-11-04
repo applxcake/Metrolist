@@ -1717,8 +1717,9 @@ fun PlayerScreen(
                                             visible =
                                                 (usesCanvasThumbnail || uiState.isLyricsVisible) &&
                                                     currentSong?.displayThumbnail != null,
-                                            enter = expandHorizontally(),
-                                            exit = shrinkHorizontally(),
+                                            // Unclipped, so the artwork slides and fades in place of a crop.
+                                            enter = expandHorizontally(clip = false) + fadeIn(),
+                                            exit = shrinkHorizontally(clip = false) + fadeOut(),
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 if (usesFullscreenThumbnail) {
