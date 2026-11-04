@@ -8,8 +8,6 @@ package com.metrolist.android.ui.screens
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
@@ -17,14 +15,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -160,13 +156,8 @@ fun ArtistScreenHost(
     }
 
     val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val appBarThreshold = with(density) { 60.dp.roundToPx() } + WindowInsets.statusBars.getTop(density)
-    val headerVisible by remember(listState, appBarThreshold) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < appBarThreshold
-        }
-    }
+    var appBarVisible by remember { mutableStateOf(false) }
+    val headerVisible = !appBarVisible
     val hasHeaderImage = displayArtist?.let { !it.banner.isNullOrBlank() || !it.thumbnail.isNullOrBlank() } == true
     val view = LocalView.current
     LifecycleResumeEffect(view, headerVisible, hasHeaderImage) {
@@ -269,6 +260,7 @@ fun ArtistScreenHost(
                 ?.takeIf { Settings.shared.enableAppleMusicArtistVideos && artworkAllowedOnNetwork }
                 ?.let { url -> { modifier -> AnimatedCoverVideo(url = url, modifier = modifier) } },
         contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+        onAppBarVisibleChange = { appBarVisible = it },
         overlay = {
             PopupContent(selectedMenuArtist) { artist ->
                 ArtistMenu(
