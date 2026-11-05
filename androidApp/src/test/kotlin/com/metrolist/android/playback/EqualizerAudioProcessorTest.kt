@@ -31,6 +31,32 @@ class EqualizerAudioProcessorTest {
     }
 
     @Test
+    fun formatChangesUpdateDiagnosticsAndKeepPcmAudible() {
+        val processor = EqualizerAudioProcessor(outputBoostDb = { 0f }, activeProfile = { null })
+        for ((rate, channels) in listOf(48_000 to 2, 44_100 to 1, 48_000 to 2)) {
+            processor.configure(AudioProcessor.AudioFormat(rate, channels, C.ENCODING_PCM_16BIT))
+            processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+            val input =
+                ByteBuffer.allocateDirect(channels * 2).order(ByteOrder.nativeOrder()).apply {
+                    repeat(channels) { putShort(1_000) }
+                    flip()
+                }
+            processor.queueInput(input)
+            val output = processor.output
+            repeat(channels) { assertEquals(1_000.toShort(), output.short) }
+            assertEquals(rate.toString(), processor.diagnosticDetails()["eqSampleRate"])
+            assertEquals(channels.toString(), processor.diagnosticDetails()["eqChannels"])
+        }
+        processor.reset()
+        assertEquals("0.0", processor.diagnosticDetails()["eqGainReductionDb"])
+        assertEquals(
+            AudioProcessor.AudioFormat.NOT_SET.sampleRate
+                .toString(),
+            processor.diagnosticDetails()["eqSampleRate"],
+        )
+    }
+
+    @Test
     fun floatPcmBypassesProcessor() {
         val processor = EqualizerAudioProcessor(outputBoostDb = { 0f }, activeProfile = { null })
         processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))

@@ -25,7 +25,20 @@ internal class EqualizerAudioProcessor(
     private var equalizer: ParametricEqualizer? = null
     private var samples = ShortArray(0)
 
+    @Volatile private var configuredFormat = AudioProcessor.AudioFormat.NOT_SET
+
+    @Volatile private var gainReductionDb = 0f
+
+    fun diagnosticDetails(): Map<String, String> =
+        mapOf(
+            "eqSampleRate" to configuredFormat.sampleRate.toString(),
+            "eqChannels" to configuredFormat.channelCount.toString(),
+            "eqEncoding" to configuredFormat.encoding.toString(),
+            "eqGainReductionDb" to gainReductionDb.toString(),
+        )
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        configuredFormat = inputAudioFormat
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
         equalizer = ParametricEqualizer(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
         return inputAudioFormat
@@ -47,6 +60,7 @@ internal class EqualizerAudioProcessor(
         if (eq != null) {
             eq.processPcm16(samples, count, boostDb)
         }
+        gainReductionDb = eq?.gainReductionDb?.toFloat() ?: 0f
         AudioSpectrumMeter.accept(
             samples,
             count,
@@ -65,5 +79,7 @@ internal class EqualizerAudioProcessor(
 
     override fun onReset() {
         equalizer = null
+        configuredFormat = AudioProcessor.AudioFormat.NOT_SET
+        gainReductionDb = 0f
     }
 }

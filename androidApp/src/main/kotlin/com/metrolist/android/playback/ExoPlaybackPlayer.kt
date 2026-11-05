@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -337,7 +338,16 @@ class ExoPlaybackPlayer(
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
     ): ExoPlayer {
         val normalization = NormalizationAudioProcessor { it.normalizationGain() }
-        val silence = SilenceSkippingSupport(context, normalization)
+        lateinit var createdPlayer: ExoPlayer
+        val silence =
+            SilenceSkippingSupport(context, normalization, onAudioOutputEvent = { event, details ->
+                scope.launch {
+                    recordPlaybackState(
+                        "Android audio output $event.",
+                        outputDiagnosticDetails(createdPlayer) + details,
+                    )
+                }
+            })
         silence.renderersFactory.setEnableAudioOutputPlaybackParameters(Settings.shared.audioTrackPlaybackParams)
         return ExoPlayer
             .Builder(context)
@@ -347,6 +357,7 @@ class ExoPlaybackPlayer(
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
             .apply {
+                createdPlayer = this
                 setHandleAudioBecomingNoisy(true)
                 normalizationProcessors[this] = normalization
                 silenceSupport[this] = silence
@@ -2830,6 +2841,14 @@ class ExoPlaybackPlayer(
     private fun playbackStateDetails(): Map<String, String> =
         mapOf(
             "playbackInstanceId" to currentInstance.toString(),
+            "playerId" to playerId(),
+            "audioSessionId" to exo.audioSessionId.toString(),
+            "playerVolume" to exo.volume.toString(),
+            "userVolume" to _volume.value.toString(),
+            "audioOutputEnabled" to audioOutputEnabled.toString(),
+            "transitionGain" to transitionGain.toString(),
+            "sleepTimerGain" to sleepTimerGain.toString(),
+            "preferredAudioDevice" to preferredAudioDevice.diagnosticId(),
             "playerState" to playbackStateName(exo.playbackState),
             "playWhenReady" to exo.playWhenReady.toString(),
             "isPlaying" to exo.isPlaying.toString(),
@@ -2847,10 +2866,54 @@ class ExoPlaybackPlayer(
             "normalizationGain" to normalizationProcessors[exo]?.normalizationGain.toString(),
             "audioTrackPlaybackParams" to Settings.shared.audioTrackPlaybackParams.toString(),
             "progressStalledMs" to progressWatchdog.stalledForMs(SystemClock.elapsedRealtime()).toString(),
+            "nextPlayerId" to nextPlayer?.let { Integer.toHexString(System.identityHashCode(it)) }.toString(),
+            "nextAudioSessionId" to nextPlayer?.audioSessionId.toString(),
+            "nextPlayerVolume" to nextPlayer?.volume.toString(),
+            "nextTransitionGain" to nextTransitionGain.toString(),
+            "nextNormalizationGain" to nextPlayer?.let { normalizationProcessors[it]?.normalizationGain }.toString(),
+            "nextStarted" to nextStarted.toString(),
+            "nextHeldAtStart" to nextHeldAtStart.toString(),
             "nextPlaying" to (nextPlayer?.isPlaying == true).toString(),
             "nextWantsPlayback" to (nextPlayer?.playWhenReady == true).toString(),
             "screenInteractive" to powerManager.isInteractive.toString(),
-        ) + silenceSupport[exo]?.positionDiagnostics.orEmpty()
+        ) + silenceSupport[exo]?.audioDiagnosticDetails().orEmpty()
+
+    private fun outputDiagnosticDetails(player: ExoPlayer): Map<String, String> =
+        buildMap {
+            putAll(silenceSupport[player]?.audioDiagnosticDetails().orEmpty())
+            put("outputPlayerId", Integer.toHexString(System.identityHashCode(player)))
+            put("outputPlayerVolume", player.volume.toString())
+            put("outputPlayerWantsPlayback", player.playWhenReady.toString())
+            put("outputPlayerSuppressionReason", player.playbackSuppressionReason.toString())
+            put("outputNormalizationGain", normalizationProcessors[player]?.normalizationGain.toString())
+            put(
+                "outputPlayerRole",
+                if (player === exo) {
+                    "primary"
+                } else if (player === nextPlayer) {
+                    "next"
+                } else {
+                    "candidate_or_retired"
+                },
+            )
+            val equalizer = EqualizerProfiles.configuration
+            put("metroEqEnabled", (equalizer.profile != null).toString())
+            put("metroEqPreampDb", equalizer.preampDb.toString())
+            put("appSessionEffects", "none; MetroEQ and normalization process PCM")
+            put("externalSessionEffects", "requires AudioFlinger dump")
+            try {
+                val manager = context.getSystemService(AudioManager::class.java)
+                put("audioMode", manager.mode.toString())
+                put("musicStreamVolume", manager.getStreamVolume(AudioManager.STREAM_MUSIC).toString())
+                put("musicStreamMuted", manager.isStreamMute(AudioManager.STREAM_MUSIC).toString())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
+                    put("spatializerEnabled", manager.spatializer.isEnabled.toString())
+                    put("spatializerAvailable", manager.spatializer.isAvailable.toString())
+                }
+            } catch (error: RuntimeException) {
+                put("audioManagerDiagnosticsError", error.javaClass.simpleName)
+            }
+        }
 
     private fun recordPlaybackState(
         message: String,

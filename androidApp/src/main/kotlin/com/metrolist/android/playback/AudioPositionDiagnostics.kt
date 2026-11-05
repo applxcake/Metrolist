@@ -19,11 +19,15 @@ internal class AudioPositionDiagnostics {
     @SuppressLint("PrivateApi")
     private val latencyMethod = runCatching { AudioTrack::class.java.getMethod("getLatency") }.getOrNull()
 
-    fun wrap(provider: AudioOutputProvider): AudioOutputProvider =
+    fun wrap(
+        provider: AudioOutputProvider,
+        onOutputEvent: ((String, Map<String, String>) -> Unit)? = null,
+    ): AudioOutputProvider =
         object : ForwardingAudioOutputProvider(provider) {
             override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
-                val output = super.getAudioOutput(config)
-                val track = (output as? AudioTrackAudioOutput)?.audioTrack ?: return output
+                val platformOutput = super.getAudioOutput(config)
+                val track = (platformOutput as? AudioTrackAudioOutput)?.audioTrack ?: return platformOutput
+                val output = onOutputEvent?.let { DiagnosticAudioOutput(platformOutput, config, it) } ?: platformOutput
                 details = emptyMap()
                 return object : ForwardingAudioOutput(output) {
                     private var lastSampleNs = Long.MIN_VALUE

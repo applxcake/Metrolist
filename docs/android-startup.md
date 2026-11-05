@@ -59,6 +59,45 @@ Playback event exports include foreground changes, primary and preloaded playbac
 
 AudioTrack initialization and release records include the actual offload mode, encoding and buffer size. State records also include offload sleep, normalization gain and the progress watchdog's elapsed stall time. Requested offload alone does not establish that the device used it. A brief buffering state does not trigger recovery unless position stops advancing for twelve seconds.
 
+### Silent output diagnostics
+
+Position changes do not establish audible output. AudioTrack replacement can retain the audio session, preferred device and output thread. Process death clears more state than a seek or track replacement. Do not infer a system-wide Bluetooth failure from one app's silence.
+
+The Android audio output probe samples the raw AudioTrack playback head and routed device once per second. It counts bytes that the output accepted, including partial writes, and measures PCM16 peaks without changing the buffer. It logs `playback_head_stalled` after two seconds with queued frames and no head movement, or `zero_pcm` after two seconds of exact-zero PCM while playback is requested and output volume is positive. It records the matching `_cleared` event when a signal disappears during requested playback. These signals request diagnostics only. Source silence can produce `zero_pcm`; neither signal starts a recovery. Pauses and flushes reset stall tracking. Encoded offload is not interpreted as PCM.
+
+Output creation, play, pause, flush, release and sampled route changes log an output identity, session, preferred/routed device IDs and types, usage/content type, performance mode, sample rate, encoding, accepted frame count, raw playback head, underruns and applied output volume. Ordinary player events, including the existing five-second position samples, include the latest output sample and its elapsed-realtime timestamp. Player records include primary/next identities, sessions, normalization, user volume, sleep and transition gains, and preload state. Output events add AudioManager mode, stream mute/volume, spatializer availability and MetroEQ format, preamp and limiter gain reduction. Compare event and sample timestamps, especially for paused preloads. The probe uses Media3's [AudioTrack output access](https://github.com/androidx/media/blob/1.12.0-alpha02/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/audio/AudioTrackAudioOutput.java) and does not change routing or processing.
+
+MetroEQ and normalization process PCM; the app does not create session-attached Android effects. External equalizers and vendor effects require an AudioFlinger dump to establish the actual session chain, enable/suspend state and gain. A spatializer reported enabled by AudioManager does not prove that a particular track uses its output. Public app APIs do not expose the AudioFlinger output handle or all external session effects.
+
+For silence with advancing nonzero PCM and playback head, the probe cannot detect endpoint audibility. Export the playback log before killing the app, and record the audible onset and every attempted recovery with timestamps. Capture repeated AudioFlinger, policy and Bluetooth snapshots to compare the app's track/session, effect chain, output handle, route and streaming state. Preserve the first silent state before pausing, seeking or changing the route.
+
+The following read-only commands are for the maintainer. Start logcat before reproduction, then run the second block as soon as sound disappears. Use the installed package name and one chosen serial. Keep captures private until credentials and personal data have been removed.
+
+```bash
+serial=DEVICE_SERIAL
+capture_dir="sound-stop-$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$capture_dir"
+adb -s "$serial" logcat -b all -v threadtime > "$capture_dir/logcat.txt"
+```
+
+In a second terminal with the same `serial` and `capture_dir`:
+
+```bash
+date -Ins > "$capture_dir/audible-onset-host.txt"
+adb -s "$serial" shell date > "$capture_dir/audible-onset-device.txt"
+adb -s "$serial" shell pidof com.metrolist.music.kmp > "$capture_dir/pids.txt"
+for sample in 1 2 3; do
+    adb -s "$serial" shell 'date; cat /proc/uptime; dumpsys media_session' > "$capture_dir/media-session-$sample.txt"
+    adb -s "$serial" shell 'date; dumpsys media.audio_flinger' > "$capture_dir/flinger-$sample.txt"
+    adb -s "$serial" shell 'date; dumpsys media.audio_policy' > "$capture_dir/policy-$sample.txt"
+    adb -s "$serial" shell 'date; dumpsys audio' > "$capture_dir/audio-$sample.txt"
+    adb -s "$serial" shell 'date; dumpsys bluetooth_manager' > "$capture_dir/bt-$sample.txt"
+    sleep 3
+done
+```
+
+Stop logcat with Ctrl-C after exporting the app log. Record any pause, seek, route change, app kill or spontaneous recovery separately, then repeat the snapshots. A new session or player recovery needs evidence that it repairs the detected failure; a timer alone does not justify it.
+
 For issue #1005, compare the same downloaded track in the background with flat MetroEQ at unity gain, then with MetroEQ enabled and a non-flat band to require PCM. Export a log after each freeze and record the audible gap time. Hardware audio processing controls speed and pitch through AudioTrack, not compressed offload, so toggling it does not isolate offload. Retain the screen-off power checks below when comparing the paths; do not disable offload globally from this report alone.
 
 ### Screen-off playback verification

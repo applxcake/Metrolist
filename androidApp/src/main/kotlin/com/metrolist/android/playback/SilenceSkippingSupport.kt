@@ -42,24 +42,47 @@ private const val MUSIC_SILENCE_THRESHOLD_DB = -50.0
 internal class SilenceSkippingSupport(
     context: Context,
     vararg extraProcessors: AudioProcessor,
+    onAudioOutputEvent: ((String, Map<String, String>) -> Unit)? = null,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val detector = SilenceDetectorAudioProcessor()
     private val audioPositionDiagnostics = AudioPositionDiagnostics()
     val positionDiagnostics: Map<String, String> get() = audioPositionDiagnostics.details
+
+    @Volatile private var equalizer: EqualizerAudioProcessor? = null
+
+    @Volatile
+    var audioOutputDetails: Map<String, String> = emptyMap()
+        private set
+
+    fun audioDiagnosticDetails(): Map<String, String> = positionDiagnostics + audioOutputDetails + equalizer?.diagnosticDetails().orEmpty()
+
     val renderersFactory =
         object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
-            ): AudioSink =
-                pitchSafeAudioSink(
+            ): AudioSink {
+                val equalizer = EqualizerAudioProcessor().also { this@SilenceSkippingSupport.equalizer = it }
+                return pitchSafeAudioSink(
                     context,
                     enableAudioOutputPlaybackParams,
-                    musicAudioProcessorChain(EqualizerAudioProcessor(), *extraProcessors, detector),
-                    outputProvider = { audioPositionDiagnostics.wrap(AudioTrackAudioOutputProvider.Builder(context).build()) },
+                    musicAudioProcessorChain(equalizer, *extraProcessors, detector),
+                    outputProvider = {
+                        audioPositionDiagnostics.wrap(
+                            AudioTrackAudioOutputProvider.Builder(context).build(),
+                            onOutputEvent =
+                                onAudioOutputEvent?.let { callback ->
+                                    { event, details ->
+                                        audioOutputDetails = details
+                                        if (event != "sample") callback(event, details)
+                                    }
+                                },
+                        )
+                    },
                 )
+            }
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 
     fun attach(player: ExoPlayer) {
