@@ -110,7 +110,7 @@ class MusicAudioSinkTest {
                         override fun getAudioOutput(config: AudioOutputProvider.OutputConfig): AudioOutput {
                             outputModes += config.usePlaybackParameters
                             hardwareParameters = PlaybackParameters.DEFAULT
-                            return output
+                            return DiagnosticAudioOutput(output, config, { _, _ -> })
                         }
                     }
                 },
