@@ -1,7 +1,8 @@
 package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModelStore
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -44,7 +45,13 @@ class PlaylistReorderTest {
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+            val db =
+                Room
+                    .inMemoryDatabaseBuilder(
+                        RuntimeEnvironment.getApplication(),
+                        MusicDatabase::class.java,
+                    ).setDriver(AndroidSQLiteDriver())
+                    .build()
             val store = ViewModelStore()
             try {
                 val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)
@@ -101,7 +108,13 @@ class PlaylistReorderTest {
         runTest {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+            val db =
+                Room
+                    .inMemoryDatabaseBuilder(
+                        RuntimeEnvironment.getApplication(),
+                        MusicDatabase::class.java,
+                    ).setDriver(AndroidSQLiteDriver())
+                    .build()
             val store = ViewModelStore()
             try {
                 val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)
@@ -158,7 +171,13 @@ class PlaylistReorderTest {
             for (mode in listOf("local", "remote", "failure")) {
                 Settings.replaceSharedForTest(Settings(MapSettings()))
                 Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-                val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+                val db =
+                    Room
+                        .inMemoryDatabaseBuilder(
+                            RuntimeEnvironment.getApplication(),
+                            MusicDatabase::class.java,
+                        ).setDriver(AndroidSQLiteDriver())
+                        .build()
                 val store = ViewModelStore()
                 try {
                     val playlist = PlaylistEntity(id = "LPtest", name = "Test", isLocal = true)

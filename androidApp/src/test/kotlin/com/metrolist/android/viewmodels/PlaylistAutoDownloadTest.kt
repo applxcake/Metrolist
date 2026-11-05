@@ -1,7 +1,9 @@
 package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModelStore
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.metrolist.android.db.executeTestSql
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
@@ -71,7 +73,7 @@ class PlaylistAutoDownloadTest {
     fun failedBookmarkDoesNotDownloadOrPublishALike() =
         withPlaylist { model, database ->
             Settings.shared.autoDownloadOnLike = true
-            database.openHelper.writableDatabase.execSQL(
+            database.executeTestSql(
                 "CREATE TRIGGER reject_bookmark BEFORE UPDATE ON playlist BEGIN SELECT RAISE(ABORT, 'rejected'); END",
             )
             var downloaded = false
@@ -132,7 +134,7 @@ class PlaylistAutoDownloadTest {
             setResourceReaderAndroidContext(context)
             Settings.replaceSharedForTest(Settings(MapSettings()))
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val store = ViewModelStore()
             try {
                 database.dao().insert(PlaylistEntity(id = "LPtest", name = "Test", isLocal = true, bookmarkedAt = null))

@@ -3,7 +3,7 @@
 package com.metrolist.shared.playback
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.room.Room
+import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.extraction.AudioQuality

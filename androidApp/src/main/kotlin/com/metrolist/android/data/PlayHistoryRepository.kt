@@ -1,8 +1,7 @@
 package com.metrolist.android.data
 
-import android.database.Cursor
-import androidx.room.withTransaction
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room3.useReaderConnection
+import androidx.sqlite.SQLiteStatement
 import com.metrolist.shared.db.HISTORY_SNAPSHOT_ARTIST_MATCH_SQL
 import com.metrolist.shared.db.HistoryCursor
 import com.metrolist.shared.db.MusicDatabase
@@ -23,6 +22,7 @@ import com.metrolist.shared.db.updateHistoryEntry
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.visibleHistoryIds
 import com.metrolist.shared.db.visibleHistoryPage
+import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.HistorySortMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
@@ -97,8 +97,6 @@ class PlayHistoryRepository(
     private val database: MusicDatabase,
     private val dao: DatabaseDao,
 ) {
-    private fun db(): SupportSQLiteDatabase = database.openHelper.writableDatabase
-
     private data class SqlFilter(
         val sql: String,
         val args: List<Any?> = emptyList(),
@@ -267,7 +265,7 @@ class PlayHistoryRepository(
                WHERE e.timestamp >= ? AND e.timestamp <= ? ${filter.sql}
                ORDER BY e.timestamp DESC, e.remoteOrder DESC, e.id DESC LIMIT ?""",
                 (listOf<Any?>(sinceMs, untilMs) + filter.args + limit).toTypedArray(),
-            ) { c -> buildList { while (c.moveToNext()) add(cursorToEntry(c)) } }
+            ) { c -> buildList { while (c.step()) add(cursorToEntry(c)) } }
         }
 
     suspend fun getScrobblesPerDay(
@@ -293,7 +291,7 @@ class PlayHistoryRepository(
         playTimeMs: Long,
     ) = withContext(Dispatchers.IO) {
         if (song.id.isBlank()) return@withContext
-        database.withTransaction {
+        database.withDatabaseTransaction {
             dao.upsertHistorySong(song)
             dao.incrementTotalPlayTime(song.id, playTimeMs)
             dao.insert(
@@ -357,36 +355,46 @@ class PlayHistoryRepository(
 
     suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) { database.syncYouTubeHistory(::parseRemoteDate) }
 
-    private fun <T> query(
+    private suspend fun <T> query(
         sql: String,
         args: Array<out Any?>,
-        block: (Cursor) -> T,
-    ): T {
-        val cursor = db().query(sql, args)
-        return cursor.use { block(it) }
-    }
+        block: (SQLiteStatement) -> T,
+    ): T =
+        database.useReaderConnection { connection ->
+            connection.usePrepared(sql) { statement ->
+                args.forEachIndexed { index, value ->
+                    when (value) {
+                        null -> statement.bindNull(index + 1)
+                        is String -> statement.bindText(index + 1, value)
+                        is Number -> statement.bindLong(index + 1, value.toLong())
+                        else -> error("Unsupported history query argument")
+                    }
+                }
+                block(statement)
+            }
+        }
 
-    private fun queryInt(sql: String): Int = query(sql, emptyArray<Any?>()) { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+    private suspend fun queryInt(sql: String): Int = query(sql, emptyArray<Any?>()) { c -> if (c.step()) c.getInt(0) else 0 }
 
-    private fun queryLong(sql: String): Long = query(sql, emptyArray<Any?>()) { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+    private suspend fun queryLong(sql: String): Long = query(sql, emptyArray<Any?>()) { c -> if (c.step()) c.getLong(0) else 0L }
 
-    private fun cursorToEntry(c: Cursor): HistoryEntry {
-        val songId = c.getString(1)
+    private fun cursorToEntry(c: SQLiteStatement): HistoryEntry {
+        val songId = c.nullableText(1)
         val hasSnapshot = !c.isNull(11)
         return HistoryEntry(
             id = c.getLong(0),
-            songId = songId,
-            title = if (hasSnapshot) c.getString(12) else c.getString(2) ?: "",
-            artists = if (hasSnapshot) c.getString(13) else c.getString(18).orEmpty(),
-            album = c.getString(if (hasSnapshot) 14 else 3),
+            songId = requireNotNull(songId),
+            title = if (hasSnapshot) c.getText(12) else c.nullableText(2) ?: "",
+            artists = if (hasSnapshot) c.getText(13) else c.nullableText(18).orEmpty(),
+            album = c.nullableText(if (hasSnapshot) 14 else 3),
             duration = if (hasSnapshot) c.getLong(15).takeUnless { c.isNull(15) } else c.getLong(5).takeIf { it >= 0 },
-            thumbnailUrl = c.getString(if (hasSnapshot) 16 else 4),
+            thumbnailUrl = c.nullableText(if (hasSnapshot) 16 else 4),
             playTimeMs = c.getLong(6).takeIf { c.getInt(10) != 0 },
             playedAt = c.getLong(7),
-            source = c.getString(8) ?: "LOCAL",
-            remoteDateLabel = c.getString(19),
+            source = c.nullableText(8) ?: "LOCAL",
+            remoteDateLabel = c.nullableText(19),
             remoteOrder = c.getInt(20),
-            remoteFeedbackToken = if (hasSnapshot) c.getString(17) ?: c.getString(9) else c.getString(9),
+            remoteFeedbackToken = if (hasSnapshot) c.nullableText(17) ?: c.nullableText(9) else c.nullableText(9),
         )
     }
 
@@ -396,13 +404,15 @@ class PlayHistoryRepository(
         contentLanguage: String,
     ): RemoteHistoryDate? = parseHistoryDate(playedText, now, Locale.forLanguageTag(contentLanguage))
 
-    private fun queryInt(
+    private suspend fun queryInt(
         sql: String,
         args: Array<out Any?>,
-    ): Int = query(sql, args) { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+    ): Int = query(sql, args) { c -> if (c.step()) c.getInt(0) else 0 }
 
-    private fun queryLong(
+    private suspend fun queryLong(
         sql: String,
         args: Array<out Any?>,
-    ): Long? = query(sql, args) { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    ): Long? = query(sql, args) { c -> if (c.step()) c.getLong(0) else null }
 }
+
+private fun SQLiteStatement.nullableText(index: Int): String? = if (isNull(index)) null else getText(index)

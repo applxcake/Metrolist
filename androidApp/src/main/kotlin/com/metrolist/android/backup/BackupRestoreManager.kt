@@ -13,7 +13,9 @@ import android.os.Build
 import android.os.Process
 import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.room3.exclusiveTransaction
+import androidx.room3.useReaderConnection
+import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.backup.BACKUP_DATABASE_ENTRY
 import com.metrolist.shared.backup.BACKUP_MANIFEST_ENTRY
@@ -90,6 +92,46 @@ internal fun createFrameworkDatabaseSnapshot(
     }
 }
 
+internal suspend fun MusicDatabase.createRoomDatabaseSnapshot(
+    source: File,
+    destination: File,
+) {
+    check(source.canonicalFile != destination.canonicalFile) { "Database snapshot must not replace its source" }
+    check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
+    useReaderConnection { connection ->
+        connection.usePrepared("PRAGMA database_list") { statement ->
+            check(statement.step() && File(statement.getText(2)).canonicalFile == source.canonicalFile) {
+                "Unexpected database snapshot source"
+            }
+        }
+    }
+    val destinationWal = File("${destination.path}-wal")
+    destination.delete()
+    destinationWal.delete()
+    File("${destination.path}-shm").delete()
+    try {
+        useWriterConnection<Unit> { connection ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                connection.usePrepared("VACUUM main INTO '${destination.canonicalPath.sqliteLiteral()}'") { it.step() }
+            } else {
+                // The write lock keeps the main file and WAL at one committed state until both copies finish.
+                connection.exclusiveTransaction {
+                    source.copyTo(destination, overwrite = true)
+                    val sourceWal = File("${source.path}-wal")
+                    if (sourceWal.isFile) sourceWal.copyTo(destinationWal, overwrite = true)
+                }
+            }
+        }
+        AndroidSQLiteDriver().open(destination.path).use(::checkpointBackupDatabase)
+    } catch (error: Throwable) {
+        destination.delete()
+        throw error
+    } finally {
+        destinationWal.delete()
+        File("${destination.path}-shm").delete()
+    }
+}
+
 private fun String.sqliteLiteral(): String = replace("'", "''")
 
 class BackupRestoreManager(
@@ -100,7 +142,8 @@ class BackupRestoreManager(
         withContext(Dispatchers.IO) {
             runCatching {
                 Settings.shared.flush()
-                val databasePath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
+                database.useReaderConnection { }
+                val databasePath = context.getDatabasePath(BACKUP_DATABASE_ENTRY).path
                 val snapshot = File(context.cacheDir, "backup-$BACKUP_DATABASE_ENTRY").canonicalFile
                 val archive = File(context.cacheDir, "metrolist-backup.zip.tmp").canonicalFile
                 check(snapshot.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create backup directory" }
@@ -154,8 +197,9 @@ class BackupRestoreManager(
 
             runCatching {
                 try {
-                    val currentDbPath = database.openHelper.writableDatabase.path ?: error("Database path unavailable")
-                    val currentDbVersion = database.openHelper.writableDatabase.version
+                    database.useReaderConnection { }
+                    val currentDbPath = context.getDatabasePath(BACKUP_DATABASE_ENTRY).path
+                    val currentDbVersion = DATABASE_VERSION
 
                     stagedDb.delete()
                     stagedWal.delete()
@@ -314,53 +358,12 @@ class BackupRestoreManager(
             }
         }
 
-    private fun createDatabaseSnapshot(
+    private suspend fun createDatabaseSnapshot(
         source: File,
         destination: File,
     ) {
-        val writableDatabase = database.openHelper.writableDatabase
-        val openPath = writableDatabase.path ?: error("Database path unavailable")
-        check(File(openPath).canonicalFile == source.canonicalFile) { "Unexpected database snapshot source" }
-        check(source.canonicalFile != destination.canonicalFile) { "Database snapshot must not replace its source" }
-        check(destination.parentFile?.let { it.mkdirs() || it.isDirectory } != false) { "Could not create snapshot directory" }
-        destination.delete()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            writableDatabase.execSQL("VACUUM main INTO '${destination.canonicalPath.sqliteLiteral()}'")
-        } else {
-            copyLockedDatabaseSnapshot(writableDatabase, source, destination)
-        }
+        database.createRoomDatabaseSnapshot(source, destination)
         readDatabaseVersion(destination)
-    }
-
-    private fun copyLockedDatabaseSnapshot(
-        writableDatabase: SupportSQLiteDatabase,
-        source: File,
-        destination: File,
-    ) {
-        val wasWriteAheadLoggingEnabled =
-            writableDatabase.query("PRAGMA journal_mode").use { cursor ->
-                check(cursor.moveToFirst()) { "Could not read database journal mode" }
-                cursor.getString(0).equals("wal", ignoreCase = true)
-            }
-        writableDatabase.disableWriteAheadLogging()
-        try {
-            writableDatabase.query("PRAGMA journal_mode").use { cursor ->
-                check(cursor.moveToFirst() && !cursor.getString(0).equals("wal", ignoreCase = true)) {
-                    "Could not disable write-ahead logging for snapshot"
-                }
-            }
-            writableDatabase.beginTransaction()
-            try {
-                source.copyTo(destination, overwrite = true)
-                writableDatabase.setTransactionSuccessful()
-            } finally {
-                writableDatabase.endTransaction()
-            }
-        } finally {
-            if (wasWriteAheadLoggingEnabled) {
-                check(writableDatabase.enableWriteAheadLogging()) { "Could not restore write-ahead logging" }
-            }
-        }
     }
 
     private fun java.io.InputStream.copyTo(
@@ -408,7 +411,7 @@ class BackupRestoreManager(
         }
     }
 
-    internal fun convertLegacyDatabase(
+    internal suspend fun convertLegacyDatabase(
         legacy: File,
         current: File,
     ) {

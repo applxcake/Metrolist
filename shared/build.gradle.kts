@@ -5,6 +5,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -225,6 +226,51 @@ tasks.named("check") {
     dependsOn(verifyKuromojiPackaging, verifyIosKuromojiPackaging)
 }
 
+abstract class GenerateRoomMigrationTestSchemas : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val schemaDirectory: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val output = outputDirectory.file("com/metrolist/shared/db/HistoricalRoomSchemas.kt").get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(
+            buildString {
+                appendLine("package com.metrolist.shared.db")
+                appendLine("import kotlin.io.encoding.Base64")
+                appendLine("internal fun historicalRoomSchema(version: Int): String = when (version) {")
+                schemaDirectory
+                    .get()
+                    .asFile
+                    .listFiles()
+                    .orEmpty()
+                    .filter { it.extension == "json" }
+                    .sortedBy { it.nameWithoutExtension.toInt() }
+                    .forEach { schema ->
+                        val encoded = Base64.getEncoder().encodeToString(schema.readLines().joinToString("") { it.trim() }.toByteArray())
+                        appendLine("${schema.nameWithoutExtension} -> Base64.decode(\"$encoded\").decodeToString()")
+                    }
+                appendLine("else -> error(\"No exported Room schema for version \" + version)")
+                appendLine("}")
+            },
+        )
+    }
+}
+
+val generateRoomMigrationTestSchemas =
+    tasks.register<GenerateRoomMigrationTestSchemas>("generateRoomMigrationTestSchemas") {
+        schemaDirectory.set(layout.projectDirectory.dir("schemas/com.metrolist.shared.db.MusicDatabase"))
+        outputDirectory.set(layout.buildDirectory.dir("generated/source/roomMigrationTest/kotlin"))
+    }
+
+tasks.matching { it.name == "lintAnalyzeAndroidHostTest" || it.name == "generateAndroidHostTestLintModel" }.configureEach {
+    dependsOn(generateRoomMigrationTestSchemas)
+}
+
 val appVersion = providers.gradleProperty("appVersion").get()
 val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
 val bundledLanguageTags =
@@ -347,6 +393,7 @@ kotlin {
             }
         }
         getByName("commonTest") {
+            kotlin.srcDir(generateRoomMigrationTestSchemas)
             dependencies {
                 implementation(kotlin("test"))
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinxCoroutines.get()}")

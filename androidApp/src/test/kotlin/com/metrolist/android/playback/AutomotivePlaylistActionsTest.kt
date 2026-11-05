@@ -4,7 +4,8 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.android.R
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
@@ -155,7 +156,7 @@ class AutomotivePlaylistActionsTest {
         block: suspend (MusicDatabase, YouTubeRepository) -> Unit,
     ) = runBlocking {
         Settings.replaceSharedForTest(Settings(MapSettings()))
-        val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+        val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
         val client = HttpClient(engine) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
         val innerTube = InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test-session" }
         try {

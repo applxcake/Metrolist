@@ -1,7 +1,8 @@
 package com.metrolist.android.playback
 
 import androidx.media3.common.Player
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SearchResultPage
@@ -39,7 +40,13 @@ class StartupShufflePersistenceTest {
         Settings.shared.persistentQueue = false
         Settings.shared.rememberShuffleAndRepeat = true
         Settings.shared.persistentShuffleAcrossQueues = true
-        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MusicDatabase::class.java).build()
+        database =
+            Room
+                .inMemoryDatabaseBuilder(
+                    RuntimeEnvironment.getApplication(),
+                    MusicDatabase::class.java,
+                ).setDriver(AndroidSQLiteDriver())
+                .build()
     }
 
     @After

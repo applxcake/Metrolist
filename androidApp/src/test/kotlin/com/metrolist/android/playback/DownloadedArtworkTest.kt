@@ -4,7 +4,8 @@ import android.content.pm.ProviderInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
@@ -61,7 +62,7 @@ class DownloadedArtworkTest {
     fun setUp() {
         Settings.replaceSharedForTest(Settings(MapSettings()))
         Settings.shared.maxImageCacheSize = 0
-        database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+        database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
         loader =
             ImageLoader
                 .Builder(context)

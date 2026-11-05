@@ -585,38 +585,39 @@ class LyricsPersistenceTest {
         }
 
     @Test
-    fun migrationCopiesLegacySongOffset() {
-        val path = Files.createTempFile("metrolist-lyrics-migration", ".db")
-        try {
-            val connection = JdbcSQLiteDriver().open(path.toString())
-            connection.prepare("CREATE TABLE song (id TEXT NOT NULL PRIMARY KEY, lyricsOffset INTEGER NOT NULL DEFAULT 0)").use {
-                assertFalse(it.step())
-            }
-            connection.prepare("CREATE TABLE lyrics (id TEXT NOT NULL PRIMARY KEY, lyrics TEXT NOT NULL)").use {
-                assertFalse(it.step())
-            }
-            connection.prepare("CREATE TABLE speed_dial (id TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL)").use {
-                assertFalse(it.step())
-            }
-            connection.prepare("INSERT INTO song(id, lyricsOffset) VALUES ('video', 425)").use { assertFalse(it.step()) }
-            connection.prepare("INSERT INTO lyrics(id, lyrics) VALUES ('video', 'lyrics')").use { assertFalse(it.step()) }
-            connection.prepare("INSERT INTO speed_dial(id, type) VALUES ('MPSPpodcast', 'PLAYLIST')").use { assertFalse(it.step()) }
+    fun migrationCopiesLegacySongOffset() =
+        runBlocking {
+            val path = Files.createTempFile("metrolist-lyrics-migration", ".db")
+            try {
+                val connection = JdbcSQLiteDriver().open(path.toString())
+                connection.prepare("CREATE TABLE song (id TEXT NOT NULL PRIMARY KEY, lyricsOffset INTEGER NOT NULL DEFAULT 0)").use {
+                    assertFalse(it.step())
+                }
+                connection.prepare("CREATE TABLE lyrics (id TEXT NOT NULL PRIMARY KEY, lyrics TEXT NOT NULL)").use {
+                    assertFalse(it.step())
+                }
+                connection.prepare("CREATE TABLE speed_dial (id TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL)").use {
+                    assertFalse(it.step())
+                }
+                connection.prepare("INSERT INTO song(id, lyricsOffset) VALUES ('video', 425)").use { assertFalse(it.step()) }
+                connection.prepare("INSERT INTO lyrics(id, lyrics) VALUES ('video', 'lyrics')").use { assertFalse(it.step()) }
+                connection.prepare("INSERT INTO speed_dial(id, type) VALUES ('MPSPpodcast', 'PLAYLIST')").use { assertFalse(it.step()) }
 
-            MIGRATION_44_45.migrate(connection)
+                MIGRATION_44_45.migrate(connection)
 
-            connection.prepare("SELECT offsetMs FROM lyrics WHERE id = 'video'").use {
-                assertEquals(true, it.step())
-                assertEquals(425L, it.getLong(0))
+                connection.prepare("SELECT offsetMs FROM lyrics WHERE id = 'video'").use {
+                    assertEquals(true, it.step())
+                    assertEquals(425L, it.getLong(0))
+                }
+                connection.prepare("SELECT type FROM speed_dial WHERE id = 'MPSPpodcast'").use {
+                    assertEquals(true, it.step())
+                    assertEquals("PODCAST", it.getText(0))
+                }
+                connection.close()
+            } finally {
+                Files.deleteIfExists(path)
             }
-            connection.prepare("SELECT type FROM speed_dial WHERE id = 'MPSPpodcast'").use {
-                assertEquals(true, it.step())
-                assertEquals("PODCAST", it.getText(0))
-            }
-            connection.close()
-        } finally {
-            Files.deleteIfExists(path)
         }
-    }
 
     @Test
     fun firstLyricsFetchPreservesLegacyOffsetWithoutCachedLyrics() =

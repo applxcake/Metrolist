@@ -516,7 +516,7 @@ class IosBackupRestoreManager(
             }
         }
 
-    private fun <T> withConnection(
+    private inline fun <T> withConnection(
         path: String,
         block: (SQLiteConnection) -> T,
     ): T {

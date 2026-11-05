@@ -5,7 +5,7 @@
 
 package com.metrolist.shared.db
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -13,12 +13,12 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 class Converters {
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromTimestamp(value: Long?): LocalDateTime? =
         value?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC)
         }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun dateToTimestamp(date: LocalDateTime?): Long? = date?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()
 }

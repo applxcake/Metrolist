@@ -1,6 +1,6 @@
 package com.metrolist.shared.state
 
-import androidx.room.useWriterConnection
+import androidx.room3.useWriterConnection
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.entities.Event

@@ -1,6 +1,9 @@
 package com.metrolist.android.playback
 
-import androidx.room.Room
+import androidx.room3.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.metrolist.android.db.QueryCallbackDriver
+import com.metrolist.android.db.executeTestSql
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -71,7 +74,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             var responseBytes = ByteArray(400 * 1024) { 1 }
             val streamingClient =
                 OkHttpClient
@@ -125,7 +128,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val manager = AudioCacheManager(context, database, client)
             try {
                 val old = File(manager.cacheDirectory(), "old.m4a").apply { writeBytes(ByteArray(512 * 1024)) }
@@ -174,7 +177,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { maxSongCacheSize = 1 })
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val failingClient =
                 OkHttpClient
                     .Builder()
@@ -239,7 +242,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val manager = AudioCacheManager(context, database, client)
             val sources =
                 listOf("bad-migration", "good-migration").map { id ->
@@ -263,7 +266,7 @@ class AudioCachePublicationTest {
                         ),
                     )
                 }
-                database.openHelper.writableDatabase.execSQL(
+                database.executeTestSql(
                     "CREATE TRIGGER reject_bad BEFORE INSERT ON cached_audio WHEN NEW.songId = 'bad-migration' BEGIN SELECT RAISE(ABORT, 'fixture'); END",
                 )
                 try {
@@ -289,7 +292,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val source = File(context.cacheDir, "publication-source.cache").apply { writeBytes(bytes) }
             val manager = AudioCacheManager(context, database, client)
             try {
@@ -307,7 +310,7 @@ class AudioCachePublicationTest {
                             kind = if (migration) KIND_DOWNLOAD else KIND_CACHE,
                         )
                     database.dao().upsert(previous)
-                    database.openHelper.writableDatabase.execSQL(
+                    database.executeTestSql(
                         "CREATE TRIGGER reject_download BEFORE INSERT ON cached_audio " +
                             "WHEN NEW.kind = 'DOWNLOAD' BEGIN SELECT RAISE(ABORT, 'fixture publication failure'); END",
                     )
@@ -326,7 +329,7 @@ class AudioCachePublicationTest {
                                 .isEmpty(),
                         )
                     } finally {
-                        database.openHelper.writableDatabase.execSQL("DROP TRIGGER reject_download")
+                        database.executeTestSql("DROP TRIGGER reject_download")
                     }
                 }
             } finally {
@@ -346,10 +349,11 @@ class AudioCachePublicationTest {
             val database =
                 Room
                     .inMemoryDatabaseBuilder(context, MusicDatabase::class.java)
-                    .setQueryCallback({ sql, _ ->
-                        if (sql.startsWith("INSERT") && sql.contains("cached_audio")) publishingJob.getAndSet(null)?.cancel()
-                    }, { it.run() })
-                    .build()
+                    .setDriver(
+                        QueryCallbackDriver { sql ->
+                            if (sql.startsWith("INSERT") && sql.contains("cached_audio")) publishingJob.getAndSet(null)?.cancel()
+                        },
+                    ).build()
             val manager = AudioCacheManager(context, database, client)
             try {
                 val download = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { manager.downloadSong(song, resource) }
@@ -385,7 +389,7 @@ class AudioCachePublicationTest {
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))
             val context = RuntimeEnvironment.getApplication()
-            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).build()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
             val manager = AudioCacheManager(context, database, client)
             val control = AudioDownloadControl()
             try {

@@ -1,6 +1,7 @@
 package com.metrolist.android.onboarding
 
 import android.database.sqlite.SQLiteDatabase
+import androidx.room3.useReaderConnection
 import com.metrolist.shared.db.DATABASE_VERSION
 import com.metrolist.shared.db.checkAndroidDatabaseVersion
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -22,17 +23,18 @@ import java.io.File
 @Config(manifest = Config.NONE, sdk = [34])
 class LegacyMigrationRecoveryTest {
     @Test
-    fun currentKmpDatabaseIsNotOfferedForLegacyMigration() {
-        val context = RuntimeEnvironment.getApplication()
-        val database = getDatabaseBuilder(context).build()
-        try {
-            database.openHelper.writableDatabase
-            assertFalse(LegacyInstallMigration(context).hasLegacyInstallation())
-        } finally {
-            database.close()
-            context.deleteDatabase("song.db")
+    fun currentKmpDatabaseIsNotOfferedForLegacyMigration() =
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val database = getDatabaseBuilder(context).build()
+            try {
+                database.useReaderConnection { }
+                assertFalse(LegacyInstallMigration(context).hasLegacyInstallation())
+            } finally {
+                database.close()
+                context.deleteDatabase("song.db")
+            }
         }
-    }
 
     @Test
     fun unreadableLibraryCanBePreservedWhileSetupContinuesWithAnEmptyDatabase() =
