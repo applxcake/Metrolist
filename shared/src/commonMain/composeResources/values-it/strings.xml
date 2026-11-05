@@ -2041,7 +2041,7 @@
     <string name="playlist_add_stopped">%1$d tracce aggiunte o già presenti; %2$d in attesa di conferma. Le tracce aggiunte sono state mantenute.</string>
     <string name="playlist_add_uncertain">L'ultima richiesta potrebbe essere andata a buon fine. Controlla la playlist prima di riprovare.</string>
     <string name="upload_sign_in_required">Accedi a YouTube Music prima di caricare brani.</string>
-    <string name="upload_unsupported_type">Formato non supportato. Usa mp3, m4a, wma, flac o ogg.</string>
+    <string name="upload_unsupported_type">YouTube Music non supporta questo formato. Convertilo in MP3, M4A, WMA, FLAC, o OGG prima di caricarlo. Anche i file Ogg Opus (.opus) sono supportati.</string>
     <string name="upload_empty_file">Il file selezionato è vuoto o la sua dimensione non è disponibile.</string>
     <string name="upload_too_large">I file caricati su YouTube Music devono essere inferiori a 300 MB.</string>
     <string name="upload_http_error">Caricamento non riuscito (%1$d).</string>
@@ -2368,4 +2368,15 @@
     <string name="about_play_favorite_song">Vuoi riprodurre la loro canzone preferita?</string>
     <string name="lyrics_offset_earlier">%1$d ms in anticipo</string>
     <string name="lyrics_offset_later">%1$d ms in ritardo</string>
+    <string name="lyrics_offset_in_sync">In sincrono</string>
+    <plurals name="import_review_playlists">
+        <item quantity="one">Controlla %1$s playlist</item>
+        <item quantity="many">Controlla %1$s playlist</item>
+        <item quantity="other">Controlla %1$s playlist</item>
+    </plurals>
+    <plurals name="import_playlists">
+        <item quantity="one">Importa playlist</item>
+        <item quantity="many">Importa playlist</item>
+        <item quantity="other">Importa playlist</item>
+    </plurals>
 </resources>
