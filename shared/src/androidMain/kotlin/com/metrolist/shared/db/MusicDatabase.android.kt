@@ -12,6 +12,13 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+val MIGRATION_61_62 =
+    object : Migration(61, 62) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            MIGRATION_61_62_SQL.forEach { db.execSQL(it) }
+        }
+    }
+
 val MIGRATION_60_61 =
     object : Migration(60, 61) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -507,6 +514,7 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             MIGRATION_58_59,
             MIGRATION_59_60,
             MIGRATION_60_61,
+            MIGRATION_61_62,
         )
 }
 

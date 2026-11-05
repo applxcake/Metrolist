@@ -22,6 +22,128 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
     @Test
+    fun singleAndSelectedDeletionReloadOlderPlaysWithoutSyncing() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val plays = (1L..205L).flatMap { id -> listOf(entry(id), entry(id + 205).copy(songId = "song-$id")) }.toMutableList()
+
+                fun displayed() = plays.sortedByDescending { it.id }.distinctBy { it.songId }
+                var syncs = 0
+                val deleted = mutableListOf<Set<Long>>()
+                val model =
+                    HistoryViewModel(
+                        { limit, offset, _, _, _ -> displayed().drop(offset).take(limit) },
+                        { displayed().mapTo(mutableSetOf()) { it.id } },
+                        { ids, _ ->
+                            deleted += ids
+                            plays.removeAll { it.id in ids }
+                        },
+                        { _, _, _, _ -> },
+                        {
+                            syncs++
+                            false
+                        },
+                        { true },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.deleteEntry(410, false)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.loadMore()
+                advanceUntilIdle()
+                model.uiState.first { it.entries.size == 200 }
+                model.loadMore()
+                advanceUntilIdle()
+                model.uiState.first { !it.hasMore }
+                assertTrue(
+                    model.uiState.value.entries
+                        .any { it.id == 205L },
+                )
+                assertEquals(
+                    409L,
+                    model.uiState.value.entries
+                        .first()
+                        .id,
+                )
+                model.selectAll(
+                    model.uiState.value.entries
+                        .mapTo(mutableSetOf()) { it.id },
+                )
+                advanceUntilIdle()
+                assertEquals(displayed().mapTo(mutableSetOf()) { it.id }, model.uiState.value.selectedIds)
+                model.deleteEntries(model.uiState.value.selectedIds, false)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(listOf(setOf(410L), (206L..409L).toSet() + 205L), deleted)
+                assertEquals((1L..204L).toSet(), plays.mapTo(mutableSetOf()) { it.id })
+                assertEquals(
+                    204L,
+                    model.uiState.value.entries
+                        .first()
+                        .id,
+                )
+                assertTrue(
+                    model.uiState.value.selectedIds
+                        .isEmpty(),
+                )
+                assertEquals(1, syncs)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
+    fun failedRefreshAfterDeletionRetriesLoadingWithoutRepeatingDeletion() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var failRead = false
+                var deletions = 0
+                val model =
+                    HistoryViewModel(
+                        { _, _, _, _, _ ->
+                            if (failRead) error("read failed")
+                            if (deletions == 0) listOf(entry(2)) else listOf(entry(1).copy(songId = "song-2"))
+                        },
+                        { emptySet() },
+                        { _, _ ->
+                            deletions++
+                            failRead = true
+                        },
+                        { _, _, _, _ -> },
+                        { false },
+                        { false },
+                    )
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                model.deleteEntry(2, false)
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(HistoryError.LOAD, model.uiState.value.error)
+                assertTrue(
+                    model.uiState.value.entries
+                        .isEmpty(),
+                )
+                failRead = false
+                model.retry()
+                advanceUntilIdle()
+                model.uiState.first { !it.isLoading && !it.isDeleting }
+                assertEquals(1, deletions)
+                assertEquals(
+                    1L,
+                    model.uiState.value.entries
+                        .single()
+                        .id,
+                )
+                assertNull(model.uiState.value.error)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test
     fun failedDeletionKeepsRowsAndSelectionAndRetryDeletes() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

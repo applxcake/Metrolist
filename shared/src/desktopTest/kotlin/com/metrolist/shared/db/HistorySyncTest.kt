@@ -111,8 +111,8 @@ class HistorySyncTest {
                     paged.add(row)
                     cursor = HistoryCursor(row.playedAt, row.id, row.remoteOrder)
                 }
-                assertEquals(listOf("local", "today", "month-first", "month-second"), paged.map { it.remoteFeedbackToken })
-                assertEquals(first, paged)
+                assertEquals(listOf(localId), paged.map { it.id })
+                assertEquals(listOf(first.single { it.id == localId }), paged)
                 val today = assertNotNull(first.single { it.remoteFeedbackToken == "today" }.remoteDateLabel)
                 assertEquals("Oct 4, 2026", today)
                 val previousZone = TimeZone.getDefault()

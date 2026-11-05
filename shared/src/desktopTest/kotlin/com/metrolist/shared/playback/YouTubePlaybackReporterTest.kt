@@ -81,6 +81,35 @@ class YouTubePlaybackReporterTest {
     }
 
     @Test
+    fun signedOutPausedAndSyncDisabledPlaysNeitherReportNorEnterTheQueue() =
+        runTest(testDispatcher) {
+            val client = HttpClient(mockEngine { error("Private plays must stay local") })
+            try {
+                for ((cookie, sync, paused) in listOf(
+                    Triple("", true, false),
+                    Triple("SAPISID=account", false, false),
+                    Triple("SAPISID=account", true, true),
+                )) {
+                    Settings.shared.ytmSync = sync
+                    Settings.shared.pauseListenHistory = paused
+                    val scope = CoroutineScope(coroutineContext + SupervisorJob())
+                    try {
+                        val tube = InnerTube(client).apply { replaceSession(cookie, "visitor", "account", "0", true) }
+                        val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(tube))
+                        reporter.onPlaybackSample(1L, trackedResource("private"), 0, true, true, 1f)
+                        reporter.onPlaybackStopped(1L, 30_000)
+                        reporter.awaitPendingPings()
+                        assertTrue(PendingYouTubePlaybackReportStore.all().isEmpty())
+                    } finally {
+                        scope.coroutineContext[Job]!!.cancelAndJoin()
+                    }
+                }
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun pendingRetryWaitsForItsExactDeadline() =
         runTest(testDispatcher) {
             val client = HttpClient(mockEngine { error("Retry is not due yet") })
@@ -165,7 +194,11 @@ class YouTubePlaybackReporterTest {
                 }
             val scope = CoroutineScope(SupervisorJob() + uiDispatcher)
             try {
-                val reporter = YouTubePlaybackReporter.create(scope, YouTubeRepository(InnerTube(client)))
+                val reporter =
+                    YouTubePlaybackReporter.create(
+                        scope,
+                        YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" }),
+                    )
                 val resource = trackedResource("background-consumer")
                 reporter.onPlaybackSample(1L, resource, 0L, true, true, 1f)
                 reporter.onPlaybackSample(1L, resource, 1_000L, true, true, 1f)
@@ -195,7 +228,7 @@ class YouTubePlaybackReporterTest {
             val scope = CoroutineScope(coroutineContext + SupervisorJob())
             var nowMs = 0L
             try {
-                val repository = YouTubeRepository(InnerTube(client))
+                val repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" })
                 val outgoing = YouTubePlaybackReporter(scope, repository, monotonicTimeMs = { nowMs })
                 val incoming = YouTubePlaybackReporter(scope, repository, monotonicTimeMs = { nowMs })
                 outgoing.onPlaybackSample(1L, trackedResource("outgoing"), 0L, true, true, 1f)
@@ -239,7 +272,7 @@ class YouTubePlaybackReporterTest {
                 )
             val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
-                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
+                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" }))
                 val resource = trackedResource("format-change").copy(itag = 140)
                 reporter.onPlaybackSample(1L, resource, 0L, true, true, 1f)
                 reporter.onPlaybackSample(1L, resource, 1_000L, true, true, 1f)
@@ -276,7 +309,7 @@ class YouTubePlaybackReporterTest {
                 val reporter =
                     YouTubePlaybackReporter(
                         scope = scope,
-                        repository = YouTubeRepository(InnerTube(client)),
+                        repository = YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" }),
                         monotonicTimeMs = { nowMs },
                         onPingResult = { synchronized(results) { results += it } },
                     )
@@ -416,7 +449,7 @@ class YouTubePlaybackReporterTest {
                 }
             val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
-                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
+                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" }))
                 val resource = trackedResource("shared-cpn").copy(clientName = "ANDROID")
 
                 reporter.onPlaybackSample(1L, resource, 0L, true, true, 1f)
@@ -463,7 +496,7 @@ class YouTubePlaybackReporterTest {
                 )
             val scope = CoroutineScope(coroutineContext + SupervisorJob())
             try {
-                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client)))
+                val reporter = YouTubePlaybackReporter(scope, YouTubeRepository(InnerTube(client).apply { cookie = "SAPISID=session" }))
                 reporter.onPlaybackSample(
                     playbackInstanceId = 1L,
                     resource = PlaybackResource("local_1", "file:///local.m4a", emptyMap(), null, null),

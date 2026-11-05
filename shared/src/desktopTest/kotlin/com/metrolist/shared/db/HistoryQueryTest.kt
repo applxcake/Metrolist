@@ -69,6 +69,51 @@ class HistoryQueryTest {
         }
 
     @Test
+    fun selectionAndDeletionUseOnlyDisplayedLatestPlays() =
+        databaseTest { db ->
+            val olderIds = mutableSetOf<Long>()
+            val latestIds = mutableSetOf<Long>()
+            db.withDatabaseTransaction {
+                repeat(205) { index ->
+                    val song = SongItem("selected-$index", "Selected $index", null, emptyList(), null)
+                    olderIds += requireNotNull(db.recordHistoryPlay(song, 1000L + index, token = "older-$index"))
+                    val latest = requireNotNull(db.recordHistoryPlay(song, 2000L + index, token = "latest-$index"))
+                    db.updateHistoryEntry(latest, "Displayed $index", "Artist", null)
+                    latestIds += latest
+                }
+            }
+            val blocked = SongItem("blocked", "Displayed blocked", null, emptyList(), null)
+            db.recordHistoryPlay(blocked, 5000)
+            Settings.shared.dislikedSongIds = blocked.id
+            for (catalogArtistIds in listOf(false, true)) {
+                for (mode in HistorySortMode.entries) {
+                    for (direction in SortDirection.entries) {
+                        val pages =
+                            listOf(0, 100, 200).flatMap { offset ->
+                                db.visibleHistoryPage(100, offset, "Displayed", mode, direction, catalogArtistIds)
+                            }
+                        assertEquals(205, pages.size)
+                        assertEquals(latestIds, pages.mapTo(mutableSetOf()) { it.id })
+                        assertEquals(latestIds, db.visibleHistoryIds("Displayed", catalogArtistIds))
+                    }
+                }
+                assertEquals(emptySet(), db.visibleHistoryIds("Selected", catalogArtistIds))
+            }
+
+            val single = latestIds.first()
+            var tokens = emptyList<String>()
+            db.deleteHistoryEntries(setOf(single)) { tokens = it }
+            assertEquals(listOf("latest-0"), tokens)
+            assertEquals((latestIds - single) + olderIds.first(), db.visibleHistoryIds(""))
+            val selection = db.visibleHistoryIds("Displayed")
+            db.deleteHistoryEntries(selection) { tokens = it }
+            assertEquals((1..204).map { "latest-$it" }.toSet(), tokens.toSet())
+            assertEquals(olderIds, db.visibleHistoryIds(""))
+            assertEquals(olderIds, db.recentVisibleHistory(Int.MAX_VALUE).mapTo(mutableSetOf()) { it.id })
+            assertEquals(206, db.history().size)
+        }
+
+    @Test
     fun deletesLargeSelectionsAndInvalidatesHistoryObservers() =
         databaseTest { db ->
             val song = SongItem("delete-song", "Delete", null, emptyList(), null)
@@ -295,16 +340,16 @@ class HistoryQueryTest {
         }
 
     @Test
-    fun keysetPagesRetainTimestampTiesAndSkipBlockedRowsWithoutTruncation() =
+    fun keysetPagesReturnDistinctSongsAndSkipBlockedRowsWithoutTruncation() =
         databaseTest { db ->
             val song = SongItem("visible", "Visible", null, emptyList(), null)
             db.withDatabaseTransaction {
-                repeat(305) { db.recordHistoryPlay(song, 1000, playTimeMs = 1) }
+                repeat(305) { index -> db.recordHistoryPlay(song.copy(id = "visible-$index"), 1000, playTimeMs = 1) }
+                repeat(2) { db.recordHistoryPlay(song, 1000, playTimeMs = 1) }
                 repeat(310) { db.recordHistoryPlay(song.copy(id = "blocked"), 2000, playTimeMs = 1) }
                 db.recordHistoryPlay(song, 500, playTimeMs = 1)
             }
             Settings.shared.dislikedSongIds = "blocked"
-            val expected = db.history().visibleHistory()
             val loaded = mutableListOf<StoredHistoryRow>()
             var cursor: HistoryCursor? = null
             do {
@@ -312,9 +357,22 @@ class HistoryQueryTest {
                 loaded += page
                 cursor = page.lastOrNull()?.let { HistoryCursor(it.playedAt, it.id) }
             } while (page.size == 100)
-            assertEquals(expected, loaded)
-            assertEquals(306, loaded.map { it.id }.distinct().size)
-            assertEquals(305, db.recentVisibleHistory(Int.MAX_VALUE, 1000, 1000).size)
+            assertEquals(306, loaded.size)
+            assertEquals(loaded.size, loaded.map { it.songId }.distinct().size)
+            assertEquals(1, loaded.count { it.songId == "visible" })
+            assertEquals(306, db.recentVisibleHistory(Int.MAX_VALUE, 1000, 1000).size)
+        }
+
+    @Test
+    fun boundedHistoryKeepsLatestPlayWithinRequestedWindow() =
+        databaseTest { db ->
+            val song = SongItem("bounded", "Bounded", null, emptyList(), null)
+            db.recordHistoryPlay(song, 1000, playTimeMs = 1)
+            db.recordHistoryPlay(song, 2000, playTimeMs = 1)
+
+            val rows = db.recentVisibleHistory(10, sinceMs = 1000, untilMs = 1000)
+
+            assertEquals(listOf(1000L), rows.map { it.playedAt })
         }
 
     @Test

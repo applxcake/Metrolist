@@ -13,11 +13,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.StoredHistoryRow
+import com.metrolist.shared.db.deleteHistoryEntries
 import com.metrolist.shared.db.historyChanges
 import com.metrolist.shared.db.historySong
 import com.metrolist.shared.db.recentVisibleHistory
+import com.metrolist.shared.db.syncYouTubeHistory
 import com.metrolist.shared.db.updateHistorySong
-import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.delete_failed
 import com.metrolist.shared.generated.resources.error
@@ -27,6 +28,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterAndSortHistory
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.playback.PlaybackController
 import com.metrolist.shared.ui.screens.HistoryContent
@@ -67,8 +69,34 @@ internal fun MobileHistoryScreen(
     var failedUpdate by remember { mutableStateOf<(() -> Unit)?>(null) }
     var refreshKey by remember(database) { mutableIntStateOf(0) }
     val needsAll = expanded || query.isNotBlank() || sortMode != HistorySortMode.NEWEST || sortDirection != SortDirection.DESCENDING
-    LaunchedEffect(database, needsAll, refreshKey) {
+    LaunchedEffect(
+        needsAll,
+        database,
+        refreshKey,
+        Settings.shared.innerTubeCookie,
+        Settings.shared.dataSyncId,
+        Settings.shared.innerTubeAuthUser,
+        Settings.shared.ytmSync,
+        Settings.shared.pauseListenHistory,
+    ) {
         database.historyChanges().collectLatest { loader.refresh(needsAll) }
+    }
+    LaunchedEffect(
+        database,
+        refreshKey,
+        Settings.shared.innerTubeCookie,
+        Settings.shared.dataSyncId,
+        Settings.shared.innerTubeAuthUser,
+        Settings.shared.ytmSync,
+        Settings.shared.pauseListenHistory,
+    ) {
+        try {
+            database.syncYouTubeHistory()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // Keep cached history available when the remote refresh fails.
+        }
     }
     LaunchedEffect(rows, query, sortMode, sortDirection) {
         val result =
@@ -103,21 +131,20 @@ internal fun MobileHistoryScreen(
         alsoRemote: Boolean,
     ) {
         if (ids.isEmpty() || isDeleting) return
-        val chunks = ids.map(String::toLong).chunked(500)
         isDeleting = true
         failedDeletion = null
         failedUpdate = null
         scope.launch {
             try {
-                if (alsoRemote) {
-                    val tokens =
-                        chunks
-                            .flatMap { database.dao().historyTokens(it) }
-                            .filter(String::isNotBlank)
-                            .distinct()
-                    GlobalYouTubeRepository.instance.removeHistoryItems(tokens)
-                }
-                database.withDatabaseTransaction { chunks.forEach { database.dao().deleteHistoryIds(it) } }
+                database.deleteHistoryEntries(
+                    ids.mapTo(mutableSetOf(), String::toLong),
+                    removeRemote =
+                        if (alsoRemote) {
+                            { tokens -> GlobalYouTubeRepository.instance.removeHistoryItems(tokens) }
+                        } else {
+                            null
+                        },
+                )
                 selectedIds = emptySet()
             } catch (error: CancellationException) {
                 throw error
@@ -165,7 +192,7 @@ internal fun MobileHistoryScreen(
                 failedUpdate != null || loader.failed -> stringResource(Res.string.error)
                 else -> null
             },
-        canDeleteRemote = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
+        canDeleteRemote = GlobalYouTubeRepository.instance.isHistorySyncEnabled(),
         onQueryChange = { query = it },
         onSortChange = {
             sortMode = it

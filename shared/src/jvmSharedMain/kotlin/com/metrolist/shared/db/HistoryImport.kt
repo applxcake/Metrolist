@@ -135,3 +135,9 @@ fun parseHistoryDate(
         }
     return RemoteHistoryDate(startMs, label)
 }
+
+internal actual fun parseYouTubeHistoryDate(
+    text: String,
+    now: Long,
+    language: String,
+): RemoteHistoryDate? = parseHistoryDate(text, now, Locale.forLanguageTag(language))

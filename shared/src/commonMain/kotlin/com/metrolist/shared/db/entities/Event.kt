@@ -17,6 +17,7 @@ import kotlinx.datetime.LocalDateTime
     indices = [
         Index(value = ["remoteFeedbackToken"], unique = true),
         Index(value = ["timestamp"]),
+        Index(value = ["songId", "timestamp", "remoteOrder", "id"]),
     ],
     foreignKeys = [
         ForeignKey(
@@ -37,6 +38,7 @@ data class Event(
     val remoteFeedbackToken: String? = null,
     @ColumnInfo(defaultValue = "0") val remoteSynced: Boolean = false,
     val remoteDateLabel: String? = null,
+    val remoteAccountKey: String? = null,
     @ColumnInfo(defaultValue = "0") val remoteOrder: Int = 0,
 )
 

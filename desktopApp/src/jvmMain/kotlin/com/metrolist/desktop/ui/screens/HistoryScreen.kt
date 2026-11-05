@@ -18,6 +18,7 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.menu.cursorContextMenu
 import com.metrolist.shared.ui.menu.rememberCursorContextMenuState
 import com.metrolist.shared.ui.screens.HistoryContent
@@ -41,7 +42,14 @@ fun HistoryScreen() {
         delay(300.milliseconds)
         state.debouncedQuery = state.query
     }
-    LaunchedEffect(state.refreshKey) { state.loadHistory(scope) }
+    LaunchedEffect(
+        state.refreshKey,
+        Settings.shared.innerTubeCookie,
+        Settings.shared.dataSyncId,
+        Settings.shared.innerTubeAuthUser,
+        Settings.shared.ytmSync,
+        Settings.shared.pauseListenHistory,
+    ) { state.loadHistory(scope) }
 
     LaunchedEffect(state.entries, state.debouncedQuery, state.sortMode, state.sortDirection) { state.preparePresentation() }
 

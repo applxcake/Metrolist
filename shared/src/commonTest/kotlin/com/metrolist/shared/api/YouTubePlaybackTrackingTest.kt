@@ -14,6 +14,50 @@ import kotlin.test.assertNotNull
 
 class YouTubePlaybackTrackingTest {
     @Test
+    fun reportingRequiresLoginSyncAndUnpausedHistoryForEveryPing() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val engine = MockEngine { error("Disabled reporting must not contact YouTube") }
+            val client = HttpClient(engine)
+            val tube = InnerTube(client)
+            try {
+                val tracking = YouTubePlaybackTracking(tube)
+                for ((cookie, sync, paused) in listOf(
+                    Triple("", true, false),
+                    Triple("PREF=theme=3", true, false),
+                    Triple("SAPISID=account", false, false),
+                    Triple("SAPISID=account", true, true),
+                )) {
+                    tube.replaceSession(cookie, "visitor", "account", "0", true)
+                    Settings.shared.ytmSync = sync
+                    Settings.shared.pauseListenHistory = paused
+                    val session = tracking.playbackTrackingSession()
+                    assertEquals(false, tracking.isPlaybackReportingEnabled())
+                    assertEquals(false, tracking.registerPlayback("https://s.youtube.com/api/stats/playback", "nonce", "0", null, session))
+                    assertEquals(
+                        false,
+                        tracking.registerWatchtime(
+                            "https://s.youtube.com/api/stats/watchtime",
+                            "nonce",
+                            "0",
+                            "1",
+                            "1",
+                            "1",
+                            true,
+                            null,
+                            session,
+                        ),
+                    )
+                }
+                assertEquals(0, engine.requestHistory.size)
+            } finally {
+                tube.close()
+                client.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun trackingUrlValidationPreventsRequestsOutsideAllowedHttpsEndpoints() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()).apply { pauseListenHistory = false })
