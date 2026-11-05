@@ -393,6 +393,7 @@ fun SettingsScreen(
                             currentProvider = playerState.lyricsProvider,
                             currentPosition = viewModel.currentPosition,
                             positionReader = viewModel::currentPositionMs,
+                            playbackSpeed = viewModel.playbackSpeed.collectAsState().value,
                             timingOffsetMs = playerState.lyricsOffsetMs,
                             isPlaying = playerState.isPlaying,
                             isCasting = castState?.isConnected == true,

@@ -126,7 +126,9 @@ internal fun deadlineLyricsPositions(
                     val position =
                         maxOf(
                             effectiveSample,
-                            sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong(),
+                            published.positionMs,
+                            positionReader?.invoke()
+                                ?: (sample + (mark.elapsedNow().inWholeMilliseconds * playbackSpeed.toDouble()).toLong()),
                         )
                     if (nextLyricsDeadlineIndex(deadlines, position + timingOffsetMs) !=
                         nextLyricsDeadlineIndex(deadlines, published.positionMs + timingOffsetMs)
@@ -135,7 +137,8 @@ internal fun deadlineLyricsPositions(
                         send(published)
                     }
                     val waitMs = nextLyricsDeadlineDelay(deadlines, position + timingOffsetMs, playbackSpeed) ?: break
-                    delay(waitMs)
+                    // Buffered rate changes can precede the next platform poll. Only publish crossed deadlines.
+                    delay(if (positionReader != null) minOf(waitMs, 16L) else waitMs)
                 }
             }
         }
@@ -159,7 +162,19 @@ internal fun rememberDeadlineLyricsPositionState(
         remember(songId) { LyricsPlaybackAnchor(positionFlow.value.coerceAtLeast(0L), isPlaying, playbackSpeed, TimeSource.Monotonic) }
     val visibility = LocalVisualWorkActive.current
     val readPosition by rememberUpdatedState(positionReader)
-    LaunchedEffect(positionFlow, deadlines, enabled, isPlaying, songId, timingOffsetMs, isCasting, playbackSpeed, visibility) {
+    val hasLiveReader = positionReader != null
+    LaunchedEffect(
+        positionFlow,
+        deadlines,
+        enabled,
+        isPlaying,
+        songId,
+        timingOffsetMs,
+        isCasting,
+        playbackSpeed,
+        visibility,
+        hasLiveReader,
+    ) {
         if (!enabled) {
             anchor.needsReseed = true
             positionFlow.collect { rawSample ->
@@ -179,7 +194,7 @@ internal fun rememberDeadlineLyricsPositionState(
             timingOffsetMs,
             visibility,
             anchor = anchor,
-            positionReader = { readPosition?.invoke() ?: positionFlow.value },
+            positionReader = if (hasLiveReader) ({ readPosition?.invoke() ?: positionFlow.value }) else null,
         ).collect { position.value = it }
     }
     return position
@@ -211,6 +226,7 @@ fun rememberCaptionLyricsPositionState(
     currentPosition: Long = 0L,
     enabled: Boolean = true,
     finalLineDurationMs: Long? = null,
+    playbackSpeed: Float = Settings.shared.playbackSpeed,
 ): State<Long> {
     val effectiveOffsetMs = LyricsUtils.combinedLyricsOffsetMs(timingOffsetMs, Settings.shared.globalLyricsOffsetMs)
     val positionFlow =
@@ -228,6 +244,7 @@ fun rememberCaptionLyricsPositionState(
         val position =
             rememberSmoothLyricsPositionState(
                 positionFlow = positionFlow,
+                playbackSpeed = playbackSpeed,
                 positionReader = positionReader,
                 isPlaying = isPlaying,
                 songId = songId,
@@ -248,6 +265,7 @@ fun rememberCaptionLyricsPositionState(
             timingOffsetMs = effectiveOffsetMs,
             isCasting = isCasting,
             enabled = clockEnabled,
+            playbackSpeed = playbackSpeed,
             positionReader = positionReader,
         )
     return remember(position, effectiveOffsetMs) {

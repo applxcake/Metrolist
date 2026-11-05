@@ -5,6 +5,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -17,6 +18,131 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LyricsPollingClockTest {
+    @Test
+    fun polledClocksKeepDuetMembersIndependentAcrossEveryBoundary() {
+        for (pollMs in listOf(50L, 100L, 200L)) {
+            for (speed in listOf(0.5f, 1f, 2f)) {
+                for (words in listOf(false, true)) {
+                    runTest {
+                        val lines =
+                            listOf(
+                                LyricsEntry(1_000L, "Long vocal", endTime = 7_000L, agent = "v1"),
+                                LyricsEntry(2_000L, "Short vocal", endTime = 3_000L, agent = "v2"),
+                                LyricsEntry(4_000L, "Next vocal", endTime = 5_000L, agent = "v2"),
+                            )
+                        val items = buildLyricsTimelineItems(buildLyricsListItems(lines), lines)
+                        val engine = LyricsSyncEngine(items, 0)
+                        val samples = MutableStateFlow(1_000L)
+                        val nativePosition = { 1_000L + (testScheduler.currentTime * speed).toLong() }
+                        var active = emptyList<Int>()
+                        backgroundScope.launch {
+                            val positions =
+                                if (words) {
+                                    smoothLyricsPositions(
+                                        samples,
+                                        true,
+                                        speed,
+                                        MutableStateFlow(true),
+                                        positionReader = nativePosition,
+                                        timeSource = testScheduler.timeSource,
+                                        tickOrigin = testScheduler.timeSource.markNow(),
+                                    )
+                                } else {
+                                    deadlineLyricsPositions(
+                                        samples,
+                                        buildLineLyricsDeadlines(items, lines),
+                                        LyricsDeadlinePosition(1_000L),
+                                        true,
+                                        false,
+                                        speed,
+                                        0,
+                                        MutableStateFlow(true),
+                                        timeSource = testScheduler.timeSource,
+                                        positionReader = nativePosition,
+                                    ).map { it.positionMs }
+                                }
+                            positions.collect { active = engine.update(it, true, words, seekGeneration = 0).activeLineIndices }
+                        }
+                        backgroundScope.launch {
+                            while (true) {
+                                delay(pollMs)
+                                samples.value = nativePosition()
+                            }
+                        }
+                        for ((mediaTime, expected) in listOf(
+                            1_100L to listOf(0),
+                            2_000L to listOf(0, 1),
+                            3_000L to listOf(0),
+                            4_000L to listOf(0, 2),
+                            5_000L to listOf(0),
+                        )) {
+                            val afterFirstFrame = ceil((mediaTime - 1_000L) / speed.toDouble()).toLong() + 15L
+                            advanceTimeBy(afterFirstFrame - testScheduler.currentTime)
+                            runCurrent()
+                            assertEquals(expected, active, "poll=$pollMs speed=$speed words=$words at $mediaTime")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun lineAndCaptionDeadlinesFollowBufferedRateChangesWithinOneFrame() {
+        for (oldSpeed in listOf(0.5f, 1f, 2f)) {
+            for (newSpeed in listOf(0.5f, 1f, 2f)) {
+                runTest {
+                    val samples = MutableStateFlow(1_000L)
+                    val nativePosition = {
+                        val wall = testScheduler.currentTime
+                        1_000L + (minOf(wall, 150L) * oldSpeed + (wall - 150L).coerceAtLeast(0L) * newSpeed).toLong()
+                    }
+                    var published = LyricsDeadlinePosition(1_000L)
+                    val deadlines = listOf(1_096L, 1_253L, 1_500L)
+                    backgroundScope.launch {
+                        deadlineLyricsPositions(
+                            samples,
+                            deadlines,
+                            published,
+                            true,
+                            false,
+                            newSpeed,
+                            0,
+                            MutableStateFlow(true),
+                            timeSource = testScheduler.timeSource,
+                            positionReader = nativePosition,
+                        ).collect { published = it }
+                    }
+                    backgroundScope.launch {
+                        while (true) {
+                            delay(100L)
+                            samples.value = nativePosition()
+                        }
+                    }
+                    val crossedAt = mutableMapOf<Long, Long>()
+                    repeat(1_100) {
+                        advanceTimeBy(1L)
+                        runCurrent()
+                        for (deadline in deadlines) {
+                            val now = testScheduler.currentTime
+                            if (nativePosition() >= deadline) crossedAt.getOrPut(deadline) { now }
+                            if (published.positionMs >= deadline) {
+                                val nativeCrossing = crossedAt[deadline]
+                                assertTrue(nativeCrossing != null, "Early deadline $deadline at $now, rate=$oldSpeed to $newSpeed")
+                            } else if (deadline in crossedAt) {
+                                assertTrue(
+                                    now - crossedAt.getValue(deadline) < 16L,
+                                    "Late deadline $deadline at $now, rate=$oldSpeed to $newSpeed",
+                                )
+                            }
+                        }
+                    }
+                    assertEquals(deadlines.toSet(), crossedAt.keys)
+                }
+            }
+        }
+    }
+
     @Test
     fun quantizedNativeOutputStaysMonotonicAndWithinOneFrameAtEveryPollCadence() {
         for (pollMs in listOf(50L, 100L, 200L)) {
