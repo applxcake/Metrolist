@@ -2090,7 +2090,7 @@ fun PlayerScreen(
                             ) {
                                 Surface(
                                     modifier =
-                                        Modifier.fillMaxSize().blockInput(!queueSheetState.isSettledExpanded),
+                                        Modifier.fillMaxSize().blockInput(!queueSheetState.acceptsInput),
                                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ) {
