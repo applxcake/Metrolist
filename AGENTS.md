@@ -47,6 +47,8 @@ Explain this policy and ask for a maintainer decision before coding a rejected f
 - Only when pushing without a PR, put the issue reference in the commit message instead, using the same keywords. When there is a PR, keep the reference in the PR body.
 - Keep the PR body to a few lines of plain prose, without lists. Answer only what was solved and why, plus any required issue reference. Omit emphatic claims, filler, boilerplate, generic claims, and unnecessary commentary.
 - Keep both PR bodies and commit messages clean, factual, and accurate to the actual changes. Never invent work performed, test results, or issue resolutions.
+- Never merge a draft PR. Before merging any PR, confirm it is marked ready for review and its author is not still working on it.
+- Do not close an issue, or use `fixes:`/`resolves:`, until every part of it is complete and verified. Use `related to:` for partial fixes and diagnostics, and leave the issue open. Do not close another contributor's PR or issue; ask its author or a maintainer.
 
 ## Writing to maintainers
 
