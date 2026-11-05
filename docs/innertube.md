@@ -183,6 +183,8 @@ Token callbacks must retain request-local results. Cancelling Kotlin polling doe
 
 ## SABR and Android playback constraints
 
+Playback audio leaves a SABR client after its first UMP response without media progress or safe readahead, allowing the existing recovery path to try another client instead of retrying an empty stream. SABR video and downloads retain their existing no-progress retry limits.
+
 `SabrInputStream.shareCachedDataFrom` requires an unopened replacement with the same encoded representation. Android checks `PlaybackResource.hasSameSabrAudio`. Storage is reference-counted, but each stream owns its cursor, cached ranges, producer and failure state. Closing one owner must leave the other usable; only the last release deletes the file. A gap before a downloaded range is an incomplete stream, not EOF, even when total length is unknown.
 
 Audio streams also validate normal producer completion against the bootstrap duration when segment timestamps are available. If a session ends early and byte length is unknown, the input reports an incomplete stream so the existing playback recovery can retry or select another client instead of treating the truncated audio as a successful EOF.
