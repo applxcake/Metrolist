@@ -2003,4 +2003,7 @@
     <string name="player_not_ready">Pemutar belum siap</string>
     <string name="no_recognized_songs_yet">Belum ada lagu yang dikenali</string>
     <string name="no_song_selected">Tidak ada lagu yang dipilih</string>
+    <string name="playlist_metadata_unavailable">Metadata playlist tidak tersedia</string>
+    <string name="queued_song">Diantre %1$s</string>
+    <string name="recognition_network_error">Tidak dapat terhubung ke layanan pengenalan. Periksa koneksi internet Anda dan coba lagi.</string>
 </resources>
