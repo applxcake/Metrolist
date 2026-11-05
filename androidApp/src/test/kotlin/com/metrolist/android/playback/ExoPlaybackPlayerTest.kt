@@ -6,12 +6,16 @@ import android.media.audiofx.AudioEffect
 import android.os.Looper
 import android.os.PowerManager
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.playbackCrossfadeGains
@@ -196,7 +200,7 @@ class ExoPlaybackPlayerTest {
             player.setQueue(listOf(first, second), preparePlayback = false)
             val resource = downloadedResource()
             val nextResource = resource.copy(videoId = second.id)
-            assertTrue(player.prepareAndPlay(first, resource, resumePlayback = false))
+            assertTrue(player.prepareAndPlay(first, resource, positionMs = 6_183L, resumePlayback = false))
             val previous = underlyingPlayer()
             val preparation =
                 async(Dispatchers.Main.immediate) {
@@ -223,6 +227,20 @@ class ExoPlaybackPlayerTest {
                 }
             assertTrue(incoming.audioSessionId > 0)
             assertTrue(incoming.audioSessionId != previous.audioSessionId)
+            assertEquals(6_183L, player.getRealtimePositionMs())
+            assertEquals(
+                AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+                previous.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+            )
+            repeat(3) {
+                player.applyAudioPreferences()
+                player.setVolume(0.8f)
+                assertEquals(
+                    "A paused preload with its own session must not evict the primary offload output",
+                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+                    incoming.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+                )
+            }
             assertNotSame(normalizationProcessors()[previous], normalizationProcessors()[incoming])
             assertSame(resource, normalizationProcessors().getValue(previous).resource)
             assertSame(nextResource, normalizationProcessors().getValue(incoming).resource)
@@ -250,6 +268,10 @@ class ExoPlaybackPlayerTest {
             assertTrue(player.swapToPreloadedQueueNext(token, nextResource, second, transitionGain = 1f))
             assertSame(incoming, underlyingPlayer())
             assertEquals(incomingSession, player.getAudioSessionId())
+            assertEquals(
+                AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+                incoming.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+            )
             assertEquals(0.4f, incoming.volume, 0.00001f)
             assertSame(nextResource, normalizationProcessors().getValue(incoming).resource)
             assertTrue(
@@ -268,9 +290,49 @@ class ExoPlaybackPlayerTest {
         }
     }
 
+    @Test
+    fun repeatedRecoveriesIgnoreStalePositionsButAllowUserSeeks() {
+        player.release()
+        Dispatchers.resetMain()
+        player = ExoPlaybackPlayer(RuntimeEnvironment.getApplication())
+        runBlocking {
+            val resource = downloadedResource()
+            player.setQueue(listOf(song()), preparePlayback = false)
+            assertTrue(player.prepareAndPlay(song(), resource, positionMs = 6_183L, resumePlayback = false))
+            for (freshSession in listOf(false, true, false)) {
+                val instance = player.currentPlaybackInstanceId
+                val replacement =
+                    async(Dispatchers.Main.immediate) {
+                        player.prepareAndPlay(
+                            song(),
+                            resource,
+                            positionMs = 0L,
+                            resumePlayback = false,
+                            positionMsProvider = { 0L },
+                            recoveryPlaybackInstanceId = instance,
+                            freshAudioSession = freshSession,
+                        )
+                    }
+                for (attempt in 0 until 500) {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+                    if (replacement.isCompleted) break
+                    Thread.sleep(1)
+                }
+                assertTrue("The recovery must finish", replacement.isCompleted)
+                assertTrue(replacement.await())
+                assertEquals(6_183L, underlyingPlayer().currentPosition)
+                assertEquals(6_183L, player.getRealtimePositionMs())
+                underlyingPlayer().seekTo(0L)
+                assertEquals(6_183L, player.getRealtimePositionMs())
+            }
+            player.seekTo(1_000L)
+            assertEquals(1_000L, player.getRealtimePositionMs())
+        }
+    }
+
     private fun downloadedResource(): PlaybackResource {
         val audio = temporaryFolder.newFile("download.wav")
-        val frames = 48_000 * 2
+        val frames = 48_000 * 20
         val pcmBytes = frames * 2
         val wav = ByteBuffer.allocate(44 + pcmBytes).order(ByteOrder.LITTLE_ENDIAN)
         wav
@@ -345,6 +407,46 @@ class ExoPlaybackPlayerTest {
             AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
             exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
         )
+    }
+
+    @Test
+    fun recoverableOffloadSinkErrorsFallBackOnceWithoutWaitingForPlayerError() {
+        val exo = underlyingPlayer()
+        ExoPlaybackPlayer::class.java
+            .getDeclaredField("currentResource")
+            .apply { isAccessible = true }
+            .set(player, PlaybackResource("song", "file:///downloaded-song", emptyMap(), null, null))
+        player.applyAudioPreferences()
+        assertEquals(
+            AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED,
+            exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+        )
+        val listener =
+            ExoPlaybackPlayer::class.java.getDeclaredField("networkLoadListener").let {
+                it.isAccessible = true
+                it.get(player) as AnalyticsListener
+            }
+        val eventTime = AnalyticsListener.EventTime(0L, Timeline.EMPTY, 0, null, 0L, Timeline.EMPTY, 0, null, 0L, 0L)
+        val error = AudioSink.WriteException(-6, Format.Builder().build(), true)
+        val failures = mutableListOf<AndroidPlaybackRecoveryRequest>()
+        val collector = CoroutineScope(Dispatchers.Main.immediate)
+        collector.launch { player.streamFailure.collect { failures += it } }
+        try {
+            listener.onAudioSinkError(eventTime, error)
+            assertEquals(1, failures.size)
+            player.finishPlaybackRecovery(failures.single().transitionId)
+            repeat(20) {
+                listener.onAudioSinkError(eventTime, error)
+                player.applyAudioPreferences()
+                assertEquals(
+                    AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+                    exo.trackSelectionParameters.audioOffloadPreferences.audioOffloadMode,
+                )
+            }
+            assertEquals(1, failures.size)
+        } finally {
+            collector.cancel()
+        }
     }
 
     @Test

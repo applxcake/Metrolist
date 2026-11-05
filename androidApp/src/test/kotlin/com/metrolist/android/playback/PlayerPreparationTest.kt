@@ -70,6 +70,24 @@ class PlayerPreparationTest {
         assertEquals(WarmReplacementAction.WAIT, warmReplacementAction(71_000L, 71_000L, true, true, true, false, 1))
     }
 
+    @Test
+    fun recoveryHandoffNeverRewindsAndRetargetsRemainBounded() {
+        fun action(
+            source: Long,
+            candidate: Long,
+            playing: Boolean = true,
+            retargets: Int = 1,
+            userSeek: Boolean = false,
+        ) = warmReplacementAction(source, candidate, playing, true, playing, true, retargets, userSeek, preservePosition = true)
+
+        assertEquals(WarmReplacementAction.CATCH_UP, action(6_183L, 6_182L))
+        assertEquals(WarmReplacementAction.COMMIT, action(6_183L, 6_183L))
+        assertEquals(WarmReplacementAction.WAIT_FOR_SOURCE, action(6_183L, 7_000L, retargets = 0))
+        assertEquals(WarmReplacementAction.FAILED, action(6_183L, 7_000L, playing = false))
+        assertEquals(WarmReplacementAction.RETARGET, action(1_000L, 7_000L, userSeek = true))
+        assertEquals(WarmReplacementAction.FAILED, action(1_000L, 7_000L, retargets = 3, userSeek = true))
+    }
+
     @Test(timeout = 5_000)
     fun stalledReplacementCommitsReadinessWithoutRunningASecondAudioClock() {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { dispatcher ->
