@@ -143,7 +143,6 @@ import com.metrolist.shared.model.indexOfPlaylistOccurrence
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
-import com.metrolist.shared.settings.HiddenLibraryItemKey
 import com.metrolist.shared.settings.HiddenLibraryItemType
 import com.metrolist.shared.settings.HiddenLibraryItems
 import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
@@ -157,8 +156,6 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
 import com.metrolist.shared.ui.components.CollectionFilterBarText
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.DetailArtGallery
-import com.metrolist.shared.ui.components.DetailGalleryItem
 import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PopupContent
@@ -218,7 +215,7 @@ fun AutoPlaylistScreen(
     val isPlaying by playerConnection?.isPlaying?.collectAsState()
         ?: remember { mutableStateOf(false) }
 
-    var currentType by remember(type) { mutableStateOf(type) }
+    val currentType = type
     var editingCover by remember { mutableStateOf<String?>(null) }
     editingCover?.let { CollectionCoverEditor(it, onDismiss = { editingCover = null }) }
     val collectionCovers = Settings.shared.collectionCovers
@@ -236,56 +233,6 @@ fun AutoPlaylistScreen(
     val songsTitle = stringResource(Res.string.songs)
 
     fun autoPlaylistTitle(type: String) = playlistTitles[type] ?: songsTitle
-
-    val hiddenVersion by HiddenLibraryItems.version.collectAsState()
-    val hiddenItemKeys = remember(hiddenVersion) { HiddenLibraryItems.keys() }
-    val galleryItems =
-        remember(
-            playlistTitles,
-            collectionCovers,
-            currentType,
-            hiddenItemKeys,
-            Settings.shared.showLikedPlaylist,
-            Settings.shared.showDownloadedPlaylist,
-            Settings.shared.showTopPlaylist,
-            Settings.shared.showCachedPlaylist,
-            Settings.shared.showUploadedPlaylist,
-            Settings.shared.hidePodcasts,
-        ) {
-            listOfNotNull(
-                DetailGalleryItem("liked", autoPlaylistTitle("liked"), null).takeIf {
-                    Settings.shared.showLikedPlaylist ||
-                        currentType == "liked"
-                },
-                DetailGalleryItem("downloaded", autoPlaylistTitle("downloaded"), null).takeIf {
-                    Settings.shared.showDownloadedPlaylist ||
-                        currentType == "downloaded"
-                },
-                DetailGalleryItem("top100", autoPlaylistTitle("top100"), null).takeIf {
-                    Settings.shared.showTopPlaylist ||
-                        currentType == "top100"
-                },
-                DetailGalleryItem("cached", autoPlaylistTitle("cached"), null).takeIf {
-                    Settings.shared.showCachedPlaylist ||
-                        currentType == "cached"
-                },
-                DetailGalleryItem("uploaded", autoPlaylistTitle("uploaded"), null).takeIf {
-                    Settings.shared.showUploadedPlaylist ||
-                        currentType == "uploaded"
-                },
-                DetailGalleryItem("podcasts", autoPlaylistTitle("podcasts"), null).takeIf {
-                    !Settings.shared.hidePodcasts ||
-                        currentType == "podcasts"
-                },
-                DetailGalleryItem("SE", autoPlaylistTitle("SE"), null).takeIf { !Settings.shared.hidePodcasts || currentType == "SE" },
-            ).filterNot { it.id != currentType && HiddenLibraryItemKey(HiddenLibraryItemType.AUTO, it.id) in hiddenItemKeys }
-                .map { item ->
-                    item.copy(
-                        thumbnail = collectionCovers[item.id],
-                        cover = libraryCover(item.id).takeIf { collectionCovers[item.id] == null },
-                    )
-                }
-        }
 
     // Load songs based on type
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
@@ -773,7 +720,8 @@ fun AutoPlaylistScreen(
                         PlaylistItem(
                             id = currentType,
                             title = autoPlaylistTitle(currentType),
-                            thumbnail = null,
+                            thumbnail = collectionCovers[currentType],
+                            customThumbnail = collectionCovers[currentType],
                         ),
                     emptyContent =
                         if (currentType == "downloaded" && downloadFilterState.playlist != null) {
@@ -864,13 +812,7 @@ fun AutoPlaylistScreen(
                             content = content,
                         )
                     },
-                    header = {
-                        DetailArtGallery(
-                            items = galleryItems,
-                            selectedId = currentType,
-                            onItemSelected = { currentType = it.id },
-                        )
-                    },
+                    cover = libraryCover(currentType).takeIf { collectionCovers[currentType] == null },
                     orderControls = {
                         when {
                             isStoredCollection -> {

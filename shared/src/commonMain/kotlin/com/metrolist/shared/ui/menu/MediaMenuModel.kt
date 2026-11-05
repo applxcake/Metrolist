@@ -27,6 +27,7 @@ import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
+import com.metrolist.shared.generated.resources.details
 import com.metrolist.shared.generated.resources.download_desc
 import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.edit
@@ -56,6 +57,7 @@ import com.metrolist.shared.generated.resources.save_podcast
 import com.metrolist.shared.generated.resources.select_songs
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.shuffle
+import com.metrolist.shared.generated.resources.song_details
 import com.metrolist.shared.generated.resources.subscribe
 import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.generated.resources.unblock
@@ -192,6 +194,8 @@ fun songMediaMenuModel(
     onGoToArtist: ((String) -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
+    onShowDetails: (() -> Unit)? = null,
+    isPlayerMenu: Boolean = false,
     leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     deleteUploadAction: PlayerMenuAction? = null,
@@ -238,54 +242,69 @@ fun songMediaMenuModel(
                 onAltShare = onAltShare,
             ) + trailingPrimaryActions
 
+    val detailsAction =
+        onShowDetails?.let {
+            PlayerMenuAction(
+                MetrolistIcons.Outlined.Info,
+                stringResource(if (isPlayerMenu) Res.string.song_details else Res.string.details),
+                onClick = it,
+            )
+        }
     val actionGroups =
-        listOf(
-            if (isGuest) {
+        songMenuActionGroups(
+            isPlayerMenu = isPlayerMenu,
+            queue =
+                if (isGuest) {
+                    listOfNotNull(
+                        onSuggestToHost?.let {
+                            suggestToHostMenuAction(onDismiss, it)
+                        },
+                    )
+                } else {
+                    queueActions(onDismiss, onPlayNext, onAddToQueue)
+                },
+            removal =
                 listOfNotNull(
-                    onSuggestToHost?.let {
-                        suggestToHostMenuAction(onDismiss, it)
+                    onMoveUp?.let {
+                        action(MetrolistIcons.Default.ChevronLeft, moveUpLabel, onDismiss, it)
                     },
-                )
-            } else {
-                queueActions(onDismiss, onPlayNext, onAddToQueue)
-            },
-            listOfNotNull(
-                onMoveUp?.let {
-                    action(MetrolistIcons.Default.ChevronLeft, moveUpLabel, onDismiss, it)
+                    onMoveDown?.let {
+                        action(MetrolistIcons.Default.ChevronRight, moveDownLabel, onDismiss, it)
+                    },
+                    onRemove?.let {
+                        action(
+                            MetrolistIcons.Outlined.Delete,
+                            removeLabel ?: removeFromPlaylistLabel,
+                            onDismiss,
+                            it,
+                        )
+                    },
+                ),
+            library =
+                listOfNotNull(
+                    downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload).takeIf { isPlayerMenu },
+                    pinAction(isPinned, onDismiss, onTogglePin),
+                    hideAction(onDismiss, onHideFromLibrary),
+                    dislikeMenuAction(isDisliked, onDismiss, onDislike),
+                    blockArtistMenuAction(onDismiss, onBlockArtist),
+                    downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload).takeUnless { isPlayerMenu },
+                    deleteUploadAction,
+                    onEdit?.let {
+                        PlayerMenuAction(
+                            MetrolistIcons.Outlined.Edit,
+                            editLabel,
+                            editDesc,
+                            onClick = it,
+                        )
+                    },
+                ),
+            navigation =
+                buildList {
+                    artistAction?.let(::add)
+                    albumNavigationMenuAction(onDismiss, onGoToAlbum, isPodcast = song.podcastId != null)?.let(::add)
+                    if (isPlayerMenu) detailsAction?.let(::add)
                 },
-                onMoveDown?.let {
-                    action(MetrolistIcons.Default.ChevronRight, moveDownLabel, onDismiss, it)
-                },
-                onRemove?.let {
-                    action(
-                        MetrolistIcons.Outlined.Delete,
-                        removeLabel ?: removeFromPlaylistLabel,
-                        onDismiss,
-                        it,
-                    )
-                },
-            ),
-            listOfNotNull(
-                pinAction(isPinned, onDismiss, onTogglePin),
-                hideAction(onDismiss, onHideFromLibrary),
-                dislikeMenuAction(isDisliked, onDismiss, onDislike),
-                blockArtistMenuAction(onDismiss, onBlockArtist),
-                downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
-                deleteUploadAction,
-                onEdit?.let {
-                    PlayerMenuAction(
-                        MetrolistIcons.Outlined.Edit,
-                        editLabel,
-                        editDesc,
-                        onClick = it,
-                    )
-                },
-            ),
-            buildList {
-                artistAction?.let(::add)
-                albumNavigationMenuAction(onDismiss, onGoToAlbum, isPodcast = song.podcastId != null)?.let(::add)
-            },
-            additionalActions,
+            additional = listOfNotNull(detailsAction.takeUnless { isPlayerMenu }) + additionalActions,
         )
 
     return MediaMenuModel(
@@ -309,6 +328,16 @@ fun songMediaMenuModel(
         actionGroups = actionGroups,
     )
 }
+
+internal fun <T> songMenuActionGroups(
+    queue: List<T>,
+    removal: List<T>,
+    library: List<T>,
+    navigation: List<T>,
+    additional: List<T>,
+    isPlayerMenu: Boolean,
+): List<List<T>> =
+    if (isPlayerMenu) listOf(queue, removal, navigation, library, additional) else listOf(queue, removal, library, navigation, additional)
 
 @Composable
 fun albumMediaMenuModel(

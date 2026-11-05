@@ -37,6 +37,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.toSongItem
+import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
@@ -107,6 +108,7 @@ internal fun MobileItemMenu(
     onOpenAlbum: (String, String) -> Unit,
     onCopyText: (String) -> Unit,
     onError: (String) -> Unit,
+    onShowSongDetails: (SongItem) -> Unit,
     scope: CoroutineScope,
     onShareText: ((String) -> Unit)? = null,
 ) {
@@ -140,6 +142,14 @@ internal fun MobileItemMenu(
                             isDisliked = SongLikeState.isDisliked(song.id),
                             isPinned = pin.isPinned,
                             isGuest = isGuest,
+                            onShowDetails = {
+                                onDismiss()
+                                onShowSongDetails(song)
+                            },
+                            onBlockArtist =
+                                song.artists.firstOrNull { it.id != null }?.let { artist ->
+                                    { BlockedContent.blockArtist(artist) }
+                                },
                             onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
                             downloadState =
                                 if (song.id in
@@ -211,6 +221,8 @@ internal fun MobileItemMenu(
         }
 
         is PlaylistItem -> {
+            val errorText = stringResource(Res.string.error_occurred)
+            val bookmark = rememberPlaylistBookmark(item, database, scope) { onError(errorText) }
             val pin = rememberSpeedDialToggle(item, database)
             var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
 
@@ -259,6 +271,8 @@ internal fun MobileItemMenu(
                     MediaMenuSheetContent(
                         playlistMediaMenuModel(
                             playlist = item,
+                            isFavorite = bookmark.isBookmarked,
+                            onFavorite = bookmark.toggle,
                             onRename =
                                 if (item.isLocal ||
                                     (item.isEditable && GlobalYouTubeRepository.instance.canManagePlaylists())
