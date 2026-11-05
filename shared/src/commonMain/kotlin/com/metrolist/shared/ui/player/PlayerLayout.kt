@@ -32,15 +32,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -625,12 +622,11 @@ internal fun TabletPlayerContent(
 
 /**
  * Keeps landscape player content clear of the status bar, display cutout and the system
- * navigation bar, which sits on the side in three-button navigation.
+ * navigation bar, which sits on the side in three-button navigation. Mandatory gesture
+ * insets survive hidden system bars and would shift centered content upward.
  */
 @Composable
-private fun Modifier.landscapePlayerInsets(): Modifier =
-    windowInsetsPadding(WindowInsets.safeDrawing)
-        .windowInsetsPadding(WindowInsets.mandatorySystemGestures.only(WindowInsetsSides.Bottom))
+private fun Modifier.landscapePlayerInsets(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -858,6 +854,8 @@ internal fun LandscapePlayerContent(
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
+        val controlsTopPadding = topButtonSize + if (compactHeight) 4.dp else 16.dp
+        val controlsHeight = (maxHeight - verticalPadding * 2 - controlsTopPadding).coerceAtLeast(0.dp)
         val rightPaneWidth = maxWidth / 2 - LandscapeRightPaneStartGap - LandscapeRightPaneEndGap
         val isClassic = playerType == PlayerType.CLASSIC
         val isVintage = playerType == PlayerType.VINTAGE
@@ -1113,11 +1111,11 @@ internal fun LandscapePlayerContent(
                         .padding(
                             start = LandscapeRightPaneStartGap,
                             end = LandscapeRightPaneEndGap,
-                            top = verticalPadding + topButtonSize + if (compactHeight) 24.dp else 40.dp,
-                            bottom = verticalPadding,
+                            top = controlsTopPadding,
                         ).verticalScrollWithDrag(rememberScrollState())
+                        .heightIn(min = controlsHeight)
                         .focusGroup(),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 4.dp else 16.dp, Alignment.CenterVertically),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -1311,7 +1309,7 @@ internal fun LandscapePlayerContent(
                                         buttonColor = textBackgroundColor,
                                         onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonSize = if (compactHeight) 68.dp else 88.dp,
+                                        buttonSize = if (compactHeight) 56.dp else 88.dp,
                                     )
                                 }
 
@@ -1319,10 +1317,10 @@ internal fun LandscapePlayerContent(
                                     VintagePlayerControls(
                                         playPauseFocusRequester = playPauseFocusRequester,
                                         text = vintagePlayerControlsText(),
-                                        buttonSize = if (compactHeight) 72.dp else 88.dp,
-                                        iconSize = if (compactHeight) 52.dp else 68.dp,
-                                        playButtonSize = if (compactHeight) 84.dp else 104.dp,
-                                        playIconSize = if (compactHeight) 64.dp else 84.dp,
+                                        buttonSize = if (compactHeight) 56.dp else 88.dp,
+                                        iconSize = if (compactHeight) 42.dp else 68.dp,
+                                        playButtonSize = if (compactHeight) 64.dp else 104.dp,
+                                        playIconSize = if (compactHeight) 48.dp else 84.dp,
                                         spacing = if (compactHeight) 40.dp else 52.dp,
                                         isPlaying = isPlaying,
                                         isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
@@ -1372,7 +1370,7 @@ internal fun LandscapePlayerContent(
                                         sideButtonContentColor = sideButtonContentColor,
                                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                         modifier = Modifier.fillMaxWidth(),
-                                        buttonHeight = if (compactHeight) 64.dp else 80.dp,
+                                        buttonHeight = if (compactHeight) 56.dp else 80.dp,
                                         playPauseFocusRequester = playPauseFocusRequester,
                                     )
                                 }

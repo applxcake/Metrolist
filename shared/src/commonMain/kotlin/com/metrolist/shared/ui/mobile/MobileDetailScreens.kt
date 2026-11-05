@@ -40,6 +40,7 @@ import com.metrolist.shared.db.cachedRemotePlaylistSections
 import com.metrolist.shared.db.loadAndCachePlaylistPage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.unable_to_load_podcast
@@ -62,6 +63,7 @@ import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.removeSongsFromStoredPlaylist
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.PodcastLibrary
 import com.metrolist.shared.state.SongLikeState
@@ -109,6 +111,8 @@ internal fun MobileAlbumScreen(
     onAddToPlaylist: (List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
+    val favoriteErrorText = stringResource(Res.string.error_occurred)
     val selection = rememberSelectionState(albumId)
     var albumPage by remember(albumId) { mutableStateOf<AlbumPage?>(null) }
     var isLoading by remember(albumId) { mutableStateOf(true) }
@@ -174,6 +178,12 @@ internal fun MobileAlbumScreen(
                     playbackController.playQueue(queue.shuffled())
                 },
                 onMoreOptions = { onMoreOptions(page.album) },
+                isFavorite = isFavorite,
+                onFavorite = {
+                    AlbumLikeState.toggleAlbumLike(page.album, page.songs) { result ->
+                        if (result.isFailure) onSwipeFeedback(favoriteErrorText)
+                    }
+                },
                 onArtistClick = onArtistClick,
                 onAlbumClick = onAlbumClick,
                 onTrackClick = { song, queue, index ->

@@ -139,6 +139,15 @@ fun AlbumScreen(
     var menuSong by remember { mutableStateOf<SongItem?>(null) }
     var searchQuery by remember(album.id) { mutableStateOf("") }
     val selection = rememberSelectionState(album.id)
+    val onFavorite: () -> Unit = {
+        AlbumLikeState.toggleAlbumLike(album, songs) { result ->
+            if (result.isFailure) {
+                AppState.scope.launch {
+                    AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
+                }
+            }
+        }
+    }
     val displayedSongs =
         remember(songs, searchQuery) {
             songs.filterForPlaylistSearch(searchQuery)
@@ -167,6 +176,8 @@ fun AlbumScreen(
             onSearchQueryChange = { searchQuery = it },
             text = albumContentText(),
             onMoreOptions = { albumMenu.open() }.takeIf { loaded != null },
+            isFavorite = isFavorite,
+            onFavorite = onFavorite.takeIf { loaded != null },
             onPlayAll = { queue -> queue.firstOrNull { !it.isUnavailable }?.let { PlayerState.playTrack(it, queue) } },
             onShuffle = { queue ->
                 if (queue.isNotEmpty()) {
@@ -237,15 +248,7 @@ fun AlbumScreen(
         AlbumContextMenu(
             album = album,
             isFavorite = isFavorite,
-            onFavorite = {
-                AlbumLikeState.toggleAlbumLike(album, songs) { result ->
-                    if (result.isFailure) {
-                        AppState.scope.launch {
-                            AppState.snackbarHostState.showSnackbar(getString(Res.string.error_occurred))
-                        }
-                    }
-                }
-            },
+            onFavorite = onFavorite,
             songs = songs,
             expanded = albumMenu.expanded,
             offset = albumMenu.offset,
