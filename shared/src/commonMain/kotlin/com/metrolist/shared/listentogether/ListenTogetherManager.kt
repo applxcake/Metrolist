@@ -929,6 +929,7 @@ class ListenTogetherManager(
             val observedSequence = nextHostSequence()
             val positionBucket = position / 3_000L
             val upcoming = currentUpcomingTrackInfo()
+            val previousTrackId = lastTrackId ?: _roomState.value?.currentTrack?.id
             _roomState.value =
                 _roomState.value?.copy(
                     currentTrack = song?.toTrackInfo(),
@@ -939,7 +940,17 @@ class ListenTogetherManager(
                     queue = upcoming,
                     queueTitle = playback.currentQueueTitle(),
                 )
-            if (trackId != null &&
+            if (trackId == null && previousTrackId != null) {
+                if (sendPlaybackAction(
+                        PlaybackActionPayload(PlaybackActions.PAUSE, previousTrackId, position, hostSequence = observedSequence),
+                    )
+                ) {
+                    lastTrackId = null
+                    lastTrackInstanceId = null
+                    lastPlaying = false
+                    lastPositionBucket = null
+                }
+            } else if (trackId != null &&
                 (
                     trackId != lastTrackId || (instanceId != null && instanceId != lastTrackInstanceId) ||
                         (forceTrackChange && instanceId == null)
@@ -993,14 +1004,15 @@ class ListenTogetherManager(
         }
 
     private fun currentUpcomingTrackInfo(): List<TrackInfo> {
-        val queue = playback.queue.value
+        val snapshot = playback.currentQueueSnapshot()
+        val queue = snapshot.displayedItems
         val currentId = playback.currentSong.value?.id
-        val currentIndex = playback.currentQueueIndex()
+        val currentIndex = snapshot.currentIndex
         if (queue == upcomingQueueInput && currentId == upcomingCurrentId && currentIndex == upcomingCurrentIndex) {
             return upcomingTrackInfo
         }
         val index =
-            currentIndex?.takeIf { it in queue.indices && (currentId == null || queue[it].id == currentId) }
+            currentIndex.takeIf { it in queue.indices && (currentId == null || queue[it].id == currentId) }
                 ?: queue.indexOfFirst { it.id == currentId }
         upcomingQueueInput = queue
         upcomingCurrentId = currentId
@@ -1503,32 +1515,52 @@ class ListenTogetherManager(
             log(ListenTogetherLogLevel.DEBUG, "Stale playback revision ignored")
             return
         }
-        _roomState.value = _roomState.value?.let { ListenTogetherProtocolReducer.reduce(it, payload) }
         if (
             payload.action == PlaybackActions.QUEUE_ADD ||
             payload.action == PlaybackActions.QUEUE_REMOVE ||
             payload.action == PlaybackActions.QUEUE_CLEAR ||
             payload.action == PlaybackActions.SYNC_QUEUE
         ) {
-            // The host's own queue edits come back as acknowledgements; applying
-            // them could undo edits the host made while they were in flight.
-            val legacyEchoIndex =
-                if (_role.value == ListenTogetherRoomRole.HOST && payload.originUserId == null &&
-                    payload.action == PlaybackActions.SYNC_QUEUE
-                ) {
-                    synchronized(participationLock) { pendingHostQueues.indexOf(payload.queue.orEmpty()) }
-                } else {
-                    -1
+            hostPublicationMutex.withLock {
+                val previous = _roomState.value
+                _roomState.value = _roomState.value?.let { ListenTogetherProtocolReducer.reduce(it, payload) }
+                // The host's own queue edits come back as acknowledgements; applying
+                // them could undo edits the host made while they were in flight.
+                val legacyEchoIndex =
+                    if (_role.value == ListenTogetherRoomRole.HOST && payload.originUserId == null &&
+                        payload.action == PlaybackActions.SYNC_QUEUE
+                    ) {
+                        synchronized(participationLock) {
+                            pendingHostQueues.indexOf(payload.queue.orEmpty()).also { index ->
+                                repeat(index + 1) { pendingHostQueues.removeFirst() }
+                            }
+                        }
+                    } else {
+                        -1
+                    }
+                val ownEcho =
+                    _role.value == ListenTogetherRoomRole.HOST &&
+                        (payload.originUserId == _userId.value || legacyEchoIndex >= 0)
+                if (ownEcho) _roomState.value = _roomState.value?.copy(queue = currentUpcomingTrackInfo())
+                if (_isInRoom.value && _role.value != ListenTogetherRoomRole.NONE && !ownEcho) {
+                    val published = lastQueueSnapshot
+                    val canonical =
+                        if (_role.value == ListenTogetherRoomRole.HOST && payload.revision == 0L &&
+                            payload.action != PlaybackActions.SYNC_QUEUE && previous != null && published != null
+                        ) {
+                            ListenTogetherProtocolReducer.reduce(previous.copy(queue = published), payload).queue
+                        } else {
+                            _roomState.value?.queue.orEmpty()
+                        }
+                    applyCanonicalQueue(canonical)
+                    if (_role.value == ListenTogetherRoomRole.HOST) {
+                        _roomState.value = _roomState.value?.copy(queue = currentUpcomingTrackInfo())
+                    }
                 }
-            val ownEcho =
-                _role.value == ListenTogetherRoomRole.HOST &&
-                    (payload.originUserId == _userId.value || legacyEchoIndex >= 0)
-            if (ownEcho) _roomState.value = _roomState.value?.copy(queue = currentUpcomingTrackInfo())
-            if (_isInRoom.value && _role.value != ListenTogetherRoomRole.NONE && !ownEcho) {
-                applyCanonicalQueue(_roomState.value?.queue.orEmpty())
             }
             return
         }
+        _roomState.value = _roomState.value?.let { ListenTogetherProtocolReducer.reduce(it, payload) }
         if (_role.value != ListenTogetherRoomRole.GUEST) return
         when (payload.action) {
             PlaybackActions.PLAY -> {
@@ -1989,22 +2021,29 @@ class ListenTogetherManager(
 
     private suspend fun applyCanonicalQueue(queue: List<TrackInfo>) {
         val canonical = canonicalUpcomingQueue(queue)
-        val unpublishedHostEdits = _role.value == ListenTogetherRoomRole.HOST && currentUpcomingTrackInfo() != lastQueueSnapshot
         if (loadingTrackId != null || (_role.value == ListenTogetherRoomRole.GUEST && !hasLoadedRoomTrack)) {
             pendingCanonicalQueue = canonical.takeIf { it != loadingQueue }
             return
         }
         val currentId = playback.currentSong.value?.id
-        val currentQueue = playback.queue.value
+        val snapshot = playback.currentQueueSnapshot()
+        val currentQueue = snapshot.displayedItems
         val currentIndex =
-            playback.currentQueueIndex()?.takeIf { it in currentQueue.indices && currentQueue[it].id == currentId }
+            snapshot.currentIndex.takeIf { it in currentQueue.indices && currentQueue[it].id == currentId }
                 ?: currentQueue.indexOfFirst { it.id == currentId }
         val localUpcoming = if (currentId == null) currentQueue else currentQueue.drop(currentIndex + 1)
+        val published = lastQueueSnapshot
+        val target =
+            if (_role.value == ListenTogetherRoomRole.HOST && published != null && currentUpcomingTrackInfo() != published) {
+                reconcileHostQueue(published, currentUpcomingTrackInfo(), canonical)
+            } else {
+                canonical
+            }
         val localById = localUpcoming.groupBy { it.id }.mapValues { (_, songs) -> ArrayDeque(songs) }
-        val merged = canonical.map { track -> track.mergeInto(localById[track.id]?.removeFirstOrNull()) }
+        val merged = target.map { track -> track.mergeInto(localById[track.id]?.removeFirstOrNull()) }
         if (merged != localUpcoming) playback.replaceUpcomingQueueFromRemote(merged)
         if (_role.value == ListenTogetherRoomRole.GUEST) playback.setQueueTitleFromRemote(_roomState.value?.queueTitle)
-        if (_role.value == ListenTogetherRoomRole.HOST && !unpublishedHostEdits) {
+        if (_role.value == ListenTogetherRoomRole.HOST) {
             lastQueueSnapshot = canonical
         }
     }

@@ -1498,6 +1498,8 @@ class PlayerConnection(
 
     fun currentQueueIndex(): Int? = _currentMediaItemIndex.value.takeIf { it >= 0 }
 
+    fun currentQueueSnapshot(): MusicQueueSnapshot = musicService?.player?.queueSnapshot() ?: _queueSnapshot.value
+
     override fun queueSong(entryKey: Long): SongItem? {
         val state = _queueState.value
         return queueEntryIndex(state, entryKey)?.let { state.entries[it].song }

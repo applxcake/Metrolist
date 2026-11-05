@@ -945,6 +945,23 @@ class ListenTogetherManagerLifecycleTest {
                         .orEmpty()
                         .map { it.id },
                 )
+                val pausesBeforeStop = actions.value.count { it.action == PlaybackActions.PAUSE }
+                playback.currentSong.value = null
+                playback.queue.value = emptyList()
+                playback.positionMs.value = 0L
+                manager.publishHostPlaybackChange(trackChanged = true)
+                withTimeout(5_000L.milliseconds) {
+                    actions.first { messages ->
+                        messages.count { it.action == PlaybackActions.PAUSE } == pausesBeforeStop + 1 &&
+                            messages
+                                .last { it.action == PlaybackActions.SYNC_QUEUE }
+                                .queue
+                                .orEmpty()
+                                .isEmpty()
+                    }
+                }
+                assertEquals(song.id, actions.value.last { it.action == PlaybackActions.PAUSE }.trackId)
+                assertEquals(2, actions.value.count { it.action == PlaybackActions.CHANGE_TRACK })
             } finally {
                 manager.close()
                 client.close()

@@ -37,6 +37,10 @@ Leaving a room unlocks local playback. Reconnecting a host on the same track res
 
 Guest volume and mute controls change local volume. Turning off Sync host volume prevents host volume updates from overriding that choice; transport and queue controls remain locked.
 
+Queue publication reads the player's queue snapshot, including its current occurrence, rather than delayed UI flows. Server queue updates serialize with host publication and preserve unpublished host additions, removals and reordering. Guest queues follow the resulting canonical upcoming queue, including duplicate occurrences and empty replacements. Legacy host queue acknowledgements are consumed once.
+
+Removing the final host track pauses guests and clears the upcoming queue. The current server retains the last track's metadata because `change_track` requires a track. Clearing that metadata needs an upstream server action.
+
 Changing servers replaces an active or reconnecting connection immediately. It cancels pending room requests and clears the previous server's room and saved session; rooms are not transferred between servers. Selecting a server while disconnected only saves the selection.
 
 On Android, reading guest-lock state must not construct the network manager. Room entry and recovery request playback binding on demand; see [Android startup](android-startup.md). Read the playback position when synchronizing instead of forwarding an idle UI position clock.
