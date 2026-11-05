@@ -262,36 +262,7 @@ fun LyricsView(
 
     val processedItems =
         remember(lyrics, provider, validSongwriters) {
-            val items = mutableListOf<LyricsListItem>()
-            var lastEndTime: Long? = null
-
-            if ((lyrics.firstOrNull()?.time ?: 0L) >= LYRICS_GAP_MIN_MS) {
-                items.add(LyricsListItem.Indicator(0L, lyrics.first().time - LYRICS_GAP_END_LEAD_MS, -1))
-                lastEndTime = lyrics.first().time
-            }
-
-            for ((lineIndex, entry) in lyrics.withIndex()) {
-                if (lastEndTime != null && entry.time - lastEndTime >= LYRICS_GAP_MIN_MS) {
-                    items.add(
-                        LyricsListItem.Indicator(
-                            lastEndTime + LYRICS_GAP_START_LAG_MS,
-                            entry.time - LYRICS_GAP_END_LEAD_MS,
-                            lineIndex - 1,
-                        ),
-                    )
-                }
-                items.add(LyricsListItem.Line(lineIndex, entry))
-                lastEndTime = entry.endTime ?: entry.words
-                    ?.lastOrNull()
-                    ?.endTime
-                    ?.times(1000)
-                    ?.toLong() ?: entry.time
-            }
-
-            if (!provider.isNullOrEmpty() || validSongwriters.isNotEmpty()) {
-                items.add(LyricsListItem.Provider(provider, validSongwriters))
-            }
-            items
+            buildLyricsListItems(lyrics, provider, validSongwriters)
         }
 
     val lyricsItemIndex =
@@ -309,7 +280,7 @@ fun LyricsView(
             val out = LongArray(lyrics.size) { -1L }
             for (item in timelineItems) {
                 if (!item.isGap && item.lineIndex in out.indices) {
-                    out[item.lineIndex] = item.endTimeMs
+                    out[item.lineIndex] = item.sourceEndTimeMs
                 }
             }
             out
@@ -651,28 +622,10 @@ fun LyricsView(
                 target: LyricsScrollTarget,
                 targetIndex: Int,
             ): Int? {
-                var runStart = targetIndex
-                var runEnd = targetIndex
-                val activeLines = target.activeIndices
-                val lineListIndices = lyricsItemIndex.lineListIndices
-                val highlightSet = HashSet<Int>(maxOf(4, activeLines.size * 2))
-                for (i in activeLines.indices) {
-                    val li = lineListIndices.getOrElse(activeLines[i]) { -1 }
-                    if (li >= 0) highlightSet.add(li)
-                }
-                if (activeLines.size > 1 && targetIndex in highlightSet) {
-                    while ((runStart - 1) in highlightSet) runStart--
-                    while ((runEnd + 1) in highlightSet) runEnd++
-                }
-                var runCount = 0
-                var top = Int.MAX_VALUE
-                var bottom = Int.MIN_VALUE
+                val highlightSet = target.activeIndices.mapNotNull { lyricsItemIndex.lineListIndices.getOrNull(it) }.toSet()
                 var targetEffTop = 0
                 var targetEffSize = 0
                 var hasTarget = false
-                var newestIndex = Int.MIN_VALUE
-                var newestEffTop = 0
-                var newestEffSize = 0
                 var cumulativeBgDelta = 0
                 for (i in items.indices) {
                     val item = items[i]
@@ -687,30 +640,9 @@ fun LyricsView(
                         targetEffTop = effTop
                         targetEffSize = effSize
                     }
-                    if (item.index in runStart..runEnd) {
-                        runCount++
-                        if (effTop < top) top = effTop
-                        if (effTop + effSize > bottom) bottom = effTop + effSize
-                        if (item.index > newestIndex) {
-                            newestIndex = item.index
-                            newestEffTop = effTop
-                            newestEffSize = effSize
-                        }
-                    }
                 }
-                val runBottom = bottom - latestGapPx
-                val fits =
-                    runCount > 0 && runCount == runEnd - runStart + 1 && runBottom - top <= latestViewportHeightPx
-                val center =
-                    if (fits) {
-                        (top + runBottom) / 2
-                    } else if (newestIndex != Int.MIN_VALUE) {
-                        newestEffTop + (newestEffSize - latestGapPx) / 2
-                    } else if (hasTarget) {
-                        targetEffTop + (targetEffSize - latestGapPx) / 2
-                    } else {
-                        return null
-                    }
+                if (!hasTarget) return null
+                val center = targetEffTop + (targetEffSize - latestGapPx) / 2
                 return center - (lazyListState.layoutInfo.viewportStartOffset + latestKeepAliveZonePx + latestAnchorPx)
             }
 
