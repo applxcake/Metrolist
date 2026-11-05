@@ -26,9 +26,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
 internal data class PlayerTrackArtwork(
@@ -44,7 +44,7 @@ internal data class PlayerTrackPresentation(
 
 internal val LocalPlayerTrackArtwork = compositionLocalOf<PlayerTrackArtwork?> { null }
 
-// Publish metadata and decoded artwork together; a cancelled skip must never publish its result.
+// Artwork requests must not delay song metadata, including when the player opens during a pending load.
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(load: suspend (String) -> PlayerTrackArtwork): Flow<PlayerTrackPresentation> {
     val artwork =
@@ -61,9 +61,10 @@ internal fun Flow<SongUiModel?>.withPlayerTrackArtwork(load: suspend (String) ->
                 }
             }
         }
-    return combine(this, artwork) { song, loaded ->
-        if (song?.displayThumbnail == loaded.url) PlayerTrackPresentation(song, loaded) else null
-    }.filterNotNull()
+    return combine(this, artwork.onStart { emit(PlayerTrackArtwork(null)) }) { song, loaded ->
+        val matchingArtwork = loaded.takeIf { it.url == song?.displayThumbnail } ?: PlayerTrackArtwork(song?.displayThumbnail)
+        PlayerTrackPresentation(song, matchingArtwork)
+    }.distinctUntilChanged()
 }
 
 @Composable

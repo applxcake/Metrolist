@@ -1,9 +1,11 @@
 package com.metrolist.shared.ui.player
 
+import coil3.ColorImage
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
@@ -24,27 +26,53 @@ class PlayerTrackPresentationTest {
     ) = SongUiModel(id, "Title $id", listOf(ArtistTiny(id, "Artist $id")), thumbnail, 1000L)
 
     @Test
-    fun publishesTitleArtistAndArtworkTogetherAfterDecode() =
+    fun openingPlayerDuringAnArtworkRequestPublishesTheCurrentSong() =
+        runTest {
+            val current = song("current")
+            val songs = MutableStateFlow<SongUiModel?>(current)
+            val seen = mutableListOf<PlayerTrackPresentation>()
+            songs
+                .withPlayerTrackArtwork { awaitCancellation() }
+                .onEach(seen::add)
+                .launchIn(backgroundScope)
+
+            runCurrent()
+
+            assertEquals(current, seen.lastOrNull()?.song)
+            assertEquals(current.thumbnail, seen.last().artwork.url)
+            assertNull(seen.last().artwork.bitmap)
+        }
+
+    @Test
+    fun publishesCurrentMetadataAndArtworkUrlBeforeDecodeCompletes() =
         runTest {
             val songs = MutableStateFlow<SongUiModel?>(song("first"))
             val seen = mutableListOf<PlayerTrackPresentation>()
+            val decoded = ColorImage()
             songs
                 .withPlayerTrackArtwork { url ->
                     delay(100)
-                    PlayerTrackArtwork(url)
+                    PlayerTrackArtwork(url, image = decoded)
                 }.onEach(seen::add)
                 .launchIn(backgroundScope)
             runCurrent()
+            assertEquals("first", seen.single().song?.id)
+            assertNull(seen.single().artwork.image)
             advanceTimeBy(100)
             runCurrent()
-            val first = seen.single()
+            assertSame(decoded, seen.last().artwork.image)
             songs.value = song("second")
             runCurrent()
+            assertEquals("second", seen.last().song?.id)
+            assertEquals("second", seen.last().artwork.url)
+            assertNull(seen.last().artwork.image)
+            val second = seen.last()
             advanceTimeBy(99)
-            assertSame(first, seen.last())
+            assertSame(second, seen.last())
             advanceTimeBy(1)
             runCurrent()
-            assertEquals(listOf("first", "second"), seen.map { it.song?.id })
+            assertEquals(listOf("first", "second"), seen.map { it.song?.id }.distinct())
+            assertSame(decoded, seen.last().artwork.image)
             assertEquals("Title second", seen.last().song?.title)
             assertEquals(
                 "Artist second",
@@ -82,14 +110,14 @@ class PlayerTrackPresentationTest {
             runCurrent()
             advanceTimeBy(100)
             runCurrent()
-            assertEquals(listOf("third"), seen.map { it.song?.id })
+            assertEquals(listOf("first", "second", "third"), seen.map { it.song?.id })
             songs.value = song("fourth")
             runCurrent()
             songs.value = null
             runCurrent()
             advanceTimeBy(100)
             runCurrent()
-            assertEquals(listOf("third", null), seen.map { it.song?.id })
+            assertEquals(listOf("first", "second", "third", "fourth", null), seen.map { it.song?.id })
             assertNull(seen.last().artwork.url)
             assertEquals(listOf("first", "second", "fourth"), cancelled)
         }
@@ -103,17 +131,18 @@ class PlayerTrackPresentationTest {
             songs
                 .withPlayerTrackArtwork { url ->
                     requests++
-                    PlayerTrackArtwork(url)
+                    PlayerTrackArtwork(url, image = ColorImage())
                 }.onEach(seen::add)
                 .launchIn(backgroundScope)
             runCurrent()
+            val prepared = seen.last().artwork
             songs.value = songs.value?.copy(title = "Edited title", isLiked = true)
             runCurrent()
             assertEquals("Edited title", seen.last().song?.title)
             songs.value = song("second", "first")
             runCurrent()
             assertEquals("second", seen.last().song?.id)
-            assertSame(seen.first().artwork, seen.last().artwork)
+            assertSame(prepared, seen.last().artwork)
             assertEquals(1, requests)
         }
 
@@ -136,7 +165,7 @@ class PlayerTrackPresentationTest {
             runCurrent()
             advanceTimeBy(50)
             runCurrent()
-            assertEquals("Updated title", seen.single().song?.title)
+            assertEquals("Updated title", seen.last().song?.title)
             assertEquals(1, requests)
         }
 
