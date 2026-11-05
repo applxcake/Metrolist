@@ -92,22 +92,24 @@ class CredentialPersistenceTest {
         val directory = createTempDirectory("metrolist-locked-keyring").toFile()
         try {
             var lookupCount = 0
+            var payload = "innerTubeCookie=recovered\n"
             val store =
                 LinuxSecretServiceStore(
                     File(directory, "secrets.properties"),
                     secretToolPath = "secret-tool",
-                    runCommand = { command, _ ->
+                    runCommand = { command, input ->
                         when (command[1]) {
                             "lookup" -> {
                                 lookupCount++
                                 if (lookupCount == 1) {
                                     CredentialCommandResult(1, "", "keyring locked")
                                 } else {
-                                    CredentialCommandResult(0, "innerTubeCookie=recovered\n", "")
+                                    CredentialCommandResult(0, payload, "")
                                 }
                             }
 
                             "store" -> {
+                                payload = input
                                 CredentialCommandResult(0, "", "")
                             }
 
@@ -154,6 +156,7 @@ class CredentialPersistenceTest {
             var lookupCount = 0
             var storeCount = 0
             var storedPayload = ""
+            var keyringPayload = "innerTubeCookie=secure\naccountName=existing\n"
             val store =
                 LinuxSecretServiceStore(
                     file,
@@ -167,7 +170,7 @@ class CredentialPersistenceTest {
                                 } else {
                                     CredentialCommandResult(
                                         0,
-                                        "innerTubeCookie=secure\naccountName=existing\n",
+                                        keyringPayload,
                                         "",
                                     )
                                 }
@@ -176,6 +179,7 @@ class CredentialPersistenceTest {
                             "store" -> {
                                 storeCount++
                                 storedPayload = input
+                                if (storeCount > 1) keyringPayload = input
                                 CredentialCommandResult(if (storeCount == 1) 1 else 0, "", "")
                             }
 

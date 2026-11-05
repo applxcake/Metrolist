@@ -99,7 +99,9 @@ def run_session(classpath, java, root):
     probe("race")
     probe("recovered", "innerTubeCookie=SAPISID=last-login", "innerTubeAuthUser=2",
           "visitorData=last-visitor", "lastFmSession=lastfm-while-service-absent", "discordAccessToken=fake-discord")
-    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, and restarts")
+    probe("large-write")  # secret-tool can return success after truncating a payload to 8192 bytes.
+    probe("large-restart")
+    print("PASS isolated Secret Service: late startup, locked startup, missing tool, concurrent login, truncation, and restarts")
 
 
 def main():

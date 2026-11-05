@@ -7,6 +7,8 @@ package com.metrolist.shared.settings
 
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthKey
 import com.metrolist.shared.constants.LyricsOpenRouterOAuthSessionKey
+import com.metrolist.shared.utils.LogBridge
+import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
@@ -26,6 +28,7 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -144,7 +147,24 @@ internal actual fun defaultKmpSettings(): KmpSettings {
 }
 
 /** Returns null when no credential recovery is needed, or whether a pending lookup recovered. */
-fun recoverDesktopCredentials(): Boolean? = desktopSettings?.recoverSecrets { Settings.shared.finishPendingSecretMigrations() }
+fun recoverDesktopCredentials(): Boolean? =
+    desktopSettings?.recoverSecrets { Settings.shared.finishPendingSecretMigrations() }.also { flushDesktopCredentialWarnings() }
+
+private val pendingCredentialWarnings = ConcurrentLinkedQueue<String>()
+
+fun flushDesktopCredentialWarnings() {
+    if (LogBridge.sink == null) return
+    while (true) Logger.w("DesktopCredentials", pendingCredentialWarnings.poll() ?: break)
+}
+
+private fun credentialWarning(message: String) {
+    if (LogBridge.sink == null) {
+        pendingCredentialWarnings.offer(message)
+        System.err.println(message)
+    } else {
+        Logger.w("DesktopCredentials", message)
+    }
+}
 
 fun refreshRecoveredDesktopCredentials() {
     Settings.shared.refreshStoredValues()
@@ -728,7 +748,12 @@ internal class LinuxSecretServiceStore(
             recording.change()
             if (changes == pending) return
             // Commit locally before acknowledging a login; no keyring subprocess runs on the caller's thread.
-            atomicStore(legacyFile, changes, "Metrolist pending desktop secrets")
+            try {
+                atomicStore(legacyFile, changes, "Metrolist pending desktop secrets")
+            } catch (error: Exception) {
+                credentialWarning("Credential save to pending file failed type=${error.javaClass.simpleName}")
+                throw error
+            }
             pending = changes
             properties.clear()
             properties.putAll(values)
@@ -740,11 +765,12 @@ internal class LinuxSecretServiceStore(
     internal fun recover(): Boolean =
         synchronized(ioLock) {
             if (!isPending && !needsSync) return true
+            var operation = "load"
             try {
                 check(canReplaceSettingsFile(legacyFile)) { "Cannot replace an unpreserved corrupt credentials file" }
                 val tool =
                     secretToolPath ?: findSecretTool() ?: run {
-                        System.err.println(
+                        credentialWarning(
                             "Metrolist cannot read the Linux keyring: install secret-tool; recovery will retry automatically",
                         )
                         return false
@@ -755,16 +781,34 @@ internal class LinuxSecretServiceStore(
                     val (version, dirty) =
                         synchronized(lock) {
                             applyPending(recovered)
+                            if (pending.isNotEmpty()) {
+                                operation = "save"
+                                // Preserve the loaded values too before replacing the keyring's whole payload.
+                                val journal = (pending.clone() as Properties).apply { putAll(recovered) }
+                                atomicStore(legacyFile, journal, "Metrolist pending desktop secrets")
+                                pending = journal
+                            }
                             revision to pending.isNotEmpty()
                         }
                     if (dirty) {
+                        operation = "save"
                         val payload =
                             ByteArrayOutputStream().use { output ->
                                 Properties().apply { putAll(recovered) }.store(output, "Metrolist desktop secrets")
                                 output.toString(StandardCharsets.UTF_8)
                             }
                         val result = runCommand(listOf(tool, "store", "--label=Metrolist Desktop Secrets") + attributes, payload)
+                        if (result.exit != 0) credentialWarning("Credential keyring save failed exit=${result.exit}")
                         check(result.exit == 0) { "Secret Service write failed (${result.exit})" }
+                        operation = "verify"
+                        // A successful store may still leave lookup reading a different or truncated entry.
+                        val readBack = loadFromSecretService(tool)
+                        if (readBack != recovered) {
+                            credentialWarning(
+                                "Credential read-back mismatch expectedEntries=${recovered.size} actualEntries=${readBack.size}",
+                            )
+                            error("Secret Service read-back mismatch")
+                        }
                     }
                     synchronized(lock) {
                         // A login/logout during the subprocess has its own durable overlay. Replay it before retiring the journal.
@@ -781,7 +825,7 @@ internal class LinuxSecretServiceStore(
                 }
                 true
             } catch (error: Exception) {
-                System.err.println("Metrolist credential recovery deferred: ${error.javaClass.simpleName}")
+                credentialWarning("Credential $operation failed type=${error.javaClass.simpleName}; retaining pending changes for retry")
                 false
             }
         }
@@ -830,6 +874,7 @@ internal class LinuxSecretServiceStore(
                 }
 
                 else -> {
+                    credentialWarning("Credential keyring lookup failed exit=$exit")
                     error("Secret Service lookup failed ($exit)")
                 }
             }
