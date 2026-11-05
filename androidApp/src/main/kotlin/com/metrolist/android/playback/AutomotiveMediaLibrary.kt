@@ -1080,9 +1080,11 @@ internal class AutomotiveMediaLibrary(
     private fun cachedSong(mediaId: String): SongItem? = mediaItems[mediaId]?.localConfiguration?.tag as? SongItem
 
     fun resolveCachedSong(mediaItem: MediaItem): SongItem? {
-        cachedSong(mediaItem.mediaId)?.let { return it }
         if (AutomotiveMediaIds.queueSong(mediaItem.mediaId) != null) return null
         val videoId = AutomotiveMediaIds.songId(mediaItem.mediaId) ?: mediaItem.mediaId
+        // Resolved requests must survive eviction while another browse or search fills the cache.
+        (mediaItem.localConfiguration?.tag as? SongItem)?.takeIf { it.id == videoId }?.let { return it }
+        cachedSong(mediaItem.mediaId)?.let { return it }
         return cachedSong(AutomotiveMediaIds.song(videoId))
     }
 

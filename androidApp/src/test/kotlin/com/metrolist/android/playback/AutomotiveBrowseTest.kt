@@ -337,7 +337,8 @@ class AutomotiveBrowseTest {
             }
             val cache = ReflectionHelpers.getField<LruCache<String, *>>(library, "mediaItems")
             assertEquals(2_000, cache.size())
-            assertNull(library.resolveCachedSong(selected))
+            assertNotNull(library.resolveCachedSong(selected))
+            assertNull(library.resolveCachedSong(MediaItem.Builder().setMediaId(selected.mediaId).build()))
             for (name in listOf("songQueuesByMediaId", "songQueueParents", "likedQueueContexts")) {
                 assertFalse(ReflectionHelpers.getField<Map<String, *>>(library, name).containsKey(selected.mediaId))
             }
@@ -396,6 +397,18 @@ class AutomotiveBrowseTest {
             assertEquals(songs, queue.songs)
             assertEquals(songs.lastIndex, queue.startIndex)
             assertEquals(2_000, ReflectionHelpers.getField<LruCache<String, *>>(library, "mediaItems").size())
+            val gate = AutomotivePlaybackRequestGate()
+            val result = gate.resolve(gate.start(false), queue.songs.map(library::playableItem), queue.startIndex, C.TIME_UNSET)
+            // Browsing another screen can evict every item before Media3 applies the resolved request.
+            repeat(2_100) { index -> library.playableItem(songs.first().copy(id = "replacement-$index")) }
+            val applied =
+                gate.consume(
+                    result.mediaItems,
+                    result.startIndex,
+                    result.startPositionMs,
+                ) as AutomotiveMediaItemsApplication.Apply
+            assertEquals(songs, applied.mediaItems.map(library::resolveCachedSong))
+            assertEquals(AutomotiveMediaItemsApplication.Reject, gate.consume(result.mediaItems, result.startIndex, result.startPositionMs))
         }
 
     @Test

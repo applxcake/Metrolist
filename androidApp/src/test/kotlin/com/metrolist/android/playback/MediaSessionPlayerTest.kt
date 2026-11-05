@@ -155,6 +155,47 @@ class MediaSessionPlayerTest {
         }
 
     @Test
+    fun queueIndexAndMediaIdCommandsSelectExactDuplicateOccurrences() {
+        val duplicate = song("duplicate")
+        val backend = RecordingPlaybackPlayer(listOf(duplicate, song("other"), duplicate.copy()))
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        val gate = AutomotivePlaybackRequestGate()
+        val adapter =
+            MediaSessionPlayer(
+                backend.player,
+                MutableStateFlow(Player.REPEAT_MODE_OFF),
+                isPlaybackLockedProvider = { false },
+                isPlaybackLockedFlow = MutableStateFlow(false),
+                automotivePlaybackRequestGate = gate,
+                scope = scope,
+            )
+        try {
+            val selected = adapter.currentTimeline.getWindow(2, Timeline.Window()).mediaItem
+            val stale = gate.resolve(gate.start(false), listOf(adapter.getMediaItemAt(0)), 0, 0L, replacesQueue = false)
+            // Media3 maps the platform skipToQueueItem queue ID to this indexed command.
+            adapter.seekToDefaultPosition(2)
+            adapter.setMediaItems(stale.mediaItems.toMutableList(), stale.startIndex, stale.startPositionMs)
+            assertEquals(2, backend.currentMediaItemIndex.value)
+            assertEquals(selected.mediaId, adapter.currentMediaItem?.mediaId)
+            adapter.seekTo(1, C.TIME_UNSET)
+            assertEquals(1, backend.currentMediaItemIndex.value)
+            assertEquals(0L, backend.currentPosition.value)
+            adapter.removeMediaItem(0)
+            adapter.setMediaItem(selected)
+            assertEquals(1, backend.currentMediaItemIndex.value)
+            assertEquals(selected.mediaId, adapter.currentMediaItem?.mediaId)
+            assertEquals(
+                listOf(1L, 2L),
+                backend.queueState.value.entries
+                    .map(MusicQueueEntry::key),
+            )
+            assertEquals(0, backend.setQueueCalls)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun notificationSkipsAndRepeatWrapPreservePausedIntent() {
         val backend = RecordingPlaybackPlayer(listOf(song("first"), song("second")))
         val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
@@ -1376,8 +1417,9 @@ class MediaSessionPlayerTest {
         assertEquals(1, automotiveQueueIndex(cachedItem.mediaId, backend.queueState.value.entries))
         adapter.moveMediaItem(1, 0)
         assertEquals(0, automotiveQueueIndex(cachedItem.mediaId, backend.queueState.value.entries))
-        backend.skipTo(0, 0)
         adapter.setMediaItems(mutableListOf(cachedItem), 0, 0)
+        assertEquals(0, backend.currentMediaItemIndex.value)
+        assertEquals(0, backend.setQueueCalls)
         assertEquals(
             listOf(selectedKey, 1L),
             backend.queueState.value.entries

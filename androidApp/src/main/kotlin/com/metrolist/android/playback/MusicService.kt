@@ -2493,13 +2493,7 @@ class MusicService :
                 controller.isTrusted,
                 controller.controllerVersion,
             )
-            if (!canBrowseAutomotiveLibrary(
-                    isTrusted =
-                        controller.isTrusted || session.isMediaNotificationController(controller),
-                    isPackageNameVerified = controller.isPackageNameVerified,
-                    isAutoCompanion = session.isAutoCompanionController(controller),
-                )
-            ) {
+            if (!canBrowseLibrary(session, controller)) {
                 val authorized = isAuthorizedExternalMediaController(controller)
                 val commands = MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS.buildUpon()
                 if (authorized) {
@@ -2514,7 +2508,7 @@ class MusicService :
                     if (isAssistantController(controller)) {
                         automotivePlayerCommands()
                     } else if (authorized || controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
-                        // Platform media bridges can lack a verifiable package/UID; grant transport without library access.
+                        // Platform bridges can lack a verified package; media-ID requests can only select the active queue.
                         externalTransportPlayerCommands()
                     } else {
                         MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_PLAYER_COMMANDS
@@ -2537,6 +2531,16 @@ class MusicService :
                 automotivePlayerCommands(),
             )
         }
+
+        private fun canBrowseLibrary(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): Boolean =
+            canBrowseAutomotiveLibrary(
+                isTrusted = controller.isTrusted || session.isMediaNotificationController(controller),
+                isPackageNameVerified = controller.isPackageNameVerified,
+                isAutoCompanion = session.isAutoCompanionController(controller),
+            )
 
         override fun onDisconnected(
             session: MediaSession,
@@ -2679,7 +2683,11 @@ class MusicService :
                 (application as App).startup.await()
                 automotiveLibrary.refreshLikedSongs()
             }
-            Timber.tag(TAG).d("Automotive library root requested browsableOnly=%s", browsableOnly)
+            Timber.tag(TAG).d(
+                "Automotive library root requested browsableOnly=%s maxCommandsForMediaItems=%d",
+                browsableOnly,
+                browser.maxCommandsForMediaItems,
+            )
             return Futures.immediateFuture(LibraryResult.ofItem(automotiveLibrary.rootItem, params))
         }
 
@@ -2851,6 +2859,15 @@ class MusicService :
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             serviceScope.future {
                 (application as App).startup.await()
+                if (!canResolveMediaSessionItems(
+                        canBrowse = canBrowseLibrary(session, controller),
+                        isAssistant = isAssistantController(controller),
+                        mediaItems = mediaItems,
+                        entries = player.queueState.value.entries,
+                    )
+                ) {
+                    throw CancellationException()
+                }
                 val requestGeneration =
                     automotivePlaybackRequestGate.start(AndroidListenTogetherManager.isGuestPlaybackLocked)
                 val requestedItem = mediaItems.singleOrNull()
