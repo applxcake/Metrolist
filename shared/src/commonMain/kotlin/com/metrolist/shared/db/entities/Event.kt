@@ -17,6 +17,7 @@ import kotlinx.datetime.LocalDateTime
     indices = [
         Index(value = ["remoteFeedbackToken"], unique = true),
         Index(value = ["timestamp"]),
+        Index(value = ["songId", "timestamp", "remoteOrder", "id"]),
     ],
     foreignKeys = [
         ForeignKey(

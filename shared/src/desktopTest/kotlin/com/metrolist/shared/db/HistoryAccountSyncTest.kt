@@ -99,6 +99,30 @@ class HistoryAccountSyncTest {
         }
 
     @Test
+    fun timestampTiesSelectLatestAccountOrderThenIdAndDeletionRevealsOnlyOneOlderPlay() =
+        runBlocking {
+            val tube = GlobalInnerTube.instance
+            tube.replaceSession("SAPISID=a", "visitor", "account-a", "0", true)
+            val account = YouTubeRepository(tube).playbackReportingAccountKey()!!
+            val song = SongItem("tied", "Tied", null, emptyList(), null)
+            val local = database.recordHistoryPlay(song, 1000)!!
+            val remote = database.recordHistoryPlay(song, 1000, "YOUTUBE", "remote", remoteOrder = 2, remoteAccountKey = account)!!
+            val latest = database.recordHistoryPlay(song, 1000, "YOUTUBE", "latest", remoteOrder = 2, remoteAccountKey = account)!!
+            database.recordHistoryPlay(song, 1000, "YOUTUBE", "hidden", remoteOrder = 3, remoteAccountKey = "other-account")
+            assertEquals(listOf(latest), database.recentVisibleHistory(100).map { it.id })
+            assertEquals(setOf(latest), database.visibleHistoryIds(""))
+            assertTrue(database.recentVisibleHistory(100, before = HistoryCursor(1000, latest, 2)).isEmpty())
+            var removed = emptyList<String>()
+            database.deleteHistoryEntries(setOf(latest)) { removed = it }
+            assertEquals(listOf("latest"), removed)
+            assertEquals(setOf(remote), database.visibleHistoryIds(""))
+            database.deleteHistoryEntries(database.visibleHistoryIds("")) { removed = it }
+            assertEquals(listOf("remote"), removed)
+            assertEquals(listOf(local), database.recentVisibleHistory(100).map { it.id })
+            assertEquals(2, database.history().size)
+        }
+
+    @Test
     fun tokenlessImportsStayWithTheirAccountAndDoNotReplaceLocalPlays() =
         runBlocking {
             val song = SongItem("song", "Song", null, emptyList(), null)

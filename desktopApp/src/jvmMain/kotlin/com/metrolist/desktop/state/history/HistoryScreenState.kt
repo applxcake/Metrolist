@@ -91,8 +91,8 @@ class HistoryScreenState(
             try {
                 HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = alsoRemote)
                 withContext(Dispatchers.Main) {
-                    entries = entries.filterNot { it.id == entry.id }
-                    refillEmptyPage()
+                    refreshAfterDeletion()
+                    selectedIds = selectedIds - entry.id
                     PlayerState.refreshHistory()
                 }
             } finally {
@@ -111,8 +111,7 @@ class HistoryScreenState(
             try {
                 HistoryRepository.deleteHistoryEntries(ids, alsoRemote)
                 withContext(Dispatchers.Main) {
-                    entries = entries.filterNot { it.id in ids }
-                    refillEmptyPage()
+                    refreshAfterDeletion()
                     selectedIds = emptySet()
                     PlayerState.refreshHistory()
                 }
@@ -138,10 +137,10 @@ class HistoryScreenState(
         }
     }
 
-    private suspend fun refillEmptyPage() {
-        if (entries.isNotEmpty() || !hasMore) return
-        entries = withContext(Dispatchers.IO) { readRecentHistory(pageSize) }
-        hasMore = entries.size == pageSize
+    private suspend fun refreshAfterDeletion() {
+        val limit = maxOf(pageSize, entries.size)
+        entries = withContext(Dispatchers.IO) { readRecentHistory(limit) }
+        hasMore = entries.size == limit
     }
 
     fun loadMore(scope: CoroutineScope) {

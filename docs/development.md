@@ -106,6 +106,8 @@ Android Home's top app bar includes a listening-history shortcut to the existing
 
 History keeps its search field visible while a query is active on Android, desktop and iOS, including when no songs match or a search is loading or fails. An empty search result uses the no-results message; the no-playback-history state is reserved for an empty history without a query. Verify that an unmatched query can be edited and cleared without leaving History.
 
+History displays the latest eligible play per song. Select all uses those displayed rows across pages. Single and selected-row deletion remove only those plays, so an older play of the same song can appear after deletion. Verify this on Android, desktop and iOS, including search and optional YouTube deletion.
+
 Song and artwork carousels omit previous/next buttons, horizontal scrollbars and their reserved space on every platform. Desktop rows support Shift+wheel, horizontal touchpad scrolling, mouse dragging and keyboard navigation. Unmodified vertical wheel and touchpad input scrolls the page. See [desktop scrolling verification](desktop.md#horizontal-scrolling) for platform checks; also verify touch paging on Android and iOS. Vertical page scrollbars remain available.
 
 Android Auto lists **Shuffle** before the songs in playlists, albums, Liked songs and Downloads. Selecting it starts the collection at a random song with shuffle enabled and every other occurrence upcoming. Turning shuffle off keeps the current song and restores collection order for the upcoming songs. The action occupies the first browse row; song IDs retain their collection positions. Verify selection and pagination on an Android Auto head unit or Desktop Head Unit.

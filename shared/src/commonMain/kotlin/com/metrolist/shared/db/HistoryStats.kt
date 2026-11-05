@@ -514,7 +514,7 @@ private fun visibleHistoryAccountKey(): String =
         if (repository.isHistorySyncEnabled()) repository.playbackReportingAccountKey().orEmpty() else ""
     }
 
-private fun latestHistorySongFilter(
+internal fun latestHistorySongFilter(
     sinceMs: Long?,
     untilMs: Long?,
 ): String =

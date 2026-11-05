@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 62,
-    "identityHash": "3000198572fdeb0ead03537936ecef18",
+    "identityHash": "7d38267e633c7b68a94b1f35c8a10c5c",
     "entities": [
       {
         "tableName": "song",
@@ -1161,6 +1161,18 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_event_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
           },
           {
+            "name": "index_event_songId_timestamp_remoteOrder_id",
+            "unique": false,
+            "columnNames": [
+              "songId",
+              "timestamp",
+              "remoteOrder",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_event_songId_timestamp_remoteOrder_id` ON `${TABLE_NAME}` (`songId`, `timestamp`, `remoteOrder`, `id`)"
+          },
+          {
             "name": "index_event_songId",
             "unique": false,
             "columnNames": [
@@ -1983,7 +1995,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3000198572fdeb0ead03537936ecef18')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7d38267e633c7b68a94b1f35c8a10c5c')"
     ]
   }
 }

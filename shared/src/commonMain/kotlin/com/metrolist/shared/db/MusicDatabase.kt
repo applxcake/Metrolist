@@ -46,7 +46,10 @@ import com.metrolist.shared.scrobble.PendingScrobble
 const val DATABASE_VERSION = 62
 
 internal val MIGRATION_61_62_SQL =
-    listOf("ALTER TABLE event ADD COLUMN remoteAccountKey TEXT")
+    listOf(
+        "ALTER TABLE event ADD COLUMN remoteAccountKey TEXT",
+        "CREATE INDEX IF NOT EXISTS index_event_songId_timestamp_remoteOrder_id ON event(songId, timestamp, remoteOrder, id)",
+    )
 
 internal val MIGRATION_60_61_SQL =
     listOf("ALTER TABLE song ADD COLUMN isUnavailable INTEGER NOT NULL DEFAULT 0")

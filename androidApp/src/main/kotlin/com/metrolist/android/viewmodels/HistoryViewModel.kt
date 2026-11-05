@@ -231,9 +231,17 @@ class HistoryViewModel internal constructor(
                 delete(ids, deleteRemote)
                 failedDeletion = null
                 _uiState.value = _uiState.value.copy(selectedIds = emptySet())
-                val remaining = _uiState.value.entries.filterNot { it.id in ids }
-                publish(remaining, _uiState.value.hasMore)
-                if (remaining.isEmpty() && _uiState.value.hasMore) reload()
+                val state = _uiState.value
+                val limit = maxOf(pageSize, state.entries.size)
+                try {
+                    val refreshed = readPage(limit, 0, state.query, state.sortMode, state.sortDirection)
+                    publish(refreshed, refreshed.size == limit)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    publish(state.entries.filterNot { it.id in ids }, state.hasMore)
+                    _uiState.value = _uiState.value.copy(error = HistoryError.LOAD)
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
