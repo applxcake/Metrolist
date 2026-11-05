@@ -506,6 +506,7 @@ class AndroidPlayerPlatform(
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) = AndroidQueueMenu(
+        song = song,
         songTitle = song.title,
         artistName = song.artists.joinToString(", ") { it.displayName }.ifBlank { stringResource(Res.string.unknown) },
         artists = song.artists,

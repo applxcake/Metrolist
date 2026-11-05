@@ -15,6 +15,7 @@ import com.metrolist.shared.generated.resources.refetch_desc
 import com.metrolist.shared.generated.resources.remove_from_queue
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,6 +42,7 @@ fun queueMediaMenuModel(
     onRemoveFromQueue: (() -> Unit)?,
     onNavigateToListenTogether: (() -> Unit)?,
     onDislike: (() -> Unit)?,
+    deleteUploadAction: PlayerMenuAction? = null,
 ): MediaMenuModel =
     MediaMenuModel(
         title = songTitle,
@@ -68,7 +70,7 @@ fun queueMediaMenuModel(
                         action(MetrolistIcons.Outlined.Delete, stringResource(Res.string.remove_from_queue), onDismiss, it)
                     },
                 ) + queueActions(onDismiss, onPlayNext, onAddToQueue),
-                listOfNotNull(downloadAction(MediaDownloadState.NOT_DOWNLOADED, 0, false, onDismiss, onDownload)),
+                listOfNotNull(downloadAction(MediaDownloadState.NOT_DOWNLOADED, 0, false, onDismiss, onDownload), deleteUploadAction),
                 listOfNotNull(
                     onNavigateToListenTogether?.takeIf { Settings.shared.listenTogetherEnabled }?.let {
                         action(MetrolistIcons.Outlined.Group, stringResource(Res.string.listen_together), onDismiss, it)

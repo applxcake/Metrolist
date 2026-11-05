@@ -91,6 +91,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.isHistoryPlaylistId
+import com.metrolist.shared.db.refreshUploadedSongs
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_cannot_be_undone
 import com.metrolist.shared.generated.resources.cancel
@@ -359,7 +360,7 @@ fun LibraryScreen(
 
                 "uploaded" -> {
                     runCatching {
-                        GlobalYouTubeRepository.instance.getLibraryUploadSongsResult(limit = 500).getOrThrow()
+                        database.refreshUploadedSongs(GlobalYouTubeRepository.instance)
                     }.getOrElse {
                         database
                             .dao()

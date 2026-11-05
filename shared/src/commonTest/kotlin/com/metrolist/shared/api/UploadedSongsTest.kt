@@ -30,6 +30,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UploadedSongsTest {
@@ -144,6 +145,7 @@ class UploadedSongsTest {
                     val result = YouTubeRepository(tube).getCompleteLibraryItemsResult()
                     assertTrue(result.complete)
                     assertEquals(listOf("first", "second"), result.items.map { it.id })
+                    assertEquals(listOf("first", "second"), result.uploadedSongs?.map { it.id })
                     assertTrue(result.items.filterIsInstance<SongItem>().all { it.isUploaded })
                     assertEquals(listOf("next"), continuations)
                 } finally {
@@ -169,7 +171,48 @@ class UploadedSongsTest {
             try {
                 val repository = YouTubeRepository(InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" })
                 assertTrue(repository.getLibraryUploadSongsResult().isFailure)
-                assertFalse(repository.getCompleteLibraryItemsResult().complete)
+                val result = repository.getCompleteLibraryItemsResult()
+                assertFalse(result.complete)
+                assertNull(result.uploadedSongs)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun signedOutUploadsFetchCannotConfirmRemovals() =
+        runBlocking {
+            val client = HttpClient(MockEngine { error("Signed-out uploads must not send a request") })
+            try {
+                assertTrue(YouTubeRepository(InnerTube(client, retryDelay = {})).getLibraryUploadSongsResult(limit = null).isFailure)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
+    fun uploadsRemainAuthoritativeWhenAnUnrelatedLibraryRequestFails() =
+        runBlocking {
+            val client =
+                HttpClient(
+                    MockEngine { request ->
+                        val body = (request.body as TextContent).text
+                        val contents = if ("FEmusic_liked_videos" in body) row("removed-upload") else ""
+                        respond(
+                            """{"contents":{"sectionListRenderer":{"contents":[{"musicShelfRenderer":{"contents":[$contents]}}]}}}""",
+                            status = if ("FEmusic_liked_albums" in body) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                ) { install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) } }
+            try {
+                val result =
+                    YouTubeRepository(
+                        InnerTube(client, retryDelay = {}).apply { cookie = "SAPISID=test" },
+                    ).getCompleteLibraryItemsResult()
+                assertFalse(result.complete)
+                assertEquals(emptyList(), result.uploadedSongs)
+                assertTrue(result.items.isEmpty())
             } finally {
                 client.close()
             }

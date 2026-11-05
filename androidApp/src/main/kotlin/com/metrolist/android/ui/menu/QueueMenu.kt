@@ -13,13 +13,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.menu.QueueMenuSheetContent
 import com.metrolist.shared.ui.menu.queueMediaMenuModel
+import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueMenu(
+    song: SongItem,
     songTitle: String,
     artistName: String,
     artists: List<ArtistTiny>,
@@ -48,6 +53,7 @@ fun QueueMenu(
     val model =
         queueMediaMenuModel(
             songTitle = songTitle,
+            deleteUploadAction = rememberDeleteUploadAction(song, koinInject<MusicDatabase>(), onDismiss),
             artistName = artistName,
             artists = artists,
             albumName = albumName,

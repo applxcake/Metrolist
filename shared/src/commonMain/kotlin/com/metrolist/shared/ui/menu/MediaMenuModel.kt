@@ -194,6 +194,7 @@ fun songMediaMenuModel(
     additionalActions: List<PlayerMenuAction> = emptyList(),
     leadingPrimaryActions: List<PlayerMenuAction> = emptyList(),
     trailingPrimaryActions: List<PlayerMenuAction> = emptyList(),
+    deleteUploadAction: PlayerMenuAction? = null,
 ): MediaMenuModel {
     val unlikeLabel = stringResource(Res.string.unlike)
     val likeLabel = stringResource(Res.string.action_like)
@@ -270,6 +271,7 @@ fun songMediaMenuModel(
                 dislikeMenuAction(isDisliked, onDismiss, onDislike),
                 blockArtistMenuAction(onDismiss, onBlockArtist),
                 downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload),
+                deleteUploadAction,
                 onEdit?.let {
                     PlayerMenuAction(
                         MetrolistIcons.Outlined.Edit,

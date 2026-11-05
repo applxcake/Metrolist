@@ -35,6 +35,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import com.metrolist.android.extensions.findActivity
 
+internal fun shouldUseDesktopCaption(
+    sdkInt: Int,
+    captionHeight: Int,
+    hasPointerDevice: Boolean,
+): Boolean = sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM && captionHeight > 0 && hasPointerDevice
+
 @Composable
 internal fun DesktopCaptionBar(
     enabled: Boolean,

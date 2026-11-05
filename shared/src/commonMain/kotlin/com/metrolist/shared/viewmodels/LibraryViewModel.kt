@@ -10,6 +10,7 @@ import com.metrolist.shared.db.refreshHistoryPlaylists
 import com.metrolist.shared.db.repairRemotePlaylistMembership
 import com.metrolist.shared.db.syncRemoteLibraryItems
 import com.metrolist.shared.db.syncRemotePlaylists
+import com.metrolist.shared.db.synchronizeUploadedSongs
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -335,7 +336,9 @@ class LibraryViewModel(
                 val canReconcile = repository.canManagePlaylists()
                 val musicResult = repository.getCompleteLibraryItemsResult()
                 val (podcastsResult, episodesResult) = loadPodcastLibrary(repository, canReconcile)
-                if (musicResult.items.isEmpty() && podcastsResult.isFailure && episodesResult.isFailure) {
+                if (musicResult.items.isEmpty() && musicResult.uploadedSongs == null && podcastsResult.isFailure &&
+                    episodesResult.isFailure
+                ) {
                     throw podcastsResult.exceptionOrNull() ?: episodesResult.exceptionOrNull()
                         ?: IllegalStateException("Library refresh failed")
                 }
@@ -363,7 +366,16 @@ class LibraryViewModel(
                     val allRemoteKeys = (musicItems + podcasts + episodes).mapTo(mutableSetOf(), ::libraryItemKey)
                     LibraryDeletionTracker.reconcile(allRemoteKeys)
                 }
-                database?.let { synchronizeRemote(it, remote, podcasts, episodes, reconcile = canReconcile && completeRefresh) }
+                database?.let {
+                    synchronizeRemote(
+                        it,
+                        remote,
+                        podcasts,
+                        episodes,
+                        reconcile = canReconcile && completeRefresh,
+                        uploadedSongs = musicResult.uploadedSongs.takeIf { canReconcile },
+                    )
+                }
                 if (generation != refreshGeneration || currentLibraryAccountKey() != accountKey) {
                     pendingRefresh = true
                     return@launch
@@ -473,10 +485,12 @@ class LibraryViewModel(
         val deletionVersion = playlistDeletionVersion
         val local = database?.let { loadLocalItemsWithHistory(it) }.orEmpty().let(LibraryDeletionTracker::filterDeleted)
         if (deletionVersion != playlistDeletionVersion) return
+        val localKeys = local.mapTo(mutableSetOf(), ::libraryItemKey)
+        val remote = cachedRemoteItems.filterNot { database != null && it is SongItem && it.isUploaded && libraryItemKey(it) !in localKeys }
         _uiState.update { current ->
             val items =
                 if (cachedRemoteItems.isNotEmpty()) {
-                    mergeLibraryItems(local, cachedRemoteItems.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
+                    mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
                 } else {
                     local
                 }
@@ -640,12 +654,14 @@ class LibraryViewModel(
         podcasts: List<PodcastItem>,
         episodes: List<EpisodeItem>,
         reconcile: Boolean,
+        uploadedSongs: List<SongItem>? = null,
     ) {
         val dao = database.dao()
         val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         PodcastLibrary.synchronize(database, podcasts, episodes)
         database.syncRemotePlaylists(items.filterIsInstance<PlaylistItem>())
         database.syncRemoteLibraryItems(items, now)
+        uploadedSongs?.let { database.synchronizeUploadedSongs(it) }
         if (reconcile) {
             val librarySongs = dao.songsByCreateDateAsc().first()
             // Older syncs forgot absent upload keys without clearing their library membership.

@@ -1,6 +1,9 @@
 package com.metrolist.android.ui.component
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -11,4 +14,9 @@ val TabTopBarHeight = 64.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun tabContentTopPadding(): Dp = TopAppBarDefaults.windowInsets.asPaddingValues().calculateTopPadding() + TabTopBarHeight
+fun tabContentTopPadding(): Dp =
+    // The app host has already placed content below the caption on both touch and desktop windows.
+    TopAppBarDefaults.windowInsets
+        .exclude(WindowInsets.captionBar)
+        .asPaddingValues()
+        .calculateTopPadding() + TabTopBarHeight

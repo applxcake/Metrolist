@@ -12,6 +12,8 @@ Android queue actions and group order live in `QueueMediaMenuModel.kt`. `QueueMe
 
 Android's reusable `SongMenu` host supplies the native Share action when a screen does not override it. Album, playlist and artist song menus use this handler and build the track link through `ShareUrls.song`. Desktop uses the same song menu model with its clipboard handler, including Shift-sharing.
 
+Song, queue and player menus share the confirmed Delete upload action for signed-in users. It reads stored upload metadata for rows built from downloads or incomplete queue metadata and fetches the complete uploads list if the entity ID is missing. Deletion clears library membership while preserving local audio, history and playlist entries; download removal and playlist removal keep their own actions.
+
 | Surface | Difference and reason |
 | --- | --- |
 | Item menus | Android chooses a sheet or cursor menu from the input source. Desktop uses cursor menus. iOS uses sheets. All use shared item models and renderers. |
