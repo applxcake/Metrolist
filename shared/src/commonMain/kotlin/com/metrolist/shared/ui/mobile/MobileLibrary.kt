@@ -90,6 +90,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PlaylistSongSort
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.SortDirection
+import com.metrolist.shared.model.TopPlaylistPeriod
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.defaultDirection
 import com.metrolist.shared.model.filterForPlaylistSearch
@@ -98,6 +99,7 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.presentCollection
 import com.metrolist.shared.model.sortedForLikedPlaylist
 import com.metrolist.shared.model.sortedForPlaylist
+import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
 import com.metrolist.shared.playlist.moveSongInLocalPlaylist
 import com.metrolist.shared.playlist.removeSongFromLocalPlaylist
@@ -126,9 +128,11 @@ import com.metrolist.shared.ui.components.ScrollingAddButton
 import com.metrolist.shared.ui.components.SongListItem
 import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
+import com.metrolist.shared.ui.components.TopPlaylistOrderControls
 import com.metrolist.shared.ui.components.libraryCover
 import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.rememberScrollingFabState
+import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.navigation.navigationPopupSource
@@ -154,6 +158,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 import com.metrolist.shared.model.toSongItem as episodeToSongItem
 
 @OptIn(
@@ -390,6 +395,9 @@ internal fun MobileSongCollectionScreen(
     }.collectAsState(null)
     val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
     val isLikedCollection = localPlaylistId == null && type == "liked"
+    val isTopCollection = localPlaylistId == null && type == "top100"
+    var topPeriod by remember(type) { mutableStateOf(TopPlaylistPeriod.ALL_TIME) }
+    var topDirection by remember(type) { mutableStateOf(SortDirection.DESCENDING) }
     val playlistSortingKey = localPlaylistId?.let { "local:$it" } ?: "special:$type"
     var collectionEntries by remember(type) { mutableStateOf<List<CachedAudioEntity>>(emptyList()) }
     var collectionQuery by remember(type) { mutableStateOf("") }
@@ -469,7 +477,7 @@ internal fun MobileSongCollectionScreen(
     val blockedVersion by BlockedContent.version.collectAsState()
     val blocked = remember(blockedVersion) { BlockedContent.snapshot() }
 
-    LaunchedEffect(type, localPlaylistId, database, retryGeneration) {
+    LaunchedEffect(type, localPlaylistId, database, retryGeneration, topPeriod.takeIf { isTopCollection }) {
         isLoading = true
         loadError = false
         loadedSongs =
@@ -519,10 +527,13 @@ internal fun MobileSongCollectionScreen(
                             }
 
                             "top100" -> {
-                                database.mostPlayedHistorySongs().collect { songs ->
-                                    loadedSongs = songs
-                                    isLoading = false
-                                }
+                                database
+                                    .mostPlayedHistorySongs(
+                                        sinceMs = topPeriod.fromTimestamp(Clock.System.now().toEpochMilliseconds()),
+                                    ).collect { songs ->
+                                        loadedSongs = songs
+                                        isLoading = false
+                                    }
                                 return@LaunchedEffect
                             }
 
@@ -615,6 +626,8 @@ internal fun MobileSongCollectionScreen(
             baseSongs,
             likedSongRecency,
             isLikedCollection,
+            isTopCollection,
+            topDirection,
             playlistSort,
             playlistSortDirection,
             playlistReorderMode,
@@ -633,6 +646,8 @@ internal fun MobileSongCollectionScreen(
                 ).presentCollection(collectionQuery, collectionSort, collectionDirection) {
                     metadata[it.id]
                 }
+            } else if (isTopCollection) {
+                baseSongs.sortedForTopPlaylist(topDirection)
             } else if (localPlaylistId != null && !playlistReorderMode) {
                 baseSongs.sortedForPlaylist(playlistSort, playlistSortDirection)
             } else if (isLikedCollection && !playlistReorderMode) {
@@ -935,6 +950,17 @@ internal fun MobileSongCollectionScreen(
                                     modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             }
+                        }
+                    } else if (isTopCollection) {
+                        {
+                            TopPlaylistOrderControls(
+                                text = topPlaylistOrderControlsText(),
+                                period = topPeriod,
+                                sortDirection = topDirection,
+                                onPeriodChange = { topPeriod = it },
+                                onSortDirectionChange = { topDirection = it },
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
                         }
                     } else if (isLikedCollection || localPlaylistId != null) {
                         {
