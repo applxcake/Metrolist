@@ -21,6 +21,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +85,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -113,6 +118,7 @@ import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.zoomedLyricsTextSize
 import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
@@ -132,6 +138,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -964,7 +971,8 @@ fun LyricsView(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .clipToBounds(),
+                    .clipToBounds()
+                    .lyricsTextSizePinch(!isSelectionMode && lyrics.isNotEmpty()),
             contentAlignment = Alignment.Center,
         ) {
             when {
@@ -1515,3 +1523,24 @@ private fun formatWrittenByText(
         AnnotatedString(template)
     }
 }
+
+private fun Modifier.lyricsTextSizePinch(enabled: Boolean): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var pinching = false
+            var textSize = Settings.shared.lyricsTextSize
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                    pinching = true
+                    textSize = zoomedLyricsTextSize(textSize, event.calculateZoom())
+                    val rounded = textSize.roundToInt().toFloat()
+                    if (rounded != Settings.shared.lyricsTextSize) Settings.shared.lyricsTextSize = rounded
+                }
+                // Keep the gesture until both fingers lift so a pinch cannot seek or select a line.
+                if (pinching) event.changes.forEach { it.consume() }
+            } while (event.changes.any { it.pressed })
+        }
+    }

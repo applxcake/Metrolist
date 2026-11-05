@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.LyricsTextSizeRange
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
@@ -147,7 +148,7 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                 valueLabel = settings.lyricsTextSize.roundToInt().toString(),
                 value = settings.lyricsTextSize,
                 defaultValue = settings.defaultValue(settings::lyricsTextSize),
-                range = 10f..40f,
+                range = LyricsTextSizeRange,
                 steps = 29,
             ) { settings.lyricsTextSize = it.roundToInt().toFloat() }
             inlineSlider(
